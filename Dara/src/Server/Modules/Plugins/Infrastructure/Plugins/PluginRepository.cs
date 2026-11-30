@@ -1,5 +1,5 @@
 using Dara.Server.BuildingBlocks.Domain.Exceptions;
-using Dara.Server.Modules.Plugins.Domain.PluginOwners;
+using Dara.Server.Modules.Plugins.Domain.PluginCollections;
 using Dara.Server.Modules.Plugins.Domain.Plugins;
 using Microsoft.EntityFrameworkCore;
 
@@ -21,16 +21,16 @@ public class PluginRepository : IPluginRepository
 
     public async Task<Plugin> GetByIdAsync(PluginId id)
     {
-        return await _context.Plugins.Include(e => e.Functions).FirstOrDefaultAsync(e => e.Id == id) ?? throw new EntityNotFoundException("Plugin", id);
+        return await Plugins().FirstOrDefaultAsync(p => p.Id == id) ?? throw new EntityNotFoundException("Plugin", id);
     }
 
-    public async Task<IReadOnlyList<Plugin>> GetByOwnerIdAsync(PluginOwnerId ownerId)
+    public async Task<IReadOnlyList<Plugin>> GetByCollectionAsync(PluginCollectionId collectionId)
     {
-        return await _context.Plugins.Include(e => e.Functions).Where(e => e.OwnerId == ownerId).ToListAsync();
+        return await Plugins().Where(p => p.CollectionId == collectionId).ToListAsync();
     }
 
-    public async Task RemoveAsync(Plugin plugin)
+    private IQueryable<Plugin> Plugins()
     {
-        _context.Plugins.Remove(plugin);
+        return _context.Plugins.Include(p => p.Releases).Include(p => p.Variables);
     }
 }

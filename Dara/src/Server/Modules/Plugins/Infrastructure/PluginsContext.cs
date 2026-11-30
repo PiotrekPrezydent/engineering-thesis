@@ -1,6 +1,8 @@
 using Dara.Server.BuildingBlocks.Infrastructure.DataAccess;
-using Dara.Server.Modules.Plugins.Domain.PluginConfigurations;
-using Dara.Server.Modules.Plugins.Domain.PluginOwners;
+using Dara.Server.Modules.Plugins.Domain.ClientPluginRegistries;
+using Dara.Server.Modules.Plugins.Domain.CollectionSubscribers;
+using Dara.Server.Modules.Plugins.Domain.PluginCollections;
+using Dara.Server.Modules.Plugins.Domain.PluginInstallations;
 using Dara.Server.Modules.Plugins.Domain.Plugins;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,20 +10,24 @@ namespace Dara.Server.Modules.Plugins.Infrastructure;
 
 public class PluginsContext : ModuleContextBase
 {
-    public DbSet<PluginOwner> PluginOwners { get; set; }
-    
+    public DbSet<PluginCollection> PluginCollections { get; set; }
+
     public DbSet<Plugin> Plugins { get; set; }
-    
-    public DbSet<PluginConfiguration> PluginConfigurations { get; set; }
-    
+
+    public DbSet<CollectionSubscriber> CollectionSubscribers { get; set; }
+
+    public DbSet<ClientPluginRegistry> ClientPluginRegistries { get; set; }
+
+    public DbSet<PluginInstallation> PluginInstallations { get; set; }
+
     public PluginsContext(DbContextOptions options) : base(options)
     {
     }
 
-    override protected void OnModelCreating(ModelBuilder modelBuilder)
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(PluginsContext).Assembly);
-        
+
         base.OnModelCreating(modelBuilder);
     }
 }

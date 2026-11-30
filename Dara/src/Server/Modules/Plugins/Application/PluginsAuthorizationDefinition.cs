@@ -2,18 +2,15 @@ using Dara.Server.BuildingBlocks.Application.Authorization;
 
 namespace Dara.Server.Modules.Plugins.Application;
 
-// the authorization definition of the module, checked at start-up and synchronized into Authorization
+// every module declares one; plugins has no scopes, permissions or roles until authorization covers collections and
+// installation functions, so its endpoints only need a session
 internal sealed class PluginsAuthorizationDefinition : IModuleAuthorizationDefinition
 {
     public string ModuleName => "Plugins";
 
-    public IEnumerable<ScopeDefinition> GetScopes() => [PluginsScopes.Plugin, PluginsScopes.Function];
+    public IEnumerable<ScopeDefinition> GetScopes() => [];
 
-    public IEnumerable<PermissionDefinition> GetPermissions() => [PluginsPermissions.Read, PluginsPermissions.Configure, PluginsPermissions.ManageAccess, PluginsPermissions.UseFunction, PluginsPermissions.ManageFunctionAccess];
+    public IEnumerable<PermissionDefinition> GetPermissions() => [];
 
-    public IEnumerable<RoleDefinition> GetDefaultRoles() => [PluginsRoles.Owner, PluginsRoles.Manager, PluginsRoles.Editor, PluginsRoles.Viewer, PluginsRoles.FunctionOwner];
-
-    public IEnumerable<NewSubjectRole> GetNewPanelRoles() => PluginsRoles.ForNewSubjects;
-
-    public IEnumerable<NewSubjectRole> GetNewClientRoles() => PluginsRoles.ForNewSubjects;
+    public IEnumerable<RoleDefinition> GetDefaultRoles() => [];
 }
