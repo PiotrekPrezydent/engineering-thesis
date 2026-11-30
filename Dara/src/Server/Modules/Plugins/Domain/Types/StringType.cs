@@ -117,10 +117,11 @@ public sealed record StringType : TypeDescription
         };
     }
 
+    // a DateTime parameter takes values without an offset, like default(DateTime) that no offset east of utc fits
     private static bool ReadsAsDateTime(string text)
     {
         var reader = new Utf8JsonReader(JsonSerializer.SerializeToUtf8Bytes(text));
-        return reader.Read() && reader.TryGetDateTimeOffset(out _);
+        return reader.Read() && (reader.TryGetDateTime(out _) || reader.TryGetDateTimeOffset(out _));
     }
 
     // one @ with text on both sides, like [EmailAddress]

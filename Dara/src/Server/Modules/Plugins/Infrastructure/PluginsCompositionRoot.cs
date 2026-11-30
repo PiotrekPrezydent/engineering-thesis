@@ -7,7 +7,9 @@ using Dara.Server.BuildingBlocks.Infrastructure.Configuration.Processing;
 using Dara.Server.BuildingBlocks.Infrastructure.Configuration.References;
 using Dara.Server.Modules.Plugins.Application;
 using Dara.Server.Modules.Plugins.Application.Files;
+using Dara.Server.Modules.Plugins.Application.Releases;
 using Dara.Server.Modules.Plugins.Infrastructure.Files;
+using Dara.Server.Modules.Plugins.Infrastructure.Releases;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dara.Server.Modules.Plugins.Infrastructure;
@@ -50,5 +52,6 @@ public class PluginsCompositionRoot : ModuleCompositionRootBase
     {
         services.AddSingleton(FilesOptions);
         services.AddSingleton<IPluginFileStore, DiskPluginFileStore>();
+        services.AddSingleton<IPluginAssemblyReader, MetadataPluginAssemblyReader>();
     }
 }
