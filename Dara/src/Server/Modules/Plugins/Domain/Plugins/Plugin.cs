@@ -1,52 +1,260 @@
+using System.Diagnostics.CodeAnalysis;
 using Dara.Server.BuildingBlocks.Domain;
-using Dara.Server.Modules.Plugins.Domain.PluginOwners;
-using Dara.Server.Modules.Plugins.Domain.Plugins.Descriptions;
+using Dara.Server.Modules.Plugins.Domain.PluginCollections;
+using Dara.Server.Modules.Plugins.Domain.PluginCollections.Rules;
 using Dara.Server.Modules.Plugins.Domain.Plugins.Events;
+using Dara.Server.Modules.Plugins.Domain.Plugins.Rules;
+using Dara.Server.Modules.Plugins.Domain.Types;
 
 namespace Dara.Server.Modules.Plugins.Domain.Plugins;
 
-// one plugin .dll of one owner; it never changes, a new .dll is a new plugin
+// stable identity of a plugin in a collection: every uploaded release, documentation by function name and variables
 public class Plugin : Entity, IAggregateRoot
 {
     public PluginId Id { get; private set; }
-    
-    public PluginOwnerId OwnerId { get; private set; }
-    
-    public string Name { get; private set; }
-    
-    public string? Description { get; private set; }
-    
-    public string Version { get; private set; }
-    
-    public PluginHash Hash { get; private set; }
-    
-    public IReadOnlyList<PluginFunction> Functions => _functions.AsReadOnly();
-    private List<PluginFunction> _functions;
-    
-    private Plugin() { }
 
-    private Plugin(PluginOwnerId ownerId, string name, string? description, string version, PluginHash hash, IReadOnlyList<FunctionDescription> functions)
+    public PluginCollectionId CollectionId { get; private set; }
+
+    public string Name { get; private set; }
+
+    public string? Description { get; private set; }
+
+    // soft delete, queued commands and run history still point at the plugin
+    public bool IsRemoved { get; private set; }
+
+    // the author lets new releases reach clients that turned auto update on
+    public bool AllowsAutoUpdate { get; private set; }
+
+    public PluginReleaseId CurrentReleaseId { get; private set; }
+
+    public PluginRelease CurrentRelease => _releases.Single(r => r.Id == CurrentReleaseId);
+
+    // installations may use older releases, so every release stays
+    public IReadOnlyList<PluginRelease> Releases => _releases.AsReadOnly();
+    private List<PluginRelease> _releases;
+
+    public IReadOnlyList<FunctionDocumentation> Documentation => _documentation.AsReadOnly();
+    private List<FunctionDocumentation> _documentation;
+
+    public IReadOnlyList<PluginVariable> Variables => _variables.AsReadOnly();
+    private List<PluginVariable> _variables;
+
+    // ef core fills the properties
+#pragma warning disable CS8618
+    private Plugin() { }
+#pragma warning restore CS8618
+
+    private Plugin(PluginCollectionId collectionId, string name, AssemblyContents contents)
     {
         Id = new PluginId(Guid.NewGuid());
-        
-        OwnerId = ownerId;
-        Name = name;
+        CollectionId = collectionId;
+        Name = name.Trim();
+        _releases = [];
+        _documentation = [];
+        _variables = [];
+
+        AddRelease(contents);
+    }
+
+    // only through PluginCollection.AddPlugin, which checks the name in the collection
+    internal static Plugin Create(PluginCollectionId collectionId, string name, AssemblyContents contents)
+    {
+        return new Plugin(collectionId, name, contents);
+    }
+
+    public PluginRelease? FindRelease(PluginReleaseId releaseId)
+    {
+        return _releases.FirstOrDefault(r => r.Id == releaseId);
+    }
+
+    public FunctionDocumentation? FindDocumentation(string functionName)
+    {
+        return _documentation.FirstOrDefault(d => d.FunctionName == functionName);
+    }
+
+    public PluginVariable? FindVariable(PluginVariableId variableId)
+    {
+        return _variables.FirstOrDefault(v => v.Id == variableId);
+    }
+
+    // the new release becomes current, installations move to it by auto update or by hand
+    public void UploadRelease(AssemblyContents contents)
+    {
+        CheckRule(new PluginMustNotBeRemovedRule(IsRemoved));
+
+        var release = AddRelease(contents);
+
+        AddDomainEvent(new PluginReleasePublishedDomainEvent(Id, release.Id));
+    }
+
+    // collection plugins are the plugins of the collection the handler loaded
+    public void ChangeDetails(IReadOnlyList<Plugin> collectionPlugins, string name, string? description)
+    {
+        CheckRule(new PluginMustNotBeRemovedRule(IsRemoved));
+        CheckRule(new PluginNameMustBeProvidedRule(name));
+        CheckRule(new PluginNameMustBeUniqueInCollectionRule(
+            collectionPlugins.Where(p => p.CollectionId == CollectionId && p.Id != Id).ToList(), name));
+
+        Name = name.Trim();
         Description = description;
-        Version = version;
-        Hash = hash;
-        
-        _functions = functions.Select(f => PluginFunction.Create(Id, f)).ToList();
-        
-        AddDomainEvent(new PluginAddedDomainEvent(OwnerId, Id, _functions.Select(f => f.Id).ToList()));
     }
 
-    internal static Plugin Create(PluginOwnerId ownerId, string name, string? description, string version, PluginHash hash, IReadOnlyList<FunctionDescription> functions)
+    public void DescribeFunction(string functionName, string description)
     {
-        return new Plugin(ownerId, name, description, version, hash, functions);
+        CheckFunction(functionName);
+
+        FindDocumentation(functionName)!.Describe(description);
+
+        AddDomainEvent(new PluginDocumentationChangedDomainEvent(Id));
     }
 
-    internal void Remove()
+    public void DescribeParameter(string functionName, string parameterName, string description)
     {
-        AddDomainEvent(new PluginRemovedDomainEvent(OwnerId, Id));
+        CheckParameter(functionName, parameterName);
+
+        FindDocumentation(functionName)!.DescribeParameter(parameterName, description);
+
+        AddDomainEvent(new PluginDocumentationChangedDomainEvent(Id));
+    }
+
+    // the parameter type must accept the variable type in every release that has the parameter
+    public void BindParameter(string functionName, string parameterName, PluginVariableId variableId, BindingMode mode)
+    {
+        CheckParameter(functionName, parameterName);
+        CheckRule(new VariableMustExistRule(_variables, variableId));
+
+        var variable = FindVariable(variableId)!;
+        foreach (var parameter in ParameterInReleases(functionName, parameterName))
+        {
+            CheckRule(new BoundParameterTypeMustMatchVariableRule(parameter.Type, variable.Type));
+        }
+
+        FindDocumentation(functionName)!.Bind(parameterName, new ParameterBinding(variableId, mode));
+
+        AddDomainEvent(new PluginDocumentationChangedDomainEvent(Id));
+    }
+
+    public void UnbindParameter(string functionName, string parameterName)
+    {
+        CheckParameter(functionName, parameterName);
+
+        FindDocumentation(functionName)!.Unbind(parameterName);
+
+        AddDomainEvent(new PluginDocumentationChangedDomainEvent(Id));
+    }
+
+    // the default value gives every installation a value at once
+    public PluginVariableId DefineVariable(string key, TypeDescription type, string defaultJson)
+    {
+        CheckRule(new PluginMustNotBeRemovedRule(IsRemoved));
+        CheckRule(new VariableKeyMustBeProvidedRule(key));
+        CheckRule(new VariableKeyMustBeUniqueRule(_variables, key));
+        CheckRule(new VariableTypeMustBeSimpleRule(type));
+        CheckRule(new ValueMustMatchTypeRule(type, defaultJson));
+
+        var variable = PluginVariable.Create(key, type, defaultJson);
+        _variables.Add(variable);
+
+        return variable.Id;
+    }
+
+    // bindings go first; values left in installations are ignored
+    public void RemoveVariable(PluginVariableId variableId)
+    {
+        CheckRule(new PluginMustNotBeRemovedRule(IsRemoved));
+        CheckRule(new VariableMustExistRule(_variables, variableId));
+        CheckRule(new VariableMustNotBeBoundRule(_documentation, variableId));
+
+        _variables.RemoveAll(v => v.Id == variableId);
+    }
+
+    // counts when a release is published, so turning it off later changes no installation
+    public void SetAutoUpdatePolicy(bool allowsAutoUpdate)
+    {
+        CheckRule(new PluginMustNotBeRemovedRule(IsRemoved));
+
+        AllowsAutoUpdate = allowsAutoUpdate;
+    }
+
+    // installations go by internal commands, one per client, the row stays as removed
+    public void Remove()
+    {
+        CheckRule(new PluginMustNotBeRemovedRule(IsRemoved));
+
+        IsRemoved = true;
+
+        AddDomainEvent(new PluginRemovedFromCollectionDomainEvent(Id, CollectionId));
+    }
+
+    [MemberNotNull(nameof(CurrentReleaseId))]
+    private PluginRelease AddRelease(AssemblyContents contents)
+    {
+        CheckRule(new PluginHashMustBeSha256Rule(contents.Hash));
+        CheckRule(new ReleaseMustDifferFromEarlierRule(_releases, contents.Hash));
+        CheckRule(new FunctionNamesMustBeUniqueRule(contents.Functions));
+        CheckBindingsStillFit(contents.Functions);
+
+        var release = PluginRelease.Create(contents);
+        _releases.Add(release);
+        CurrentReleaseId = release.Id;
+
+        AddMissingDocumentation(contents);
+
+        return release;
+    }
+
+    // a binding made for earlier releases must fit the parameter of the same name in the new one
+    private void CheckBindingsStillFit(IReadOnlyList<FunctionSignature> functions)
+    {
+        foreach (var function in functions)
+        {
+            var bindings = FindDocumentation(function.Name)?.Parameters.Where(p => p.Binding is not null) ?? [];
+            foreach (var bound in bindings)
+            {
+                if (function.FindParameter(bound.ParameterName) is { } parameter && FindVariable(bound.Binding!.VariableId) is { } variable)
+                {
+                    CheckRule(new BoundParameterTypeMustMatchVariableRule(parameter.Type, variable.Type));
+                }
+            }
+        }
+    }
+
+    // functions known by name keep their documentation, new ones get an empty entry; hints fill empty fields
+    private void AddMissingDocumentation(AssemblyContents contents)
+    {
+        foreach (var function in contents.Functions)
+        {
+            var documentation = FindDocumentation(function.Name);
+            if (documentation is null)
+            {
+                documentation = FunctionDocumentation.Create(function.Name);
+                _documentation.Add(documentation);
+            }
+
+            if (contents.Hints.FirstOrDefault(h => h.FunctionName == function.Name) is { } hint)
+            {
+                documentation.Prefill(hint);
+            }
+        }
+    }
+
+    private IEnumerable<ParameterSignature> ParameterInReleases(string functionName, string parameterName)
+    {
+        return _releases
+            .Select(r => r.FindFunction(functionName)?.FindParameter(parameterName))
+            .OfType<ParameterSignature>();
+    }
+
+    // a function of any release, documentation covers older releases too
+    private void CheckFunction(string functionName)
+    {
+        CheckRule(new PluginMustNotBeRemovedRule(IsRemoved));
+        CheckRule(new FunctionMustExistRule(_releases, functionName));
+    }
+
+    private void CheckParameter(string functionName, string parameterName)
+    {
+        CheckFunction(functionName);
+        CheckRule(new ParameterMustExistRule(_releases, functionName, parameterName));
     }
 }

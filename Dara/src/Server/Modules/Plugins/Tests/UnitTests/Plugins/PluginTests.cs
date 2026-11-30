@@ -1,199 +1,283 @@
-using Dara.Server.BuildingBlocks.Domain.Exceptions;
-using Dara.Server.Modules.Plugins.Domain.PluginOwners.Rules;
+using Dara.Server.Modules.Plugins.Domain.PluginCollections.Rules;
 using Dara.Server.Modules.Plugins.Domain.Plugins;
-using Dara.Server.Modules.Plugins.Domain.Plugins.Descriptions;
 using Dara.Server.Modules.Plugins.Domain.Plugins.Events;
+using Dara.Server.Modules.Plugins.Domain.Plugins.Rules;
+using Dara.Server.Modules.Plugins.Domain.Types;
 using static Dara.Server.Modules.Plugins.UnitTests.PluginSamples;
 
 namespace Dara.Server.Modules.Plugins.UnitTests.Plugins;
 
 public class PluginTests
 {
-    [Fact]
-    public void CreatedPluginKeepsTheFullDescriptionAndRaisesAddedEvent()
-    {
-        var owner = Owner();
-
-        var plugin = owner.AddSample(functions: [SaveFile, Function("Ping")]);
-
-        Assert.Equal(owner.Id, plugin.OwnerId);
-        Assert.Equal(new[] { "SaveFile", "Ping" }, plugin.Functions.Select(f => f.Name));
-        var saveFile = plugin.Functions[0].GetDescription();
-        Assert.Equal(SaveFile.Parameters, saveFile.Parameters);
-        Assert.Equal(SaveFile.Returns, saveFile.Returns);
-
-        var added = Assert.IsType<PluginAddedDomainEvent>(Assert.Single(plugin.DomainEvents));
-        Assert.Equal(plugin.Id, added.PluginId);
-        Assert.Equal(plugin.Functions.Select(f => f.Id), added.FunctionIds);
-    }
+    private static readonly FunctionHint SaveHint = new("Files.Save", "Saves a file", [new("path", "Where to save")]);
 
     [Fact]
-    public void OptionalParameterKeepsItsDefault()
+    public void NewPluginHasItsFirstReleaseAsCurrent()
     {
-        var plugin = Owner().AddSample();
+        var plugin = Sample(Contents('A'));
 
-        var overwrite = plugin.Functions[0].Parameters.Single(p => p.Name == "overwrite");
-
-        Assert.False(overwrite.Required);
-        Assert.Equal("false", overwrite.Type.Default);
+        var release = Assert.Single(plugin.Releases);
+        Assert.Equal(release.Id, plugin.CurrentReleaseId);
+        Assert.Equal(Hash('a'), release.Hash);
+        Assert.Equal("1.0.0", release.Version);
+        Assert.Equal(["Files.Save"], release.Functions.Select(f => f.Name));
+        Assert.False(plugin.IsRemoved);
+        Assert.False(plugin.AllowsAutoUpdate);
+        Assert.Empty(plugin.DomainEvents);
     }
 
     [Fact]
-    public void RichDescriptionIsValid()
+    public void FunctionNameIsClassAndMethod()
     {
-        var address = new TypeDescription(TypeKind.Object, Nullable: true, Properties:
-        [
-            new("street", Text, true),
-            new("zip", Text with { Nullable = true, MaxLength = 6 }, false)
-        ]);
-        var function = new FunctionDescription("Find", null,
-        [
-            new("id", Text with { Format = "uuid" }, true),
-            new("color", Text with { Nullable = true, Enum = ["Red", "Green"] }, true),
-            new("level", Integer with { Minimum = 1, Maximum = 10, Default = "5" }, false),
-            new("matrix", new TypeDescription(TypeKind.Array, MinItems: 1, Items: new TypeDescription(TypeKind.Array, Items: Integer)), true),
-            new("counts", new TypeDescription(TypeKind.Object, AdditionalProperties: Integer), true),
-            new("home", address, true),
-            new("extra", new TypeDescription(TypeKind.Any, Description: "anything", Default: "null"), false)
-        ], address);
+        var signature = new FunctionSignature("Dara.Samples.Lights.Room", "TurnOn", [], null);
 
-        var plugin = Owner().AddSample(functions: [function]);
-
-        Assert.Single(plugin.Functions);
+        Assert.Equal("Room.TurnOn", signature.Name);
     }
 
     [Fact]
-    public void PluginNameMustBeProvided()
+    public void EveryFunctionGetsDocumentationPrefilledByHints()
     {
-        AssertBroken<PluginNameMustBeProvidedRule>(() => Owner().AddSample(name: " "));
+        var plugin = Sample(Contents(functions: [SaveFile, Function("Files", "Delete")], hints: [SaveHint]));
+
+        var save = plugin.FindDocumentation("Files.Save")!;
+        Assert.Equal("Saves a file", save.Description);
+        Assert.Equal("Where to save", save.FindParameter("path")!.Description);
+        Assert.Equal("", plugin.FindDocumentation("Files.Delete")!.Description);
     }
 
     [Fact]
-    public void FunctionNamesMustBeUniqueIgnoringCase()
+    public void NewReleaseKeepsDocumentationByNameAndBecomesCurrent()
     {
-        Owner().AddSample(functions: [Function("Save"), Function("Load")]);
+        var plugin = Sample();
+        plugin.DescribeFunction("Files.Save", "Saves text to a file");
+        var first = plugin.CurrentReleaseId;
 
-        AssertBroken<FunctionNamesMustBeUniqueRule>(() => Owner().AddSample(functions: [Function("Save"), Function("save")]));
+        plugin.UploadRelease(Contents('b', [SaveFile, Function("Files", "Delete")], [SaveHint with { Description = "Other" }], "1.1.0"));
+
+        Assert.Equal(2, plugin.Releases.Count);
+        Assert.NotEqual(first, plugin.CurrentReleaseId);
+        Assert.Equal("1.1.0", plugin.CurrentRelease.Version);
+        Assert.Equal("Saves text to a file", plugin.FindDocumentation("Files.Save")!.Description);
+        Assert.Equal("", plugin.FindDocumentation("Files.Delete")!.Description);
+        var published = Assert.IsType<PluginReleasePublishedDomainEvent>(plugin.DomainEvents.Last());
+        Assert.Equal(plugin.CurrentReleaseId, published.ReleaseId);
     }
 
     [Fact]
-    public void ParameterNamesMustBeUnique()
+    public void ReleaseMustDifferFromEarlierIgnoringCase()
     {
-        Owner().AddSample(functions: [Function("Save", new PropertyDescription("path", Text, true), new PropertyDescription("Path", Text, true))]);
+        var plugin = Sample(Contents('a'));
 
-        AssertBroken<PropertyNamesMustBeUniqueRule>(() =>
-            Owner().AddSample(functions: [Function("Save", new PropertyDescription("path", Text, true), new PropertyDescription("path", Integer, true))]));
+        AssertBroken<ReleaseMustDifferFromEarlierRule>(() => plugin.UploadRelease(Contents('A')));
     }
 
     [Fact]
-    public void PropertyNamesMustBeUniqueInNestedObjects()
+    public void HashMustBeSha256()
     {
-        var nested = new TypeDescription(TypeKind.Object, Properties: [new("a", Text, true), new("a", Text, false)]);
-        var array = new TypeDescription(TypeKind.Array, Items: nested);
-
-        AssertBroken<PropertyNamesMustBeUniqueRule>(() => Owner().AddSample(functions: [Function("Save", new PropertyDescription("items", array, true))]));
-    }
-
-    [Theory]
-    [InlineData("Save_File")]
-    [InlineData("_save")]
-    [InlineData("s")]
-    public void AllowedFunctionNamesFitProviders(string name)
-    {
-        Owner().AddSample(functions: [Function(name)]);
-    }
-
-    [Theory]
-    [InlineData("Save File")]
-    [InlineData("1save")]
-    [InlineData("save-file")]
-    [InlineData("save.file")]
-    [InlineData("zapisz_plik_ąę")]
-    [InlineData("")]
-    public void FunctionNamesOutsideProviderLimitsAreRejected(string name)
-    {
-        AssertBroken<NamesMustFitProviderLimitsRule>(() => Owner().AddSample(functions: [Function(name)]));
+        AssertBroken<PluginHashMustBeSha256Rule>(() => Sample(Contents() with { Hash = "abc" }));
+        AssertBroken<PluginHashMustBeSha256Rule>(() => Sample(Contents() with { Hash = new string('g', 64) }));
     }
 
     [Fact]
-    public void NamesAreLimitedTo64Characters()
+    public void OverloadsAndNamesDifferingInCaseAreRejected()
     {
-        Owner().AddSample(functions: [Function(new string('a', 64))]);
+        var overload = Function("Files", "Save", Parameter("path"));
+        var lowercase = Function("files", "save");
 
-        AssertBroken<NamesMustFitProviderLimitsRule>(() => Owner().AddSample(functions: [Function(new string('a', 65))]));
+        AssertBroken<FunctionNamesMustBeUniqueRule>(() => Sample(Contents(functions: [SaveFile, overload])));
+        AssertBroken<FunctionNamesMustBeUniqueRule>(() => Sample(Contents(functions: [SaveFile, lowercase])));
     }
 
     [Fact]
-    public void NestedPropertyNamesFitProviderLimits()
+    public void DescribingRaisesDocumentationChanged()
     {
-        var nested = new TypeDescription(TypeKind.Object, Properties: [new("zip-code", Text, true)]);
+        var plugin = Sample();
 
-        AssertBroken<NamesMustFitProviderLimitsRule>(() => Owner().AddSample(functions: [Function("Save", new PropertyDescription("address", nested, true))]));
-    }
+        plugin.DescribeFunction("Files.Save", " Saves a file ");
+        plugin.DescribeParameter("Files.Save", "content", "Text of the file");
 
-    // one broken thing per case, the rest of the description is valid
-    private static readonly Dictionary<string, PropertyDescription> InvalidParameters = new()
-    {
-        ["array without items"] = new("p", new TypeDescription(TypeKind.Array), true),
-        ["items on a string"] = new("p", Text with { Items = Text }, true),
-        ["enum on an integer"] = new("p", Integer with { Enum = ["1"] }, true),
-        ["empty enum"] = new("p", Text with { Enum = [] }, true),
-        ["repeated enum value"] = new("p", Text with { Enum = ["a", "a"] }, true),
-        ["minimum on a string"] = new("p", Text with { Minimum = 1 }, true),
-        ["length on an integer"] = new("p", Integer with { MaxLength = 3 }, true),
-        ["format on an integer"] = new("p", Integer with { Format = "uuid" }, true),
-        ["properties on a string"] = new("p", Text with { Properties = [] }, true),
-        ["item limits on an object"] = new("p", new TypeDescription(TypeKind.Object, MinItems: 1), true),
-        ["minimum above maximum"] = new("p", Integer with { Minimum = 10, Maximum = 1 }, true),
-        ["min length above max length"] = new("p", Text with { MinLength = 5, MaxLength = 2 }, true),
-        ["negative limit"] = new("p", Text with { MinLength = -1 }, true),
-        ["pattern is not a regex"] = new("p", Text with { Pattern = "([" }, true),
-        ["default is not json"] = new("p", Text with { Default = "{" }, false),
-        ["required with a default"] = new("p", Integer with { Default = "5" }, true),
-        ["nullable any"] = new("p", new TypeDescription(TypeKind.Any, Nullable: true), true),
-        ["unknown kind"] = new("p", new TypeDescription((TypeKind)42), true),
-        ["invalid nested item"] = new("p", new TypeDescription(TypeKind.Array, Items: new TypeDescription(TypeKind.Array)), true),
-        ["invalid dictionary value"] = new("p", new TypeDescription(TypeKind.Object, AdditionalProperties: Integer with { Pattern = "a" }), true)
-    };
-
-    public static TheoryData<string> InvalidParameterNames => new(InvalidParameters.Keys);
-
-    [Theory]
-    [MemberData(nameof(InvalidParameterNames))]
-    public void InvalidTypeDescriptionIsRejected(string name)
-    {
-        var function = Function("Save", InvalidParameters[name]);
-
-        AssertBroken<TypeDescriptionMustBeValidRule>(() => Owner().AddSample(functions: [function]));
+        Assert.Equal("Saves a file", plugin.FindDocumentation("Files.Save")!.Description);
+        Assert.Equal("Text of the file", plugin.FindDocumentation("Files.Save")!.FindParameter("content")!.Description);
+        Assert.Equal(2, plugin.DomainEvents.OfType<PluginDocumentationChangedDomainEvent>().Count());
     }
 
     [Fact]
-    public void InvalidReturnTypeIsRejected()
+    public void DescribedFunctionAndParameterMustExist()
     {
-        var function = Function("Load") with { Returns = new TypeDescription(TypeKind.Array) };
+        var plugin = Sample();
 
-        var exception = AssertBroken<TypeDescriptionMustBeValidRule>(() => Owner().AddSample(functions: [function]));
-        Assert.Contains("Load returns", exception.Message);
+        AssertBroken<FunctionMustExistRule>(() => plugin.DescribeFunction("Files.Load", "x"));
+        AssertBroken<ParameterMustExistRule>(() => plugin.DescribeParameter("Files.Save", "size", "x"));
     }
 
     [Fact]
-    public void HashMustBeSha256AndIsStoredLowercase()
+    public void FunctionOfOlderReleaseCanStillBeDescribed()
     {
-        var owner = Owner();
+        var plugin = Sample(Contents('a', [SaveFile, Function("Files", "Delete", Parameter("path"))]));
+        plugin.UploadRelease(Contents('b', [SaveFile]));
 
-        var plugin = owner.AddSample(hash: 'A');
+        plugin.DescribeParameter("Files.Delete", "path", "File to delete");
 
-        Assert.Equal(new string('a', 64), plugin.Hash.Value);
-        AssertBroken<PluginCannotBeAddedTwiceRule>(() => owner.AddSample(name: "Copy", hash: 'a', owned: [plugin]));
-        AssertBroken<PluginHashMustBeSha256Rule>(() => Owner().AddPlugin([], "Files", null, "1.0.0", new PluginHash("abc"), [SaveFile]));
-        AssertBroken<PluginHashMustBeSha256Rule>(() => Owner().AddSample(hash: 'g'));
+        Assert.Equal("File to delete", plugin.FindDocumentation("Files.Delete")!.FindParameter("path")!.Description);
     }
 
-    private static BuisnessRuleValidationException AssertBroken<TRule>(Action action)
+    [Fact]
+    public void HintsFillOnlyEmptyFields()
     {
-        var exception = Assert.Throws<BuisnessRuleValidationException>(action);
-        Assert.IsType<TRule>(exception.BrokenRule);
-        return exception;
+        var plugin = Sample();
+        plugin.DescribeParameter("Files.Save", "path", "Mine");
+
+        plugin.UploadRelease(Contents('b', hints: [SaveHint with { Parameters = [new("path", "Hint"), new("content", "Body")] }]));
+
+        var save = plugin.FindDocumentation("Files.Save")!;
+        Assert.Equal("Saves a file", save.Description);
+        Assert.Equal("Mine", save.FindParameter("path")!.Description);
+        Assert.Equal("Body", save.FindParameter("content")!.Description);
     }
 
+    [Fact]
+    public void VariableGetsIdAndDefault()
+    {
+        var plugin = Sample();
+
+        var id = plugin.DefineVariable(" docsPath ", Text, "\"C:/docs\"");
+
+        var variable = plugin.FindVariable(id)!;
+        Assert.Equal("docsPath", variable.Key);
+        Assert.Equal("\"C:/docs\"", variable.DefaultJson);
+    }
+
+    [Fact]
+    public void VariableRulesAreChecked()
+    {
+        var plugin = Sample();
+        plugin.DefineVariable("docsPath", Text, "\"C:/docs\"");
+
+        AssertBroken<VariableKeyMustBeProvidedRule>(() => plugin.DefineVariable(" ", Text, "\"x\""));
+        AssertBroken<VariableKeyMustBeUniqueRule>(() => plugin.DefineVariable("DocsPath", Text, "\"x\""));
+        AssertBroken<VariableTypeMustBeSimpleRule>(() => plugin.DefineVariable("paths", new ArrayType(Text), "[]"));
+        AssertBroken<ValueMustMatchTypeRule>(() => plugin.DefineVariable("count", Integer, "\"12\""));
+        AssertBroken<ValueMustMatchTypeRule>(() => plugin.DefineVariable("count", Integer, "not json"));
+    }
+
+    [Fact]
+    public void BoundParameterIsDocumentedWithItsMode()
+    {
+        var plugin = Sample();
+        var docsPath = plugin.DefineVariable("docsPath", Text, "\"C:/docs\"");
+
+        plugin.BindParameter("Files.Save", "path", docsPath, BindingMode.Fixed);
+
+        var binding = plugin.FindDocumentation("Files.Save")!.FindParameter("path")!.Binding;
+        Assert.Equal(new ParameterBinding(docsPath, BindingMode.Fixed), binding);
+        Assert.IsType<PluginDocumentationChangedDomainEvent>(Assert.Single(plugin.DomainEvents));
+    }
+
+    [Fact]
+    public void BindingKeepsDescriptionAndDescribingKeepsBinding()
+    {
+        var plugin = Sample();
+        var docsPath = plugin.DefineVariable("docsPath", Text, "\"C:/docs\"");
+        plugin.DescribeParameter("Files.Save", "path", "Where to save");
+
+        plugin.BindParameter("Files.Save", "path", docsPath, BindingMode.Preset);
+        plugin.DescribeParameter("Files.Save", "path", "Folder");
+
+        var path = plugin.FindDocumentation("Files.Save")!.FindParameter("path")!;
+        Assert.Equal("Folder", path.Description);
+        Assert.Equal(BindingMode.Preset, path.Binding!.Mode);
+    }
+
+    [Fact]
+    public void ParameterTypeMustAcceptVariableType()
+    {
+        var count = Function("Lights", "Dim", Parameter("level", Integer with { Minimum = 0, Maximum = 10 }));
+        var plugin = Sample(Contents(functions: [count]));
+        var narrow = plugin.DefineVariable("narrow", Integer with { Minimum = 1, Maximum = 5 }, "3");
+        var wide = plugin.DefineVariable("wide", Integer, "3");
+        var text = plugin.DefineVariable("text", Text, "\"3\"");
+
+        plugin.BindParameter("Lights.Dim", "level", narrow, BindingMode.Preset);
+
+        AssertBroken<BoundParameterTypeMustMatchVariableRule>(() => plugin.BindParameter("Lights.Dim", "level", wide, BindingMode.Preset));
+        AssertBroken<BoundParameterTypeMustMatchVariableRule>(() => plugin.BindParameter("Lights.Dim", "level", text, BindingMode.Fixed));
+    }
+
+    [Fact]
+    public void BoundVariableMustExist()
+    {
+        var plugin = Sample();
+
+        AssertBroken<VariableMustExistRule>(() => plugin.BindParameter("Files.Save", "path", new PluginVariableId(Guid.NewGuid()), BindingMode.Fixed));
+    }
+
+    [Fact]
+    public void NewReleaseMustKeepBindingsFitting()
+    {
+        var plugin = Sample();
+        var docsPath = plugin.DefineVariable("docsPath", Text, "\"C:/docs\"");
+        plugin.BindParameter("Files.Save", "path", docsPath, BindingMode.Fixed);
+        var changedPath = Function("Files", "Save", Parameter("path", Integer), Parameter("content"));
+
+        AssertBroken<BoundParameterTypeMustMatchVariableRule>(() => plugin.UploadRelease(Contents('b', [changedPath])));
+
+        plugin.UploadRelease(Contents('c', [Function("Files", "Save", Parameter("content"))]));
+        Assert.Equal(2, plugin.Releases.Count);
+    }
+
+    [Fact]
+    public void BoundVariableCannotBeRemovedUntilUnbound()
+    {
+        var plugin = Sample();
+        var docsPath = plugin.DefineVariable("docsPath", Text, "\"C:/docs\"");
+        plugin.BindParameter("Files.Save", "path", docsPath, BindingMode.Fixed);
+
+        AssertBroken<VariableMustNotBeBoundRule>(() => plugin.RemoveVariable(docsPath));
+
+        plugin.UnbindParameter("Files.Save", "path");
+        plugin.RemoveVariable(docsPath);
+
+        Assert.Empty(plugin.Variables);
+        Assert.Null(plugin.FindDocumentation("Files.Save")!.FindParameter("path")!.Binding);
+        AssertBroken<VariableMustExistRule>(() => plugin.RemoveVariable(docsPath));
+    }
+
+    [Fact]
+    public void AutoUpdatePolicyCanBeChanged()
+    {
+        var plugin = Sample();
+
+        plugin.SetAutoUpdatePolicy(true);
+
+        Assert.True(plugin.AllowsAutoUpdate);
+    }
+
+    [Fact]
+    public void DetailsChangeWithUniqueName()
+    {
+        var collection = Collection();
+        var files = collection.AddSample("Files");
+        var lights = collection.AddSample("Lights", Contents('b'), [files]);
+
+        files.ChangeDetails([files, lights], "Files", "Documents on disk");
+
+        Assert.Equal("Documents on disk", files.Description);
+        AssertBroken<PluginNameMustBeUniqueInCollectionRule>(() => files.ChangeDetails([files, lights], "lights", null));
+    }
+
+    [Fact]
+    public void RemovedPluginRaisesEventAndRejectsChanges()
+    {
+        var plugin = Sample();
+
+        plugin.Remove();
+
+        Assert.True(plugin.IsRemoved);
+        var removed = Assert.IsType<PluginRemovedFromCollectionDomainEvent>(Assert.Single(plugin.DomainEvents));
+        Assert.Equal(plugin.CollectionId, removed.CollectionId);
+        AssertBroken<PluginMustNotBeRemovedRule>(() => plugin.Remove());
+        AssertBroken<PluginMustNotBeRemovedRule>(() => plugin.UploadRelease(Contents('b')));
+        AssertBroken<PluginMustNotBeRemovedRule>(() => plugin.DescribeFunction("Files.Save", "x"));
+        AssertBroken<PluginMustNotBeRemovedRule>(() => plugin.DefineVariable("x", Text, "\"x\""));
+    }
 }

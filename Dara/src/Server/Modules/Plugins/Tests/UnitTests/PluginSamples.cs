@@ -1,31 +1,51 @@
-using Dara.Server.Modules.Plugins.Domain.PluginOwners;
+using Dara.Server.BuildingBlocks.Domain;
+using Dara.Server.BuildingBlocks.Domain.Exceptions;
+using Dara.Server.Modules.Plugins.Domain.Common;
+using Dara.Server.Modules.Plugins.Domain.PluginCollections;
 using Dara.Server.Modules.Plugins.Domain.Plugins;
-using Dara.Server.Modules.Plugins.Domain.Plugins.Descriptions;
+using Dara.Server.Modules.Plugins.Domain.Types;
 
 namespace Dara.Server.Modules.Plugins.UnitTests;
 
 // small valid plugins for the rule tests, each test breaks one thing
 internal static class PluginSamples
 {
-    public static TypeDescription Text => new(TypeKind.String);
+    public static readonly StringType Text = new();
+    public static readonly IntegerType Integer = new();
+    public static readonly BooleanType Boolean = new();
 
-    public static TypeDescription Integer => new(TypeKind.Integer);
+    public static UserId User() => new(Guid.NewGuid());
 
-    public static PluginHash Hash(char digit) => new(new string(digit, 64));
+    public static string Hash(char digit) => new(digit, 64);
 
-    public static FunctionDescription Function(string name, params PropertyDescription[] parameters)
-        => new(name, $"{name} description", parameters, null);
+    public static ParameterSignature Parameter(string name, TypeDescription? type = null, bool isRequired = true, string? defaultJson = null)
+        => new(name, type ?? Text, isRequired, defaultJson);
 
-    public static FunctionDescription SaveFile => new("SaveFile", "Saves a file",
-    [
-        new PropertyDescription("path", Text with { Pattern = "^/" }, true),
-        new PropertyDescription("content", Text with { ContentEncoding = "base64" }, true),
-        new PropertyDescription("overwrite", new TypeDescription(TypeKind.Boolean, Default: "false"), false)
-    ], new TypeDescription(TypeKind.Boolean));
+    public static FunctionSignature Function(string className, string methodName, params ParameterSignature[] parameters)
+        => new($"Dara.Samples.{className}", methodName, parameters, null);
 
-    public static PluginOwner Owner() => PluginOwner.CreateDefault(new PluginOwnerId(Guid.NewGuid()));
+    // Files.Save(string path, string content, bool overwrite = false) returning bool
+    public static FunctionSignature SaveFile => Function("Files", "Save",
+        Parameter("path"),
+        Parameter("content"),
+        Parameter("overwrite", Boolean, false, "false")) with { Returns = Boolean };
 
-    public static Plugin AddSample(this PluginOwner owner, string name = "Files", char hash = 'a',
-        IReadOnlyList<FunctionDescription>? functions = null, IReadOnlyList<Plugin>? owned = null)
-        => owner.AddPlugin(owned ?? [], name, "Plugin description", "1.0.0", Hash(hash), functions ?? [SaveFile]);
+    public static AssemblyContents Contents(char hash = 'a', IReadOnlyList<FunctionSignature>? functions = null,
+        IReadOnlyList<FunctionHint>? hints = null, string version = "1.0.0")
+        => new(Hash(hash), version, functions ?? [SaveFile], hints ?? []);
+
+    public static PluginCollection Collection(string name = "Home", bool isDefault = false)
+        => PluginCollection.Create(User(), name, null, isDefault);
+
+    public static Plugin AddSample(this PluginCollection collection, string name = "Files", AssemblyContents? contents = null,
+        IReadOnlyList<Plugin>? collectionPlugins = null)
+        => collection.AddPlugin(collectionPlugins ?? [], name, contents ?? Contents());
+
+    public static Plugin Sample(AssemblyContents? contents = null) => Collection().AddSample(contents: contents);
+
+    public static void AssertBroken<TRule>(Action action) where TRule : IBuisnessRule
+    {
+        var exception = Assert.Throws<BuisnessRuleValidationException>(action);
+        Assert.IsType<TRule>(exception.BrokenRule);
+    }
 }
