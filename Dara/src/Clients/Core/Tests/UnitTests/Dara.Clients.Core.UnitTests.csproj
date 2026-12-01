@@ -11,6 +11,12 @@
 
     <ItemGroup>
         <PackageReference Include="xunit.v3" Version="4.0.3" />
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
+    </ItemGroup>
+
+    <!-- plugin .dll files compiled in the test, the same helper as the tests of the plugins module -->
+    <ItemGroup>
+        <Compile Include="..\..\..\..\Server\Modules\Plugins\Tests\IntegrationTests\TestAssemblies.cs" LinkBase="Plugins" />
     </ItemGroup>
 
     <ItemGroup>

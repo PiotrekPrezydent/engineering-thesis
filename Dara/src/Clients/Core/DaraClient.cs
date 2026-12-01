@@ -1,6 +1,7 @@
 using Dara.Clients.Core.Api;
 using Dara.Clients.Core.Connection;
 using Dara.Clients.Core.Events;
+using Dara.Clients.Core.Plugins;
 using Dara.Clients.Core.Session;
 using Dara.Clients.Core.State;
 using Dara.Shared.Contracts;
@@ -18,6 +19,7 @@ public sealed class DaraClient : IAsyncDisposable
     private readonly HttpClient _http;
     private readonly ClientSession _session;
     private readonly HubConnector _hub;
+    private readonly PluginRuntime _plugins;
     private readonly ILogger _logger;
 
     public DaraClient(DaraClientOptions options, ILoggerFactory? loggerFactory = null, IClientStateStore? stateStore = null)
@@ -29,6 +31,7 @@ public sealed class DaraClient : IAsyncDisposable
         _session = new ClientSession(_http, stateStore ?? new FileClientStateStore(options.DataFolder), loggers.CreateLogger<ClientSession>());
         _session.Ended += reason => Raise(new SessionEnded(reason));
         Api = new DaraApiClient(_http, _session.GetAccessTokenAsync);
+        _plugins = new PluginRuntime(Api, new PluginFileStore(options.DataFolder), Raise, loggers.CreateLogger<PluginRuntime>());
         _hub = new HubConnector(new Uri(options.ServerUrl, Connections.HubName), _session, new HubNotifications(Raise, OnPluginsChanged),
             ExecuteStep, Raise, OnConnected, loggers.CreateLogger<HubConnector>());
     }
@@ -39,6 +42,9 @@ public sealed class DaraClient : IAsyncDisposable
     public Guid? UserId => _session.UserId;
     public Guid? ClientId => _session.ClientId;
     public bool IsConnected => _hub.IsConnected;
+
+    // the installations of this client after the last synchronization of the plugins
+    public IReadOnlyList<InstallationView> Plugins => _plugins.Installations;
 
     // raised on the thread that saw it; a handler that throws is logged and does not stop the client
     public event Action<DaraClientEvent>? EventRaised;
@@ -81,6 +87,19 @@ public sealed class DaraClient : IAsyncDisposable
     {
         await _hub.DisconnectAsync(cancellationToken);
         await _session.LogoutAsync(cancellationToken);
+        await _plugins.ClearAsync();
+    }
+
+    // asks for a synchronization of the plugins (it also runs on every connection and on every signal of the hub)
+    public void SyncPlugins()
+    {
+        _plugins.RequestSync();
+    }
+
+    // waits until no synchronization of the plugins runs or is asked for
+    public Task WhenPluginsSyncedAsync(CancellationToken cancellationToken = default)
+    {
+        return _plugins.WhenIdleAsync(cancellationToken);
     }
 
     public async Task ConnectAsync(CancellationToken cancellationToken = default)
@@ -99,6 +118,7 @@ public sealed class DaraClient : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await _hub.DisposeAsync();
+        await _plugins.DisposeAsync();
         _http.Dispose();
     }
 
@@ -118,10 +138,12 @@ public sealed class DaraClient : IAsyncDisposable
 
     private void OnConnected()
     {
+        _plugins.RequestSync();
     }
 
     private void OnPluginsChanged()
     {
+        _plugins.RequestSync();
     }
 
     // no plugin runtime yet: every step is refused at once, the plan stops without waiting for a time limit

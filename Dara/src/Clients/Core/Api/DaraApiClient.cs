@@ -64,6 +64,29 @@ public class DaraApiClient
         return (await GetOrNullAsync<List<ClientPluginDto>>(PluginRoutes.CurrentClientPlugins, cancellationToken))!;
     }
 
+    // the file of a release of this client by its hash (the target or the confirmed one); null when the server gives none
+    public async Task<byte[]?> DownloadPluginFileAsync(string hash, CancellationToken cancellationToken = default)
+    {
+        using var response = await SendRawAsync(HttpMethod.Get, PluginRoutes.ClientFile(hash), null, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            return null;
+
+        await EnsureAsync(response, cancellationToken);
+        return await response.Content.ReadAsByteArrayAsync(cancellationToken);
+    }
+
+    // the client loaded the target release with this hash
+    public Task ConfirmInstalledAsync(Guid installationId, ConfirmInstalledRequest request, CancellationToken cancellationToken = default)
+    {
+        return SendAsync(HttpMethod.Post, PluginRoutes.ConfirmInstalled(installationId), request, cancellationToken);
+    }
+
+    // the target release could not be downloaded, checked or loaded
+    public Task ReportInstallationFailureAsync(Guid installationId, ReportFailureRequest request, CancellationToken cancellationToken = default)
+    {
+        return SendAsync(HttpMethod.Post, PluginRoutes.ReportFailure(installationId), request, cancellationToken);
+    }
+
     // the end of a step of a plan (ClientMethods.ExecuteStep), from the client the step went to
     public Task SubmitStepResultAsync(Guid stepId, StepResultRequest result, CancellationToken cancellationToken = default)
     {
