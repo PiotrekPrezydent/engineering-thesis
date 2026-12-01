@@ -158,9 +158,13 @@ public class PublishedStateTests
         await host.ExecuteAsync(new UpdateInstallationCommand(installationId, nextReleaseId));
 
         var plugin = Assert.Single(await host.QueryAsync<GetClientPluginsQuery, IReadOnlyList<ClientPluginDto>>(new GetClientPluginsQuery(clientId)));
-        var next = (await Scenario.GetPluginAsync(host, pluginId)).Releases.Single(r => r.Id == nextReleaseId);
+        var releases = (await Scenario.GetPluginAsync(host, pluginId)).Releases;
+        var next = releases.Single(r => r.Id == nextReleaseId);
+        var installed = releases.Single(r => r.Id == installedRelease);
         Assert.NotEqual(installedRelease, nextReleaseId);
         Assert.Equal((installationId, "Tools", nextReleaseId, next.Hash, true), (plugin.PluginInstallationId, plugin.PluginName, plugin.ReleaseId, plugin.ReleaseHash, plugin.IsEnabled));
+        // the update is not confirmed yet, the client still runs the confirmed release
+        Assert.Equal((installed.Id, installed.Hash), (plugin.InstalledReleaseId, plugin.InstalledReleaseHash));
 
         var function = Assert.Single(plugin.Functions);
         Assert.Equal(await FunctionIdAsync(host, clientId, "Tools.Dim"), function.FunctionId);

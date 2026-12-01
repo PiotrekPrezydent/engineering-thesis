@@ -43,16 +43,18 @@ public class GetClientPluginsQueryHandler : IQueryHandler<GetClientPluginsQuery,
     private static ClientPluginDto ToDto(PluginInstallation installation, Plugin plugin)
     {
         var target = plugin.FindRelease(installation.TargetReleaseId)!;
+        var installed = installation.InstalledReleaseId is { } installedReleaseId ? plugin.FindRelease(installedReleaseId) : null;
         var functions = installation.GetAvailableFunctions()
             .OrderBy(f => f.FunctionName)
-            .Select(f => ToFunction(plugin, f, plugin.FindRelease(installation.InstalledReleaseId!)!.FindFunction(f.FunctionName)!))
+            .Select(f => ToFunction(plugin, f, installed!.FindFunction(f.FunctionName)!))
             .ToList();
         var variables = plugin.Variables
             .OrderBy(v => v.Key)
             .Select(v => new ClientVariableDto(v.Key, installation.GetVariableValue(v)))
             .ToList();
 
-        return new ClientPluginDto(installation.Id.Value, plugin.Name, target.Id.Value, target.Hash, installation.IsEnabled, functions, variables);
+        return new ClientPluginDto(installation.Id.Value, plugin.Name, target.Id.Value, target.Hash, installed?.Id.Value, installed?.Hash,
+            installation.IsEnabled, functions, variables);
     }
 
     private static ClientFunctionDto ToFunction(Plugin plugin, InstalledFunction function, FunctionSignature signature)

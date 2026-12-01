@@ -33,6 +33,7 @@ public class PluginsHttpTests
         await client.Events.WaitForAsync<ClientPluginsChangedNotification>(n => n.ClientId == client.ClientId, "signal after the install");
         var wanted = Assert.Single(await client.Api.GetCurrentClientPluginsAsync(cancellationToken));
         Assert.Equal((installationId, "Lights", false), (wanted.PluginInstallationId, wanted.PluginName, wanted.IsEnabled));
+        Assert.Equal((null, null), (wanted.InstalledReleaseId, wanted.InstalledReleaseHash));
         Assert.Empty(wanted.Functions);
 
         var download = await client.DownloadPluginFileAsync(wanted.ReleaseHash);
@@ -42,6 +43,8 @@ public class PluginsHttpTests
         Assert.Equal(wanted.ReleaseHash, Convert.ToHexStringLower(SHA256.HashData(downloaded)));
 
         await AppHubTestHost.EnsureAsync(await client.ConfirmPluginAsync(installationId, wanted.ReleaseId, wanted.ReleaseHash), "confirmation");
+        var confirmed = Assert.Single(await client.Api.GetCurrentClientPluginsAsync(cancellationToken));
+        Assert.Equal((wanted.ReleaseId, wanted.ReleaseHash), (confirmed.InstalledReleaseId, confirmed.InstalledReleaseHash));
         var installed = Assert.Single(await panel.ReadInstallationsAsync(client.ClientId));
         Assert.Equal(("Installed", false), (installed.Status, installed.IsEnabled));
         Assert.Equal(["Lights.SetBrightness", "Lights.SetColor", "Lights.Switch"], installed.Functions.Select(f => f.Name));

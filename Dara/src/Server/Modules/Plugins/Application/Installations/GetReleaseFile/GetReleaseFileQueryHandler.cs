@@ -40,11 +40,11 @@ public class GetReleaseFileQueryHandler : IQueryHandler<GetReleaseFileQuery, byt
             .Where(p => pluginIds.Contains(p.Id))
             .ToDictionaryAsync(p => p.Id);
 
-        var isTarget = installations.Any(i =>
+        // the installed release too: a client that restarts during an update loads it until the target is confirmed
+        var isOwn = installations.Any(i =>
             plugins.TryGetValue(i.PluginId, out var plugin)
-            && plugin.FindRelease(i.TargetReleaseId) is { } release
-            && string.Equals(release.Hash, query.Hash, StringComparison.OrdinalIgnoreCase));
-        if (!isTarget)
+            && (HasHash(plugin, i.TargetReleaseId, query.Hash) || (i.InstalledReleaseId is { } installed && HasHash(plugin, installed, query.Hash))));
+        if (!isOwn)
         {
             return null;
         }
@@ -59,5 +59,10 @@ public class GetReleaseFileQueryHandler : IQueryHandler<GetReleaseFileQuery, byt
         await stream.CopyToAsync(buffer);
 
         return buffer.ToArray();
+    }
+
+    private static bool HasHash(Plugin plugin, PluginReleaseId releaseId, string hash)
+    {
+        return plugin.FindRelease(releaseId) is { } release && string.Equals(release.Hash, hash, StringComparison.OrdinalIgnoreCase);
     }
 }

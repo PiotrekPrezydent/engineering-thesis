@@ -73,6 +73,8 @@ public static class PluginContractMapping
             plugin.PluginName,
             plugin.ReleaseId,
             plugin.ReleaseHash,
+            plugin.InstalledReleaseId,
+            plugin.InstalledReleaseHash,
             plugin.IsEnabled,
             plugin.Functions
                 .Select(f => new ClientFunctionDto(
