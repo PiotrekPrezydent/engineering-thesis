@@ -2,6 +2,9 @@
   <Folder Name="/Clients/">
     <Project Path="src/Clients/Core/Dara.Clients.Core.csproj" />
   </Folder>
+  <Folder Name="/Clients/Core/Tests/">
+    <Project Path="src/Clients/Core/Tests/UnitTests/Dara.Clients.Core.UnitTests.csproj" />
+  </Folder>
   <Folder Name="/Clients/Apps/">
     <Project Path="src/Clients/Apps/CLI/Dara.Clients.Apps.CLI.csproj" />
   </Folder>

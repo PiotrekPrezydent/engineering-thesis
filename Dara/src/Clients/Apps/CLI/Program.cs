@@ -1,4 +1,6 @@
-﻿using Dara.Shared.Logging;
+﻿using Dara.Clients.Core;
+using Dara.Shared.Logging;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -6,6 +8,8 @@ using Microsoft.Extensions.Logging.Console;
 
 namespace Dara.Clients.Apps.CLI;
 
+// --instance <name> picks the folder of the client (%LOCALAPPDATA%/Dara/<name>, "default" without it), so two clients
+// run on one computer; --server <url> another server than http://127.0.0.1:5273
 class Program
 {
     static async Task Main(string[] args)
@@ -17,13 +21,21 @@ class Program
         {
             options.FormatterName = nameof(SharedLogFormatter);
         });
-            
         builder.Logging.AddConsoleFormatter<SharedLogFormatter, ConsoleFormatterOptions>();
+
+        var instance = builder.Configuration.GetValue<string>("instance") ?? DaraClientOptions.DefaultInstance;
+        if (!DaraClientOptions.IsValidInstanceName(instance))
+        {
+            Console.WriteLine("--instance takes 1 to 64 letters, digits, - or _");
+            return;
+        }
+
+        var server = builder.Configuration.GetValue<string>("server");
+        var options = DaraClientOptions.ForInstance(instance, server is null ? null : new Uri(server));
+        builder.Services.AddSingleton(options);
         builder.Services.AddTransient<CLIClient>();
-            
+
         var host = builder.Build();
-            
-        var app = host.Services.GetRequiredService<CLIClient>();
-        await app.RunAsync();
+        await host.Services.GetRequiredService<CLIClient>().RunAsync();
     }
 }

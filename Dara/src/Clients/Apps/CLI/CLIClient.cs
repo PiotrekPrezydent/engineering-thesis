@@ -1,45 +1,49 @@
+using Dara.Clients.Core;
 using Dara.Shared.Common.CLI;
 using Microsoft.Extensions.Logging;
 
 namespace Dara.Clients.Apps.CLI;
 
+// the console of one client instance: the commands go to Dara.Clients.Core, its events are printed at once
 public class CLIClient
 {
-    public static ILogger<CLIClient> Logger;
+    private readonly DaraClientOptions _options;
+    private readonly ILoggerFactory _loggers;
 
-    public CLIClient(ILogger<CLIClient> logger)
+    public CLIClient(DaraClientOptions options, ILoggerFactory loggers)
     {
-        Logger = logger;
+        _options = options;
+        _loggers = loggers;
     }
-    
+
     public async Task RunAsync()
     {
-        CLILineInterpreter ci = new();
+        await using var client = new DaraClient(_options, _loggers);
+        client.EventRaised += ConsoleEvents.Print;
 
-        // BasicCommands bc = new();
-        AuthSession auth = new(DaraConnection.ServerUrl);
-        DaraConnection con = new(auth);
-        ApiCommands api = new(auth, DaraConnection.ServerUrl);
-        // ConnectionCommands cc = new(con.Connection);
-        // ClientCommands acc = new(con.Connection);
-        //
-        // ci.BindObjectCommands(bc);
-        ci.BindObjectCommands(auth);
-        ci.BindObjectCommands(con);
-        ci.BindObjectCommands(api);
-        // ci.BindObjectCommands(cc);
-        // ci.BindObjectCommands(acc);
-        
-        do
+        var interpreter = new CLILineInterpreter();
+        interpreter.BindObjectCommands(new ClientCommands(client));
+        interpreter.BindObjectCommands(new ApiCommands(client));
+
+        Console.WriteLine($"Dara client, data in {_options.DataFolder}, server {_options.ServerUrl}");
+        if (await client.StartAsync())
+            Console.WriteLine($"Signed in from the saved session, client id {client.ClientId}");
+        else
+            Console.WriteLine("Sign in: register <code> for a new client or login <code> (the code comes from the account panel)");
+
+        while (true)
         {
             Console.Write("Type command: ");
-            string? read = Console.ReadLine();
-            
+            var read = Console.ReadLine();
+            if (read is null)
+                return;
+
+            // Windows PowerShell 5.1 puts a BOM before the input it pipes to a process
+            read = read.TrimStart('﻿');
             if (string.IsNullOrWhiteSpace(read))
                 continue;
-            
-            await ci.HandleAsync(read);
-            
-        } while(true);
+
+            await interpreter.HandleAsync(read);
+        }
     }
 }

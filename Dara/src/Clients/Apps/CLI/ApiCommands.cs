@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Dara.Clients.Core;
 using Dara.Clients.Core.Api;
 using Dara.Shared.Common.CLI;
 
@@ -6,16 +7,16 @@ namespace Dara.Clients.Apps.CLI;
 
 // commands and queries of the client over http (the client token of the session); the console passes only text, so
 // commands with ids parse them. Groups, agent settings and the configuration of plugins are managed in the account
-// panel, not here; the plugin runtime of the client is TASK-ENG-047
+// panel, not here
 public class ApiCommands
 {
-    private readonly AuthSession _auth;
+    private readonly DaraClient _client;
     private readonly DaraApiClient _api;
 
-    public ApiCommands(AuthSession auth, string serverUrl)
+    public ApiCommands(DaraClient client)
     {
-        _auth = auth;
-        _api = new DaraApiClient(new HttpClient { BaseAddress = new Uri(serverUrl) }, auth.GetAccessTokenAsync);
+        _client = client;
+        _api = client.Api;
     }
 
     // a message with spaces in double quotes, a prompt starts with the prefix of the group, e.g. "/prompt take a photo"
@@ -28,7 +29,7 @@ public class ApiCommands
     [CLICommand("mp")]
     public async Task ShowMyPlugins()
     {
-        await CallAsync(async () => HubEvents.PrintPlugins(await _api.GetCurrentClientPluginsAsync()));
+        await CallAsync(async () => ConsoleEvents.PrintPlugins(await _api.GetCurrentClientPluginsAsync()));
     }
 
     [CLICommand("ar")]
@@ -44,7 +45,7 @@ public class ApiCommands
             }
 
             Console.WriteLine($"agent run {agentRun.AgentRunId} in group {agentRun.GroupId}: {agentRun.Status} {agentRun.FailureReason}");
-            HubEvents.PrintRun(agentRun);
+            ConsoleEvents.PrintRun(agentRun);
         });
     }
 
@@ -69,7 +70,7 @@ public class ApiCommands
     // a refused request shows its problem details, the console waits for the next command
     private async Task CallAsync(Func<Task> call)
     {
-        if (!_auth.IsSignedIn)
+        if (!_client.IsSignedIn)
         {
             Console.WriteLine("Sign in first: login <code> (the code comes from the account panel)");
             return;

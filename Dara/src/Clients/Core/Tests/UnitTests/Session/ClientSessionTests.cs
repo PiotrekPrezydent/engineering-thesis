@@ -1,0 +1,173 @@
+using System.Net;
+using System.Net.Http.Json;
+using Dara.Clients.Core.Session;
+using Dara.Clients.Core.State;
+using Dara.Shared.Contracts.Auth;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Dara.Clients.Core.UnitTests.Session;
+
+// the session on a stub of the auth routes: every new refresh token is saved, a refused refresh ends the session and
+// a server that fails keeps it
+public class ClientSessionTests
+{
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private static readonly Guid UserId = Guid.NewGuid();
+    private static readonly Guid ClientId = Guid.NewGuid();
+
+    [Fact]
+    public async Task SignInSavesTheRefreshToken()
+    {
+        var store = new MemoryStateStore();
+        var server = new StubServer { [AuthRoutes.ClientLogin] = _ => Tokens("refresh-1") };
+        var session = Session(server, store);
+
+        var result = await session.LoginAsync("code", Token);
+
+        Assert.Equal(SignInResult.Success(UserId, ClientId), result);
+        Assert.Equal(new ClientState(UserId, ClientId, "refresh-1"), store.State);
+        Assert.Equal("access-refresh-1", await session.GetAccessTokenAsync());
+    }
+
+    [Fact]
+    public async Task ResumedSessionRefreshesOnTheFirstTokenAndSavesTheNewRefreshToken()
+    {
+        var store = new MemoryStateStore { State = new ClientState(UserId, ClientId, "refresh-1") };
+        var server = new StubServer { [AuthRoutes.Refresh] = request => Tokens(request.Contains("refresh-1") ? "refresh-2" : "wrong") };
+        var session = Session(server, store);
+
+        Assert.True(await session.ResumeAsync(Token));
+        Assert.Equal(ClientId, session.ClientId);
+
+        Assert.Equal("access-refresh-2", await session.GetAccessTokenAsync());
+        Assert.Equal("refresh-2", store.State!.RefreshToken);
+        // the new access token is valid for an hour, no second refresh
+        Assert.Equal("access-refresh-2", await session.GetAccessTokenAsync());
+        Assert.Equal(1, server.Calls(AuthRoutes.Refresh));
+    }
+
+    [Fact]
+    public async Task RefusedRefreshEndsTheSessionAndClearsTheState()
+    {
+        var store = new MemoryStateStore { State = new ClientState(UserId, ClientId, "refresh-1") };
+        var server = new StubServer
+        {
+            [AuthRoutes.Refresh] = _ => Problem(HttpStatusCode.Unauthorized, AuthErrorCodes.RefreshReused, "used twice")
+        };
+        var session = Session(server, store);
+        string? ended = null;
+        session.Ended += reason => ended = reason;
+        await session.ResumeAsync(Token);
+
+        Assert.Null(await session.GetAccessTokenAsync());
+
+        Assert.False(session.IsSignedIn);
+        Assert.Null(store.State);
+        Assert.Equal($"401 {AuthErrorCodes.RefreshReused} used twice", ended);
+    }
+
+    [Fact]
+    public async Task FailingServerKeepsTheSessionForTheNextTry()
+    {
+        var store = new MemoryStateStore { State = new ClientState(UserId, ClientId, "refresh-1") };
+        var server = new StubServer { [AuthRoutes.Refresh] = _ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) };
+        var session = Session(server, store);
+        await session.ResumeAsync(Token);
+
+        await Assert.ThrowsAsync<HttpRequestException>(session.GetAccessTokenAsync);
+
+        Assert.True(session.IsSignedIn);
+        Assert.Equal("refresh-1", store.State!.RefreshToken);
+    }
+
+    [Fact]
+    public async Task RefusedSignInSaysWhyAndKeepsNoSession()
+    {
+        var store = new MemoryStateStore();
+        var server = new StubServer
+        {
+            [AuthRoutes.RegisterClient] = _ => Problem(HttpStatusCode.Unauthorized, AuthErrorCodes.InvalidRegistrationCode, "expired")
+        };
+        var session = Session(server, store);
+
+        var result = await session.RegisterAsync("code", "Pc", null, Token);
+
+        Assert.Equal(SignInResult.Failure($"401 {AuthErrorCodes.InvalidRegistrationCode} expired"), result);
+        Assert.False(session.IsSignedIn);
+        Assert.Null(store.State);
+    }
+
+    [Fact]
+    public async Task LogoutClearsTheStateEvenWhenTheServerIsDown()
+    {
+        var store = new MemoryStateStore();
+        var server = new StubServer { [AuthRoutes.ClientLogin] = _ => Tokens("refresh-1") };
+        var session = Session(server, store);
+        await session.LoginAsync("code", Token);
+        server[AuthRoutes.Logout] = _ => throw new HttpRequestException("down");
+
+        await session.LogoutAsync(Token);
+
+        Assert.False(session.IsSignedIn);
+        Assert.Null(store.State);
+    }
+
+    private static ClientSession Session(StubServer server, IClientStateStore store)
+    {
+        var http = new HttpClient(server) { BaseAddress = new Uri("http://dara.test") };
+        return new ClientSession(http, store, NullLogger<ClientSession>.Instance);
+    }
+
+    private static HttpResponseMessage Tokens(string refreshToken)
+    {
+        var tokens = new AuthTokensResponse($"access-{refreshToken}", DateTime.UtcNow.AddHours(1), refreshToken, DateTime.UtcNow.AddDays(30), UserId, ClientId);
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(tokens) };
+    }
+
+    private static HttpResponseMessage Problem(HttpStatusCode status, string code, string detail)
+    {
+        return new HttpResponseMessage(status) { Content = JsonContent.Create(new { code, detail }) };
+    }
+
+    private sealed class MemoryStateStore : IClientStateStore
+    {
+        public ClientState? State { get; set; }
+
+        public Task<ClientState?> LoadAsync(CancellationToken cancellationToken = default) => Task.FromResult(State);
+
+        public Task SaveAsync(ClientState state, CancellationToken cancellationToken = default)
+        {
+            State = state;
+            return Task.CompletedTask;
+        }
+
+        public Task ClearAsync(CancellationToken cancellationToken = default)
+        {
+            State = null;
+            return Task.CompletedTask;
+        }
+    }
+
+    // a route answers with a function of the request body
+    private sealed class StubServer : HttpMessageHandler
+    {
+        private readonly Dictionary<string, Func<string, HttpResponseMessage>> _routes = new();
+        private readonly Dictionary<string, int> _calls = new();
+
+        public Func<string, HttpResponseMessage> this[string route]
+        {
+            set => _routes[route] = value;
+        }
+
+        public int Calls(string route) => _calls.GetValueOrDefault(route);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var route = request.RequestUri!.AbsolutePath;
+            _calls[route] = Calls(route) + 1;
+            var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
+            return _routes.TryGetValue(route, out var answer) ? answer(body) : new HttpResponseMessage(HttpStatusCode.NotFound);
+        }
+    }
+}

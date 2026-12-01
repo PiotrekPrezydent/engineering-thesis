@@ -1,0 +1,144 @@
+using Dara.Clients.Core.Api;
+using Dara.Clients.Core.Connection;
+using Dara.Clients.Core.Events;
+using Dara.Clients.Core.Session;
+using Dara.Clients.Core.State;
+using Dara.Shared.Contracts;
+using Dara.Shared.Contracts.Orchestration;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Dara.Clients.Core;
+
+// the client of one device for any app (the console now, a desktop or mobile app later): its session, its hub
+// connection, its http api and everything worth showing as one stream of events; the app only passes commands in and
+// shows the events
+public sealed class DaraClient : IAsyncDisposable
+{
+    private readonly HttpClient _http;
+    private readonly ClientSession _session;
+    private readonly HubConnector _hub;
+    private readonly ILogger _logger;
+
+    public DaraClient(DaraClientOptions options, ILoggerFactory? loggerFactory = null, IClientStateStore? stateStore = null)
+    {
+        Options = options;
+        var loggers = loggerFactory ?? NullLoggerFactory.Instance;
+        _logger = loggers.CreateLogger<DaraClient>();
+        _http = new HttpClient { BaseAddress = options.ServerUrl };
+        _session = new ClientSession(_http, stateStore ?? new FileClientStateStore(options.DataFolder), loggers.CreateLogger<ClientSession>());
+        _session.Ended += reason => Raise(new SessionEnded(reason));
+        Api = new DaraApiClient(_http, _session.GetAccessTokenAsync);
+        _hub = new HubConnector(new Uri(options.ServerUrl, Connections.HubName), _session, new HubNotifications(Raise, OnPluginsChanged),
+            ExecuteStep, Raise, OnConnected, loggers.CreateLogger<HubConnector>());
+    }
+
+    public DaraClientOptions Options { get; }
+    public DaraApiClient Api { get; }
+    public bool IsSignedIn => _session.IsSignedIn;
+    public Guid? UserId => _session.UserId;
+    public Guid? ClientId => _session.ClientId;
+    public bool IsConnected => _hub.IsConnected;
+
+    // raised on the thread that saw it; a handler that throws is logged and does not stop the client
+    public event Action<DaraClientEvent>? EventRaised;
+
+    // a client with a session in its state goes on with it and connects by itself; a server that is down is tried again
+    // in the background. False without a session: the app asks for a code
+    public async Task<bool> StartAsync(CancellationToken cancellationToken = default)
+    {
+        Directory.CreateDirectory(Options.DataFolder);
+        if (!await _session.ResumeAsync(cancellationToken))
+            return false;
+
+        await ConnectOrKeepTryingAsync(cancellationToken);
+        return true;
+    }
+
+    // a registration code of the account panel makes this device a new client of the account; then it connects
+    public async Task<SignInResult> RegisterAsync(string code, CancellationToken cancellationToken = default)
+    {
+        await _hub.DisconnectAsync(cancellationToken);
+        var result = await _session.RegisterAsync(code, Options.ClientType, Options.ClientName, cancellationToken);
+        if (result.Succeeded)
+            await ConnectOrKeepTryingAsync(cancellationToken);
+
+        return result;
+    }
+
+    // a login code of the account panel for a client registered before; then it connects
+    public async Task<SignInResult> LoginAsync(string code, CancellationToken cancellationToken = default)
+    {
+        await _hub.DisconnectAsync(cancellationToken);
+        var result = await _session.LoginAsync(code, cancellationToken);
+        if (result.Succeeded)
+            await ConnectOrKeepTryingAsync(cancellationToken);
+
+        return result;
+    }
+
+    public async Task LogoutAsync(CancellationToken cancellationToken = default)
+    {
+        await _hub.DisconnectAsync(cancellationToken);
+        await _session.LogoutAsync(cancellationToken);
+    }
+
+    public async Task ConnectAsync(CancellationToken cancellationToken = default)
+    {
+        if (!IsSignedIn)
+            throw new InvalidOperationException("sign in first");
+
+        await _hub.ConnectAsync(cancellationToken);
+    }
+
+    public Task DisconnectAsync(CancellationToken cancellationToken = default)
+    {
+        return _hub.DisconnectAsync(cancellationToken);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _hub.DisposeAsync();
+        _http.Dispose();
+    }
+
+    private async Task ConnectOrKeepTryingAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _hub.ConnectAsync(cancellationToken);
+        }
+        catch (Exception e) when (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            Raise(new ConnectionChanged(DaraConnectionState.Disconnected, e.Message));
+            if (IsSignedIn)
+                _hub.KeepConnectingInBackground();
+        }
+    }
+
+    private void OnConnected()
+    {
+    }
+
+    private void OnPluginsChanged()
+    {
+    }
+
+    // no plugin runtime yet: every step is refused at once, the plan stops without waiting for a time limit
+    private ExecuteStepAck ExecuteStep(ExecuteStepRequest request)
+    {
+        return new ExecuteStepAck(request.StepId, false, "plugins are not loaded yet");
+    }
+
+    private void Raise(DaraClientEvent clientEvent)
+    {
+        try
+        {
+            EventRaised?.Invoke(clientEvent);
+        }
+        catch (Exception e)
+        {
+            _logger.LogError(e, "A handler of {Event} failed", clientEvent.GetType().Name);
+        }
+    }
+}
