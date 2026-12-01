@@ -11,6 +11,5 @@ public static class ClientRoutes
 
     public static string Client(Guid clientId) => $"{AccountClients}/{clientId}";
     public static string Name(Guid clientId) => $"{Client(clientId)}/name";
-    public static string Context(Guid clientId) => $"{Client(clientId)}/context";
     public static string Revoke(Guid clientId) => $"{Client(clientId)}/revoke";
 }

@@ -18,7 +18,7 @@ public static class IdentityRoles
     };
 
     // holds one client: the client itself and the panel client of its account
-    public static readonly RoleDefinition ClientOwner = new(ClientOwnerCode, IdentityScopes.Client, [IdentityPermissions.ChangeClientContext, IdentityPermissions.ManageClientAccess])
+    public static readonly RoleDefinition ClientOwner = new(ClientOwnerCode, IdentityScopes.Client, [IdentityPermissions.ManageClientAccess])
     {
         ManageableRoleCodes = [ClientOwnerCode]
     };

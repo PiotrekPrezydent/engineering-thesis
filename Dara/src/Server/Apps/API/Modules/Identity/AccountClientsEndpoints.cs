@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using Dara.Server.Apps.API.Common.Authentication;
 using Dara.Server.Modules.Identity.Application;
-using Dara.Server.Modules.Identity.Application.ChangeClientContext;
 using Dara.Server.Modules.Identity.Application.Clients;
 using Dara.Server.Modules.Identity.Application.GetClients;
 using Dara.Server.Modules.Identity.Application.RenameClient;
@@ -24,7 +23,6 @@ public static class AccountClientsEndpoints
         group.MapGet("/", GetAllAsync);
         group.MapGet("/{clientId:guid}", GetAsync);
         group.MapPut("/{clientId:guid}/name", RenameAsync);
-        group.MapPut("/{clientId:guid}/context", ChangeContextAsync);
         group.MapPost("/{clientId:guid}/revoke", RevokeAsync);
 
         return app;
@@ -45,12 +43,6 @@ public static class AccountClientsEndpoints
     private static async Task<IResult> RenameAsync(Guid clientId, RenameClientRequest request, ClaimsPrincipal user, [FromServices] IIdentityModule identity)
     {
         await identity.ExecuteCommandAsync(new RenameClientCommand(user.UserId(), clientId, request.Name));
-        return TypedResults.NoContent();
-    }
-
-    private static async Task<IResult> ChangeContextAsync(Guid clientId, ClientContextRequest request, ClaimsPrincipal user, [FromServices] IIdentityModule identity)
-    {
-        await identity.ExecuteCommandAsync(new ChangeClientContextCommand(user.UserId(), clientId, request.Entries ?? new Dictionary<string, string>()));
         return TypedResults.NoContent();
     }
 

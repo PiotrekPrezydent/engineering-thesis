@@ -64,7 +64,6 @@ public class LogModulesDataService
             sb.AppendLine($"ID : {client.ClientId}");
             sb.AppendLine($"LOGIN : {login}");
             sb.AppendLine($"CLIENT-NAME : {client.Name} ({client.ClientType}){(client.IsRevoked ? " REVOKED" : "")}");
-            sb.AppendLine($"CONTEXT ENTRIES : {client.Context.Count}");
             sb.AppendLine($"PLUGINS : {plugins.Count}");
             foreach (var plugin in plugins)
             {

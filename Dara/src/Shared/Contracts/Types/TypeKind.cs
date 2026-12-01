@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Dara.Shared.Contracts.Functions;
+namespace Dara.Shared.Contracts.Types;
 
 // json schema "type" of a node, any is the schema "true" without a type
 [JsonConverter(typeof(JsonStringEnumConverter<TypeKind>))]

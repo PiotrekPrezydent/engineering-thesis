@@ -1,6 +1,5 @@
 using Dara.Server.Apps.API.Common.Seeding;
 using Dara.Server.Modules.Identity.Application;
-using Dara.Server.Modules.Identity.Application.ChangeClientContext;
 using Dara.Server.Modules.Identity.Application.CreateClientRegistrationCode;
 using Dara.Server.Modules.Identity.Application.GetClients;
 using Dara.Server.Modules.Identity.Application.RegisterClient;
@@ -40,9 +39,6 @@ public class IdentitySeeder : ISeeder
         foreach (var client in data.Clients)
             data.ClientIds.Add(client.Name, await RegisterClientAsync(data.UserIds[client.Account], client));
 
-        await _identityModule.ExecuteCommandAsync(new ChangeClientContextCommand(
-            data.UserIds["bob"], data.ClientIds["Bob-Laptop"],
-            new Dictionary<string, string> { ["Folder zdjęć"] = @"C:\Users\bob\Pictures" }));
 
         _logger.LogInformation("Seeded {Accounts} accounts and {Clients} clients", data.UserIds.Count, data.ClientIds.Count);
     }

@@ -4,9 +4,9 @@ using Dara.Server.Modules.Plugins.Application.Installations.GetClientInstallatio
 using Dara.Server.Modules.Plugins.Application.Plugins.GetCollectionPlugins;
 using Dara.Server.Modules.Plugins.Application.Plugins.GetPlugin;
 using Dara.Server.Modules.Plugins.Domain.Types;
-using Dara.Shared.Contracts.Functions;
+using Dara.Shared.Contracts.Types;
 using Dara.Shared.Contracts.Plugins;
-using ContractType = Dara.Shared.Contracts.Functions.TypeDescription;
+using ContractType = Dara.Shared.Contracts.Types.TypeDescription;
 using DomainType = Dara.Server.Modules.Plugins.Domain.Types.TypeDescription;
 using ModuleClientPlugin = Dara.Server.Modules.Plugins.Application.Installations.GetClientPlugins.ClientPluginDto;
 
@@ -106,7 +106,7 @@ public static class PluginContractMapping
             BooleanType b => new ContractType(TypeKind.Boolean, b.IsNullable),
             ArrayType a => new ContractType(TypeKind.Array, a.IsNullable, MinItems: a.MinItems, MaxItems: a.MaxItems, Items: ToContract(a.Items)),
             ObjectType o => new ContractType(TypeKind.Object, o.IsNullable,
-                Properties: o.Properties.Select(p => new Shared.Contracts.Functions.PropertyDescription(p.Name, ToContract(p.Type), p.IsRequired)).ToList(),
+                Properties: o.Properties.Select(p => new Shared.Contracts.Types.PropertyDescription(p.Name, ToContract(p.Type), p.IsRequired)).ToList(),
                 AdditionalProperties: o.AdditionalProperties is null ? null : ToContract(o.AdditionalProperties)),
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "type has no contract kind")
         };

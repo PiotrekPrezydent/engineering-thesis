@@ -8,5 +8,4 @@ public record AccountClientSnapshot(
     string ClientType,
     bool IsRevoked,
     DateTime RegisteredAt,
-    DateTime? RevokedAt,
-    IReadOnlyDictionary<string, string> Context);
+    DateTime? RevokedAt);

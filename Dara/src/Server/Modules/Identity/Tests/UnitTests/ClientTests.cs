@@ -77,7 +77,6 @@ public class ClientTests
         Assert.Equal(ClientKind.Hub, client.Kind);
         Assert.Equal("My phone", client.Hub!.Name);
         Assert.Equal(ClientType.Phone, client.Hub.Type);
-        Assert.Empty(client.Hub.Context.Entries);
         var registered = Assert.IsType<UserClientRegisteredDomainEvent>(Assert.Single(client.DomainEvents));
         Assert.Equal(client.Id, registered.ClientId);
     }
@@ -122,28 +121,15 @@ public class ClientTests
     }
 
     [Fact]
-    public void RenameAndContextChangeRaiseEventsOnlyOnAChange()
+    public void RenameRaisesAnEventOnlyOnAChange()
     {
         var client = Register();
 
         client.Rename(" Laptop ");
         client.Rename("Laptop");
-        client.ChangeContext(new Dictionary<string, string> { [" Photos "] = " D:\\Photos " });
-        client.ChangeContext(new Dictionary<string, string> { ["Photos"] = "D:\\Photos" });
 
         Assert.Equal("Laptop", client.Hub!.Name);
-        Assert.Equal([new ClientContextEntry("Photos", "D:\\Photos")], client.Hub.Context.Entries);
-        Assert.Collection(client.DomainEvents,
-            e => Assert.IsType<UserClientRenamedDomainEvent>(e),
-            e => Assert.IsType<UserClientContextChangedDomainEvent>(e));
-    }
-
-    [Fact]
-    public void AnInvalidContextIsRefused()
-    {
-        var client = Register();
-
-        AssertBroken<ClientContextMustBeValidRule>(() => client.ChangeContext(new Dictionary<string, string> { [" "] = "x" }));
+        Assert.IsType<UserClientRenamedDomainEvent>(Assert.Single(client.DomainEvents));
     }
 
     [Fact]
@@ -170,7 +156,6 @@ public class ClientTests
         AssertBroken<ClientMustNotBeRevokedRule>(() => client.Revoke(Now));
         AssertBroken<ClientMustNotBeRevokedRule>(() => client.Rename("Other"));
         AssertBroken<ClientMustNotBeRevokedRule>(() => client.IssueLoginCode("l2", Now, CodeLifetime));
-        AssertBroken<ClientMustNotBeRevokedRule>(() => client.ChangeContext(new Dictionary<string, string>()));
     }
 
     // the panel client comes with the account and has nothing of a client of the hub
@@ -188,6 +173,5 @@ public class ClientTests
         AssertBroken<ClientMustBeHubClientRule>(() => panel.Revoke(Now));
         AssertBroken<ClientMustBeHubClientRule>(() => panel.Rename("Panel"));
         AssertBroken<ClientMustBeHubClientRule>(() => panel.IssueLoginCode("l1", Now, CodeLifetime));
-        AssertBroken<ClientMustBeHubClientRule>(() => panel.ChangeContext(new Dictionary<string, string>()));
     }
 }

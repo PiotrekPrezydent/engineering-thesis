@@ -1,7 +1,6 @@
 using Dara.Server.BuildingBlocks.Domain.Exceptions;
 using Dara.Server.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.Server.Modules.Identity.Application;
-using Dara.Server.Modules.Identity.Application.ChangeClientContext;
 using Dara.Server.Modules.Identity.Application.Clients;
 using Dara.Server.Modules.Identity.Application.GetClients;
 using Dara.Server.Modules.Identity.Application.RefreshSession;
@@ -221,7 +220,7 @@ public class ClientCommandsTests
     }
 
     [Fact]
-    public async Task RenameAndContextAreSavedAndTheQueriesShowThem()
+    public async Task RenameIsSavedAndTheQueriesShowIt()
     {
         await using var host = await IdentityModuleHost.StartAsync(TestContext.Current.CancellationToken);
         var aliceId = await host.RegisterAsync("alice");
@@ -230,15 +229,12 @@ public class ClientCommandsTests
         var second = await host.RegisterClientAsync(aliceId, "phone");
 
         await host.ExecuteAsync(new RenameClientCommand(aliceId, first.ClientId, "  Work PC "));
-        await host.ExecuteAsync(new ChangeClientContextCommand(aliceId, first.ClientId, new Dictionary<string, string> { [" Photos "] = " D:\\Photos " }));
-        await host.ExecuteAsync(new ChangeClientContextCommand(aliceId, first.ClientId, new Dictionary<string, string> { ["Photos"] = "E:\\Photos", ["Music"] = "E:\\Music" }));
 
         var all = await host.QueryAsync<GetAccountClientsQuery, List<UserClientDto>>(new GetAccountClientsQuery(aliceId));
         Assert.Equal([first.ClientId, second.ClientId], all.Select(c => c.ClientId));
         var changed = all[0];
         Assert.Equal("Work PC", changed.Name);
         Assert.Equal("Pc", changed.ClientType);
-        Assert.Equal(new Dictionary<string, string> { ["Photos"] = "E:\\Photos", ["Music"] = "E:\\Music" }, changed.Context);
 
         Assert.NotNull(await host.QueryAsync<GetAccountClientQuery, UserClientDto?>(new GetAccountClientQuery(aliceId, first.ClientId)));
         Assert.Null(await host.QueryAsync<GetAccountClientQuery, UserClientDto?>(new GetAccountClientQuery(bobId, first.ClientId)));

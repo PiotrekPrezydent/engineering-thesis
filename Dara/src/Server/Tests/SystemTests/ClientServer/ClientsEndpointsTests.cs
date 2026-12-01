@@ -12,7 +12,7 @@ namespace Dara.Server.SystemTests.ClientServer;
 public class ClientsEndpointsTests
 {
     [Fact]
-    public async Task ThePanelListsRenamesAndChangesTheContextOfItsClients()
+    public async Task ThePanelListsAndRenamesItsClients()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var host = await AppHubTestHost.StartAsync(cancellationToken);
@@ -28,12 +28,9 @@ public class ClientsEndpointsTests
 
         Assert.Equal(HttpStatusCode.NoContent, (await host.SendAsPanelAsync(HttpMethod.Put, ClientRoutes.Name(unnamed.ClientId), cookie,
             new RenameClientRequest("Bob-Smartwatch"))).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await host.SendAsPanelAsync(HttpMethod.Put, ClientRoutes.Context(unnamed.ClientId), cookie,
-            new ClientContextRequest(new Dictionary<string, string> { ["City"] = "Poznan" }))).StatusCode);
 
         var changed = await ReadAsync<AccountClientSnapshot>(await host.SendAsPanelAsync(HttpMethod.Get, ClientRoutes.Client(unnamed.ClientId), cookie));
         Assert.Equal("Bob-Smartwatch", changed.Name);
-        Assert.Equal(new Dictionary<string, string> { ["City"] = "Poznan" }, changed.Context);
 
         var badName = await host.SendAsPanelAsync(HttpMethod.Put, ClientRoutes.Name(unnamed.ClientId), cookie, new RenameClientRequest(new string('x', 51)));
         await AssertProblemAsync(badName, HttpStatusCode.BadRequest, ClientErrorCodes.RuleBroken);

@@ -90,16 +90,6 @@ public class Client : Entity, IAggregateRoot
         AddDomainEvent(new UserClientRenamedDomainEvent(UserId, Id, hub.Name));
     }
 
-    // replaces the whole context of the client
-    public void ChangeContext(IReadOnlyDictionary<string, string> entries)
-    {
-        var hub = GetHubForChange();
-        if (!hub.ChangeContext(entries))
-            return;
-
-        AddDomainEvent(new UserClientContextChangedDomainEvent(UserId, Id, hub.Context));
-    }
-
     // the application ends the session of the client in the same unit of work
     public void Revoke(DateTime now)
     {

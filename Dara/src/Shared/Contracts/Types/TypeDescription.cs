@@ -1,4 +1,4 @@
-namespace Dara.Shared.Contracts.Functions;
+namespace Dara.Shared.Contracts.Types;
 
 // one node of a json schema, every field is one keyword and null leaves the keyword out
 public record TypeDescription(

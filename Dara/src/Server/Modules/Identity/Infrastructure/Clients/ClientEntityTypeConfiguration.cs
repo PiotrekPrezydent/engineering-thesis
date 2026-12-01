@@ -26,7 +26,6 @@ public class ClientEntityTypeConfiguration : IEntityTypeConfiguration<Client>
         {
             hub.Property(h => h.Name).HasColumnName("Name").HasMaxLength(ClientNameMustBeValidRule.MaxLength).IsRequired();
             hub.Property(h => h.Type).HasColumnName("Type").HasConversion<string>();
-            hub.Property(h => h.Context).HasColumnName("Context").HasJsonConversion().IsRequired();
 
             // at most one open code
             hub.OwnsOne(h => h.LoginCode, code =>

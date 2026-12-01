@@ -9,6 +9,5 @@ public static class IdentityPermissions
     public static readonly PermissionDefinition ReadClients = new("identity.user.read_clients", IdentityScopes.User);
     public static readonly PermissionDefinition ManageClients = new("identity.user.manage_clients", IdentityScopes.User);
     public static readonly PermissionDefinition ManageAccess = new(IdentityScopes.User.ManageAccessPermissionCode, IdentityScopes.User);
-    public static readonly PermissionDefinition ChangeClientContext = new("identity.client.change_context", IdentityScopes.Client);
     public static readonly PermissionDefinition ManageClientAccess = new(IdentityScopes.Client.ManageAccessPermissionCode, IdentityScopes.Client);
 }

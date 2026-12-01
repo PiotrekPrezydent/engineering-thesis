@@ -25,13 +25,11 @@ class Program
         [
             new CallFakeToolTest(),
             new CallCorrentUserToolTest(),
-            new CheckFunctionDeclarationTest(),
-            // no api key needed
-            new CreateDeclarationFromContractTest()
+            new CheckFunctionDeclarationTest()
         ];
-        
+
         var apiSelection = apis[1];
-        var testSelection = tests[3];
+        var testSelection = tests[2];
         
         await testSelection.Run(apiSelection);
     }

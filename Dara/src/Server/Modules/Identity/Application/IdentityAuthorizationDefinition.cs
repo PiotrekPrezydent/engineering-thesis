@@ -9,7 +9,7 @@ internal sealed class IdentityAuthorizationDefinition : IModuleAuthorizationDefi
 
     public IEnumerable<ScopeDefinition> GetScopes() => [IdentityScopes.User, IdentityScopes.Client];
 
-    public IEnumerable<PermissionDefinition> GetPermissions() => [IdentityPermissions.ReadClients, IdentityPermissions.ManageClients, IdentityPermissions.ManageAccess, IdentityPermissions.ChangeClientContext, IdentityPermissions.ManageClientAccess];
+    public IEnumerable<PermissionDefinition> GetPermissions() => [IdentityPermissions.ReadClients, IdentityPermissions.ManageClients, IdentityPermissions.ManageAccess, IdentityPermissions.ManageClientAccess];
 
     public IEnumerable<RoleDefinition> GetDefaultRoles() => [IdentityRoles.Owner, IdentityRoles.Viewer, IdentityRoles.ClientOwner];
 

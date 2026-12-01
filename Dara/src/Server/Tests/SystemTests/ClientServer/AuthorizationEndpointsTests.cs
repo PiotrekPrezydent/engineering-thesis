@@ -31,11 +31,11 @@ public class AuthorizationEndpointsTests
 
     private static void MapProbes(WebApplication app)
     {
-        app.MapGet(ClientProbe, () => Results.Ok()).RequirePermission(IdentityPermissions.ChangeClientContext, "clientId");
+        app.MapGet(ClientProbe, () => Results.Ok()).RequirePermission(IdentityPermissions.ManageClientAccess, "clientId");
         app.MapGet(AccountProbe, () => Results.Ok()).RequirePermission(IdentityPermissions.ReadClients, "userId");
         app.MapGet(BothProbe, () => Results.Ok())
             .RequirePermission(IdentityPermissions.ReadClients, "userId")
-            .RequirePermission(IdentityPermissions.ChangeClientContext, "clientId");
+            .RequirePermission(IdentityPermissions.ManageClientAccess, "clientId");
         app.MapHub<ProbeHub>(ProbeHubPath).RequireAuthorization(AuthPolicies.Client);
     }
 
@@ -147,8 +147,8 @@ public class AuthorizationEndpointsTests
             .Build();
         await connection.StartAsync(cancellationToken);
 
-        Assert.Equal("ok", await connection.InvokeAsync<string>(nameof(ProbeHub.ChangeContext), alice.ClientId, cancellationToken));
-        var foreign = await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync<string>(nameof(ProbeHub.ChangeContext), bob.ClientId, cancellationToken));
+        Assert.Equal("ok", await connection.InvokeAsync<string>(nameof(ProbeHub.ManageClientAccess), alice.ClientId, cancellationToken));
+        var foreign = await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync<string>(nameof(ProbeHub.ManageClientAccess), bob.ClientId, cancellationToken));
         Assert.Contains(AuthorizationErrorCodes.Forbidden, foreign.Message);
 
         // the client holds itself, not the account of its user
@@ -232,10 +232,10 @@ public class AuthorizationEndpointsTests
 // a hub of the tests only, so no method of AppHub is marked (TASK-ENG-040-D08)
 public class ProbeHub : Hub
 {
-    [RequirePermission(typeof(IdentityPermissions), nameof(IdentityPermissions.ChangeClientContext), ScopeIdArgument = "clientId")]
-    public string ChangeContext(Guid clientId) => "ok";
+    [RequirePermission(typeof(IdentityPermissions), nameof(IdentityPermissions.ManageClientAccess), ScopeIdArgument = "clientId")]
+    public string ManageClientAccess(Guid clientId) => "ok";
 
-    [RequirePermission(typeof(IdentityPermissions), nameof(IdentityPermissions.ChangeClientContext), ScopeIdArgument = "clientId")]
+    [RequirePermission(typeof(IdentityPermissions), nameof(IdentityPermissions.ManageClientAccess), ScopeIdArgument = "clientId")]
     [RequirePermission(typeof(IdentityPermissions), nameof(IdentityPermissions.ReadClients), ScopeIdArgument = "userId")]
     public string ReadClientsOf(Guid userId, Guid clientId) => "ok";
 }

@@ -1,4 +1,4 @@
-using Dara.Shared.Contracts.Functions;
+using Dara.Shared.Contracts.Types;
 
 namespace Dara.Shared.Contracts.Plugins;
 

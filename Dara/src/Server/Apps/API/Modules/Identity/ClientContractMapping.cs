@@ -15,7 +15,6 @@ public static class ClientContractMapping
             client.ClientType,
             client.IsRevoked,
             client.RegisteredAt,
-            client.RevokedAt,
-            client.Context);
+            client.RevokedAt);
     }
 }
