@@ -7,7 +7,6 @@ using Dara.Server.Modules.Orchestration.Application.Participants.CreateParticipa
 using Dara.Server.Modules.Orchestration.Application.Participants.ReplacePluginFunctions;
 using Dara.Server.Modules.Orchestration.Application.Participants.UpdateParticipantName;
 using Dara.Server.Modules.Orchestration.Domain.AgentRuns;
-using Dara.Server.Modules.Plugins.Integration;
 using Dara.Shared.Contracts.Functions;
 using Microsoft.EntityFrameworkCore;
 
@@ -38,10 +37,10 @@ public class PlanningScenario
     public Guid PhonePluginId { get; } = Guid.NewGuid();
     public Guid LaptopPluginId { get; } = Guid.NewGuid();
 
-    public IReadOnlyList<AvailableFunctionSnapshot> PhoneFunctions { get; } =
+    public IReadOnlyList<PluginFunctionSnapshot> PhoneFunctions { get; } =
         [new(Guid.NewGuid(), SaveFile), new(Guid.NewGuid(), GetPhotosFolder)];
 
-    public IReadOnlyList<AvailableFunctionSnapshot> LaptopFunctions { get; } =
+    public IReadOnlyList<PluginFunctionSnapshot> LaptopFunctions { get; } =
         [new(Guid.NewGuid(), TakePhoto)];
 
     public Guid FunctionId(string name)
@@ -78,7 +77,7 @@ public class PlanningScenario
             .ToListAsync());
     }
 
-    private async Task AddParticipantAsync(OrchestrationModuleHost host, Guid participantId, string name, Guid pluginId, IReadOnlyList<AvailableFunctionSnapshot> functions)
+    private async Task AddParticipantAsync(OrchestrationModuleHost host, Guid participantId, string name, Guid pluginId, IReadOnlyList<PluginFunctionSnapshot> functions)
     {
         await host.ExecuteAsync(new CreateParticipantCommand(participantId, name));
         await host.ExecuteAsync(new UpdateParticipantNameCommand(participantId, name));

@@ -5,6 +5,9 @@ using Dara.Server.BuildingBlocks.Application.Events;
 using Dara.Server.BuildingBlocks.Application.Queries;
 using Dara.Server.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.Server.BuildingBlocks.Infrastructure.Messaging.EventBus;
+using Dara.Server.BuildingBlocks.Infrastructure.Messaging.Outbox;
+using Dara.Server.BuildingBlocks.Infrastructure.Processing.InternalCommands;
+using Microsoft.EntityFrameworkCore;
 using Dara.Server.Modules.Plugins.Application;
 using Dara.Server.Modules.Plugins.Application.Files;
 using Dara.Server.Modules.Plugins.Infrastructure;
@@ -35,14 +38,17 @@ public class PluginsModuleHost : IAsyncDisposable
 
     public PluginsCompositionRoot Root { get; }
 
-    public IReadOnlyList<PluginFunctionsChangedIntegrationEvent> Published => _published.Snapshot();
+    public IReadOnlyList<InstalledPluginFunctionsChangedIntegrationEvent> Published => _published.Snapshot();
+
+    public IReadOnlyList<ClientPluginsChangedIntegrationEvent> PublishedClientChanges => _published.ClientChanges();
 
     private PluginsModuleHost()
     {
         Root = new() { ProcessingOptions = ProcessingOptions, FilesOptions = new PluginFilesOptions { Folder = _filesFolder } };
         var services = new ServiceCollection();
         Root.Initialize(services, EventBus);
-        EventBus.Subscribe(_published);
+        EventBus.Subscribe<InstalledPluginFunctionsChangedIntegrationEvent>(_published);
+        EventBus.Subscribe<ClientPluginsChangedIntegrationEvent>(_published);
 
         _services = services.BuildServiceProvider();
         _workers = _services.GetServices<IHostedService>().ToList();
@@ -83,6 +89,34 @@ public class PluginsModuleHost : IAsyncDisposable
         return await read(scope.ServiceProvider.GetRequiredService<IReadModel>());
     }
 
+    // waits until the outbox and the internal commands are processed (checked twice, a handler may enqueue a cascade),
+    // so no cascade races the next command of a test on the version of an installation
+    public async Task WaitForCascadesAsync()
+    {
+        using var timeoutCts = new CancellationTokenSource(Timeout);
+        var settledChecks = 0;
+
+        while (settledChecks < 2)
+        {
+            var pending = await ReadAsync(async read =>
+            {
+                var outbox = await read.Query<OutboxMessage>().Where(m => m.ProcessedDate == null).Select(m => m.Type + " " + m.LastError).ToListAsync();
+                var commands = await read.Query<InternalCommand>().Where(c => c.ProcessedDate == null).Select(c => c.Type + " " + c.LastError).ToListAsync();
+                return outbox.Concat(commands).ToList();
+            });
+            settledChecks = pending.Count == 0 ? settledChecks + 1 : 0;
+
+            try
+            {
+                await Task.Delay(PollInterval, timeoutCts.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                throw new TimeoutException($"cascades not processed within {Timeout.TotalSeconds} s: {string.Join(" | ", pending)}");
+            }
+        }
+    }
+
     // the file of a release from the store of the module, null when it was never saved
     public async Task<Stream?> OpenFileAsync(string hash)
     {
@@ -90,9 +124,9 @@ public class PluginsModuleHost : IAsyncDisposable
         return await scope.ServiceProvider.GetRequiredService<IPluginFileStore>().OpenAsync(hash);
     }
 
-    public async Task<PluginFunctionsChangedIntegrationEvent> WaitForPublishedAsync(Func<PluginFunctionsChangedIntegrationEvent, bool> match, string description)
+    public async Task<InstalledPluginFunctionsChangedIntegrationEvent> WaitForPublishedAsync(Func<InstalledPluginFunctionsChangedIntegrationEvent, bool> match, string description)
     {
-        PluginFunctionsChangedIntegrationEvent? found = null;
+        InstalledPluginFunctionsChangedIntegrationEvent? found = null;
         await WaitUntilAsync(() =>
         {
             found = Published.FirstOrDefault(match);
@@ -132,12 +166,15 @@ public class PluginsModuleHost : IAsyncDisposable
     }
 
     // the outbox loop publishes on its own thread
-    private class PublishedStates : IIntegrationEventHandler<PluginFunctionsChangedIntegrationEvent>
+    private class PublishedStates :
+        IIntegrationEventHandler<InstalledPluginFunctionsChangedIntegrationEvent>,
+        IIntegrationEventHandler<ClientPluginsChangedIntegrationEvent>
     {
-        private readonly List<PluginFunctionsChangedIntegrationEvent> _events = new();
+        private readonly List<InstalledPluginFunctionsChangedIntegrationEvent> _events = new();
+        private readonly List<ClientPluginsChangedIntegrationEvent> _clientChanges = new();
         private readonly Lock _lock = new();
 
-        public Task HandleAsync(PluginFunctionsChangedIntegrationEvent integrationEvent)
+        public Task HandleAsync(InstalledPluginFunctionsChangedIntegrationEvent integrationEvent)
         {
             lock (_lock)
                 _events.Add(integrationEvent);
@@ -145,7 +182,21 @@ public class PluginsModuleHost : IAsyncDisposable
             return Task.CompletedTask;
         }
 
-        public IReadOnlyList<PluginFunctionsChangedIntegrationEvent> Snapshot()
+        public Task HandleAsync(ClientPluginsChangedIntegrationEvent integrationEvent)
+        {
+            lock (_lock)
+                _clientChanges.Add(integrationEvent);
+
+            return Task.CompletedTask;
+        }
+
+        public IReadOnlyList<ClientPluginsChangedIntegrationEvent> ClientChanges()
+        {
+            lock (_lock)
+                return _clientChanges.ToList();
+        }
+
+        public IReadOnlyList<InstalledPluginFunctionsChangedIntegrationEvent> Snapshot()
         {
             lock (_lock)
                 return _events.ToList();
