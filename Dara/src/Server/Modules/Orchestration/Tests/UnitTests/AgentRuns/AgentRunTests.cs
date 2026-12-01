@@ -1,5 +1,6 @@
 using Dara.Server.Modules.Orchestration.Domain.AgentRuns;
 using Dara.Server.Modules.Orchestration.Domain.AgentRuns.Events;
+using Dara.Server.Modules.Orchestration.Domain.AgentRuns.ExecutionPlans;
 using Dara.Server.Modules.Orchestration.Domain.AgentRuns.Rules;
 using Dara.Server.Modules.Orchestration.Domain.Groups.Rules;
 using Dara.Server.Modules.Orchestration.Domain.Participants;
@@ -7,184 +8,194 @@ using static Dara.Server.Modules.Orchestration.UnitTests.OrchestrationSamples;
 
 namespace Dara.Server.Modules.Orchestration.UnitTests.AgentRuns;
 
-// PlanGenerating -> AwaitingApproval -> Approved | Rejected, or PlanGenerating -> PlanGenerationFailed
+// PlanGenerating -> AwaitingApproval -> Executing | Rejected, or PlanGenerating -> PlanGenerationFailed
 public class AgentRunTests
 {
+    private readonly RunSamples _samples = new();
+
     [Fact]
-    public void StartedRunGeneratesAPlanFromSnapshotsOfGroupMembers()
+    public void StartFreezesTheSettingsAndTheToolsOfGroupMembers()
     {
-        var phone = Phone;
-        var laptop = Laptop;
         var stranger = Client("Stranger", Ping);
-        var group = GroupOf(phone, laptop);
+        var phone = _samples.PhoneClient;
+        var laptop = _samples.LaptopClient;
         var messageId = Guid.NewGuid();
+        _samples.Group.EditEndpoint(phone.Id, new Uri("http://localhost:11434"));
 
-        var run = group.StartAgentRun([phone, laptop, stranger], AuthorOf(phone), messageId, "save my battery level");
+        var run = AgentRun.Start(_samples.Group.ToSnapshot(), [phone.Participant, laptop.Participant, stranger.Participant],
+            [.. phone.Tools, .. laptop.Tools, .. stranger.Tools], phone.Id, messageId, "save my battery level");
 
-        Assert.Equal("PlanGenerating", run.Status.Value);
-        Assert.Equal(group.Id, run.GroupId);
+        Assert.Equal(AgentRunStatus.PlanGenerating, run.Status);
+        Assert.Equal(_samples.Group.Id, run.GroupId);
+        Assert.Equal("Bob's phone", run.AuthorName);
         Assert.Equal("save my battery level", run.Prompt);
-        Assert.Equal(new[] { phone.ParticipantId, laptop.ParticipantId }, run.ParticipantsSnapshots.Select(p => p.ParticipantId));
-        Assert.Equal(8, run.ToolAliases.Count);
-        Assert.Empty(run.Plan.Calls);
+        Assert.Equal("Home", run.Settings.GroupName);
+        Assert.Equal(new Uri("http://localhost:11434"), run.Settings.Endpoint);
+        Assert.Equal(8, run.Tools.Count);
+        Assert.DoesNotContain(run.Tools, t => t.ParticipantId == stranger.Id);
+        Assert.Null(run.Plan);
         Assert.Equal(1, run.Version);
 
+        var saveFile = run.Tools.Single(t => t.Name == "FileTools.SaveFile");
+        Assert.Equal(phone.Tool("FileTools.SaveFile").ToolId, saveFile.ToolId);
+        Assert.Equal("Bob's phone", saveFile.ParticipantName);
+        Assert.Equal(SaveFile.Parameters, saveFile.Parameters);
+
         var started = Assert.IsType<AgentRunStartedDomainEvent>(run.DomainEvents.First());
-        Assert.Equal(run.Id, started.AgentRunId);
         Assert.Equal(messageId, started.MessageId);
-        Assert.Equal(AuthorOf(phone), started.AuthorId);
+        Assert.Equal(phone.Id, started.AuthorId);
         Assert.IsType<PlanGenerationRequestedDomainEvent>(run.DomainEvents.Last());
     }
 
     [Fact]
-    public void OnlyAGroupParticipantStartsARunWithAPrompt()
+    public void OnlyAnActiveGroupParticipantStartsARunWithAPrompt()
     {
-        var phone = Phone;
-        var group = GroupOf(phone);
+        var phone = _samples.PhoneClient;
+        var laptop = _samples.LaptopClient;
+        var stranger = Client("Stranger", Ping);
+        var group = _samples.Group.ToSnapshot();
+        IReadOnlyList<ParticipantToolSnapshot> tools = [.. phone.Tools, .. laptop.Tools];
 
         AssertBroken<AuthorMustBeGroupParticipantRule>(() =>
-            group.StartAgentRun([phone], new ParticipantId(Guid.NewGuid()), Guid.NewGuid(), "hello"));
+            AgentRun.Start(group, [phone.Participant, stranger.Participant], tools, stranger.Id, Guid.NewGuid(), "ping"));
+
+        // the laptop was revoked, so the query left it out
+        AssertBroken<AuthorMustBeActiveParticipantRule>(() =>
+            AgentRun.Start(group, [phone.Participant], tools, laptop.Id, Guid.NewGuid(), "ping"));
+
         AssertBroken<PromptMustBeProvidedRule>(() =>
-            group.StartAgentRun([phone], AuthorOf(phone), Guid.NewGuid(), " "));
+            AgentRun.Start(group, [phone.Participant, laptop.Participant], tools, phone.Id, Guid.NewGuid(), "  "));
     }
 
     [Fact]
-    public void FunctionOfAToolIsTheOneFromTheSnapshot()
+    public void RunWithoutToolsOfGroupMembersCannotStart()
     {
-        var run = StartRun(out var phone, out _);
+        var phone = _samples.PhoneClient;
+        var stranger = Client("Stranger", Ping);
 
-        var function = run.FindFunction(run.ToolAliases.Single(a => a.Alias == "BobsPhone_SaveFile"));
-
-        Assert.NotNull(function);
-        Assert.Equal(phone.Functions.Single(f => f.Description.Name == "SaveFile"), function);
+        AssertBroken<RunMustHaveToolsRule>(() => AgentRun.Start(_samples.Group.ToSnapshot(),
+            [phone.Participant, _samples.LaptopClient.Participant, stranger.Participant], stranger.Tools, phone.Id, Guid.NewGuid(),
+            "ping"));
     }
 
     [Fact]
-    public void CompletedPlanWaitsForTheAuthor()
+    public void PlanNumbersTheStepsInTheOrderOfTheModel()
     {
-        var run = StartRun();
-        run.Propose("BobsPhone_GetBatteryLevel");
+        var run = _samples.Start();
         run.ClearDomainEvents();
 
-        run.CompletePlan();
+        run.CreatePlan([
+            _samples.Call("FileTools.ReadFile", ("path", "\"/a.txt\"")),
+            _samples.Call("Notifications.Notify", ("message", "\"read: {{result:1}}\""))
+        ]);
 
-        Assert.Equal("AwaitingApproval", run.Status.Value);
+        Assert.Equal(AgentRunStatus.AwaitingApproval, run.Status);
+        Assert.Equal([1, 2], run.Plan!.Steps.Select(s => s.Number));
+        Assert.All(run.Plan.Steps, s => Assert.Equal(PlanStepStatus.Pending, s.Status));
+        Assert.Equal(2, run.Plan.Steps.Select(s => s.Id).Distinct().Count());
+        Assert.Equal(_samples.LaptopClient.Tool("Notifications.Notify").ToolId, run.Plan.Steps[1].Call.ToolId);
         Assert.NotNull(run.PlanCreatedAt);
-        var created = Assert.IsType<ExecutionPlanCreatedDomainEvent>(Assert.Single(run.DomainEvents));
-        Assert.Equal(run.AuthorId, created.AuthorId);
+        Assert.IsType<ExecutionPlanCreatedDomainEvent>(Assert.Single(run.DomainEvents));
     }
 
     [Fact]
-    public void PlanWithoutCallsCannotBeCompleted()
+    public void PlanWithoutCallsCannotBeCreated()
     {
-        AssertBroken<ExecutionPlanMustHaveCallsRule>(() => StartRun().CompletePlan());
+        var run = _samples.Start();
+
+        AssertBroken<ExecutionPlanMustHaveCallsRule>(() => run.CreatePlan([]));
+        Assert.Equal(AgentRunStatus.PlanGenerating, run.Status);
     }
 
     [Fact]
-    public void FailedGenerationKeepsTheReasonAndTakesNoMoreCalls()
+    public void RunChecksEveryCallAgainAgainstTheCallsBeforeIt()
     {
-        var run = StartRun();
+        var run = _samples.Start();
+
+        var exception = AssertBroken<ToolCallMustFollowRulesRule>(() => run.CreatePlan([
+            _samples.Call("Battery.GetLevel"),
+            _samples.Call("FileTools.SaveFile", ("path", "\"/a.txt\""), ("content", "\"{{result:2}}\""))
+        ]));
+
+        Assert.Equal("content uses result 2, but only results 1-1 exist", exception.BrokenRule.Message);
+        Assert.Null(run.Plan);
+        Assert.Equal(1, run.Version);
+    }
+
+    [Fact]
+    public void FailedGenerationKeepsTheReasonAndTakesNoPlan()
+    {
+        var run = _samples.Start();
         run.ClearDomainEvents();
 
         run.FailPlanGeneration("the model answered with text only");
 
-        Assert.Equal("PlanGenerationFailed", run.Status.Value);
+        Assert.Equal(AgentRunStatus.PlanGenerationFailed, run.Status);
         Assert.Equal("the model answered with text only", run.FailureReason);
-        Assert.NotNull(run.FailedAt);
+        Assert.False(run.IsGeneratingPlan());
         var failed = Assert.IsType<PlanGenerationFailedDomainEvent>(Assert.Single(run.DomainEvents));
         Assert.Equal("the model answered with text only", failed.Reason);
-
-        AssertBroken<AgentRunMustBeInStatusRule>(() => run.Propose("BobsPhone_Ping"));
-        AssertBroken<AgentRunMustBeInStatusRule>(() => run.CompletePlan());
-        AssertBroken<AgentRunMustBeInStatusRule>(() => run.FailPlanGeneration("again"));
+        AssertBroken<AgentRunMustBeInStatusRule>(() => run.CreatePlan([_samples.Call("Network.Ping")]));
     }
 
     [Fact]
-    public void AuthorApprovesTheWholePlan()
+    public void ApprovedPlanStartsWithItsFirstStep()
     {
-        var run = AwaitingApproval();
+        var run = _samples.Start();
+        run.CreatePlan([_samples.Call("Network.Ping"), _samples.Call("Battery.GetLevel")]);
+        run.ClearDomainEvents();
 
-        run.ApprovePlan(run.AuthorId);
+        run.ApprovePlan(_samples.PhoneClient.Id);
 
-        Assert.Equal("Approved", run.Status.Value);
+        Assert.Equal(AgentRunStatus.Executing, run.Status);
         Assert.NotNull(run.DecidedAt);
-        Assert.IsType<ExecutionPlanApprovedDomainEvent>(Assert.Single(run.DomainEvents));
+        Assert.IsType<ExecutionPlanApprovedDomainEvent>(run.DomainEvents.First());
+        var ready = Assert.IsType<PlanStepReadyDomainEvent>(run.DomainEvents.Last());
+        Assert.Equal(RunSamples.Step(run, 1).Id, ready.StepId);
+        Assert.True(run.CanSendStep(ready.StepId));
+        Assert.False(run.CanSendStep(RunSamples.Step(run, 2).Id));
     }
 
     [Fact]
     public void AuthorRejectsTheWholePlan()
     {
-        var run = AwaitingApproval();
+        var run = _samples.Start();
+        run.CreatePlan([_samples.Call("Network.Ping")]);
+        run.ClearDomainEvents();
 
-        run.RejectPlan(run.AuthorId);
+        run.RejectPlan(_samples.PhoneClient.Id);
 
-        Assert.Equal("Rejected", run.Status.Value);
-        Assert.NotNull(run.DecidedAt);
+        Assert.Equal(AgentRunStatus.Rejected, run.Status);
+        Assert.NotNull(run.EndedAt);
         Assert.IsType<AgentRunRejectedDomainEvent>(Assert.Single(run.DomainEvents));
+        Assert.False(run.CanSendStep(RunSamples.Step(run, 1).Id));
     }
 
     [Fact]
-    public void OnlyTheAuthorDecides()
+    public void OnlyTheAuthorDecidesAndOnlyOnceAboutAReadyPlan()
     {
-        var run = StartRun(out _, out var laptop);
-        run.Propose("BobsPhone_Ping");
-        run.CompletePlan();
+        var run = _samples.Start();
+        AssertBroken<AgentRunMustBeInStatusRule>(() => run.ApprovePlan(_samples.PhoneClient.Id));
 
-        AssertBroken<OnlyAuthorCanDecideAboutPlanRule>(() => run.ApprovePlan(AuthorOf(laptop)));
-        AssertBroken<OnlyAuthorCanDecideAboutPlanRule>(() => run.RejectPlan(AuthorOf(laptop)));
-        Assert.Equal("AwaitingApproval", run.Status.Value);
+        run.CreatePlan([_samples.Call("Network.Ping")]);
+        AssertBroken<OnlyAuthorCanDecideAboutPlanRule>(() => run.ApprovePlan(_samples.LaptopClient.Id));
+        AssertBroken<OnlyAuthorCanDecideAboutPlanRule>(() => run.RejectPlan(_samples.LaptopClient.Id));
+
+        run.ApprovePlan(_samples.PhoneClient.Id);
+        AssertBroken<AgentRunMustBeInStatusRule>(() => run.ApprovePlan(_samples.PhoneClient.Id));
+        AssertBroken<AgentRunMustBeInStatusRule>(() => run.RejectPlan(_samples.PhoneClient.Id));
     }
 
     [Fact]
-    public void DecisionIsTakenOnceAndOnlyAboutAReadyPlan()
+    public void EveryChangeOfPlanningRaisesTheVersion()
     {
-        var generating = StartRun();
-        AssertBroken<AgentRunMustBeInStatusRule>(() => generating.ApprovePlan(generating.AuthorId));
-        AssertBroken<AgentRunMustBeInStatusRule>(() => generating.RejectPlan(generating.AuthorId));
+        var run = _samples.Start();
+        Assert.Equal(1, run.Version);
 
-        var approved = AwaitingApproval();
-        approved.ApprovePlan(approved.AuthorId);
-        AssertBroken<AgentRunMustBeInStatusRule>(() => approved.ApprovePlan(approved.AuthorId));
-        AssertBroken<AgentRunMustBeInStatusRule>(() => approved.RejectPlan(approved.AuthorId));
-        AssertBroken<AgentRunMustBeInStatusRule>(() => approved.Propose("BobsPhone_Ping"));
-
-        var rejected = AwaitingApproval();
-        rejected.RejectPlan(rejected.AuthorId);
-        AssertBroken<AgentRunMustBeInStatusRule>(() => rejected.ApprovePlan(rejected.AuthorId));
-    }
-
-    [Fact]
-    public void EveryChangeRaisesTheVersion()
-    {
-        var run = StartRun();
-
-        run.Propose("BobsPhone_Ping");
+        run.CreatePlan([_samples.Call("Network.Ping")]);
         Assert.Equal(2, run.Version);
 
-        run.CompletePlan();
+        run.ApprovePlan(_samples.PhoneClient.Id);
         Assert.Equal(3, run.Version);
-
-        run.ApprovePlan(run.AuthorId);
-        Assert.Equal(4, run.Version);
-    }
-
-    [Fact]
-    public void BrokenRuleChangesNothing()
-    {
-        var run = StartRun();
-
-        AssertBroken<ProposedCallMustUseKnownToolRule>(() => run.Propose("Nobody_Ping"));
-
-        Assert.Empty(run.Plan.Calls);
-        Assert.Equal(1, run.Version);
-    }
-
-    private static AgentRun AwaitingApproval()
-    {
-        var run = StartRun();
-        run.Propose("BobsPhone_Ping");
-        run.CompletePlan();
-        run.ClearDomainEvents();
-        return run;
     }
 }

@@ -17,12 +17,6 @@
         <Using Include="Xunit" />
     </ItemGroup>
 
-    <!-- TASK-ENG-046: tests of the old run and plan wait for their rewrite in step S4 -->
-    <ItemGroup>
-        <Compile Remove="AgentRuns\AgentRunTests.cs" />
-        <Compile Remove="AgentRuns\ExecutionPlanTests.cs" />
-    </ItemGroup>
-
     <ItemGroup>
         <ProjectReference Include="..\..\Domain\Dara.Server.Modules.Orchestration.Domain.csproj" />
     </ItemGroup>

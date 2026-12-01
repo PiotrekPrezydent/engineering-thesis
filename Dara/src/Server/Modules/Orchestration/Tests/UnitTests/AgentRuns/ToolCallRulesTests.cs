@@ -150,6 +150,17 @@ public class ToolCallRulesTests
     }
 
     [Fact]
+    public void UnboundedTextDoesNotFitABoundedText()
+    {
+        var readFile = Call("FileTools.ReadFile", ("path", "\"/a.txt\""));
+
+        var problems = Check(Call("Notifications.Notify", ("message", "\"{{result:1}}\"")), readFile);
+
+        Assert.Equal(["message cannot take the result of call 1: it returns a string, the parameter needs a string of at most 200 characters"],
+            problems);
+    }
+
+    [Fact]
     public void CallWithoutAResultCannotBePassedOn()
     {
         var ping = Call("Network.Ping");

@@ -94,7 +94,7 @@ public static class ToolCallRules
     }
 
     // "count must be at most 10", "address.zip: must be a string", "paths[0]: must be a string"
-    private static string WithName(string name, string problem)
+    internal static string WithName(string name, string problem)
     {
         if (problem.StartsWith('['))
             return name + problem;
@@ -107,7 +107,7 @@ public static class ToolCallRules
     {
         var name = type switch
         {
-            StringType => "a string",
+            StringType s => DescribeText(s),
             IntegerType i => "an integer" + Range(i.Minimum, i.Maximum),
             NumberType n => "a number" + Range(n.Minimum, n.Maximum),
             BooleanType => "a boolean",
@@ -117,6 +117,25 @@ public static class ToolCallRules
         };
 
         return type.IsNullable ? $"{name} or null" : name;
+    }
+
+    // constraints tell the model why one text does not fit another
+    private static string DescribeText(StringType type)
+    {
+        if (type.Enum is not null)
+            return $"one of: {string.Join(", ", type.Enum)}";
+
+        var parts = new List<string>();
+        if (type.Format is not null)
+            parts.Add($"in format {type.Format}");
+        if (type.Pattern is not null)
+            parts.Add($"matching {type.Pattern}");
+        if (type.MinLength is > 0)
+            parts.Add($"of at least {type.MinLength} characters");
+        if (type.MaxLength is not null)
+            parts.Add($"of at most {type.MaxLength} characters");
+
+        return parts.Count == 0 ? "a string" : $"a string {string.Join(", ", parts)}";
     }
 
     // bounds tell the model why one integer does not fit another

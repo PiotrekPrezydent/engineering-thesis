@@ -6,14 +6,6 @@
         <Nullable>enable</Nullable>
     </PropertyGroup>
 
-    <!-- TASK-ENG-046: the old run and plan wait for their rewrite in step S4 -->
-    <ItemGroup>
-      <Compile Remove="AgentRuns\AgentRun.cs" />
-      <Compile Remove="AgentRuns\ExecutionPlans\ExecutionPlan.cs" />
-      <Compile Remove="AgentRuns\IAgentRunRepository.cs" />
-      <Compile Remove="AgentRuns\Rules\ExecutionPlanMustHaveCallsRule.cs" />
-    </ItemGroup>
-
     <ItemGroup>
       <ProjectReference Include="..\..\..\BuildingBlocks\Domain\Dara.Server.BuildingBlocks.Domain.csproj" />
     </ItemGroup>
