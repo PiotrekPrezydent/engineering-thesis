@@ -13,7 +13,7 @@ public class LongInternalCommandTests
     {
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var host = await OrchestrationModuleHost.StartAsync(TestContext.Current.CancellationToken,
-            WaitsFor(gate.Task, Calls(("BobLaptop_TakePhoto", "{}"))));
+            WaitsFor(gate.Task, Calls(("BobLaptop_Camera_TakePhoto", "{}"))));
         var first = await PlanningScenario.CreateAsync(host);
         var second = await PlanningScenario.CreateAsync(host);
         var firstRunId = Guid.Empty;

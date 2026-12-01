@@ -6,16 +6,6 @@
         <Nullable>enable</Nullable>
     </PropertyGroup>
 
-    <!-- TASK-ENG-046: old handlers wait for their rewrite: start, queries and participants in S7 -->
-    <ItemGroup>
-      <Compile Remove="AgentRuns\GetAgentRun\**" />
-      <Compile Remove="AgentRuns\StartAgentRun\**" />
-      <Compile Remove="Participants\FunctionDescriptionMapper.cs" />
-      <Compile Remove="Participants\GetParticipantFunctions\**" />
-      <Compile Remove="Participants\ReplacePluginFunctions\**" />
-      <Compile Remove="Participants\UpdateParticipantContext\**" />
-    </ItemGroup>
-
     <ItemGroup>
       <ProjectReference Include="..\..\..\BuildingBlocks\Application\Dara.Server.BuildingBlocks.Application.csproj" />
       <ProjectReference Include="..\..\..\BuildingBlocks\Infrastructure\Dara.Server.BuildingBlocks.Infrastructure.csproj" />
@@ -25,6 +15,10 @@
       <ProjectReference Include="..\Domain\Dara.Server.Modules.Orchestration.Domain.csproj" />
       <ProjectReference Include="..\Integration\Dara.Server.Modules.Orchestration.Integration.csproj" />
       <ProjectReference Include="..\..\..\..\Shared\Contracts\Dara.Shared.Contracts.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <InternalsVisibleTo Include="Dara.Server.Modules.Orchestration.IntegrationTests" />
     </ItemGroup>
 
 </Project>

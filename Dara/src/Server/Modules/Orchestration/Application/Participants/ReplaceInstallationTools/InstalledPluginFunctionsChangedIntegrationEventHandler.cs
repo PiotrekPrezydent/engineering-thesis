@@ -2,9 +2,9 @@ using Dara.Server.BuildingBlocks.Application.Commands;
 using Dara.Server.BuildingBlocks.Application.Events;
 using Dara.Server.Modules.Plugins.Integration;
 
-namespace Dara.Server.Modules.Orchestration.Application.Participants.ReplacePluginFunctions;
+namespace Dara.Server.Modules.Orchestration.Application.Participants.ReplaceInstallationTools;
 
-// minimal adapter: the client is the participant, the installation is the plugin of the participant
+// the client is the participant; the whole state of one installation replaces the tools of that installation only
 public class InstalledPluginFunctionsChangedIntegrationEventHandler : IIntegrationEventHandler<InstalledPluginFunctionsChangedIntegrationEvent>
 {
     private readonly IInternalCommandScheduler _commandScheduler;
@@ -16,10 +16,10 @@ public class InstalledPluginFunctionsChangedIntegrationEventHandler : IIntegrati
 
     public async Task HandleAsync(InstalledPluginFunctionsChangedIntegrationEvent integrationEvent)
     {
-        await _commandScheduler.EnqueueAsync(new ReplacePluginFunctionsCommand(
+        await _commandScheduler.EnqueueAsync(new ReplaceInstallationToolsCommand(
             integrationEvent.ClientId,
             integrationEvent.PluginInstallationId,
             integrationEvent.Version,
-            integrationEvent.Functions.Select(ToolDtoMapper.ToSnapshot).ToList()));
+            integrationEvent.Functions));
     }
 }

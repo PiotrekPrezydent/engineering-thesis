@@ -14,7 +14,7 @@ public class PlanDecisionTests
     [Fact]
     public async Task AuthorApprovesTheWholePlan()
     {
-        await using var host = await OrchestrationModuleHost.StartAsync(TestContext.Current.CancellationToken, Calls(("BobLaptop_TakePhoto", "{}")));
+        await using var host = await OrchestrationModuleHost.StartAsync(TestContext.Current.CancellationToken, Calls(("BobLaptop_Camera_TakePhoto", "{}")));
         var scenario = await PlanningScenario.CreateAsync(host);
         var runId = await CreatedPlanAsync(host, scenario);
 
@@ -23,13 +23,13 @@ public class PlanDecisionTests
         var approved = await host.WaitForPublishedAsync<ExecutionPlanApprovedIntegrationEvent>(e => e.AgentRunId == runId, "approved plan");
         Assert.Equal(scenario.PhoneId, approved.AuthorId);
         Assert.Equal(scenario.GroupId, approved.GroupId);
-        Assert.Equal("Approved", (await GetRunAsync(host, runId, scenario.PhoneId)).Status);
+        Assert.Equal("Executing", (await GetRunAsync(host, runId, scenario.PhoneId)).Status);
     }
 
     [Fact]
     public async Task AuthorRejectsTheWholePlan()
     {
-        await using var host = await OrchestrationModuleHost.StartAsync(TestContext.Current.CancellationToken, Calls(("BobLaptop_TakePhoto", "{}")));
+        await using var host = await OrchestrationModuleHost.StartAsync(TestContext.Current.CancellationToken, Calls(("BobLaptop_Camera_TakePhoto", "{}")));
         var scenario = await PlanningScenario.CreateAsync(host);
         var runId = await CreatedPlanAsync(host, scenario);
 
@@ -42,7 +42,7 @@ public class PlanDecisionTests
     [Fact]
     public async Task OnlyTheAuthorDecidesAndOnlyOnce()
     {
-        await using var host = await OrchestrationModuleHost.StartAsync(TestContext.Current.CancellationToken, Calls(("BobLaptop_TakePhoto", "{}")));
+        await using var host = await OrchestrationModuleHost.StartAsync(TestContext.Current.CancellationToken, Calls(("BobLaptop_Camera_TakePhoto", "{}")));
         var scenario = await PlanningScenario.CreateAsync(host);
         var runId = await CreatedPlanAsync(host, scenario);
 
@@ -53,7 +53,7 @@ public class PlanDecisionTests
         await host.ExecuteAsync(new ApproveExecutionPlanCommand(runId, scenario.PhoneId));
 
         await AssertBrokenAsync<AgentRunMustBeInStatusRule>(() => host.ExecuteAsync(new RejectExecutionPlanCommand(runId, scenario.PhoneId)));
-        Assert.Equal("Approved", (await GetRunAsync(host, runId, scenario.PhoneId)).Status);
+        Assert.Equal("Executing", (await GetRunAsync(host, runId, scenario.PhoneId)).Status);
     }
 
     [Fact]

@@ -2,6 +2,7 @@ using Dara.Server.BuildingBlocks.Domain.Exceptions;
 using Dara.Server.Modules.Orchestration.Application.Groups.EditApiKey;
 using Dara.Server.Modules.Orchestration.Application.Groups.EditChatClientProviderName;
 using Dara.Server.Modules.Orchestration.Application.Groups.EditClientModelName;
+using Dara.Server.Modules.Orchestration.Application.Groups.EditEndpoint;
 using Dara.Server.Modules.Orchestration.Application.Groups.EditPromptMessagePrefix;
 using Dara.Server.Modules.Orchestration.Application.Groups.GetGroupAgentSettings;
 using Dara.Server.Modules.Orchestration.Domain.Groups.Rules;
@@ -20,10 +21,16 @@ public class GroupAgentSettingsTests
         await host.ExecuteAsync(new EditChatClientProviderNameCommand(scenario.GroupId, scenario.PhoneId, "google"));
         await host.ExecuteAsync(new EditClientModelNameCommand(scenario.GroupId, scenario.PhoneId, PlanningScenario.ModelName));
         await host.ExecuteAsync(new EditApiKeyCommand(scenario.GroupId, scenario.PhoneId, PlanningScenario.ApiKey));
+        await host.ExecuteAsync(new EditEndpointCommand(scenario.GroupId, scenario.PhoneId, " http://localhost:11434/ "));
 
         var settings = await GetAsync(host, scenario.GroupId, scenario.PhoneId);
 
-        Assert.Equal(new GroupAgentSettingsDto(scenario.GroupId, scenario.PhoneId, "/ai", "google", PlanningScenario.ModelName, PlanningScenario.ApiKey), settings);
+        Assert.Equal(new GroupAgentSettingsDto(scenario.GroupId, scenario.PhoneId, "/ai", "google", PlanningScenario.ModelName,
+            "http://localhost:11434/", PlanningScenario.ApiKey), settings);
+
+        // an empty address removes it, a cloud provider needs none
+        await host.ExecuteAsync(new EditEndpointCommand(scenario.GroupId, scenario.PhoneId, ""));
+        Assert.Null((await GetAsync(host, scenario.GroupId, scenario.PhoneId))!.Endpoint);
     }
 
     [Fact]
@@ -52,10 +59,14 @@ public class GroupAgentSettingsTests
         await AssertBrokenAsync<OnlyGroupOwnerCanChangeAgentSettingsRule>(() => host.ExecuteAsync(new EditClientModelNameCommand(scenario.GroupId, scenario.LaptopId, "other-model")));
         await AssertBrokenAsync<OnlyGroupOwnerCanChangeAgentSettingsRule>(() => host.ExecuteAsync(new EditChatClientProviderNameCommand(scenario.GroupId, scenario.StrangerId, "openai")));
         await AssertBrokenAsync<OnlyGroupOwnerCanChangeAgentSettingsRule>(() => host.ExecuteAsync(new EditPromptMessagePrefixCommand(scenario.GroupId, scenario.LaptopId, "/x")));
+        await AssertBrokenAsync<OnlyGroupOwnerCanChangeAgentSettingsRule>(() => host.ExecuteAsync(new EditEndpointCommand(scenario.GroupId, scenario.LaptopId, "http://localhost:1")));
+        await AssertBrokenAsync<EndpointMustBeAbsoluteHttpUriRule>(() => host.ExecuteAsync(new EditEndpointCommand(scenario.GroupId, scenario.PhoneId, "ftp://models.local")));
+        await AssertBrokenAsync<EndpointMustBeAbsoluteHttpUriRule>(() => host.ExecuteAsync(new EditEndpointCommand(scenario.GroupId, scenario.PhoneId, "models.local")));
         await AssertBrokenAsync<PromptMessagePrefixMustBeProvidedRule>(() => host.ExecuteAsync(new EditPromptMessagePrefixCommand(scenario.GroupId, scenario.PhoneId, "/ my")));
 
         var settings = await GetAsync(host, scenario.GroupId, scenario.PhoneId);
-        Assert.Equal(new GroupAgentSettingsDto(scenario.GroupId, scenario.PhoneId, "/prompt", "google", PlanningScenario.ModelName, PlanningScenario.ApiKey), settings);
+        Assert.Equal(new GroupAgentSettingsDto(scenario.GroupId, scenario.PhoneId, "/prompt", "google", PlanningScenario.ModelName, null,
+            PlanningScenario.ApiKey), settings);
     }
 
     private static async Task<GroupAgentSettingsDto?> GetAsync(OrchestrationModuleHost host, Guid groupId, Guid requesterId)

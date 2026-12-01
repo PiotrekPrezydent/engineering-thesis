@@ -4,59 +4,54 @@ using Dara.Server.Modules.Orchestration.Application.Groups.EditApiKey;
 using Dara.Server.Modules.Orchestration.Application.Groups.EditChatClientProviderName;
 using Dara.Server.Modules.Orchestration.Application.Groups.EditClientModelName;
 using Dara.Server.Modules.Orchestration.Application.Participants.CreateParticipant;
-using Dara.Server.Modules.Orchestration.Application.Participants.ReplacePluginFunctions;
-using Dara.Server.Modules.Orchestration.Application.Participants.UpdateParticipantName;
+using Dara.Server.Modules.Orchestration.Application.Participants.ReplaceInstallationTools;
 using Dara.Server.Modules.Orchestration.Domain.AgentRuns;
-using Dara.Shared.Contracts.Functions;
+using Dara.Server.Modules.Plugins.Integration;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Server.Modules.Orchestration.IntegrationTests;
 
-// bob's phone owns a group with bob's laptop, both with plugin functions and agent settings of the owner
+// bob's phone owns the group "Home" with bob's laptop, both with tools of one installation and agent settings of the owner
 public class PlanningScenario
 {
     public const string ApiKey = "test-api-key-not-real-1234567890";
     public const string ModelName = "gemini-test";
 
-    public static FunctionDescription SaveFile => new("SaveFile", "Saves a file",
+    public static ToolDto SaveFile(Guid id) => new(id, "FileTools.SaveFile", "Saves a file",
     [
-        new PropertyDescription("path", new TypeDescription(TypeKind.String, Pattern: "^/"), true),
-        new PropertyDescription("content", new TypeDescription(TypeKind.String), true)
-    ], new TypeDescription(TypeKind.Boolean));
+        new ToolParameterDto("path", "where", new TypeDto("string", false, Pattern: "/.*"), true, null),
+        new ToolParameterDto("content", "what", new TypeDto("string", false), true, null)
+    ], new TypeDto("boolean", false));
 
-    public static FunctionDescription GetPhotosFolder => new("GetPhotosFolder", "Folder of photos", [], new TypeDescription(TypeKind.String));
+    public static ToolDto GetPhotosFolder(Guid id) => new(id, "Photos.GetFolder", "Folder of photos", [], new TypeDto("string", false));
 
-    public static FunctionDescription TakePhoto => new("TakePhoto", "Takes a photo with the camera",
-        [new PropertyDescription("quality", new TypeDescription(TypeKind.Integer, Minimum: 1, Maximum: 100, Default: "80"), false)],
-        new TypeDescription(TypeKind.String, ContentEncoding: "base64"));
+    public static ToolDto TakePhoto(Guid id) => new(id, "Camera.TakePhoto", "Takes a photo with the camera",
+        [new ToolParameterDto("quality", "jpeg quality", new TypeDto("integer", false, Minimum: 1, Maximum: 100), false, "80")],
+        new TypeDto("string", false));
 
     public Guid GroupId { get; } = Guid.NewGuid();
     public Guid PhoneId { get; } = Guid.NewGuid();
     public Guid LaptopId { get; } = Guid.NewGuid();
     public Guid StrangerId { get; } = Guid.NewGuid();
-    public Guid PhonePluginId { get; } = Guid.NewGuid();
-    public Guid LaptopPluginId { get; } = Guid.NewGuid();
 
-    public IReadOnlyList<PluginFunctionSnapshot> PhoneFunctions { get; } =
-        [new(Guid.NewGuid(), SaveFile), new(Guid.NewGuid(), GetPhotosFolder)];
+    public Guid PhoneInstallationId { get; } = Guid.NewGuid();
+    public Guid LaptopInstallationId { get; } = Guid.NewGuid();
 
-    public IReadOnlyList<PluginFunctionSnapshot> LaptopFunctions { get; } =
-        [new(Guid.NewGuid(), TakePhoto)];
+    public Guid SaveFileId { get; } = Guid.NewGuid();
+    public Guid GetPhotosFolderId { get; } = Guid.NewGuid();
+    public Guid TakePhotoId { get; } = Guid.NewGuid();
 
-    public Guid FunctionId(string name)
-    {
-        return PhoneFunctions.Concat(LaptopFunctions).Single(f => f.Description.Name == name).FunctionId;
-    }
+    public IReadOnlyList<ToolDto> PhoneTools => [SaveFile(SaveFileId), GetPhotosFolder(GetPhotosFolderId)];
+    public IReadOnlyList<ToolDto> LaptopTools => [TakePhoto(TakePhotoId)];
 
     public static async Task<PlanningScenario> CreateAsync(OrchestrationModuleHost host, bool withSettings = true)
     {
         var scenario = new PlanningScenario();
+        await scenario.AddParticipantAsync(host, scenario.PhoneId, "Bob-Phone", scenario.PhoneInstallationId, scenario.PhoneTools);
+        await scenario.AddParticipantAsync(host, scenario.LaptopId, "Bob-Laptop", scenario.LaptopInstallationId, scenario.LaptopTools);
+        await scenario.AddParticipantAsync(host, scenario.StrangerId, "Eve-Phone", Guid.NewGuid(), [SaveFile(Guid.NewGuid())]);
 
-        await scenario.AddParticipantAsync(host, scenario.PhoneId, "Bob-Phone", scenario.PhonePluginId, scenario.PhoneFunctions);
-        await scenario.AddParticipantAsync(host, scenario.LaptopId, "Bob-Laptop", scenario.LaptopPluginId, scenario.LaptopFunctions);
-        await scenario.AddParticipantAsync(host, scenario.StrangerId, "Eve-Phone", Guid.NewGuid(), [new(Guid.NewGuid(), SaveFile)]);
-
-        await host.ExecuteAsync(new CreateGroupCommand(scenario.GroupId, scenario.PhoneId));
+        await host.ExecuteAsync(new CreateGroupCommand(scenario.GroupId, scenario.PhoneId, "Home"));
         await host.ExecuteAsync(new AddParticipantToGroupCommand(scenario.GroupId, scenario.LaptopId));
 
         if (withSettings)
@@ -73,14 +68,15 @@ public class PlanningScenario
     {
         return await host.ReadAsync<IReadOnlyList<AgentRun>>(async readModel => await readModel.Query<AgentRun>()
             .Include(r => r.Plan)
+            .ThenInclude(p => p!.Steps)
             .Where(r => r.GroupId.Match(GroupId))
             .ToListAsync());
     }
 
-    private async Task AddParticipantAsync(OrchestrationModuleHost host, Guid participantId, string name, Guid pluginId, IReadOnlyList<PluginFunctionSnapshot> functions)
+    private async Task AddParticipantAsync(OrchestrationModuleHost host, Guid participantId, string name, Guid installationId,
+        IReadOnlyList<ToolDto> tools)
     {
         await host.ExecuteAsync(new CreateParticipantCommand(participantId, name));
-        await host.ExecuteAsync(new UpdateParticipantNameCommand(participantId, name));
-        await host.ExecuteAsync(new ReplacePluginFunctionsCommand(participantId, pluginId, 1, functions));
+        await host.ExecuteAsync(new ReplaceInstallationToolsCommand(participantId, installationId, 1, tools));
     }
 }

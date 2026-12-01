@@ -26,6 +26,7 @@ public class GetGroupAgentSettingsQueryHandler : IQueryHandler<GetGroupAgentSett
             group.AgentSettings.PromptMessagePrefix,
             group.AgentSettings.ChatClientProviderName,
             group.AgentSettings.ClientModelName,
+            group.AgentSettings.Endpoint?.ToString(),
             group.OwnerId.Match(query.RequesterId) ? group.ApiKey : null);
     }
 }

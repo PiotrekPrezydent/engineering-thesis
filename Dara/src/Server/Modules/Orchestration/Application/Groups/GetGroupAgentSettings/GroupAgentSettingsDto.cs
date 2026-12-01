@@ -6,4 +6,5 @@ public record GroupAgentSettingsDto(
     string PromptMessagePrefix,
     string ChatClientProviderName,
     string ClientModelName,
+    string? Endpoint,
     string? ApiKey);

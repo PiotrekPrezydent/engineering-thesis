@@ -1,8 +1,7 @@
-using Dara.Server.BuildingBlocks.Domain.Exceptions;
 using Dara.Server.Modules.Groups.Integration;
 using Dara.Server.Modules.Orchestration.Application.AgentRuns.StartAgentRun;
 using Dara.Server.Modules.Orchestration.Application.Groups.EditPromptMessagePrefix;
-using Dara.Server.Modules.Orchestration.Domain.Groups.Rules;
+using Dara.Server.Modules.Orchestration.Domain.AgentRuns;
 using Dara.Server.Modules.Orchestration.Integration;
 using static Dara.Server.Modules.Orchestration.IntegrationTests.Fakes.ScriptedPlanningChatClient;
 
@@ -56,21 +55,50 @@ public class StartAgentRunTests
         await host.ExecuteAsync(new StartAgentRunCommand(Guid.NewGuid(), scenario.GroupId, scenario.PhoneId, "/prompt take a photo"));
 
         var run = Assert.Single(await scenario.ReadRunsAsync(host));
-        Assert.Equal(["Bob-Laptop", "Bob-Phone"], run.ParticipantsSnapshots.Select(p => p.Name).Order());
-        Assert.Equal(["BobLaptop_TakePhoto", "BobPhone_GetPhotosFolder", "BobPhone_SaveFile"], run.ToolAliases.Select(a => a.Alias).Order());
-        Assert.DoesNotContain(PlanningScenario.ApiKey, System.Text.Json.JsonSerializer.Serialize(run.GroupSnapshot));
+        Assert.Equal("Bob-Phone", run.AuthorName);
+        Assert.Equal(new RunSettings("Home", "google", PlanningScenario.ModelName, null), run.Settings);
+        Assert.Equal([scenario.TakePhotoId, scenario.SaveFileId, scenario.GetPhotosFolderId],
+            run.Tools.OrderBy(t => t.Name, StringComparer.Ordinal).Select(t => t.ToolId.Value));
+        Assert.Equal("Bob-Laptop", run.Tools.Single(t => t.ToolId.Value == scenario.TakePhotoId).ParticipantName);
+        Assert.DoesNotContain(PlanningScenario.ApiKey, System.Text.Json.JsonSerializer.Serialize(run.Settings));
     }
 
+    [Fact]
+    public async Task ToolsOfDevicesOfflineAreLeftOutButTheirOwnerMayStillAsk()
+    {
+        await using var host = await OrchestrationModuleHost.StartAsync(TestContext.Current.CancellationToken, Text("nothing to do"));
+        var scenario = await PlanningScenario.CreateAsync(host);
+        host.Presence.SetOffline(scenario.PhoneId);
+
+        await host.ExecuteAsync(new StartAgentRunCommand(Guid.NewGuid(), scenario.GroupId, scenario.PhoneId, "/prompt take a photo"));
+
+        var run = Assert.Single(await scenario.ReadRunsAsync(host));
+        Assert.Equal(scenario.PhoneId, run.AuthorId.Value);
+        Assert.Equal([scenario.TakePhotoId], run.Tools.Select(t => t.ToolId.Value));
+    }
+
+    [Fact]
+    public async Task RunWithoutAnyDeviceOnlineIsNotStarted()
+    {
+        await using var host = await OrchestrationModuleHost.StartAsync(TestContext.Current.CancellationToken);
+        var scenario = await PlanningScenario.CreateAsync(host);
+        host.Presence.SetOffline(scenario.PhoneId);
+        host.Presence.SetOffline(scenario.LaptopId);
+
+        await host.ExecuteAsync(new StartAgentRunCommand(Guid.NewGuid(), scenario.GroupId, scenario.PhoneId, "/prompt take a photo"));
+
+        Assert.Empty(await scenario.ReadRunsAsync(host));
+    }
+
+    // a broken rule does not change on a retry, so the queued command ends without a run
     [Fact]
     public async Task StrangerCannotStartARunInTheGroup()
     {
         await using var host = await OrchestrationModuleHost.StartAsync(TestContext.Current.CancellationToken);
         var scenario = await PlanningScenario.CreateAsync(host);
 
-        var exception = await Assert.ThrowsAsync<BuisnessRuleValidationException>(() =>
-            host.ExecuteAsync(new StartAgentRunCommand(Guid.NewGuid(), scenario.GroupId, scenario.StrangerId, "/prompt take a photo")));
+        await host.ExecuteAsync(new StartAgentRunCommand(Guid.NewGuid(), scenario.GroupId, scenario.StrangerId, "/prompt take a photo"));
 
-        Assert.IsType<AuthorMustBeGroupParticipantRule>(exception.BrokenRule);
         Assert.Empty(await scenario.ReadRunsAsync(host));
     }
 

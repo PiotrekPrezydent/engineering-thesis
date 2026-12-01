@@ -35,13 +35,18 @@ public class OrchestrationModuleHost : IAsyncDisposable
     public InMemoryEventBus EventBus { get; } = new();
     public OrchestrationCompositionRoot Root { get; }
     public ScriptedChatClientProvider Model { get; }
+    public TestPresence Presence { get; } = new();
 
     public IReadOnlyList<IIntegrationEvent> Published => _published.Snapshot();
 
     private OrchestrationModuleHost(ScriptedChatClientProvider model)
     {
         Model = model;
-        Root = new OrchestrationCompositionRoot([model], new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5)) { ProcessingOptions = ProcessingOptions };
+        Root = new OrchestrationCompositionRoot([model], new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5))
+        {
+            ProcessingOptions = ProcessingOptions,
+            ParticipantPresence = Presence
+        };
 
         var services = new ServiceCollection();
         Root.Initialize(services, EventBus);

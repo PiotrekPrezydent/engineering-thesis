@@ -8,6 +8,22 @@ public record AgentRunDto(
     string Prompt,
     string Status,
     string? FailureReason,
-    List<PlannedCallDto> Calls);
+    DateTime StartedAt,
+    DateTime? EndedAt,
+    List<PlanStepDto> Steps);
 
-public record PlannedCallDto(int Index, string Alias, Guid ParticipantId, string ParticipantName, Guid FunctionId, string FunctionName, string ArgumentsJson);
+// a step with the arguments as the model wrote them and, once sent, the values that went to the client
+public record PlanStepDto(
+    Guid StepId,
+    int Number,
+    Guid ParticipantId,
+    string ParticipantName,
+    Guid ToolId,
+    string FunctionName,
+    string ArgumentsJson,
+    string Status,
+    string? SentArgumentsJson,
+    string? ResultJson,
+    string? FailureReason,
+    DateTime? SentAt,
+    DateTime? EndedAt);
