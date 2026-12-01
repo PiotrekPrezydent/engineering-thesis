@@ -10,26 +10,22 @@ public class ParticipantEntityTypeConfiguration : IEntityTypeConfiguration<Parti
     public void Configure(EntityTypeBuilder<Participant> builder)
     {
         builder.ToTable(Participant.DbTableName);
-        
-        builder.HasKey(x => x.Id);
-        builder.Property(o => o.Id)
-            .HasConversion(
-                id => id.Value, 
-                value => new ParticipantId(value));
-        
-        builder.HasMany(x => x.Functions)
-            .WithOne(x => x.Participant)
-            .HasForeignKey(x => x.ParticipantId)
-            .OnDelete(DeleteBehavior.Cascade);
-        
-        builder.Navigation(x => x.Functions)
-            .UsePropertyAccessMode(PropertyAccessMode.Field);
-        
-        builder.Property(x => x.IsRevoked);
-        builder.Property(x => x.Context).HasJsonConversion();
 
-        builder.Property(x => x.PluginVersions)
-            .HasField("_pluginVersions")
+        builder.HasKey(x => x.Id);
+
+        builder.HasMany(x => x.Tools)
+            .WithOne()
+            .HasForeignKey("ParticipantId")
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Navigation(x => x.Tools)
+            .HasField("_tools")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        builder.Property(x => x.IsRevoked);
+
+        builder.Property(x => x.AppliedVersions)
+            .HasField("_appliedVersions")
             .UsePropertyAccessMode(PropertyAccessMode.Field)
             .HasJsonConversion();
     }

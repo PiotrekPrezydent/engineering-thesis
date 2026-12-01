@@ -1,10 +1,22 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
     </PropertyGroup>
+
+    <!-- TASK-ENG-046: old handlers wait for their rewrite: generation in S6, start, queries and participants in S7 -->
+    <ItemGroup>
+      <Compile Remove="AgentRuns\GenerateExecutionPlan\**" />
+      <Compile Remove="AgentRuns\GetAgentRun\**" />
+      <Compile Remove="AgentRuns\StartAgentRun\**" />
+      <Compile Remove="AgentRuns\PlannedCallMapper.cs" />
+      <Compile Remove="Participants\FunctionDescriptionMapper.cs" />
+      <Compile Remove="Participants\GetParticipantFunctions\**" />
+      <Compile Remove="Participants\ReplacePluginFunctions\**" />
+      <Compile Remove="Participants\UpdateParticipantContext\**" />
+    </ItemGroup>
 
     <ItemGroup>
       <ProjectReference Include="..\..\..\BuildingBlocks\Application\Dara.Server.BuildingBlocks.Application.csproj" />

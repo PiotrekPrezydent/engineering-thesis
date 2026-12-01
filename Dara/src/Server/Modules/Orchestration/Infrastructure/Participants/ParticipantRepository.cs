@@ -20,16 +20,16 @@ public class ParticipantRepository : IParticipantRepository
 
     public async Task<Participant> GetByIdAsync(ParticipantId id)
     {
-        return await _context.Participants.Include(p=>p.Functions).FirstOrDefaultAsync(x => x.Id == id) ?? throw new EntityNotFoundException("Participant", id);
+        return await _context.Participants.Include(p => p.Tools).FirstOrDefaultAsync(x => x.Id == id) ?? throw new EntityNotFoundException("Participant", id);
     }
 
     public async Task<Participant?> FindByIdAsync(ParticipantId id)
     {
-        return await _context.Participants.Include(p => p.Functions).FirstOrDefaultAsync(x => x.Id == id);
+        return await _context.Participants.Include(p => p.Tools).FirstOrDefaultAsync(x => x.Id == id);
     }
 
     public async Task<IReadOnlyList<Participant>> GetByIdsAsync(IReadOnlyCollection<ParticipantId> ids)
     {
-        return await _context.Participants.Include(p => p.Functions).Where(x => ids.Contains(x.Id)).ToListAsync();
+        return await _context.Participants.Include(p => p.Tools).Where(x => ids.Contains(x.Id)).ToListAsync();
     }
 }

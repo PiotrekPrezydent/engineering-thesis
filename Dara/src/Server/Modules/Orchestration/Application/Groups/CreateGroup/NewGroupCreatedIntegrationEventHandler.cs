@@ -16,6 +16,6 @@ public class NewGroupCreatedIntegrationEventHandler : IIntegrationEventHandler<N
     public async Task HandleAsync(NewGroupCreatedIntegrationEvent integrationEvent)
     {
         await _commandScheduler.EnqueueAsync(
-            new CreateGroupCommand(integrationEvent.GroupId, integrationEvent.GroupOwnerId));
+            new CreateGroupCommand(integrationEvent.GroupId, integrationEvent.GroupOwnerId, integrationEvent.GroupName));
     }
 }

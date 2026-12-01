@@ -6,7 +6,6 @@ using Dara.Server.BuildingBlocks.Infrastructure.Configuration.Messaging;
 using Dara.Server.BuildingBlocks.Infrastructure.Configuration.Processing;
 using Dara.Server.BuildingBlocks.Infrastructure.Configuration.References;
 using Dara.Server.Modules.Orchestration.Application;
-using Dara.Server.Modules.Orchestration.Application.AgentRuns.GenerateExecutionPlan;
 using Dara.Server.Modules.Orchestration.Infrastructure.AgentRuns.Generation;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -63,6 +62,6 @@ public class OrchestrationCompositionRoot : ModuleCompositionRootBase
         foreach (var provider in _chatClientProviders)
             services.AddSingleton(provider);
 
-        services.AddScoped<IExecutionPlanGenerator, ExecutionPlanGenerator>();
+        // TASK-ENG-046 S6: the generator comes back with its new port
     }
 }

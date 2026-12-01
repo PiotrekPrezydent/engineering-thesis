@@ -18,6 +18,7 @@ public class PublishNewGroupCreatedNotificationHandler : IDomainEventNotificatio
         await _eventBus.PublishAsync(new NewGroupCreatedIntegrationEvent(notification.NotificationId,
             notification.DomainEvent.OccuredOn,
             notification.DomainEvent.GroupId,
-            notification.DomainEvent.CreatorId));
+            notification.DomainEvent.CreatorId,
+            notification.DomainEvent.Name));
     }
 }

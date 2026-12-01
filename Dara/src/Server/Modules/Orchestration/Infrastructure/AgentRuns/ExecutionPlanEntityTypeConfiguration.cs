@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Dara.Server.Modules.Orchestration.Infrastructure.AgentRuns;
 
+// steps change state often, so each one is a row of its own and not an item of a json list
 public class ExecutionPlanEntityTypeConfiguration : IEntityTypeConfiguration<ExecutionPlan>
 {
     public void Configure(EntityTypeBuilder<ExecutionPlan> builder)
@@ -12,15 +13,17 @@ public class ExecutionPlanEntityTypeConfiguration : IEntityTypeConfiguration<Exe
         builder.ToTable(ExecutionPlan.DbTableName);
 
         builder.HasKey(x => x.Id);
-        builder.Property(x => x.Id)
-            .HasConversion(
-                id => id.Value,
-                value => new ExecutionPlanId(value));
 
-        // calls are added in place while the plan is generated, the json comparer sees each one
-        builder.Property(x => x.Calls)
-            .HasField("_calls")
-            .UsePropertyAccessMode(PropertyAccessMode.Field)
-            .HasJsonConversion();
+        builder.Ignore(x => x.NextStep);
+        builder.Ignore(x => x.StepInProgress);
+
+        builder.HasMany(x => x.Steps)
+            .WithOne()
+            .HasForeignKey("ExecutionPlanId")
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Navigation(x => x.Steps)
+            .HasField("_steps")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

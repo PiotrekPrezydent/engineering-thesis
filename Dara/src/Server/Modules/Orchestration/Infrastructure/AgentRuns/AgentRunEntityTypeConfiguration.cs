@@ -13,29 +13,22 @@ public class AgentRunEntityTypeConfiguration : IEntityTypeConfiguration<AgentRun
         builder.ToTable(AgentRun.DbTableName);
 
         builder.HasKey(x => x.Id);
-        builder.Property(x => x.Id)
-            .HasConversion(
-                id => id.Value,
-                value => new AgentRunId(value));
 
         builder.Property(x => x.Status)
             .HasConversion(
                 status => status.Value,
                 value => new AgentRunStatus(value));
 
-        // snapshots and aliases never change after the run starts
-        builder.Property(x => x.GroupSnapshot).HasJsonConversion();
-        builder.Property(x => x.ParticipantsSnapshots).HasJsonConversion();
-        builder.Property(x => x.ToolAliases).HasJsonConversion();
+        // frozen at the start, they never change
+        builder.Property(x => x.Settings).HasJsonConversion();
+        builder.Property(x => x.Tools).HasJsonConversion();
 
         // the domain raises it on every change, a save with an older value fails
         builder.Property(x => x.Version).IsConcurrencyToken();
 
         builder.HasOne(x => x.Plan)
             .WithOne()
-            .HasForeignKey<ExecutionPlan>(x => x.AgentRunId)
+            .HasForeignKey<ExecutionPlan>("AgentRunId")
             .OnDelete(DeleteBehavior.Cascade);
-
-        builder.Navigation(x => x.Plan).IsRequired();
     }
 }

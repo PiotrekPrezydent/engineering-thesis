@@ -30,7 +30,7 @@ public class Group : Entity, IAggregateRoot
         CreatorId = creatorId;
         _members = new List<GroupMember> { GroupMember.Create(creatorId, Id) };
         
-        AddDomainEvent(new NewGroupCreatedDomainEvent(Id, CreatorId));
+        AddDomainEvent(new NewGroupCreatedDomainEvent(Id, CreatorId, Name));
     }
 
     public static Group CreateNewGroup(MemberId creatorId, string name, string joinCode)

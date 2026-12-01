@@ -45,6 +45,7 @@ public class GroupEntityTypeConfiguration : IEntityTypeConfiguration<Group>
             settings.Property(s => s.PromptMessagePrefix).HasColumnName(nameof(GroupAgentSettings.PromptMessagePrefix));
             settings.Property(s => s.ChatClientProviderName).HasColumnName(nameof(GroupAgentSettings.ChatClientProviderName));
             settings.Property(s => s.ClientModelName).HasColumnName(nameof(GroupAgentSettings.ClientModelName));
+            settings.Property(s => s.Endpoint).HasColumnName(nameof(GroupAgentSettings.Endpoint));
         });
 
         builder.Navigation(x => x.AgentSettings).IsRequired();

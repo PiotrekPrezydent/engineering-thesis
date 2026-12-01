@@ -17,6 +17,19 @@
         <Using Include="Xunit" />
     </ItemGroup>
 
+    <!-- TASK-ENG-046: tests of the old flow wait for their rewrite in S6-S8 -->
+    <ItemGroup>
+      <Compile Remove="Fakes\**" />
+      <Compile Remove="GenerateExecutionPlanTests.cs" />
+      <Compile Remove="GroupAgentSettingsTests.cs" />
+      <Compile Remove="InstalledPluginFunctionsTests.cs" />
+      <Compile Remove="LongInternalCommandTests.cs" />
+      <Compile Remove="OrchestrationModuleHost.cs" />
+      <Compile Remove="PlanDecisionTests.cs" />
+      <Compile Remove="PlanningScenario.cs" />
+      <Compile Remove="StartAgentRunTests.cs" />
+    </ItemGroup>
+
     <ItemGroup>
         <ProjectReference Include="..\..\Infrastructure\Dara.Server.Modules.Orchestration.Infrastructure.csproj" />
         <ProjectReference Include="..\..\..\..\..\Shared\Contracts\Dara.Shared.Contracts.csproj" />
