@@ -27,4 +27,10 @@ public class GroupRepository : IGroupRepository
     {
         return await _context.ParticipantGroups.FirstOrDefaultAsync(e => e.Id == groupId);
     }
+
+    public async Task<string> GetApiKeyAsync(GroupId groupId)
+    {
+        return await _context.ParticipantGroups.Where(e => e.Id == groupId).Select(e => e.ApiKey).FirstOrDefaultAsync()
+               ?? throw new EntityNotFoundException("Group", groupId);
+    }
 }

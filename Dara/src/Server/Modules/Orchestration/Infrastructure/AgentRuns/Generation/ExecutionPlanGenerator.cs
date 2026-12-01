@@ -1,11 +1,12 @@
 using Dara.Server.Modules.Orchestration.Application.AgentRuns.GenerateExecutionPlan;
+using Dara.Server.Modules.Orchestration.Domain.AgentRuns.ToolCalls;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 
 namespace Dara.Server.Modules.Orchestration.Infrastructure.AgentRuns.Generation;
 
 // one prompt to the function invocation loop of microsoft.extensions.ai over the provider client, tools only record calls
-public class ExecutionPlanGenerator : IExecutionPlanGenerator
+internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
 {
     private const int MaxAnswerLength = 300;
 
@@ -13,39 +14,45 @@ public class ExecutionPlanGenerator : IExecutionPlanGenerator
     private readonly ExecutionPlanGeneratorOptions _options;
     private readonly ILogger<ExecutionPlanGenerator> _logger;
 
-    public ExecutionPlanGenerator(IEnumerable<IChatClientProvider> providers, ExecutionPlanGeneratorOptions options, ILogger<ExecutionPlanGenerator> logger)
+    public ExecutionPlanGenerator(IEnumerable<IChatClientProvider> providers, ExecutionPlanGeneratorOptions options,
+        ILogger<ExecutionPlanGenerator> logger)
     {
         _providers = providers.ToList();
         _options = options;
         _logger = logger;
     }
 
-    public async Task<ExecutionPlanGenerationResult> GenerateAsync(ExecutionPlanGenerationRequest request, IProposedCallRecorder recorder)
+    public async Task<PlanGenerationResult> GenerateAsync(PlanGenerationRequest request, CancellationToken cancellationToken)
     {
-        var provider = _providers.FirstOrDefault(p => string.Equals(p.ProviderName, request.ProviderName, StringComparison.OrdinalIgnoreCase));
+        var settings = request.Settings;
+        var provider = _providers.FirstOrDefault(p => string.Equals(p.ProviderName, settings.ProviderName, StringComparison.OrdinalIgnoreCase));
         if (provider is null)
-            return Failed($"unknown chat client provider '{request.ProviderName}'");
+            return Failed($"unknown chat client provider '{settings.ProviderName}'");
 
         if (string.IsNullOrWhiteSpace(request.ApiKey))
             return Failed("the group has no api key");
 
-        if (string.IsNullOrWhiteSpace(request.ModelName))
+        if (string.IsNullOrWhiteSpace(settings.ModelName))
             return Failed("the group has no model name");
 
         if (request.Tools.Count == 0)
-            return Failed("no participant of the group has functions");
+            return Failed("no participant of the group has tools");
 
+        // aliases are built on the fly and every function keeps its own tool id, so nothing is stored
+        var calls = new List<ToolCall>();
+        var aliases = ToolAliasBuilder.Build(request.Tools);
         var options = new ChatOptions
         {
             ToolMode = ChatToolMode.Auto,
-            Tools = request.Tools.Select(t => (AITool)new PlanRecordingFunction(t, recorder)).ToList()
+            Tools = request.Tools.Select(t => (AITool)new PlanningToolFunction(t, aliases[t.ToolId], request.Tools, calls)).ToList()
         };
 
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(_options.TimeoutSeconds));
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(_options.TimeoutSeconds));
         try
         {
-            // calls run one by one in the order of the answer, so result numbers follow that order
-            using var client = provider.Create(request.ApiKey, request.ModelName)
+            // calls run one by one in the order of the answer, so the order of the list is the numbering the model sees
+            using var client = provider.Create(request.ApiKey, settings.ModelName, settings.Endpoint)
                 .AsBuilder()
                 .UseFunctionInvocation(configure: loop =>
                 {
@@ -54,15 +61,15 @@ public class ExecutionPlanGenerator : IExecutionPlanGenerator
                 })
                 .Build();
 
-            var response = await client.GetResponseAsync(PlanningPrompt.CreateMessages(request), options, timeout.Token);
+            var response = await client.GetResponseAsync(PlanningPrompt.CreateMessages(request, aliases), options, timeout.Token);
 
-            return Evaluate(response);
+            return Evaluate(response, calls);
         }
-        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
             return Failed($"the model did not finish the plan within {_options.TimeoutSeconds} s");
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // the provider message can repeat the request, so the key is cut out of it
             var reason = Redact($"the model provider failed: {exception.Message}", request.ApiKey);
@@ -72,27 +79,25 @@ public class ExecutionPlanGenerator : IExecutionPlanGenerator
     }
 
     // results of the last round tell whether the model left a call with an error
-    private static ExecutionPlanGenerationResult Evaluate(ChatResponse response)
+    private static PlanGenerationResult Evaluate(ChatResponse response, List<ToolCall> calls)
     {
-        var rounds = response.Messages
+        var lastRound = response.Messages
             .Select(m => m.Contents.OfType<FunctionResultContent>().Select(r => r.Result?.ToString() ?? "").ToList())
-            .Where(results => results.Count > 0)
-            .ToList();
+            .LastOrDefault(results => results.Count > 0);
 
-        var error = rounds.LastOrDefault()?.FirstOrDefault(r => !r.StartsWith(PlanRecordingFunction.ResultPrefix, StringComparison.Ordinal));
+        var error = lastRound?.FirstOrDefault(r => !r.StartsWith(PlanningToolFunction.ResultPrefix, StringComparison.Ordinal));
         if (error is not null)
             return Failed($"the model left a call with an error: {Shorten(error)}");
 
-        var accepted = rounds.SelectMany(r => r).Any(r => r.StartsWith(PlanRecordingFunction.ResultPrefix, StringComparison.Ordinal));
-        if (!accepted)
+        if (calls.Count == 0)
             return Failed($"the model answered without a plan: {Shorten(response.Text)}");
 
-        return new ExecutionPlanGenerationResult(true);
+        return new PlanGenerated(calls.ToList());
     }
 
-    private static ExecutionPlanGenerationResult Failed(string reason)
+    private static PlanGenerationFailed Failed(string reason)
     {
-        return new ExecutionPlanGenerationResult(false, reason);
+        return new PlanGenerationFailed(reason);
     }
 
     private static string Shorten(string text)

@@ -7,7 +7,7 @@ namespace Dara.Server.Modules.Orchestration.IntegrationTests.Fakes;
 public class ScriptedChatClientProvider : IChatClientProvider
 {
     private readonly Lock _lock = new();
-    private readonly List<(string ApiKey, string ModelName)> _clients = new();
+    private readonly List<(string ApiKey, string ModelName, Uri? Endpoint)> _clients = new();
 
     public ScriptedChatClientProvider(params ScriptedRound[] rounds)
     {
@@ -18,7 +18,7 @@ public class ScriptedChatClientProvider : IChatClientProvider
 
     public ScriptedPlanningChatClient Client { get; private set; }
 
-    public IReadOnlyList<(string ApiKey, string ModelName)> CreatedClients
+    public IReadOnlyList<(string ApiKey, string ModelName, Uri? Endpoint)> CreatedClients
     {
         get
         {
@@ -33,10 +33,10 @@ public class ScriptedChatClientProvider : IChatClientProvider
         Client = new ScriptedPlanningChatClient(rounds);
     }
 
-    public IChatClient Create(string apiKey, string modelName)
+    public IChatClient Create(string apiKey, string modelName, Uri? endpoint)
     {
         lock (_lock)
-            _clients.Add((apiKey, modelName));
+            _clients.Add((apiKey, modelName, endpoint));
 
         return Client;
     }

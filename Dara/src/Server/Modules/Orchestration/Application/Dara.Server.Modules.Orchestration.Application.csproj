@@ -6,12 +6,10 @@
         <Nullable>enable</Nullable>
     </PropertyGroup>
 
-    <!-- TASK-ENG-046: old handlers wait for their rewrite: generation in S6, start, queries and participants in S7 -->
+    <!-- TASK-ENG-046: old handlers wait for their rewrite: start, queries and participants in S7 -->
     <ItemGroup>
-      <Compile Remove="AgentRuns\GenerateExecutionPlan\**" />
       <Compile Remove="AgentRuns\GetAgentRun\**" />
       <Compile Remove="AgentRuns\StartAgentRun\**" />
-      <Compile Remove="AgentRuns\PlannedCallMapper.cs" />
       <Compile Remove="Participants\FunctionDescriptionMapper.cs" />
       <Compile Remove="Participants\GetParticipantFunctions\**" />
       <Compile Remove="Participants\ReplacePluginFunctions\**" />

@@ -1,16 +1,17 @@
 using Dara.Server.Modules.Orchestration.Application.AgentRuns.GenerateExecutionPlan;
+using Dara.Server.Modules.Orchestration.Domain.Participants;
 using Microsoft.Extensions.AI;
 
 namespace Dara.Server.Modules.Orchestration.Infrastructure.AgentRuns.Generation;
 
 // the system prompt of the owner's planning test with result placeholders of the plan
-public static class PlanningPrompt
+internal static class PlanningPrompt
 {
     public const string SystemPromptFormat =
         """
-        You are an orchestration agent controlling multiple clients in a group that are connected to an RPC server.
+        You are an orchestration agent controlling multiple clients in the group "{group}" that are connected to an RPC server.
         Your goal is to complete the request specified by the current group message using tool calls.
-        The server does not run the tools now: every tool call adds one step to a plan that the author of the message accepts or rejects as a whole, the server dispatches the calls after the plan is accepted.
+        The server does not run the tools now: every tool call adds one step to a plan that the author of the message accepts or rejects as a whole, the server runs the steps one by one in the order of your calls after the plan is accepted, and the first failed step stops the rest.
         The result of each tool call is a placeholder {{result:N}}, where N is the number of the call in the plan. You may pass the placeholder to a later tool call as the whole argument value or inside a text when that result is needed.
         If a tool call returns an error, correct the call and call the tool again.
 
@@ -38,23 +39,21 @@ public static class PlanningPrompt
         When the plan is complete, stop making tool calls and provide a concise summary of the planned actions.
         """;
 
-    public static List<ChatMessage> CreateMessages(ExecutionPlanGenerationRequest request)
+    public static List<ChatMessage> CreateMessages(PlanGenerationRequest request, IReadOnlyDictionary<ToolId, string> aliases)
     {
-        var clients = request.ClientNames
-            .Select(name => $"- {name}: {ToolsOf(request, name)}");
+        // clients in the order of their first tool, each with the aliases of its tools
+        var clients = request.Tools
+            .GroupBy(t => t.ParticipantId)
+            .Select(g => $"- {g.First().ParticipantName}: {string.Join(", ", g.Select(t => aliases[t.ToolId]))}");
 
-        var systemPrompt = SystemPromptFormat.Replace("{clients}", string.Join("\n", clients));
+        var systemPrompt = SystemPromptFormat
+            .Replace("{group}", request.Settings.GroupName)
+            .Replace("{clients}", string.Join("\n", clients));
 
         return
         [
             new ChatMessage(ChatRole.System, systemPrompt),
             new ChatMessage(ChatRole.User, $"{request.AuthorName} : {request.Prompt}")
         ];
-    }
-
-    private static string ToolsOf(ExecutionPlanGenerationRequest request, string clientName)
-    {
-        var aliases = request.Tools.Where(t => t.ClientName == clientName).Select(t => t.Alias).ToList();
-        return aliases.Count == 0 ? "no tools" : string.Join(", ", aliases);
     }
 }

@@ -12,13 +12,6 @@
       <ProjectReference Include="..\..\..\..\Shared\Contracts\Dara.Shared.Contracts.csproj" />
     </ItemGroup>
 
-    <!-- TASK-ENG-046: the old generator waits for its rewrite in S6 -->
-    <ItemGroup>
-      <Compile Remove="AgentRuns\Generation\ExecutionPlanGenerator.cs" />
-      <Compile Remove="AgentRuns\Generation\PlanningPrompt.cs" />
-      <Compile Remove="AgentRuns\Generation\PlanRecordingFunction.cs" />
-    </ItemGroup>
-
     <ItemGroup>
       <PackageReference Include="Google.GenAI" Version="2.2.0" />
       <PackageReference Include="Microsoft.Extensions.AI" Version="10.11.0" />

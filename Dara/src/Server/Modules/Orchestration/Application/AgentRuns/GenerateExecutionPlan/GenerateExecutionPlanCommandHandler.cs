@@ -1,18 +1,19 @@
 using Dara.Server.BuildingBlocks.Application.Commands;
-using Dara.Server.Modules.Orchestration.Application.Participants;
+using Dara.Server.BuildingBlocks.Domain.Exceptions;
 using Dara.Server.Modules.Orchestration.Domain.AgentRuns;
 using Dara.Server.Modules.Orchestration.Domain.Groups;
 
 namespace Dara.Server.Modules.Orchestration.Application.AgentRuns.GenerateExecutionPlan;
 
-// no transaction is open while the model answers, the run is saved once after the loop
+// no transaction is open while the model answers, the run changes once after the loop
 public class GenerateExecutionPlanCommandHandler : ICommandHandler<GenerateExecutionPlanCommand>
 {
     private readonly IAgentRunRepository _agentRunRepository;
     private readonly IGroupRepository _groupRepository;
     private readonly IExecutionPlanGenerator _generator;
 
-    public GenerateExecutionPlanCommandHandler(IAgentRunRepository agentRunRepository, IGroupRepository groupRepository, IExecutionPlanGenerator generator)
+    public GenerateExecutionPlanCommandHandler(IAgentRunRepository agentRunRepository, IGroupRepository groupRepository,
+        IExecutionPlanGenerator generator)
     {
         _agentRunRepository = agentRunRepository;
         _groupRepository = groupRepository;
@@ -23,39 +24,37 @@ public class GenerateExecutionPlanCommandHandler : ICommandHandler<GenerateExecu
     {
         var agentRun = await _agentRunRepository.GetByIdAsync(new AgentRunId(command.AgentRunId));
 
-        // a repeated notification does not call the model again
+        // a repeated command does not call the model again
         if (!agentRun.IsGeneratingPlan())
             return;
 
         // the run never keeps the api key, it is read from the group when the model is called
-        var group = await _groupRepository.GetByIdAsync(agentRun.GroupId);
+        var apiKey = await _groupRepository.GetApiKeyAsync(agentRun.GroupId);
+        var request = new PlanGenerationRequest(agentRun.Prompt, agentRun.AuthorName, agentRun.Settings, apiKey, agentRun.Tools);
 
-        var result = await _generator.GenerateAsync(CreateRequest(agentRun, group.ApiKey), new AgentRunCallRecorder(agentRun));
+        // the generator has its own time limit
+        switch (await _generator.GenerateAsync(request, CancellationToken.None))
+        {
+            case PlanGenerated generated:
+                CreatePlan(agentRun, generated);
+                break;
 
-        if (result.Succeeded)
-            agentRun.CompletePlan();
-        else
-            agentRun.FailPlanGeneration(result.FailureReason ?? "the plan could not be generated");
+            case PlanGenerationFailed failed:
+                agentRun.FailPlanGeneration(failed.Reason);
+                break;
+        }
     }
 
-    private static ExecutionPlanGenerationRequest CreateRequest(AgentRun agentRun, string apiKey)
+    // the generator checks calls with the same rules; a broken rule here ends the run instead of calling the model again
+    private static void CreatePlan(AgentRun agentRun, PlanGenerated generated)
     {
-        var names = agentRun.ParticipantsSnapshots.ToDictionary(p => p.ParticipantId, p => p.Name);
-
-        var tools = agentRun.ToolAliases
-            .Select(tool => new PlanningTool(
-                tool.Alias,
-                names[tool.ParticipantId.Value],
-                FunctionDescriptionMapper.ToContract(agentRun.FindFunction(tool)!.Description)))
-            .ToList();
-
-        return new ExecutionPlanGenerationRequest(
-            agentRun.GroupSnapshot.ChatClientProviderName,
-            agentRun.GroupSnapshot.ClientModelName,
-            apiKey,
-            names.GetValueOrDefault(agentRun.AuthorId.Value, "unknown client"),
-            agentRun.Prompt,
-            names.Values.ToList(),
-            tools);
+        try
+        {
+            agentRun.CreatePlan(generated.Calls);
+        }
+        catch (BuisnessRuleValidationException exception)
+        {
+            agentRun.FailPlanGeneration($"the plan broke a rule: {exception.BrokenRule.Message}");
+        }
     }
 }

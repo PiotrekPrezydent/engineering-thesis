@@ -23,6 +23,7 @@ public class PublishExecutionPlanCreatedNotificationHandler : IDomainEventNotifi
     {
         var agentRun = await _readModel.Query<AgentRun>()
             .Include(r => r.Plan)
+            .ThenInclude(p => p!.Steps)
             .FirstAsync(r => r.Id.Match(notification.DomainEvent.AgentRunId.Value));
 
         await _eventBus.PublishAsync(new ExecutionPlanCreatedIntegrationEvent(
@@ -31,6 +32,6 @@ public class PublishExecutionPlanCreatedNotificationHandler : IDomainEventNotifi
             notification.DomainEvent.AgentRunId.Value,
             notification.DomainEvent.GroupId.Value,
             notification.DomainEvent.AuthorId.Value,
-            agentRun.Plan.Calls.Select(c => PlannedCallMapper.ToSnapshot(agentRun, c)).ToList()));
+            agentRun.Plan!.Steps.OrderBy(s => s.Number).Select(s => PlanStepMapper.ToSnapshot(agentRun, s)).ToList()));
     }
 }

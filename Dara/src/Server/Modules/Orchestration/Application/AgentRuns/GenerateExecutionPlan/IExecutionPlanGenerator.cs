@@ -1,7 +1,8 @@
 namespace Dara.Server.Modules.Orchestration.Application.AgentRuns.GenerateExecutionPlan;
 
-// one loop for every provider, the provider and the model come with the request; a failure is a result, not an exception
+// a call of a model over the network with a key and a time limit, so the port is here and infrastructure implements it;
+// one loop for every provider, a failure is a result, not an exception
 public interface IExecutionPlanGenerator
 {
-    Task<ExecutionPlanGenerationResult> GenerateAsync(ExecutionPlanGenerationRequest request, IProposedCallRecorder recorder);
+    Task<PlanGenerationResult> GenerateAsync(PlanGenerationRequest request, CancellationToken cancellationToken);
 }
