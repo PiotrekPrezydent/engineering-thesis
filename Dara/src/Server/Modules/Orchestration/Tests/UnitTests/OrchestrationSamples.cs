@@ -1,89 +1,93 @@
 using Dara.Server.BuildingBlocks.Domain.Exceptions;
-using Dara.Server.Modules.Orchestration.Domain.AgentRuns;
 using Dara.Server.Modules.Orchestration.Domain.Groups;
 using Dara.Server.Modules.Orchestration.Domain.Participants;
-using Dara.Server.Modules.Orchestration.Domain.Participants.Functions;
-using Dara.Server.Modules.Orchestration.Domain.Participants.Functions.Descriptions;
+using Dara.Server.Modules.Orchestration.Domain.Types;
 
 namespace Dara.Server.Modules.Orchestration.UnitTests;
+
+// a function of a plugin before an installation offers it
+internal record SampleFunction(string Name, string Description, IReadOnlyList<ToolParameter> Parameters, TypeDescription? Returns);
+
+// a client with the tools of one installation, as an agent run takes it
+internal record SampleClient(ParticipantSnapshot Participant, IReadOnlyList<ParticipantToolSnapshot> Tools)
+{
+    public ParticipantId Id => Participant.ParticipantId;
+
+    public ParticipantToolSnapshot Tool(string functionName) => Tools.Single(t => t.Name == functionName);
+}
 
 // two clients with a few functions and a group around them; each test breaks one thing
 internal static class OrchestrationSamples
 {
-    public static TypeDescription Text => new(TypeKind.String);
+    public static StringType Text => new();
 
-    public static TypeDescription Integer => new(TypeKind.Integer);
+    public static IntegerType Integer => new();
 
-    public static TypeDescription Number => new(TypeKind.Number);
+    public static NumberType Number => new();
 
-    public static TypeDescription Boolean => new(TypeKind.Boolean);
+    public static BooleanType Boolean => new();
 
-    public static TypeDescription ListOf(TypeDescription items) => new(TypeKind.Array, Items: items);
+    public static ArrayType ListOf(TypeDescription items) => new(items);
 
-    public static FunctionDescription Function(string name, params PropertyDescription[] parameters)
-        => new(name, $"{name} description", parameters, null);
+    public static ToolParameter Required(string name, TypeDescription type) => new(name, $"{name} description", type, true, null);
 
-    public static FunctionDescription SaveFile => new("SaveFile", "Saves a file",
+    public static ToolParameter Optional(string name, TypeDescription type, string? defaultJson = null)
+        => new(name, $"{name} description", type, false, defaultJson);
+
+    public static SampleFunction Function(string name, params ToolParameter[] parameters) => new(name, $"{name} description", parameters, null);
+
+    public static SampleFunction SaveFile => new("FileTools.SaveFile", "Saves a file",
     [
-        new PropertyDescription("path", Text with { Pattern = "^/" }, true),
-        new PropertyDescription("content", Text, true),
-        new PropertyDescription("overwrite", Boolean with { Default = "false" }, false)
+        Required("path", Text with { Pattern = "^/" }),
+        Required("content", Text),
+        Optional("overwrite", Boolean, "false")
     ], Boolean);
 
-    public static FunctionDescription ReadFile => new("ReadFile", "Reads a file",
-        [new PropertyDescription("path", Text, true)], Text);
+    public static SampleFunction ReadFile => new("FileTools.ReadFile", "Reads a file", [Required("path", Text)], Text);
 
-    public static FunctionDescription GetBatteryLevel => new("GetBatteryLevel", "Battery level in percent",
+    public static SampleFunction GetBatteryLevel => new("Battery.GetLevel", "Battery level in percent",
         [], Integer with { Minimum = 0, Maximum = 100 });
 
-    public static FunctionDescription Ping => Function("Ping");
+    public static SampleFunction Ping => Function("Network.Ping");
 
-    public static FunctionDescription Notify => new("Notify", "Shows a notification",
+    public static SampleFunction Notify => new("Notifications.Notify", "Shows a notification",
     [
-        new PropertyDescription("message", Text with { MaxLength = 200 }, true),
-        new PropertyDescription("level", Integer with { Minimum = 1, Maximum = 3, Default = "1" }, false)
+        Required("message", Text with { MaxLength = 200 }),
+        Optional("level", Integer with { Minimum = 1, Maximum = 3 }, "1")
     ], null);
 
-    public static FunctionDescription SetVolume => Function("SetVolume", new PropertyDescription("level", Number, true));
+    public static SampleFunction SetVolume => Function("Audio.SetVolume", Required("level", Number));
 
-    public static FunctionDescription ListFiles => new("ListFiles", "Lists files of a folder",
-        [new PropertyDescription("folder", Text, true)], ListOf(Text));
+    public static SampleFunction ListFiles => new("FileTools.ListFiles", "Lists files of a folder",
+        [Required("folder", Text)], ListOf(Text));
 
-    public static FunctionDescription SendFiles => Function("SendFiles", new PropertyDescription("paths", ListOf(Text), true));
+    public static SampleFunction SendFiles => Function("FileTools.SendFiles", Required("paths", ListOf(Text)));
 
-    public static ParticipantSnapshot Client(string name, params FunctionDescription[] functions)
-        => ClientWithPlugins(name, functions.Select(f => (Plugin: Guid.NewGuid(), Function: f)).ToArray());
+    public static ParticipantTool ToolOf(SampleFunction function, InstallationId installation, ToolId? id = null)
+        => ParticipantTool.Create(id ?? new ToolId(Guid.NewGuid()), installation, function.Name, function.Description,
+            function.Parameters, function.Returns);
 
-    public static ParticipantSnapshot ClientWithPlugins(string name, params (Guid Plugin, FunctionDescription Function)[] functions)
-        => new(Guid.NewGuid(), name, functions.Select(f => new FunctionSnapshot(Guid.NewGuid(), f.Plugin, f.Function)).ToList());
-
-    public static ParticipantSnapshot Phone => Client("Bob's phone", SaveFile, ReadFile, GetBatteryLevel, Ping);
-
-    public static ParticipantSnapshot Laptop => Client("Alice laptop", Notify, SetVolume, ListFiles, SendFiles);
-
-    public static Group GroupOf(params ParticipantSnapshot[] participants)
+    public static SampleClient Client(string name, params SampleFunction[] functions)
     {
-        var group = Group.CreateDefault(new GroupId(Guid.NewGuid()), new ParticipantId(participants[0].ParticipantId));
-        foreach (var participant in participants.Skip(1))
-            group.AddParticipant(new ParticipantId(participant.ParticipantId));
+        var participant = Participant.Create(new ParticipantId(Guid.NewGuid()), name);
+        var installation = new InstallationId(Guid.NewGuid());
+        participant.ReplaceInstallationTools(installation, 1, functions.Select(f => ToolOf(f, installation)).ToList());
+
+        return new SampleClient(participant.ToSnapshot(), participant.ToToolSnapshots());
+    }
+
+    public static SampleClient Phone => Client("Bob's phone", SaveFile, ReadFile, GetBatteryLevel, Ping);
+
+    public static SampleClient Laptop => Client("Alice laptop", Notify, SetVolume, ListFiles, SendFiles);
+
+    public static Group GroupOf(params SampleClient[] clients)
+    {
+        var group = Group.CreateDefault(new GroupId(Guid.NewGuid()), "Home", clients[0].Id);
+        foreach (var client in clients.Skip(1))
+            group.AddParticipant(client.Id);
 
         return group;
     }
-
-    // a run of the phone owner with both clients in the group
-    public static AgentRun StartRun(out ParticipantSnapshot phone, out ParticipantSnapshot laptop)
-    {
-        phone = Phone;
-        laptop = Laptop;
-        return GroupOf(phone, laptop).StartAgentRun([phone, laptop], AuthorOf(phone), Guid.NewGuid(), "save my battery level");
-    }
-
-    public static AgentRun StartRun() => StartRun(out _, out _);
-
-    public static ParticipantId AuthorOf(ParticipantSnapshot participant) => new(participant.ParticipantId);
-
-    public static int Propose(this AgentRun run, string alias, string argumentsJson = "{}")
-        => run.ProposeCall(new ProposedCall(alias, argumentsJson));
 
     public static BuisnessRuleValidationException AssertBroken<TRule>(Action action)
     {

@@ -1,36 +1,38 @@
 using Dara.Server.BuildingBlocks.Domain;
-using Dara.Server.Modules.Orchestration.Domain.Participants.Functions;
 
 namespace Dara.Server.Modules.Orchestration.Domain.Participants;
 
-// a client with the plugin functions it can use now, projected from identity and plugins
+// a client as a member of groups, with the tools its installations offer now, projected from identity and plugins
 public class Participant : Entity, IAggregateRoot
 {
     public ParticipantId Id { get; private set; }
+
     public string Name { get; private set; }
 
+    // a revoked client never takes part in a run
     public bool IsRevoked { get; private set; }
 
-    // the context of the client, replaced as a whole
-    public IReadOnlyDictionary<string, string> Context { get; private set; } = new Dictionary<string, string>();
+    public IReadOnlyList<ParticipantTool> Tools => _tools.AsReadOnly();
 
-    public IReadOnlyList<Function> Functions  => _functions.AsReadOnly();
-    private List<Function> _functions;
+    private List<ParticipantTool> _tools;
 
-    // kept after a plugin is gone, so an older state that comes late changes nothing
-    public IReadOnlyList<PluginVersion> PluginVersions => _pluginVersions.AsReadOnly();
-    private List<PluginVersion> _pluginVersions;
+    // last applied version per installation, stays when its tools are gone
+    public IReadOnlyList<AppliedVersion> AppliedVersions => _appliedVersions.AsReadOnly();
 
+    private List<AppliedVersion> _appliedVersions;
+
+#pragma warning disable CS8618
     private Participant()
     {
     }
+#pragma warning restore CS8618
 
     private Participant(ParticipantId id, string name)
     {
         Id = id;
         Name = name;
-        _functions = new();
-        _pluginVersions = new();
+        _tools = new();
+        _appliedVersions = new();
     }
 
     public static Participant Create(ParticipantId id, string name)
@@ -38,7 +40,7 @@ public class Participant : Entity, IAggregateRoot
         return new Participant(id, name);
     }
 
-    // a placeholder for plugin functions that came before the client; the event of the client fills it in
+    // a placeholder for tools that came before the client; the event of the client fills it in
     public static Participant CreateDefault(ParticipantId id)
     {
         return new Participant(id, "DEFAULT-NAME");
@@ -49,36 +51,38 @@ public class Participant : Entity, IAggregateRoot
         IsRevoked = true;
     }
 
-    public void ChangeContext(IReadOnlyDictionary<string, string> context)
-    {
-        Context = new Dictionary<string, string>(context);
-    }
-
-
     public void UpdateName(string name)
     {
         Name = name;
     }
 
-    // only a newer state of the plugin replaces its functions, an empty list removes them
-    public bool ReplacePluginFunctions(PluginId pluginId, int version, IReadOnlyList<AvailableFunction> functions)
+    // the whole state of one installation; false when it is not newer than the one already applied
+    public bool ReplaceInstallationTools(InstallationId installationId, int version, IReadOnlyList<ParticipantTool> tools)
     {
-        var applied = _pluginVersions.FirstOrDefault(v => v.PluginId == pluginId);
+        if (tools.Any(t => t.InstallationId != installationId))
+            throw new ArgumentException("every tool must belong to the replaced installation", nameof(tools));
+
+        var applied = _appliedVersions.FirstOrDefault(v => v.InstallationId == installationId);
         if (applied is not null && applied.Version >= version)
             return false;
 
-        var availableIds = functions.Select(f => f.Id).ToHashSet();
-        _functions.RemoveAll(f => f.PluginId == pluginId && !availableIds.Contains(f.Id));
+        // tools of other installations are never touched
+        var incomingIds = tools.Select(t => t.Id).ToHashSet();
+        _tools.RemoveAll(t => t.InstallationId == installationId && !incomingIds.Contains(t.Id));
 
-        // kept functions stay the same instances, ef cannot track a removed and an added row with one key
-        var keptIds = _functions.Select(f => f.Id).ToHashSet();
-        _functions.AddRange(functions
-            .Where(f => !keptIds.Contains(f.Id))
-            .Select(f => Function.Create(f.Id, Id, pluginId, f.Description)));
+        foreach (var tool in tools)
+        {
+            var kept = _tools.FirstOrDefault(t => t.Id == tool.Id);
+            if (kept is null)
+                _tools.Add(tool);
+            else
+                kept.UpdateFrom(tool);
+        }
 
-        _pluginVersions = _pluginVersions
-            .Where(v => v.PluginId != pluginId)
-            .Append(new PluginVersion(pluginId, version))
+        // a new list, so a json column sees the change
+        _appliedVersions = _appliedVersions
+            .Where(v => v.InstallationId != installationId)
+            .Append(new AppliedVersion(installationId, version))
             .ToList();
 
         return true;
@@ -86,9 +90,11 @@ public class Participant : Entity, IAggregateRoot
 
     public ParticipantSnapshot ToSnapshot()
     {
-        return new ParticipantSnapshot(
-            Id.Value,
-            Name,
-            Functions.Select(e => e.ToSnapshot()).ToList());
+        return new ParticipantSnapshot(Id, Name);
+    }
+
+    public IReadOnlyList<ParticipantToolSnapshot> ToToolSnapshots()
+    {
+        return _tools.Select(t => t.ToSnapshot(Id)).ToList();
     }
 }

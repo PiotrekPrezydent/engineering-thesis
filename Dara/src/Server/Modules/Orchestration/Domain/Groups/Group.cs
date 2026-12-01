@@ -1,5 +1,4 @@
 using Dara.Server.BuildingBlocks.Domain;
-using Dara.Server.Modules.Orchestration.Domain.AgentRuns;
 using Dara.Server.Modules.Orchestration.Domain.Groups.Rules;
 using Dara.Server.Modules.Orchestration.Domain.Participants;
 
@@ -9,6 +8,9 @@ namespace Dara.Server.Modules.Orchestration.Domain.Groups;
 public class Group : Entity, IAggregateRoot
 {
     public GroupId Id { get; private set; }
+
+    // copied from the groups module, the prompt tells the model where it works
+    public string Name { get; private set; }
 
     public ParticipantId OwnerId { get; private set; }
 
@@ -21,13 +23,16 @@ public class Group : Entity, IAggregateRoot
     // only the owner reads and changes it, it is never part of a snapshot or an event
     public string ApiKey { get; private set; }
     
+#pragma warning disable CS8618
     private Group()
     {
     }
+#pragma warning restore CS8618
 
-    private Group(GroupId id, ParticipantId owner, GroupAgentSettings agentSettings)
+    private Group(GroupId id, string name, ParticipantId owner, GroupAgentSettings agentSettings)
     {
         Id = id;
+        Name = name;
         OwnerId = owner;
         AgentSettings = agentSettings;
         ApiKey = "";
@@ -35,9 +40,9 @@ public class Group : Entity, IAggregateRoot
         _participants = new List<ParticipantId> { owner };
     }
 
-    public static Group CreateDefault(GroupId id, ParticipantId owner)
+    public static Group CreateDefault(GroupId id, string name, ParticipantId owner)
     {
-        return new Group(id, owner, new GroupAgentSettings("/prompt", "", ""));
+        return new Group(id, name, owner, new GroupAgentSettings("/prompt", "", "", null));
     }
 
     // integration events can come twice, so adding a present and removing a missing participant change nothing
@@ -71,6 +76,14 @@ public class Group : Entity, IAggregateRoot
         AgentSettings = AgentSettings with { ClientModelName = clientModelName };
     }
 
+    // null for a cloud provider, which knows its own address
+    public void EditEndpoint(ParticipantId editorId, Uri? endpoint)
+    {
+        CheckRule(new OnlyGroupOwnerCanChangeAgentSettingsRule(OwnerId, editorId));
+        CheckRule(new EndpointMustBeAbsoluteHttpUriRule(endpoint));
+        AgentSettings = AgentSettings with { Endpoint = endpoint };
+    }
+
     public void EditApiKey(ParticipantId editorId, string apiKey)
     {
         CheckRule(new OnlyGroupOwnerCanChangeAgentSettingsRule(OwnerId, editorId));
@@ -89,23 +102,16 @@ public class Group : Entity, IAggregateRoot
         return prompt.Length > 0 ? prompt : null;
     }
 
-    // the run keeps snapshots of the group and of the participants as the model sees them
-    public AgentRun StartAgentRun(IReadOnlyList<ParticipantSnapshot> participants, ParticipantId authorId, Guid messageId, string prompt)
-    {
-        CheckRule(new AuthorMustBeGroupParticipantRule(Participants, authorId));
-        CheckRule(new PromptMustBeProvidedRule(prompt));
-
-        return AgentRun.Start(ToSnapshot(), participants, authorId, messageId, prompt);
-    }
-
     public GroupSnapshot ToSnapshot()
     {
         return new GroupSnapshot(
-            Id.Value,
-            OwnerId.Value,
+            Id,
+            Name,
+            OwnerId,
+            _participants.ToList(),
             AgentSettings.PromptMessagePrefix,
             AgentSettings.ChatClientProviderName,
             AgentSettings.ClientModelName,
-            _participants.Select(p => p.Value).ToList());
+            AgentSettings.Endpoint);
     }
 }

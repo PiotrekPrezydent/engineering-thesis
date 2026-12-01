@@ -5,18 +5,19 @@ namespace Dara.Server.Modules.Orchestration.Domain.Groups.Rules;
 
 public class AuthorMustBeGroupParticipantRule : IBuisnessRule
 {
-    private readonly IReadOnlyList<ParticipantId> _participants;
+    private readonly GroupSnapshot _group;
     private readonly ParticipantId _authorId;
 
-    public AuthorMustBeGroupParticipantRule(IReadOnlyList<ParticipantId> participants, ParticipantId authorId)
+    public AuthorMustBeGroupParticipantRule(GroupSnapshot group, ParticipantId authorId)
     {
-        _participants = participants;
+        _group = group;
         _authorId = authorId;
     }
 
     public string Message => "Only a participant of the group can start an agent run in it";
+
     public bool IsBroken()
     {
-        return !_participants.Contains(_authorId);
+        return !_group.ParticipantIds.Contains(_authorId);
     }
 }

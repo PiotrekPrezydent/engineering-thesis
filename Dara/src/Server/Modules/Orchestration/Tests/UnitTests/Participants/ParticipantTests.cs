@@ -1,94 +1,134 @@
 using Dara.Server.Modules.Orchestration.Domain.Participants;
-using Dara.Server.Modules.Orchestration.Domain.Participants.Functions;
-using Dara.Server.Modules.Orchestration.Domain.Participants.Functions.Descriptions;
 using static Dara.Server.Modules.Orchestration.UnitTests.OrchestrationSamples;
 
 namespace Dara.Server.Modules.Orchestration.UnitTests.Participants;
 
 public class ParticipantTests
 {
-    private static readonly PluginId Files = new(Guid.NewGuid());
-    private static readonly PluginId Battery = new(Guid.NewGuid());
+    private static readonly InstallationId Files = new(Guid.NewGuid());
+    private static readonly InstallationId Battery = new(Guid.NewGuid());
 
-    private static AvailableFunction Available(FunctionDescription description) => new(new FunctionId(Guid.NewGuid()), description);
+    private static Participant NewParticipant() => Participant.Create(new ParticipantId(Guid.NewGuid()), "Phone");
 
     [Fact]
-    public void PluginFunctionsComeWithTheirPluginAndFullDescription()
+    public void ToolsComeWithTheirInstallationAndFullDescription()
     {
-        var participant = Participant.Create(new ParticipantId(Guid.NewGuid()), "Phone");
-        var saveFile = Available(SaveFile);
+        var participant = NewParticipant();
+        var saveFile = ToolOf(SaveFile, Files);
 
-        var applied = participant.ReplacePluginFunctions(Files, 1, [saveFile, Available(ReadFile)]);
+        var applied = participant.ReplaceInstallationTools(Files, 1, [saveFile, ToolOf(ReadFile, Files)]);
 
         Assert.True(applied);
-        var function = participant.Functions.Single(f => f.Name == "SaveFile");
-        Assert.Equal(saveFile.Id, function.Id);
-        Assert.Equal(Files, function.PluginId);
-        Assert.Equal(participant.Id, function.ParticipantId);
-        Assert.Equal(SaveFile.Parameters, function.GetDescription().Parameters);
-        Assert.Equal(SaveFile.Returns, function.GetDescription().Returns);
+        var tool = participant.Tools.Single(t => t.Name == "FileTools.SaveFile");
+        Assert.Equal(saveFile.Id, tool.Id);
+        Assert.Equal(Files, tool.InstallationId);
+        Assert.Equal("Saves a file", tool.Description);
+        Assert.Equal(SaveFile.Parameters, tool.Parameters);
+        Assert.Equal(SaveFile.Returns, tool.Returns);
 
-        var snapshot = participant.ToSnapshot();
-        Assert.Equal(2, snapshot.Functions.Count);
-        Assert.Equal(Files.Value, snapshot.Functions.Single(f => f.FunctionId == saveFile.Id.Value).PluginId);
+        var snapshot = participant.ToToolSnapshots().Single(t => t.ToolId == saveFile.Id);
+        Assert.Equal(participant.Id, snapshot.ParticipantId);
+        Assert.Equal(Files, snapshot.InstallationId);
+        Assert.Equal(SaveFile.Parameters, snapshot.Parameters);
+        Assert.Equal(2, participant.ToToolSnapshots().Count);
+        Assert.Equal(new ParticipantSnapshot(participant.Id, "Phone"), participant.ToSnapshot());
     }
 
     [Fact]
-    public void NewerVersionReplacesTheFunctionsOfItsPluginOnly()
+    public void NewerVersionReplacesTheToolsOfItsInstallationOnly()
     {
-        var participant = Participant.Create(new ParticipantId(Guid.NewGuid()), "Phone");
-        var saveFile = Available(SaveFile);
-        var readFile = Available(ReadFile);
-        participant.ReplacePluginFunctions(Files, 1, [saveFile, readFile]);
-        participant.ReplacePluginFunctions(Battery, 1, [Available(GetBatteryLevel)]);
-        var keptInstance = participant.Functions.Single(f => f.Id == saveFile.Id);
+        var participant = NewParticipant();
+        var saveFile = ToolOf(SaveFile, Files);
+        participant.ReplaceInstallationTools(Files, 6, [saveFile, ToolOf(ReadFile, Files)]);
+        participant.ReplaceInstallationTools(Battery, 1, [ToolOf(GetBatteryLevel, Battery)]);
+        var keptInstance = participant.Tools.Single(t => t.Id == saveFile.Id);
 
         // read file was disabled, ping was enabled
-        var applied = participant.ReplacePluginFunctions(Files, 2, [saveFile, Available(Ping)]);
+        var applied = participant.ReplaceInstallationTools(Files, 7, [ToolOf(SaveFile, Files, saveFile.Id), ToolOf(Ping, Files)]);
 
         Assert.True(applied);
-        Assert.Equal(new[] { "GetBatteryLevel", "Ping", "SaveFile" }, participant.Functions.Select(f => f.Name).Order());
-        Assert.Same(keptInstance, participant.Functions.Single(f => f.Id == saveFile.Id));
-        Assert.Equal(2, participant.PluginVersions.Single(v => v.PluginId == Files).Version);
-        Assert.Equal(1, participant.PluginVersions.Single(v => v.PluginId == Battery).Version);
+        Assert.Equal(["Battery.GetLevel", "FileTools.SaveFile", "Network.Ping"], participant.Tools.Select(t => t.Name).Order());
+        Assert.Same(keptInstance, participant.Tools.Single(t => t.Id == saveFile.Id));
+        Assert.Equal(7, participant.AppliedVersions.Single(v => v.InstallationId == Files).Version);
+        Assert.Equal(1, participant.AppliedVersions.Single(v => v.InstallationId == Battery).Version);
+    }
+
+    [Fact]
+    public void ToolThatStaysKeepsItsInstanceAndTakesTheNewDescription()
+    {
+        var participant = NewParticipant();
+        var saveFile = ToolOf(SaveFile, Files);
+        participant.ReplaceInstallationTools(Files, 1, [saveFile]);
+        var changed = SaveFile with { Description = "Saves a file on the phone", Parameters = [Required("path", Text)] };
+
+        participant.ReplaceInstallationTools(Files, 2, [ToolOf(changed, Files, saveFile.Id)]);
+
+        var tool = Assert.Single(participant.Tools);
+        Assert.Same(saveFile, tool);
+        Assert.Equal("Saves a file on the phone", tool.Description);
+        Assert.Equal("path", Assert.Single(tool.Parameters).Name);
     }
 
     [Fact]
     public void OlderOrTheSameVersionIsIgnored()
     {
-        var participant = Participant.Create(new ParticipantId(Guid.NewGuid()), "Phone");
-        participant.ReplacePluginFunctions(Files, 3, [Available(SaveFile)]);
+        var participant = NewParticipant();
+        participant.ReplaceInstallationTools(Files, 3, [ToolOf(SaveFile, Files)]);
 
-        var older = participant.ReplacePluginFunctions(Files, 2, [Available(ReadFile)]);
-        var same = participant.ReplacePluginFunctions(Files, 3, []);
+        var older = participant.ReplaceInstallationTools(Files, 2, [ToolOf(ReadFile, Files)]);
+        var same = participant.ReplaceInstallationTools(Files, 3, []);
 
         Assert.False(older);
         Assert.False(same);
-        Assert.Equal("SaveFile", Assert.Single(participant.Functions).Name);
-        Assert.Equal(3, Assert.Single(participant.PluginVersions).Version);
+        Assert.Equal("FileTools.SaveFile", Assert.Single(participant.Tools).Name);
+        Assert.Equal(3, Assert.Single(participant.AppliedVersions).Version);
     }
 
     [Fact]
-    public void EmptyListRemovesThePluginAndALateOlderStateDoesNotBringItBack()
+    public void EmptyListRemovesTheInstallationToolsAndALateOlderStateDoesNotBringThemBack()
     {
-        var participant = Participant.Create(new ParticipantId(Guid.NewGuid()), "Phone");
-        participant.ReplacePluginFunctions(Files, 1, [Available(SaveFile)]);
+        var participant = NewParticipant();
+        participant.ReplaceInstallationTools(Files, 1, [ToolOf(SaveFile, Files)]);
+        participant.ReplaceInstallationTools(Battery, 1, [ToolOf(GetBatteryLevel, Battery)]);
 
-        participant.ReplacePluginFunctions(Files, 2, []);
-        var late = participant.ReplacePluginFunctions(Files, 1, [Available(SaveFile)]);
+        var removed = participant.ReplaceInstallationTools(Files, 2, []);
+        var late = participant.ReplaceInstallationTools(Files, 1, [ToolOf(SaveFile, Files)]);
 
+        Assert.True(removed);
         Assert.False(late);
-        Assert.Empty(participant.Functions);
-        Assert.Equal(2, Assert.Single(participant.PluginVersions).Version);
+        Assert.Equal("Battery.GetLevel", Assert.Single(participant.Tools).Name);
+        Assert.Equal(2, participant.AppliedVersions.Single(v => v.InstallationId == Files).Version);
     }
 
     [Fact]
-    public void NameComesFromTheClientLater()
+    public void ToolOfAnotherInstallationIsAProgrammingError()
     {
-        var participant = Participant.Create(new ParticipantId(Guid.NewGuid()), "Phone");
+        var participant = NewParticipant();
+
+        Assert.Throws<ArgumentException>(() => participant.ReplaceInstallationTools(Files, 1, [ToolOf(GetBatteryLevel, Battery)]));
+        Assert.Empty(participant.Tools);
+        Assert.Empty(participant.AppliedVersions);
+    }
+
+    [Fact]
+    public void ToolsCanComeBeforeTheClientAndTheNameComesLater()
+    {
+        var participant = Participant.CreateDefault(new ParticipantId(Guid.NewGuid()));
+        participant.ReplaceInstallationTools(Files, 1, [ToolOf(SaveFile, Files)]);
 
         participant.UpdateName("Bob's phone");
 
         Assert.Equal("Bob's phone", participant.ToSnapshot().Name);
+        Assert.Single(participant.Tools);
+    }
+
+    [Fact]
+    public void RevokedClientIsMarked()
+    {
+        var participant = NewParticipant();
+
+        participant.MarkRevoked();
+
+        Assert.True(participant.IsRevoked);
     }
 }
