@@ -85,11 +85,6 @@ public class RecordingHubClient : IAppHubClient
         return Record(notification);
     }
 
-    public Task OnPluginsRegistered(PluginsRegisteredNotification notification)
-    {
-        return Record(notification);
-    }
-
     public Task OnAgentRunStarted(AgentRunStartedNotification notification)
     {
         return Record(notification);

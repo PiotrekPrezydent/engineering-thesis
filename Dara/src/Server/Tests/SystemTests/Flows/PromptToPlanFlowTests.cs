@@ -10,46 +10,31 @@ using Dara.Server.Modules.Orchestration.Application.Participants.GetParticipantF
 using Dara.Server.Modules.Orchestration.Domain.Participants;
 using Dara.Server.Modules.Orchestration.Integration;
 using Dara.Server.Modules.Orchestration.IntegrationTests.Fakes;
-using Dara.Server.Modules.Plugins.Application.Plugins.RegisterPlugins;
 using Dara.Server.SystemTests.Hosting;
-using Dara.Shared.Contracts.Functions;
-using Dara.Shared.Contracts.Plugins;
 using Microsoft.EntityFrameworkCore;
 using static Dara.Server.Modules.Orchestration.IntegrationTests.Fakes.ScriptedPlanningChatClient;
 
 namespace Dara.Server.SystemTests.Flows;
 
-// a prompt sent to the group in groups becomes a plan in orchestration for the functions registered in plugins
+// a prompt sent to the group in groups becomes a plan in orchestration for the functions installed from plugins
 public class PromptToPlanFlowTests
 {
     private const string ApiKey = "system-test-key-not-real";
-
-    private static PluginManifest Camera => new("Camera", null, "1.0.0", new string('c', 64),
-        [new FunctionDescription("TakePhoto", "Takes a photo", [], new TypeDescription(TypeKind.String, ContentEncoding: "base64"))]);
-
-    private static PluginManifest Files => new("Files", null, "1.0.0", new string('f', 64),
-    [
-        new FunctionDescription("SaveFile", "Saves a file",
-        [
-            new PropertyDescription("path", new TypeDescription(TypeKind.String), true),
-            new PropertyDescription("content", new TypeDescription(TypeKind.String), true)
-        ], new TypeDescription(TypeKind.Boolean))
-    ]);
 
     [Fact]
     public async Task PromptInTheGroupBecomesAPlanForTheClientsOfTheGroup()
     {
         var model = new ScriptedChatClientProvider(
-            Calls(("BobLaptop_TakePhoto", "{}")),
-            Calls(("BobPhone_SaveFile", """{"path":"/photos/new.jpg","content":"{{result:1}}"}""")),
-            Text("Photo taken on the laptop and saved on the phone."));
+            Calls(("BobLaptop_FilesListFiles", "{}")),
+            Calls(("BobPhone_FilesCreateTextFile", """{"name":"files.txt","content":"{{result:1}}"}""")),
+            Text("The files of the laptop are listed in a file on the phone."));
         await using var host = await ModulesHost.StartAsync(TestContext.Current.CancellationToken, model);
         var plans = new PublishedPlans();
         host.EventBus.Subscribe<AgentRunStartedIntegrationEvent>(plans);
         host.EventBus.Subscribe<ExecutionPlanCreatedIntegrationEvent>(plans);
 
-        var phoneId = await CreateClientAsync(host, "bob-phone", "Bob-Phone", Files, "SaveFile");
-        var laptopId = await CreateClientAsync(host, "bob-laptop", "Bob-Laptop", Camera, "TakePhoto");
+        var phoneId = await CreateClientAsync(host, "bob-phone", "Bob-Phone", "Files.CreateTextFile");
+        var laptopId = await CreateClientAsync(host, "bob-laptop", "Bob-Laptop", "Files.ListFiles");
 
         var groupId = await host.Groups.ExecuteCommandAsync<CreateNewGroupCommand, Guid>(new CreateNewGroupCommand(phoneId, "bob-devices", "bob-jc"));
         await host.Groups.ExecuteCommandAsync(new JoinToGroupCommand(groupId, laptopId, "bob-jc"));
@@ -60,7 +45,7 @@ public class PromptToPlanFlowTests
         await host.Orchestration.ExecuteCommandAsync(new EditApiKeyCommand(groupId, phoneId, ApiKey));
 
         await host.Groups.ExecuteCommandAsync(new SendGroupMessageCommand(groupId, laptopId, "hello, nothing to plan"));
-        await host.Groups.ExecuteCommandAsync(new SendGroupMessageCommand(groupId, phoneId, "/prompt take a photo on my laptop and save it on my phone"));
+        await host.Groups.ExecuteCommandAsync(new SendGroupMessageCommand(groupId, phoneId, "/prompt list the files on my laptop and save the list on my phone"));
 
         await ModulesHost.WaitUntilAsync(() => Task.FromResult(plans.Created.Count > 0), "plan of the prompt");
 
@@ -68,24 +53,26 @@ public class PromptToPlanFlowTests
         Assert.Equal(phoneId, plan.AuthorId);
         Assert.Equal(groupId, plan.GroupId);
         Assert.Equal([laptopId, phoneId], plan.Calls.Select(c => c.ParticipantId));
-        Assert.Equal(["TakePhoto", "SaveFile"], plan.Calls.Select(c => c.FunctionName));
-        Assert.Equal("""{"path":"/photos/new.jpg","content":"{{result:1}}"}""", plan.Calls[1].ArgumentsJson);
+        Assert.Equal(["Files.ListFiles", "Files.CreateTextFile"], plan.Calls.Select(c => c.FunctionName));
+        Assert.Equal("""{"name":"files.txt","content":"{{result:1}}"}""", plan.Calls[1].ArgumentsJson);
 
         Assert.Single(plans.Started);
         Assert.Equal([(ApiKey, "gemini-test")], model.CreatedClients);
-        Assert.Equal("Bob-Phone : take a photo on my laptop and save it on my phone",
+        Assert.Equal("Bob-Phone : list the files on my laptop and save the list on my phone",
             model.Client.Requests[0].Messages.Last().Text);
     }
 
-    // an account with one client of this name; the id of the client is the member and the participant
-    private static async Task<Guid> CreateClientAsync(ModulesHost host, string identifier, string name, PluginManifest plugin, string functionName)
+    // an account with one client of this name, the files plugin installed on it with one function switched on; the id of
+    // the client is the member and the participant
+    private static async Task<Guid> CreateClientAsync(ModulesHost host, string identifier, string name, string functionName)
     {
-        var clientId = (await host.CreateClientAsync(identifier, name)).ClientId;
+        var tokens = await host.CreateClientAsync(identifier, name);
+        var clientId = tokens.ClientId;
 
         await ModulesHost.WaitUntilAsync(() => ModulesHost.ReadAsync(host.OrchestrationRoot,
             model => model.Query<Participant>().AnyAsync(p => p.Id.Match(clientId) && p.Name == name)), "participant of the new client");
 
-        await host.Plugins.ExecuteCommandAsync(new RegisterPluginsCommand(clientId, [plugin]));
+        await host.InstallSampleAsync(tokens.UserId, clientId, "Files", functionName);
 
         await ModulesHost.WaitUntilAsync(async () =>
             (await host.Orchestration.ExecuteQueryAsync<GetParticipantFunctionsQuery, List<ParticipantFunctionDto>>(new GetParticipantFunctionsQuery(clientId)))

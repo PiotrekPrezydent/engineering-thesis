@@ -21,7 +21,8 @@ namespace Dara.Server.Modules.Plugins.IntegrationTests;
 // the plugins module alone with its outbox and inbox loops, it keeps every state it publishes
 public class PluginsModuleHost : IAsyncDisposable
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+    // generous: every test runs its own host and loops in parallel, a wait ends as soon as its condition holds
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(25);
 
     private readonly ServiceProvider _services;

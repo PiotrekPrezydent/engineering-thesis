@@ -31,5 +31,13 @@
       <ProjectReference Include="..\..\Modules\Identity\Integration\Dara.Server.Modules.Identity.Integration.csproj" />
       <ProjectReference Include="..\..\Modules\Authorization\Infrastructure\Dara.Server.Modules.Authorization.Infrastructure.csproj" />
     </ItemGroup>
+
+    <!-- the sample plugins are built and copied next to the host, the seeder reads them as files and never runs them -->
+    <ItemGroup>
+      <ProjectReference Include="..\..\..\Clients\Plugins\Files\Clients.Plugins.Files.csproj" />
+      <ProjectReference Include="..\..\..\Clients\Plugins\Lights\Clients.Plugins.Lights.csproj" />
+      <ProjectReference Include="..\..\..\Clients\Plugins\Music\Clients.Plugins.Music.csproj" />
+      <ProjectReference Include="..\..\..\Clients\Plugins\RoomComputer\Clients.Plugins.RoomComputer.csproj" />
+    </ItemGroup>
     
 </Project>

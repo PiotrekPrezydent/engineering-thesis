@@ -1,8 +1,9 @@
-using Dara.Shared.Contracts.Functions;
+using System.Net;
+using System.Net.Http.Json;
+using Dara.Clients.Core.Api;
+using Dara.Server.SystemTests.Hosting;
 using Dara.Shared.Contracts.Notifications;
 using Dara.Shared.Contracts.Plugins;
-using System.Net;
-using Dara.Clients.Core.Api;
 using static Dara.Server.Modules.Orchestration.IntegrationTests.Fakes.ScriptedPlanningChatClient;
 
 namespace Dara.Server.SystemTests.ClientServer;
@@ -11,19 +12,7 @@ namespace Dara.Server.SystemTests.ClientServer;
 public class PromptPlanTests
 {
     private const string ApiKey = "client-server-test-key-not-real";
-    private const string Prompt = "/prompt take a photo on my laptop and save it on my phone";
-
-    private static PluginManifest Camera => new("Camera", null, "1.0.0", new string('c', 64),
-        [new FunctionDescription("TakePhoto", "Takes a photo", [], new TypeDescription(TypeKind.String, ContentEncoding: "base64"))]);
-
-    private static PluginManifest Files => new("Files", null, "1.0.0", new string('f', 64),
-    [
-        new FunctionDescription("SaveFile", "Saves a file",
-        [
-            new PropertyDescription("path", new TypeDescription(TypeKind.String), true),
-            new PropertyDescription("content", new TypeDescription(TypeKind.String), true)
-        ], new TypeDescription(TypeKind.Boolean))
-    ]);
+    private const string Prompt = "/prompt list the files on my laptop and save the list on my phone";
 
     [Fact]
     public async Task PlanGoesOnlyToTheAuthorWhoApprovesIt()
@@ -32,9 +21,9 @@ public class PromptPlanTests
         await using var host = await AppHubTestHost.StartAsync(cancellationToken);
         var (phone, laptop, groupId) = await CreateClientsAsync(host, cancellationToken);
         host.Model.Script(
-            Calls(("BobLaptop_TakePhoto", "{}")),
-            Calls(("BobPhone_SaveFile", """{"path":"/photos/new.jpg","content":"{{result:1}}"}""")),
-            Text("Photo taken on the laptop and saved on the phone."));
+            Calls(("BobLaptop_FilesListFiles", "{}")),
+            Calls(("BobPhone_FilesCreateTextFile", """{"name":"files.txt","content":"{{result:1}}"}""")),
+            Text("The files of the laptop are listed in a file on the phone."));
 
         await phone.Api.SendGroupMessageAsync(groupId, Prompt);
 
@@ -43,8 +32,8 @@ public class PromptPlanTests
         var promptMessage = await phone.Events.WaitForAsync<GroupMessageReceivedNotification>(m => m.Message == Prompt, "prompt in the group");
         Assert.Equal(promptMessage.MessageId, started.MessageId);
         Assert.Equal([laptop.ClientId, phone.ClientId], plan.Calls.Select(c => c.ParticipantId));
-        Assert.Equal(["TakePhoto", "SaveFile"], plan.Calls.Select(c => c.FunctionName));
-        Assert.Equal("""{"path":"/photos/new.jpg","content":"{{result:1}}"}""", plan.Calls[1].ArgumentsJson);
+        Assert.Equal(["Files.ListFiles", "Files.CreateTextFile"], plan.Calls.Select(c => c.FunctionName));
+        Assert.Equal("""{"name":"files.txt","content":"{{result:1}}"}""", plan.Calls[1].ArgumentsJson);
         Assert.Equal([(ApiKey, "gemini-test")], host.Model.CreatedClients);
 
         await AssertNoAgentRunNotificationsAsync(laptop, groupId);
@@ -70,9 +59,9 @@ public class PromptPlanTests
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var host = await AppHubTestHost.StartAsync(cancellationToken);
         var (phone, _, groupId) = await CreateClientsAsync(host, cancellationToken);
-        host.Model.Script(Calls(("BobLaptop_TakePhoto", "{}")), Text("Photo taken."));
+        host.Model.Script(Calls(("BobLaptop_FilesListFiles", "{}")), Text("Files listed."));
 
-        await phone.Api.SendGroupMessageAsync(groupId, "/prompt take a photo on my laptop");
+        await phone.Api.SendGroupMessageAsync(groupId, "/prompt list the files on my laptop");
         var plan = await phone.Events.WaitForAsync<ExecutionPlanCreatedNotification>(n => n.GroupId == groupId, "plan at the author");
 
         await phone.Api.RejectExecutionPlanAsync(plan.AgentRunId, cancellationToken);
@@ -100,7 +89,7 @@ public class PromptPlanTests
         await AssertNoAgentRunNotificationsAsync(phone, groupId);
     }
 
-    // bob has a phone with files (the group owner) and a laptop with a camera, the owner sets the scripted provider
+    // bob has a phone and a laptop with the files plugin switched on (the phone is the group owner), the owner sets the scripted provider
     private static async Task<(HubTestClient Phone, HubTestClient Laptop, Guid GroupId)> CreateClientsAsync(AppHubTestHost host, CancellationToken cancellationToken)
     {
         var phone = await host.ConnectAsync("bob-phone", cancellationToken);
@@ -108,16 +97,34 @@ public class PromptPlanTests
 
         await host.RenameClientAsync(phone, "Bob-Phone");
         await host.RenameClientAsync(laptop, "Bob-Laptop");
-        await phone.Api.RegisterPluginsAsync([Files]);
-        await laptop.Api.RegisterPluginsAsync([Camera]);
-        await host.WaitForParticipantAsync(phone.ClientId, "Bob-Phone", "SaveFile");
-        await host.WaitForParticipantAsync(laptop.ClientId, "Bob-Laptop", "TakePhoto");
+        await SwitchOnFilesAsync(host, phone, laptop);
+        await host.WaitForParticipantAsync(phone.ClientId, "Bob-Phone", "Files.CreateTextFile");
+        await host.WaitForParticipantAsync(laptop.ClientId, "Bob-Laptop", "Files.ListFiles");
 
         var group = await host.CreateGroupAsync(phone, "bob-devices", laptop);
         var panel = await host.PanelOfAsync(phone);
         await panel.SetModelAsync(group.GroupId, "google", "gemini-test", ApiKey);
 
         return (phone, laptop, group.GroupId);
+    }
+
+    // every account has a collection with the files plugin, installed on its client like the panel and the client do it
+    private static async Task SwitchOnFilesAsync(AppHubTestHost host, HubTestClient phone, HubTestClient laptop)
+    {
+        foreach (var (client, function) in new[] { (phone, "Files.CreateTextFile"), (laptop, "Files.ListFiles") })
+        {
+            var panel = await host.PanelOfAsync(client);
+            var pluginId = await panel.AddPluginAsync(await panel.CreateCollectionAsync("Files"), "Files", ModulesHost.SampleFile("Files"));
+
+            var response = await panel.InstallAsync(client.ClientId, pluginId);
+            await AppHubTestHost.EnsureAsync(response, $"install on {client.ClientId}");
+            var installationId = (await response.Content.ReadFromJsonAsync<CreatedResponse>())!.Id;
+
+            var wanted = (await client.Api.GetCurrentClientPluginsAsync()).Single(p => p.PluginInstallationId == installationId);
+            await AppHubTestHost.EnsureAsync(await client.ConfirmPluginAsync(installationId, wanted.ReleaseId, wanted.ReleaseHash), "confirmation");
+            await AppHubTestHost.EnsureAsync(await panel.EnableInstallationAsync(client.ClientId, installationId), "plugin enabled");
+            await AppHubTestHost.EnsureAsync(await panel.EnableFunctionAsync(client.ClientId, installationId, function), "function enabled");
+        }
     }
 
     // a message of the client after the plan arrives after every earlier notification for that client

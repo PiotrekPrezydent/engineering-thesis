@@ -49,6 +49,8 @@ public class PublishedStateTests
         var (clientId, pluginId, installationId) = await EnabledInstallationAsync(host);
         await host.ExecuteAsync(new DescribeFunctionCommand(pluginId, "Tools.Dim", "Dims the light"));
         await host.ExecuteAsync(new DescribeParameterCommand(pluginId, "Tools.Dim", "a", "How bright"));
+        // each description republishes the installation, enabling a function right away would race that cascade
+        await host.WaitForCascadesAsync();
 
         await host.ExecuteAsync(new EnableInstallationFunctionCommand(installationId, "Tools.Dim"));
 
@@ -76,6 +78,7 @@ public class PublishedStateTests
         var presetId = await host.ExecuteAsync<DefineVariableCommand, Guid>(new DefineVariableCommand(pluginId, "preset", new IntegerType(), "3"));
         await host.ExecuteAsync(new BindParameterCommand(pluginId, "Tools.Dim", "a", fixedId, BindingMode.Fixed));
         await host.ExecuteAsync(new BindParameterCommand(pluginId, "Tools.Dim", "c", presetId, BindingMode.Preset));
+        await host.WaitForCascadesAsync();
         await host.ExecuteAsync(new EnableInstallationFunctionCommand(installationId, "Tools.Dim"));
 
         var byDefault = await WaitForStateAsync(host, installationId, e => e.Functions.Any(f => f.Parameters.Any(p => p.Name == "c" && p.DefaultJson == "3")), "the plugin default of the preset");

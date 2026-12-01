@@ -8,7 +8,7 @@ using Dara.Server.Modules.Orchestration.Application;
 using Dara.Server.Modules.Orchestration.Application.Groups.GetGroupAgentSettings;
 using Dara.Server.Modules.Orchestration.Application.Participants.GetParticipantFunctions;
 using Dara.Server.Modules.Plugins.Application;
-using Dara.Server.Modules.Plugins.Application.Plugins.GetOwnerPlugins;
+using Dara.Server.Modules.Plugins.Application.Installations.GetClientInstallations;
 using Dara.Server.Modules.Identity.Application.Clients;
 using Dara.Server.Modules.Identity.Application.GetClients;
 
@@ -57,7 +57,7 @@ public class LogModulesDataService
         sb.AppendLine("\nCLIENTS :::: \n");
         foreach (var (login, client) in clients)
         {
-            var plugins = await _pluginsModule.ExecuteQueryAsync<GetOwnerPluginsQuery,List<OwnerPluginDto>>(new GetOwnerPluginsQuery(client.ClientId));
+            var plugins = await _pluginsModule.ExecuteQueryAsync<GetClientInstallationsQuery, IReadOnlyList<InstallationDto>>(new GetClientInstallationsQuery(client.ClientId));
             var functions = await _orchestrationModule.ExecuteQueryAsync<GetParticipantFunctionsQuery,List<ParticipantFunctionDto>>(new GetParticipantFunctionsQuery(client.ClientId));
             userDetails.Add(client.ClientId, ("LOGIN: " + login, "CLIENT-NAME: " + client.Name));
 
@@ -69,17 +69,9 @@ public class LogModulesDataService
             foreach (var plugin in plugins)
             {
                 sb.AppendLine();
-                sb.AppendLine($"PLUGIN NAME : {plugin.Name} DESCRIPTION : {plugin.Description} ENABLED : {plugin.IsEnabled} FUNCTIONS : {plugin.Functions.Count}");
+                sb.AppendLine($"PLUGIN NAME : {plugin.PluginName} STATUS : {plugin.Status} VERSION : {plugin.InstalledVersion ?? plugin.TargetVersion} ENABLED : {plugin.IsEnabled} FUNCTIONS : {plugin.Functions.Count}");
                 foreach (var function in plugin.Functions)
-                {
-                    sb.AppendLine($"\tFUNCTION NAME: {function.Description.Name} --- DESCRIPTION: {function.Description.Description} --- RETURN TYPE: {function.Description.Returns?.Kind.ToString() ?? "void"} --- ENABLED: {function.IsEnabled}");
-                    foreach (var parameter in function.Description.Parameters)
-                    {
-                        sb.AppendLine(
-                            $"\t\tPARAMETER NAME: {parameter.Name} --- DESCRIPTION: {parameter.Type.Description} --- TYPE: {parameter.Type.Kind}");
-                    }
-                    sb.AppendLine();
-                }
+                    sb.AppendLine($"\tFUNCTION NAME: {function.Name} --- DESCRIPTION: {function.Description} --- ENABLED: {function.IsEnabled}");
 
                 sb.AppendLine();
             }

@@ -24,9 +24,7 @@ public interface IAppHubClient
 
     public Task OnGroupMessageReceived(GroupMessageReceivedNotification notification);
 
-    public Task OnPluginsRegistered(PluginsRegisteredNotification notification);
-
-    // the installations of the client changed (TASK-ENG-031)
+    // the plugins of the client changed, it reads them over http
     public Task OnClientPluginsChanged(ClientPluginsChangedNotification notification);
 
     // agent run notifications go only to the author of the prompt

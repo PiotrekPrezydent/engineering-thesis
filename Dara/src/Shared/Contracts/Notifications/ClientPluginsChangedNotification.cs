@@ -1,5 +1,4 @@
 namespace Dara.Shared.Contracts.Notifications;
 
-// only a signal with the version of the installations of the client: the client reads its installations over http and
-// fetches missing packages (TASK-ENG-031 sends it, TASK-ENG-034 handles it)
-public record ClientPluginsChangedNotification(Guid ClientId, int Version);
+// only a signal: the client reads its plugins over http, downloads the files it lacks and confirms them
+public record ClientPluginsChangedNotification(Guid ClientId);

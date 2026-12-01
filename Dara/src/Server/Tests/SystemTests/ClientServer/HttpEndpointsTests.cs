@@ -23,7 +23,9 @@ public class HttpEndpointsTests
         (HttpMethod.Post, AgentRunRoutes.Approve(AnyId)),
         (HttpMethod.Post, AgentRunRoutes.Reject(AnyId)),
         (HttpMethod.Get, PluginRoutes.CurrentClientPlugins),
-        (HttpMethod.Put, PluginRoutes.CurrentClientPlugins),
+        (HttpMethod.Get, PluginRoutes.ClientFile("0123")),
+        (HttpMethod.Post, PluginRoutes.ConfirmInstalled(AnyId)),
+        (HttpMethod.Post, PluginRoutes.ReportFailure(AnyId)),
         (HttpMethod.Post, FunctionCallRoutes.Result(AnyId))
     ];
 
@@ -38,11 +40,35 @@ public class HttpEndpointsTests
         (HttpMethod.Put, AgentRunRoutes.Provider(AnyId)),
         (HttpMethod.Put, AgentRunRoutes.Model(AnyId)),
         (HttpMethod.Put, AgentRunRoutes.ApiKey(AnyId)),
+        (HttpMethod.Get, PluginRoutes.Collections),
+        (HttpMethod.Post, PluginRoutes.Collections),
+        (HttpMethod.Post, PluginRoutes.SubscribeCollection(AnyId)),
+        (HttpMethod.Post, PluginRoutes.UnsubscribeCollection(AnyId)),
+        (HttpMethod.Get, PluginRoutes.CollectionPlugins(AnyId)),
+        (HttpMethod.Post, PluginRoutes.CollectionPlugins(AnyId)),
+        (HttpMethod.Get, PluginRoutes.Plugin(AnyId)),
+        (HttpMethod.Put, PluginRoutes.Plugin(AnyId)),
+        (HttpMethod.Delete, PluginRoutes.Plugin(AnyId)),
+        (HttpMethod.Post, PluginRoutes.Releases(AnyId)),
+        (HttpMethod.Put, PluginRoutes.PluginAutoUpdate(AnyId)),
+        (HttpMethod.Put, PluginRoutes.FunctionDescription(AnyId, "Files.ListFiles")),
+        (HttpMethod.Put, PluginRoutes.ParameterDescription(AnyId, "Files.ListFiles", "folder")),
+        (HttpMethod.Put, PluginRoutes.ParameterBinding(AnyId, "Files.ListFiles", "folder")),
+        (HttpMethod.Delete, PluginRoutes.ParameterBinding(AnyId, "Files.ListFiles", "folder")),
+        (HttpMethod.Post, PluginRoutes.Variables(AnyId)),
+        (HttpMethod.Delete, PluginRoutes.Variable(AnyId, AnyId)),
         (HttpMethod.Get, PluginRoutes.ClientPlugins(AnyId)),
-        (HttpMethod.Post, PluginRoutes.EnablePlugin(AnyId, AnyId)),
-        (HttpMethod.Post, PluginRoutes.DisablePlugin(AnyId, AnyId)),
-        (HttpMethod.Post, PluginRoutes.EnableFunction(AnyId, AnyId, AnyId)),
-        (HttpMethod.Post, PluginRoutes.DisableFunction(AnyId, AnyId, AnyId))
+        (HttpMethod.Get, PluginRoutes.AvailablePlugins(AnyId)),
+        (HttpMethod.Post, PluginRoutes.ClientPlugins(AnyId)),
+        (HttpMethod.Delete, PluginRoutes.ClientPlugin(AnyId, AnyId)),
+        (HttpMethod.Post, PluginRoutes.EnableInstallation(AnyId, AnyId)),
+        (HttpMethod.Post, PluginRoutes.DisableInstallation(AnyId, AnyId)),
+        (HttpMethod.Post, PluginRoutes.EnableInstallationFunction(AnyId, AnyId, "Files.ListFiles")),
+        (HttpMethod.Post, PluginRoutes.DisableInstallationFunction(AnyId, AnyId, "Files.ListFiles")),
+        (HttpMethod.Put, PluginRoutes.InstallationVariable(AnyId, AnyId, AnyId)),
+        (HttpMethod.Delete, PluginRoutes.InstallationVariable(AnyId, AnyId, AnyId)),
+        (HttpMethod.Put, PluginRoutes.InstallationAutoUpdate(AnyId, AnyId)),
+        (HttpMethod.Post, PluginRoutes.UpdateInstallation(AnyId, AnyId))
     ];
 
     [Fact]
@@ -134,6 +160,9 @@ public class HttpEndpointsTests
         using var request = new HttpRequestMessage(method, path);
         if (body != null)
             request.Content = JsonContent.Create(body);
+        // the uploads are forms: a json body to them is refused by the media type before the session is looked at
+        else if (path == PluginRoutes.CollectionPlugins(AnyId) || path == PluginRoutes.Releases(AnyId))
+            request.Content = new MultipartFormDataContent { { new StringContent("x"), "name" } };
         else if (method != HttpMethod.Get && method != HttpMethod.Delete)
             request.Content = JsonContent.Create(new { });
         if (token != null)

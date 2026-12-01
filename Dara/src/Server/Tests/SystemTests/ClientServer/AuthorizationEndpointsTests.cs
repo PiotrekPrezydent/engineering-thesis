@@ -49,7 +49,6 @@ public class AuthorizationEndpointsTests
 
         var ofClient = await GetAsync<List<RoleAssignmentSnapshot>>(host, AuthorizationRoutes.MyAssignments, alice.AccessToken);
         Assert.Contains(ofClient, a => a is { RoleCode: "Identity.ClientOwner", ScopeCode: "Identity.Client" } && a.ScopeId == alice.ClientId);
-        Assert.Contains(ofClient, a => a is { RoleCode: "Plugins.Viewer", ScopeCode: "Plugins.Plugin" } && a.ScopeId == Guid.Empty);
         // a client does not get the roles of the panel of its account
         Assert.DoesNotContain(ofClient, a => a.RoleCode == "Identity.Owner");
         Assert.All(ofClient, a => Assert.Equal(alice.ClientId, a.SubjectId));
@@ -60,17 +59,12 @@ public class AuthorizationEndpointsTests
         Assert.All(ofUser, a => Assert.Equal(panelId, a.SubjectId));
         Assert.Contains(ofUser, a => a is { RoleCode: "Identity.Owner", ScopeCode: "Identity.User" } && a.ScopeId == alice.UserId);
         Assert.Contains(ofUser, a => a.RoleCode == "Identity.ClientOwner" && a.ScopeId == alice.ClientId);
-        Assert.Contains(ofUser, a => a.RoleCode == "Plugins.Viewer" && a.ScopeId == Guid.Empty);
         // the account is a resource, not a subject
         Assert.Empty(await AssignmentsAsync(host, alice.UserId));
 
         var roles = await GetAsync<List<RoleSnapshot>>(host, AuthorizationRoutes.Roles, alice.AccessToken);
-        var pluginsOwner = Assert.Single(roles, r => r.Code == "Plugins.Owner");
-        Assert.Equal(["plugins.plugin.configure", "plugins.plugin.manage_access", "plugins.plugin.read"], pluginsOwner.PermissionCodes);
-        // the function owner holds on each function id, so a grant of the plugin owner passes it along (a companion)
-        Assert.Equal(["Plugins.FunctionOwner"], pluginsOwner.CompanionRoleCodes);
-        Assert.Contains("Plugins.Owner", pluginsOwner.ManageableRoleCodes);
-        Assert.DoesNotContain("Plugins.Owner", roles.Single(r => r.Code == "Plugins.Manager").ManageableRoleCodes);
+        // plugins declares no scopes or roles until authorization covers collections and installations
+        Assert.DoesNotContain(roles, r => r.Code.StartsWith("Plugins."));
         Assert.Contains(roles, r => r is { Code: "Authorization.ServerAdmin", ScopeCode: "Authorization.Server" });
     }
 
@@ -125,7 +119,7 @@ public class AuthorizationEndpointsTests
         await AssertProblemAsync(await SendAsync(host, HttpMethod.Post, AuthorizationRoutes.Assignments, alice.AccessToken, holdAlicesClient with { RoleCode = "Identity.Nobody" }),
             HttpStatusCode.NotFound, AuthorizationErrorCodes.RoleNotFound);
         await AssertProblemAsync(await SendAsync(host, HttpMethod.Post, AuthorizationRoutes.Assignments, alice.AccessToken,
-                new RoleAssignmentRequest(bob.ClientId, "Plugins.Viewer", Guid.Empty)),
+                new RoleAssignmentRequest(bob.ClientId, "Identity.Viewer", Guid.Empty)),
             HttpStatusCode.BadRequest, AuthorizationErrorCodes.GlobalAssignment);
 
         // the panel of alice manages her account and lets the client of bob see it; a viewer manages no access there
@@ -181,14 +175,14 @@ public class AuthorizationEndpointsTests
         Assert.Contains(await AssignmentsAsync(host, panelId), a => a.RoleCode == "Identity.Owner");
     }
 
-    // an account with one client whose assignments from Identity and Plugins have arrived in Authorization: the client
-    // holds itself and sees the plugins, the panel client holds the account and the client and sees the plugins
+    // an account with one client whose assignments from Identity have arrived in Authorization: the client holds itself,
+    // the panel client holds the account and the client
     private static async Task<AuthTokensResponse> NewClientAsync(AppHubTestHost host, string login)
     {
         await host.RegisterAsync(login);
         var tokens = await host.RegisterClientAsync(login);
-        await ModulesHost.WaitUntilAsync(async () => (await AssignmentsAsync(host, tokens.ClientId)).Count >= 2
-                && (await AssignmentsAsync(host, await PanelClientIdAsync(host, tokens.UserId))).Count >= 3,
+        await ModulesHost.WaitUntilAsync(async () => (await AssignmentsAsync(host, tokens.ClientId)).Count >= 1
+                && (await AssignmentsAsync(host, await PanelClientIdAsync(host, tokens.UserId))).Count >= 2,
             $"the assignments of {login}");
         return tokens;
     }

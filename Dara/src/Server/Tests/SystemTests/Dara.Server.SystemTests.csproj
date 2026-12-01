@@ -31,6 +31,14 @@
         <ProjectReference Include="..\..\..\Clients\Core\Dara.Clients.Core.csproj" />
     </ItemGroup>
 
+    <!-- the sample plugins are built and copied next to the tests, which read them as files and never run them -->
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\Clients\Plugins\Files\Clients.Plugins.Files.csproj" />
+        <ProjectReference Include="..\..\..\Clients\Plugins\Lights\Clients.Plugins.Lights.csproj" />
+        <ProjectReference Include="..\..\..\Clients\Plugins\Music\Clients.Plugins.Music.csproj" />
+        <ProjectReference Include="..\..\..\Clients\Plugins\RoomComputer\Clients.Plugins.RoomComputer.csproj" />
+    </ItemGroup>
+
     <ItemGroup>
         <!-- the scripted model of the orchestration tests, shared without a reference to a test project -->
         <Compile Include="..\..\Modules\Orchestration\Tests\IntegrationTests\Fakes\*.cs" LinkBase="Fakes" />

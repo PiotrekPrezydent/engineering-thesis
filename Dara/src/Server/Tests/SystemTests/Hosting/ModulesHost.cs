@@ -18,7 +18,19 @@ using Dara.Server.Modules.Orchestration.Application;
 using Dara.Server.Modules.Orchestration.Infrastructure;
 using Dara.Server.Modules.Orchestration.Infrastructure.AgentRuns.Generation;
 using Dara.Server.Modules.Plugins.Application;
+using Dara.Server.Modules.Plugins.Application.Collections.CreateCollection;
+using Dara.Server.Modules.Plugins.Application.Installations.ConfirmInstallation;
+using Dara.Server.Modules.Plugins.Application.Installations.EnableInstallation;
+using Dara.Server.Modules.Plugins.Application.Installations.EnableInstallationFunction;
+using Dara.Server.Modules.Plugins.Application.Installations.GetClientPlugins;
+using Dara.Server.Modules.Plugins.Application.Installations.InstallPlugin;
+using Dara.Server.Modules.Plugins.Application.Plugins.AddPlugin;
+using Dara.Server.Modules.Plugins.Domain.ClientPluginRegistries;
+using Dara.Server.Modules.Plugins.Domain.CollectionSubscribers;
+using Dara.Server.Modules.Plugins.Domain.Common;
 using Dara.Server.Modules.Plugins.Infrastructure;
+using Dara.Server.Modules.Plugins.Infrastructure.Files;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -38,13 +50,14 @@ public class ModulesHost : IAsyncDisposable
 
     private readonly ServiceProvider _services;
     private readonly IReadOnlyList<IHostedService> _workers;
+    private readonly string _pluginFiles = Path.Combine(Path.GetTempPath(), "system-tests-plugins-" + Guid.NewGuid().ToString("N"));
 
     public InMemoryEventBus EventBus { get; } = new();
 
     public IdentityCompositionRoot IdentityRoot { get; } = new() { ProcessingOptions = ProcessingOptions };
     public AuthorizationCompositionRoot AuthorizationRoot { get; } = new() { ProcessingOptions = ProcessingOptions };
     public GroupsCompositionRoot GroupsRoot { get; } = new() { ProcessingOptions = ProcessingOptions };
-    public PluginsCompositionRoot PluginsRoot { get; } = new() { ProcessingOptions = ProcessingOptions };
+    public PluginsCompositionRoot PluginsRoot { get; }
     public OrchestrationCompositionRoot OrchestrationRoot { get; }
 
     public IIdentityModule Identity { get; }
@@ -59,6 +72,8 @@ public class ModulesHost : IAsyncDisposable
         OrchestrationRoot = chatClientProvider is null
             ? new OrchestrationCompositionRoot() { ProcessingOptions = ProcessingOptions }
             : new OrchestrationCompositionRoot([chatClientProvider], new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5)) { ProcessingOptions = ProcessingOptions };
+
+        PluginsRoot = new PluginsCompositionRoot { ProcessingOptions = ProcessingOptions, FilesOptions = new PluginFilesOptions { Folder = _pluginFiles } };
 
         var services = new ServiceCollection();
 
@@ -88,6 +103,41 @@ public class ModulesHost : IAsyncDisposable
             await worker.StartAsync(cancellationToken);
 
         return host;
+    }
+
+    // a sample plugin of Clients/Plugins as the file the panel uploads
+    public static byte[] SampleFile(string name)
+    {
+        return File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, $"Clients.Plugins.{name}.dll"));
+    }
+
+    // plugins keeps a subscriber of the account and a registry of the client from the events of identity
+    public Task WaitForPluginsOfClientAsync(Guid userId, Guid clientId)
+    {
+        return WaitUntilAsync(() => ReadAsync(PluginsRoot, async model =>
+                await model.Query<CollectionSubscriber>().AnyAsync(s => s.Id == new UserId(userId))
+                && await model.Query<ClientPluginRegistry>().AnyAsync(r => r.Id == new ClientId(clientId))),
+            "the plugins subscriber of the account and the registry of the client");
+    }
+
+    // a sample plugin in a new collection of the account, installed on the client, confirmed as the client would,
+    // switched on with the given functions (names like Files.ListFiles); the participant gets them from plugins
+    public async Task<Guid> InstallSampleAsync(Guid userId, Guid clientId, string sample, params string[] functionNames)
+    {
+        await WaitForPluginsOfClientAsync(userId, clientId);
+
+        var collectionId = await Plugins.ExecuteCommandAsync<CreateCollectionCommand, Guid>(new CreateCollectionCommand(userId, $"samples-{Guid.NewGuid():N}", null));
+        var pluginId = await Plugins.ExecuteCommandAsync<AddPluginCommand, Guid>(new AddPluginCommand(collectionId, sample, SampleFile(sample)));
+        var installationId = await Plugins.ExecuteCommandAsync<InstallPluginCommand, Guid>(new InstallPluginCommand(clientId, pluginId));
+
+        var wanted = (await Plugins.ExecuteQueryAsync<GetClientPluginsQuery, IReadOnlyList<ClientPluginDto>>(new GetClientPluginsQuery(clientId)))
+            .Single(p => p.PluginInstallationId == installationId);
+        await Plugins.ExecuteCommandAsync(new ConfirmInstallationCommand(clientId, installationId, wanted.ReleaseId, wanted.ReleaseHash));
+        await Plugins.ExecuteCommandAsync(new EnableInstallationCommand(installationId));
+        foreach (var functionName in functionNames)
+            await Plugins.ExecuteCommandAsync(new EnableInstallationFunctionCommand(installationId, functionName));
+
+        return installationId;
     }
 
     // an account without clients
@@ -179,5 +229,8 @@ public class ModulesHost : IAsyncDisposable
             await worker.StopAsync(CancellationToken.None);
 
         await _services.DisposeAsync();
+
+        if (Directory.Exists(_pluginFiles))
+            Directory.Delete(_pluginFiles, recursive: true);
     }
 }

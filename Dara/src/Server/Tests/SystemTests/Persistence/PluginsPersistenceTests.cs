@@ -1,70 +1,40 @@
-using System.Text.Json;
-using Dara.Server.BuildingBlocks.Infrastructure.DataAccess;
-using Dara.Server.Modules.Plugins.Domain.PluginConfigurations;
-using Dara.Server.Modules.Plugins.Domain.PluginOwners;
+using System.Security.Cryptography;
+using Dara.Server.Modules.Plugins.Domain.PluginInstallations;
 using Dara.Server.Modules.Plugins.Domain.Plugins;
-using Dara.Server.Modules.Plugins.Domain.Plugins.Descriptions;
 using Dara.Server.SystemTests.Hosting;
-using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Server.SystemTests.Persistence;
 
-// the plugins ef model builds and keeps the whole function description as json
+// the plugins ef model builds and keeps a plugin with its release, the signatures of the functions and the installation
 public class PluginsPersistenceTests
 {
-    private static TypeDescription Text => new(TypeKind.String);
-
-    private static readonly TypeDescription Address = new(TypeKind.Object, Nullable: true, Description: "Where to send", Properties:
-    [
-        new("street", Text, true),
-        new("zip", Text with { Nullable = true, Pattern = "^[0-9-]+$" }, false)
-    ]);
-
-    private static readonly FunctionDescription SendLetter = new("SendLetter", "Sends a letter",
-    [
-        new("to", Address, true),
-        new("pages", new TypeDescription(TypeKind.Array, MinItems: 1, Items: Text with { MaxLength = 2000 }), true),
-        new("priority", Text with { Enum = ["Low", "High"], Default = "\"Low\"" }, false),
-        new("copies", new TypeDescription(TypeKind.Integer, Minimum: 1, Maximum: 5.5m, Default: "1"), false),
-        new("meta", new TypeDescription(TypeKind.Object, AdditionalProperties: new TypeDescription(TypeKind.Any)), false)
-    ], new TypeDescription(TypeKind.Array, Items: Address with { Nullable = false }));
-
-    private static readonly FunctionDescription Ping = new("Ping", null, [], null);
-
     [Fact]
-    public async Task PluginWithFullDescriptionAndItsConfigurationAreStoredAndRead()
+    public async Task SampleIsStoredWithItsReleaseAndInstallation()
     {
         await using var host = await ModulesHost.StartAsync(TestContext.Current.CancellationToken);
-        var ownerId = new PluginOwnerId(Guid.NewGuid());
+        var tokens = await host.CreateClientAsync("persisting-user");
+        var file = ModulesHost.SampleFile("Files");
 
-        PluginId pluginId;
-        await using (var scope = host.PluginsRoot.CreateAsyncScope())
-        {
-            var owner = PluginOwner.CreateDefault(ownerId);
-            var plugin = owner.AddPlugin([], "Post", null, "2.1.0", new PluginHash(new string('F', 64)), [SendLetter, Ping]);
-            pluginId = plugin.Id;
+        var installationId = await host.InstallSampleAsync(tokens.UserId, tokens.ClientId, "Files", "Files.ListFiles");
 
-            await scope.ServiceProvider.GetRequiredService<IPluginOwnerRepository>().AddAsync(owner);
-            await scope.ServiceProvider.GetRequiredService<IPluginRepository>().AddAsync(plugin);
-            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().CommitAsync();
-        }
+        var installation = await ModulesHost.ReadAsync(host.PluginsRoot, model => model.Query<PluginInstallation>()
+            .Include(i => i.Functions)
+            .SingleAsync(i => i.Id == new PluginInstallationId(installationId)));
+        var plugin = await ModulesHost.ReadAsync(host.PluginsRoot, model => model.Query<Plugin>()
+            .Include(p => p.Releases)
+            .SingleAsync(p => p.Id == installation.PluginId));
 
-        await using (var scope = host.PluginsRoot.CreateAsyncScope())
-        {
-            var stored = Assert.Single(await scope.ServiceProvider.GetRequiredService<IPluginRepository>().GetByOwnerIdAsync(ownerId));
+        var release = Assert.Single(plugin.Releases);
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(file)), release.Hash);
+        Assert.Equal(plugin.CurrentReleaseId, release.Id);
+        Assert.Equal(["Files.CreateTextFile", "Files.DeleteFile", "Files.ListFiles"], release.Functions.Select(f => f.Name).Order());
+        var create = release.FindFunction("Files.CreateTextFile")!;
+        Assert.Equal(["name", "content", "overwrite"], create.Parameters.Select(p => p.Name));
 
-            Assert.Equal(pluginId, stored.Id);
-            Assert.Equal(new string('f', 64), stored.Hash.Value);
-            Assert.Null(stored.Description);
-            Assert.Equal(Json(SendLetter), Json(stored.Functions.Single(f => f.Name == "SendLetter").GetDescription()));
-            Assert.Equal(Json(Ping), Json(stored.Functions.Single(f => f.Name == "Ping").GetDescription()));
-
-            var configuration = await scope.ServiceProvider.GetRequiredService<IPluginConfigurationRepository>().GetByPluginIdAsync(pluginId);
-            Assert.Equal(ownerId, configuration.OwnerId);
-            Assert.Equal(1, configuration.Version);
-            Assert.Equal(stored.Functions.Select(f => f.Id.Value).Order(), configuration.GetAvailableFunctionIds().Select(id => id.Value).Order());
-        }
+        Assert.Equal(release.Id, installation.InstalledReleaseId);
+        Assert.True(installation.IsEnabled);
+        Assert.Equal(["Files.ListFiles"], installation.Functions.Where(f => f.IsEnabled).Select(f => f.FunctionName));
+        Assert.Equal(3, installation.Functions.Count);
     }
-
-    private static string Json(FunctionDescription description) => JsonSerializer.Serialize(description);
 }

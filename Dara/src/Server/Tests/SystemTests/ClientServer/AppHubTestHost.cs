@@ -20,8 +20,11 @@ using Dara.Server.Modules.Orchestration.Domain.Participants;
 using Dara.Server.Modules.Orchestration.Infrastructure;
 using Dara.Server.Modules.Orchestration.Infrastructure.AgentRuns.Generation;
 using Dara.Server.Modules.Orchestration.IntegrationTests.Fakes;
-using Dara.Server.Modules.Plugins.Domain.PluginOwners;
+using Dara.Server.Modules.Plugins.Domain.ClientPluginRegistries;
+using Dara.Server.Modules.Plugins.Domain.CollectionSubscribers;
+using Dara.Server.Modules.Plugins.Domain.Common;
 using Dara.Server.Modules.Plugins.Infrastructure;
+using Dara.Server.Modules.Plugins.Infrastructure.Files;
 using Dara.Server.SystemTests.Hosting;
 using Dara.Shared.Contracts;
 using Dara.Shared.Contracts.Notifications;
@@ -39,11 +42,12 @@ public class AppHubTestHost : IAsyncDisposable
 {
     private readonly WebApplication _app;
     private readonly List<HubTestClient> _clients = new();
+    private readonly string _pluginFiles = Path.Combine(Path.GetTempPath(), "system-tests-plugins-" + Guid.NewGuid().ToString("N"));
 
     public IdentityCompositionRoot IdentityRoot { get; } = new() { ProcessingOptions = ModulesHost.ProcessingOptions };
     public AuthorizationCompositionRoot AuthorizationRoot { get; } = new() { ProcessingOptions = ModulesHost.ProcessingOptions };
     public GroupsCompositionRoot GroupsRoot { get; } = new() { ProcessingOptions = ModulesHost.ProcessingOptions };
-    public PluginsCompositionRoot PluginsRoot { get; } = new() { ProcessingOptions = ModulesHost.ProcessingOptions };
+    public PluginsCompositionRoot PluginsRoot { get; }
     public OrchestrationCompositionRoot OrchestrationRoot { get; }
 
     // every result of a function call the host takes, instead of orchestration (TASK-ENG-013)
@@ -68,6 +72,7 @@ public class AppHubTestHost : IAsyncDisposable
     private AppHubTestHost(TimeSpan? accessTokenLifetime, Action<WebApplication>? mapExtra, int? clientCodePermitsPerMinute, HubTiming? timing)
     {
         OrchestrationRoot = new OrchestrationCompositionRoot([Model], new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5)) { ProcessingOptions = ModulesHost.ProcessingOptions };
+        PluginsRoot = new PluginsCompositionRoot { ProcessingOptions = ModulesHost.ProcessingOptions, FilesOptions = new PluginFilesOptions { Folder = _pluginFiles } };
 
         // same order as in the api host, the seed is off so tests see only their own data
         IModuleCompositionRoot[] roots = [IdentityRoot, AuthorizationRoot, GroupsRoot, PluginsRoot, OrchestrationRoot];
@@ -115,7 +120,7 @@ public class AppHubTestHost : IAsyncDisposable
         _clients.Add(client);
         await client.StartAsync(cancellationToken);
 
-        await WaitForClientAsync(client.ClientId);
+        await WaitForClientAsync(client.UserId, client.ClientId);
 
         return client;
     }
@@ -150,7 +155,7 @@ public class AppHubTestHost : IAsyncDisposable
         var client = new HubTestClient(HubUrl, Http, first.Identifier, tokens, ClientKeepAlive, ClientServerTimeout);
         _clients.Add(client);
         await client.StartAsync(cancellationToken);
-        await WaitForClientAsync(client.ClientId);
+        await WaitForClientAsync(client.UserId, client.ClientId);
         return client;
     }
 
@@ -297,7 +302,7 @@ public class AppHubTestHost : IAsyncDisposable
             throw new InvalidOperationException($"{what} failed: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
     }
 
-    private async Task WaitForClientAsync(Guid clientId)
+    private async Task WaitForClientAsync(Guid userId, Guid clientId)
     {
         var clients = await QueryAsync<IIdentityModule, List<ClientDto>>(module =>
             module.ExecuteQueryAsync<GetClientsQuery, List<ClientDto>>(new GetClientsQuery([clientId])));
@@ -305,8 +310,10 @@ public class AppHubTestHost : IAsyncDisposable
 
         await ModulesHost.WaitUntilAsync(() => ModulesHost.ReadAsync(GroupsRoot,
             model => model.Query<Member>().AnyAsync(m => m.Id.Match(clientId))), "groups member of the client");
-        await ModulesHost.WaitUntilAsync(() => ModulesHost.ReadAsync(PluginsRoot,
-            model => model.Query<PluginOwner>().AnyAsync(o => o.Id.Match(clientId))), "plugin owner of the client");
+        await ModulesHost.WaitUntilAsync(() => ModulesHost.ReadAsync(PluginsRoot, async model =>
+                await model.Query<CollectionSubscriber>().AnyAsync(s => s.Id == new UserId(userId))
+                && await model.Query<ClientPluginRegistry>().AnyAsync(r => r.Id == new ClientId(clientId))),
+            "plugins subscriber of the account and registry of the client");
         await ModulesHost.WaitUntilAsync(() => ModulesHost.ReadAsync(OrchestrationRoot,
             model => model.Query<Participant>().AnyAsync(p => p.Id.Match(clientId))), "participant of the client");
     }
@@ -319,6 +326,9 @@ public class AppHubTestHost : IAsyncDisposable
         await _app.StopAsync();
         await _app.DisposeAsync();
         Http.Dispose();
+
+        if (Directory.Exists(_pluginFiles))
+            Directory.Delete(_pluginFiles, recursive: true);
     }
 }
 

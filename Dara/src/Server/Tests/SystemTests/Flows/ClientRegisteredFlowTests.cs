@@ -7,14 +7,17 @@ using Dara.Server.Modules.Identity.Application.GetUser;
 using Dara.Server.Modules.Identity.Application.RevokeClient;
 using Dara.Server.Modules.Identity.Domain.UserSessions;
 using Dara.Server.Modules.Orchestration.Domain.Participants;
-using Dara.Server.Modules.Plugins.Domain.PluginOwners;
+using Dara.Server.Modules.Plugins.Domain.ClientPluginRegistries;
+using Dara.Server.Modules.Plugins.Domain.CollectionSubscribers;
+using Dara.Server.Modules.Plugins.Domain.Common;
 using Dara.Server.SystemTests.Hosting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Server.SystemTests.Flows;
 
 // a client registers itself in identity with a code of the panel; groups, orchestration and plugins keep their
-// projections of it from the UserClient* integration events of identity
+// projections of it from the UserClient* integration events of identity (plugins keeps a registry of the client and
+// a subscriber of the account)
 public class ClientRegisteredFlowTests
 {
     [Fact]
@@ -32,7 +35,7 @@ public class ClientRegisteredFlowTests
             await ModulesHost.WaitUntilAsync(() => ReadMemberAsync(host, clientId, m => m.UserId == userId && m.Name == name && !m.IsRevoked), $"groups member {name}");
             await ModulesHost.WaitUntilAsync(() => ReadParticipantAsync(host, clientId, p => p.Name == name && !p.IsRevoked), $"participant {name}");
             await ModulesHost.WaitUntilAsync(() => ModulesHost.ReadAsync(host.PluginsRoot,
-                model => model.Query<PluginOwner>().AnyAsync(e => e.Id.Match(clientId))), $"plugin owner {name}");
+                model => model.Query<ClientPluginRegistry>().AnyAsync(e => e.Id == new ClientId(clientId) && e.OwnerId == new UserId(userId))), $"plugin registry {name}");
         }
 
         var clients = await host.Identity.ExecuteQueryAsync<GetAccountClientsQuery, List<UserClientDto>>(new GetAccountClientsQuery(userId));
@@ -42,8 +45,10 @@ public class ClientRegisteredFlowTests
         var panelId = (await host.Identity.ExecuteQueryAsync<GetPanelClientIdQuery, Guid?>(new GetPanelClientIdQuery(userId)))!.Value;
         Assert.False(await ReadMemberAsync(host, panelId, _ => true), "no groups member of the panel");
         Assert.False(await ReadParticipantAsync(host, panelId, _ => true), "no participant of the panel");
-        Assert.False(await ModulesHost.ReadAsync(host.PluginsRoot, model => model.Query<PluginOwner>().AnyAsync(e => e.Id.Match(panelId))),
-            "no plugin owner of the panel");
+        Assert.False(await ModulesHost.ReadAsync(host.PluginsRoot, model => model.Query<ClientPluginRegistry>().AnyAsync(e => e.Id == new ClientId(panelId))),
+            "no plugin registry of the panel");
+        Assert.True(await ModulesHost.ReadAsync(host.PluginsRoot, model => model.Query<CollectionSubscriber>().AnyAsync(e => e.Id == new UserId(userId))),
+            "a plugins subscriber of the account");
 
         // an existing client signs in again with a login code of the panel
         var tokens = await host.LoginClientAsync(userId, phone.ClientId);

@@ -1,18 +1,14 @@
-using System.Security.Cryptography;
 using System.Text.Json;
 using Dara.Clients.Core.Api;
 using Dara.Shared.Common.CLI;
-using Dara.Shared.Contracts.Plugins;
 
 namespace Dara.Clients.Apps.CLI;
 
 // commands and queries of the client over http (the client token of the session); the console passes only text, so
 // commands with ids parse them. Groups, agent settings and the configuration of plugins are managed in the account
-// panel, not here (TASK-ENG-032)
+// panel, not here; the plugin runtime of the client is TASK-ENG-047
 public class ApiCommands
 {
-    private static readonly JsonSerializerOptions ManifestJsonOptions = new(JsonSerializerDefaults.Web);
-
     private readonly AuthSession _auth;
     private readonly DaraApiClient _api;
 
@@ -27,18 +23,6 @@ public class ApiCommands
     public async Task SendGroupMessage(string groupId, string message)
     {
         await CallAsync(() => _api.SendGroupMessageAsync(Guid.Parse(groupId), message));
-    }
-
-    // a json file with one manifest or a list of them; the whole set replaces the registered one
-    [CLICommand("rp")]
-    public async Task RegisterPlugins(string manifestPath)
-    {
-        await CallAsync(async () =>
-        {
-            var plugins = ReadManifests(manifestPath);
-            await _api.RegisterPluginsAsync(plugins);
-            Console.WriteLine($"sent {plugins.Count} plugin(s), the server answers with OnPluginsRegistered when the set changed");
-        });
     }
 
     [CLICommand("mp")]
@@ -74,20 +58,6 @@ public class ApiCommands
     public async Task RejectExecutionPlan(string agentRunId)
     {
         await CallAsync(() => _api.RejectExecutionPlanAsync(Guid.Parse(agentRunId)));
-    }
-
-    // until the plugin host counts the hash of the .dll, a manifest without a hash gets the hash of its own json
-    private static IReadOnlyList<PluginManifest> ReadManifests(string manifestPath)
-    {
-        var json = File.ReadAllText(manifestPath);
-        var manifests = json.TrimStart().StartsWith('[')
-            ? JsonSerializer.Deserialize<List<PluginManifest>>(json, ManifestJsonOptions)!
-            : [JsonSerializer.Deserialize<PluginManifest>(json, ManifestJsonOptions)!];
-
-        return manifests.Select(m => string.IsNullOrWhiteSpace(m.Sha256)
-                ? m with { Sha256 = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(m, ManifestJsonOptions))) }
-                : m)
-            .ToList();
     }
 
     // a refused request shows its problem details, the console waits for the next command

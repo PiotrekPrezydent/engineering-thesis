@@ -1,7 +1,9 @@
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Dara.Clients.Core.Api;
 using Dara.Shared.Contracts;
 using Dara.Shared.Contracts.Auth;
+using Dara.Shared.Contracts.Plugins;
 using Microsoft.AspNetCore.SignalR.Client;
 using TypedSignalR.Client;
 
@@ -48,6 +50,33 @@ public class HubTestClient : IAsyncDisposable
         UserId = tokens.UserId;
         Api = new DaraApiClient(http, GetAccessTokenAsync);
         _connection = BuildConnection();
+    }
+
+    // the client library has no plugin runtime yet (TASK-ENG-047), so a test plays the device by hand: the file of the
+    // target release by its hash, and the confirmation of an installation
+    public Task<HttpResponseMessage> DownloadPluginFileAsync(string hash)
+    {
+        return SendAsClientAsync(HttpMethod.Get, PluginRoutes.ClientFile(hash), null);
+    }
+
+    public Task<HttpResponseMessage> ConfirmPluginAsync(Guid installationId, Guid releaseId, string hash)
+    {
+        return SendAsClientAsync(HttpMethod.Post, PluginRoutes.ConfirmInstalled(installationId), new ConfirmInstalledRequest(releaseId, hash));
+    }
+
+    public Task<HttpResponseMessage> ReportPluginFailureAsync(Guid installationId, Guid releaseId, string reason)
+    {
+        return SendAsClientAsync(HttpMethod.Post, PluginRoutes.ReportFailure(installationId), new ReportFailureRequest(releaseId, reason));
+    }
+
+    private async Task<HttpResponseMessage> SendAsClientAsync(HttpMethod method, string path, object? body)
+    {
+        using var request = new HttpRequestMessage(method, path);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await GetAccessTokenAsync());
+        if (body != null)
+            request.Content = JsonContent.Create(body);
+
+        return await _http.SendAsync(request);
     }
 
     public async Task StartAsync(CancellationToken cancellationToken)

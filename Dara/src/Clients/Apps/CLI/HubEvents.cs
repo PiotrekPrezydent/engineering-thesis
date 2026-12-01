@@ -2,6 +2,7 @@ using Dara.Clients.Core.Api;
 using Dara.Shared.Contracts;
 using Dara.Shared.Contracts.FunctionCalls;
 using Dara.Shared.Contracts.Notifications;
+using Dara.Shared.Contracts.Plugins;
 using Dara.Shared.Contracts.StateSnapshots;
 
 namespace Dara.Clients.Apps.CLI;
@@ -15,9 +16,10 @@ public class HubEvents : IAppHubClient
         _api = api;
     }
 
+    // the cli has no plugin runtime yet (TASK-ENG-047), it only says that its plugins changed
     public async Task OnClientPluginsChanged(ClientPluginsChangedNotification notification)
     {
-        Console.WriteLine(notification);
+        Console.WriteLine($"{nameof(OnClientPluginsChanged)}: the plugins of this client changed (mp shows them)");
     }
 
     // the cli runs no plugins (TASK-ENG-034), so it answers at once and the step does not wait for its time limit
@@ -79,12 +81,6 @@ public class HubEvents : IAppHubClient
         Console.WriteLine(notification);
     }
 
-    public async Task OnPluginsRegistered(PluginsRegisteredNotification notification)
-    {
-        Console.WriteLine(nameof(OnPluginsRegistered));
-        PrintPlugins(notification.Plugins);
-    }
-
     public async Task OnAgentRunStarted(AgentRunStartedNotification notification)
     {
         Console.WriteLine(notification);
@@ -111,13 +107,13 @@ public class HubEvents : IAppHubClient
         Console.WriteLine(notification);
     }
 
-    public static void PrintPlugins(IReadOnlyList<PluginSnapshot> plugins)
+    public static void PrintPlugins(IReadOnlyList<ClientPluginDto> plugins)
     {
         foreach (var plugin in plugins)
         {
-            Console.WriteLine($"plugin {plugin.PluginId} {plugin.Name} {plugin.Version} enabled: {plugin.IsEnabled}");
+            Console.WriteLine($"plugin {plugin.PluginInstallationId} {plugin.PluginName} release {plugin.ReleaseId} enabled: {plugin.IsEnabled}");
             foreach (var function in plugin.Functions)
-                Console.WriteLine($"  function {function.FunctionId} {function.Description.Name} enabled: {function.IsEnabled}");
+                Console.WriteLine($"  function {function.FunctionId} {function.TypeName}.{function.MethodName}");
         }
     }
 

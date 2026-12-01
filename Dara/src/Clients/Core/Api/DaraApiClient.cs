@@ -53,15 +53,9 @@ public class DaraApiClient
         return (await GetOrNullAsync<AccountClientSnapshot>(ClientRoutes.Current, cancellationToken))!;
     }
 
-    public async Task<IReadOnlyList<PluginSnapshot>> GetCurrentClientPluginsAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<ClientPluginDto>> GetCurrentClientPluginsAsync(CancellationToken cancellationToken = default)
     {
-        return (await GetOrNullAsync<List<PluginSnapshot>>(PluginRoutes.CurrentClientPlugins, cancellationToken))!;
-    }
-
-    // the whole set replaces the registered one (until TASK-ENG-031)
-    public Task RegisterPluginsAsync(IReadOnlyList<PluginManifest> plugins, CancellationToken cancellationToken = default)
-    {
-        return SendAsync(HttpMethod.Put, PluginRoutes.CurrentClientPlugins, new RegisterPluginsRequest(plugins), cancellationToken);
+        return (await GetOrNullAsync<List<ClientPluginDto>>(PluginRoutes.CurrentClientPlugins, cancellationToken))!;
     }
 
     // the result of a call of the server (IAppHubClient.CallFunction), from the client the call went to

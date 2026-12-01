@@ -19,6 +19,8 @@ public class VariablesTests
 
         var variableId = await host.ExecuteAsync<DefineVariableCommand, Guid>(new DefineVariableCommand(pluginId, "level", new IntegerType(), "3"));
         await host.ExecuteAsync(new BindParameterCommand(pluginId, "Tools.Dim", "level", variableId, BindingMode.Preset));
+        // the binding republishes the installation, the commands below would race that cascade
+        await host.WaitForCascadesAsync();
 
         var plugin = await Scenario.GetPluginAsync(host, pluginId);
         var variable = Assert.Single(plugin.Variables);

@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Dara.Shared.Contracts.Functions;
-using Dara.Shared.Contracts.Plugins;
 
 namespace Dara.Server.SystemTests.Contracts;
 
@@ -96,29 +95,25 @@ public class FunctionJsonSchemaTests
     }
 
     [Fact]
-    public void ManifestSurvivesJsonLikeOverSignalR()
+    public void FunctionDescriptionSurvivesJsonLikeOverSignalR()
     {
-        var manifest = new PluginManifest("Files", null, "1.0.0", new string('a', 64),
+        var description = new FunctionDescription("Files.CreateTextFile", "Creates a file",
         [
-            new FunctionDescription("SaveFile", "Saves a file",
-            [
-                new("path", Text with { Pattern = "^/" }, true),
-                new("tags", new TypeDescription(TypeKind.Array, Items: Text with { Enum = ["a", "b"] }), false),
-                new("overwrite", new TypeDescription(TypeKind.Boolean, Default: "false"), false)
-            ], new TypeDescription(TypeKind.Any))
-        ]);
+            new("path", Text with { Pattern = "^/" }, true),
+            new("tags", new TypeDescription(TypeKind.Array, Items: Text with { Enum = ["a", "b"] }), false),
+            new("overwrite", new TypeDescription(TypeKind.Boolean, Default: "false"), false)
+        ], new TypeDescription(TypeKind.Any));
 
-        var json = JsonSerializer.Serialize(manifest, JsonSerializerOptions.Web);
-        var copy = JsonSerializer.Deserialize<PluginManifest>(json, JsonSerializerOptions.Web)!;
+        var json = JsonSerializer.Serialize(description, JsonSerializerOptions.Web);
+        var copy = JsonSerializer.Deserialize<FunctionDescription>(json, JsonSerializerOptions.Web)!;
 
         Assert.Contains("\"kind\":\"String\"", json);
-        var function = Assert.Single(copy.Functions);
         Assert.True(JsonElement.DeepEquals(
-            FunctionJsonSchema.CreateParametersSchema(manifest.Functions[0]),
-            FunctionJsonSchema.CreateParametersSchema(function)));
+            FunctionJsonSchema.CreateParametersSchema(description),
+            FunctionJsonSchema.CreateParametersSchema(copy)));
         Assert.True(JsonElement.DeepEquals(
-            FunctionJsonSchema.CreateReturnSchema(manifest.Functions[0])!.Value,
-            FunctionJsonSchema.CreateReturnSchema(function)!.Value));
+            FunctionJsonSchema.CreateReturnSchema(description)!.Value,
+            FunctionJsonSchema.CreateReturnSchema(copy)!.Value));
     }
 
     private static void AssertSameJson(string expected, JsonNode actual)
