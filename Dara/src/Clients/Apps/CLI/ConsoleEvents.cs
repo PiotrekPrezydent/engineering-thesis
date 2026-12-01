@@ -1,4 +1,5 @@
 using Dara.Clients.Core.Events;
+using Dara.Clients.Core.Plugins;
 using Dara.Shared.Contracts.Notifications;
 using Dara.Shared.Contracts.Plugins;
 using Dara.Shared.Contracts.StateSnapshots;
@@ -34,6 +35,33 @@ public static class ConsoleEvents
             case ConnectionChanged connection:
                 Console.WriteLine($"connection {connection.State.ToString().ToLowerInvariant()} {connection.Detail}");
                 break;
+            case PluginLoaded loaded:
+                Console.WriteLine($"plugin {loaded.PluginName} loaded (release {loaded.ReleaseId}): {string.Join(", ", loaded.Functions)}");
+                break;
+            case PluginFailed failed:
+                Console.WriteLine($"plugin {failed.PluginName} failed (release {failed.ReleaseId}): {failed.Reason}");
+                break;
+            case PluginRemoved removed:
+                Console.WriteLine($"plugin {removed.PluginName} removed");
+                break;
+            case PluginSyncFailed syncFailed:
+                Console.WriteLine($"plugins not synchronized: {syncFailed.Reason}");
+                break;
+            case StepStarted started:
+                Console.WriteLine($"step {started.StepId}: {started.FunctionName} started");
+                break;
+            case StepEnded { Succeeded: true } done:
+                Console.WriteLine($"step {done.StepId}: {done.FunctionName} done {done.ResultJson}");
+                break;
+            case StepEnded failedStep:
+                Console.WriteLine($"step {failedStep.StepId}: {failedStep.FunctionName} failed: {failedStep.Error}");
+                break;
+            case StepRejected rejected:
+                Console.WriteLine($"step {rejected.StepId}: {rejected.FunctionName} rejected: {rejected.Reason}");
+                break;
+            case StepResultNotDelivered notDelivered:
+                Console.WriteLine($"step {notDelivered.StepId}: result not delivered: {notDelivered.Reason}");
+                break;
             case SessionEnded ended:
                 Console.WriteLine($"the session ended: {ended.Reason}");
                 Console.WriteLine("Get a new code in the account panel and sign in with: login <code>");
@@ -44,12 +72,21 @@ public static class ConsoleEvents
         }
     }
 
-    public static void PrintPlugins(IReadOnlyList<ClientPluginDto> plugins)
+    // the installations as this client loaded them, with the ids of the functions the server sends in steps
+    public static void PrintPlugins(IReadOnlyList<InstallationView> installations, IReadOnlyList<ClientPluginDto> plugins)
     {
-        foreach (var plugin in plugins)
+        if (installations.Count == 0)
+            Console.WriteLine("no plugins on this client");
+
+        foreach (var installation in installations)
         {
-            Console.WriteLine($"plugin {plugin.PluginInstallationId} {plugin.PluginName} release {plugin.ReleaseId} enabled: {plugin.IsEnabled}");
-            foreach (var function in plugin.Functions)
+            var release = installation.InstalledReleaseId == installation.TargetReleaseId
+                ? $"release {installation.TargetReleaseId}"
+                : $"release {installation.InstalledReleaseId?.ToString() ?? "none"}, target {installation.TargetReleaseId}";
+            Console.WriteLine($"plugin {installation.InstallationId} {installation.PluginName} {installation.State} ({release}) enabled: {installation.IsEnabled} {installation.Error}");
+
+            var functions = plugins.FirstOrDefault(p => p.PluginInstallationId == installation.InstallationId)?.Functions ?? [];
+            foreach (var function in functions)
                 Console.WriteLine($"  function {function.FunctionId} {function.TypeName}.{function.MethodName}");
         }
     }

@@ -29,7 +29,12 @@ public class ApiCommands
     [CLICommand("mp")]
     public async Task ShowMyPlugins()
     {
-        await CallAsync(async () => ConsoleEvents.PrintPlugins(await _api.GetCurrentClientPluginsAsync()));
+        await CallAsync(async () =>
+        {
+            _client.SyncPlugins();
+            await _client.WhenPluginsSyncedAsync();
+            ConsoleEvents.PrintPlugins(_client.Plugins, await _api.GetCurrentClientPluginsAsync());
+        });
     }
 
     [CLICommand("ar")]
