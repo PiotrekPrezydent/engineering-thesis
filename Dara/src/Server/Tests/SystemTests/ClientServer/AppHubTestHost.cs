@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using Dara.Server.BuildingBlocks.Infrastructure.Configuration;
@@ -5,7 +6,7 @@ using Dara.Server.Modules.Groups.Domain.Members;
 using Dara.Server.Modules.Authorization.Infrastructure;
 using Dara.Server.Modules.Groups.Infrastructure;
 using Dara.Server.Apps.API.Common.Authentication;
-using Dara.Server.Apps.API.Common.FunctionCalls;
+using Dara.Server.Apps.API.Modules.Orchestration;
 using Dara.Server.Modules.Identity.Application;
 using Dara.Server.Modules.Identity.Application.Clients;
 using Dara.Server.Modules.Identity.Application.GetClients;
@@ -15,7 +16,7 @@ using Dara.Shared.Contracts.Clients;
 using Dara.Server.Modules.Identity.Infrastructure;
 using Dara.Server.Modules.Orchestration.Application;
 using Dara.Server.Modules.Orchestration.Application.Groups.GetGroupAgentSettings;
-using Dara.Server.Modules.Orchestration.Application.Participants.GetParticipantFunctions;
+using Dara.Server.Modules.Orchestration.Application.Participants.GetParticipantTools;
 using Dara.Server.Modules.Orchestration.Domain.Participants;
 using Dara.Server.Modules.Orchestration.Infrastructure;
 using Dara.Server.Modules.Orchestration.Infrastructure.AgentRuns.Generation;
@@ -50,9 +51,6 @@ public class AppHubTestHost : IAsyncDisposable
     public PluginsCompositionRoot PluginsRoot { get; }
     public OrchestrationCompositionRoot OrchestrationRoot { get; }
 
-    // every result of a function call the host takes, instead of orchestration (TASK-ENG-013)
-    public RecordingFunctionCallResultPort FunctionCallResults { get; } = new();
-
     // no test calls the api of a model provider, every plan comes from this script
     public ScriptedChatClientProvider Model { get; } = new();
 
@@ -69,9 +67,16 @@ public class AppHubTestHost : IAsyncDisposable
     public TimeSpan ClientKeepAlive { get; private init; } = Connections.ClientKeepAliveInterval;
     public TimeSpan ClientServerTimeout { get; private init; } = Connections.ClientServerTimeout;
 
-    private AppHubTestHost(TimeSpan? accessTokenLifetime, Action<WebApplication>? mapExtra, int? clientCodePermitsPerMinute, HubTiming? timing)
+    private AppHubTestHost(TimeSpan? accessTokenLifetime, Action<WebApplication>? mapExtra, int? clientCodePermitsPerMinute, HubTiming? timing,
+        TimeSpan? stepAckTimeout)
     {
-        OrchestrationRoot = new OrchestrationCompositionRoot([Model], new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5)) { ProcessingOptions = ModulesHost.ProcessingOptions };
+        // the hub of the host is the presence of participants and the way of plan steps to the test clients, like in the api
+        OrchestrationRoot = new OrchestrationCompositionRoot([Model], new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5))
+        {
+            ProcessingOptions = ModulesHost.ProcessingOptions,
+            ParticipantPresence = new HubParticipantPresence(),
+            PlanStepDispatcher = new HubPlanStepDispatcher()
+        };
         PluginsRoot = new PluginsCompositionRoot { ProcessingOptions = ModulesHost.ProcessingOptions, FilesOptions = new PluginFilesOptions { Folder = _pluginFiles } };
 
         // same order as in the api host, the seed is off so tests see only their own data
@@ -91,15 +96,17 @@ public class AppHubTestHost : IAsyncDisposable
         }
         if (clientCodePermitsPerMinute is { } permits)
             args.AddRange(["--Auth:ClientCodePermitsPerMinute", permits.ToString()]);
+        if (stepAckTimeout is { } ackTimeout)
+            args.AddRange(["--" + PlanStepDispatchOptions.AckTimeoutKey, ackTimeout.TotalSeconds.ToString(CultureInfo.InvariantCulture)]);
 
-        _app = ApiProgram.CreateApplication(args.ToArray(), roots, mapExtra,
-            services => services.AddSingleton<IFunctionCallResultPort>(FunctionCallResults));
+        _app = ApiProgram.CreateApplication(args.ToArray(), roots, mapExtra);
     }
 
+    // stepAckTimeout: how long the host waits for the ack of a plan step (Orchestration:StepAckTimeoutSeconds)
     public static async Task<AppHubTestHost> StartAsync(CancellationToken cancellationToken, TimeSpan? accessTokenLifetime = null,
-        Action<WebApplication>? mapExtra = null, int? clientCodePermitsPerMinute = null, HubTiming? timing = null)
+        Action<WebApplication>? mapExtra = null, int? clientCodePermitsPerMinute = null, HubTiming? timing = null, TimeSpan? stepAckTimeout = null)
     {
-        var host = new AppHubTestHost(accessTokenLifetime, mapExtra, clientCodePermitsPerMinute, timing);
+        var host = new AppHubTestHost(accessTokenLifetime, mapExtra, clientCodePermitsPerMinute, timing, stepAckTimeout);
         await host._app.StartAsync(cancellationToken);
 
         // kestrel puts the port it got for port 0 into the addresses
@@ -184,13 +191,13 @@ public class AppHubTestHost : IAsyncDisposable
         }, $"functions of {name}");
     }
 
-    // names of the functions orchestration can plan with, sorted
+    // names of the functions orchestration can plan with (the tools of the participant), sorted
     public async Task<IReadOnlyList<string>> GetParticipantFunctionNamesAsync(Guid clientId)
     {
-        var functions = await QueryAsync<IOrchestrationModule, List<ParticipantFunctionDto>>(module =>
-            module.ExecuteQueryAsync<GetParticipantFunctionsQuery, List<ParticipantFunctionDto>>(new GetParticipantFunctionsQuery(clientId)));
+        var tools = await QueryAsync<IOrchestrationModule, List<ParticipantToolDto>>(module =>
+            module.ExecuteQueryAsync<GetParticipantToolsQuery, List<ParticipantToolDto>>(new GetParticipantToolsQuery(clientId)));
 
-        return functions.Select(f => f.Name).Order().ToList();
+        return tools.Select(t => t.Name).Order().ToList();
     }
 
     public async Task<TResult> QueryAsync<TModule, TResult>(Func<TModule, Task<TResult>> query) where TModule : notnull

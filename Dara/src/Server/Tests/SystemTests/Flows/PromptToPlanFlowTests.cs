@@ -6,7 +6,7 @@ using Dara.Server.Modules.Orchestration.Application.Groups.EditApiKey;
 using Dara.Server.Modules.Orchestration.Application.Groups.EditChatClientProviderName;
 using Dara.Server.Modules.Orchestration.Application.Groups.EditClientModelName;
 using Dara.Server.Modules.Orchestration.Application.Groups.GetGroupAgentSettings;
-using Dara.Server.Modules.Orchestration.Application.Participants.GetParticipantFunctions;
+using Dara.Server.Modules.Orchestration.Application.Participants.GetParticipantTools;
 using Dara.Server.Modules.Orchestration.Domain.Participants;
 using Dara.Server.Modules.Orchestration.Integration;
 using Dara.Server.Modules.Orchestration.IntegrationTests.Fakes;
@@ -25,8 +25,8 @@ public class PromptToPlanFlowTests
     public async Task PromptInTheGroupBecomesAPlanForTheClientsOfTheGroup()
     {
         var model = new ScriptedChatClientProvider(
-            Calls(("BobLaptop_FilesListFiles", "{}")),
-            Calls(("BobPhone_FilesCreateTextFile", """{"name":"files.txt","content":"{{result:1}}"}""")),
+            Calls(("BobLaptop_Files_ListFiles", "{}")),
+            Calls(("BobPhone_Files_CreateTextFile", """{"name":"files.txt","content":"{{result:1}}"}""")),
             Text("The files of the laptop are listed in a file on the phone."));
         await using var host = await ModulesHost.StartAsync(TestContext.Current.CancellationToken, model);
         var plans = new PublishedPlans();
@@ -52,12 +52,12 @@ public class PromptToPlanFlowTests
         var plan = Assert.Single(plans.Created);
         Assert.Equal(phoneId, plan.AuthorId);
         Assert.Equal(groupId, plan.GroupId);
-        Assert.Equal([laptopId, phoneId], plan.Calls.Select(c => c.ParticipantId));
-        Assert.Equal(["Files.ListFiles", "Files.CreateTextFile"], plan.Calls.Select(c => c.FunctionName));
-        Assert.Equal("""{"name":"files.txt","content":"{{result:1}}"}""", plan.Calls[1].ArgumentsJson);
+        Assert.Equal([laptopId, phoneId], plan.Steps.Select(s => s.ParticipantId));
+        Assert.Equal(["Files.ListFiles", "Files.CreateTextFile"], plan.Steps.Select(s => s.FunctionName));
+        Assert.Equal("""{"name":"files.txt","content":"{{result:1}}"}""", plan.Steps[1].ArgumentsJson);
 
         Assert.Single(plans.Started);
-        Assert.Equal([(ApiKey, "gemini-test")], model.CreatedClients);
+        Assert.Equal((ApiKey, "gemini-test", (Uri?)null), Assert.Single(model.CreatedClients));
         Assert.Equal("Bob-Phone : list the files on my laptop and save the list on my phone",
             model.Client.Requests[0].Messages.Last().Text);
     }
@@ -75,8 +75,8 @@ public class PromptToPlanFlowTests
         await host.InstallSampleAsync(tokens.UserId, clientId, "Files", functionName);
 
         await ModulesHost.WaitUntilAsync(async () =>
-            (await host.Orchestration.ExecuteQueryAsync<GetParticipantFunctionsQuery, List<ParticipantFunctionDto>>(new GetParticipantFunctionsQuery(clientId)))
-            .Any(f => f.Name == functionName), "functions of the participant");
+            (await host.Orchestration.ExecuteQueryAsync<GetParticipantToolsQuery, List<ParticipantToolDto>>(new GetParticipantToolsQuery(clientId)))
+            .Any(t => t.Name == functionName), "tools of the participant");
 
         return clientId;
     }

@@ -72,6 +72,11 @@ public class PanelTestClient
         return SendAsync(HttpMethod.Put, AgentRunRoutes.Model(groupId), new EditClientModelRequest(model));
     }
 
+    public Task<HttpResponseMessage> EditEndpointAsync(Guid groupId, string? endpoint)
+    {
+        return SendAsync(HttpMethod.Put, AgentRunRoutes.Endpoint(groupId), new EditEndpointRequest(endpoint));
+    }
+
     public Task<HttpResponseMessage> EditApiKeyAsync(Guid groupId, string apiKey)
     {
         return SendAsync(HttpMethod.Put, AgentRunRoutes.ApiKey(groupId), new EditApiKeyRequest(apiKey));

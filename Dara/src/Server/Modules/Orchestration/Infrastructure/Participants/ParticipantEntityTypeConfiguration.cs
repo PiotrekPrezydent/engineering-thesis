@@ -13,9 +13,12 @@ public class ParticipantEntityTypeConfiguration : IEntityTypeConfiguration<Parti
 
         builder.HasKey(x => x.Id);
 
+        // required, so a tool removed from the list is deleted, not left behind without its participant (a function
+        // switched on again comes back with the same id)
         builder.HasMany(x => x.Tools)
             .WithOne()
             .HasForeignKey("ParticipantId")
+            .IsRequired()
             .OnDelete(DeleteBehavior.Cascade);
 
         builder.Navigation(x => x.Tools)

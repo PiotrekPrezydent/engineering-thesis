@@ -6,7 +6,7 @@ using Dara.Server.Modules.Identity.Application;
 using Dara.Server.Modules.Identity.Application.GetUser;
 using Dara.Server.Modules.Orchestration.Application;
 using Dara.Server.Modules.Orchestration.Application.Groups.GetGroupAgentSettings;
-using Dara.Server.Modules.Orchestration.Application.Participants.GetParticipantFunctions;
+using Dara.Server.Modules.Orchestration.Application.Participants.GetParticipantTools;
 using Dara.Server.Modules.Plugins.Application;
 using Dara.Server.Modules.Plugins.Application.Installations.GetClientInstallations;
 using Dara.Server.Modules.Identity.Application.Clients;
@@ -58,7 +58,7 @@ public class LogModulesDataService
         foreach (var (login, client) in clients)
         {
             var plugins = await _pluginsModule.ExecuteQueryAsync<GetClientInstallationsQuery, IReadOnlyList<InstallationDto>>(new GetClientInstallationsQuery(client.ClientId));
-            var functions = await _orchestrationModule.ExecuteQueryAsync<GetParticipantFunctionsQuery,List<ParticipantFunctionDto>>(new GetParticipantFunctionsQuery(client.ClientId));
+            var tools = await _orchestrationModule.ExecuteQueryAsync<GetParticipantToolsQuery, List<ParticipantToolDto>>(new GetParticipantToolsQuery(client.ClientId));
             userDetails.Add(client.ClientId, ("LOGIN: " + login, "CLIENT-NAME: " + client.Name));
 
             sb.AppendLine($"ID : {client.ClientId}");
@@ -75,7 +75,7 @@ public class LogModulesDataService
 
                 sb.AppendLine();
             }
-            sb.AppendLine($"PARTICIPANT FUNCTIONS : {string.Join(", ", functions.Select(f => f.Name))}");
+            sb.AppendLine($"PARTICIPANT TOOLS : {string.Join(", ", tools.Select(t => t.Name))}");
             sb.AppendLine();
             sb.AppendLine();
         }
@@ -96,7 +96,7 @@ public class LogModulesDataService
             sb.AppendLine($"MEMBERS : {details.Members.Count}");
             var settings = await _orchestrationModule.ExecuteQueryAsync<GetGroupAgentSettingsQuery, GroupAgentSettingsDto?>(new GetGroupAgentSettingsQuery(details.GroupId, details.OwnerId));
             if (settings is not null)
-                sb.AppendLine($"AGENT : PREFIX {settings.PromptMessagePrefix} --- PROVIDER {settings.ChatClientProviderName} --- MODEL {settings.ClientModelName} --- API KEY {(string.IsNullOrEmpty(settings.ApiKey) ? "empty" : "set")}");
+                sb.AppendLine($"AGENT : PREFIX {settings.PromptMessagePrefix} --- PROVIDER {settings.ChatClientProviderName} --- MODEL {settings.ClientModelName} --- ENDPOINT {settings.Endpoint ?? "none"} --- API KEY {(string.IsNullOrEmpty(settings.ApiKey) ? "empty" : "set")}");
             foreach (var member in details.Members)
             {
                 sb.AppendLine($"\t{member} --- {userDetails[member]}");

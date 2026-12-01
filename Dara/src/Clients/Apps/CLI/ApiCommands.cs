@@ -44,7 +44,7 @@ public class ApiCommands
             }
 
             Console.WriteLine($"agent run {agentRun.AgentRunId} in group {agentRun.GroupId}: {agentRun.Status} {agentRun.FailureReason}");
-            HubEvents.PrintPlan(agentRun.AgentRunId, agentRun.Calls);
+            HubEvents.PrintRun(agentRun);
         });
     }
 
@@ -58,6 +58,12 @@ public class ApiCommands
     public async Task RejectExecutionPlan(string agentRunId)
     {
         await CallAsync(() => _api.RejectExecutionPlanAsync(Guid.Parse(agentRunId)));
+    }
+
+    [CLICommand("cr")]
+    public async Task CancelAgentRun(string agentRunId)
+    {
+        await CallAsync(() => _api.CancelAgentRunAsync(Guid.Parse(agentRunId)));
     }
 
     // a refused request shows its problem details, the console waits for the next command

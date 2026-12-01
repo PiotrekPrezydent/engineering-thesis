@@ -1,6 +1,5 @@
 using Dara.Server.Modules.Groups.Domain.Members;
 using Dara.Server.Modules.Identity.Application;
-using Dara.Server.Modules.Identity.Application.ChangeClientContext;
 using Dara.Server.Modules.Identity.Application.Clients;
 using Dara.Server.Modules.Identity.Application.GetClients;
 using Dara.Server.Modules.Identity.Application.GetUser;
@@ -66,13 +65,9 @@ public class ClientRegisteredFlowTests
         await ModulesHost.WaitUntilAsync(() => ReadMemberAsync(host, laptop.ClientId, _ => true), "member of the laptop");
 
         await host.RenameClientAsync(laptop.UserId, laptop.ClientId, "Bob-Notebook");
-        await host.ExecuteAsync(new ChangeClientContextCommand(laptop.UserId, laptop.ClientId,
-            new Dictionary<string, string> { ["Folder zdjęć"] = @"C:\Users\bob\Pictures" }));
 
         await ModulesHost.WaitUntilAsync(() => ReadMemberAsync(host, laptop.ClientId, m => m.Name == "Bob-Notebook"), "groups member renamed");
-        await ModulesHost.WaitUntilAsync(() => ReadParticipantAsync(host, laptop.ClientId,
-            p => p.Name == "Bob-Notebook"
-                 && p.Context.TryGetValue("Folder zdjęć", out var folder) && folder == @"C:\Users\bob\Pictures"), "participant with name and context");
+        await ModulesHost.WaitUntilAsync(() => ReadParticipantAsync(host, laptop.ClientId, p => p.Name == "Bob-Notebook"), "participant renamed");
     }
 
     [Fact]

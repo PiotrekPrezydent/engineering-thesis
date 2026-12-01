@@ -14,6 +14,10 @@ public class PromptPlanTests
     private const string ApiKey = "client-server-test-key-not-real";
     private const string Prompt = "/prompt list the files on my laptop and save the list on my phone";
 
+    // the tool names the model sees for the devices of bob (participant and Class_Method)
+    public const string LaptopListFiles = "BobLaptop_Files_ListFiles";
+    public const string PhoneCreateTextFile = "BobPhone_Files_CreateTextFile";
+
     [Fact]
     public async Task PlanGoesOnlyToTheAuthorWhoApprovesIt()
     {
@@ -21,8 +25,8 @@ public class PromptPlanTests
         await using var host = await AppHubTestHost.StartAsync(cancellationToken);
         var (phone, laptop, groupId) = await CreateClientsAsync(host, cancellationToken);
         host.Model.Script(
-            Calls(("BobLaptop_FilesListFiles", "{}")),
-            Calls(("BobPhone_FilesCreateTextFile", """{"name":"files.txt","content":"{{result:1}}"}""")),
+            Calls((LaptopListFiles, "{}")),
+            Calls((PhoneCreateTextFile, """{"name":"files.txt","content":"{{result:1}}"}""")),
             Text("The files of the laptop are listed in a file on the phone."));
 
         await phone.Api.SendGroupMessageAsync(groupId, Prompt);
@@ -31,25 +35,27 @@ public class PromptPlanTests
         var plan = await phone.Events.WaitForAsync<ExecutionPlanCreatedNotification>(n => n.AgentRunId == started.AgentRunId, "plan at the author");
         var promptMessage = await phone.Events.WaitForAsync<GroupMessageReceivedNotification>(m => m.Message == Prompt, "prompt in the group");
         Assert.Equal(promptMessage.MessageId, started.MessageId);
-        Assert.Equal([laptop.ClientId, phone.ClientId], plan.Calls.Select(c => c.ParticipantId));
-        Assert.Equal(["Files.ListFiles", "Files.CreateTextFile"], plan.Calls.Select(c => c.FunctionName));
-        Assert.Equal("""{"name":"files.txt","content":"{{result:1}}"}""", plan.Calls[1].ArgumentsJson);
-        Assert.Equal([(ApiKey, "gemini-test")], host.Model.CreatedClients);
+        Assert.Equal([laptop.ClientId, phone.ClientId], plan.Steps.Select(s => s.ParticipantId));
+        Assert.Equal(["Files.ListFiles", "Files.CreateTextFile"], plan.Steps.Select(s => s.FunctionName));
+        Assert.Equal([1, 2], plan.Steps.Select(s => s.Number));
+        Assert.Equal("""{"name":"files.txt","content":"{{result:1}}"}""", plan.Steps[1].ArgumentsJson);
+        Assert.Equal((ApiKey, "gemini-test", (Uri?)null), Assert.Single(host.Model.CreatedClients));
 
         await AssertNoAgentRunNotificationsAsync(laptop, groupId);
         Assert.Null(await laptop.Api.GetAgentRunAsync(started.AgentRunId));
         var run = await phone.Api.GetAgentRunAsync(started.AgentRunId);
         Assert.Equal("AwaitingApproval", run!.Status);
-        Assert.Equal(2, run.Calls.Count);
+        Assert.Equal(plan.Steps.Select(s => s.StepId), run.Steps.Select(s => s.StepId));
+        Assert.All(run.Steps, s => Assert.Equal("Pending", s.Status));
 
         var error = await Assert.ThrowsAsync<DaraApiException>(() => laptop.Api.ApproveExecutionPlanAsync(started.AgentRunId, cancellationToken));
         Assert.Equal((HttpStatusCode.Forbidden, "forbidden", "OnlyAuthorCanDecideAboutPlanRule"), (error.StatusCode, error.Code, error.Rule));
-        Assert.Contains("Only the author of the prompt can approve or reject its plan", error.Detail);
+        Assert.Contains("Only the author of the prompt can approve", error.Detail);
 
         await phone.Api.ApproveExecutionPlanAsync(started.AgentRunId, cancellationToken);
 
         await phone.Events.WaitForAsync<ExecutionPlanApprovedNotification>(n => n.AgentRunId == started.AgentRunId, "plan approved");
-        Assert.Equal("Approved", (await phone.Api.GetAgentRunAsync(started.AgentRunId))!.Status);
+        Assert.Equal("Executing", (await phone.Api.GetAgentRunAsync(started.AgentRunId))!.Status);
         await AssertNoAgentRunNotificationsAsync(laptop, groupId);
     }
 
@@ -59,7 +65,7 @@ public class PromptPlanTests
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var host = await AppHubTestHost.StartAsync(cancellationToken);
         var (phone, _, groupId) = await CreateClientsAsync(host, cancellationToken);
-        host.Model.Script(Calls(("BobLaptop_FilesListFiles", "{}")), Text("Files listed."));
+        host.Model.Script(Calls((LaptopListFiles, "{}")), Text("Files listed."));
 
         await phone.Api.SendGroupMessageAsync(groupId, "/prompt list the files on my laptop");
         var plan = await phone.Events.WaitForAsync<ExecutionPlanCreatedNotification>(n => n.GroupId == groupId, "plan at the author");
@@ -90,7 +96,7 @@ public class PromptPlanTests
     }
 
     // bob has a phone and a laptop with the files plugin switched on (the phone is the group owner), the owner sets the scripted provider
-    private static async Task<(HubTestClient Phone, HubTestClient Laptop, Guid GroupId)> CreateClientsAsync(AppHubTestHost host, CancellationToken cancellationToken)
+    public static async Task<(HubTestClient Phone, HubTestClient Laptop, Guid GroupId)> CreateClientsAsync(AppHubTestHost host, CancellationToken cancellationToken)
     {
         var phone = await host.ConnectAsync("bob-phone", cancellationToken);
         var laptop = await host.ConnectAsync("bob-laptop", cancellationToken);
@@ -139,5 +145,7 @@ public class PromptPlanTests
         Assert.Empty(client.Events.Received<ExecutionPlanGenerationFailedNotification>());
         Assert.Empty(client.Events.Received<ExecutionPlanApprovedNotification>());
         Assert.Empty(client.Events.Received<AgentRunRejectedNotification>());
+        Assert.Empty(client.Events.Received<PlanStepStatusChangedNotification>());
+        Assert.Empty(client.Events.Received<AgentRunEndedNotification>());
     }
 }

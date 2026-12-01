@@ -2,6 +2,7 @@ using Dara.Server.Apps.API.Common.Presence;
 using Dara.Server.Modules.Identity.Integration;
 using Dara.Server.SystemTests.Hosting;
 using Dara.Shared.Contracts.Notifications;
+using Microsoft.AspNetCore.SignalR.Client;
 
 namespace Dara.Server.SystemTests.ClientServer;
 
@@ -30,9 +31,36 @@ public class PresenceTests
 
         Assert.True(presence.IsOnline(phone.ClientId));
         Assert.Equal(1, presence.ConnectionCount(phone.ClientId));
+        Assert.Equal(phone.Connection.ConnectionId, presence.NewestConnectionId(phone.ClientId));
         var online = Assert.Single(connected.Events, e => e.ClientId == phone.ClientId);
         Assert.Equal(phone.UserId, online.UserId);
         Assert.DoesNotContain(disconnected.Events, e => e.ClientId == phone.ClientId);
+    }
+
+    // a step of a plan goes to the connection a client opened last (TASK-ENG-046-A11), the older one may be closing
+    [Fact]
+    public async Task TheNewestOfTwoConnectionsIsTheOneForSteps()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var host = await AppHubTestHost.StartAsync(cancellationToken);
+        var presence = host.Service<ClientPresenceTracker>();
+        var phone = await host.ConnectAsync("twice-connected-phone", cancellationToken);
+        Assert.Equal(phone.Connection.ConnectionId, presence.NewestConnectionId(phone.ClientId));
+
+        await using var second = new HubConnectionBuilder()
+            .WithUrl(host.HubUrl, options => options.AccessTokenProvider = phone.GetAccessTokenAsync)
+            .Build();
+        await second.StartAsync(cancellationToken);
+        await ModulesHost.WaitUntilAsync(() => Task.FromResult(presence.ConnectionCount(phone.ClientId) == 2), "second connection");
+        Assert.Equal(second.ConnectionId, presence.NewestConnectionId(phone.ClientId));
+
+        await second.StopAsync(cancellationToken);
+        await ModulesHost.WaitUntilAsync(() => Task.FromResult(presence.ConnectionCount(phone.ClientId) == 1), "second connection closed");
+        Assert.Equal(phone.Connection.ConnectionId, presence.NewestConnectionId(phone.ClientId));
+
+        await phone.Connection.StopAsync(cancellationToken);
+        await ModulesHost.WaitUntilAsync(() => Task.FromResult(!presence.IsOnline(phone.ClientId)), "phone offline");
+        Assert.Null(presence.NewestConnectionId(phone.ClientId));
     }
 
     [Fact]

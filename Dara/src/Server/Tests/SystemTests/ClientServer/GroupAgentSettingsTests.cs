@@ -48,4 +48,32 @@ public class GroupAgentSettingsTests
         var settings = await ownerPanel.ReadAgentSettingsAsync(group.GroupId);
         Assert.Equal(("/prompt", ""), (settings.PromptMessagePrefix, settings.ApiKey));
     }
+
+    // the address of a local model server: http or https and absolute, empty removes it, only the owner sets it
+    [Fact]
+    public async Task OwnerSetsAnEndpointOfALocalModelServer()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var host = await AppHubTestHost.StartAsync(cancellationToken);
+        var owner = await host.ConnectAsync("endpoint-owner", cancellationToken);
+        var member = await host.ConnectAsync("endpoint-member", cancellationToken);
+        var group = await host.CreateGroupAsync(owner, "local-model", member);
+        var ownerPanel = await host.PanelOfAsync(owner);
+        var memberPanel = await host.PanelOfAsync(member);
+        Assert.Null((await ownerPanel.ReadAgentSettingsAsync(group.GroupId)).Endpoint);
+
+        await AppHubTestHost.EnsureAsync(await ownerPanel.EditEndpointAsync(group.GroupId, " http://localhost:11434 "), "endpoint");
+        Assert.Equal("http://localhost:11434/", (await ownerPanel.ReadAgentSettingsAsync(group.GroupId)).Endpoint);
+
+        var relative = await PanelTestClient.ProblemAsync(await ownerPanel.EditEndpointAsync(group.GroupId, "models.local/v1"));
+        var notHttp = await PanelTestClient.ProblemAsync(await ownerPanel.EditEndpointAsync(group.GroupId, "ftp://models.local"));
+        var foreign = await PanelTestClient.ProblemAsync(await memberPanel.EditEndpointAsync(group.GroupId, "http://evil.local"));
+        Assert.Equal((400, "rule_broken", "EndpointMustBeAbsoluteHttpUriRule"), (relative.Status, relative.Code, relative.Rule));
+        Assert.Equal((400, "rule_broken", "EndpointMustBeAbsoluteHttpUriRule"), (notHttp.Status, notHttp.Code, notHttp.Rule));
+        Assert.Equal((404, "not_found"), (foreign.Status, foreign.Code));
+        Assert.Equal("http://localhost:11434/", (await ownerPanel.ReadAgentSettingsAsync(group.GroupId)).Endpoint);
+
+        await AppHubTestHost.EnsureAsync(await ownerPanel.EditEndpointAsync(group.GroupId, ""), "endpoint removed");
+        Assert.Null((await ownerPanel.ReadAgentSettingsAsync(group.GroupId)).Endpoint);
+    }
 }

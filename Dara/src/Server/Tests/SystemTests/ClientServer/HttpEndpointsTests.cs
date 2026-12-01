@@ -3,7 +3,6 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Dara.Shared.Contracts.Account;
 using Dara.Shared.Contracts.Clients;
-using Dara.Shared.Contracts.FunctionCalls;
 using Dara.Shared.Contracts.Groups;
 using Dara.Shared.Contracts.Orchestration;
 using Dara.Shared.Contracts.Plugins;
@@ -22,11 +21,12 @@ public class HttpEndpointsTests
         (HttpMethod.Get, AgentRunRoutes.AgentRun(AnyId)),
         (HttpMethod.Post, AgentRunRoutes.Approve(AnyId)),
         (HttpMethod.Post, AgentRunRoutes.Reject(AnyId)),
+        (HttpMethod.Post, AgentRunRoutes.Cancel(AnyId)),
+        (HttpMethod.Post, AgentRunRoutes.StepResult(AnyId)),
         (HttpMethod.Get, PluginRoutes.CurrentClientPlugins),
         (HttpMethod.Get, PluginRoutes.ClientFile("0123")),
         (HttpMethod.Post, PluginRoutes.ConfirmInstalled(AnyId)),
-        (HttpMethod.Post, PluginRoutes.ReportFailure(AnyId)),
-        (HttpMethod.Post, FunctionCallRoutes.Result(AnyId))
+        (HttpMethod.Post, PluginRoutes.ReportFailure(AnyId))
     ];
 
     private static readonly (HttpMethod Method, string Path)[] PanelRoutes =
@@ -39,6 +39,7 @@ public class HttpEndpointsTests
         (HttpMethod.Put, AgentRunRoutes.PromptPrefix(AnyId)),
         (HttpMethod.Put, AgentRunRoutes.Provider(AnyId)),
         (HttpMethod.Put, AgentRunRoutes.Model(AnyId)),
+        (HttpMethod.Put, AgentRunRoutes.Endpoint(AnyId)),
         (HttpMethod.Put, AgentRunRoutes.ApiKey(AnyId)),
         (HttpMethod.Get, PluginRoutes.Collections),
         (HttpMethod.Post, PluginRoutes.Collections),

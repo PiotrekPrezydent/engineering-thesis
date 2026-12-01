@@ -87,6 +87,22 @@ public class OrchestrationPersistenceTests
             Assert.Equal("Saves a file, v4", tool.Description);
             Assert.Null(tool.Returns);
             Assert.Equal(4, Assert.Single(loaded.AppliedVersions).Version);
+
+            // a function switched on again comes back with the same id, so the removed row must be gone
+            loaded.ReplaceInstallationTools(Files, 5,
+            [
+                ParticipantTool.Create(saveFileId, Files, "FileTools.SaveFile", "Saves a file, v4", SaveFileParameters, null),
+                ParticipantTool.Create(levelId, Files, "Battery.GetLevel", "Battery level", [], new IntegerType { Minimum = 0, Maximum = 100 })
+            ]);
+            await context.SaveChangesAsync();
+        }
+
+        await using (var context = NewContext())
+        {
+            var loaded = await new ParticipantRepository(context).GetByIdAsync(phone.Id);
+
+            Assert.Equal(new[] { levelId, saveFileId }.OrderBy(id => id.Value), loaded.Tools.Select(t => t.Id).OrderBy(id => id.Value));
+            Assert.Equal(2, await context.Set<ParticipantTool>().CountAsync());
         }
     }
 

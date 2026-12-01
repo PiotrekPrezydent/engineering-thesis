@@ -1,6 +1,6 @@
-using Dara.Clients.Core.Api;
 using Dara.Shared.Common.CLI;
 using Dara.Shared.Contracts;
+using Dara.Shared.Contracts.Orchestration;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.Logging;
 using TypedSignalR.Client;
@@ -34,7 +34,14 @@ public class DaraConnection
         builder.WithServerTimeout(Connections.ClientServerTimeout);
         builder.WithAutomaticReconnect();
         var connection = builder.Build();
-        connection.Register<IAppHubClient>(new HubEvents(new DaraApiClient(new HttpClient { BaseAddress = new Uri(ServerUrl) }, _auth.GetAccessTokenAsync)));
+        connection.Register<IAppHubClient>(new HubEvents());
+        // a method with a result, TypedSignalR.Client cannot register it; the cli has no plugin runtime yet
+        // (TASK-ENG-047), so it rejects every step at once and the plan stops without waiting for a time limit
+        connection.On<ExecuteStepRequest, ExecuteStepAck>(ClientMethods.ExecuteStep, request =>
+        {
+            Console.WriteLine($"step {request.StepId}: {request.FunctionName} rejected, plugins are not loaded yet");
+            return new ExecuteStepAck(request.StepId, false, "plugins are not loaded yet");
+        });
 
         // the server closes the connection when the token expires; when the automatic reconnect does not run,
         // the connection starts again with a refreshed token

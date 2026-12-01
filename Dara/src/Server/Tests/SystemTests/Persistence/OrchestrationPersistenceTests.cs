@@ -1,32 +1,30 @@
-using System.Text.Json;
 using Dara.Server.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.Server.Modules.Orchestration.Domain.AgentRuns;
+using Dara.Server.Modules.Orchestration.Domain.AgentRuns.ExecutionPlans;
+using Dara.Server.Modules.Orchestration.Domain.AgentRuns.ToolCalls;
 using Dara.Server.Modules.Orchestration.Domain.Groups;
 using Dara.Server.Modules.Orchestration.Domain.Participants;
-using Dara.Server.Modules.Orchestration.Domain.Participants.Functions;
-using Dara.Server.Modules.Orchestration.Domain.Participants.Functions.Descriptions;
+using Dara.Server.Modules.Orchestration.Domain.Types;
 using Dara.Server.SystemTests.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dara.Server.SystemTests.Persistence;
 
-// the orchestration ef model keeps descriptions, snapshots and plans, the run version stops stale saves
+// the orchestration ef model in the host with every module keeps settings, tools with their types and plans with their
+// steps, each save in its own scope like one command; the run version stops stale saves
 public class OrchestrationPersistenceTests
 {
-    private static TypeDescription Text => new(TypeKind.String);
+    private static readonly InstallationId Files = new(Guid.NewGuid());
 
-    private static readonly FunctionDescription ReadFile = new("ReadFile", "Reads a file",
-        [new("path", Text with { Pattern = "^/" }, true)], Text);
+    private static readonly IReadOnlyList<ToolParameter> ReadFileParameters = [new("path", "where", new StringType { Pattern = "/.*" }, true, null)];
 
-    private static readonly FunctionDescription SaveFile = new("SaveFile", null,
+    private static readonly IReadOnlyList<ToolParameter> SaveFileParameters =
     [
-        new("path", Text, true),
-        new("content", Text, true),
-        new("tags", new TypeDescription(TypeKind.Array, Nullable: true, Items: Text with { Enum = ["a", "b"] }), false)
-    ], null);
-
-    private static readonly FunctionDescription Ping = new("Ping", null, [], null);
+        new("path", "where", new StringType(), true, null),
+        new("content", "what", new StringType(), true, null),
+        new("tags", "labels", new ArrayType(new StringType { Enum = ["a", "b"] }) { IsNullable = true }, false, "[]")
+    ];
 
     [Fact]
     public async Task GroupWithItsAgentSettingsIsStoredAndRead()
@@ -37,57 +35,63 @@ public class OrchestrationPersistenceTests
         var groupId = new GroupId(Guid.NewGuid());
 
         await InScope(host, async services =>
-            await services.GetRequiredService<IGroupRepository>().AddAsync(Group.CreateDefault(groupId, owner)));
+            await services.GetRequiredService<IGroupRepository>().AddAsync(Group.CreateDefault(groupId, "Home", owner)));
 
         await InScope(host, async services =>
         {
             var group = await services.GetRequiredService<IGroupRepository>().GetByIdAsync(groupId);
             group.AddParticipant(member);
             group.EditPromptMessagePrefix(owner, "!ai");
+            group.EditEndpoint(owner, new Uri("http://localhost:11434"));
             group.EditApiKey(owner, "key-from-test");
         });
 
         await InScope(host, async services =>
         {
             var group = await services.GetRequiredService<IGroupRepository>().GetByIdAsync(groupId);
-            Assert.Equal(owner, group.OwnerId);
+            Assert.Equal(("Home", owner), (group.Name, group.OwnerId));
             Assert.Equal(new[] { owner, member }, group.Participants);
-            Assert.Equal(new GroupAgentSettings("!ai", "", ""), group.AgentSettings);
+            Assert.Equal(new GroupAgentSettings("!ai", "", "", new Uri("http://localhost:11434")), group.AgentSettings);
             Assert.Equal("key-from-test", group.ApiKey);
         });
     }
 
     [Fact]
-    public async Task ParticipantFunctionsAreReplacedAndRead()
+    public async Task ParticipantToolsAreReplacedAndRead()
     {
         await using var host = await ModulesHost.StartAsync(TestContext.Current.CancellationToken);
         var participantId = new ParticipantId(Guid.NewGuid());
-        var plugin = new PluginId(Guid.NewGuid());
-        var readFile = new AvailableFunction(new FunctionId(Guid.NewGuid()), ReadFile);
-        var saveFile = new AvailableFunction(new FunctionId(Guid.NewGuid()), SaveFile);
-        var ping = new AvailableFunction(new FunctionId(Guid.NewGuid()), Ping);
+        var readFile = Tool("FileTools.ReadFile", ReadFileParameters, new StringType());
+        var saveFile = Tool("FileTools.SaveFile", SaveFileParameters, null);
+        var ping = Tool("Network.Ping", [], new BooleanType());
 
         await InScope(host, async services =>
         {
-            var participant = Participant.CreateDefault(participantId);
-            participant.ReplacePluginFunctions(plugin, 1, [readFile, saveFile]);
+            var participant = Participant.Create(participantId, "Bob's phone");
+            participant.ReplaceInstallationTools(Files, 1, [readFile, saveFile]);
             await services.GetRequiredService<IParticipantRepository>().AddAsync(participant);
         });
 
-        // a function kept and one removed and one added in one save
+        // a tool kept, one removed and one added in one save
         await InScope(host, async services =>
         {
             var participant = await services.GetRequiredService<IParticipantRepository>().GetByIdAsync(participantId);
-            Assert.True(participant.ReplacePluginFunctions(plugin, 2, [saveFile, ping]));
+            Assert.True(participant.ReplaceInstallationTools(Files, 2, [Tool(saveFile.Id, "FileTools.SaveFile", SaveFileParameters, null), ping]));
         });
 
         await InScope(host, async services =>
         {
             var participant = await services.GetRequiredService<IParticipantRepository>().GetByIdAsync(participantId);
-            Assert.Equal(new[] { "Ping", "SaveFile" }, participant.Functions.Select(f => f.Name).Order());
-            Assert.Equal(Json(SaveFile), Json(participant.Functions.Single(f => f.Id == saveFile.Id).GetDescription()));
-            Assert.Equal(new PluginVersion(plugin, 2), Assert.Single(participant.PluginVersions));
-            Assert.False(participant.ReplacePluginFunctions(plugin, 1, []));
+            Assert.Equal(new[] { "FileTools.SaveFile", "Network.Ping" }, participant.Tools.Select(t => t.Name).Order());
+            var kept = participant.Tools.Single(t => t.Id == saveFile.Id);
+            Assert.Equal(["path", "content", "tags"], kept.Parameters.Select(p => p.Name));
+            var tags = Assert.IsType<ArrayType>(kept.Parameters[2].Type);
+            Assert.True(tags.IsNullable);
+            Assert.Equal(["a", "b"], Assert.IsType<StringType>(tags.Items).Enum!);
+            Assert.Null(kept.Returns);
+            Assert.IsType<BooleanType>(participant.Tools.Single(t => t.Id == ping.Id).Returns);
+            Assert.Equal(new AppliedVersion(Files, 2), Assert.Single(participant.AppliedVersions));
+            Assert.False(participant.ReplaceInstallationTools(Files, 1, []));
         });
     }
 
@@ -95,33 +99,50 @@ public class OrchestrationPersistenceTests
     public async Task AgentRunWithItsPlanIsStoredAndRead()
     {
         await using var host = await ModulesHost.StartAsync(TestContext.Current.CancellationToken);
-        var run = NewRun();
-        run.ProposeCall(new ProposedCall("BobsPhone_ReadFile", """{"path":"/notes.txt"}"""));
-        run.ProposeCall(new ProposedCall("BobsPhone_SaveFile", """{"path":"/copy.txt","content":"{{result:1}}","tags":["a"]}"""));
+        var (run, phone, readFile, saveFile) = NewRun();
+        run.CreatePlan(
+        [
+            new ToolCall(readFile.Id, [new ToolCallArgument("path", ArgumentSourceParser.Parse("\"/notes.txt\""))]),
+            new ToolCall(saveFile.Id,
+            [
+                new ToolCallArgument("path", ArgumentSourceParser.Parse("\"/copy.txt\"")),
+                new ToolCallArgument("content", ArgumentSourceParser.Parse("\"{{result:1}}\"")),
+                new ToolCallArgument("tags", ArgumentSourceParser.Parse("[\"a\"]"))
+            ])
+        ]);
+        run.ApprovePlan(phone);
+        var first = run.Plan!.NextStep!.Id;
+        run.SendStep(first);
 
         await InScope(host, async services => await services.GetRequiredService<IAgentRunRepository>().AddAsync(run));
 
         await InScope(host, async services =>
         {
-            var stored = await services.GetRequiredService<IAgentRunRepository>().GetByIdAsync(run.Id);
-            Assert.Equal("PlanGenerating", stored.Status.Value);
-            Assert.Equal(Json(run.GroupSnapshot), Json(stored.GroupSnapshot));
-            Assert.Equal(Json(run.ParticipantsSnapshots), Json(stored.ParticipantsSnapshots));
-            Assert.Equal(Json(run.ToolAliases), Json(stored.ToolAliases));
-            Assert.Equal(Json(run.Plan.Calls), Json(stored.Plan.Calls));
+            var repository = services.GetRequiredService<IAgentRunRepository>();
+            var stored = await repository.GetByIdAsync(run.Id);
+            Assert.Equal(AgentRunStatus.Executing, stored.Status);
+            Assert.Equal(run.Settings, stored.Settings);
+            Assert.Equal(run.Tools.Select(t => (t.ToolId, t.Name, t.ParticipantName)), stored.Tools.Select(t => (t.ToolId, t.Name, t.ParticipantName)));
+            Assert.Equal(run.Version, stored.Version);
 
-            // a call added to a stored plan is saved too
-            stored.ProposeCall(new ProposedCall("BobsPhone_Ping", "{}"));
-            stored.CompletePlan();
+            var steps = stored.Plan!.Steps.OrderBy(s => s.Number).ToList();
+            Assert.Equal([PlanStepStatus.Sent, PlanStepStatus.Pending], steps.Select(s => s.Status));
+            Assert.Equal(["\"/notes.txt\""], steps[0].SentArguments!.Select(a => a.Json));
+            Assert.Equal(new CallResultSource(1), steps[1].Call.Arguments[1].Source);
+            Assert.Equal(run.Id, (await repository.FindByStepIdAsync(first))?.Id);
+            Assert.Equal([run.Id], (await repository.GetWithStepInProgressOfAsync(phone)).Select(r => r.Id));
+
+            // the plan goes on after the reload
+            stored.CompleteStep(first, phone, "\"my notes\"");
         });
 
         await InScope(host, async services =>
         {
             var stored = await services.GetRequiredService<IAgentRunRepository>().GetByIdAsync(run.Id);
-            Assert.Equal("AwaitingApproval", stored.Status.Value);
-            Assert.Equal(new[] { 1, 2, 3 }, stored.Plan.Calls.Select(c => c.Index));
-            // started, three calls, completed
-            Assert.Equal(5, stored.Version);
+            var steps = stored.Plan!.Steps.OrderBy(s => s.Number).ToList();
+            Assert.Equal((PlanStepStatus.Completed, "\"my notes\""), (steps[0].Status, steps[0].ResultJson));
+            Assert.Equal(PlanStepStatus.Pending, steps[1].Status);
+            Assert.Empty(await services.GetRequiredService<IAgentRunRepository>().GetWithStepInProgressOfAsync(phone));
         });
     }
 
@@ -129,9 +150,8 @@ public class OrchestrationPersistenceTests
     public async Task SecondChangeFromAnOlderCopyOfARunFails()
     {
         await using var host = await ModulesHost.StartAsync(TestContext.Current.CancellationToken);
-        var run = NewRun();
-        run.ProposeCall(new ProposedCall("BobsPhone_Ping", "{}"));
-        run.CompletePlan();
+        var (run, phone, readFile, _) = NewRun();
+        run.CreatePlan([new ToolCall(readFile.Id, [new ToolCallArgument("path", ArgumentSourceParser.Parse("\"/notes.txt\""))])]);
         await InScope(host, async services => await services.GetRequiredService<IAgentRunRepository>().AddAsync(run));
 
         await using var first = host.OrchestrationRoot.CreateAsyncScope();
@@ -139,28 +159,38 @@ public class OrchestrationPersistenceTests
         var firstCopy = await first.ServiceProvider.GetRequiredService<IAgentRunRepository>().GetByIdAsync(run.Id);
         var secondCopy = await second.ServiceProvider.GetRequiredService<IAgentRunRepository>().GetByIdAsync(run.Id);
 
-        firstCopy.ApprovePlan(run.AuthorId);
+        firstCopy.ApprovePlan(phone);
         await first.ServiceProvider.GetRequiredService<IUnitOfWork>().CommitAsync();
 
-        secondCopy.RejectPlan(run.AuthorId);
+        secondCopy.RejectPlan(phone);
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() =>
             second.ServiceProvider.GetRequiredService<IUnitOfWork>().CommitAsync());
 
         await InScope(host, async services =>
-            Assert.Equal("Approved", (await services.GetRequiredService<IAgentRunRepository>().GetByIdAsync(run.Id)).Status.Value));
+            Assert.Equal(AgentRunStatus.Executing, (await services.GetRequiredService<IAgentRunRepository>().GetByIdAsync(run.Id)).Status));
     }
 
-    private static AgentRun NewRun()
+    // a run of bob's phone in its own group, with the tools of the phone frozen at the start
+    private static (AgentRun Run, ParticipantId Phone, ParticipantTool ReadFile, ParticipantTool SaveFile) NewRun()
     {
-        var phone = new ParticipantSnapshot(Guid.NewGuid(), "Bob's phone",
-        [
-            new FunctionSnapshot(Guid.NewGuid(), Guid.NewGuid(), ReadFile),
-            new FunctionSnapshot(Guid.NewGuid(), Guid.NewGuid(), SaveFile),
-            new FunctionSnapshot(Guid.NewGuid(), Guid.NewGuid(), Ping)
-        ]);
-        var group = Group.CreateDefault(new GroupId(Guid.NewGuid()), new ParticipantId(phone.ParticipantId));
+        var phone = Participant.Create(new ParticipantId(Guid.NewGuid()), "Bob's phone");
+        var readFile = Tool("FileTools.ReadFile", ReadFileParameters, new StringType());
+        var saveFile = Tool("FileTools.SaveFile", SaveFileParameters, null);
+        phone.ReplaceInstallationTools(Files, 1, [readFile, saveFile]);
+        var group = Group.CreateDefault(new GroupId(Guid.NewGuid()), "Home", phone.Id);
 
-        return group.StartAgentRun([phone], new ParticipantId(phone.ParticipantId), Guid.NewGuid(), "copy my notes");
+        var run = AgentRun.Start(group.ToSnapshot(), [phone.ToSnapshot()], phone.ToToolSnapshots(), phone.Id, Guid.NewGuid(), "copy my notes");
+        return (run, phone.Id, readFile, saveFile);
+    }
+
+    private static ParticipantTool Tool(string name, IReadOnlyList<ToolParameter> parameters, TypeDescription? returns)
+    {
+        return Tool(new ToolId(Guid.NewGuid()), name, parameters, returns);
+    }
+
+    private static ParticipantTool Tool(ToolId id, string name, IReadOnlyList<ToolParameter> parameters, TypeDescription? returns)
+    {
+        return ParticipantTool.Create(id, Files, name, $"{name} of the test", parameters, returns);
     }
 
     private static async Task InScope(ModulesHost host, Func<IServiceProvider, Task> work)
@@ -169,6 +199,4 @@ public class OrchestrationPersistenceTests
         await work(scope.ServiceProvider);
         await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().CommitAsync();
     }
-
-    private static string Json<T>(T value) => JsonSerializer.Serialize(value);
 }

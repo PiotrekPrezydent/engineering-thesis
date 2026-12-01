@@ -1,26 +1,35 @@
 using System.Security.Claims;
+using System.Text.Json;
 using Dara.Server.Apps.API.Common.Authentication;
 using Dara.Server.Apps.API.Common.Errors;
+using Dara.Server.BuildingBlocks.Application.Commands;
 using Dara.Server.Modules.Orchestration.Application;
 using Dara.Server.Modules.Orchestration.Application.AgentRuns.ApproveExecutionPlan;
+using Dara.Server.Modules.Orchestration.Application.AgentRuns.CancelAgentRun;
 using Dara.Server.Modules.Orchestration.Application.AgentRuns.GetAgentRun;
 using Dara.Server.Modules.Orchestration.Application.AgentRuns.RejectExecutionPlan;
+using Dara.Server.Modules.Orchestration.Application.AgentRuns.ReportPlanStepResult;
 using Dara.Server.Modules.Orchestration.Application.Groups.EditApiKey;
 using Dara.Server.Modules.Orchestration.Application.Groups.EditChatClientProviderName;
 using Dara.Server.Modules.Orchestration.Application.Groups.EditClientModelName;
+using Dara.Server.Modules.Orchestration.Application.Groups.EditEndpoint;
 using Dara.Server.Modules.Orchestration.Application.Groups.EditPromptMessagePrefix;
 using Dara.Server.Modules.Orchestration.Application.Groups.GetGroupAgentSettings;
 using Dara.Shared.Contracts.Groups;
 using Dara.Shared.Contracts.Orchestration;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Server.Apps.API.Modules.Orchestration;
 
-// the author of a prompt reads and decides its agent run (client token, until TASK-ENG-013 accepts every call); the
-// panel of the owner of a group reads and edits its agent settings (panel cookie, as the owner client of the group
-// until TASK-ENG-030)
+// the author of a prompt reads, decides and cancels its agent run, the client a step went to sends its result (client
+// token); the panel of the owner of a group reads and edits its agent settings (panel cookie, as the owner client of
+// the group until TASK-ENG-030)
 public static class OrchestrationEndpoints
 {
+    // a result or a cancel may lose on the version of the run against the ack of the step or a disconnect
+    private const int MaxRunAttempts = 3;
+
     public static IEndpointRouteBuilder MapOrchestrationEndpoints(this IEndpointRouteBuilder app)
     {
         var runs = app.MapGroup(AgentRunRoutes.AgentRuns)
@@ -29,6 +38,12 @@ public static class OrchestrationEndpoints
         runs.MapGet("/{agentRunId:guid}", GetAgentRunAsync);
         runs.MapPost("/{agentRunId:guid}/approve", ApproveAsync);
         runs.MapPost("/{agentRunId:guid}/reject", RejectAsync);
+        runs.MapPost("/{agentRunId:guid}/cancel", CancelAsync);
+
+        app.MapGroup(AgentRunRoutes.Steps)
+            .RequireAuthorization(AuthPolicies.Client)
+            .AddEndpointFilter<DomainProblems>()
+            .MapPost("/{stepId:guid}/result", SubmitStepResultAsync);
 
         var settings = app.MapGroup(GroupRoutes.AccountGroups + "/{groupId:guid}/agent-settings")
             .RequireAuthorization(AuthPolicies.Account)
@@ -37,6 +52,7 @@ public static class OrchestrationEndpoints
         settings.MapPut("/prompt-prefix", EditPromptPrefixAsync);
         settings.MapPut("/provider", EditProviderAsync);
         settings.MapPut("/model", EditModelAsync);
+        settings.MapPut("/endpoint", EditEndpointAsync);
         settings.MapPut("/api-key", EditApiKeyAsync);
 
         return app;
@@ -58,6 +74,30 @@ public static class OrchestrationEndpoints
     private static async Task<IResult> RejectAsync(Guid agentRunId, ClaimsPrincipal user, [FromServices] IOrchestrationModule orchestration)
     {
         await orchestration.ExecuteCommandAsync(new RejectExecutionPlanCommand(agentRunId, user.ClientId()));
+        return TypedResults.NoContent();
+    }
+
+    // steps not sent yet never run, a step already on its client still records its result
+    private static async Task<IResult> CancelAsync(Guid agentRunId, ClaimsPrincipal user, [FromServices] IServiceScopeFactory scopes)
+    {
+        await ExecuteOnRunAsync(scopes, new CancelAgentRunCommand(agentRunId, user.ClientId()));
+        return TypedResults.NoContent();
+    }
+
+    // the body is checked first, then the step: an unknown step and a step of another client look the same (404), a
+    // step that takes no result any more is 409 (TASK-ENG-046-D05)
+    private static async Task<IResult> SubmitStepResultAsync(Guid stepId, StepResultRequest request, ClaimsPrincipal user,
+        [FromServices] IServiceScopeFactory scopes)
+    {
+        if (InvalidResult(request) is { } reason)
+            return DomainProblems.Problem(StatusCodes.Status400BadRequest, StepResultErrorCodes.InvalidResult, reason);
+
+        var clientId = user.ClientId();
+        if (request.Succeeded)
+            await ExecuteOnRunAsync(scopes, new CompletePlanStepCommand(stepId, clientId, ResultJson(request)));
+        else
+            await ExecuteOnRunAsync(scopes, new FailPlanStepCommand(stepId, clientId, request.Error!));
+
         return TypedResults.NoContent();
     }
 
@@ -93,11 +133,56 @@ public static class OrchestrationEndpoints
         return TypedResults.NoContent();
     }
 
+    private static async Task<IResult> EditEndpointAsync(Guid groupId, EditEndpointRequest request, ClaimsPrincipal user,
+        [FromServices] GroupOwnerResolver owners, [FromServices] IOrchestrationModule orchestration)
+    {
+        var owner = await owners.OwnerClientOfAsync(user, groupId);
+        await orchestration.ExecuteCommandAsync(new EditEndpointCommand(groupId, owner, request.Endpoint));
+        return TypedResults.NoContent();
+    }
+
     private static async Task<IResult> EditApiKeyAsync(Guid groupId, EditApiKeyRequest request, ClaimsPrincipal user,
         [FromServices] GroupOwnerResolver owners, [FromServices] IOrchestrationModule orchestration)
     {
         var owner = await owners.OwnerClientOfAsync(user, groupId);
         await orchestration.ExecuteCommandAsync(new EditApiKeyCommand(groupId, owner, request.ApiKey));
         return TypedResults.NoContent();
+    }
+
+    // each attempt reads the run again in a scope of its own, a failed save leaves its scope with a stale copy
+    private static async Task ExecuteOnRunAsync<TCommand>(IServiceScopeFactory scopes, TCommand command) where TCommand : ICommand
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            try
+            {
+                await scope.ServiceProvider.GetRequiredService<IOrchestrationModule>().ExecuteCommandAsync(command);
+                return;
+            }
+            catch (DbUpdateConcurrencyException) when (attempt < MaxRunAttempts)
+            {
+                // another change of the run was saved first, the next attempt sees it
+            }
+        }
+    }
+
+    private static string? InvalidResult(StepResultRequest request)
+    {
+        if (request.Succeeded)
+        {
+            var resultJson = ResultJson(request);
+            return resultJson?.Length > StepResultLimits.MaxResultJsonLength ? $"Result is longer than {StepResultLimits.MaxResultJsonLength}" : null;
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Error))
+            return "a failed step needs Error";
+        return request.Error.Length > StepResultLimits.MaxErrorLength ? $"Error is longer than {StepResultLimits.MaxErrorLength}" : null;
+    }
+
+    // a missing result and json null both stand for a function without a result
+    private static string? ResultJson(StepResultRequest request)
+    {
+        return request.Result is { ValueKind: not (JsonValueKind.Null or JsonValueKind.Undefined) } result ? result.GetRawText() : null;
     }
 }

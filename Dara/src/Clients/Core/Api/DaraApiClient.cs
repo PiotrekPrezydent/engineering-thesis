@@ -3,7 +3,6 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Dara.Shared.Contracts.Clients;
-using Dara.Shared.Contracts.FunctionCalls;
 using Dara.Shared.Contracts.Groups;
 using Dara.Shared.Contracts.Orchestration;
 using Dara.Shared.Contracts.Plugins;
@@ -12,7 +11,8 @@ using Dara.Shared.Contracts.StateSnapshots;
 namespace Dara.Clients.Core.Api;
 
 // the http api of a client (client token): every command and query of the client, one method per endpoint; the hub
-// only brings notifications. The token provider refreshes the token when it expires (the session of the app)
+// only brings notifications and steps of plans. The token provider refreshes the token when it expires (the session
+// of the app)
 public class DaraApiClient
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -48,6 +48,12 @@ public class DaraApiClient
         return SendAsync(HttpMethod.Post, AgentRunRoutes.Reject(agentRunId), null, cancellationToken);
     }
 
+    // the author stops an approved plan, steps not sent yet never run
+    public Task CancelAgentRunAsync(Guid agentRunId, CancellationToken cancellationToken = default)
+    {
+        return SendAsync(HttpMethod.Post, AgentRunRoutes.Cancel(agentRunId), null, cancellationToken);
+    }
+
     public async Task<AccountClientSnapshot> GetCurrentClientAsync(CancellationToken cancellationToken = default)
     {
         return (await GetOrNullAsync<AccountClientSnapshot>(ClientRoutes.Current, cancellationToken))!;
@@ -58,10 +64,10 @@ public class DaraApiClient
         return (await GetOrNullAsync<List<ClientPluginDto>>(PluginRoutes.CurrentClientPlugins, cancellationToken))!;
     }
 
-    // the result of a call of the server (IAppHubClient.CallFunction), from the client the call went to
-    public Task SubmitFunctionCallResultAsync(Guid callId, FunctionCallResultRequest result, CancellationToken cancellationToken = default)
+    // the end of a step of a plan (ClientMethods.ExecuteStep), from the client the step went to
+    public Task SubmitStepResultAsync(Guid stepId, StepResultRequest result, CancellationToken cancellationToken = default)
     {
-        return SendAsync(HttpMethod.Post, FunctionCallRoutes.Result(callId), result, cancellationToken);
+        return SendAsync(HttpMethod.Post, AgentRunRoutes.StepResult(stepId), result, cancellationToken);
     }
 
     protected async Task SendAsync(HttpMethod method, string path, object? body, CancellationToken cancellationToken)

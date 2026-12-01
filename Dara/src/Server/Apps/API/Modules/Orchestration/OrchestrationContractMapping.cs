@@ -1,32 +1,33 @@
 using Dara.Server.Modules.Orchestration.Application.AgentRuns.GetAgentRun;
 using Dara.Server.Modules.Orchestration.Application.Groups.GetGroupAgentSettings;
 using Dara.Shared.Contracts.StateSnapshots;
-using IntegrationPlannedCallSnapshot = Dara.Server.Modules.Orchestration.Integration.PlannedCallSnapshot;
+using IntegrationPlanStepSnapshot = Dara.Server.Modules.Orchestration.Integration.PlanStepSnapshot;
 
 namespace Dara.Server.Apps.API.Modules.Orchestration;
 
 // dtos and integration snapshots of the orchestration module in the shape of the client contract
 public static class OrchestrationContractMapping
 {
-    public static PlannedCallSnapshot ToSnapshot(this IntegrationPlannedCallSnapshot call)
+    public static PlanStepSnapshot ToSnapshot(this IntegrationPlanStepSnapshot step)
     {
-        return new PlannedCallSnapshot(call.Index, call.ParticipantId, call.ParticipantName, call.FunctionId, call.FunctionName, call.ArgumentsJson);
+        return new PlanStepSnapshot(step.StepId, step.Number, step.ParticipantId, step.ParticipantName, step.ToolId, step.FunctionName, step.ArgumentsJson);
     }
 
-    public static PlannedCallSnapshot ToSnapshot(this PlannedCallDto call)
+    public static AgentRunStepSnapshot ToSnapshot(this PlanStepDto step)
     {
-        return new PlannedCallSnapshot(call.Index, call.ParticipantId, call.ParticipantName, call.FunctionId, call.FunctionName, call.ArgumentsJson);
+        return new AgentRunStepSnapshot(step.StepId, step.Number, step.ParticipantId, step.ParticipantName, step.ToolId, step.FunctionName,
+            step.ArgumentsJson, step.Status, step.SentArgumentsJson, step.ResultJson, step.FailureReason, step.SentAt, step.EndedAt);
     }
 
     public static AgentRunSnapshot ToSnapshot(this AgentRunDto agentRun)
     {
         return new AgentRunSnapshot(agentRun.AgentRunId, agentRun.GroupId, agentRun.AuthorId, agentRun.MessageId, agentRun.Prompt,
-            agentRun.Status, agentRun.FailureReason, agentRun.Calls.Select(c => c.ToSnapshot()).ToList());
+            agentRun.Status, agentRun.FailureReason, agentRun.StartedAt, agentRun.EndedAt, agentRun.Steps.Select(s => s.ToSnapshot()).ToList());
     }
 
     public static GroupAgentSettingsSnapshot ToSnapshot(this GroupAgentSettingsDto settings)
     {
         return new GroupAgentSettingsSnapshot(settings.GroupId, settings.OwnerId, settings.PromptMessagePrefix,
-            settings.ChatClientProviderName, settings.ClientModelName, settings.ApiKey);
+            settings.ChatClientProviderName, settings.ClientModelName, settings.Endpoint, settings.ApiKey);
     }
 }

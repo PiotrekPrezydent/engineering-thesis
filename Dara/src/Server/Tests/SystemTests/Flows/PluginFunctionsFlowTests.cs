@@ -1,8 +1,7 @@
 using Dara.Server.Modules.Identity.Application.RevokeClient;
-using Dara.Server.Modules.Orchestration.Application.Participants.GetParticipantFunctions;
+using Dara.Server.Modules.Orchestration.Application.Participants.GetParticipantTools;
 using Dara.Server.Modules.Orchestration.Domain.Participants;
-using Dara.Server.Modules.Orchestration.Domain.Participants.Functions;
-using Dara.Server.Modules.Orchestration.Domain.Participants.Functions.Descriptions;
+using Dara.Server.Modules.Orchestration.Domain.Types;
 using Dara.Server.Modules.Plugins.Application.Installations.DisableInstallation;
 using Dara.Server.Modules.Plugins.Application.Installations.DisableInstallationFunction;
 using Dara.Server.Modules.Plugins.Application.Installations.EnableInstallation;
@@ -14,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Server.SystemTests.Flows;
 
-// the functions of installed plugins that are switched on in plugins reach the participant in orchestration
+// the functions of installed plugins that are switched on in plugins reach the participant in orchestration as tools
 public class PluginFunctionsFlowTests
 {
     private const string ListFiles = "Files.ListFiles";
@@ -32,18 +31,20 @@ public class PluginFunctionsFlowTests
 
         await WaitForFunctionsAsync(host, clientId, [CreateTextFile, ListFiles, Switch]);
         var installed = (await GetInstallationsAsync(host, clientId)).SelectMany(i => i.Functions.Where(f => f.IsEnabled)).Select(f => f.Id).Order();
-        Assert.Equal(installed, (await GetFunctionsAsync(host, clientId)).Select(f => f.FunctionId).Order());
+        Assert.Equal(installed, (await GetToolsAsync(host, clientId)).Select(t => t.ToolId).Order());
 
-        var function = await ModulesHost.ReadAsync(host.OrchestrationRoot, model => model.Query<Function>()
-            .SingleAsync(f => f.ParticipantId.Match(clientId) && f.Name == CreateTextFile));
-        var description = function.GetDescription();
-        Assert.Equal("Creates a text file in the documents folder", description.Description);
-        Assert.Equal(["name", "content", "overwrite"], description.Parameters.Select(p => p.Name));
-        Assert.Equal([true, true, false], description.Parameters.Select(p => p.Required));
-        Assert.Equal("Name of the new file with its extension", description.Parameters[0].Type.Description);
-        Assert.Equal((TypeKind.String, 1, 100), (description.Parameters[0].Type.Kind, description.Parameters[0].Type.MinLength, description.Parameters[0].Type.MaxLength));
-        Assert.Equal("false", description.Parameters[2].Type.Default);
-        Assert.Equal(TypeKind.String, description.Returns!.Kind);
+        var participant = await ModulesHost.ReadAsync(host.OrchestrationRoot, model => model.Query<Participant>()
+            .Include(p => p.Tools)
+            .SingleAsync(p => p.Id.Match(clientId)));
+        var tool = participant.Tools.Single(t => t.Name == CreateTextFile);
+        Assert.Equal("Creates a text file in the documents folder", tool.Description);
+        Assert.Equal(["name", "content", "overwrite"], tool.Parameters.Select(p => p.Name));
+        Assert.Equal([true, true, false], tool.Parameters.Select(p => p.IsRequired));
+        Assert.Equal("Name of the new file with its extension", tool.Parameters[0].Description);
+        var name = Assert.IsType<StringType>(tool.Parameters[0].Type);
+        Assert.Equal((1, 100), (name.MinLength, name.MaxLength));
+        Assert.Equal("false", tool.Parameters[2].DefaultJson);
+        Assert.IsType<StringType>(tool.Returns);
     }
 
     [Fact]
@@ -110,10 +111,10 @@ public class PluginFunctionsFlowTests
     private static Task<IReadOnlyList<InstallationDto>> GetInstallationsAsync(ModulesHost host, Guid clientId)
         => host.Plugins.ExecuteQueryAsync<GetClientInstallationsQuery, IReadOnlyList<InstallationDto>>(new GetClientInstallationsQuery(clientId));
 
-    private static Task<List<ParticipantFunctionDto>> GetFunctionsAsync(ModulesHost host, Guid clientId)
-        => host.Orchestration.ExecuteQueryAsync<GetParticipantFunctionsQuery, List<ParticipantFunctionDto>>(new GetParticipantFunctionsQuery(clientId));
+    private static Task<List<ParticipantToolDto>> GetToolsAsync(ModulesHost host, Guid clientId)
+        => host.Orchestration.ExecuteQueryAsync<GetParticipantToolsQuery, List<ParticipantToolDto>>(new GetParticipantToolsQuery(clientId));
 
     private static Task WaitForFunctionsAsync(ModulesHost host, Guid clientId, IReadOnlyList<string> names)
-        => ModulesHost.WaitUntilAsync(async () => (await GetFunctionsAsync(host, clientId)).Select(f => f.Name).Order().SequenceEqual(names),
-            $"participant functions {string.Join(", ", names)}");
+        => ModulesHost.WaitUntilAsync(async () => (await GetToolsAsync(host, clientId)).Select(t => t.Name).Order().SequenceEqual(names),
+            $"participant tools {string.Join(", ", names)}");
 }

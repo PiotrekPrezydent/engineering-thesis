@@ -1,39 +1,17 @@
-using Dara.Clients.Core.Api;
 using Dara.Shared.Contracts;
-using Dara.Shared.Contracts.FunctionCalls;
 using Dara.Shared.Contracts.Notifications;
 using Dara.Shared.Contracts.Plugins;
 using Dara.Shared.Contracts.StateSnapshots;
 
 namespace Dara.Clients.Apps.CLI;
 
+// the notifications of the hub on the console; steps of plans come by hand (DaraConnection, ClientMethods.ExecuteStep)
 public class HubEvents : IAppHubClient
 {
-    private readonly DaraApiClient _api;
-
-    public HubEvents(DaraApiClient api)
-    {
-        _api = api;
-    }
-
     // the cli has no plugin runtime yet (TASK-ENG-047), it only says that its plugins changed
     public async Task OnClientPluginsChanged(ClientPluginsChangedNotification notification)
     {
         Console.WriteLine($"{nameof(OnClientPluginsChanged)}: the plugins of this client changed (mp shows them)");
-    }
-
-    // the cli runs no plugins (TASK-ENG-034), so it answers at once and the step does not wait for its time limit
-    public async Task CallFunction(FunctionCallRequest request)
-    {
-        Console.WriteLine($"call {request.CallId}: {request.PluginName}.{request.FunctionName} {request.ArgumentsJson}");
-        try
-        {
-            await _api.SubmitFunctionCallResultAsync(request.CallId, new FunctionCallResultRequest(FunctionCallOutcome.NotExecuted, null, "not supported by the cli"));
-        }
-        catch (Exception e) when (e is DaraApiException or HttpRequestException)
-        {
-            Console.WriteLine($"error: {e.Message}");
-        }
     }
 
     public async Task OnClientRenamed(ClientRenamedNotification notification)
@@ -89,7 +67,7 @@ public class HubEvents : IAppHubClient
     public async Task OnExecutionPlanCreated(ExecutionPlanCreatedNotification notification)
     {
         Console.WriteLine($"plan of agent run {notification.AgentRunId} in group {notification.GroupId}:");
-        PrintPlan(notification.AgentRunId, notification.Calls);
+        PrintPlan(notification.AgentRunId, notification.Steps);
     }
 
     public async Task OnExecutionPlanGenerationFailed(ExecutionPlanGenerationFailedNotification notification)
@@ -107,6 +85,18 @@ public class HubEvents : IAppHubClient
         Console.WriteLine(notification);
     }
 
+    public Task OnPlanStepStatusChanged(PlanStepStatusChangedNotification notification)
+    {
+        Console.WriteLine($"agent run {notification.AgentRunId}: step {notification.Number} {notification.Status}");
+        return Task.CompletedTask;
+    }
+
+    public Task OnAgentRunEnded(AgentRunEndedNotification notification)
+    {
+        Console.WriteLine($"agent run {notification.AgentRunId} ended: {notification.Status} {notification.FailureReason}");
+        return Task.CompletedTask;
+    }
+
     public static void PrintPlugins(IReadOnlyList<ClientPluginDto> plugins)
     {
         foreach (var plugin in plugins)
@@ -117,11 +107,23 @@ public class HubEvents : IAppHubClient
         }
     }
 
-    public static void PrintPlan(Guid agentRunId, IReadOnlyList<PlannedCallSnapshot> calls)
+    public static void PrintPlan(Guid agentRunId, IReadOnlyList<PlanStepSnapshot> steps)
     {
-        foreach (var call in calls)
-            Console.WriteLine($"  {call.Index}. {call.ParticipantName}.{call.FunctionName} {call.ArgumentsJson}");
+        foreach (var step in steps)
+            Console.WriteLine($"  {step.Number}. {step.ParticipantName}.{step.FunctionName} {step.ArgumentsJson}");
 
         Console.WriteLine($"approve: ap {agentRunId}, reject: rj {agentRunId}");
+    }
+
+    // every step with its state, the values that went to the client and its result or reason
+    public static void PrintRun(AgentRunSnapshot agentRun)
+    {
+        foreach (var step in agentRun.Steps)
+            Console.WriteLine($"  {step.Number}. {step.ParticipantName}.{step.FunctionName} {step.SentArgumentsJson ?? step.ArgumentsJson} {step.Status} {step.ResultJson ?? step.FailureReason}");
+
+        if (agentRun.Status == "AwaitingApproval")
+            Console.WriteLine($"approve: ap {agentRun.AgentRunId}, reject: rj {agentRun.AgentRunId}");
+        else if (agentRun.Status == "Executing")
+            Console.WriteLine($"cancel: cr {agentRun.AgentRunId}");
     }
 }

@@ -1,7 +1,7 @@
 using Dara.Server.Apps.API.Common.Seeding;
 using Dara.Server.BuildingBlocks.Domain.Exceptions;
 using Dara.Server.Modules.Orchestration.Application;
-using Dara.Server.Modules.Orchestration.Application.Participants.GetParticipantFunctions;
+using Dara.Server.Modules.Orchestration.Application.Participants.GetParticipantTools;
 using Dara.Server.Modules.Plugins.Application;
 using Dara.Server.Modules.Plugins.Application.Collections.CreateCollection;
 using Dara.Server.Modules.Plugins.Application.Collections.SubscribeCollection;
@@ -82,8 +82,8 @@ public class PluginsSeeder : ISeeder
         {
             foreach (var (clientId, count) in expected)
             {
-                var functions = await _orchestrationModule.ExecuteQueryAsync<GetParticipantFunctionsQuery, List<ParticipantFunctionDto>>(new GetParticipantFunctionsQuery(clientId));
-                if (functions.Count != count)
+                var tools = await _orchestrationModule.ExecuteQueryAsync<GetParticipantToolsQuery, List<ParticipantToolDto>>(new GetParticipantToolsQuery(clientId));
+                if (tools.Count != count)
                     return false;
             }
 

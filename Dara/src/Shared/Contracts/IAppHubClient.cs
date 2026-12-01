@@ -1,4 +1,3 @@
-using Dara.Shared.Contracts.FunctionCalls;
 using Dara.Shared.Contracts.Notifications;
 using Dara.Shared.Contracts.StateSnapshots;
 
@@ -38,6 +37,9 @@ public interface IAppHubClient
 
     public Task OnAgentRunRejected(AgentRunRejectedNotification notification);
 
-    // run a function of a plugin and send the result over http (FunctionCallRoutes.Result) with the same CallId
-    public Task CallFunction(FunctionCallRequest request);
+    public Task OnPlanStepStatusChanged(PlanStepStatusChangedNotification notification);
+
+    public Task OnAgentRunEnded(AgentRunEndedNotification notification);
+
+    // a step of a plan comes by hand (ClientMethods.ExecuteStep), a method with a result cannot be in this interface
 }

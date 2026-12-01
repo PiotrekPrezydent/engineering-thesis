@@ -40,8 +40,10 @@
     </ItemGroup>
 
     <ItemGroup>
-        <!-- the scripted model of the orchestration tests, shared without a reference to a test project -->
-        <Compile Include="..\..\Modules\Orchestration\Tests\IntegrationTests\Fakes\*.cs" LinkBase="Fakes" />
+        <!-- the scripted model of the orchestration tests, shared without a reference to a test project; the stub client
+             and presence of the module tests are not needed here, the hub of the host is the real one -->
+        <Compile Include="..\..\Modules\Orchestration\Tests\IntegrationTests\Fakes\ScriptedChatClientProvider.cs" LinkBase="Fakes" />
+        <Compile Include="..\..\Modules\Orchestration\Tests\IntegrationTests\Fakes\ScriptedPlanningChatClient.cs" LinkBase="Fakes" />
     </ItemGroup>
 
 </Project>

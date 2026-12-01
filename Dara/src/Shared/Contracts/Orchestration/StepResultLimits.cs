@@ -1,6 +1,6 @@
-namespace Dara.Shared.Contracts.FunctionCalls;
+namespace Dara.Shared.Contracts.Orchestration;
 
-public static class FunctionCallLimits
+public static class StepResultLimits
 {
     // 256 KB of json
     public const int MaxResultJsonLength = 262144;

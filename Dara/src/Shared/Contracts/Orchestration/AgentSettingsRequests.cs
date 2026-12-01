@@ -7,4 +7,7 @@ public record EditChatClientProviderRequest(string ChatClientProviderName);
 
 public record EditClientModelRequest(string ClientModelName);
 
+// the address of a local model server (http or https), empty or null removes it
+public record EditEndpointRequest(string? Endpoint);
+
 public record EditApiKeyRequest(string ApiKey);
