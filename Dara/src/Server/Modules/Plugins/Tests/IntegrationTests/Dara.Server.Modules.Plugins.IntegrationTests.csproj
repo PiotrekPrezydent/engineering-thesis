@@ -20,7 +20,6 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\Infrastructure\Dara.Server.Modules.Plugins.Infrastructure.csproj" />
-        <ProjectReference Include="..\..\..\..\..\Shared\Contracts\Dara.Shared.Contracts.csproj" />
     </ItemGroup>
 
     <!-- the sample plugins are built and copied next to the tests, which read them as files and never run them -->
