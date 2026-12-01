@@ -31,3 +31,15 @@ public sealed record PluginRemoved(Guid InstallationId, string PluginName) : Dar
 
 // the plugins could not be read from the server; the next signal or connection tries again
 public sealed record PluginSyncFailed(string Reason) : DaraClientEvent;
+
+// a step of a plan was accepted and its function starts on this client
+public sealed record StepStarted(Guid StepId, string FunctionName) : DaraClientEvent;
+
+// the function of a step ended: its result as json, or the error the server gets
+public sealed record StepEnded(Guid StepId, string FunctionName, bool Succeeded, string? ResultJson, string? Error) : DaraClientEvent;
+
+// a step was refused at once (an unknown, switched off or removed function, another name)
+public sealed record StepRejected(Guid StepId, string FunctionName, string Reason) : DaraClientEvent;
+
+// the result of a step could not be sent: the server refused it (the step ended or is not of this client) or kept failing
+public sealed record StepResultNotDelivered(Guid StepId, string Reason) : DaraClientEvent;

@@ -4,6 +4,7 @@ using Dara.Clients.Core.Events;
 using Dara.Clients.Core.Plugins;
 using Dara.Clients.Core.Session;
 using Dara.Clients.Core.State;
+using Dara.Clients.Core.Steps;
 using Dara.Shared.Contracts;
 using Dara.Shared.Contracts.Orchestration;
 using Microsoft.Extensions.Logging;
@@ -20,6 +21,7 @@ public sealed class DaraClient : IAsyncDisposable
     private readonly ClientSession _session;
     private readonly HubConnector _hub;
     private readonly PluginRuntime _plugins;
+    private readonly StepExecutor _steps;
     private readonly ILogger _logger;
 
     public DaraClient(DaraClientOptions options, ILoggerFactory? loggerFactory = null, IClientStateStore? stateStore = null)
@@ -32,6 +34,7 @@ public sealed class DaraClient : IAsyncDisposable
         _session.Ended += reason => Raise(new SessionEnded(reason));
         Api = new DaraApiClient(_http, _session.GetAccessTokenAsync);
         _plugins = new PluginRuntime(Api, new PluginFileStore(options.DataFolder), Raise, loggers.CreateLogger<PluginRuntime>());
+        _steps = new StepExecutor(_plugins, Api, Raise, loggers.CreateLogger<StepExecutor>());
         _hub = new HubConnector(new Uri(options.ServerUrl, Connections.HubName), _session, new HubNotifications(Raise, OnPluginsChanged),
             ExecuteStep, Raise, OnConnected, loggers.CreateLogger<HubConnector>());
     }
@@ -118,6 +121,7 @@ public sealed class DaraClient : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await _hub.DisposeAsync();
+        await _steps.DisposeAsync();
         await _plugins.DisposeAsync();
         _http.Dispose();
     }
@@ -146,10 +150,15 @@ public sealed class DaraClient : IAsyncDisposable
         _plugins.RequestSync();
     }
 
-    // no plugin runtime yet: every step is refused at once, the plan stops without waiting for a time limit
+    // waits until the functions of accepted steps ended and their results were sent
+    public Task WhenStepsDoneAsync(CancellationToken cancellationToken = default)
+    {
+        return _steps.WhenIdleAsync(cancellationToken);
+    }
+
     private ExecuteStepAck ExecuteStep(ExecuteStepRequest request)
     {
-        return new ExecuteStepAck(request.StepId, false, "plugins are not loaded yet");
+        return _steps.Accept(request);
     }
 
     private void Raise(DaraClientEvent clientEvent)
