@@ -90,7 +90,7 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
             return Failed($"the model left a call with an error: {Shorten(error)}");
 
         if (calls.Count == 0)
-            return Failed($"the model answered without a plan: {Shorten(response.Text)}");
+            return Failed($"the model proposed no calls: {Shorten(response.Text)}");
 
         return new PlanGenerated(calls.ToList());
     }

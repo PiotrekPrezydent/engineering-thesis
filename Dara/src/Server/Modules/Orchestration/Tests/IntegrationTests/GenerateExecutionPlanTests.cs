@@ -70,7 +70,7 @@ public class GenerateExecutionPlanTests
         var runId = await StartAsync(host, scenario);
         var failed = await host.WaitForPublishedAsync<ExecutionPlanGenerationFailedIntegrationEvent>(e => e.AgentRunId == runId, "failure");
 
-        Assert.Equal("the model answered without a plan: Which photo?", failed.Reason);
+        Assert.Equal("the model proposed no calls: Which photo?", failed.Reason);
         var run = Assert.Single(await scenario.ReadRunsAsync(host));
         Assert.Equal("PlanGenerationFailed", run.Status.Value);
         Assert.Null(run.Plan);

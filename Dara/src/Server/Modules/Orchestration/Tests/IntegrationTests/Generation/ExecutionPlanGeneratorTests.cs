@@ -128,7 +128,7 @@ public class ExecutionPlanGeneratorTests
 
         var failed = Assert.IsType<PlanGenerationFailed>(await GenerateAsync(generator));
 
-        Assert.Equal("the model answered without a plan: I need to know which file.", failed.Reason);
+        Assert.Equal("the model proposed no calls: I need to know which file.", failed.Reason);
     }
 
     [Fact]
