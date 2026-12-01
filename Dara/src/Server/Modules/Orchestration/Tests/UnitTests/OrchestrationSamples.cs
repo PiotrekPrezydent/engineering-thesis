@@ -38,7 +38,7 @@ internal static class OrchestrationSamples
 
     public static SampleFunction SaveFile => new("FileTools.SaveFile", "Saves a file",
     [
-        Required("path", Text with { Pattern = "^/" }),
+        Required("path", Text with { Pattern = "/.*" }),
         Required("content", Text),
         Optional("overwrite", Boolean, "false")
     ], Boolean);
