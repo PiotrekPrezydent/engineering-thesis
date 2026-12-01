@@ -10,6 +10,8 @@ public interface IPluginInstallationRepository : IRepository
 
     Task<PluginInstallation> GetByIdAsync(PluginInstallationId id);
 
+    Task<PluginInstallation?> FindByIdAsync(PluginInstallationId id);
+
     Task<PluginInstallation?> GetByClientAndPluginAsync(ClientId clientId, PluginId pluginId);
 
     Task<IReadOnlyList<PluginInstallation>> GetByClientAsync(ClientId clientId);

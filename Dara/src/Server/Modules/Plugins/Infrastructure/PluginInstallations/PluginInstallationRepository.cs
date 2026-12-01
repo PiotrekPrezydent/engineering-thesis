@@ -22,8 +22,12 @@ public class PluginInstallationRepository : IPluginInstallationRepository
 
     public async Task<PluginInstallation> GetByIdAsync(PluginInstallationId id)
     {
-        return await Installations().FirstOrDefaultAsync(i => i.Id == id)
-            ?? throw new EntityNotFoundException("PluginInstallation", id);
+        return await FindByIdAsync(id) ?? throw new EntityNotFoundException("PluginInstallation", id);
+    }
+
+    public async Task<PluginInstallation?> FindByIdAsync(PluginInstallationId id)
+    {
+        return await Installations().FirstOrDefaultAsync(i => i.Id == id);
     }
 
     public async Task<PluginInstallation?> GetByClientAndPluginAsync(ClientId clientId, PluginId pluginId)

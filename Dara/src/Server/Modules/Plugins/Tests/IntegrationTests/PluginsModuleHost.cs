@@ -6,7 +6,9 @@ using Dara.Server.BuildingBlocks.Application.Queries;
 using Dara.Server.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.Server.BuildingBlocks.Infrastructure.Messaging.EventBus;
 using Dara.Server.Modules.Plugins.Application;
+using Dara.Server.Modules.Plugins.Application.Files;
 using Dara.Server.Modules.Plugins.Infrastructure;
+using Dara.Server.Modules.Plugins.Infrastructure.Files;
 using Dara.Server.Modules.Plugins.Integration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -22,6 +24,7 @@ public class PluginsModuleHost : IAsyncDisposable
     private readonly ServiceProvider _services;
     private readonly IReadOnlyList<IHostedService> _workers;
     private readonly PublishedStates _published = new();
+    private readonly string _filesFolder = Path.Combine(Path.GetTempPath(), "plugins-tests-" + Guid.NewGuid().ToString("N"));
 
     public InMemoryEventBus EventBus { get; } = new();
     // retries in milliseconds, so a test with a failing handler does not wait seconds
@@ -30,12 +33,13 @@ public class PluginsModuleHost : IAsyncDisposable
         Retry = new RetryPolicy(TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(200)),
     };
 
-    public PluginsCompositionRoot Root { get; } = new() { ProcessingOptions = ProcessingOptions };
+    public PluginsCompositionRoot Root { get; }
 
     public IReadOnlyList<PluginFunctionsChangedIntegrationEvent> Published => _published.Snapshot();
 
     private PluginsModuleHost()
     {
+        Root = new() { ProcessingOptions = ProcessingOptions, FilesOptions = new PluginFilesOptions { Folder = _filesFolder } };
         var services = new ServiceCollection();
         Root.Initialize(services, EventBus);
         EventBus.Subscribe(_published);
@@ -60,6 +64,12 @@ public class PluginsModuleHost : IAsyncDisposable
         await scope.ServiceProvider.GetRequiredService<IPluginsModule>().ExecuteCommandAsync(command);
     }
 
+    public async Task<TResult> ExecuteAsync<TCommand, TResult>(TCommand command) where TCommand : ICommand<TResult>
+    {
+        await using var scope = _services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<IPluginsModule>().ExecuteCommandAsync<TCommand, TResult>(command);
+    }
+
     public async Task<TResult> QueryAsync<TQuery, TResult>(TQuery query) where TQuery : IQuery<TResult>
     {
         await using var scope = _services.CreateAsyncScope();
@@ -71,6 +81,13 @@ public class PluginsModuleHost : IAsyncDisposable
     {
         await using var scope = Root.CreateAsyncScope();
         return await read(scope.ServiceProvider.GetRequiredService<IReadModel>());
+    }
+
+    // the file of a release from the store of the module, null when it was never saved
+    public async Task<Stream?> OpenFileAsync(string hash)
+    {
+        await using var scope = Root.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<IPluginFileStore>().OpenAsync(hash);
     }
 
     public async Task<PluginFunctionsChangedIntegrationEvent> WaitForPublishedAsync(Func<PluginFunctionsChangedIntegrationEvent, bool> match, string description)
@@ -109,6 +126,9 @@ public class PluginsModuleHost : IAsyncDisposable
             await worker.StopAsync(CancellationToken.None);
 
         await _services.DisposeAsync();
+
+        if (Directory.Exists(_filesFolder))
+            Directory.Delete(_filesFolder, recursive: true);
     }
 
     // the outbox loop publishes on its own thread

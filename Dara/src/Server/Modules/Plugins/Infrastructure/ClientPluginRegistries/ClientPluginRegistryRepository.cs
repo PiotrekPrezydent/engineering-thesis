@@ -22,8 +22,12 @@ public class ClientPluginRegistryRepository : IClientPluginRegistryRepository
 
     public async Task<ClientPluginRegistry> GetByIdAsync(ClientId id)
     {
-        return await _context.ClientPluginRegistries.FirstOrDefaultAsync(r => r.Id == id)
-            ?? throw new EntityNotFoundException("ClientPluginRegistry", id);
+        return await FindByIdAsync(id) ?? throw new EntityNotFoundException("ClientPluginRegistry", id);
+    }
+
+    public async Task<ClientPluginRegistry?> FindByIdAsync(ClientId id)
+    {
+        return await _context.ClientPluginRegistries.FirstOrDefaultAsync(r => r.Id == id);
     }
 
     public async Task<IReadOnlyList<ClientPluginRegistry>> GetByOwnerAsync(UserId ownerId)

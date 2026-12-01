@@ -20,7 +20,8 @@ public class PluginCollectionRepository : IPluginCollectionRepository
 
     public async Task<PluginCollection> GetByIdAsync(PluginCollectionId id)
     {
-        return await _context.PluginCollections.FirstOrDefaultAsync(c => c.Id == id)
+        // find sees tracked entities too, also one added in the same unit of work
+        return await _context.PluginCollections.FindAsync(id)
             ?? throw new EntityNotFoundException("PluginCollection", id);
     }
 

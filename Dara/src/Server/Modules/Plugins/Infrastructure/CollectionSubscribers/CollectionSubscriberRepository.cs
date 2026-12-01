@@ -21,7 +21,11 @@ public class CollectionSubscriberRepository : ICollectionSubscriberRepository
 
     public async Task<CollectionSubscriber> GetByIdAsync(UserId id)
     {
-        return await _context.CollectionSubscribers.FirstOrDefaultAsync(s => s.Id == id)
-            ?? throw new EntityNotFoundException("CollectionSubscriber", id);
+        return await FindByIdAsync(id) ?? throw new EntityNotFoundException("CollectionSubscriber", id);
+    }
+
+    public async Task<CollectionSubscriber?> FindByIdAsync(UserId id)
+    {
+        return await _context.CollectionSubscribers.FirstOrDefaultAsync(s => s.Id == id);
     }
 }
