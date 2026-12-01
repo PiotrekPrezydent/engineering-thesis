@@ -36,6 +36,7 @@ public class OrchestrationModuleHost : IAsyncDisposable
     public OrchestrationCompositionRoot Root { get; }
     public ScriptedChatClientProvider Model { get; }
     public TestPresence Presence { get; } = new();
+    public TestDispatcher Dispatcher { get; } = new();
 
     public IReadOnlyList<IIntegrationEvent> Published => _published.Snapshot();
 
@@ -45,7 +46,8 @@ public class OrchestrationModuleHost : IAsyncDisposable
         Root = new OrchestrationCompositionRoot([model], new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5))
         {
             ProcessingOptions = ProcessingOptions,
-            ParticipantPresence = Presence
+            ParticipantPresence = Presence,
+            PlanStepDispatcher = Dispatcher
         };
 
         var services = new ServiceCollection();
@@ -55,6 +57,8 @@ public class OrchestrationModuleHost : IAsyncDisposable
         EventBus.Subscribe<ExecutionPlanGenerationFailedIntegrationEvent>(_published);
         EventBus.Subscribe<ExecutionPlanApprovedIntegrationEvent>(_published);
         EventBus.Subscribe<AgentRunRejectedIntegrationEvent>(_published);
+        EventBus.Subscribe<PlanStepStatusChangedIntegrationEvent>(_published);
+        EventBus.Subscribe<AgentRunEndedIntegrationEvent>(_published);
 
         _services = services.BuildServiceProvider();
         _workers = _services.GetServices<IHostedService>().ToList();
@@ -133,7 +137,9 @@ public class OrchestrationModuleHost : IAsyncDisposable
         IIntegrationEventHandler<ExecutionPlanCreatedIntegrationEvent>,
         IIntegrationEventHandler<ExecutionPlanGenerationFailedIntegrationEvent>,
         IIntegrationEventHandler<ExecutionPlanApprovedIntegrationEvent>,
-        IIntegrationEventHandler<AgentRunRejectedIntegrationEvent>
+        IIntegrationEventHandler<AgentRunRejectedIntegrationEvent>,
+        IIntegrationEventHandler<PlanStepStatusChangedIntegrationEvent>,
+        IIntegrationEventHandler<AgentRunEndedIntegrationEvent>
     {
         private readonly List<IIntegrationEvent> _events = new();
         private readonly Lock _lock = new();
@@ -143,6 +149,8 @@ public class OrchestrationModuleHost : IAsyncDisposable
         public Task HandleAsync(ExecutionPlanGenerationFailedIntegrationEvent integrationEvent) => Add(integrationEvent);
         public Task HandleAsync(ExecutionPlanApprovedIntegrationEvent integrationEvent) => Add(integrationEvent);
         public Task HandleAsync(AgentRunRejectedIntegrationEvent integrationEvent) => Add(integrationEvent);
+        public Task HandleAsync(PlanStepStatusChangedIntegrationEvent integrationEvent) => Add(integrationEvent);
+        public Task HandleAsync(AgentRunEndedIntegrationEvent integrationEvent) => Add(integrationEvent);
 
         public IReadOnlyList<IIntegrationEvent> Snapshot()
         {

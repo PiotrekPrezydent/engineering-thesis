@@ -6,6 +6,7 @@ using Dara.Server.BuildingBlocks.Infrastructure.Configuration.Messaging;
 using Dara.Server.BuildingBlocks.Infrastructure.Configuration.Processing;
 using Dara.Server.BuildingBlocks.Infrastructure.Configuration.References;
 using Dara.Server.Modules.Orchestration.Application;
+using Dara.Server.Modules.Orchestration.Application.AgentRuns.ExecutePlan;
 using Dara.Server.Modules.Orchestration.Application.AgentRuns.GenerateExecutionPlan;
 using Dara.Server.Modules.Orchestration.Application.Presence;
 using Dara.Server.Modules.Orchestration.Infrastructure.Presence;
@@ -21,6 +22,9 @@ public class OrchestrationCompositionRoot : ModuleCompositionRootBase
 
     // the host gives the presence of its hub; without it every participant counts as online
     public IParticipantPresence ParticipantPresence { get; init; } = new EveryParticipantOnline();
+
+    // the host sends steps over its hub; without it no client gets a step and every step times out
+    public IPlanStepDispatcher PlanStepDispatcher { get; init; } = new NoConnectionPlanStepDispatcher();
 
     public OrchestrationCompositionRoot() : this([new GoogleChatClientProvider()], new ExecutionPlanGeneratorOptions())
     {
@@ -70,5 +74,6 @@ public class OrchestrationCompositionRoot : ModuleCompositionRootBase
 
         services.AddScoped<IExecutionPlanGenerator, ExecutionPlanGenerator>();
         services.AddSingleton(ParticipantPresence);
+        services.AddSingleton(PlanStepDispatcher);
     }
 }
