@@ -41,7 +41,7 @@ public class HubNotificationsProcessor : BackgroundService
     async Task  DispatchEventAsync<T>(T integrationEvent, CancellationToken cancellationToken) where T : IIntegrationEvent
     {
         using var scope = _serviceProvider.CreateScope();
-        var handler = scope.ServiceProvider.GetRequiredService<IHubNotificationHandler<T>>();
-        await handler.HandleAsync(integrationEvent,  cancellationToken);
+        foreach (var handler in scope.ServiceProvider.GetServices<IHubNotificationHandler<T>>())
+            await handler.HandleAsync(integrationEvent, cancellationToken);
     }
 }

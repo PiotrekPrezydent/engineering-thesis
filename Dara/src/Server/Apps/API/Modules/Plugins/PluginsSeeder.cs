@@ -1,49 +1,56 @@
+using System.Text.Json;
 using Dara.Server.Apps.API.Common.Seeding;
 using Dara.Server.BuildingBlocks.Domain.Exceptions;
-using Dara.Server.Modules.Orchestration.Application;
-using Dara.Server.Modules.Orchestration.Application.Participants.GetParticipantTools;
 using Dara.Server.Modules.Plugins.Application;
 using Dara.Server.Modules.Plugins.Application.Collections.CreateCollection;
 using Dara.Server.Modules.Plugins.Application.Collections.SubscribeCollection;
-using Dara.Server.Modules.Plugins.Application.Installations.ConfirmInstallation;
-using Dara.Server.Modules.Plugins.Application.Installations.EnableInstallation;
-using Dara.Server.Modules.Plugins.Application.Installations.EnableInstallationFunction;
-using Dara.Server.Modules.Plugins.Application.Installations.GetClientInstallations;
-using Dara.Server.Modules.Plugins.Application.Installations.GetClientPlugins;
 using Dara.Server.Modules.Plugins.Application.Installations.InstallPlugin;
+using Dara.Server.Modules.Plugins.Application.Installations.SetInstallationVariable;
 using Dara.Server.Modules.Plugins.Application.Plugins.AddPlugin;
+using Dara.Server.Modules.Plugins.Application.Plugins.BindParameter;
+using Dara.Server.Modules.Plugins.Application.Plugins.DefineVariable;
 using Dara.Server.Modules.Plugins.Domain.CollectionSubscribers.Rules;
+using Dara.Server.Modules.Plugins.Domain.Plugins;
+using Dara.Server.Modules.Plugins.Domain.Types;
 
 namespace Dara.Server.Apps.API.Modules.Plugins;
 
-// the sample plugins of Clients/Plugins in a default collection, installed on the seeded clients. Until a client has its
-// own plugin runtime (TASK-ENG-047) the seeder acts for the client: it confirms every installation and switches it on
+// the sample plugins of Clients/Plugins in a default collection, installed on the seeded clients. The seed only assigns
+// them: each device downloads and confirms its plugins itself, and EnableSeededInstallationsHandler switches every
+// seeded installation on with all its functions once, after its first confirmation, as the owner would in the panel
 public class PluginsSeeder : ISeeder
 {
     private const string CollectionName = "Sample plugins";
 
-    // the sample plugins are built and copied next to the host by its project references
-    private static readonly string[] Samples = ["Files", "Lights", "Music", "RoomComputer"];
+    // the folder of Files, bound as fixed: each client gets its own folder named after it (see Clients.Plugins.Files)
+    private const string FilesPlugin = "Files";
+    private const string FolderVariable = "Folder";
+    private const string FolderParameter = "folder";
+    private static readonly string[] FilesFunctions = ["Files.CreateTextFile", "Files.ReadTextFile", "Files.ListFiles", "Files.DeleteFile"];
 
+    // the sample plugins are built and copied next to the host by its project references
+    private static readonly string[] Samples = [FilesPlugin, "Lights", "Music", "RoomComputer"];
+
+    // Bob-Phone and Bob-Laptop are the two clients of the manual run, so both have Files
     private static readonly IReadOnlyDictionary<string, string[]> PluginsByClient = new Dictionary<string, string[]>
     {
-        ["Bob-Phone"] = ["Music", "Lights"],
-        ["Bob-Laptop"] = ["Files", "Music"],
+        ["Bob-Phone"] = ["Music", "Lights", FilesPlugin],
+        ["Bob-Laptop"] = [FilesPlugin, "Music"],
         ["Bob-Smartwatch"] = ["Lights"],
         ["Room-101-Computer-01"] = ["RoomComputer", "Lights"],
         ["Room-101-Computer-02"] = ["RoomComputer", "Lights"]
     };
 
     private readonly IPluginsModule _pluginsModule;
-    private readonly IOrchestrationModule _orchestrationModule;
     private readonly SeedEnvironment _environment;
+    private readonly SeededInstallations _seeded;
     private readonly ILogger<PluginsSeeder> _logger;
 
-    public PluginsSeeder(IPluginsModule pluginsModule, IOrchestrationModule orchestrationModule, SeedEnvironment environment, ILogger<PluginsSeeder> logger)
+    public PluginsSeeder(IPluginsModule pluginsModule, SeedEnvironment environment, SeededInstallations seeded, ILogger<PluginsSeeder> logger)
     {
         _pluginsModule = pluginsModule;
-        _orchestrationModule = orchestrationModule;
         _environment = environment;
+        _seeded = seeded;
         _logger = logger;
     }
 
@@ -67,30 +74,40 @@ public class PluginsSeeder : ISeeder
             pluginIds[name] = await _pluginsModule.ExecuteCommandAsync<AddPluginCommand, Guid>(new AddPluginCommand(collectionId, name, assembly));
         }
 
-        var expected = new Dictionary<Guid, int>();
+        var folderId = await DefineFolderAsync(pluginIds[FilesPlugin]);
+
+        var installations = 0;
         foreach (var (clientName, plugins) in PluginsByClient)
         {
             var clientId = data.ClientIds[clientName];
             foreach (var plugin in plugins)
-                await InstallAsync(clientId, pluginIds[plugin], cancellationToken);
+            {
+                var installationId = await InstallAsync(clientId, pluginIds[plugin], cancellationToken);
+                if (plugin == FilesPlugin)
+                {
+                    await _pluginsModule.ExecuteCommandAsync(
+                        new SetInstallationVariableCommand(installationId, folderId, JsonSerializer.Serialize(clientName)));
+                }
 
-            expected[clientId] = await ConfirmAndEnableAsync(clientId);
+                _seeded.Add(clientId, installationId);
+                installations++;
+            }
         }
 
-        // participants get the functions from the plugins event asynchronously
-        await _environment.WaitUntilAsync(async () =>
-        {
-            foreach (var (clientId, count) in expected)
-            {
-                var tools = await _orchestrationModule.ExecuteQueryAsync<GetParticipantToolsQuery, List<ParticipantToolDto>>(new GetParticipantToolsQuery(clientId));
-                if (tools.Count != count)
-                    return false;
-            }
+        _logger.LogInformation("Seeded {Plugins} plugins in {Installations} installations on {Clients} clients; each is enabled after its device confirms it",
+            pluginIds.Count, installations, PluginsByClient.Count);
+    }
 
-            return true;
-        }, "plugin functions of seeded participants", cancellationToken);
+    // the default is dara-files itself, the seeded clients get their own folders
+    private async Task<Guid> DefineFolderAsync(Guid filesId)
+    {
+        var folderId = await _pluginsModule.ExecuteCommandAsync<DefineVariableCommand, Guid>(
+            new DefineVariableCommand(filesId, FolderVariable, new StringType(), JsonSerializer.Serialize("")));
 
-        _logger.LogInformation("Seeded {Plugins} plugins installed on {Clients} clients", pluginIds.Count, expected.Count);
+        foreach (var function in FilesFunctions)
+            await _pluginsModule.ExecuteCommandAsync(new BindParameterCommand(filesId, function, FolderParameter, folderId, BindingMode.Fixed));
+
+        return folderId;
     }
 
     // false while the subscriber of the user does not exist yet
@@ -112,13 +129,14 @@ public class PluginsSeeder : ISeeder
     }
 
     // the registry of the client comes from its registration event, so the install is tried until the registry exists
-    private async Task InstallAsync(Guid clientId, Guid pluginId, CancellationToken cancellationToken)
+    private async Task<Guid> InstallAsync(Guid clientId, Guid pluginId, CancellationToken cancellationToken)
     {
+        var installationId = Guid.Empty;
         await _environment.WaitUntilAsync(async () =>
         {
             try
             {
-                await _pluginsModule.ExecuteCommandAsync<InstallPluginCommand, Guid>(new InstallPluginCommand(clientId, pluginId));
+                installationId = await _pluginsModule.ExecuteCommandAsync<InstallPluginCommand, Guid>(new InstallPluginCommand(clientId, pluginId));
                 return true;
             }
             catch (EntityNotFoundException)
@@ -126,25 +144,7 @@ public class PluginsSeeder : ISeeder
                 return false;
             }
         }, $"the plugin registry of client {clientId}", cancellationToken);
-    }
 
-    // returns how many functions the client has enabled
-    private async Task<int> ConfirmAndEnableAsync(Guid clientId)
-    {
-        var wanted = await _pluginsModule.ExecuteQueryAsync<GetClientPluginsQuery, IReadOnlyList<ClientPluginDto>>(new GetClientPluginsQuery(clientId));
-        foreach (var plugin in wanted)
-        {
-            await _pluginsModule.ExecuteCommandAsync(new ConfirmInstallationCommand(clientId, plugin.PluginInstallationId, plugin.ReleaseId, plugin.ReleaseHash));
-            await _pluginsModule.ExecuteCommandAsync(new EnableInstallationCommand(plugin.PluginInstallationId));
-        }
-
-        var installations = await _pluginsModule.ExecuteQueryAsync<GetClientInstallationsQuery, IReadOnlyList<InstallationDto>>(new GetClientInstallationsQuery(clientId));
-        foreach (var installation in installations)
-        {
-            foreach (var function in installation.Functions)
-                await _pluginsModule.ExecuteCommandAsync(new EnableInstallationFunctionCommand(installation.Id, function.Name));
-        }
-
-        return installations.Sum(i => i.Functions.Count);
+        return installationId;
     }
 }

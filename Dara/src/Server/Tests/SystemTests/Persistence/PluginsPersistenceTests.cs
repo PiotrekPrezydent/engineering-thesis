@@ -28,13 +28,13 @@ public class PluginsPersistenceTests
         var release = Assert.Single(plugin.Releases);
         Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(file)), release.Hash);
         Assert.Equal(plugin.CurrentReleaseId, release.Id);
-        Assert.Equal(["Files.CreateTextFile", "Files.DeleteFile", "Files.ListFiles"], release.Functions.Select(f => f.Name).Order());
+        Assert.Equal(["Files.CreateTextFile", "Files.DeleteFile", "Files.ListFiles", "Files.ReadTextFile"], release.Functions.Select(f => f.Name).Order());
         var create = release.FindFunction("Files.CreateTextFile")!;
-        Assert.Equal(["name", "content", "overwrite"], create.Parameters.Select(p => p.Name));
+        Assert.Equal(["name", "content", "overwrite", "folder"], create.Parameters.Select(p => p.Name));
 
         Assert.Equal(release.Id, installation.InstalledReleaseId);
         Assert.True(installation.IsEnabled);
         Assert.Equal(["Files.ListFiles"], installation.Functions.Where(f => f.IsEnabled).Select(f => f.FunctionName));
-        Assert.Equal(3, installation.Functions.Count);
+        Assert.Equal(4, installation.Functions.Count);
     }
 }

@@ -9,7 +9,7 @@ public class ExamplePluginsTests
     private static readonly MetadataPluginAssemblyReader Reader = new();
 
     [Theory]
-    [InlineData("Clients.Plugins.Files", new[] { "Files.CreateTextFile", "Files.ListFiles", "Files.DeleteFile" })]
+    [InlineData("Clients.Plugins.Files", new[] { "Files.CreateTextFile", "Files.ReadTextFile", "Files.ListFiles", "Files.DeleteFile" })]
     [InlineData("Clients.Plugins.Lights", new[] { "Lights.Switch", "Lights.SetBrightness", "Lights.SetColor" })]
     [InlineData("Clients.Plugins.Music", new[] { "Music.Play", "Music.Pause", "Music.Skip", "Music.SetVolume" })]
     [InlineData("Clients.Plugins.RoomComputer",

@@ -37,9 +37,9 @@ public class PluginFunctionsFlowTests
             .Include(p => p.Tools)
             .SingleAsync(p => p.Id.Match(clientId)));
         var tool = participant.Tools.Single(t => t.Name == CreateTextFile);
-        Assert.Equal("Creates a text file in the documents folder", tool.Description);
-        Assert.Equal(["name", "content", "overwrite"], tool.Parameters.Select(p => p.Name));
-        Assert.Equal([true, true, false], tool.Parameters.Select(p => p.IsRequired));
+        Assert.Equal("Creates a text file", tool.Description);
+        Assert.Equal(["name", "content", "overwrite", "folder"], tool.Parameters.Select(p => p.Name));
+        Assert.Equal([true, true, false, false], tool.Parameters.Select(p => p.IsRequired));
         Assert.Equal("Name of the new file with its extension", tool.Parameters[0].Description);
         var name = Assert.IsType<StringType>(tool.Parameters[0].Type);
         Assert.Equal((1, 100), (name.MinLength, name.MaxLength));
