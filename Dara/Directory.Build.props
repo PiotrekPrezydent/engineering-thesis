@@ -1,10 +1,12 @@
 <Project>
   <!-- every project builds to artifacts/<its folder without src/>/<project>/ (src/Modules/Identity/X -> artifacts/Modules/Identity/X,
-       tests/Api/Y -> artifacts/tests/Api/Y); the plugins go to artifacts/plugins/ (plugins/Directory.Build.props) -->
+       tests/Api/Y -> artifacts/tests/Api/Y, plugins/Z -> artifacts/plugins/Z): the output in <configuration>/, the
+       intermediate files and the restore in obj/, so no bin or obj is left next to the sources -->
   <PropertyGroup>
     <DaraArtifactsPath>$(MSBuildThisFileDirectory)artifacts\</DaraArtifactsPath>
     <DaraArtifactsCategory>$([MSBuild]::MakeRelative($(MSBuildThisFileDirectory), $([System.IO.Path]::GetDirectoryName($(MSBuildProjectDirectory)))))</DaraArtifactsCategory>
     <DaraArtifactsCategory>$([System.Text.RegularExpressions.Regex]::Replace($(DaraArtifactsCategory), '^src[\\/]', ''))</DaraArtifactsCategory>
     <BaseOutputPath>$(DaraArtifactsPath)$(DaraArtifactsCategory)\$(MSBuildProjectName)\</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(BaseOutputPath)obj\</BaseIntermediateOutputPath>
   </PropertyGroup>
 </Project>
