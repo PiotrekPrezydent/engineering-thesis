@@ -11,7 +11,7 @@ public static class GroupsProblems
     {
         return rule switch
         {
-            OnlyActualGroupMemberCanSendMessageRule or ProvidedGroupJoiningCodeMustBeValidRule => DomainProblems.Forbidden(rule),
+            OnlyActualGroupMemberCanSendMessageRule or OnlyActualGroupMemberCanReadGroupRule or ProvidedGroupJoiningCodeMustBeValidRule => DomainProblems.Forbidden(rule),
             GroupMemberCannotBeAddedTwiceRule or NonActualMemberCannotLeaveGroupRule => DomainProblems.Conflict(rule),
             _ => null
         };

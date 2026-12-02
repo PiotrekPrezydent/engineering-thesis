@@ -13,6 +13,8 @@ public class GroupMessage : Entity, IAggregateRoot
     
     public string Content { get; init; }
 
+    public DateTime SentAt { get; private set; }
+
     private GroupMessage(GroupId groupId, MemberId authorId, string content)
     {
         Id = new GroupMessageId(Guid.NewGuid());
@@ -20,6 +22,7 @@ public class GroupMessage : Entity, IAggregateRoot
         GroupId = groupId;
         AuthorId = authorId;
         Content = content;
+        SentAt = DateTime.UtcNow;
         
         AddDomainEvent(new GroupMessageAddedDomainEvent(Id, GroupId, AuthorId, Content));
     }

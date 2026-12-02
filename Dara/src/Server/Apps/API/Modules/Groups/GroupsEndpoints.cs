@@ -4,8 +4,11 @@ using Dara.Server.Apps.API.Common.Authorization;
 using Dara.Server.Apps.API.Common.Errors;
 using Dara.Server.Modules.Groups.Application;
 using Dara.Server.Modules.Groups.Application.Groups.CreateNewGroup;
+using Dara.Server.Modules.Groups.Application.Groups.GetMemberGroupDetails;
+using Dara.Server.Modules.Groups.Application.Groups.GetMemberGroups;
 using Dara.Server.Modules.Groups.Application.Groups.JoinToGroup;
 using Dara.Server.Modules.Groups.Application.Groups.LeaveGroup;
+using Dara.Server.Modules.Groups.Application.Messages.GetGroupMessages;
 using Dara.Server.Modules.Groups.Application.Messages.SendGroupMessage;
 using Dara.Shared.Contracts.Auth;
 using Dara.Shared.Contracts.Groups;
@@ -34,6 +37,10 @@ public static class GroupsEndpoints
             .AddEndpointFilter<DomainProblems>();
         accountClient.MapPost("/join", JoinAsync);
         accountClient.MapDelete("/{groupId:guid}", LeaveAsync);
+        accountClient.MapGet("/", ListAsync);
+        accountClient.MapGet("/{groupId:guid}", DetailsAsync);
+        accountClient.MapGet("/{groupId:guid}/messages", MessagesAsync);
+        accountClient.MapPost("/{groupId:guid}/messages", SendAsPanelAsync);
 
         return app;
     }
@@ -60,6 +67,39 @@ public static class GroupsEndpoints
     {
         var member = await acting.FromPanelAsync(user, clientId);
         await groups.ExecuteCommandAsync(new JoinToGroupCommand(request.GroupId, member.ClientId, request.JoinCode));
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<IResult> ListAsync(Guid clientId, ClaimsPrincipal user, [FromServices] ActingClientResolver acting,
+        [FromServices] IGroupsModule groups)
+    {
+        var member = await acting.FromPanelAsync(user, clientId);
+        var list = await groups.ExecuteQueryAsync<GetMemberGroupsQuery, List<MemberGroupDto>>(new GetMemberGroupsQuery(member.ClientId));
+        return TypedResults.Ok(list.Select(g => g.ToResponse()).ToList());
+    }
+
+    // a client that is no member is refused with 403 (OnlyActualGroupMemberCanReadGroupRule), an unknown group is 404
+    private static async Task<IResult> DetailsAsync(Guid clientId, Guid groupId, ClaimsPrincipal user, [FromServices] ActingClientResolver acting,
+        [FromServices] IGroupsModule groups)
+    {
+        var member = await acting.FromPanelAsync(user, clientId);
+        var details = await groups.ExecuteQueryAsync<GetMemberGroupDetailsQuery, MemberGroupDetailsDto>(new GetMemberGroupDetailsQuery(groupId, member.ClientId));
+        return TypedResults.Ok(details.ToResponse());
+    }
+
+    private static async Task<IResult> MessagesAsync(Guid clientId, Guid groupId, ClaimsPrincipal user, [FromServices] ActingClientResolver acting,
+        [FromServices] IGroupsModule groups)
+    {
+        var member = await acting.FromPanelAsync(user, clientId);
+        var list = await groups.ExecuteQueryAsync<GetGroupMessagesQuery, List<GroupMessageDto>>(new GetGroupMessagesQuery(groupId, member.ClientId));
+        return TypedResults.Ok(list.Select(m => m.ToResponse()).ToList());
+    }
+
+    private static async Task<IResult> SendAsPanelAsync(Guid clientId, Guid groupId, SendGroupMessageRequest request, ClaimsPrincipal user,
+        [FromServices] ActingClientResolver acting, [FromServices] IGroupsModule groups)
+    {
+        var member = await acting.FromPanelAsync(user, clientId);
+        await groups.ExecuteCommandAsync(new SendGroupMessageCommand(groupId, member.ClientId, request.Content));
         return TypedResults.NoContent();
     }
 
