@@ -130,6 +130,8 @@ public class PublishedStateTests
         var (_, pluginId, installationId) = await EnabledInstallationAsync(host);
         await host.ExecuteAsync(new EnableInstallationFunctionCommand(installationId, "Tools.Run"));
         var before = await WaitForStateAsync(host, installationId, e => e.Functions.Count == 1, "the tool");
+        // a notification of an earlier change still in the outbox reads the new description with the old version
+        await host.WaitForCascadesAsync();
 
         await host.ExecuteAsync(new DescribeFunctionCommand(pluginId, "Tools.Run", "Runs the tool"));
 
