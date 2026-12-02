@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <RootNamespace>Dara.Server.Apps.Frontend</RootNamespace>
+        <!-- the api host serves the panel under /panel/ -->
+        <StaticWebAssetBasePath>panel</StaticWebAssetBasePath>
+        <!-- no OverrideHtmlAssetPlaceholders: with it the host publish loses panel/index.html (SDK 10.0.401) -->
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.15" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\Shared\Contracts\Dara.Shared.Contracts.csproj" />
+    </ItemGroup>
+
+</Project>

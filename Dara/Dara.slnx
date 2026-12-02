@@ -18,6 +18,7 @@
   <Folder Name="/Server/" />
   <Folder Name="/Server/Apps/">
     <Project Path="src/Server/Apps/API/Dara.Server.Apps.API.csproj" />
+    <Project Path="src/Server/Apps/Frontend/Dara.Server.Apps.Frontend.csproj" />
   </Folder>
   
   <Folder Name="/Server/BuildingBlocks/">

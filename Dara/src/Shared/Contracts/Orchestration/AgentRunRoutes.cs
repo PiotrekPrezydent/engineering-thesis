@@ -1,3 +1,4 @@
+using Dara.Shared.Contracts.Auth;
 using Dara.Shared.Contracts.Groups;
 
 namespace Dara.Shared.Contracts.Orchestration;
@@ -12,6 +13,14 @@ public static class AgentRunRoutes
     public static string Approve(Guid agentRunId) => $"{AgentRun(agentRunId)}/approve";
     public static string Reject(Guid agentRunId) => $"{AgentRun(agentRunId)}/reject";
     public static string Cancel(Guid agentRunId) => $"{AgentRun(agentRunId)}/cancel";
+
+    // the panel acts as one client of its account (cookie): the runs that client authored
+    public static string ClientAgentRuns(Guid clientId) => $"{AuthRoutes.AccountClientsGroup}/{clientId}/agent-runs";
+    public static string ClientAgentRunsOfGroup(Guid clientId, Guid groupId) => $"{ClientAgentRuns(clientId)}?groupId={groupId}";
+    public static string ClientAgentRun(Guid clientId, Guid agentRunId) => $"{ClientAgentRuns(clientId)}/{agentRunId}";
+    public static string ClientApprove(Guid clientId, Guid agentRunId) => $"{ClientAgentRun(clientId, agentRunId)}/approve";
+    public static string ClientReject(Guid clientId, Guid agentRunId) => $"{ClientAgentRun(clientId, agentRunId)}/reject";
+    public static string ClientCancel(Guid clientId, Guid agentRunId) => $"{ClientAgentRun(clientId, agentRunId)}/cancel";
 
     public const string Steps = "/steps";
 

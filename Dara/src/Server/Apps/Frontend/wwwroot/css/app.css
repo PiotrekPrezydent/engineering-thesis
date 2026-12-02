@@ -1,0 +1,14 @@
+body {
+    font-family: system-ui, sans-serif;
+    margin: 0;
+}
+
+#blazor-error-ui {
+    display: none;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 0.6rem 1rem;
+    background: #ffffe0;
+}

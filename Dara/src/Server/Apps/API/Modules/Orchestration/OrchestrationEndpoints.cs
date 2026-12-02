@@ -1,12 +1,14 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Dara.Server.Apps.API.Common.Authentication;
+using Dara.Server.Apps.API.Common.Authorization;
 using Dara.Server.Apps.API.Common.Errors;
 using Dara.Server.BuildingBlocks.Application.Commands;
 using Dara.Server.Modules.Orchestration.Application;
 using Dara.Server.Modules.Orchestration.Application.AgentRuns.ApproveExecutionPlan;
 using Dara.Server.Modules.Orchestration.Application.AgentRuns.CancelAgentRun;
 using Dara.Server.Modules.Orchestration.Application.AgentRuns.GetAgentRun;
+using Dara.Server.Modules.Orchestration.Application.AgentRuns.GetAuthorAgentRuns;
 using Dara.Server.Modules.Orchestration.Application.AgentRuns.RejectExecutionPlan;
 using Dara.Server.Modules.Orchestration.Application.AgentRuns.ReportPlanStepResult;
 using Dara.Server.Modules.Orchestration.Application.Groups.EditApiKey;
@@ -15,6 +17,7 @@ using Dara.Server.Modules.Orchestration.Application.Groups.EditClientModelName;
 using Dara.Server.Modules.Orchestration.Application.Groups.EditEndpoint;
 using Dara.Server.Modules.Orchestration.Application.Groups.EditPromptMessagePrefix;
 using Dara.Server.Modules.Orchestration.Application.Groups.GetGroupAgentSettings;
+using Dara.Shared.Contracts.Auth;
 using Dara.Shared.Contracts.Groups;
 using Dara.Shared.Contracts.Orchestration;
 using Microsoft.AspNetCore.Mvc;
@@ -22,12 +25,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Server.Apps.API.Modules.Orchestration;
 
-// the author of a prompt reads, decides and cancels its agent run, the client a step went to sends its result (client
+// the author of a prompt reads, decides and cancels its agent run (the panel of its account does the same for it), the client a step went to sends its result (client
 // token); the panel of the owner of a group reads and edits its agent settings (panel cookie, as the owner client of
 // the group until TASK-ENG-030)
 public static class OrchestrationEndpoints
 {
-    // a result or a cancel may lose on the version of the run against the ack of the step or a disconnect
+    // a result or a decision may lose on the version of the run against the ack of the step or a disconnect
     private const int MaxRunAttempts = 3;
 
     public static IEndpointRouteBuilder MapOrchestrationEndpoints(this IEndpointRouteBuilder app)
@@ -39,6 +42,15 @@ public static class OrchestrationEndpoints
         runs.MapPost("/{agentRunId:guid}/approve", ApproveAsync);
         runs.MapPost("/{agentRunId:guid}/reject", RejectAsync);
         runs.MapPost("/{agentRunId:guid}/cancel", CancelAsync);
+
+        var clientRuns = app.MapGroup(AuthRoutes.AccountClientsGroup + "/{clientId:guid}/agent-runs")
+            .RequireAuthorization(AuthPolicies.Account)
+            .AddEndpointFilter<DomainProblems>();
+        clientRuns.MapGet("/", ListClientRunsAsync);
+        clientRuns.MapGet("/{agentRunId:guid}", GetClientRunAsync);
+        clientRuns.MapPost("/{agentRunId:guid}/approve", ApproveAsClientAsync);
+        clientRuns.MapPost("/{agentRunId:guid}/reject", RejectAsClientAsync);
+        clientRuns.MapPost("/{agentRunId:guid}/cancel", CancelAsClientAsync);
 
         app.MapGroup(AgentRunRoutes.Steps)
             .RequireAuthorization(AuthPolicies.Client)
@@ -65,15 +77,15 @@ public static class OrchestrationEndpoints
         return run is null ? DomainProblems.NotFound($"AgentRun {agentRunId} was not found") : TypedResults.Ok(run.ToSnapshot());
     }
 
-    private static async Task<IResult> ApproveAsync(Guid agentRunId, ClaimsPrincipal user, [FromServices] IOrchestrationModule orchestration)
+    private static async Task<IResult> ApproveAsync(Guid agentRunId, ClaimsPrincipal user, [FromServices] IServiceScopeFactory scopes)
     {
-        await orchestration.ExecuteCommandAsync(new ApproveExecutionPlanCommand(agentRunId, user.ClientId()));
+        await ExecuteOnRunAsync(scopes, new ApproveExecutionPlanCommand(agentRunId, user.ClientId()));
         return TypedResults.NoContent();
     }
 
-    private static async Task<IResult> RejectAsync(Guid agentRunId, ClaimsPrincipal user, [FromServices] IOrchestrationModule orchestration)
+    private static async Task<IResult> RejectAsync(Guid agentRunId, ClaimsPrincipal user, [FromServices] IServiceScopeFactory scopes)
     {
-        await orchestration.ExecuteCommandAsync(new RejectExecutionPlanCommand(agentRunId, user.ClientId()));
+        await ExecuteOnRunAsync(scopes, new RejectExecutionPlanCommand(agentRunId, user.ClientId()));
         return TypedResults.NoContent();
     }
 
@@ -81,6 +93,47 @@ public static class OrchestrationEndpoints
     private static async Task<IResult> CancelAsync(Guid agentRunId, ClaimsPrincipal user, [FromServices] IServiceScopeFactory scopes)
     {
         await ExecuteOnRunAsync(scopes, new CancelAgentRunCommand(agentRunId, user.ClientId()));
+        return TypedResults.NoContent();
+    }
+
+    // the panel reads and decides as the client of its account that authored the run
+    private static async Task<IResult> ListClientRunsAsync(Guid clientId, Guid? groupId, ClaimsPrincipal user, [FromServices] ActingClientResolver acting,
+        [FromServices] IOrchestrationModule orchestration)
+    {
+        var client = await acting.FromPanelAsync(user, clientId);
+        var runs = await orchestration.ExecuteQueryAsync<GetAuthorAgentRunsQuery, List<AuthorAgentRunDto>>(new GetAuthorAgentRunsQuery(client.ClientId, groupId));
+        return TypedResults.Ok(runs.Select(r => r.ToResponse()).ToList());
+    }
+
+    private static async Task<IResult> GetClientRunAsync(Guid clientId, Guid agentRunId, ClaimsPrincipal user, [FromServices] ActingClientResolver acting,
+        [FromServices] IOrchestrationModule orchestration)
+    {
+        var client = await acting.FromPanelAsync(user, clientId);
+        var run = await orchestration.ExecuteQueryAsync<GetAgentRunQuery, AgentRunDto?>(new GetAgentRunQuery(agentRunId, client.ClientId));
+        return run is null ? DomainProblems.NotFound($"AgentRun {agentRunId} was not found") : TypedResults.Ok(run.ToSnapshot());
+    }
+
+    private static async Task<IResult> ApproveAsClientAsync(Guid clientId, Guid agentRunId, ClaimsPrincipal user, [FromServices] ActingClientResolver acting,
+        [FromServices] IServiceScopeFactory scopes)
+    {
+        var client = await acting.FromPanelAsync(user, clientId);
+        await ExecuteOnRunAsync(scopes, new ApproveExecutionPlanCommand(agentRunId, client.ClientId));
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<IResult> RejectAsClientAsync(Guid clientId, Guid agentRunId, ClaimsPrincipal user, [FromServices] ActingClientResolver acting,
+        [FromServices] IServiceScopeFactory scopes)
+    {
+        var client = await acting.FromPanelAsync(user, clientId);
+        await ExecuteOnRunAsync(scopes, new RejectExecutionPlanCommand(agentRunId, client.ClientId));
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<IResult> CancelAsClientAsync(Guid clientId, Guid agentRunId, ClaimsPrincipal user, [FromServices] ActingClientResolver acting,
+        [FromServices] IServiceScopeFactory scopes)
+    {
+        var client = await acting.FromPanelAsync(user, clientId);
+        await ExecuteOnRunAsync(scopes, new CancelAgentRunCommand(agentRunId, client.ClientId));
         return TypedResults.NoContent();
     }
 

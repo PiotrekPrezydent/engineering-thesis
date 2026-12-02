@@ -32,6 +32,11 @@
       <ProjectReference Include="..\..\Modules\Authorization\Infrastructure\Dara.Server.Modules.Authorization.Infrastructure.csproj" />
     </ItemGroup>
 
+    <!-- only the static web assets of the panel, not its webassembly assemblies -->
+    <ItemGroup>
+      <ProjectReference Include="..\Frontend\Dara.Server.Apps.Frontend.csproj" ReferenceOutputAssembly="false" />
+    </ItemGroup>
+
     <!-- the sample plugins are built and copied next to the host, the seeder reads them as files and never runs them -->
     <ItemGroup>
       <ProjectReference Include="..\..\..\Clients\Plugins\Files\Clients.Plugins.Files.csproj" />

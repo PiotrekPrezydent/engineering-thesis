@@ -1,5 +1,7 @@
 using Dara.Server.Modules.Orchestration.Application.AgentRuns.GetAgentRun;
+using Dara.Server.Modules.Orchestration.Application.AgentRuns.GetAuthorAgentRuns;
 using Dara.Server.Modules.Orchestration.Application.Groups.GetGroupAgentSettings;
+using Dara.Shared.Contracts.Orchestration;
 using Dara.Shared.Contracts.StateSnapshots;
 using IntegrationPlanStepSnapshot = Dara.Server.Modules.Orchestration.Integration.PlanStepSnapshot;
 
@@ -23,6 +25,11 @@ public static class OrchestrationContractMapping
     {
         return new AgentRunSnapshot(agentRun.AgentRunId, agentRun.GroupId, agentRun.AuthorId, agentRun.MessageId, agentRun.Prompt,
             agentRun.Status, agentRun.FailureReason, agentRun.StartedAt, agentRun.EndedAt, agentRun.Steps.Select(s => s.ToSnapshot()).ToList());
+    }
+
+    public static AgentRunSummaryResponse ToResponse(this AuthorAgentRunDto run)
+    {
+        return new AgentRunSummaryResponse(run.AgentRunId, run.GroupId, run.Prompt, run.Status, run.FailureReason, run.StartedAt, run.EndedAt, run.StepCount);
     }
 
     public static GroupAgentSettingsSnapshot ToSnapshot(this GroupAgentSettingsDto settings)

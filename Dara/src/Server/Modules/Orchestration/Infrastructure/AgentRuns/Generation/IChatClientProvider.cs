@@ -8,5 +8,8 @@ public interface IChatClientProvider
 {
     string ProviderName { get; }
 
+    // false for a provider that needs neither an api key nor a model name (the offline dev provider)
+    bool RequiresCredentials => true;
+
     IChatClient Create(string apiKey, string modelName, Uri? endpoint);
 }

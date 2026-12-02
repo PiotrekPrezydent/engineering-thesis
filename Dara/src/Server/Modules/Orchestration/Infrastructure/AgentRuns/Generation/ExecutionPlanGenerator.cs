@@ -29,10 +29,10 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
         if (provider is null)
             return Failed($"unknown chat client provider '{settings.ProviderName}'");
 
-        if (string.IsNullOrWhiteSpace(request.ApiKey))
+        if (provider.RequiresCredentials && string.IsNullOrWhiteSpace(request.ApiKey))
             return Failed("the group has no api key");
 
-        if (string.IsNullOrWhiteSpace(settings.ModelName))
+        if (provider.RequiresCredentials && string.IsNullOrWhiteSpace(settings.ModelName))
             return Failed("the group has no model name");
 
         if (request.Tools.Count == 0)

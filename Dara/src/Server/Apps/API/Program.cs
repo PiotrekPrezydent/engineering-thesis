@@ -18,6 +18,7 @@ using Dara.Server.Modules.Authorization.Infrastructure;
 using Dara.Server.Modules.Groups.Infrastructure;
 using Dara.Server.Modules.Identity.Infrastructure;
 using Dara.Server.Modules.Orchestration.Infrastructure;
+using Dara.Server.Modules.Orchestration.Infrastructure.AgentRuns.Generation;
 using Dara.Server.Modules.Plugins.Infrastructure;
 using Dara.Shared.Common.Configuration;
 using Dara.Shared.Contracts;
@@ -42,11 +43,20 @@ public class Program
             new GroupsCompositionRoot(),
             new PluginsCompositionRoot(),
             // the hub of the host is the presence of participants and the way of plan steps to clients
-            new OrchestrationCompositionRoot { ParticipantPresence = new HubParticipantPresence(), PlanStepDispatcher = new HubPlanStepDispatcher() }
+            new OrchestrationCompositionRoot(ChatClientProviders(), new ExecutionPlanGeneratorOptions()) { ParticipantPresence = new HubParticipantPresence(), PlanStepDispatcher = new HubPlanStepDispatcher() }
         };
 
         var app = CreateApplication(args, modulesRoots);
         app.Run();
+    }
+
+    // google only; the offline dev provider (a plan without a model) only in the Development environment
+    private static IReadOnlyList<IChatClientProvider> ChatClientProviders()
+    {
+        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT");
+        return string.Equals(environment, Environments.Development, StringComparison.OrdinalIgnoreCase)
+            ? [new GoogleChatClientProvider(), new DevChatClientProvider()]
+            : [new GoogleChatClientProvider()];
     }
 
     // modules build their containers before the host, so tests pass their own roots here (e.g. a scripted model provider);
@@ -55,7 +65,16 @@ public class Program
     public static WebApplication CreateApplication(string[] args, IReadOnlyList<IModuleCompositionRoot> modulesRoots, Action<WebApplication>? mapExtra = null,
         Action<IServiceCollection>? configureServices = null)
     {
-        var builder = WebApplication.CreateBuilder(args);
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            Args = args,
+            // tests run from their own assembly; the static web assets manifests carry the name of this host
+            ApplicationName = typeof(Program).Assembly.GetName().Name
+        });
+        // the files of the panel from the build output outside development (the test host); Development does it alone
+        // and a published app has no runtime manifest, so this does nothing there
+        if (!builder.Environment.IsDevelopment())
+            builder.WebHost.UseStaticWebAssets();
 
         var timing = SignalRTimingOptions.Read(builder.Configuration);
         builder.Services.AddSignalR(options =>
@@ -99,6 +118,18 @@ public class Program
         var app = builder.Build();
         app.BindOrchestrationHostPorts(modulesRoots);
 
+        // /panel without the slash is outside the base uri of the panel router
+        app.Use(async (context, next) =>
+        {
+            if (string.Equals(context.Request.Path.Value, "/panel", StringComparison.OrdinalIgnoreCase))
+            {
+                context.Response.Redirect("/panel/");
+                return;
+            }
+
+            await next(context);
+        });
+
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseAntiforgery();
@@ -112,6 +143,12 @@ public class Program
         //
         // }
         // await app.StopAsync();
+
+        // the panel files and its deep links need no session (the fallback policy requires one); the api keeps its policies
+        app.MapStaticAssets().AllowAnonymous();
+        app.MapFallbackToFile("panel/{*path:nonfile}", "panel/index.html").AllowAnonymous();
+        // a missing file of the panel (a dot in the last segment) is a plain 404, not the fallback policy's 401
+        app.MapFallback("panel/{*path}", () => Results.NotFound()).AllowAnonymous();
 
         app.MapIdentityApi();
         app.MapAuthorizationApi();
