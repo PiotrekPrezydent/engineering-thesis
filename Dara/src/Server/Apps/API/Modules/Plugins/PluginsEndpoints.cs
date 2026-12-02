@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Dara.Server.Apps.API.Common.Authentication;
 using Dara.Server.Apps.API.Common.Authorization;
 using Dara.Server.Apps.API.Common.Errors;
+using Dara.Server.BuildingBlocks.Application.Commands;
 using Dara.Server.BuildingBlocks.Domain.Exceptions;
 using Dara.Server.Modules.Plugins.Application;
 using Dara.Server.Modules.Plugins.Application.Collections.CreateCollection;
@@ -43,6 +44,7 @@ using Dara.Server.Modules.Plugins.Domain.Types;
 using Dara.Shared.Contracts.Auth;
 using Dara.Shared.Contracts.Plugins;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using ModuleClientPlugin = Dara.Server.Modules.Plugins.Application.Installations.GetClientPlugins.ClientPluginDto;
 
 namespace Dara.Server.Apps.API.Modules.Plugins;
@@ -52,6 +54,10 @@ namespace Dara.Server.Apps.API.Modules.Plugins;
 // forms, so they need the antiforgery token of the panel
 public static class PluginsEndpoints
 {
+    // a change of an installation can meet another one saved first: the device confirms while the panel switches a
+    // function on, or a cascade republishes the installation
+    private const int MaxInstallationAttempts = 5;
+
     public static IEndpointRouteBuilder MapPluginsEndpoints(this IEndpointRouteBuilder app)
     {
         MapCollections(app);
@@ -246,36 +252,43 @@ public static class PluginsEndpoints
             .RequireAuthorization(AuthPolicies.Account)
             .AddEndpointFilter<DomainProblems>();
 
-        group.MapPost("/enable", (Guid clientId, Guid installationId, ClaimsPrincipal user, [FromServices] ActingClientResolver acting, [FromServices] IPluginsModule plugins) =>
-            RunAsync(acting, plugins, user, clientId, installationId, () => plugins.ExecuteCommandAsync(new EnableInstallationCommand(installationId))));
+        group.MapPost("/enable", (Guid clientId, Guid installationId, ClaimsPrincipal user, [FromServices] ActingClientResolver acting, [FromServices] IPluginsModule plugins,
+            [FromServices] IServiceScopeFactory scopes) =>
+            RunAsync(acting, plugins, scopes, user, clientId, installationId, new EnableInstallationCommand(installationId)));
 
-        group.MapPost("/disable", (Guid clientId, Guid installationId, ClaimsPrincipal user, [FromServices] ActingClientResolver acting, [FromServices] IPluginsModule plugins) =>
-            RunAsync(acting, plugins, user, clientId, installationId, () => plugins.ExecuteCommandAsync(new DisableInstallationCommand(installationId))));
+        group.MapPost("/disable", (Guid clientId, Guid installationId, ClaimsPrincipal user, [FromServices] ActingClientResolver acting, [FromServices] IPluginsModule plugins,
+            [FromServices] IServiceScopeFactory scopes) =>
+            RunAsync(acting, plugins, scopes, user, clientId, installationId, new DisableInstallationCommand(installationId)));
 
         group.MapPost("/functions/{functionName}/enable",
-            (Guid clientId, Guid installationId, string functionName, ClaimsPrincipal user, [FromServices] ActingClientResolver acting, [FromServices] IPluginsModule plugins) =>
-                RunAsync(acting, plugins, user, clientId, installationId, () => plugins.ExecuteCommandAsync(new EnableInstallationFunctionCommand(installationId, functionName))));
+            (Guid clientId, Guid installationId, string functionName, ClaimsPrincipal user, [FromServices] ActingClientResolver acting, [FromServices] IPluginsModule plugins,
+                [FromServices] IServiceScopeFactory scopes) =>
+                RunAsync(acting, plugins, scopes, user, clientId, installationId, new EnableInstallationFunctionCommand(installationId, functionName)));
 
         group.MapPost("/functions/{functionName}/disable",
-            (Guid clientId, Guid installationId, string functionName, ClaimsPrincipal user, [FromServices] ActingClientResolver acting, [FromServices] IPluginsModule plugins) =>
-                RunAsync(acting, plugins, user, clientId, installationId, () => plugins.ExecuteCommandAsync(new DisableInstallationFunctionCommand(installationId, functionName))));
+            (Guid clientId, Guid installationId, string functionName, ClaimsPrincipal user, [FromServices] ActingClientResolver acting, [FromServices] IPluginsModule plugins,
+                [FromServices] IServiceScopeFactory scopes) =>
+                RunAsync(acting, plugins, scopes, user, clientId, installationId, new DisableInstallationFunctionCommand(installationId, functionName)));
 
         group.MapPut("/variables/{variableId:guid}",
             (Guid clientId, Guid installationId, Guid variableId, VariableValueRequest request, ClaimsPrincipal user, [FromServices] ActingClientResolver acting,
-                [FromServices] IPluginsModule plugins) =>
-                RunAsync(acting, plugins, user, clientId, installationId, () => plugins.ExecuteCommandAsync(new SetInstallationVariableCommand(installationId, variableId, request.ValueJson))));
+                [FromServices] IPluginsModule plugins, [FromServices] IServiceScopeFactory scopes) =>
+                RunAsync(acting, plugins, scopes, user, clientId, installationId, new SetInstallationVariableCommand(installationId, variableId, request.ValueJson)));
 
         group.MapDelete("/variables/{variableId:guid}",
-            (Guid clientId, Guid installationId, Guid variableId, ClaimsPrincipal user, [FromServices] ActingClientResolver acting, [FromServices] IPluginsModule plugins) =>
-                RunAsync(acting, plugins, user, clientId, installationId, () => plugins.ExecuteCommandAsync(new ResetInstallationVariableCommand(installationId, variableId))));
+            (Guid clientId, Guid installationId, Guid variableId, ClaimsPrincipal user, [FromServices] ActingClientResolver acting, [FromServices] IPluginsModule plugins,
+                [FromServices] IServiceScopeFactory scopes) =>
+                RunAsync(acting, plugins, scopes, user, clientId, installationId, new ResetInstallationVariableCommand(installationId, variableId)));
 
         group.MapPut("/auto-update",
-            (Guid clientId, Guid installationId, AutoUpdateRequest request, ClaimsPrincipal user, [FromServices] ActingClientResolver acting, [FromServices] IPluginsModule plugins) =>
-                RunAsync(acting, plugins, user, clientId, installationId, () => plugins.ExecuteCommandAsync(new SetInstallationAutoUpdateCommand(installationId, request.Enabled))));
+            (Guid clientId, Guid installationId, AutoUpdateRequest request, ClaimsPrincipal user, [FromServices] ActingClientResolver acting, [FromServices] IPluginsModule plugins,
+                [FromServices] IServiceScopeFactory scopes) =>
+                RunAsync(acting, plugins, scopes, user, clientId, installationId, new SetInstallationAutoUpdateCommand(installationId, request.Enabled)));
 
         group.MapPost("/update",
-            (Guid clientId, Guid installationId, UpdateInstallationRequest request, ClaimsPrincipal user, [FromServices] ActingClientResolver acting, [FromServices] IPluginsModule plugins) =>
-                RunAsync(acting, plugins, user, clientId, installationId, () => plugins.ExecuteCommandAsync(new UpdateInstallationCommand(installationId, request.ReleaseId))));
+            (Guid clientId, Guid installationId, UpdateInstallationRequest request, ClaimsPrincipal user, [FromServices] ActingClientResolver acting, [FromServices] IPluginsModule plugins,
+                [FromServices] IServiceScopeFactory scopes) =>
+                RunAsync(acting, plugins, scopes, user, clientId, installationId, new UpdateInstallationCommand(installationId, request.ReleaseId)));
     }
 
     // the client device reads its plugins, downloads the file of its target release and confirms or reports a failure
@@ -298,30 +311,48 @@ public static class PluginsEndpoints
         });
 
         group.MapPost("/installations/{installationId:guid}/confirm", async (Guid installationId, ConfirmInstalledRequest request, ClaimsPrincipal user,
-            [FromServices] IPluginsModule plugins) =>
+            [FromServices] IServiceScopeFactory scopes) =>
         {
-            await plugins.ExecuteCommandAsync(new ConfirmInstallationCommand(user.ClientId(), installationId, request.ReleaseId, request.Hash));
+            await ExecuteOnInstallationAsync(scopes, new ConfirmInstallationCommand(user.ClientId(), installationId, request.ReleaseId, request.Hash));
             return TypedResults.NoContent();
         });
 
         group.MapPost("/installations/{installationId:guid}/failure", async (Guid installationId, ReportFailureRequest request, ClaimsPrincipal user,
-            [FromServices] IPluginsModule plugins) =>
+            [FromServices] IServiceScopeFactory scopes) =>
         {
-            await plugins.ExecuteCommandAsync(new ReportInstallationFailureCommand(user.ClientId(), installationId, request.ReleaseId, request.Reason));
+            await ExecuteOnInstallationAsync(scopes, new ReportInstallationFailureCommand(user.ClientId(), installationId, request.ReleaseId, request.Reason));
             return TypedResults.NoContent();
         });
     }
 
-    private static async Task<IResult> RunAsync(ActingClientResolver acting, IPluginsModule plugins, ClaimsPrincipal user, Guid clientId, Guid installationId,
-        Func<Task> command)
+    private static async Task<IResult> RunAsync<TCommand>(ActingClientResolver acting, IPluginsModule plugins, IServiceScopeFactory scopes, ClaimsPrincipal user,
+        Guid clientId, Guid installationId, TCommand command) where TCommand : ICommand
     {
         var client = await acting.FromPanelAsync(user, clientId);
         var installations = await plugins.ExecuteQueryAsync<GetClientInstallationsQuery, IReadOnlyList<InstallationDto>>(new GetClientInstallationsQuery(client.ClientId));
         if (installations.All(i => i.Id != installationId))
             throw new EntityNotFoundException("PluginInstallation", installationId);
 
-        await command();
+        await ExecuteOnInstallationAsync(scopes, command);
         return TypedResults.NoContent();
+    }
+
+    // each attempt reads the installation again in a scope of its own, a failed save leaves its scope with a stale copy
+    private static async Task ExecuteOnInstallationAsync<TCommand>(IServiceScopeFactory scopes, TCommand command) where TCommand : ICommand
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            try
+            {
+                await scope.ServiceProvider.GetRequiredService<IPluginsModule>().ExecuteCommandAsync(command);
+                return;
+            }
+            catch (DbUpdateConcurrencyException) when (attempt < MaxInstallationAttempts)
+            {
+                // the other change was saved first, the next attempt sees it
+            }
+        }
     }
 
     private static async Task<byte[]> ReadAsync(IFormFile file)

@@ -14,6 +14,8 @@
         <!-- the client side of the client-server tests, the same packages as the cli -->
         <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.15" />
         <PackageReference Include="TypedSignalR.Client" Version="2.0.0" />
+        <!-- plugin .dll files compiled in the tests of the client library -->
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
     </ItemGroup>
 
     <ItemGroup>
@@ -44,6 +46,7 @@
              and presence of the module tests are not needed here, the hub of the host is the real one -->
         <Compile Include="..\..\Modules\Orchestration\Tests\IntegrationTests\Fakes\ScriptedChatClientProvider.cs" LinkBase="Fakes" />
         <Compile Include="..\..\Modules\Orchestration\Tests\IntegrationTests\Fakes\ScriptedPlanningChatClient.cs" LinkBase="Fakes" />
+        <Compile Include="..\..\Modules\Plugins\Tests\IntegrationTests\TestAssemblies.cs" LinkBase="Clients" />
     </ItemGroup>
 
 </Project>

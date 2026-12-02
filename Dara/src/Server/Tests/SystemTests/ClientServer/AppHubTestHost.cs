@@ -68,7 +68,7 @@ public class AppHubTestHost : IAsyncDisposable
     public TimeSpan ClientServerTimeout { get; private init; } = Connections.ClientServerTimeout;
 
     private AppHubTestHost(TimeSpan? accessTokenLifetime, Action<WebApplication>? mapExtra, int? clientCodePermitsPerMinute, HubTiming? timing,
-        TimeSpan? stepAckTimeout)
+        TimeSpan? stepAckTimeout, string? seedPassword)
     {
         // the hub of the host is the presence of participants and the way of plan steps to the test clients, like in the api
         OrchestrationRoot = new OrchestrationCompositionRoot([Model], new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5))
@@ -79,13 +79,17 @@ public class AppHubTestHost : IAsyncDisposable
         };
         PluginsRoot = new PluginsCompositionRoot { ProcessingOptions = ModulesHost.ProcessingOptions, FilesOptions = new PluginFilesOptions { Folder = _pluginFiles } };
 
-        // same order as in the api host, the seed is off so tests see only their own data
+        // same order as in the api host, the seed is off so tests see only their own data; a test of the seed gives the
+        // password of the seeded accounts and waits longer, hosts of other tests run at the same time
         IModuleCompositionRoot[] roots = [IdentityRoot, AuthorizationRoot, GroupsRoot, PluginsRoot, OrchestrationRoot];
         List<string> args =
         [
-            "--urls", "http://127.0.0.1:0", "--Seed:Enabled", "false", "--Logging:LogLevel:Default", "Warning",
-            "--Jwt:SigningKey", SigningKey
+            "--urls", "http://127.0.0.1:0", "--Logging:LogLevel:Default", "Warning", "--Jwt:SigningKey", SigningKey
         ];
+        if (seedPassword is null)
+            args.AddRange(["--Seed:Enabled", "false"]);
+        else
+            args.AddRange(["--Seed:Enabled", "true", "--Seed:UserPassword", seedPassword, "--Seed:WaitTimeout", "00:00:30"]);
         if (accessTokenLifetime is { } lifetime)
             args.AddRange(["--Jwt:AccessTokenLifetime", lifetime.ToString("c")]);
         if (timing is { } hub)
@@ -102,11 +106,13 @@ public class AppHubTestHost : IAsyncDisposable
         _app = ApiProgram.CreateApplication(args.ToArray(), roots, mapExtra);
     }
 
-    // stepAckTimeout: how long the host waits for the ack of a plan step (Orchestration:StepAckTimeoutSeconds)
+    // stepAckTimeout: how long the host waits for the ack of a plan step (Orchestration:StepAckTimeoutSeconds);
+    // seedPassword: the startup seed runs (accounts bob and room-101 with this password), it is done when this returns
     public static async Task<AppHubTestHost> StartAsync(CancellationToken cancellationToken, TimeSpan? accessTokenLifetime = null,
-        Action<WebApplication>? mapExtra = null, int? clientCodePermitsPerMinute = null, HubTiming? timing = null, TimeSpan? stepAckTimeout = null)
+        Action<WebApplication>? mapExtra = null, int? clientCodePermitsPerMinute = null, HubTiming? timing = null, TimeSpan? stepAckTimeout = null,
+        string? seedPassword = null)
     {
-        var host = new AppHubTestHost(accessTokenLifetime, mapExtra, clientCodePermitsPerMinute, timing, stepAckTimeout);
+        var host = new AppHubTestHost(accessTokenLifetime, mapExtra, clientCodePermitsPerMinute, timing, stepAckTimeout, seedPassword);
         await host._app.StartAsync(cancellationToken);
 
         // kestrel puts the port it got for port 0 into the addresses
@@ -309,7 +315,8 @@ public class AppHubTestHost : IAsyncDisposable
             throw new InvalidOperationException($"{what} failed: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
     }
 
-    private async Task WaitForClientAsync(Guid userId, Guid clientId)
+    // every module knows the account and its client
+    public async Task WaitForClientAsync(Guid userId, Guid clientId)
     {
         var clients = await QueryAsync<IIdentityModule, List<ClientDto>>(module =>
             module.ExecuteQueryAsync<GetClientsQuery, List<ClientDto>>(new GetClientsQuery([clientId])));
