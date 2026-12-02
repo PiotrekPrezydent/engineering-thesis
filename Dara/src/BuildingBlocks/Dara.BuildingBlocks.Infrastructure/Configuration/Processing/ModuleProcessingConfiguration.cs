@@ -4,7 +4,7 @@ using Dara.BuildingBlocks.Infrastructure.Common.Visitors;
 using Dara.BuildingBlocks.Infrastructure.Processing.Commands;
 using Dara.BuildingBlocks.Infrastructure.Processing.DomainEvents;
 using Dara.BuildingBlocks.Infrastructure.Processing.InternalCommands;
-using Dara.Shared.Attributes;
+using Dara.Analyzers.Attributes;
 
 namespace Dara.BuildingBlocks.Infrastructure.Configuration.Processing;
 

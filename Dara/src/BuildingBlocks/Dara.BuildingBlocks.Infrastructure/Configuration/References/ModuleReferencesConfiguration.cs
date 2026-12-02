@@ -2,7 +2,7 @@ using System.Reflection;
 using Dara.BuildingBlocks.Application;
 using Dara.BuildingBlocks.Infrastructure.Common.Types;
 using Dara.BuildingBlocks.Infrastructure.Common.Visitors;
-using Dara.Shared.Attributes;
+using Dara.Analyzers.Attributes;
 
 namespace Dara.BuildingBlocks.Infrastructure.Configuration.References;
 

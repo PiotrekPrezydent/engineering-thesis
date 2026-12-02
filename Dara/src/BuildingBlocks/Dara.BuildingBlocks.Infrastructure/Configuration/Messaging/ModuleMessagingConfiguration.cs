@@ -4,7 +4,7 @@ using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Persistence;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Processing;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Persistence;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Processing;
-using Dara.Shared.Attributes;
+using Dara.Analyzers.Attributes;
 
 namespace Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
 

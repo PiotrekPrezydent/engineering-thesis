@@ -2,7 +2,7 @@ namespace Dara.Analyzers.Attributes;
 
 public static class AttributeNames
 {
-    public const string AttributesNamespace = "Dara.Shared.Attributes";
+    public const string AttributesNamespace = "Dara.Analyzers.Attributes";
 
     public const string GenerateBuilderAttributeName = "GenerateBuilderAttribute";
 

@@ -1,7 +1,7 @@
 using Dara.BuildingBlocks.Infrastructure.Common.Types;
 using Dara.BuildingBlocks.Infrastructure.Common.Visitors;
 using Dara.BuildingBlocks.Infrastructure.Mediation.HandlerResolving;
-using Dara.Shared.Attributes;
+using Dara.Analyzers.Attributes;
 
 namespace Dara.BuildingBlocks.Infrastructure.Configuration.Mediation;
 
