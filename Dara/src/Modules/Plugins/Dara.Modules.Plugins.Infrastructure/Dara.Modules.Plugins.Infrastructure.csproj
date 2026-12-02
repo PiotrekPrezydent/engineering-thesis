@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Reflection.MetadataLoadContext" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\Dara.BuildingBlocks.Infrastructure\Dara.BuildingBlocks.Infrastructure.csproj" />
+    <ProjectReference Include="..\Dara.Modules.Plugins.Application\Dara.Modules.Plugins.Application.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+    <PropertyGroup>
+        <AllowMissingPrunePackageData>true</AllowMissingPrunePackageData>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+    
+    <ItemGroup>
+        <None Include=".env" Condition="Exists('.env')">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.10" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\..\Shared\Dara.Contracts\Dara.Contracts.csproj" />
+      <ProjectReference Include="..\..\BuildingBlocks\Dara.BuildingBlocks.Infrastructure\Dara.BuildingBlocks.Infrastructure.csproj" />
+      <ProjectReference Include="..\..\Modules\Groups\Dara.Modules.Groups.Infrastructure\Dara.Modules.Groups.Infrastructure.csproj" />
+      <ProjectReference Include="..\..\Modules\Groups\Dara.Modules.Groups.Integration\Dara.Modules.Groups.Integration.csproj" />
+      <ProjectReference Include="..\..\Modules\Identity\Dara.Modules.Identity.Application\Dara.Modules.Identity.Application.csproj" />
+      <ProjectReference Include="..\..\Modules\Identity\Dara.Modules.Identity.Infrastructure\Dara.Modules.Identity.Infrastructure.csproj" />
+      <ProjectReference Include="..\..\Modules\Orchestration\Dara.Modules.Orchestration.Infrastructure\Dara.Modules.Orchestration.Infrastructure.csproj" />
+      <ProjectReference Include="..\..\Modules\Orchestration\Dara.Modules.Orchestration.Integration\Dara.Modules.Orchestration.Integration.csproj" />
+      <ProjectReference Include="..\..\Modules\Plugins\Dara.Modules.Plugins.Infrastructure\Dara.Modules.Plugins.Infrastructure.csproj" />
+      <ProjectReference Include="..\..\Modules\Plugins\Dara.Modules.Plugins.Integration\Dara.Modules.Plugins.Integration.csproj" />
+      <ProjectReference Include="..\..\Modules\Identity\Dara.Modules.Identity.Integration\Dara.Modules.Identity.Integration.csproj" />
+      <ProjectReference Include="..\..\Modules\Authorization\Dara.Modules.Authorization.Infrastructure\Dara.Modules.Authorization.Infrastructure.csproj" />
+    </ItemGroup>
+
+    <!-- only the static web assets of the panel, not its webassembly assemblies -->
+    <ItemGroup>
+      <ProjectReference Include="..\..\Clients\Dara.Clients.Web\Dara.Clients.Web.csproj" ReferenceOutputAssembly="false" />
+    </ItemGroup>
+
+    <!-- the sample plugins are built and copied next to the host, the seeder reads them as files and never runs them -->
+    <ItemGroup>
+      <ProjectReference Include="..\..\..\plugins\Dara.Plugins.Files\Dara.Plugins.Files.csproj" />
+      <ProjectReference Include="..\..\..\plugins\Dara.Plugins.Lights\Dara.Plugins.Lights.csproj" />
+      <ProjectReference Include="..\..\..\plugins\Dara.Plugins.Music\Dara.Plugins.Music.csproj" />
+      <ProjectReference Include="..\..\..\plugins\Dara.Plugins.RoomComputer\Dara.Plugins.RoomComputer.csproj" />
+    </ItemGroup>
+    
+</Project>

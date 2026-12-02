@@ -1,93 +1,88 @@
 <Solution>
-  <Folder Name="/Clients/">
-    <Project Path="src/Clients/Core/Dara.Clients.Core.csproj" />
+  <Folder Name="/plugins/">
+    <Project Path="plugins/Dara.Plugins.Files/Dara.Plugins.Files.csproj" />
+    <Project Path="plugins/Dara.Plugins.Lights/Dara.Plugins.Lights.csproj" />
+    <Project Path="plugins/Dara.Plugins.Music/Dara.Plugins.Music.csproj" />
+    <Project Path="plugins/Dara.Plugins.RoomComputer/Dara.Plugins.RoomComputer.csproj" />
   </Folder>
-  <Folder Name="/Clients/Core/Tests/">
-    <Project Path="src/Clients/Core/Tests/UnitTests/Dara.Clients.Core.UnitTests.csproj" />
+  <Folder Name="/samples/">
+    <Project Path="samples/ToolCalling/ToolCalling.csproj" />
   </Folder>
-  <Folder Name="/Clients/Apps/">
-    <Project Path="src/Clients/Apps/CLI/Dara.Clients.Apps.CLI.csproj" />
+  <Folder Name="/src/" />
+  <Folder Name="/src/Api/">
+    <Project Path="src/Api/Dara.Api/Dara.Api.csproj" />
   </Folder>
-  <Folder Name="/Clients/Plugins/">
-    <Project Path="src/Clients/Plugins/Files/Clients.Plugins.Files.csproj" />
-    <Project Path="src/Clients/Plugins/Lights/Clients.Plugins.Lights.csproj" />
-    <Project Path="src/Clients/Plugins/Music/Clients.Plugins.Music.csproj" />
-    <Project Path="src/Clients/Plugins/RoomComputer/Clients.Plugins.RoomComputer.csproj" />
+  <Folder Name="/src/BuildingBlocks/">
+    <Project Path="src/BuildingBlocks/Dara.BuildingBlocks.Application/Dara.BuildingBlocks.Application.csproj" />
+    <Project Path="src/BuildingBlocks/Dara.BuildingBlocks.Domain/Dara.BuildingBlocks.Domain.csproj" />
+    <Project Path="src/BuildingBlocks/Dara.BuildingBlocks.Infrastructure/Dara.BuildingBlocks.Infrastructure.csproj" />
+    <Project Path="src/BuildingBlocks/Dara.BuildingBlocks.Integration/Dara.BuildingBlocks.Integration.csproj" />
   </Folder>
-  
-  <Folder Name="/Server/" />
-  <Folder Name="/Server/Apps/">
-    <Project Path="src/Server/Apps/API/Dara.Server.Apps.API.csproj" />
-    <Project Path="src/Server/Apps/Frontend/Dara.Server.Apps.Frontend.csproj" />
+  <Folder Name="/src/Clients/">
+    <Project Path="src/Clients/Dara.Clients.Cli/Dara.Clients.Cli.csproj" />
+    <Project Path="src/Clients/Dara.Clients.Sdk/Dara.Clients.Sdk.csproj" />
+    <Project Path="src/Clients/Dara.Clients.Web/Dara.Clients.Web.csproj" />
   </Folder>
-  
-  <Folder Name="/Server/BuildingBlocks/">
-    <Project Path="src/Server/BuildingBlocks/Application/Dara.Server.BuildingBlocks.Application.csproj" />
-    <Project Path="src/Server/BuildingBlocks/Domain/Dara.Server.BuildingBlocks.Domain.csproj" />
-    <Project Path="src/Server/BuildingBlocks/Infrastructure/Dara.Server.BuildingBlocks.Infrastructure.csproj" />
-    <Project Path="src/Server/BuildingBlocks/Integration/Dara.Server.BuildingBlocks.Integration.csproj" />
+  <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Authorization/">
+    <Project Path="src/Modules/Authorization/Dara.Modules.Authorization.Application/Dara.Modules.Authorization.Application.csproj" />
+    <Project Path="src/Modules/Authorization/Dara.Modules.Authorization.Domain/Dara.Modules.Authorization.Domain.csproj" />
+    <Project Path="src/Modules/Authorization/Dara.Modules.Authorization.Infrastructure/Dara.Modules.Authorization.Infrastructure.csproj" />
+    <Project Path="src/Modules/Authorization/Dara.Modules.Authorization.Integration/Dara.Modules.Authorization.Integration.csproj" />
   </Folder>
-  <Folder Name="/Server/BuildingBlocks/Tests/">
-    <Project Path="src/Server/BuildingBlocks/Tests/UnitTests/Dara.Server.BuildingBlocks.UnitTests.csproj" />
+  <Folder Name="/src/Modules/Groups/">
+    <Project Path="src/Modules/Groups/Dara.Modules.Groups.Application/Dara.Modules.Groups.Application.csproj" />
+    <Project Path="src/Modules/Groups/Dara.Modules.Groups.Domain/Dara.Modules.Groups.Domain.csproj" />
+    <Project Path="src/Modules/Groups/Dara.Modules.Groups.Infrastructure/Dara.Modules.Groups.Infrastructure.csproj" />
+    <Project Path="src/Modules/Groups/Dara.Modules.Groups.Integration/Dara.Modules.Groups.Integration.csproj" />
   </Folder>
-  
-  <Folder Name="/Server/Modules/" />
-  <Folder Name="/Server/Modules/Authorization/">
-    <Project Path="src/Server/Modules/Authorization/Application/Dara.Server.Modules.Authorization.Application.csproj" />
-    <Project Path="src/Server/Modules/Authorization/Domain/Dara.Server.Modules.Authorization.Domain.csproj" />
-    <Project Path="src/Server/Modules/Authorization/Infrastructure/Dara.Server.Modules.Authorization.Infrastructure.csproj" />
-    <Project Path="src/Server/Modules/Authorization/Integration/Dara.Server.Modules.Authorization.Integration.csproj" />
+  <Folder Name="/src/Modules/Identity/">
+    <Project Path="src/Modules/Identity/Dara.Modules.Identity.Application/Dara.Modules.Identity.Application.csproj" />
+    <Project Path="src/Modules/Identity/Dara.Modules.Identity.Domain/Dara.Modules.Identity.Domain.csproj" />
+    <Project Path="src/Modules/Identity/Dara.Modules.Identity.Infrastructure/Dara.Modules.Identity.Infrastructure.csproj" />
+    <Project Path="src/Modules/Identity/Dara.Modules.Identity.Integration/Dara.Modules.Identity.Integration.csproj" />
   </Folder>
-  <Folder Name="/Server/Modules/Authorization/Tests/">
-    <Project Path="src/Server/Modules/Authorization/Tests/IntegrationTests/Dara.Server.Modules.Authorization.IntegrationTests.csproj" />
-    <Project Path="src/Server/Modules/Authorization/Tests/UnitTests/Dara.Server.Modules.Authorization.UnitTests.csproj" />
-  </Folder>  <Folder Name="/Server/Modules/Groups/">
-    <Project Path="src/Server/Modules/Groups/Application/Dara.Server.Modules.Groups.Application.csproj" />
-    <Project Path="src/Server/Modules/Groups/Domain/Dara.Server.Modules.Groups.Domain.csproj" />
-    <Project Path="src/Server/Modules/Groups/Infrastructure/Dara.Server.Modules.Groups.Infrastructure.csproj" />
-    <Project Path="src/Server/Modules/Groups/Integration/Dara.Server.Modules.Groups.Integration.csproj" />
+  <Folder Name="/src/Modules/Orchestration/">
+    <Project Path="src/Modules/Orchestration/Dara.Modules.Orchestration.Application/Dara.Modules.Orchestration.Application.csproj" />
+    <Project Path="src/Modules/Orchestration/Dara.Modules.Orchestration.Domain/Dara.Modules.Orchestration.Domain.csproj" />
+    <Project Path="src/Modules/Orchestration/Dara.Modules.Orchestration.Infrastructure/Dara.Modules.Orchestration.Infrastructure.csproj" />
+    <Project Path="src/Modules/Orchestration/Dara.Modules.Orchestration.Integration/Dara.Modules.Orchestration.Integration.csproj" />
   </Folder>
-  <Folder Name="/Server/Modules/Identity/">
-    <Project Path="src/Server/Modules/Identity/Application/Dara.Server.Modules.Identity.Application.csproj" />
-    <Project Path="src/Server/Modules/Identity/Domain/Dara.Server.Modules.Identity.Domain.csproj" />
-    <Project Path="src/Server/Modules/Identity/Infrastructure/Dara.Server.Modules.Identity.Infrastructure.csproj" />
-    <Project Path="src/Server/Modules/Identity/Integration/Dara.Server.Modules.Identity.Integration.csproj" />
+  <Folder Name="/src/Modules/Plugins/">
+    <Project Path="src/Modules/Plugins/Dara.Modules.Plugins.Application/Dara.Modules.Plugins.Application.csproj" />
+    <Project Path="src/Modules/Plugins/Dara.Modules.Plugins.Domain/Dara.Modules.Plugins.Domain.csproj" />
+    <Project Path="src/Modules/Plugins/Dara.Modules.Plugins.Infrastructure/Dara.Modules.Plugins.Infrastructure.csproj" />
+    <Project Path="src/Modules/Plugins/Dara.Modules.Plugins.Integration/Dara.Modules.Plugins.Integration.csproj" />
   </Folder>
-  <Folder Name="/Server/Modules/Identity/Tests/">
-    <Project Path="src/Server/Modules/Identity/Tests/IntegrationTests/Dara.Server.Modules.Identity.IntegrationTests.csproj" />
-    <Project Path="src/Server/Modules/Identity/Tests/UnitTests/Dara.Server.Modules.Identity.UnitTests.csproj" />
+  <Folder Name="/src/Shared/">
+    <Project Path="src/Shared/Dara.Analyzers/Dara.Analyzers.csproj" />
+    <Project Path="src/Shared/Dara.Contracts/Dara.Contracts.csproj" />
   </Folder>
-  <Folder Name="/Server/Modules/Orchestration/">
-    <Project Path="src/Server/Modules/Orchestration/Application/Dara.Server.Modules.Orchestration.Application.csproj" />
-    <Project Path="src/Server/Modules/Orchestration/Domain/Dara.Server.Modules.Orchestration.Domain.csproj" />
-    <Project Path="src/Server/Modules/Orchestration/Infrastructure/Dara.Server.Modules.Orchestration.Infrastructure.csproj" />
-    <Project Path="src/Server/Modules/Orchestration/Integration/Dara.Server.Modules.Orchestration.Integration.csproj" />
+  <Folder Name="/tests/" />
+  <Folder Name="/tests/Api/">
+    <Project Path="tests/Api/Dara.Api.SystemTests/Dara.Api.SystemTests.csproj" />
   </Folder>
-  <Folder Name="/Server/Modules/Orchestration/Tests/">
-    <Project Path="src/Server/Modules/Orchestration/Tests/IntegrationTests/Dara.Server.Modules.Orchestration.IntegrationTests.csproj" />
-    <Project Path="src/Server/Modules/Orchestration/Tests/UnitTests/Dara.Server.Modules.Orchestration.UnitTests.csproj" />
+  <Folder Name="/tests/BuildingBlocks/">
+    <Project Path="tests/BuildingBlocks/Dara.BuildingBlocks.UnitTests/Dara.BuildingBlocks.UnitTests.csproj" />
   </Folder>
-  <Folder Name="/Server/Modules/Plugins/">
-    <Project Path="src/Server/Modules/Plugins/Application/Dara.Server.Modules.Plugins.Application.csproj" />
-    <Project Path="src/Server/Modules/Plugins/Domain/Dara.Server.Modules.Plugins.Domain.csproj" />
-    <Project Path="src/Server/Modules/Plugins/Infrastructure/Dara.Server.Modules.Plugins.Infrastructure.csproj" />
-    <Project Path="src/Server/Modules/Plugins/Integration/Dara.Server.Modules.Plugins.Integration.csproj" />
+  <Folder Name="/tests/Clients/">
+    <Project Path="tests/Clients/Dara.Clients.Sdk.UnitTests/Dara.Clients.Sdk.UnitTests.csproj" />
   </Folder>
-  <Folder Name="/Server/Modules/Plugins/Tests/">
-    <Project Path="src/Server/Modules/Plugins/Tests/IntegrationTests/Dara.Server.Modules.Plugins.IntegrationTests.csproj" />
-    <Project Path="src/Server/Modules/Plugins/Tests/UnitTests/Dara.Server.Modules.Plugins.UnitTests.csproj" />
+  <Folder Name="/tests/Modules/" />
+  <Folder Name="/tests/Modules/Authorization/">
+    <Project Path="tests/Modules/Authorization/Dara.Modules.Authorization.IntegrationTests/Dara.Modules.Authorization.IntegrationTests.csproj" />
+    <Project Path="tests/Modules/Authorization/Dara.Modules.Authorization.UnitTests/Dara.Modules.Authorization.UnitTests.csproj" />
   </Folder>
-  
-  <Folder Name="/Server/Tests/">
-    <Project Path="src/Server/Tests/SystemTests/Dara.Server.SystemTests.csproj" />
+  <Folder Name="/tests/Modules/Identity/">
+    <Project Path="tests/Modules/Identity/Dara.Modules.Identity.IntegrationTests/Dara.Modules.Identity.IntegrationTests.csproj" />
+    <Project Path="tests/Modules/Identity/Dara.Modules.Identity.UnitTests/Dara.Modules.Identity.UnitTests.csproj" />
   </Folder>
-
-  <Folder Name="/Shared/">
-    <Project Path="src/Shared/Common/Dara.Shared.Common.csproj" />
-    <Project Path="src/Shared/Contracts/Dara.Shared.Contracts.csproj" />
-    <Project Path="src/Shared/Testing/Dara.Shared.Testing.csproj" />
-    <Project Path="src/Shared/Logging/Dara.Shared.Logging.csproj" />
-    <Project Path="src/Shared/SourceGenerators/Dara.Shared.SourceGenerators.csproj" />
+  <Folder Name="/tests/Modules/Orchestration/">
+    <Project Path="tests/Modules/Orchestration/Dara.Modules.Orchestration.IntegrationTests/Dara.Modules.Orchestration.IntegrationTests.csproj" />
+    <Project Path="tests/Modules/Orchestration/Dara.Modules.Orchestration.UnitTests/Dara.Modules.Orchestration.UnitTests.csproj" />
   </Folder>
-  
+  <Folder Name="/tests/Modules/Plugins/">
+    <Project Path="tests/Modules/Plugins/Dara.Modules.Plugins.IntegrationTests/Dara.Modules.Plugins.IntegrationTests.csproj" />
+    <Project Path="tests/Modules/Plugins/Dara.Modules.Plugins.UnitTests/Dara.Modules.Plugins.UnitTests.csproj" />
+  </Folder>
 </Solution>

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\Dara.BuildingBlocks.Application\Dara.BuildingBlocks.Application.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Dara.BuildingBlocks.Infrastructure\Dara.BuildingBlocks.Infrastructure.csproj" />
+    <ProjectReference Include="..\Dara.Modules.Authorization.Domain\Dara.Modules.Authorization.Domain.csproj" />
+    <ProjectReference Include="..\Dara.Modules.Authorization.Integration\Dara.Modules.Authorization.Integration.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

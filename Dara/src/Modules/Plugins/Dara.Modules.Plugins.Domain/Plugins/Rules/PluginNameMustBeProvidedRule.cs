@@ -1,0 +1,20 @@
+using Dara.BuildingBlocks.Domain;
+
+namespace Dara.Modules.Plugins.Domain.Plugins.Rules;
+
+public class PluginNameMustBeProvidedRule : IBuisnessRule
+{
+    private readonly string? _name;
+
+    public PluginNameMustBeProvidedRule(string? name)
+    {
+        _name = name;
+    }
+
+    public string Message => "Plugin name must be provided";
+
+    public bool IsBroken()
+    {
+        return string.IsNullOrWhiteSpace(_name);
+    }
+}

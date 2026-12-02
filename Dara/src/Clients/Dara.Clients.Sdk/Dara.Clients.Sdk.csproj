@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.15" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Dara.Clients.Sdk.UnitTests" />
+    </ItemGroup>
+
+    <!-- the tests are projects of their own inside this folder -->
+    <ItemGroup>
+        <Compile Remove="Tests\**" />
+        <EmbeddedResource Remove="Tests\**" />
+        <None Remove="Tests\**" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\Shared\Dara.Contracts\Dara.Contracts.csproj" />
+    </ItemGroup>
+
+</Project>

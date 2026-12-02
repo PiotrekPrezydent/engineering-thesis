@@ -1,0 +1,7 @@
+<Project>
+  <!-- every project builds to artifacts/<project>/, the plugins to artifacts/plugins/ (plugins/Directory.Build.props) -->
+  <PropertyGroup>
+    <DaraArtifactsPath>$(MSBuildThisFileDirectory)artifacts\</DaraArtifactsPath>
+    <BaseOutputPath>$(DaraArtifactsPath)$(MSBuildProjectName)\</BaseOutputPath>
+  </PropertyGroup>
+</Project>

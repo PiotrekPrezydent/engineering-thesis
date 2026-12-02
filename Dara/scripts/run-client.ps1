@@ -25,7 +25,7 @@ $instance = $instance -replace '[^A-Za-z0-9_-]', ''
 if ($instance.Length -eq 0 -or $instance.Length -gt 64) { Stop-Script "the name needs 1 to 64 letters, digits, - or _" }
 
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$envPath = Join-Path $repo 'Dara\src\Server\Apps\API\.env'
+$envPath = Join-Path $repo 'Dara\src\Api\Dara.Api\.env'
 if (-not (Test-Path $envPath)) { Stop-Script ".env not found, run Dara/scripts/setup-dev.ps1 first" }
 $password = $null
 foreach ($l in [IO.File]::ReadAllLines($envPath)) {
@@ -92,5 +92,5 @@ try {
 }
 if (-not $code) { Stop-Script "the host returned no code" }
 
-& dotnet run --project (Join-Path $repo 'Dara\src\Clients\Apps\CLI') -- --instance $instance --server $base $codeArgument $code
+& dotnet run --project (Join-Path $repo 'Dara\src\Clients\Dara.Clients.Cli') -- --instance $instance --server $base $codeArgument $code
 exit $LASTEXITCODE

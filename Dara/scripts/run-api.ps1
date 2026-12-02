@@ -14,8 +14,8 @@ if ($listener) {
 
 Write-Host ""
 Write-Host "panel: http://localhost:5273/panel/ (login bob or room-101)"
-Write-Host "password: Dara/src/Server/Apps/API/.env, key Seed__UserPassword"
+Write-Host "password: Dara/src/Api/Dara.Api/.env, key Seed__UserPassword"
 Write-Host ""
 
-& dotnet run --project (Join-Path $repo 'Dara\src\Server\Apps\API') --launch-profile http
+& dotnet run --project (Join-Path $repo 'Dara\src\Api\Dara.Api') --launch-profile http
 exit $LASTEXITCODE

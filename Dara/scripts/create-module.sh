@@ -1,43 +1,38 @@
 #!/bin/bash
+# creates a module in src/Modules/<name>: four layer projects named Dara.Modules.<name>.<layer>, each in a folder of
+# the same name, with the references to the building blocks; run from Dara/: scripts/create-module.sh <name>
 
 MODULE_NAME=$1
-BASE_DIR="src/Server/Modules/$MODULE_NAME"
-BB_DIR="src/Server/BuildingBlocks"
+BASE_DIR="src/Modules/$MODULE_NAME"
+BB_DIR="src/BuildingBlocks"
 
-PROJECT_PREFIX="Dara.Server.Modules.$MODULE_NAME"
-BB_PREFIX="Dara.Server.BuildingBlocks"
+PROJECT_PREFIX="Dara.Modules.$MODULE_NAME"
+BB_PREFIX="Dara.BuildingBlocks"
 
-echo "creating module $1 at dir $BASE_DIR with prefix $PROJECT_PREFIX"
+module() { echo "$BASE_DIR/$PROJECT_PREFIX.$1/$PROJECT_PREFIX.$1.csproj"; }
+blocks() { echo "$BB_DIR/$BB_PREFIX.$1/$BB_PREFIX.$1.csproj"; }
 
-dotnet new classlib -n "$PROJECT_PREFIX.Domain" -o "$BASE_DIR/Domain"
-MOD_DOM="$BASE_DIR/Domain/$PROJECT_PREFIX.Domain.csproj"
-BB_DOM="$BB_DIR/Domain/$BB_PREFIX.Domain.csproj"
+echo "creating module $MODULE_NAME at dir $BASE_DIR with prefix $PROJECT_PREFIX"
 
-dotnet new classlib -n "$PROJECT_PREFIX.Application" -o "$BASE_DIR/Application"
-MOD_APP="$BASE_DIR/Application/$PROJECT_PREFIX.Application.csproj"
-BB_APP="$BB_DIR/Application/$BB_PREFIX.Application.csproj"
-
-dotnet new classlib -n "$PROJECT_PREFIX.Infrastructure" -o "$BASE_DIR/Infrastructure"
-MOD_INFRA="$BASE_DIR/Infrastructure/$PROJECT_PREFIX.Infrastructure.csproj"
-BB_INFRA="$BB_DIR/Infrastructure/$BB_PREFIX.Infrastructure.csproj"
-
-dotnet new classlib -n "$PROJECT_PREFIX.Integration" -o "$BASE_DIR/Integration"
-MOD_INFRA="$BASE_DIR/Integration/$PROJECT_PREFIX.Integration.csproj"
-BB_INFRA="$BB_DIR/Integration/$BB_PREFIX.Integration.csproj"
+for LAYER in Domain Application Infrastructure Integration; do
+  dotnet new classlib -n "$PROJECT_PREFIX.$LAYER" -o "$BASE_DIR/$PROJECT_PREFIX.$LAYER"
+done
 
 echo "Adding domain layer references"
-dotnet add $MOD_DOM reference $BB_DOM
+dotnet add "$(module Domain)" reference "$(blocks Domain)"
 
 echo "Adding application layer references"
-dotnet add $MOD_APP reference $BB_APP
-dotnet add $MOD_APP reference $MOD_DOM
+dotnet add "$(module Application)" reference "$(blocks Application)" "$(module Domain)"
 
 echo "Adding infrastructure layer references"
-dotnet add $MOD_INFRA reference $BB_INFRA
-dotnet add $MOD_INFRA reference $MOD_DOM
+dotnet add "$(module Infrastructure)" reference "$(blocks Infrastructure)" "$(module Application)" "$(module Domain)"
 
 echo "Adding integration layer references"
-dotnet add $MOD_INFRA reference $BB_INFRA
-dotnet add $MOD_INFRA reference $MOD_DOM
+dotnet add "$(module Integration)" reference "$(blocks Integration)"
+
+echo "Adding the projects to Dara.slnx"
+for LAYER in Domain Application Infrastructure Integration; do
+  dotnet sln Dara.slnx add --solution-folder "src/Modules/$MODULE_NAME" "$(module $LAYER)"
+done
 
 echo "Done"

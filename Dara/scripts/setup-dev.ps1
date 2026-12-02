@@ -1,8 +1,8 @@
-# prepares Dara/src/Server/Apps/API/.env for a local run: creates it from .env.example, adds missing keys and fills
+# prepares Dara/src/Api/Dara.Api/.env for a local run: creates it from .env.example, adds missing keys and fills
 # the empty secrets (Jwt__SigningKey, Seed__UserPassword); existing values are never changed; prints no secret
 $ErrorActionPreference = 'Stop'
 
-$apiFolder = Join-Path $PSScriptRoot '..\src\Server\Apps\API'
+$apiFolder = Join-Path $PSScriptRoot '..\src\Api\Dara.Api'
 $examplePath = Join-Path $apiFolder '.env.example'
 $envPath = Join-Path $apiFolder '.env'
 $utf8 = New-Object System.Text.UTF8Encoding($false)
