@@ -9,7 +9,8 @@ using Microsoft.Extensions.Logging.Console;
 namespace Dara.Clients.Apps.CLI;
 
 // --instance <name> picks the folder of the client (%LOCALAPPDATA%/Dara/<name>, "default" without it), so two clients
-// run on one computer; --server <url> another server than http://127.0.0.1:5273
+// run on one computer; --server <url> another server than http://127.0.0.1:5273; --login-code <code> or
+// --register-code <code> sign in at start with that code (the saved session is replaced)
 class Program
 {
     static async Task Main(string[] args)

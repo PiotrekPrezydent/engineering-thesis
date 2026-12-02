@@ -9,6 +9,8 @@ namespace Dara.Clients.Apps.CLI;
 // the events of the client on the console, at once
 public static class ConsoleEvents
 {
+    private static DateTime _lastPluginsChanged = DateTime.MinValue;
+
     public static void Print(DaraClientEvent clientEvent)
     {
         switch (clientEvent)
@@ -24,7 +26,10 @@ public static class ConsoleEvents
                 Console.WriteLine($"agent run {run.AgentRunId} ended: {run.Status} {run.FailureReason}");
                 break;
             case HubNotificationReceived { Payload: ClientPluginsChangedNotification }:
-                Console.WriteLine("the plugins of this client changed");
+                // one change often comes as several signals
+                if (DateTime.UtcNow - _lastPluginsChanged > TimeSpan.FromSeconds(2))
+                    Console.WriteLine("the plugins of this client changed");
+                _lastPluginsChanged = DateTime.UtcNow;
                 break;
             case HubNotificationReceived notification:
                 Console.WriteLine($"{notification.Method}: {notification.Payload}");
@@ -34,6 +39,8 @@ public static class ConsoleEvents
                 break;
             case ConnectionChanged connection:
                 Console.WriteLine($"connection {connection.State.ToString().ToLowerInvariant()} {connection.Detail}");
+                break;
+            case PluginLoaded { Functions.Count: 0 }:
                 break;
             case PluginLoaded loaded:
                 Console.WriteLine($"plugin {loaded.PluginName} loaded (release {loaded.ReleaseId}): {string.Join(", ", loaded.Functions)}");
