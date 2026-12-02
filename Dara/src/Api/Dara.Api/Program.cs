@@ -118,12 +118,12 @@ public class Program
         var app = builder.Build();
         app.BindOrchestrationHostPorts(modulesRoots);
 
-        // /panel without the slash is outside the base uri of the panel router
+        // the panel lived under /panel/ before; old links and bookmarks go to its start page at the root
         app.Use(async (context, next) =>
         {
-            if (string.Equals(context.Request.Path.Value, "/panel", StringComparison.OrdinalIgnoreCase))
+            if (context.Request.Path.StartsWithSegments("/panel", StringComparison.OrdinalIgnoreCase))
             {
-                context.Response.Redirect("/panel/");
+                context.Response.Redirect("/");
                 return;
             }
 
@@ -145,10 +145,14 @@ public class Program
         // await app.StopAsync();
 
         // the panel files and its deep links need no session (the fallback policy requires one); the api keeps its policies
+        // the panel is served at the root: its pages are only /, /login and /my/..., so an unknown api path stays a 401
+        // or 404 of the api and never becomes the index of the panel
         app.MapStaticAssets().AllowAnonymous();
-        app.MapFallbackToFile("panel/{*path:nonfile}", "panel/index.html").AllowAnonymous();
-        // a missing file of the panel (a dot in the last segment) is a plain 404, not the fallback policy's 401
-        app.MapFallback("panel/{*path}", () => Results.NotFound()).AllowAnonymous();
+        app.MapFallbackToFile("/", "index.html").AllowAnonymous();
+        app.MapFallbackToFile("login", "index.html").AllowAnonymous();
+        app.MapFallbackToFile("my/{*path:nonfile}", "index.html").AllowAnonymous();
+        // a missing file under /my (a dot in the last segment) is a plain 404, not the fallback policy's 401
+        app.MapFallback("my/{*path}", () => Results.NotFound()).AllowAnonymous();
 
         app.MapIdentityApi();
         app.MapAuthorizationApi();

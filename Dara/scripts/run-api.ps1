@@ -13,7 +13,7 @@ if ($listener) {
 }
 
 Write-Host ""
-Write-Host "panel: http://localhost:5273/panel/ (login bob or room-101)"
+Write-Host "panel: http://localhost:5273/ (login bob or room-101)"
 Write-Host "password: Dara/src/Api/Dara.Api/.env, key Seed__UserPassword"
 Write-Host ""
 

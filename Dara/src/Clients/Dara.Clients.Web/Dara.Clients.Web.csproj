@@ -5,8 +5,8 @@
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <RootNamespace>Dara.Clients.Web</RootNamespace>
-        <!-- the api host serves the panel under /panel/ -->
-        <StaticWebAssetBasePath>panel</StaticWebAssetBasePath>
+        <!-- the api host serves the panel at its root; pages live at /, /login and /my/..., the api keeps its own routes -->
+        <StaticWebAssetBasePath>/</StaticWebAssetBasePath>
         <!-- no OverrideHtmlAssetPlaceholders: with it the host publish loses panel/index.html (SDK 10.0.401) -->
     </PropertyGroup>
 
