@@ -30,9 +30,13 @@ dotnet add "$(module Infrastructure)" reference "$(blocks Infrastructure)" "$(mo
 echo "Adding integration layer references"
 dotnet add "$(module Integration)" reference "$(blocks Integration)"
 
-echo "Adding the projects to Dara.slnx"
-for LAYER in Domain Application Infrastructure Integration; do
-  dotnet sln Dara.slnx add --solution-folder "src/Modules/$MODULE_NAME" "$(module $LAYER)"
-done
+echo "Updating Dara.slnx"
+if command -v pwsh >/dev/null 2>&1; then
+  pwsh -NoProfile -File scripts/update-solution.ps1
+elif command -v powershell.exe >/dev/null 2>&1; then
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/update-solution.ps1
+else
+  echo "run scripts/update-solution.ps1 to add the projects to Dara.slnx"
+fi
 
 echo "Done"

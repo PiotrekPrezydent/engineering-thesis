@@ -1,7 +1,10 @@
 <Project>
-  <!-- every project builds to artifacts/<project>/, the plugins to artifacts/plugins/ (plugins/Directory.Build.props) -->
+  <!-- every project builds to artifacts/<its folder without src/>/<project>/ (src/Modules/Identity/X -> artifacts/Modules/Identity/X,
+       tests/Api/Y -> artifacts/tests/Api/Y); the plugins go to artifacts/plugins/ (plugins/Directory.Build.props) -->
   <PropertyGroup>
     <DaraArtifactsPath>$(MSBuildThisFileDirectory)artifacts\</DaraArtifactsPath>
-    <BaseOutputPath>$(DaraArtifactsPath)$(MSBuildProjectName)\</BaseOutputPath>
+    <DaraArtifactsCategory>$([MSBuild]::MakeRelative($(MSBuildThisFileDirectory), $([System.IO.Path]::GetDirectoryName($(MSBuildProjectDirectory)))))</DaraArtifactsCategory>
+    <DaraArtifactsCategory>$([System.Text.RegularExpressions.Regex]::Replace($(DaraArtifactsCategory), '^src[\\/]', ''))</DaraArtifactsCategory>
+    <BaseOutputPath>$(DaraArtifactsPath)$(DaraArtifactsCategory)\$(MSBuildProjectName)\</BaseOutputPath>
   </PropertyGroup>
 </Project>
