@@ -1,0 +1,19 @@
+<Project>
+  <!-- a project with DaraCopyPlugins=true builds every plugin of plugins/ with itself and copies the build of each one
+       to Plugins/<plugin>/ of its output (the host seeds them from there, the system tests too) -->
+  <ItemGroup Condition="'$(DaraCopyPlugins)' == 'true'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)plugins\*\*.csproj" ReferenceOutputAssembly="false" Private="false" DaraPlugin="true" />
+  </ItemGroup>
+
+  <Target Name="DaraCopyPlugins" AfterTargets="Build" Condition="'$(DaraCopyPlugins)' == 'true'">
+    <MSBuild Projects="@(ProjectReference)" Condition="'%(ProjectReference.DaraPlugin)' == 'true'" Targets="GetTargetPath">
+      <Output TaskParameter="TargetOutputs" ItemName="_DaraPluginAssembly" />
+    </MSBuild>
+    <ItemGroup>
+      <_DaraPluginFile Include="%(_DaraPluginAssembly.RootDir)%(_DaraPluginAssembly.Directory)**\*.*" DaraPlugin="%(_DaraPluginAssembly.Filename)" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_DaraPluginFile)"
+          DestinationFiles="@(_DaraPluginFile->'$(OutDir)Plugins\%(DaraPlugin)\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+</Project>

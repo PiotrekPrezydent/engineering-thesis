@@ -33,13 +33,11 @@
         <ProjectReference Include="..\..\..\src\Clients\Dara.Clients.Sdk\Dara.Clients.Sdk.csproj" />
     </ItemGroup>
 
-    <!-- the sample plugins are built and copied next to the tests, which read them as files and never run them -->
-    <ItemGroup>
-        <ProjectReference Include="..\..\..\plugins\Dara.Plugins.Files\Dara.Plugins.Files.csproj" />
-        <ProjectReference Include="..\..\..\plugins\Dara.Plugins.Lights\Dara.Plugins.Lights.csproj" />
-        <ProjectReference Include="..\..\..\plugins\Dara.Plugins.Music\Dara.Plugins.Music.csproj" />
-        <ProjectReference Include="..\..\..\plugins\Dara.Plugins.RoomComputer\Dara.Plugins.RoomComputer.csproj" />
-    </ItemGroup>
+    <!-- every plugin of plugins/ is built with the tests and copied to Plugins/<plugin>/ of their output like for the host
+         (Directory.Build.targets); the tests read them as files and never run them -->
+    <PropertyGroup>
+        <DaraCopyPlugins>true</DaraCopyPlugins>
+    </PropertyGroup>
 
     <ItemGroup>
         <!-- the scripted model of the orchestration tests, shared without a reference to a test project; the stub client

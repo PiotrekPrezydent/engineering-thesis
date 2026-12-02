@@ -108,7 +108,7 @@ public class ModulesHost : IAsyncDisposable
     // a sample plugin of plugins as the file the panel uploads
     public static byte[] SampleFile(string name)
     {
-        return File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, $"Dara.Plugins.{name}.dll"));
+        return File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Plugins", $"Dara.Plugins.{name}", $"Dara.Plugins.{name}.dll"));
     }
 
     // plugins keeps a subscriber of the account and a registry of the client from the events of identity

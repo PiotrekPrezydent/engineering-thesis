@@ -70,7 +70,7 @@ public class PluginsSeeder : ISeeder
         var pluginIds = new Dictionary<string, Guid>();
         foreach (var name in Samples)
         {
-            var assembly = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, $"Dara.Plugins.{name}.dll"), cancellationToken);
+            var assembly = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Plugins", $"Dara.Plugins.{name}", $"Dara.Plugins.{name}.dll"), cancellationToken);
             pluginIds[name] = await _pluginsModule.ExecuteCommandAsync<AddPluginCommand, Guid>(new AddPluginCommand(collectionId, name, assembly));
         }
 

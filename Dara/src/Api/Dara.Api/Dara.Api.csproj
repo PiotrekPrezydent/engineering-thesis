@@ -37,12 +37,10 @@
       <ProjectReference Include="..\..\Clients\Dara.Clients.Web\Dara.Clients.Web.csproj" ReferenceOutputAssembly="false" />
     </ItemGroup>
 
-    <!-- the sample plugins are built and copied next to the host, the seeder reads them as files and never runs them -->
-    <ItemGroup>
-      <ProjectReference Include="..\..\..\plugins\Dara.Plugins.Files\Dara.Plugins.Files.csproj" />
-      <ProjectReference Include="..\..\..\plugins\Dara.Plugins.Lights\Dara.Plugins.Lights.csproj" />
-      <ProjectReference Include="..\..\..\plugins\Dara.Plugins.Music\Dara.Plugins.Music.csproj" />
-      <ProjectReference Include="..\..\..\plugins\Dara.Plugins.RoomComputer\Dara.Plugins.RoomComputer.csproj" />
-    </ItemGroup>
+    <!-- every plugin of plugins/ is built with the host and copied to Plugins/<plugin>/ of its output (Directory.Build.targets),
+         the seeder reads them as files and never runs them -->
+    <PropertyGroup>
+      <DaraCopyPlugins>true</DaraCopyPlugins>
+    </PropertyGroup>
     
 </Project>

@@ -54,7 +54,6 @@
     <Project Path="plugins/Dara.Plugins.Lights/Dara.Plugins.Lights.csproj" />
     <Project Path="plugins/Dara.Plugins.Music/Dara.Plugins.Music.csproj" />
     <Project Path="plugins/Dara.Plugins.RoomComputer/Dara.Plugins.RoomComputer.csproj" />
-    <File Path="plugins/Directory.Build.props" />
   </Folder>
   <Folder Name="/Samples/">
     <Project Path="samples/ToolCalling/ToolCalling.csproj" />
@@ -73,6 +72,7 @@
   <Folder Name="/Solution Items/">
     <File Path=".gitignore" />
     <File Path="Directory.Build.props" />
+    <File Path="Directory.Build.targets" />
     <File Path="global.json" />
   </Folder>
   <Folder Name="/Tests/" />
