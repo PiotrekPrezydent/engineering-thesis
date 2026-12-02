@@ -84,6 +84,82 @@ public class UserTests
         Assert.Equal(PasswordCheck.Success, user.VerifyPassword(Password, _hasher));
     }
 
+    [Fact]
+    public void ChangeEMailTrimsAndNormalizesTheNewAddress()
+    {
+        var user = User.Register("alice", "a@test.local", Password, Now, _hasher, _checker);
+
+        user.ChangeEmail(" New@Test.local ", Password, _hasher, _checker);
+
+        Assert.Equal("New@Test.local", user.Email);
+        Assert.Equal("NEW@TEST.LOCAL", user.NormalizedEmail);
+    }
+
+    [Fact]
+    public void ChangeEMailRefusesAWrongCurrentPasswordBeforeAnythingElse()
+    {
+        var user = User.Register("alice", "a@test.local", Password, Now, _hasher, _checker);
+
+        AssertBroken<CurrentPasswordMustMatchRule>(() => user.ChangeEmail("not-an-email", "wrong-password", _hasher, _checker));
+        Assert.Equal("a@test.local", user.Email);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not-an-email")]
+    public void ChangeEMailRefusesAnEMailOfWrongFormat(string email)
+    {
+        var user = User.Register("alice", "a@test.local", Password, Now, _hasher, _checker);
+
+        AssertBroken<EmailMustHaveValidFormatRule>(() => user.ChangeEmail(email, Password, _hasher, _checker));
+        Assert.Equal("a@test.local", user.Email);
+    }
+
+    [Fact]
+    public void ChangeEMailRefusesATakenEMailButAcceptsItsOwn()
+    {
+        var user = User.Register("alice", "a@test.local", Password, Now, _hasher, _checker);
+        _checker.Emails.Add("A@TEST.LOCAL");
+        _checker.Emails.Add("BOB@TEST.LOCAL");
+
+        AssertBroken<EmailMustBeUniqueRule>(() => user.ChangeEmail("Bob@Test.local", Password, _hasher, _checker));
+        Assert.Equal("a@test.local", user.Email);
+
+        user.ChangeEmail("A@Test.local", Password, _hasher, _checker);
+        Assert.Equal("A@Test.local", user.Email);
+    }
+
+    [Fact]
+    public void ChangePasswordHashesTheNewPassword()
+    {
+        var user = User.Register("alice", "a@test.local", Password, Now, _hasher, _checker);
+
+        user.ChangePassword(Password, "password-2", _hasher);
+
+        Assert.Equal("hash:password-2", user.PasswordHash);
+        Assert.Equal(PasswordCheck.Success, user.VerifyPassword("password-2", _hasher));
+    }
+
+    [Fact]
+    public void ChangePasswordRefusesAWrongCurrentPassword()
+    {
+        var user = User.Register("alice", "a@test.local", Password, Now, _hasher, _checker);
+
+        AssertBroken<CurrentPasswordMustMatchRule>(() => user.ChangePassword("wrong-password", "password-2", _hasher));
+        Assert.Equal("hash:" + Password, user.PasswordHash);
+    }
+
+    [Theory]
+    [InlineData(7)]
+    [InlineData(129)]
+    public void ChangePasswordRefusesANewPasswordOutsideThePolicy(int length)
+    {
+        var user = User.Register("alice", "a@test.local", Password, Now, _hasher, _checker);
+
+        AssertBroken<PasswordMustMeetPolicyRule>(() => user.ChangePassword(Password, new string('p', length), _hasher));
+        Assert.Equal("hash:" + Password, user.PasswordHash);
+    }
+
     private static void AssertBroken<TRule>(Action action)
     {
         var exception = Assert.Throws<BuisnessRuleValidationException>(action);

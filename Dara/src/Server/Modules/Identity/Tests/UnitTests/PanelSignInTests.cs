@@ -86,4 +86,18 @@ public class PanelSignInTests
 
         Assert.False(session.UsePanelSignIn(new PanelSignInId(Guid.NewGuid()), Now, IdleLifetime));
     }
+
+    [Fact]
+    public void SigningOutTheOtherSignInsKeepsTheGivenOne()
+    {
+        var session = NewPanelSession();
+        var kept = session.StartPanelSignIn(Now, IdleLifetime);
+        var other = session.StartPanelSignIn(Now, IdleLifetime);
+
+        session.SignOutOtherPanelSignIns(kept.Id, Now.AddMinutes(1));
+
+        Assert.True(session.UsePanelSignIn(kept.Id, Now.AddMinutes(2), IdleLifetime));
+        Assert.False(session.UsePanelSignIn(other.Id, Now.AddMinutes(2), IdleLifetime));
+        Assert.Equal(Now.AddMinutes(1), other.EndedAt);
+    }
 }

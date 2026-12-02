@@ -46,3 +46,18 @@ Authorization: Bearer {{accessToken}}
 
 ### sign out the panel: the session ends and the cookie is removed
 POST {{host}}/auth/logout
+
+### the account of the panel: user id, login and e-mail
+GET {{host}}/account
+
+### change the e-mail: needs the current password (wrong: 403, taken or invalid: 400), 204 on success
+PUT {{host}}/account/email
+Content-Type: application/json
+
+{ "currentPassword": "{{password}}", "newEmail": "bob-new@example.com" }
+
+### change the password: the other browsers sign in again, this one and the clients stay (wrong current: 403, too short: 400)
+PUT {{host}}/account/password
+Content-Type: application/json
+
+{ "currentPassword": "{{password}}", "newPassword": "change-me-2" }

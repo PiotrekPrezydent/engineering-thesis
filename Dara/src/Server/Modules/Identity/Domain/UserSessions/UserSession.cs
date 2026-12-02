@@ -152,6 +152,13 @@ public class UserSession : Entity, IAggregateRoot
         _panelSignIns.FirstOrDefault(s => s.Id == signInId)?.SignOut(now);
     }
 
+    // the panel, after a change of the password: every other browser must sign in again, the given one stays
+    public void SignOutOtherPanelSignIns(PanelSignInId keptSignInId, DateTime now)
+    {
+        foreach (var signIn in _panelSignIns.Where(s => s.Id != keptSignInId))
+            signIn.SignOut(now);
+    }
+
     private void IssueToken(string tokenHash, DateTime now, TimeSpan lifetime)
     {
         CheckRule(new SessionMustMatchClientKindRule(Kind, ClientKind.Hub));

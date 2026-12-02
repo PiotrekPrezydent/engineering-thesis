@@ -63,6 +63,31 @@ public class User : Entity, IAggregateRoot
         return check;
     }
 
+    // the current password first, then the format, so the uniqueness check never queries with an invalid value; the
+    // same e-mail again (any case) is no change of owner, so it is not "taken"
+    public void ChangeEmail(string newEmail, string currentPassword, IPasswordHasher hasher, IUserUniquenessChecker checker)
+    {
+        var trimmedEmail = (newEmail ?? string.Empty).Trim();
+        var normalizedEmail = NormalizeEmail(trimmedEmail);
+
+        CheckRule(new CurrentPasswordMustMatchRule(PasswordHash, currentPassword, hasher));
+        CheckRule(new EmailMustHaveValidFormatRule(trimmedEmail));
+        if (normalizedEmail != NormalizedEmail)
+            CheckRule(new EmailMustBeUniqueRule(normalizedEmail, checker));
+
+        Email = trimmedEmail;
+        NormalizedEmail = normalizedEmail;
+    }
+
+    // the application ends the other panel sign-ins of the account in the same unit of work
+    public void ChangePassword(string currentPassword, string newPassword, IPasswordHasher hasher)
+    {
+        CheckRule(new CurrentPasswordMustMatchRule(PasswordHash, currentPassword, hasher));
+        CheckRule(new PasswordMustMeetPolicyRule(newPassword));
+
+        PasswordHash = hasher.Hash(newPassword);
+    }
+
     // the panel shows the code once; the app of a new client registers itself with it, so the client never needs the
     // user id; several codes may be open at once, expired ones are removed here
     public ClientRegistrationCode CreateClientRegistrationCode(string codeHash, DateTime now, TimeSpan lifetime)

@@ -16,6 +16,7 @@ public static class IdentityApi
     public static void MapIdentityApi(this WebApplication app)
     {
         app.MapAuthEndpoints();
+        app.MapAccountEndpoints();
         app.MapAccountClientsEndpoints();
         app.MapCurrentClientEndpoints();
     }
