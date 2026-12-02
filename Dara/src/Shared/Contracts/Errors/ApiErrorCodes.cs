@@ -12,4 +12,8 @@ public static class ApiErrorCodes
     public const string NotFound = "not_found";
     // 409, the state of the resource takes no such change (already a member, already enabled, plan decided)
     public const string Conflict = "conflict";
+    // 400, an uploaded plugin file the server cannot map; the "problems" field lists what is wrong with it
+    public const string PluginRejected = "plugin_rejected";
+    // 413, an uploaded file above the limit of the server; the detail names the limit
+    public const string FileTooLarge = "file_too_large";
 }

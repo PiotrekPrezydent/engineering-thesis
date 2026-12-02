@@ -73,7 +73,8 @@ public class PluginsHttpTests
         var response = await panel.UploadPluginAsync(collectionId, "Broken", "this is not a dll"u8.ToArray());
 
         var problem = await PanelTestClient.ProblemAsync(response);
-        Assert.Equal((400, "rule_broken"), (problem.Status, problem.Code));
+        Assert.Equal((400, "plugin_rejected"), (problem.Status, problem.Code));
+        Assert.False(string.IsNullOrWhiteSpace(problem.Detail));
         Assert.NotEmpty(await PanelTestClient.ProblemListAsync(response));
         var plugins = await ReadAsync<List<PluginSummaryResponse>>(await panel.SendAsync(HttpMethod.Get, PluginRoutes.CollectionPlugins(collectionId)));
         Assert.Empty(plugins);
@@ -85,6 +86,31 @@ public class PluginsHttpTests
         Assert.NotEmpty(await PanelTestClient.ProblemListAsync(badRelease));
         var details = await ReadAsync<PluginDetailsResponse>(await panel.GetPluginAsync(pluginId));
         Assert.Single(details.Releases);
+    }
+
+    [Theory]
+    [InlineData(2049)]
+    [InlineData(1024 * 1024)]
+    public async Task FileAboveTheLimitIsRefusedWith413OnBothRoutes(int size)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var host = await AppHubTestHost.StartAsync(cancellationToken, pluginMaxUploadBytes: 2048);
+        var client = await host.ConnectAsync("big-file-user", cancellationToken);
+        var panel = await host.PanelOfAsync(client);
+        var collectionId = await panel.CreateCollectionAsync("Big");
+        var file = new byte[size];
+
+        // the size is checked before the plugin is looked up
+        var plugin = await panel.UploadPluginAsync(collectionId, "Huge", file);
+        var release = await panel.UploadReleaseAsync(Guid.NewGuid(), file);
+
+        foreach (var response in new[] { plugin, release })
+        {
+            var problem = await PanelTestClient.ProblemAsync(response);
+            Assert.Equal((413, "file_too_large"), (problem.Status, problem.Code));
+            Assert.Contains("2048", problem.Detail);
+        }
+        Assert.Empty(await ReadAsync<List<PluginSummaryResponse>>(await panel.SendAsync(HttpMethod.Get, PluginRoutes.CollectionPlugins(collectionId))));
     }
 
     [Fact]

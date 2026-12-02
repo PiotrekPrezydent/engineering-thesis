@@ -45,6 +45,7 @@ using Dara.Shared.Contracts.Auth;
 using Dara.Shared.Contracts.Plugins;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using ModuleClientPlugin = Dara.Server.Modules.Plugins.Application.Installations.GetClientPlugins.ClientPluginDto;
 
 namespace Dara.Server.Apps.API.Modules.Plugins;
@@ -105,8 +106,12 @@ public static class PluginsEndpoints
             return TypedResults.Ok(list.Select(p => p.ToResponse()).ToList());
         });
 
-        collections.MapPost("/{collectionId:guid}/plugins", async (Guid collectionId, [FromForm] string name, IFormFile file, [FromServices] IPluginsModule plugins) =>
+        collections.MapPost("/{collectionId:guid}/plugins", async (Guid collectionId, [FromForm] string name, IFormFile file, [FromServices] IPluginsModule plugins,
+            [FromServices] IOptions<PluginUploadOptions> upload) =>
         {
+            if (file.Length > upload.Value.Limit)
+                return PluginUploadOptions.TooLarge(upload.Value.Limit);
+
             try
             {
                 var id = await plugins.ExecuteCommandAsync<AddPluginCommand, Guid>(new AddPluginCommand(collectionId, name, await ReadAsync(file)));
@@ -140,8 +145,12 @@ public static class PluginsEndpoints
             return TypedResults.NoContent();
         });
 
-        group.MapPost("/{pluginId:guid}/releases", async (Guid pluginId, IFormFile file, [FromServices] IPluginsModule plugins) =>
+        group.MapPost("/{pluginId:guid}/releases", async (Guid pluginId, IFormFile file, [FromServices] IPluginsModule plugins,
+            [FromServices] IOptions<PluginUploadOptions> upload) =>
         {
+            if (file.Length > upload.Value.Limit)
+                return PluginUploadOptions.TooLarge(upload.Value.Limit);
+
             try
             {
                 var id = await plugins.ExecuteCommandAsync<UploadReleaseCommand, Guid>(new UploadReleaseCommand(pluginId, await ReadAsync(file)));

@@ -27,12 +27,12 @@ public static class PluginsProblems
         };
     }
 
-    // a file the server cannot map: 400 with the list of problems of the file
+    // a file the server cannot map: 400 plugin_rejected with the list of problems of the file
     public static IResult Rejected(PluginAssemblyRejectedException exception)
     {
         var extensions = new Dictionary<string, object?>
         {
-            ["code"] = ApiErrorCodes.RuleBroken,
+            ["code"] = ApiErrorCodes.PluginRejected,
             ["problems"] = exception.Problems
         };
 

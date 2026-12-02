@@ -68,7 +68,7 @@ public class AppHubTestHost : IAsyncDisposable
     public TimeSpan ClientServerTimeout { get; private init; } = Connections.ClientServerTimeout;
 
     private AppHubTestHost(TimeSpan? accessTokenLifetime, Action<WebApplication>? mapExtra, int? clientCodePermitsPerMinute, HubTiming? timing,
-        TimeSpan? stepAckTimeout, string? seedPassword)
+        TimeSpan? stepAckTimeout, string? seedPassword, long? pluginMaxUploadBytes)
     {
         // the hub of the host is the presence of participants and the way of plan steps to the test clients, like in the api
         OrchestrationRoot = new OrchestrationCompositionRoot([Model], new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5))
@@ -103,16 +103,20 @@ public class AppHubTestHost : IAsyncDisposable
         if (stepAckTimeout is { } ackTimeout)
             args.AddRange(["--" + PlanStepDispatchOptions.AckTimeoutKey, ackTimeout.TotalSeconds.ToString(CultureInfo.InvariantCulture)]);
 
+        if (pluginMaxUploadBytes is { } maxUpload)
+            args.AddRange(["--Plugins:MaxUploadBytes", maxUpload.ToString(CultureInfo.InvariantCulture)]);
+
         _app = ApiProgram.CreateApplication(args.ToArray(), roots, mapExtra);
     }
 
     // stepAckTimeout: how long the host waits for the ack of a plan step (Orchestration:StepAckTimeoutSeconds);
+    // pluginMaxUploadBytes: the size limit of an uploaded plugin file (Plugins:MaxUploadBytes);
     // seedPassword: the startup seed runs (accounts bob and room-101 with this password), it is done when this returns
     public static async Task<AppHubTestHost> StartAsync(CancellationToken cancellationToken, TimeSpan? accessTokenLifetime = null,
         Action<WebApplication>? mapExtra = null, int? clientCodePermitsPerMinute = null, HubTiming? timing = null, TimeSpan? stepAckTimeout = null,
-        string? seedPassword = null)
+        string? seedPassword = null, long? pluginMaxUploadBytes = null)
     {
-        var host = new AppHubTestHost(accessTokenLifetime, mapExtra, clientCodePermitsPerMinute, timing, stepAckTimeout, seedPassword);
+        var host = new AppHubTestHost(accessTokenLifetime, mapExtra, clientCodePermitsPerMinute, timing, stepAckTimeout, seedPassword, pluginMaxUploadBytes);
         await host._app.StartAsync(cancellationToken);
 
         // kestrel puts the port it got for port 0 into the addresses

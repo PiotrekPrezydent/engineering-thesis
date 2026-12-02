@@ -10,6 +10,8 @@ public static class PluginsApi
     {
         builder.Services.AddScoped<ISeeder, PluginsSeeder>();
         builder.Services.AddSingleton<SeededInstallations>();
+        builder.Services.Configure<PluginUploadOptions>(builder.Configuration.GetSection(PluginUploadOptions.Section));
+        builder.Services.AddTransient<IStartupFilter, PluginUploadGuardStartupFilter>();
     }
 
     public static void MapPluginsApi(this WebApplication app)
