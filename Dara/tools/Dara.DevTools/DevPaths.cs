@@ -11,8 +11,9 @@ public sealed record DevPaths(string Root)
     public string EnvFile => Path.Combine(ApiProject, ".env");
     public string SetupScript => Path.Combine(Root, "scripts", "setup-dev.ps1");
 
-    // the folder start-server gives to the api with --seed (accounts bob and room-101), like run-api.ps1
-    public string DefaultSeedFolder => Path.Combine(Root, "seeds", "default");
+    // SQL Server in Docker and the program that migrates and seeds it, run by start-server before the api like run-api.ps1
+    public string ComposeFile => Path.Combine(Root, "docker-compose.yml");
+    public string MigrationServiceProject => Path.Combine(Root, "tools", "Dara.MigrationService");
     public string ClientProject => Path.Combine(Root, "src", "Clients", "Dara.Clients.Cli");
     public string ClientExe => Path.Combine(Root, "artifacts", "Clients", "Dara.Clients.Cli", "Debug", "net10.0", "Dara.Clients.Cli.exe");
     public string PluginBuilds => Path.Combine(Root, "artifacts", "plugins");

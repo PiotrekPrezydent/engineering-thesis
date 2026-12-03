@@ -5,11 +5,12 @@ namespace Dara.DevTools.UnitTests;
 public class EnvironmentCheckTests
 {
     private const string Key = "0123456789abcdef0123456789abcdef";
+    private static readonly string[] Database = ["MSSQL_SA_PASSWORD=Secret123", "ConnectionStrings__Dara=Server=localhost,1433"];
 
     [Fact]
     public void MissingEnvBlocksWithTheSetupScript()
     {
-        var finding = Assert.Single(EnvironmentCheck.CheckEnv(null, withSeed: true));
+        var finding = Assert.Single(EnvironmentCheck.CheckEnv(null));
 
         Assert.True(finding.Blocks);
         Assert.Equal(EnvironmentCheck.SetupFix, finding.Fix);
@@ -18,9 +19,9 @@ public class EnvironmentCheckTests
     [Fact]
     public void ReadyEnvBlocksNothing()
     {
-        var env = EnvFile.Parse([$"Jwt__SigningKey={Key}", "Seed__UserPassword=password1", "Seed__AgentApiKey=k"]);
+        var env = EnvFile.Parse([$"Jwt__SigningKey={Key}", "Seed__UserPassword=password1", "Seed__AgentApiKey=k", .. Database]);
 
-        Assert.Empty(EnvironmentCheck.CheckEnv(env, withSeed: true));
+        Assert.Empty(EnvironmentCheck.CheckEnv(env));
     }
 
     [Theory]
@@ -29,23 +30,19 @@ public class EnvironmentCheckTests
     [InlineData("Jwt__SigningKey=" + Key, "Seed__UserPassword=1234567")]
     public void ShortSecretsBlock(string key, string password)
     {
-        var findings = EnvironmentCheck.CheckEnv(EnvFile.Parse([key, password, "Seed__AgentApiKey=k"]), withSeed: true);
+        var findings = EnvironmentCheck.CheckEnv(EnvFile.Parse([key, password, "Seed__AgentApiKey=k", .. Database]));
 
         Assert.True(Assert.Single(findings).Blocks);
     }
 
-    [Fact]
-    public void WithoutTheSeedNoPasswordAndNoAgentKeyIsNeeded()
+    [Theory]
+    [InlineData("MSSQL_SA_PASSWORD=", "ConnectionStrings__Dara=Server=localhost,1433")]
+    [InlineData("MSSQL_SA_PASSWORD=Secret123", "ConnectionStrings__Dara=")]
+    public void AnEmptyServerBlocks(string saPassword, string server)
     {
-        Assert.Empty(EnvironmentCheck.CheckEnv(EnvFile.Parse([$"Jwt__SigningKey={Key}"]), withSeed: false));
-    }
+        var findings = EnvironmentCheck.CheckEnv(EnvFile.Parse([$"Jwt__SigningKey={Key}", "Seed__UserPassword=password1", "Seed__AgentApiKey=k", saPassword, server]));
 
-    [Fact]
-    public void WithTheSeedAnEmptyAgentKeyOnlyInforms()
-    {
-        var findings = EnvironmentCheck.CheckEnv(EnvFile.Parse([$"Jwt__SigningKey={Key}", "Seed__UserPassword=password1"]), withSeed: true);
-
-        Assert.False(Assert.Single(findings).Blocks);
+        Assert.Equal(EnvironmentCheck.SetupFix, Assert.Single(findings).Fix);
     }
 
     [Fact]

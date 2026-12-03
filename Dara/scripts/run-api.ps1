@@ -1,26 +1,13 @@
-# starts the API for a local run (profile http, http://localhost:5273); prepares .env first. The API seeds only with
-# --seed <folder>: by default Dara/seeds/default (accounts bob and room-101), -Seed <folder> another one (relative to
-# the current folder), -NoSeed none
+# starts the API for a local run (profile http, http://localhost:5273): prepares .env, starts SQL Server in Docker
+# (Dara/docker-compose.yml), runs Dara.MigrationService (migrations of every module, the development data on empty
+# databases: five accounts), then the API. -Reset drops the databases first
 param(
-    [string]$Seed,
-    [switch]$NoSeed
+    [switch]$Reset
 )
 $ErrorActionPreference = 'Stop'
 
-$repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-if ($NoSeed -and $Seed) {
-    Write-Host "-NoSeed and -Seed exclude each other"
-    exit 1
-}
-$seedFolder = $null
-if (-not $NoSeed) {
-    if (-not $Seed) { $Seed = Join-Path $repo 'Dara\seeds\default' }
-    if (-not (Test-Path $Seed -PathType Container)) {
-        Write-Host "seed folder not found: $Seed"
-        exit 1
-    }
-    $seedFolder = (Resolve-Path $Seed).Path
-}
+$dara = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$envFile = Join-Path $dara 'src\Api\Dara.Api\.env'
 & (Join-Path $PSScriptRoot 'setup-dev.ps1')
 
 $listener = Get-NetTCPConnection -LocalPort 5273 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -31,17 +18,29 @@ if ($listener) {
     exit 1
 }
 
+$arguments = @('run', '--project', (Join-Path $dara 'src\Api\Dara.Api'), '--launch-profile', 'http')
+if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
+    Write-Host "docker not found: install Docker Desktop and start it"
+    exit 1
+}
+Write-Host "SQL Server: docker compose up (Dara/docker-compose.yml)"
+& docker compose --project-directory $dara -f (Join-Path $dara 'docker-compose.yml') --env-file $envFile up -d --wait
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "SQL Server did not start; is Docker Desktop running?"
+    exit $LASTEXITCODE
+}
+
+$migrationArguments = @('run', '--project', (Join-Path $dara 'tools\Dara.MigrationService'))
+if ($Reset) { $migrationArguments += @('--', '--reset') }
+& dotnet @migrationArguments
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Dara.MigrationService failed, the API does not start"
+    exit $LASTEXITCODE
+}
+Write-Host "accounts: bob, room-101, alice, carol, dave; password: Dara/src/Api/Dara.Api/.env, key Seed__UserPassword"
+
 Write-Host ""
 Write-Host "panel: http://localhost:5273/"
-if ($seedFolder) {
-    Write-Host "seed: $seedFolder"
-    Write-Host "default seed accounts: bob and room-101, password: Dara/src/Api/Dara.Api/.env, key Seed__UserPassword"
-} else {
-    Write-Host "no seed: the API starts without data"
-}
 Write-Host ""
-
-$arguments = @('run', '--project', (Join-Path $repo 'Dara\src\Api\Dara.Api'), '--launch-profile', 'http')
-if ($seedFolder) { $arguments += @('--', '--seed', $seedFolder) }
 & dotnet @arguments
 exit $LASTEXITCODE

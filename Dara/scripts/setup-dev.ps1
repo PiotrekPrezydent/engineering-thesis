@@ -1,5 +1,6 @@
 # prepares Dara/src/Api/Dara.Api/.env for a local run: creates it from .env.example, adds missing keys and fills
-# the empty secrets (Jwt__SigningKey, Seed__UserPassword); existing values are never changed; prints no secret
+# the empty secrets (Jwt__SigningKey, MSSQL_SA_PASSWORD, ConnectionStrings__Dara built from it, Seed__UserPassword);
+# existing values are never changed; prints no secret
 $ErrorActionPreference = 'Stop'
 
 $apiFolder = Join-Path $PSScriptRoot '..\src\Api\Dara.Api'
@@ -15,6 +16,13 @@ function New-RandomText([int]$length) {
     $rng.Dispose()
     $text = ''
     foreach ($b in $bytes) { $text += $chars[$b % $chars.Length] }
+    return $text
+}
+
+# the sa password of SQL Server needs three of four classes: upper case, lower case and digits here (no symbols, so it
+# stays plain in the connection string and in docker compose)
+function New-SqlPassword {
+    do { $text = New-RandomText 24 } while ($text -cnotmatch '[A-Z]' -or $text -cnotmatch '[a-z]' -or $text -notmatch '[0-9]')
     return $text
 }
 
@@ -89,6 +97,12 @@ function Set-IfEmpty([string]$key, [string]$value) {
 
 if (Set-IfEmpty 'Jwt__SigningKey' (New-SigningKey)) { Write-Host "filled Jwt__SigningKey"; $changed = $true }
 if (Set-IfEmpty 'Seed__UserPassword' (New-RandomText 16)) { Write-Host "filled Seed__UserPassword"; $changed = $true }
+if (Set-IfEmpty 'MSSQL_SA_PASSWORD' (New-SqlPassword)) { Write-Host "filled MSSQL_SA_PASSWORD"; $changed = $true }
+
+# the server of Dara/docker-compose.yml with the sa password of this file
+$saIndex = Find-Key 'MSSQL_SA_PASSWORD'
+$saPassword = $lines[$saIndex].Substring($lines[$saIndex].IndexOf('=') + 1).Trim()
+if (Set-IfEmpty 'ConnectionStrings__Dara' "Server=localhost,1433;User Id=sa;Password=$saPassword;TrustServerCertificate=True") { Write-Host "filled ConnectionStrings__Dara"; $changed = $true }
 
 if ($changed) {
     [IO.File]::WriteAllText($envPath, (($lines -join "`n") + "`n"), $utf8)
