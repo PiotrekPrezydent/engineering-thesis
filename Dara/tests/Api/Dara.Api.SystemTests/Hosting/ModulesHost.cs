@@ -50,7 +50,9 @@ public class ModulesHost : IAsyncDisposable
 
     private readonly ServiceProvider _services;
     private readonly IReadOnlyList<IHostedService> _workers;
-    private readonly string _pluginFiles = Path.Combine(Path.GetTempPath(), "system-tests-plugins-" + Guid.NewGuid().ToString("N"));
+
+    // the file storage server of the plugin files
+    public StorageApiTestServer Storage { get; } = new();
 
     public InMemoryEventBus EventBus { get; } = new();
 
@@ -73,7 +75,7 @@ public class ModulesHost : IAsyncDisposable
             ? new OrchestrationCompositionRoot() { ProcessingOptions = ProcessingOptions }
             : new OrchestrationCompositionRoot([chatClientProvider], new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5)) { ProcessingOptions = ProcessingOptions };
 
-        PluginsRoot = new PluginsCompositionRoot { ProcessingOptions = ProcessingOptions, FilesOptions = new PluginFilesOptions { Folder = _pluginFiles } };
+        PluginsRoot = new PluginsCompositionRoot { ProcessingOptions = ProcessingOptions, StorageHandlers = [Storage.Handler] };
 
         var services = new ServiceCollection();
 
@@ -95,6 +97,7 @@ public class ModulesHost : IAsyncDisposable
     public static async Task<ModulesHost> StartAsync(CancellationToken cancellationToken, IChatClientProvider? chatClientProvider = null)
     {
         var host = new ModulesHost(chatClientProvider);
+        await host.Storage.AddDefaultServerAsync(host.PluginsRoot);
         // like the generic host: StartingAsync of every lifecycle service (the authorization definitions) first
         foreach (var worker in host._workers.OfType<IHostedLifecycleService>())
             await worker.StartingAsync(cancellationToken);
@@ -229,8 +232,6 @@ public class ModulesHost : IAsyncDisposable
             await worker.StopAsync(CancellationToken.None);
 
         await _services.DisposeAsync();
-
-        if (Directory.Exists(_pluginFiles))
-            Directory.Delete(_pluginFiles, recursive: true);
+        await Storage.DisposeAsync();
     }
 }

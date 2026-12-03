@@ -1,6 +1,8 @@
 using Dara.BuildingBlocks.Domain;
 using Dara.BuildingBlocks.Domain.Exceptions;
+using System.Runtime.CompilerServices;
 using Dara.Modules.Plugins.Domain.Common;
+using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Domain.PluginCollections;
 using Dara.Modules.Plugins.Domain.Plugins;
 using Dara.Modules.Plugins.Domain.Types;
@@ -34,12 +36,28 @@ internal static class PluginSamples
         IReadOnlyList<FunctionHint>? hints = null, string version = "1.0.0")
         => new(Hash(hash), version, functions ?? [SaveFile], hints ?? []);
 
-    public static PluginCollection Collection(string name = "Home", bool isDefault = false)
-        => PluginCollection.Create(User(), name, null, isDefault);
+    public static FileStorageServer Server(bool isDefault = true)
+        => FileStorageServer.Create("Dara storage", "dara-storage", "http://localhost:5290/dara-plugins", @"{""apiKey"":""key""}", isDefault);
+
+    public static PluginCollection Collection(string name = "Home", bool isDefault = false, FileStorageServer? server = null)
+        => PluginCollection.Create(User(), name, null, server ?? Server(), isDefault);
+
+    // the collection a sample plugin was added to, so a test can upload a release without carrying it
+    private static readonly ConditionalWeakTable<Plugin, PluginCollection> Collections = new();
 
     public static Plugin AddSample(this PluginCollection collection, string name = "Files", AssemblyContents? contents = null,
         IReadOnlyList<Plugin>? collectionPlugins = null)
-        => collection.AddPlugin(collectionPlugins ?? [], name, contents ?? Contents());
+    {
+        var plugin = collection.AddPlugin(collectionPlugins ?? [], name, contents ?? Contents());
+        Collections.AddOrUpdate(plugin, collection);
+        return plugin;
+    }
+
+    public static PluginCollection CollectionOf(Plugin plugin) => Collections.TryGetValue(plugin, out var collection)
+        ? collection
+        : throw new InvalidOperationException("Plugin was not made by AddSample");
+
+    public static void Upload(this Plugin plugin, AssemblyContents contents) => plugin.UploadRelease(CollectionOf(plugin), contents);
 
     public static Plugin Sample(AssemblyContents? contents = null) => Collection().AddSample(contents: contents);
 

@@ -16,4 +16,8 @@ public static class ApiErrorCodes
     public const string PluginRejected = "plugin_rejected";
     // 413, an uploaded file above the limit of the server; the detail names the limit
     public const string FileTooLarge = "file_too_large";
+    // 503, the file storage server of plugin files cannot be reached or failed; the upload or download can be tried again
+    public const string FileStorageUnavailable = "file_storage_unavailable";
+    // 502, the plugin file on the file storage server differs from the release in the database
+    public const string PluginFileMismatch = "plugin_file_mismatch";
 }

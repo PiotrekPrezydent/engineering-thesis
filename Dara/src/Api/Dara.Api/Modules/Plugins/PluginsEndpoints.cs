@@ -17,7 +17,7 @@ using Dara.Modules.Plugins.Application.Installations.EnableInstallationFunction;
 using Dara.Modules.Plugins.Application.Installations.GetAvailablePlugins;
 using Dara.Modules.Plugins.Application.Installations.GetClientInstallations;
 using Dara.Modules.Plugins.Application.Installations.GetClientPlugins;
-using Dara.Modules.Plugins.Application.Installations.GetReleaseFile;
+using Dara.Modules.Plugins.Application.Installations.DownloadReleaseFile;
 using Dara.Modules.Plugins.Application.Installations.InstallPlugin;
 using Dara.Modules.Plugins.Application.Installations.ReportInstallationFailure;
 using Dara.Modules.Plugins.Application.Installations.ResetInstallationVariable;
@@ -74,7 +74,8 @@ public static class PluginsEndpoints
     {
         var collections = app.MapGroup(PluginRoutes.Collections)
             .RequireAuthorization(AuthPolicies.Account)
-            .AddEndpointFilter<DomainProblems>();
+            .AddEndpointFilter<DomainProblems>()
+            .AddEndpointFilter<PluginFileProblems>();
 
         collections.MapGet("/", async (ClaimsPrincipal user, [FromServices] IPluginsModule plugins) =>
         {
@@ -128,7 +129,8 @@ public static class PluginsEndpoints
     {
         var group = app.MapGroup(PluginRoutes.Account)
             .RequireAuthorization(AuthPolicies.Account)
-            .AddEndpointFilter<DomainProblems>();
+            .AddEndpointFilter<DomainProblems>()
+            .AddEndpointFilter<PluginFileProblems>();
 
         group.MapGet("/{pluginId:guid}", async (Guid pluginId, [FromServices] IPluginsModule plugins) =>
             TypedResults.Ok((await plugins.ExecuteQueryAsync<GetPluginQuery, PluginDetailsDto>(new GetPluginQuery(pluginId))).ToResponse()));
@@ -305,7 +307,8 @@ public static class PluginsEndpoints
     {
         var group = app.MapGroup(PluginRoutes.CurrentClientPlugins)
             .RequireAuthorization(AuthPolicies.Client)
-            .AddEndpointFilter<DomainProblems>();
+            .AddEndpointFilter<DomainProblems>()
+            .AddEndpointFilter<PluginFileProblems>();
 
         group.MapGet("/", async (ClaimsPrincipal user, [FromServices] IPluginsModule plugins) =>
         {
@@ -315,7 +318,8 @@ public static class PluginsEndpoints
 
         group.MapGet("/files/{hash}", async (string hash, ClaimsPrincipal user, [FromServices] IPluginsModule plugins) =>
         {
-            var file = await plugins.ExecuteQueryAsync<GetReleaseFileQuery, byte[]?>(new GetReleaseFileQuery(user.ClientId(), hash));
+            // the bytes come from the file storage server of the release and are checked against its hash first
+            var file = await plugins.ExecuteCommandAsync<DownloadReleaseFileCommand, byte[]?>(new DownloadReleaseFileCommand(user.ClientId(), hash));
             return file is null ? DomainProblems.NotFound($"Plugin file {hash} was not found") : TypedResults.File(file, "application/octet-stream");
         });
 

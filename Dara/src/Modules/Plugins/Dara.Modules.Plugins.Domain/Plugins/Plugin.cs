@@ -44,22 +44,22 @@ public class Plugin : Entity, IAggregateRoot
     private Plugin() { }
 #pragma warning restore CS8618
 
-    private Plugin(PluginCollectionId collectionId, string name, AssemblyContents contents)
+    private Plugin(PluginCollection collection, string name, AssemblyContents contents)
     {
         Id = new PluginId(Guid.NewGuid());
-        CollectionId = collectionId;
+        CollectionId = collection.Id;
         Name = name.Trim();
         _releases = [];
         _documentation = [];
         _variables = [];
 
-        AddRelease(contents);
+        AddRelease(collection, contents);
     }
 
     // only through PluginCollection.AddPlugin, which checks the name in the collection
-    internal static Plugin Create(PluginCollectionId collectionId, string name, AssemblyContents contents)
+    internal static Plugin Create(PluginCollection collection, string name, AssemblyContents contents)
     {
-        return new Plugin(collectionId, name, contents);
+        return new Plugin(collection, name, contents);
     }
 
     public PluginRelease? FindRelease(PluginReleaseId releaseId)
@@ -77,12 +77,14 @@ public class Plugin : Entity, IAggregateRoot
         return _variables.FirstOrDefault(v => v.Id == variableId);
     }
 
-    // the new release becomes current, installations move to it by auto update or by hand
-    public void UploadRelease(AssemblyContents contents)
+    // the new release becomes current, installations move to it by auto update or by hand; the collection of the plugin
+    // says where its file is stored
+    public void UploadRelease(PluginCollection collection, AssemblyContents contents)
     {
         CheckRule(new PluginMustNotBeRemovedRule(IsRemoved));
+        CheckRule(new ReleaseMustBeStoredByPluginCollectionRule(CollectionId, collection.Id));
 
-        var release = AddRelease(contents);
+        var release = AddRelease(collection, contents);
 
         AddDomainEvent(new PluginReleasePublishedDomainEvent(Id, release.Id));
     }
@@ -187,14 +189,14 @@ public class Plugin : Entity, IAggregateRoot
     }
 
     [MemberNotNull(nameof(CurrentReleaseId))]
-    private PluginRelease AddRelease(AssemblyContents contents)
+    private PluginRelease AddRelease(PluginCollection collection, AssemblyContents contents)
     {
         CheckRule(new PluginHashMustBeSha256Rule(contents.Hash));
         CheckRule(new ReleaseMustDifferFromEarlierRule(_releases, contents.Hash));
         CheckRule(new FunctionNamesMustBeUniqueRule(contents.Functions));
         CheckBindingsStillFit(contents.Functions);
 
-        var release = PluginRelease.Create(contents);
+        var release = PluginRelease.Create(contents, Id, collection.FileStorageServerId, collection.ContainerPath);
         _releases.Add(release);
         CurrentReleaseId = release.Id;
 

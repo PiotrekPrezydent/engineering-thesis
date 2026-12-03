@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using Dara.BuildingBlocks.Domain.Exceptions;
+using Dara.Modules.Plugins.Application.Files;
 using Dara.Modules.Plugins.Application.Plugins.GetCollectionPlugins;
+using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Application.Releases;
 
 namespace Dara.Modules.Plugins.IntegrationTests.Application;
@@ -34,7 +36,7 @@ public class AddPluginTests
         Assert.Equal("1.0.0", release.Version);
         Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(bytes)), release.Hash);
 
-        await using var file = await host.OpenFileAsync(release.Hash);
+        await using var file = host.OpenFile(release.Hash);
         Assert.NotNull(file);
         using var copy = new MemoryStream();
         await file.CopyToAsync(copy, Scenario.Token);
@@ -55,7 +57,8 @@ public class AddPluginTests
 
         Assert.Contains(exception.Problems, p => p.StartsWith("Files.Save: overloads"));
         Assert.Empty(await GetSummariesAsync(host, collectionId));
-        Assert.Null(await host.OpenFileAsync(Convert.ToHexStringLower(SHA256.HashData(bytes))));
+        Assert.Null(host.OpenFile(Convert.ToHexStringLower(SHA256.HashData(bytes))));
+        Assert.Empty(host.Files.Keys);
     }
 
     [Fact]
@@ -66,5 +69,36 @@ public class AddPluginTests
         await Scenario.AddPluginAsync(host, collectionId, "Lights", Scenario.Sample("Lights"));
 
         await Assert.ThrowsAsync<BuisnessRuleValidationException>(() => Scenario.AddPluginAsync(host, collectionId, "Lights", Scenario.Sample("Music")));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FileLiesInTheFolderOfItsCollectionOnTheDefaultServer(bool isDefault)
+    {
+        await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
+        var userId = Guid.NewGuid();
+        var collectionId = await Scenario.CreateCollectionAsync(host, userId, isDefault: isDefault);
+        var bytes = Scenario.Sample("Lights");
+
+        var pluginId = await Scenario.AddPluginAsync(host, collectionId, "Lights", bytes);
+
+        var hash = Convert.ToHexStringLower(SHA256.HashData(bytes));
+        var folder = isDefault ? $"server/{collectionId}" : $"users/{userId}/{collectionId}";
+        Assert.Equal([$"{host.DefaultServer.Url}/{folder}/{pluginId}/{hash}.dll"], host.Files.Keys);
+    }
+
+    [Fact]
+    public async Task ServerTypeWithoutHandlerFailsTheUploadAndSavesNothing()
+    {
+        await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
+        var collectionId = await Scenario.CreateCollectionAsync(host, Guid.NewGuid());
+        var other = FileStorageServer.Create("Elsewhere", "s3", "https://s3.example/dara", null, isDefault: false);
+        await host.AddServerAsync(other);
+        await host.MoveCollectionToServerAsync(collectionId, other.Id);
+
+        var exception = await Assert.ThrowsAsync<UnknownFileStorageTypeException>(() => Scenario.AddPluginAsync(host, collectionId, "Lights", Scenario.Sample("Lights")));
+        Assert.Equal("s3", exception.TypeName);
+        Assert.Empty(await GetSummariesAsync(host, collectionId));
     }
 }

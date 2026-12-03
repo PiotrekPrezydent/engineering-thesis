@@ -20,6 +20,7 @@ using Dara.Modules.Identity.Infrastructure;
 using Dara.Modules.Orchestration.Infrastructure;
 using Dara.Modules.Orchestration.Infrastructure.AgentRuns.Generation;
 using Dara.Modules.Plugins.Infrastructure;
+using Dara.Modules.Plugins.Infrastructure.Files;
 using Dara.Api.Common.Configuration;
 using Dara.Contracts;
 using Microsoft.AspNetCore.SignalR;
@@ -42,7 +43,8 @@ public class Program
             new IdentityCompositionRoot(),
             new AuthorizationCompositionRoot(),
             new GroupsCompositionRoot(),
-            new PluginsCompositionRoot(),
+            // the files of releases lie on file storage servers, Dara.Storage.Api is the one type the host knows
+            new PluginsCompositionRoot { StorageHandlers = [new DaraStorageFileStorageHandler(new HttpClient { Timeout = TimeSpan.FromSeconds(30) })] },
             // the hub of the host is the presence of participants and the way of plan steps to clients
             new OrchestrationCompositionRoot(ChatClientProviders(), new ExecutionPlanGeneratorOptions()) { ParticipantPresence = new HubParticipantPresence(), PlanStepDispatcher = new HubPlanStepDispatcher() }
         };

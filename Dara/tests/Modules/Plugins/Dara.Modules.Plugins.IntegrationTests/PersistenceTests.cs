@@ -1,6 +1,7 @@
 using Dara.Modules.Plugins.Domain.ClientPluginRegistries;
 using Dara.Modules.Plugins.Domain.CollectionSubscribers;
 using Dara.Modules.Plugins.Domain.Common;
+using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Domain.PluginCollections;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
 using Dara.Modules.Plugins.Domain.Plugins;
@@ -8,7 +9,7 @@ using Dara.Modules.Plugins.Domain.Types;
 using Dara.Modules.Plugins.Infrastructure;
 using Dara.Modules.Plugins.Infrastructure.ClientPluginRegistries;
 using Dara.Modules.Plugins.Infrastructure.CollectionSubscribers;
-using Dara.Modules.Plugins.Infrastructure.Files;
+using Dara.Modules.Plugins.Infrastructure.FileStorageServers;
 using Dara.Modules.Plugins.Infrastructure.PluginCollections;
 using Dara.Modules.Plugins.Infrastructure.PluginInstallations;
 using Dara.Modules.Plugins.Infrastructure.Plugins;
@@ -49,12 +50,14 @@ public class PersistenceTests
 
     private async Task<(PluginCollection Collection, Plugin Plugin)> SavePluginAsync()
     {
-        var collection = PluginCollection.Create(new UserId(Guid.NewGuid()), "Home", null, isDefault: true);
+        var server = FileStorageServer.Create("Test storage", "memory", "http://memory.test/dara-plugins", null, isDefault: true);
+        var collection = PluginCollection.Create(new UserId(Guid.NewGuid()), "Home", null, server, isDefault: true);
         var plugin = collection.AddPlugin([], "Files", Contents('a', Save, Delete));
         var size = plugin.DefineVariable("size", new IntegerType { Minimum = 1, Maximum = 5 }, "3");
         plugin.BindParameter("Files.Save", "size", size, BindingMode.Preset);
 
         await using var context = Context();
+        await new FileStorageServerRepository(context).AddAsync(server);
         await new PluginCollectionRepository(context).AddAsync(collection);
         await new PluginRepository(context).AddAsync(plugin);
         await context.SaveChangesAsync(Token);
@@ -102,7 +105,7 @@ public class PersistenceTests
             var plugin = await new PluginRepository(context).GetByIdAsync(saved.Id);
             plugin.DescribeParameter("Files.Save", "path", "Folder and name");
             plugin.UnbindParameter("Files.Save", "size");
-            plugin.UploadRelease(Contents('b', Save));
+            plugin.UploadRelease(await new PluginCollectionRepository(context).GetByIdAsync(plugin.CollectionId), Contents('b', Save));
             plugin.SetAutoUpdatePolicy(true);
             await context.SaveChangesAsync(Token);
         }
@@ -257,32 +260,30 @@ public class PersistenceTests
     }
 
     [Fact]
-    public async Task FileStoreKeepsFilesByHash()
+    public async Task FileStorageServerAndPlacesOfFilesAreSaved()
     {
-        var folder = Path.Combine(Path.GetTempPath(), "dara-plugin-files-" + Guid.NewGuid().ToString("N"));
-        var store = new DiskPluginFileStore(new PluginFilesOptions { Folder = folder });
-        var hash = new string('C', 64);
+        var (collection, saved) = await SavePluginAsync();
 
-        try
+        await using (var context = Context())
         {
-            Assert.Null(await store.OpenAsync(hash, Token));
-
-            await store.SaveAsync(hash, new MemoryStream([1, 2, 3]), Token);
-            await store.SaveAsync(hash, new MemoryStream([9]), Token);
-
-            await using var file = await store.OpenAsync(hash.ToLowerInvariant(), Token);
-            var copy = new MemoryStream();
-            await file!.CopyToAsync(copy, Token);
-            Assert.Equal([1, 2, 3], copy.ToArray());
-            Assert.True(File.Exists(Path.Combine(folder, hash.ToLowerInvariant())));
-            await Assert.ThrowsAsync<ArgumentException>(() => store.OpenAsync("../" + new string('a', 61), Token));
+            var release = (await new PluginRepository(context).GetByIdAsync(saved.Id)).CurrentRelease;
+            release.MarkValidated(new DateTime(2026, 12, 3, 12, 0, 0, DateTimeKind.Utc));
+            await context.SaveChangesAsync(Token);
         }
-        finally
+
+        await using (var context = Context())
         {
-            if (Directory.Exists(folder))
-            {
-                Directory.Delete(folder, true);
-            }
+            var server = await new FileStorageServerRepository(context).GetDefaultAsync();
+            Assert.Equal(("Test storage", "memory", "http://memory.test/dara-plugins", "{}"), (server.Name, server.TypeName, server.Url, server.AuthConfig));
+
+            var loaded = await new PluginCollectionRepository(context).GetByIdAsync(collection.Id);
+            Assert.Equal((server.Id, $"server/{collection.Id.Value}"), (loaded.FileStorageServerId, loaded.ContainerPath));
+
+            var release = (await new PluginRepository(context).GetByIdAsync(saved.Id)).CurrentRelease;
+            Assert.Equal(server.Id, release.FileStorageServerId);
+            Assert.Equal(loaded.ContainerPath, release.ContainerPath);
+            Assert.Equal($"{saved.Id.Value}/{new string('a', 64)}.dll", release.RemoteFileName);
+            Assert.Equal(new DateTime(2026, 12, 3, 12, 0, 0, DateTimeKind.Utc), release.LastValidatedAt);
         }
     }
 }

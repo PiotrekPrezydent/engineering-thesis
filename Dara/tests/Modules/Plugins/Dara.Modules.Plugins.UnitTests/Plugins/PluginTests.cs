@@ -52,7 +52,7 @@ public class PluginTests
         plugin.DescribeFunction("Files.Save", "Saves text to a file");
         var first = plugin.CurrentReleaseId;
 
-        plugin.UploadRelease(Contents('b', [SaveFile, Function("Files", "Delete")], [SaveHint with { Description = "Other" }], "1.1.0"));
+        plugin.Upload(Contents('b', [SaveFile, Function("Files", "Delete")], [SaveHint with { Description = "Other" }], "1.1.0"));
 
         Assert.Equal(2, plugin.Releases.Count);
         Assert.NotEqual(first, plugin.CurrentReleaseId);
@@ -64,11 +64,45 @@ public class PluginTests
     }
 
     [Fact]
+    public void NewReleaseIsStoredWhereTheCollectionSaysNow()
+    {
+        var plugin = Sample();
+        var first = plugin.CurrentRelease;
+
+        plugin.Upload(Contents('b'));
+
+        var collection = CollectionOf(plugin);
+        Assert.Equal(collection.FileStorageServerId, plugin.CurrentRelease.FileStorageServerId);
+        Assert.Equal(collection.ContainerPath, plugin.CurrentRelease.ContainerPath);
+        Assert.Equal($"{plugin.Id.Value}/{Hash('b')}.dll", plugin.CurrentRelease.RemoteFileName);
+        Assert.NotEqual(first.RemoteFileName, plugin.CurrentRelease.RemoteFileName);
+    }
+
+    [Fact]
+    public void ReleaseMustBeStoredByTheCollectionOfItsPlugin()
+    {
+        var plugin = Sample();
+
+        AssertBroken<ReleaseMustBeStoredByPluginCollectionRule>(() => plugin.UploadRelease(Collection("Other"), Contents('b')));
+    }
+
+    [Fact]
+    public void ValidatedReleaseKeepsTheTimeOfTheCheck()
+    {
+        var release = Sample().CurrentRelease;
+        var at = new DateTime(2026, 12, 3, 12, 0, 0, DateTimeKind.Utc);
+
+        release.MarkValidated(at);
+
+        Assert.Equal(at, release.LastValidatedAt);
+    }
+
+    [Fact]
     public void ReleaseMustDifferFromEarlierIgnoringCase()
     {
         var plugin = Sample(Contents('a'));
 
-        AssertBroken<ReleaseMustDifferFromEarlierRule>(() => plugin.UploadRelease(Contents('A')));
+        AssertBroken<ReleaseMustDifferFromEarlierRule>(() => plugin.Upload(Contents('A')));
     }
 
     [Fact]
@@ -114,7 +148,7 @@ public class PluginTests
     public void FunctionOfOlderReleaseCanStillBeDescribed()
     {
         var plugin = Sample(Contents('a', [SaveFile, Function("Files", "Delete", Parameter("path"))]));
-        plugin.UploadRelease(Contents('b', [SaveFile]));
+        plugin.Upload(Contents('b', [SaveFile]));
 
         plugin.DescribeParameter("Files.Delete", "path", "File to delete");
 
@@ -127,7 +161,7 @@ public class PluginTests
         var plugin = Sample();
         plugin.DescribeParameter("Files.Save", "path", "Mine");
 
-        plugin.UploadRelease(Contents('b', hints: [SaveHint with { Parameters = [new("path", "Hint"), new("content", "Body")] }]));
+        plugin.Upload(Contents('b', hints: [SaveHint with { Parameters = [new("path", "Hint"), new("content", "Body")] }]));
 
         var save = plugin.FindDocumentation("Files.Save")!;
         Assert.Equal("Saves a file", save.Description);
@@ -219,9 +253,9 @@ public class PluginTests
         plugin.BindParameter("Files.Save", "path", docsPath, BindingMode.Fixed);
         var changedPath = Function("Files", "Save", Parameter("path", Integer), Parameter("content"));
 
-        AssertBroken<BoundParameterTypeMustMatchVariableRule>(() => plugin.UploadRelease(Contents('b', [changedPath])));
+        AssertBroken<BoundParameterTypeMustMatchVariableRule>(() => plugin.Upload(Contents('b', [changedPath])));
 
-        plugin.UploadRelease(Contents('c', [Function("Files", "Save", Parameter("content"))]));
+        plugin.Upload(Contents('c', [Function("Files", "Save", Parameter("content"))]));
         Assert.Equal(2, plugin.Releases.Count);
     }
 
@@ -276,7 +310,7 @@ public class PluginTests
         var removed = Assert.IsType<PluginRemovedFromCollectionDomainEvent>(Assert.Single(plugin.DomainEvents));
         Assert.Equal(plugin.CollectionId, removed.CollectionId);
         AssertBroken<PluginMustNotBeRemovedRule>(() => plugin.Remove());
-        AssertBroken<PluginMustNotBeRemovedRule>(() => plugin.UploadRelease(Contents('b')));
+        AssertBroken<PluginMustNotBeRemovedRule>(() => plugin.Upload(Contents('b')));
         AssertBroken<PluginMustNotBeRemovedRule>(() => plugin.DescribeFunction("Files.Save", "x"));
         AssertBroken<PluginMustNotBeRemovedRule>(() => plugin.DefineVariable("x", Text, "\"x\""));
     }

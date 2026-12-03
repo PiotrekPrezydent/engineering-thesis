@@ -13,7 +13,7 @@ public class PluginCollectionTests
     {
         var creator = User();
 
-        var collection = PluginCollection.Create(creator, " Home ", "Devices at home", isDefault: true);
+        var collection = PluginCollection.Create(creator, " Home ", "Devices at home", Server(), isDefault: true);
 
         Assert.Equal("Home", collection.Name);
         Assert.True(collection.IsDefault);
@@ -23,9 +23,47 @@ public class PluginCollectionTests
     }
 
     [Fact]
+    public void DefaultCollectionStoresInTheServerFolder()
+    {
+        var server = Server();
+
+        var collection = Collection(isDefault: true, server: server);
+
+        Assert.Equal(server.Id, collection.FileStorageServerId);
+        Assert.Equal($"server/{collection.Id.Value}", collection.ContainerPath);
+    }
+
+    [Fact]
+    public void PersonalCollectionStoresInTheFolderOfItsCreator()
+    {
+        var creator = User();
+        var server = Server();
+
+        var collection = PluginCollection.Create(creator, "Home", null, server);
+
+        Assert.Equal(server.Id, collection.FileStorageServerId);
+        Assert.Equal($"users/{creator.Value}/{collection.Id.Value}", collection.ContainerPath);
+    }
+
+    [Fact]
+    public void AddedPluginStoresItsFirstReleaseWhereTheCollectionSays()
+    {
+        var collection = Collection();
+
+        var plugin = collection.AddSample(contents: Contents('A'));
+
+        var release = plugin.CurrentRelease;
+        Assert.Equal(collection.FileStorageServerId, release.FileStorageServerId);
+        Assert.Equal(collection.ContainerPath, release.ContainerPath);
+        Assert.Equal($"{plugin.Id.Value}/{new string('a', 64)}.dll", release.RemoteFileName);
+        Assert.Equal($"{collection.ContainerPath}/{plugin.Id.Value}/{new string('a', 64)}.dll", release.ObjectKey);
+        Assert.Null(release.LastValidatedAt);
+    }
+
+    [Fact]
     public void CollectionNameMustBeProvided()
     {
-        AssertBroken<CollectionNameMustBeProvidedRule>(() => PluginCollection.Create(User(), " ", null));
+        AssertBroken<CollectionNameMustBeProvidedRule>(() => PluginCollection.Create(User(), " ", null, Server()));
     }
 
     [Fact]

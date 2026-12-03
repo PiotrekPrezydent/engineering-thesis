@@ -16,6 +16,8 @@
         <PackageReference Include="TypedSignalR.Client" Version="2.0.0" />
         <!-- plugin .dll files compiled in the tests of the client library -->
         <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
+        <!-- Dara.Storage.Api in the process of the tests (StorageApiTestServer) -->
+        <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.10" />
     </ItemGroup>
 
     <ItemGroup>
@@ -24,6 +26,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\..\src\Api\Dara.Api\Dara.Api.csproj" />
+        <ProjectReference Include="..\..\..\src\Api\Dara.Storage.Api\Dara.Storage.Api.csproj" />
         <ProjectReference Include="..\..\..\src\BuildingBlocks\Dara.BuildingBlocks.Infrastructure\Dara.BuildingBlocks.Infrastructure.csproj" />
         <ProjectReference Include="..\..\..\src\Modules\Identity\Dara.Modules.Identity.Infrastructure\Dara.Modules.Identity.Infrastructure.csproj" />
         <ProjectReference Include="..\..\..\src\Modules\Groups\Dara.Modules.Groups.Infrastructure\Dara.Modules.Groups.Infrastructure.csproj" />
@@ -40,6 +43,18 @@
     <PropertyGroup>
         <DaraCopyPlugins>true</DaraCopyPlugins>
     </PropertyGroup>
+
+    <!-- the appsettings files of Dara.Storage.Api would take the place of those of the api host in the output; the storage
+         api of the tests reads its own from its project folder (the content root of WebApplicationFactory) -->
+    <Target Name="DaraSkipStorageApiSettings" BeforeTargets="_CopyOutOfDateSourceItemsToOutputDirectory;_CopyOutOfDateSourceItemsToOutputDirectoryAlways">
+        <PropertyGroup>
+            <DaraStorageApiFolder>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\..\src\Api\Dara.Storage.Api\'))</DaraStorageApiFolder>
+        </PropertyGroup>
+        <ItemGroup>
+            <_SourceItemsToCopyToOutputDirectory Remove="@(_SourceItemsToCopyToOutputDirectory)" Condition="$([System.String]::Copy('%(FullPath)').StartsWith('$(DaraStorageApiFolder)', System.StringComparison.OrdinalIgnoreCase)) And $([System.String]::Copy('%(Filename)').StartsWith('appsettings'))" />
+            <_SourceItemsToCopyToOutputDirectoryAlways Remove="@(_SourceItemsToCopyToOutputDirectoryAlways)" Condition="$([System.String]::Copy('%(FullPath)').StartsWith('$(DaraStorageApiFolder)', System.StringComparison.OrdinalIgnoreCase)) And $([System.String]::Copy('%(Filename)').StartsWith('appsettings'))" />
+        </ItemGroup>
+    </Target>
 
     <ItemGroup>
         <!-- the scripted model of the orchestration tests, shared without a reference to a test project; the stub client

@@ -43,7 +43,9 @@ public class AppHubTestHost : IAsyncDisposable
 {
     private readonly WebApplication _app;
     private readonly List<HubTestClient> _clients = new();
-    private readonly string _pluginFiles = Path.Combine(Path.GetTempPath(), "system-tests-plugins-" + Guid.NewGuid().ToString("N"));
+
+    // the file storage server of the plugin files
+    public StorageApiTestServer Storage { get; } = new();
 
     public IdentityCompositionRoot IdentityRoot { get; } = new() { ProcessingOptions = ModulesHost.ProcessingOptions };
     public AuthorizationCompositionRoot AuthorizationRoot { get; } = new() { ProcessingOptions = ModulesHost.ProcessingOptions };
@@ -77,7 +79,7 @@ public class AppHubTestHost : IAsyncDisposable
             ParticipantPresence = new HubParticipantPresence(),
             PlanStepDispatcher = new HubPlanStepDispatcher()
         };
-        PluginsRoot = new PluginsCompositionRoot { ProcessingOptions = ModulesHost.ProcessingOptions, FilesOptions = new PluginFilesOptions { Folder = _pluginFiles } };
+        PluginsRoot = new PluginsCompositionRoot { ProcessingOptions = ModulesHost.ProcessingOptions, StorageHandlers = [Storage.Handler] };
 
         // same order as in the api host; tests see only their own data, always in memory (an empty ConnectionStrings:Dara
         // wins over one in the environment of the machine)
@@ -113,6 +115,7 @@ public class AppHubTestHost : IAsyncDisposable
         long? pluginMaxUploadBytes = null)
     {
         var host = new AppHubTestHost(accessTokenLifetime, mapExtra, clientCodePermitsPerMinute, timing, stepAckTimeout, pluginMaxUploadBytes);
+        await host.Storage.AddDefaultServerAsync(host.PluginsRoot);
         await host._app.StartAsync(cancellationToken);
 
         // kestrel puts the port it got for port 0 into the addresses
@@ -340,9 +343,7 @@ public class AppHubTestHost : IAsyncDisposable
         await _app.StopAsync();
         await _app.DisposeAsync();
         Http.Dispose();
-
-        if (Directory.Exists(_pluginFiles))
-            Directory.Delete(_pluginFiles, recursive: true);
+        await Storage.DisposeAsync();
     }
 }
 

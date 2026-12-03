@@ -146,7 +146,7 @@ public class PluginInstallationTests
     {
         ConfirmAndEnable();
         _installation.EnableFunction("Files.Save");
-        _plugin.UploadRelease(Contents('b', [SaveFile, Copy]));
+        _plugin.Upload(Contents('b', [SaveFile, Copy]));
 
         _installation.UpdateToRelease(_plugin, _plugin.CurrentReleaseId);
 
@@ -161,7 +161,7 @@ public class PluginInstallationTests
         ConfirmAndEnable();
         _installation.EnableFunction("Files.Save");
         var saveId = _installation.Functions.Single(f => f.FunctionName == "Files.Save").Id;
-        _plugin.UploadRelease(Contents('b', [SaveFile, Copy]));
+        _plugin.Upload(Contents('b', [SaveFile, Copy]));
         _installation.UpdateToRelease(_plugin, _plugin.CurrentReleaseId);
 
         Confirm();
@@ -180,7 +180,7 @@ public class PluginInstallationTests
         AssertBroken<ReleaseMustDifferFromTargetRule>(() => _installation.UpdateToRelease(_plugin, _installation.TargetReleaseId));
         AssertBroken<ReleaseMustBelongToPluginRule>(() => _installation.UpdateToRelease(_plugin, new PluginReleaseId(Guid.NewGuid())));
 
-        _plugin.UploadRelease(Contents('b'));
+        _plugin.Upload(Contents('b'));
         _plugin.Remove();
 
         AssertBroken<PluginMustNotBeRemovedRule>(() => _installation.UpdateToRelease(_plugin, _plugin.CurrentReleaseId));
@@ -192,7 +192,7 @@ public class PluginInstallationTests
         ConfirmAndEnable();
         _installation.EnableFunction("Files.Save");
         var first = _installation.TargetReleaseId;
-        _plugin.UploadRelease(Contents('b'));
+        _plugin.Upload(Contents('b'));
         _installation.UpdateToRelease(_plugin, _plugin.CurrentReleaseId);
 
         AssertBroken<FailureMustConcernTargetRule>(() => _installation.ReportFailure(first, "late"));

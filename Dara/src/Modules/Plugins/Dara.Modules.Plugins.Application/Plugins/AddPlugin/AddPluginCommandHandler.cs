@@ -11,14 +11,14 @@ public class AddPluginCommandHandler : ICommandHandler<AddPluginCommand, Guid>
     private readonly IPluginCollectionRepository _collections;
     private readonly IPluginRepository _plugins;
     private readonly IPluginAssemblyReader _reader;
-    private readonly IPluginFileStore _fileStore;
+    private readonly ReleaseFileStorage _files;
 
-    public AddPluginCommandHandler(IPluginCollectionRepository collections, IPluginRepository plugins, IPluginAssemblyReader reader, IPluginFileStore fileStore)
+    public AddPluginCommandHandler(IPluginCollectionRepository collections, IPluginRepository plugins, IPluginAssemblyReader reader, ReleaseFileStorage files)
     {
         _collections = collections;
         _plugins = plugins;
         _reader = reader;
-        _fileStore = fileStore;
+        _files = files;
     }
 
     public async Task<Guid> HandleAsync(AddPluginCommand command)
@@ -26,11 +26,10 @@ public class AddPluginCommandHandler : ICommandHandler<AddPluginCommand, Guid>
         var collection = await _collections.GetByIdAsync(new PluginCollectionId(command.CollectionId));
         var contents = _reader.ReadOrThrow(command.Assembly);
 
-        // the file is kept by its hash before the release is saved, a file without a release is harmless
-        await using var stream = new MemoryStream(command.Assembly);
-        await _fileStore.SaveAsync(contents.Hash, stream);
-
         var plugin = collection.AddPlugin(await _plugins.GetByCollectionAsync(collection.Id), command.Name, contents);
+
+        // the file goes to the place the release names before the release is saved, a file without a release is harmless
+        await _files.UploadAsync(plugin.CurrentRelease, command.Assembly);
         await _plugins.AddAsync(plugin);
 
         return plugin.Id.Value;

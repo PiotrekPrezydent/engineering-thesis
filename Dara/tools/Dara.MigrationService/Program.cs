@@ -6,8 +6,9 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 // one run and exit (TASK-ENG-063): creates or updates the database Dara_<Module> of every module on the server of
-// ConnectionStrings:Dara with the migrations of the module, then inserts the development data (DevelopmentData) when
-// the database of Identity has no account. --reset drops the five databases first. Exit code 0 when done, 1 on any
+// ConnectionStrings:Dara with the migrations of the module, inserts or updates the default file storage server
+// (DefaultFileStorageServer), then inserts the development data (DevelopmentData) when the database of Identity has no
+// account. --reset drops the five databases first. Exit code 0 when done, 1 on any
 // problem. The api never migrates, it refuses to start while a migration is missing.
 
 // the .env of the api (connection string, seed password), copied next to this program
@@ -41,6 +42,9 @@ try
         logger.LogInformation("{Database}: {Count} migration(s) applied{List}", database, pending.Count,
             pending.Count == 0 ? "" : " (" + string.Join(", ", pending) + ")");
     }
+
+    var storage = await DefaultFileStorageServer.EnsureAsync(contexts.Plugins, builder.Configuration, builder.Environment.IsDevelopment(), cancellationToken);
+    logger.LogInformation("Default file storage server: {Result}", storage);
 
     if (await contexts.Identity.Users.AnyAsync(cancellationToken))
     {

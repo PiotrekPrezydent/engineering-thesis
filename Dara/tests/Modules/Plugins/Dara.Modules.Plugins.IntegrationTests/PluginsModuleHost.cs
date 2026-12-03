@@ -9,10 +9,10 @@ using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
 using Dara.BuildingBlocks.Infrastructure.Processing.InternalCommands;
 using Microsoft.EntityFrameworkCore;
 using Dara.Modules.Plugins.Application;
-using Dara.Modules.Plugins.Application.Files;
+using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Infrastructure;
-using Dara.Modules.Plugins.Infrastructure.Files;
 using Dara.Modules.Plugins.Integration;
+using Dara.Modules.Plugins.IntegrationTests.Fakes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -28,7 +28,6 @@ public class PluginsModuleHost : IAsyncDisposable
     private readonly ServiceProvider _services;
     private readonly IReadOnlyList<IHostedService> _workers;
     private readonly PublishedStates _published = new();
-    private readonly string _filesFolder = Path.Combine(Path.GetTempPath(), "plugins-tests-" + Guid.NewGuid().ToString("N"));
 
     public InMemoryEventBus EventBus { get; } = new();
     // retries in milliseconds, so a test with a failing handler does not wait seconds
@@ -39,13 +38,19 @@ public class PluginsModuleHost : IAsyncDisposable
 
     public PluginsCompositionRoot Root { get; }
 
+    // the files of the default server, a server of the test type "memory"
+    public InMemoryFileStorageHandler Files { get; } = new();
+
+    public FileStorageServer DefaultServer { get; } =
+        FileStorageServer.Create("Test storage", InMemoryFileStorageHandler.Type, "http://memory.test/dara-plugins", null, isDefault: true);
+
     public IReadOnlyList<InstalledPluginFunctionsChangedIntegrationEvent> Published => _published.Snapshot();
 
     public IReadOnlyList<ClientPluginsChangedIntegrationEvent> PublishedClientChanges => _published.ClientChanges();
 
     private PluginsModuleHost()
     {
-        Root = new() { ProcessingOptions = ProcessingOptions, FilesOptions = new PluginFilesOptions { Folder = _filesFolder } };
+        Root = new() { ProcessingOptions = ProcessingOptions, StorageHandlers = [Files] };
         var services = new ServiceCollection();
         Root.Initialize(services, EventBus);
         EventBus.Subscribe<InstalledPluginFunctionsChangedIntegrationEvent>(_published);
@@ -58,6 +63,7 @@ public class PluginsModuleHost : IAsyncDisposable
     public static async Task<PluginsModuleHost> StartAsync(CancellationToken cancellationToken)
     {
         var host = new PluginsModuleHost();
+        await host.AddServerAsync(host.DefaultServer);
         foreach (var worker in host._workers)
             await worker.StartAsync(cancellationToken);
 
@@ -118,11 +124,29 @@ public class PluginsModuleHost : IAsyncDisposable
         }
     }
 
-    // the file of a release from the store of the module, null when it was never saved
-    public async Task<Stream?> OpenFileAsync(string hash)
+    // a file storage server in the database of the module, as Dara.MigrationService adds the default one
+    public async Task AddServerAsync(FileStorageServer server)
     {
         await using var scope = Root.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<IPluginFileStore>().OpenAsync(hash);
+        var context = scope.ServiceProvider.GetRequiredService<PluginsContext>();
+        context.FileStorageServers.Add(server);
+        await context.SaveChangesAsync();
+    }
+
+    // the module has no command for it yet, so the column is set directly
+    public async Task MoveCollectionToServerAsync(Guid collectionId, FileStorageServerId serverId)
+    {
+        await using var scope = Root.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<PluginsContext>();
+        var collection = await context.PluginCollections.SingleAsync(c => c.Id == new Domain.PluginCollections.PluginCollectionId(collectionId));
+        context.Entry(collection).Property(c => c.FileStorageServerId).CurrentValue = serverId;
+        await context.SaveChangesAsync();
+    }
+
+    // the file of a release on the default server, null when it was never uploaded
+    public Stream? OpenFile(string hash)
+    {
+        return Files.Find(hash) is { } bytes ? new MemoryStream(bytes) : null;
     }
 
     public async Task<InstalledPluginFunctionsChangedIntegrationEvent> WaitForPublishedAsync(Func<InstalledPluginFunctionsChangedIntegrationEvent, bool> match, string description)
@@ -161,9 +185,6 @@ public class PluginsModuleHost : IAsyncDisposable
             await worker.StopAsync(CancellationToken.None);
 
         await _services.DisposeAsync();
-
-        if (Directory.Exists(_filesFolder))
-            Directory.Delete(_filesFolder, recursive: true);
     }
 
     // the outbox loop publishes on its own thread

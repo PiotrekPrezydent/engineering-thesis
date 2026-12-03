@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Dara.Modules.Plugins.Application.Releases;
 using Dara.Modules.Plugins.Domain.Common;
+using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Domain.PluginCollections;
 using Dara.Modules.Plugins.Domain.Plugins;
 using Dara.Modules.Plugins.Domain.Types;
@@ -166,7 +167,8 @@ public class PluginAssemblyReaderTests
     {
         var contents = ReadContents(FilesPlugin);
 
-        var plugin = PluginCollection.Create(new UserId(Guid.NewGuid()), "Home", null).AddPlugin([], "Files", contents);
+        var plugin = PluginCollection.Create(new UserId(Guid.NewGuid()), "Home", null,
+            FileStorageServer.Create("Test storage", "memory", "http://memory.test", null, isDefault: true)).AddPlugin([], "Files", contents);
 
         Assert.Equal("Saves text to a file", plugin.FindDocumentation("Files.Save")!.Description);
         Assert.Equal(4, plugin.CurrentRelease.Functions.Count);

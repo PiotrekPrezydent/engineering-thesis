@@ -16,8 +16,8 @@ namespace Dara.Modules.Plugins.Infrastructure;
 
 public class PluginsCompositionRoot : ModuleCompositionRootBase
 {
-    // where uploaded .dll files are kept
-    public PluginFilesOptions FilesOptions { get; init; } = new();
+    // one handler per type of file storage server; the host gives them, a new type needs no change in the module
+    public IReadOnlyList<IFileStorageHandler> StorageHandlers { get; init; } = [];
 
     protected override void ConfigureReferences(ModuleReferencesConfiguration.ModuleReferencesConfigurationBuilder builder)
     {
@@ -50,8 +50,8 @@ public class PluginsCompositionRoot : ModuleCompositionRootBase
 
     protected override void ConfigureServices(IServiceCollection services)
     {
-        services.AddSingleton(FilesOptions);
-        services.AddSingleton<IPluginFileStore, DiskPluginFileStore>();
+        services.AddSingleton<IFileStorageHandlers>(new FileStorageHandlers(StorageHandlers));
+        services.AddScoped<ReleaseFileStorage>();
         services.AddSingleton<IPluginAssemblyReader, MetadataPluginAssemblyReader>();
     }
 }

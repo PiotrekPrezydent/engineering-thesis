@@ -1,4 +1,5 @@
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
+using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Domain.PluginCollections;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -13,5 +14,10 @@ public class PluginCollectionEntityTypeConfiguration : IEntityTypeConfiguration<
 
         builder.HasKey(c => c.Id);
         builder.HasIndex(c => c.IsDefault);
+
+        builder.HasOne<FileStorageServer>()
+            .WithMany()
+            .HasForeignKey(c => c.FileStorageServerId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
