@@ -13,4 +13,9 @@ Gdy Windows blokuje niepodpisane skrypty (domyślna polityka `Restricted`), uruc
 
 Dane są tylko w pamięci: po restarcie backendu wszystko (konta, klienci, grupy) powstaje od nowa, więc klientów uruchom ponownie skryptem.
 
+DevTools, wszystko z jednego miejsca: `dotnet run --project Dara/tools/Dara.DevTools` (po zbudowaniu solucji). Menu przyjmuje numer albo nazwę komendy:
+`start-server` (sprawdza `.env` i port, uruchamia API pod `dotnet watch` w nowym oknie), `start-client-cli` (klient konta z listy serwera albo nowy, w nowym oknie, z instancją `dt-<nazwa>`, którą DevTools usuwa po zamknięciu klienta),
+`processes` (stan, restart, stop), `reload-clients` (przebudowa klienta i restart klientów, też po restarcie serwera), `plugins` (wywołanie jednej funkcji wtyczki z `Dara/artifacts/plugins`, argumenty z menu).
+`q` zamyka wszystko, co DevTools uruchomił.
+
 Opcjonalnie profil `https` (`https://localhost:7105`) działa po jednorazowym `dotnet dev-certs https --trust`.

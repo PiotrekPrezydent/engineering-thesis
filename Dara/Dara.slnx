@@ -59,7 +59,6 @@
     <Project Path="samples/ToolCalling/ToolCalling.csproj" />
   </Folder>
   <Folder Name="/Scripts/">
-    <File Path="scripts/create-module.sh" />
     <File Path="scripts/run-api.ps1" />
     <File Path="scripts/run-client.ps1" />
     <File Path="scripts/setup-dev.ps1" />
@@ -101,5 +100,11 @@
   <Folder Name="/Tests/Modules/Plugins/">
     <Project Path="tests/Modules/Plugins/Dara.Modules.Plugins.IntegrationTests/Dara.Modules.Plugins.IntegrationTests.csproj" />
     <Project Path="tests/Modules/Plugins/Dara.Modules.Plugins.UnitTests/Dara.Modules.Plugins.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/Tools/">
+    <Project Path="tests/Tools/Dara.DevTools.UnitTests/Dara.DevTools.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/Tools/">
+    <Project Path="tools/Dara.DevTools/Dara.DevTools.csproj" />
   </Folder>
 </Solution>
