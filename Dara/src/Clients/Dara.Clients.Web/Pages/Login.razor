@@ -1,0 +1,18 @@
+@page "/login"
+@layout PublicLayout
+@inject AccountState Account
+@inject NavigationManager Navigation
+
+<PageTitle>Sign in - Dara</PageTitle>
+<LoginForm ReturnUrl="@Return" />
+
+@code {
+    [SupplyParameterFromQuery(Name = "return")] public string? Return { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Account.EnsureLoadedAsync();
+        if (Account.Current is not null)
+            Navigation.NavigateTo(LoginForm.SafeReturn(Return), replace: true);
+    }
+}

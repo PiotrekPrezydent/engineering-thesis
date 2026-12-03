@@ -1,0 +1,55 @@
+@inject AccountState Account
+@inject NavigationManager Navigation
+
+<div class="auth-card card">
+    <div class="auth-brand"><span class="brand-mark">D</span><span>Dara</span></div>
+    <h1>Sign in</h1>
+    <p class="muted">Sign in to manage your clients, plugins and groups.</p>
+    <form @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+        <div class="field">
+            <label for="login">Login</label>
+            <input id="login" class="input" @bind="login" @bind:event="oninput" autocomplete="username" autofocus />
+        </div>
+        <div class="field">
+            <label for="password">Password</label>
+            <input id="password" type="password" class="input" @bind="password" @bind:event="oninput" autocomplete="current-password" />
+        </div>
+        @if (error is not null)
+        {
+            <div class="problem" role="alert"><p class="problem-text">@error</p></div>
+        }
+        <button type="submit" class="btn btn-primary btn-block @(busy ? "is-busy" : "")" disabled="@(busy || string.IsNullOrWhiteSpace(login) || string.IsNullOrEmpty(password))">Sign in</button>
+    </form>
+</div>
+
+@code {
+    private string login = "";
+    private string password = "";
+    private string? error;
+    private bool busy;
+
+    // the page to open after the sign-in: only a page of the panel (/ or /my/...)
+    [Parameter] public string? ReturnUrl { get; set; }
+
+    private async Task SubmitAsync()
+    {
+        busy = true;
+        error = null;
+        error = await Account.SignInAsync(login.Trim(), password);
+        busy = false;
+        if (error is not null)
+        {
+            password = "";
+            return;
+        }
+
+        Navigation.NavigateTo(SafeReturn(ReturnUrl));
+    }
+
+    public static string SafeReturn(string? value)
+    {
+        if (string.IsNullOrEmpty(value) || value.Contains("//") || value.Contains('\\'))
+            return "/";
+        return value.StartsWith("/my/", StringComparison.Ordinal) ? value : "/";
+    }
+}

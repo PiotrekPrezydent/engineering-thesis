@@ -1,0 +1,132 @@
+@page "/my/plugins"
+@using Dara.Contracts.Plugins
+@inject PanelApi Api
+@inject ToastService Toasts
+
+<PageHeader Title="Plugins" Subtitle="Collections of plugin packages. Subscribe to a collection to install its plugins on your clients." />
+
+@if (loading)
+{
+    <Loading />
+}
+else
+{
+    <ProblemView Problem="problem" />
+
+    @if (collections.Count == 0 && problem is null)
+    {
+        <EmptyState Title="No collections yet" Text="Create the first collection below." />
+    }
+    else
+    {
+        <div class="grid">
+            @foreach (var collection in collections)
+            {
+                <div class="card">
+                    <div class="card-body">
+                        <div class="row-between">
+                            <h2><a href="@CollectionUrl(collection)">@collection.Name</a></h2>
+                            <span>
+                                @if (collection.IsDefault)
+                                {
+                                    <span class="badge badge-grey badge-gap">Default</span>
+                                }
+                                @if (collection.IsSubscribed)
+                                {
+                                    <span class="badge badge-green">Subscribed</span>
+                                }
+                            </span>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(collection.Description))
+                        {
+                            <p class="muted">@collection.Description</p>
+                        }
+                        <div class="form-actions">
+                            <a class="btn btn-secondary btn-small" href="@CollectionUrl(collection)">Open</a>
+                            @if (collection.IsSubscribed)
+                            {
+                                <ConfirmButton Class="btn-small" Text="Unsubscribe" ConfirmText="Yes, unsubscribe"
+                                               Question="This uninstalls the plugins of this collection from all your clients. Continue?"
+                                               Busy="@(busyId == collection.Id)" OnConfirm="() => UnsubscribeAsync(collection)" />
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-primary btn-small @(busyId == collection.Id ? "is-busy" : "")"
+                                        disabled="@(busyId is not null)" @onclick="() => SubscribeAsync(collection)">Subscribe</button>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    <Section Title="New collection" SaveLabel="Create collection" OnSave="CreateAsync" OnReload="LoadAsync">
+        <div class="field">
+            <label for="collection-name">Name</label>
+            <input id="collection-name" class="input" @bind="newName" @bind:event="oninput" />
+        </div>
+        <div class="field">
+            <label for="collection-description">Description (optional)</label>
+            <input id="collection-description" class="input" @bind="newDescription" @bind:event="oninput" />
+        </div>
+    </Section>
+}
+
+@code {
+    private List<CollectionResponse> collections = [];
+    private ApiProblem? problem;
+    private bool loading = true;
+    private Guid? busyId;
+    private string newName = "";
+    private string newDescription = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        loading = false;
+    }
+
+    private static string CollectionUrl(CollectionResponse collection) => $"/my/plugins/collections/{collection.Id}";
+
+    private async Task LoadAsync()
+    {
+        var result = await Api.GetAsync<List<CollectionResponse>>(PluginRoutes.Collections);
+        problem = result.Problem;
+        if (result.Ok)
+            collections = result.Value ?? [];
+    }
+
+    private async Task<ApiResult> CreateAsync()
+    {
+        if (string.IsNullOrWhiteSpace(newName))
+            return ApiResult.Fail(ApiProblem.Local("Enter a name."));
+        var description = string.IsNullOrWhiteSpace(newDescription) ? null : newDescription.Trim();
+        var result = await Api.PostAsync(PluginRoutes.Collections, new CreateCollectionRequest(newName.Trim(), description));
+        if (result.Ok)
+        {
+            Toasts.Success("Collection created.");
+            newName = "";
+            newDescription = "";
+        }
+        return result;
+    }
+
+    private Task SubscribeAsync(CollectionResponse collection)
+        => ActAsync(collection, PluginRoutes.SubscribeCollection(collection.Id), "Subscribed.");
+
+    private Task UnsubscribeAsync(CollectionResponse collection)
+        => ActAsync(collection, PluginRoutes.UnsubscribeCollection(collection.Id), "Unsubscribed.");
+
+    private async Task ActAsync(CollectionResponse collection, string url, string done)
+    {
+        busyId = collection.Id;
+        var result = await Api.PostAsync(url);
+        if (result.Ok)
+            Toasts.Success(done);
+        await LoadAsync();
+        if (!result.Ok)
+            problem = result.Problem;
+        busyId = null;
+    }
+}

@@ -1,0 +1,125 @@
+@using Dara.Contracts.Plugins
+@inject PanelApi Api
+@inject AntiforgeryTokenStore Antiforgery
+@inject ToastService Toasts
+
+<section class="card section">
+    <header class="card-head">
+        <div>
+            <h2>@Title</h2>
+            @if (!string.IsNullOrWhiteSpace(Description))
+            {
+                <p class="muted">@Description</p>
+            }
+        </div>
+    </header>
+    <form class="card-body" @onsubmit="UploadAsync" @onsubmit:preventDefault>
+        @if (AskName)
+        {
+            <div class="field">
+                <label>Name</label>
+                <input class="input" @bind="name" @bind:event="oninput" disabled="@busy" />
+            </div>
+        }
+        <div class="field">
+            <label>File (.dll, up to @(MaxBytes / 1024 / 1024) MB)</label>
+            <InputFile @key="inputKey" class="input" accept=".dll" OnChange="Picked" disabled="@busy" />
+        </div>
+        @if (problem is not null)
+        {
+            <ProblemView Problem="problem" />
+        }
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary @(busy ? "is-busy" : "")" disabled="@(busy || file is null)">@ButtonText</button>
+        </div>
+    </form>
+</section>
+
+@code {
+    public const long MaxBytes = 10 * 1024 * 1024;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Description { get; set; }
+    [Parameter, EditorRequired] public string Url { get; set; } = "";
+    [Parameter] public bool AskName { get; set; }
+    [Parameter] public string ButtonText { get; set; } = "Upload";
+    [Parameter] public string SuccessText { get; set; } = "Uploaded.";
+    // raised after every upload, ok or not, so the parent reads its data again (id of the created thing, empty on error)
+    [Parameter] public EventCallback<Guid> OnUploaded { get; set; }
+
+    private IBrowserFile? file;
+    private string name = "";
+    private bool busy;
+    private ApiProblem? problem;
+    private int inputKey;
+
+    private void Picked(InputFileChangeEventArgs args)
+    {
+        file = args.File;
+        problem = file.Size > MaxBytes ? TooLarge() : null;
+    }
+
+    private static ApiProblem TooLarge() => new("file_too_large", null,
+        $"The plugin file is larger than the limit of {MaxBytes} bytes ({MaxBytes / 1024.0 / 1024.0:0.##} MB)", null, 413, []);
+
+    private async Task UploadAsync()
+    {
+        if (busy || file is null)
+            return;
+        if (file.Size > MaxBytes)
+        {
+            problem = TooLarge();
+            return;
+        }
+        if (AskName && string.IsNullOrWhiteSpace(name))
+        {
+            problem = ApiProblem.Local("Enter a name.");
+            return;
+        }
+
+        busy = true;
+        problem = null;
+        StateHasChanged();
+        try
+        {
+            byte[] bytes;
+            await using (var stream = file.OpenReadStream(MaxBytes + 1))
+            using (var buffer = new MemoryStream())
+            {
+                await stream.CopyToAsync(buffer);
+                bytes = buffer.ToArray();
+            }
+
+            var fileName = file.Name;
+            var nameValue = name.Trim();
+            var result = await Antiforgery.SendFormAsync<CreatedResponse>(() =>
+            {
+                var form = new MultipartFormDataContent();
+                if (AskName)
+                    form.Add(new StringContent(nameValue), "name");
+                var content = new ByteArrayContent(bytes);
+                content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+                form.Add(content, "file", fileName);
+                return new HttpRequestMessage(HttpMethod.Post, Url) { Content = form };
+            });
+
+            problem = result.Problem;
+            if (result.Ok)
+            {
+                Toasts.Success(SuccessText);
+                file = null;
+                name = "";
+                inputKey++;
+            }
+            await OnUploaded.InvokeAsync(result.Value?.Id ?? Guid.Empty);
+        }
+        catch (IOException)
+        {
+            problem = ApiProblem.Local("The file cannot be read.");
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

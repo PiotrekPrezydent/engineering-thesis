@@ -1,0 +1,119 @@
+@page "/my/clients/{ClientId:guid}"
+@using Dara.Contracts.Auth
+@using Dara.Contracts.Clients
+@inject PanelApi Api
+@inject ToastService Toasts
+@inject NavigationManager Navigation
+
+@if (loading)
+{
+    <Loading />
+}
+else if (client is null)
+{
+    <PageHeader Title="Client" />
+    <ProblemView Problem="problem" />
+    <a class="btn btn-secondary" href="/my/clients">Back to clients</a>
+}
+else
+{
+    <PageHeader Title="@client.Name" Subtitle="@($"{client.ClientType} - registered {client.RegisteredAt.ToLocalTime():yyyy-MM-dd HH:mm}")">
+        <span class="badge @(client.IsRevoked ? "badge-red" : "badge-green")">@(client.IsRevoked ? "Revoked" : "Live")</span>
+    </PageHeader>
+
+    @if (client.IsRevoked)
+    {
+        <div class="problem">This client was revoked. It is read only: no codes, no changes.</div>
+    }
+
+    <Section Title="Rename" SaveLabel="Rename" OnSave="@(client.IsRevoked ? null : RenameAsync)" OnReload="LoadAsync">
+        <div class="field">
+            <label for="name">Name</label>
+            <input id="name" class="input" @bind="name" @bind:event="oninput" disabled="@client.IsRevoked" />
+        </div>
+    </Section>
+
+    <Card Title="Plugins and groups">
+        <div class="form-actions">
+            <a class="btn btn-secondary" href="/my/clients/@ClientId/plugins">Plugins of this client</a>
+            <a class="btn btn-secondary" href="/my/clients/@ClientId/groups">Groups of this client</a>
+        </div>
+    </Card>
+
+    @if (!client.IsRevoked)
+    {
+        <Section @ref="codeSection" Title="Login code" Description="A code to sign this client in again on its device (10 minutes, works once).">
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" @onclick="IssueCodeAsync">Create login code</button>
+            </div>
+            @if (code is not null)
+            {
+                <CodeBox Code="code">
+                    <p class="muted">Local run: <code>run-client.ps1 -Client @client.Name</code> or <code>login &lt;code&gt;</code> in the CLI.</p>
+                </CodeBox>
+            }
+        </Section>
+
+        <Section @ref="dangerSection" Title="Danger zone" OnReload="LoadAsync" Description="Revoking is irreversible: the device is disconnected and cannot sign in again.">
+            <div>
+                <ConfirmButton Text="Revoke client" ConfirmText="Yes, revoke" Question="Revoke this client for good?" OnConfirm="RevokeAsync" />
+            </div>
+        </Section>
+    }
+}
+
+@code {
+    [Parameter] public Guid ClientId { get; set; }
+
+    private AccountClientSnapshot? client;
+    private ApiProblem? problem;
+    private ClientCodeResponse? code;
+    private Section? codeSection;
+    private Section? dangerSection;
+    private string name = "";
+    private bool loading = true;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        loading = true;
+        code = null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var result = await Api.GetAsync<AccountClientSnapshot>(ClientRoutes.Client(ClientId));
+        problem = result.Problem;
+        client = result.Value;
+        name = client?.Name ?? "";
+        loading = false;
+    }
+
+    private async Task<ApiResult> RenameAsync()
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return ApiResult.Fail(ApiProblem.Local("Enter a name."));
+        var result = await Api.PutAsync(ClientRoutes.Name(ClientId), new RenameClientRequest(name.Trim()));
+        if (result.Ok)
+            Toasts.Success("Client renamed.");
+        return result;
+    }
+
+    private Task IssueCodeAsync() => codeSection!.RunAsync(async () =>
+    {
+        var result = await Api.PostAsync<ClientCodeResponse>(AuthRoutes.ClientLoginCode(ClientId));
+        code = result.Value;
+        return result;
+    });
+
+    private Task RevokeAsync() => dangerSection!.RunAsync(async () =>
+    {
+        var result = await Api.PostAsync(ClientRoutes.Revoke(ClientId));
+        if (result.Ok)
+        {
+            Toasts.Success("Client revoked.");
+            code = null;
+        }
+        return result;
+    });
+}

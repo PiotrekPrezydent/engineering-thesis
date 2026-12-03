@@ -1,0 +1,20 @@
+@if (Problem is not null)
+{
+    <div class="problem" role="alert">
+        <p class="problem-text">@Problem.Message</p>
+        @* the server puts a single problem of a file into the detail too: list only what the message does not say *@
+        @if (Problem.Problems.Any(item => item != Problem.Message))
+        {
+            <ul>
+                @foreach (var item in Problem.Problems.Where(item => item != Problem.Message))
+                {
+                    <li>@item</li>
+                }
+            </ul>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public ApiProblem? Problem { get; set; }
+}

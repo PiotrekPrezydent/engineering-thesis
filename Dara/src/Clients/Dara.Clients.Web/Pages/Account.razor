@@ -1,0 +1,102 @@
+@page "/my/account"
+@inject AccountState State
+@inject PanelApi Api
+@inject ToastService Toasts
+
+<PageHeader Title="Account" Subtitle="Your login and how you sign in" />
+
+<Card Title="Profile">
+    <dl class="facts">
+        <dt>Login</dt><dd>@State.Current?.Login</dd>
+        <dt>E-mail</dt><dd>@State.Current?.Email</dd>
+        <dt>User id</dt><dd><code>@State.Current?.UserId</code></dd>
+    </dl>
+</Card>
+
+<Section Title="Change e-mail" Description="The current password confirms the change." SaveLabel="Change e-mail"
+         OnSave="SaveEmailAsync" OnReload="ReloadAsync">
+    <div class="field">
+        <label for="new-email">New e-mail</label>
+        <input id="new-email" type="email" class="input" @bind="newEmail" @bind:event="oninput" autocomplete="email" />
+    </div>
+    <div class="field">
+        <label for="email-password">Current password</label>
+        <input id="email-password" type="password" class="input" @bind="emailPassword" @bind:event="oninput" autocomplete="current-password" />
+    </div>
+</Section>
+
+<Section Title="Change password" Description="Other panel sign-ins of this account end when the password changes."
+         SaveLabel="Change password" OnSave="SavePasswordAsync" OnReload="ReloadAsync">
+    <div class="field">
+        <label for="current-password">Current password</label>
+        <input id="current-password" type="password" class="input" @bind="currentPassword" @bind:event="oninput" autocomplete="current-password" />
+    </div>
+    <div class="field">
+        <label for="new-password">New password</label>
+        <input id="new-password" type="password" class="input" @bind="newPassword" @bind:event="oninput" autocomplete="new-password" />
+    </div>
+    <div class="field">
+        <label for="confirm-password">Repeat new password</label>
+        <input id="confirm-password" type="password" class="input @(mismatch ? "invalid" : "")" @bind="confirmPassword" @bind:event="oninput" autocomplete="new-password" />
+        @if (mismatch)
+        {
+            <span class="help help-error">The passwords do not match.</span>
+        }
+    </div>
+    @if (passwordNotice)
+    {
+        <p class="notice">Password changed. Other panel sign-ins of this account were ended.</p>
+    }
+</Section>
+
+@code {
+    private string newEmail = "";
+    private string emailPassword = "";
+    private string currentPassword = "";
+    private string newPassword = "";
+    private string confirmPassword = "";
+    private bool passwordNotice;
+
+    private bool mismatch => confirmPassword.Length > 0 && confirmPassword != newPassword;
+
+    private Task ReloadAsync() => State.ReloadAsync();
+
+    private async Task<ApiResult> SaveEmailAsync()
+    {
+        if (string.IsNullOrWhiteSpace(newEmail) || !newEmail.Contains('@'))
+            return ApiResult.Fail(ApiProblem.Local("Enter a valid e-mail address."));
+        if (string.IsNullOrEmpty(emailPassword))
+            return ApiResult.Fail(ApiProblem.Local("Enter your current password."));
+
+        var result = await Api.ChangeEmailAsync(emailPassword, newEmail.Trim());
+        if (result.Ok)
+        {
+            newEmail = "";
+            emailPassword = "";
+            Toasts.Success("E-mail changed.");
+        }
+
+        return result;
+    }
+
+    private async Task<ApiResult> SavePasswordAsync()
+    {
+        passwordNotice = false;
+        if (string.IsNullOrEmpty(currentPassword) || string.IsNullOrEmpty(newPassword))
+            return ApiResult.Fail(ApiProblem.Local("Fill in the current and the new password."));
+        if (newPassword != confirmPassword)
+            return ApiResult.Fail(ApiProblem.Local("The passwords do not match."));
+
+        var result = await Api.ChangePasswordAsync(currentPassword, newPassword);
+        if (result.Ok)
+        {
+            currentPassword = "";
+            newPassword = "";
+            confirmPassword = "";
+            passwordNotice = true;
+            Toasts.Success("Password changed.");
+        }
+
+        return result;
+    }
+}

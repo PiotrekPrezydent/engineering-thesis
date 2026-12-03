@@ -1,0 +1,13 @@
+<span class="badge badge-@Tone">@Status</span>
+
+@code {
+    [Parameter, EditorRequired] public string Status { get; set; } = "";
+
+    private string Tone => Status switch
+    {
+        "Installed" or "Completed" or "Executing" => "green",
+        "Pending" or "Updating" or "AwaitingApproval" or "PlanGenerating" => "amber",
+        "Failed" or "Rejected" or "PlanGenerationFailed" or "Cancelled" or "TimedOut" => "red",
+        _ => "grey"
+    };
+}

@@ -1,0 +1,96 @@
+@page "/my/plugins/collections/{CollectionId:guid}"
+@using Dara.Contracts.Plugins
+@inject PanelApi Api
+
+@if (loading)
+{
+    <Loading />
+}
+else if (collection is null)
+{
+    <PageHeader Title="Collection" />
+    <ProblemView Problem="problem" />
+    <a class="btn btn-secondary" href="/my/plugins">Back to plugins</a>
+}
+else
+{
+    <PageHeader Title="@collection.Name" Subtitle="@collection.Description">
+        @if (collection.IsDefault)
+        {
+            <span class="badge badge-grey">Default</span>
+        }
+        <span class="badge @(collection.IsSubscribed ? "badge-green" : "badge-grey")">@(collection.IsSubscribed ? "Subscribed" : "Not subscribed")</span>
+        <a class="btn btn-secondary btn-small" href="/my/plugins">Back</a>
+    </PageHeader>
+
+    <ProblemView Problem="problem" />
+
+    <Card Title="Plugins">
+        @if (items.Count == 0)
+        {
+            <EmptyState Title="No plugins yet" Text="Upload the first plugin below." />
+        }
+        else
+        {
+            <table>
+                <thead><tr><th>Name</th><th>Version</th><th>Description</th><th>Auto-update</th></tr></thead>
+                <tbody>
+                    @foreach (var item in items)
+                    {
+                        <tr>
+                            <td><a href="/my/plugins/@item.Id">@item.Name</a></td>
+                            <td>@item.CurrentVersion</td>
+                            <td class="muted">@item.Description</td>
+                            <td>@(item.AllowsAutoUpdate ? "Allowed" : "Not allowed")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </Card>
+
+    <UploadBox Title="Upload plugin" Description="A new plugin from a .dll file. The server checks the file and shows what is wrong with it."
+               Url="@PluginRoutes.CollectionPlugins(CollectionId)" AskName="true" ButtonText="Upload plugin"
+               SuccessText="Plugin uploaded." OnUploaded="UploadedAsync" />
+}
+
+@code {
+    [Parameter] public Guid CollectionId { get; set; }
+
+    private CollectionResponse? collection;
+    private List<PluginSummaryResponse> items = [];
+    private ApiProblem? problem;
+    private bool loading = true;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        loading = true;
+        await LoadAsync();
+        loading = false;
+    }
+
+    private Task UploadedAsync(Guid id) => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var all = await Api.GetAsync<List<CollectionResponse>>(PluginRoutes.Collections);
+        if (!all.Ok)
+        {
+            problem = all.Problem;
+            collection = null;
+            return;
+        }
+
+        collection = all.Value?.FirstOrDefault(c => c.Id == CollectionId);
+        if (collection is null)
+        {
+            problem = ApiProblem.Local("This collection was not found.");
+            return;
+        }
+
+        var plugins = await Api.GetAsync<List<PluginSummaryResponse>>(PluginRoutes.CollectionPlugins(CollectionId));
+        problem = plugins.Problem;
+        if (plugins.Ok)
+            items = plugins.Value ?? [];
+    }
+}

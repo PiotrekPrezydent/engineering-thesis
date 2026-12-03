@@ -1,0 +1,216 @@
+@using Dara.Contracts.Plugins
+@using Dara.Contracts.Types
+@inject PanelApi Api
+@inject ToastService Toasts
+
+<Section @ref="section" Title="@Installation.PluginName">
+    <Actions>
+        <StatusBadge Status="@Installation.Status" />
+        @if (Installation.IsPluginRemoved)
+        {
+            <span class="badge badge-red">Plugin removed</span>
+        }
+    </Actions>
+    <ChildContent>
+        <dl class="facts">
+            <dt>Target version</dt><dd>@Installation.TargetVersion</dd>
+            <dt>Installed version</dt><dd>@(Installation.InstalledVersion ?? "not confirmed yet")</dd>
+            @if (Installation.Status == "Failed" && !string.IsNullOrWhiteSpace(Installation.FailureReason))
+            {
+                <dt>Failure</dt><dd class="help-error">@Installation.FailureReason</dd>
+            }
+        </dl>
+        @if (Installation.Status is "Pending" or "Updating")
+        {
+            <p class="muted">Waiting for the device to confirm...</p>
+        }
+        @if (Installation.IsUpdateAvailable)
+        {
+            <div class="notice-info form-actions">
+                <span>Update available: @Installation.CurrentVersion</span>
+                <button type="button" class="btn btn-primary btn-small" disabled="@ReadOnly" @onclick="UpdateAsync">Update</button>
+            </div>
+        }
+
+        <div class="toggle-row">
+            <Toggle Value="Installation.IsEnabled" Label="Plugin enabled" Disabled="@(ReadOnly || !CanEnable)"
+                    DisabledReason="@PluginToggleReason" ValueChanged="SetEnabledAsync" />
+            <Toggle Value="Installation.AutoUpdate" Label="Auto-update" Disabled="@(ReadOnly || !Installation.PluginAllowsAutoUpdate)"
+                    DisabledReason="@(ReadOnly ? "This client is revoked." : "The author of the plugin does not allow auto-update.")"
+                    ValueChanged="SetAutoUpdateAsync" />
+        </div>
+
+        @if (Installation.Functions.Count > 0)
+        {
+            <h3>Functions</h3>
+            <div class="toggle-list">
+                @foreach (var function in Installation.Functions)
+                {
+                    <div title="@function.Description">
+                        <Toggle Value="function.IsEnabled" Label="@function.Name" Disabled="@(ReadOnly || !Installation.IsEnabled)"
+                                DisabledReason="@(ReadOnly ? "This client is revoked." : "Enable the plugin first.")"
+                                ValueChanged="@(on => SetFunctionAsync(function.Name, on))" />
+                    </div>
+                }
+            </div>
+        }
+
+        @if (Installation.Variables.Count > 0)
+        {
+            <h3>Variables</h3>
+            <table class="compact">
+                <thead><tr><th>Key</th><th>Type</th><th>Value</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var variable in Installation.Variables)
+                    {
+                        <tr>
+                            <td><code>@variable.Key</code></td>
+                            <td class="small"><code>@TypeText.Describe(variable.Type)</code></td>
+                            <td>
+                                <div class="form-actions">
+                                    @if (variable.Type.Kind == TypeKind.Boolean)
+                                    {
+                                        <select class="input" disabled="@ReadOnly" value="@edits[variable.VariableId]" @onchange="e => ChosenAsync(variable, e)">
+                                            <option value="true">true</option>
+                                            <option value="false">false</option>
+                                        </select>
+                                    }
+                                    else if (variable.Type.Enum is { Count: > 0 })
+                                    {
+                                        <select class="input" disabled="@ReadOnly" @bind="edits[variable.VariableId]">
+                                            @foreach (var option in variable.Type.Enum)
+                                            {
+                                                <option value="@option">@option</option>
+                                            }
+                                        </select>
+                                        <button type="button" class="btn btn-secondary btn-small" disabled="@ReadOnly" @onclick="() => SaveVariableAsync(variable)">Save</button>
+                                    }
+                                    else
+                                    {
+                                        <input class="input" type="@InputType(variable.Type)" disabled="@ReadOnly" @bind="edits[variable.VariableId]" @bind:event="oninput" />
+                                        <button type="button" class="btn btn-secondary btn-small" disabled="@ReadOnly" @onclick="() => SaveVariableAsync(variable)">Save</button>
+                                    }
+                                    <button type="button" class="btn btn-ghost btn-small" disabled="@(ReadOnly || variable.IsDefault)"
+                                            @onclick="() => ResetVariableAsync(variable)">Reset to default</button>
+                                </div>
+                                @if (variable.IsDefault)
+                                {
+                                    <span class="muted small">default</span>
+                                }
+                            </td>
+                            <td></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+
+        <div>
+            <ConfirmButton Text="Uninstall" ConfirmText="Yes, uninstall" Question="Uninstall this plugin from the client?"
+                           Disabled="@ReadOnly" OnConfirm="UninstallAsync" />
+        </div>
+    </ChildContent>
+</Section>
+
+@code {
+    [Parameter, EditorRequired] public Guid ClientId { get; set; }
+    [Parameter, EditorRequired] public InstallationResponse Installation { get; set; } = default!;
+    [Parameter] public bool ReadOnly { get; set; }
+    // raised after every action and error: the parent reads the installations again
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private Section? section;
+    private readonly Dictionary<Guid, string> edits = [];
+    private readonly Dictionary<Guid, string> serverValues = [];
+
+    // the release must be confirmed by the device before the plugin can be enabled
+    private bool CanEnable => Installation.IsEnabled || Installation.Status is "Installed" or "Updating";
+
+    private string? PluginToggleReason => ReadOnly ? "This client is revoked."
+        : !CanEnable ? "The device has not confirmed the release yet." : null;
+
+    protected override void OnParametersSet()
+    {
+        // keep what the user types unless the server value changed
+        foreach (var variable in Installation.Variables)
+        {
+            if (!serverValues.TryGetValue(variable.VariableId, out var known) || known != variable.ValueJson)
+            {
+                serverValues[variable.VariableId] = variable.ValueJson;
+                edits[variable.VariableId] = variable.Type.Kind == TypeKind.Boolean
+                    ? (variable.ValueJson == "true" ? "true" : "false")
+                    : TypeText.ToEditText(variable.ValueJson);
+            }
+        }
+    }
+
+    private static string InputType(TypeDescription type) => type.Kind is TypeKind.Integer or TypeKind.Number ? "number" : "text";
+
+    private Task<bool> RunAsync(Func<Task<ApiResult>> action) => section!.RunAsync(async () =>
+    {
+        var result = await action();
+        await OnChanged.InvokeAsync();
+        return result;
+    });
+
+    private Task SetEnabledAsync(bool on) => RunAsync(() => on
+        ? Api.PostAsync(PluginRoutes.EnableInstallation(ClientId, Installation.Id))
+        : Api.PostAsync(PluginRoutes.DisableInstallation(ClientId, Installation.Id)));
+
+    private Task SetFunctionAsync(string function, bool on) => RunAsync(() => on
+        ? Api.PostAsync(PluginRoutes.EnableInstallationFunction(ClientId, Installation.Id, function))
+        : Api.PostAsync(PluginRoutes.DisableInstallationFunction(ClientId, Installation.Id, function)));
+
+    private Task SetAutoUpdateAsync(bool on)
+        => RunAsync(() => Api.PutAsync(PluginRoutes.InstallationAutoUpdate(ClientId, Installation.Id), new AutoUpdateRequest(on)));
+
+    private Task ChosenAsync(InstallationVariableResponse variable, ChangeEventArgs args)
+    {
+        edits[variable.VariableId] = args.Value?.ToString() ?? "false";
+        return SaveVariableAsync(variable);
+    }
+
+    private Task SaveVariableAsync(InstallationVariableResponse variable) => RunAsync(async () =>
+    {
+        var text = edits[variable.VariableId];
+        if (variable.Type.Kind is TypeKind.Integer or TypeKind.Number && !string.IsNullOrWhiteSpace(text)
+            && !decimal.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _))
+            return ApiResult.Fail(ApiProblem.Local("The value must be a number."));
+
+        var json = TypeText.ToJson(text, variable.Type);
+        var result = await Api.PutAsync(PluginRoutes.InstallationVariable(ClientId, Installation.Id, variable.VariableId), new VariableValueRequest(json));
+        if (result.Ok)
+            Toasts.Success("Value saved.");
+        return result;
+    });
+
+    private Task ResetVariableAsync(InstallationVariableResponse variable) => RunAsync(async () =>
+    {
+        // forget the typed text so the default of the server shows again
+        serverValues.Remove(variable.VariableId);
+        var result = await Api.DeleteAsync(PluginRoutes.InstallationVariable(ClientId, Installation.Id, variable.VariableId));
+        if (result.Ok)
+            Toasts.Success("Value reset to default.");
+        return result;
+    });
+
+    private Task UpdateAsync() => RunAsync(async () =>
+    {
+        var details = await Api.GetAsync<PluginDetailsResponse>(PluginRoutes.Plugin(Installation.PluginId));
+        if (!details.Ok || details.Value is null)
+            return ApiResult.Fail(details.Problem ?? ApiProblem.Local("The plugin cannot be read."));
+
+        var result = await Api.PostAsync(PluginRoutes.UpdateInstallation(ClientId, Installation.Id), new UpdateInstallationRequest(details.Value.CurrentReleaseId));
+        if (result.Ok)
+            Toasts.Success("Update started.");
+        return result;
+    });
+
+    private Task UninstallAsync() => RunAsync(async () =>
+    {
+        var result = await Api.DeleteAsync(PluginRoutes.ClientPlugin(ClientId, Installation.PluginId));
+        if (result.Ok)
+            Toasts.Success("Plugin uninstalled.");
+        return result;
+    });
+}

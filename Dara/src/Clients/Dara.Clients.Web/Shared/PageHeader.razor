@@ -1,0 +1,21 @@
+<PageTitle>@Title - Dara</PageTitle>
+<div class="page-header">
+    <div>
+        <h1>@Title</h1>
+        @if (!string.IsNullOrWhiteSpace(Subtitle))
+        {
+            <p class="muted">@Subtitle</p>
+        }
+    </div>
+    @if (ChildContent is not null)
+    {
+        <div class="page-actions">@ChildContent</div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Subtitle { get; set; }
+    // the buttons on the right of the title
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

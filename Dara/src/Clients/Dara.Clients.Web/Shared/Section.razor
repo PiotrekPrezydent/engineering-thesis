@@ -1,0 +1,69 @@
+<section class="card section">
+    <header class="card-head">
+        <div>
+            <h2>@Title</h2>
+            @if (!string.IsNullOrWhiteSpace(Description))
+            {
+                <p class="muted">@Description</p>
+            }
+        </div>
+        @if (Actions is not null)
+        {
+            <div class="card-actions">@Actions</div>
+        }
+    </header>
+    <form class="card-body" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+        @ChildContent
+        @if (problem is not null)
+        {
+            <ProblemView Problem="problem" />
+        }
+        @if (OnSave is not null)
+        {
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary @(busy ? "is-busy" : "")" disabled="@busy">@SaveLabel</button>
+            </div>
+        }
+    </form>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Description { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public string SaveLabel { get; set; } = "Save";
+    // the Save button shows only when this is set; it returns the outcome of the call
+    [Parameter] public Func<Task<ApiResult>>? OnSave { get; set; }
+    // after every action and every error: read the state of the section from the server again
+    [Parameter] public EventCallback OnReload { get; set; }
+
+    private bool busy;
+    private ApiProblem? problem;
+
+    private Task SubmitAsync() => OnSave is null ? Task.CompletedTask : RunAsync(OnSave);
+
+    // runs any action of the section (Save or a button in the body) with the busy state and the error under it
+    public async Task<bool> RunAsync(Func<Task<ApiResult>> action)
+    {
+        if (busy)
+            return false;
+
+        busy = true;
+        problem = null;
+        StateHasChanged();
+        try
+        {
+            var result = await action();
+            problem = result.Problem;
+            if (OnReload.HasDelegate)
+                await OnReload.InvokeAsync();
+            return result.Ok;
+        }
+        finally
+        {
+            busy = false;
+            StateHasChanged();
+        }
+    }
+}

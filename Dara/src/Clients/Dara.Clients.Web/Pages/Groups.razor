@@ -1,0 +1,14 @@
+@page "/my/groups"
+@inject NavigationManager Navigation
+
+<PageHeader Title="Groups" Subtitle="Groups are used on behalf of one client of your account. Choose it first." />
+
+<ClientPicker Value="null" ValueChanged="ClientChosen" Label="Client" AutoSelectFirst="true" />
+
+@code {
+    private void ClientChosen(Guid? id)
+    {
+        if (id is { } chosen)
+            Navigation.NavigateTo($"/my/clients/{chosen}/groups");
+    }
+}

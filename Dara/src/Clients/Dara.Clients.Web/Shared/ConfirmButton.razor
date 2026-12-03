@@ -1,0 +1,32 @@
+<span class="confirm">
+    @if (!asking)
+    {
+        <button type="button" class="btn btn-danger-ghost @Class" disabled="@Disabled" @onclick="() => asking = true">@Text</button>
+    }
+    else
+    {
+        <span class="confirm-ask">
+            <span class="muted">@Question</span>
+            <button type="button" class="btn btn-danger btn-small @(Busy ? "is-busy" : "")" disabled="@Busy" @onclick="ConfirmAsync">@ConfirmText</button>
+            <button type="button" class="btn btn-ghost btn-small" disabled="@Busy" @onclick="() => asking = false">Cancel</button>
+        </span>
+    }
+</span>
+
+@code {
+    [Parameter] public string Text { get; set; } = "Delete";
+    [Parameter] public string ConfirmText { get; set; } = "Yes, do it";
+    [Parameter] public string Question { get; set; } = "Are you sure?";
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback OnConfirm { get; set; }
+
+    private bool asking;
+
+    private async Task ConfirmAsync()
+    {
+        asking = false;
+        await OnConfirm.InvokeAsync();
+    }
+}

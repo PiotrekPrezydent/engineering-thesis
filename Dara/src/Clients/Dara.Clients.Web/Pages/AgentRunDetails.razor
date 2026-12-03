@@ -1,0 +1,166 @@
+@page "/my/clients/{ClientId:guid}/runs/{AgentRunId:guid}"
+@using System.Text.Json
+@using Dara.Contracts.Clients
+@using Dara.Contracts.Orchestration
+@using Dara.Contracts.StateSnapshots
+@inject PanelApi Api
+@inject ToastService Toasts
+
+@if (loading)
+{
+    <Loading />
+}
+else if (run is null)
+{
+    <PageHeader Title="Agent run" />
+    <ProblemView Problem="problem" />
+    <a class="btn btn-secondary" href="/my/clients/@ClientId/groups">Back to the groups</a>
+}
+else
+{
+    <PageHeader Title="Agent run" Subtitle="@($"Started {run.StartedAt.ToLocalTime():yyyy-MM-dd HH:mm:ss}" + (run.EndedAt is { } ended ? $" - ended {ended.ToLocalTime():yyyy-MM-dd HH:mm:ss}" : ""))">
+        <StatusBadge Status="@run.Status" />
+        <a class="btn btn-secondary btn-small" href="/my/clients/@ClientId/groups/@run.GroupId">Back to the group</a>
+    </PageHeader>
+
+    @if (client?.IsRevoked == true)
+    {
+        <div class="problem">This client was revoked. The page is read only.</div>
+    }
+    <ProblemView Problem="problem" />
+
+    <Card Title="Prompt">
+        <p class="pre">@run.Prompt</p>
+        @if (!string.IsNullOrWhiteSpace(run.FailureReason))
+        {
+            <div class="problem">@run.FailureReason</div>
+        }
+        <div class="form-actions">
+            @if (run.Status == "AwaitingApproval")
+            {
+                <button type="button" class="btn btn-primary" disabled="@(busy || Revoked)" @onclick="ApproveAsync">Approve</button>
+                <button type="button" class="btn btn-secondary" disabled="@(busy || Revoked)" @onclick="RejectAsync">Reject</button>
+            }
+            @if (run.Status == "Executing")
+            {
+                <ConfirmButton Text="Cancel run" ConfirmText="Yes, cancel" Question="Cancel this run?" Disabled="@Revoked" Busy="busy" OnConfirm="CancelAsync" />
+            }
+        </div>
+    </Card>
+
+    <Card Title="Plan">
+        @if (run.Steps.Count == 0)
+        {
+            <p class="muted">@(run.Status == "PlanGenerating" ? "The plan is being generated..." : "No steps.")</p>
+        }
+        else
+        {
+            <ol class="steps">
+                @foreach (var step in run.Steps.OrderBy(s => s.Number))
+                {
+                    <li @key="step.StepId">
+                        <div class="row-between">
+                            <div><strong>@step.ParticipantName</strong> - @step.FunctionName</div>
+                            <StatusBadge Status="@step.Status" />
+                        </div>
+                        <div class="muted small">@(step.SentArgumentsJson is null ? "Planned arguments" : "Arguments sent")</div>
+                        <pre class="code-block">@Pretty(step.SentArgumentsJson ?? step.ArgumentsJson)</pre>
+                        @if (step.ResultJson is not null)
+                        {
+                            <div class="muted small">Result</div>
+                            <pre class="code-block">@Pretty(step.ResultJson)</pre>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(step.FailureReason))
+                        {
+                            <div class="problem">@step.FailureReason</div>
+                        }
+                        <div class="muted small">@Times(step)</div>
+                    </li>
+                }
+            </ol>
+        }
+    </Card>
+
+    @if (!IsFinal)
+    {
+        <Poller OnTick="PollAsync" />
+    }
+}
+
+@code {
+    [Parameter] public Guid ClientId { get; set; }
+    [Parameter] public Guid AgentRunId { get; set; }
+
+    private AccountClientSnapshot? client;
+    private AgentRunSnapshot? run;
+    private ApiProblem? problem;
+    private bool loading = true;
+    private bool busy;
+
+    private bool Revoked => client?.IsRevoked ?? false;
+    private bool IsFinal => run is null || run.Status is "PlanGenerationFailed" or "Rejected" or "Completed" or "Failed" or "Cancelled";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        loading = true;
+        var clientResult = await Api.GetAsync<AccountClientSnapshot>(ClientRoutes.Client(ClientId));
+        client = clientResult.Value;
+        problem = clientResult.Problem;
+        if (clientResult.Ok)
+            await LoadAsync();
+        loading = false;
+    }
+
+    private async Task LoadAsync()
+    {
+        var result = await Api.GetAsync<AgentRunSnapshot>(AgentRunRoutes.ClientAgentRun(ClientId, AgentRunId));
+        problem = result.Problem;
+        if (result.Ok)
+            run = result.Value;
+    }
+
+    private async Task<bool> PollAsync()
+    {
+        await LoadAsync();
+        await InvokeAsync(StateHasChanged);
+        return !IsFinal;
+    }
+
+    private async Task ActAsync(string url, string done)
+    {
+        busy = true;
+        var result = await Api.PostAsync(url);
+        if (result.Ok)
+            Toasts.Success(done);
+        await LoadAsync();
+        problem = result.Problem ?? problem;
+        busy = false;
+    }
+
+    private Task ApproveAsync() => ActAsync(AgentRunRoutes.ClientApprove(ClientId, AgentRunId), "Run approved.");
+    private Task RejectAsync() => ActAsync(AgentRunRoutes.ClientReject(ClientId, AgentRunId), "Run rejected.");
+    private Task CancelAsync() => ActAsync(AgentRunRoutes.ClientCancel(ClientId, AgentRunId), "Run cancelled.");
+
+    private static string Pretty(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return JsonSerializer.Serialize(document.RootElement, new JsonSerializerOptions { WriteIndented = true });
+        }
+        catch (JsonException)
+        {
+            return json;
+        }
+    }
+
+    private static string Times(AgentRunStepSnapshot step)
+    {
+        var parts = new List<string>();
+        if (step.SentAt is { } sent)
+            parts.Add($"sent {sent.ToLocalTime():HH:mm:ss}");
+        if (step.EndedAt is { } ended)
+            parts.Add($"ended {ended.ToLocalTime():HH:mm:ss}");
+        return string.Join(" - ", parts);
+    }
+}

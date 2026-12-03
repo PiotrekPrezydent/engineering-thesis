@@ -1,0 +1,105 @@
+@page "/my/access"
+@using Dara.Contracts.Authorization
+@inject PanelApi Api
+
+<PageHeader Title="Access" Subtitle="Your roles and the roles the server knows (read only)." />
+
+@if (loading)
+{
+    <Loading />
+}
+else
+{
+    <p class="notice-info">Roles are managed elsewhere for now; this page only shows them.</p>
+
+    <Card Title="My assignments">
+        @if (assignmentsProblem is not null)
+        {
+            <ProblemView Problem="assignmentsProblem" />
+        }
+        else if (assignments.Count == 0)
+        {
+            <EmptyState Title="No assignments" />
+        }
+        else
+        {
+            <table class="compact">
+                <thead><tr><th>Role</th><th>Scope</th><th>Scope id</th><th>Permissions</th></tr></thead>
+                <tbody>
+                    @foreach (var a in assignments)
+                    {
+                        <tr>
+                            <td>@a.RoleCode</td>
+                            <td>@a.ScopeCode</td>
+                            <td><code>@a.ScopeId</code></td>
+                            <td>@Badges(a.PermissionCodes)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </Card>
+
+    <Card Title="Role catalogue">
+        @if (rolesProblem is not null)
+        {
+            <ProblemView Problem="rolesProblem" />
+        }
+        else if (roles.Count == 0)
+        {
+            <EmptyState Title="No roles" />
+        }
+        else
+        {
+            <table class="compact">
+                <thead><tr><th>Code</th><th>Scope</th><th>Module</th><th>Permissions</th><th>Manageable</th><th>Companion</th></tr></thead>
+                <tbody>
+                    @foreach (var r in roles)
+                    {
+                        <tr>
+                            <td>@r.Code</td>
+                            <td>@r.ScopeCode</td>
+                            <td>@r.Module</td>
+                            <td>@Badges(r.PermissionCodes)</td>
+                            <td>@Badges(r.ManageableRoleCodes)</td>
+                            <td>@Badges(r.CompanionRoleCodes)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </Card>
+}
+
+@code {
+    private List<RoleSnapshot> roles = [];
+    private List<RoleAssignmentSnapshot> assignments = [];
+    private ApiProblem? rolesProblem;
+    private ApiProblem? assignmentsProblem;
+    private bool loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var mine = await Api.GetAsync<List<RoleAssignmentSnapshot>>(AuthorizationRoutes.MyAssignments);
+        assignmentsProblem = mine.Problem;
+        assignments = mine.Value ?? [];
+        var all = await Api.GetAsync<List<RoleSnapshot>>(AuthorizationRoutes.Roles);
+        rolesProblem = all.Problem;
+        roles = all.Value ?? [];
+        loading = false;
+    }
+
+    private static RenderFragment Badges(IReadOnlyList<string> items) => builder =>
+    {
+        var i = 0;
+        foreach (var item in items)
+        {
+            builder.OpenElement(i++, "span");
+            builder.AddAttribute(i++, "class", "badge badge-grey badge-gap");
+            builder.AddContent(i++, item);
+            builder.CloseElement();
+        }
+        if (items.Count == 0)
+            builder.AddContent(i, "-");
+    };
+}

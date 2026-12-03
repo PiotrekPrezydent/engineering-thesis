@@ -1,0 +1,22 @@
+@inject IJSRuntime Js
+
+<div class="copy">
+    <code class="code">@Text</code>
+    <button type="button" class="btn btn-secondary btn-small" @onclick="CopyAsync">@(copied ? "Copied" : "Copy")</button>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+
+    private bool copied;
+
+    private async Task CopyAsync()
+    {
+        copied = await Js.InvokeAsync<bool>("daraCopy", Text);
+        StateHasChanged();
+        if (!copied)
+            return;
+        await Task.Delay(1500);
+        copied = false;
+    }
+}

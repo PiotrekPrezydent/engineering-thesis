@@ -1,0 +1,40 @@
+@using Dara.Contracts.Auth
+
+<div class="codebox">
+    <CopyText Text="@Formatted" />
+    <p class="@(Remaining > TimeSpan.Zero ? "muted" : "help-error")">
+        @if (Remaining > TimeSpan.Zero)
+        {
+            <text>Expires in @((int)Remaining.TotalMinutes):@Remaining.Seconds.ToString("00")</text>
+        }
+        else
+        {
+            <text>The code expired. Create a new one.</text>
+        }
+    </p>
+    @ChildContent
+</div>
+<Poller OnTick="TickAsync" Interval="TimeSpan.FromSeconds(1)" />
+
+@code {
+    [Parameter, EditorRequired] public ClientCodeResponse Code { get; set; } = default!;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private TimeSpan Remaining => Code.ExpiresAt.ToUniversalTime() - DateTime.UtcNow;
+
+    // 8 chars as XXXX-XXXX (the server ignores spaces and dashes)
+    private string Formatted
+    {
+        get
+        {
+            var raw = Code.Code.Replace("-", "").Replace(" ", "");
+            return raw.Length == 8 ? $"{raw[..4]}-{raw[4..]}" : Code.Code;
+        }
+    }
+
+    private async Task<bool> TickAsync()
+    {
+        await InvokeAsync(StateHasChanged);
+        return Remaining > TimeSpan.Zero;
+    }
+}

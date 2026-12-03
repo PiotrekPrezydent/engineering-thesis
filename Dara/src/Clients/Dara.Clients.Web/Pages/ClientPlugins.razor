@@ -1,0 +1,140 @@
+@page "/my/clients/{ClientId:guid}/plugins"
+@using Dara.Contracts.Clients
+@using Dara.Contracts.Plugins
+@inject PanelApi Api
+@inject ToastService Toasts
+@inject NavigationManager Navigation
+
+<PageHeader Title="Plugins of this client" Subtitle="Install plugins from your subscribed collections and set them up for this client.">
+    <a class="btn btn-secondary btn-small" href="/my/clients/@ClientId">Back to the client</a>
+</PageHeader>
+
+<ClientPicker Value="ClientId" ValueChanged="ClientChosen" Label="Client" />
+
+@if (loading)
+{
+    <Loading />
+}
+else
+{
+    @if (client?.IsRevoked == true)
+    {
+        <div class="problem">This client was revoked. The page is read only.</div>
+    }
+    <ProblemView Problem="problem" />
+
+    @if (installations.Count == 0 && problem is null)
+    {
+        <EmptyState Title="No plugins installed" Text="Install one from the list below." />
+    }
+    @foreach (var installation in installations)
+    {
+        <InstallationCard @key="installation.Id" ClientId="ClientId" Installation="installation" ReadOnly="@revoked" OnChanged="ReloadAsync" />
+    }
+
+    <Section @ref="availableSection" Title="Available" Description="Plugins of the collections you subscribed to.">
+        @{
+            var notInstalled = available.Where(a => !a.IsInstalled).ToList();
+        }
+        @if (notInstalled.Count == 0)
+        {
+            <p class="muted">Nothing to install. Subscribe to a collection on the Plugins page to see more.</p>
+        }
+        else
+        {
+            <table>
+                <thead><tr><th>Plugin</th><th>Collection</th><th>Version</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var item in notInstalled)
+                    {
+                        <tr>
+                            <td><a href="/my/plugins/@item.PluginId">@item.Name</a><div class="muted small">@item.Description</div></td>
+                            <td>@item.CollectionName</td>
+                            <td>@item.CurrentVersion</td>
+                            <td>
+                                <button type="button" class="btn btn-primary btn-small" disabled="@revoked"
+                                        @onclick="() => InstallAsync(item.PluginId, item.Name)">Install</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </Section>
+
+    @if (AnyWaiting)
+    {
+        <Poller OnTick="PollAsync" />
+    }
+}
+
+@code {
+    [Parameter] public Guid ClientId { get; set; }
+
+    private AccountClientSnapshot? client;
+    private List<InstallationResponse> installations = [];
+    private List<AvailablePluginResponse> available = [];
+    private ApiProblem? problem;
+    private bool loading = true;
+    private Section? availableSection;
+
+    private bool revoked => client?.IsRevoked ?? false;
+
+    // a confirmation of the device is awaited: poll until nothing is Pending or Updating
+    private bool AnyWaiting => installations.Any(i => i.Status is "Pending" or "Updating");
+
+    protected override async Task OnParametersSetAsync()
+    {
+        loading = true;
+        var clientResult = await Api.GetAsync<AccountClientSnapshot>(ClientRoutes.Client(ClientId));
+        client = clientResult.Value;
+        problem = clientResult.Problem;
+        if (clientResult.Ok)
+            await LoadAsync();
+        loading = false;
+    }
+
+    private void ClientChosen(Guid? id)
+    {
+        if (id is { } chosen && chosen != ClientId)
+            Navigation.NavigateTo($"/my/clients/{chosen}/plugins");
+    }
+
+    private async Task LoadAsync()
+    {
+        var list = await Api.GetAsync<List<InstallationResponse>>(PluginRoutes.ClientPlugins(ClientId));
+        problem = list.Problem;
+        if (list.Ok)
+            installations = list.Value ?? [];
+
+        var more = await Api.GetAsync<List<AvailablePluginResponse>>(PluginRoutes.AvailablePlugins(ClientId));
+        if (more.Ok)
+            available = more.Value ?? [];
+        else
+            problem ??= more.Problem;
+    }
+
+    private async Task ReloadAsync()
+    {
+        await LoadAsync();
+        StateHasChanged();
+    }
+
+    private async Task<bool> PollAsync()
+    {
+        await LoadAsync();
+        await InvokeAsync(StateHasChanged);
+        return AnyWaiting;
+    }
+
+    private string DoneText(string name) => $"{name} is being installed.";
+
+    private Task InstallAsync(Guid pluginId, string pluginName) => availableSection!.RunAsync(async () =>
+    {
+        var result = await Api.PostAsync(PluginRoutes.ClientPlugins(ClientId), new InstallPluginRequest(pluginId));
+        if (result.Ok)
+            Toasts.Success(DoneText(pluginName));
+        await LoadAsync();
+        return result;
+    });
+}

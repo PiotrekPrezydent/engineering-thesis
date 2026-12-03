@@ -1,0 +1,90 @@
+@page "/my/clients"
+@using Dara.Contracts.Auth
+@using Dara.Contracts.Clients
+@inject PanelApi Api
+@inject NavigationManager Navigation
+
+<PageHeader Title="Clients" Subtitle="Devices that run the Dara app.">
+    <button type="button" class="btn btn-secondary" @onclick="LoadAsync">Refresh</button>
+    <button type="button" class="btn btn-primary @(adding ? "is-busy" : "")" disabled="@adding" @onclick="AddAsync">Add client</button>
+</PageHeader>
+
+@if (addProblem is not null)
+{
+    <ProblemView Problem="addProblem" />
+}
+@if (code is not null)
+{
+    <Card Title="Registration code">
+        <p>Type this code in the Dara app on the new device. It works once, for 10 minutes. The device gives its own name and type.</p>
+        <CodeBox Code="code">
+            <p class="muted">Local run: <code>run-client.ps1 -New -Name &lt;name&gt;</code> or <code>register &lt;code&gt;</code> in the CLI.</p>
+        </CodeBox>
+        <div><button type="button" class="btn btn-ghost btn-small" @onclick="() => code = null">Close</button> <button type="button" class="btn btn-secondary btn-small" @onclick="LoadAsync">Refresh list</button></div>
+    </Card>
+}
+
+@if (loading)
+{
+    <Loading />
+}
+else if (problem is not null)
+{
+    <ProblemView Problem="problem" />
+}
+else if (clients.Count == 0)
+{
+    <EmptyState Title="No clients yet" Text="Add a client to get a code for the device." />
+}
+else
+{
+    <div class="card">
+        <table>
+            <thead><tr><th>Name</th><th>Type</th><th>Status</th><th>Registered</th><th>Revoked</th></tr></thead>
+            <tbody>
+                @foreach (var client in clients)
+                {
+                    <tr class="row-link" @onclick="() => Open(client.ClientId)">
+                        <td><a href="/my/clients/@client.ClientId" @onclick:stopPropagation>@client.Name</a></td>
+                        <td><span class="badge badge-grey">@client.ClientType</span></td>
+                        <td><span class="badge @(client.IsRevoked ? "badge-red" : "badge-green")">@(client.IsRevoked ? "Revoked" : "Live")</span></td>
+                        <td>@client.RegisteredAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                        <td>@(client.RevokedAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "-")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private List<AccountClientSnapshot> clients = [];
+    private ApiProblem? problem;
+    private ApiProblem? addProblem;
+    private ClientCodeResponse? code;
+    private bool loading = true;
+    private bool adding;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private void Open(Guid id) => Navigation.NavigateTo("/my/clients/" + id);
+
+    private async Task LoadAsync()
+    {
+        var result = await Api.GetClientsAsync();
+        problem = result.Problem;
+        clients = result.Value ?? [];
+        loading = false;
+    }
+
+    private async Task AddAsync()
+    {
+        adding = true;
+        addProblem = null;
+        var result = await Api.PostAsync<ClientCodeResponse>(AuthRoutes.RegistrationCode);
+        addProblem = result.Problem;
+        code = result.Value;
+        adding = false;
+        await LoadAsync();
+    }
+}
