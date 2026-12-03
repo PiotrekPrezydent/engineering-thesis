@@ -23,9 +23,10 @@ public class GetMemberGroupsQueryHandler : IQueryHandler<GetMemberGroupsQuery, L
             .OrderBy(g => g.Name)
             .ToListAsync();
 
-        var ownerIds = groups.Select(g => g.CreatorId.Value).Distinct().ToList();
+        // typed ids: a relational provider cannot read .Value of a converted id in sql
+        var ownerIds = groups.Select(g => g.CreatorId).Distinct().ToList();
         var owners = await _readModel.Query<Member>()
-            .Where(m => ownerIds.Contains(m.Id.Value))
+            .Where(m => ownerIds.Contains(m.Id))
             .ToDictionaryAsync(m => m.Id.Value, m => m.Name);
 
         return groups

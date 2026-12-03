@@ -27,9 +27,10 @@ public class GetMemberGroupDetailsQueryHandler : IQueryHandler<GetMemberGroupDet
         if (rule.IsBroken())
             throw new BuisnessRuleValidationException(rule);
 
-        var memberIds = group.Members.Select(m => m.MemberId.Value).ToList();
+        // typed ids: a relational provider cannot read .Value of a converted id in sql
+        var memberIds = group.Members.Select(m => m.MemberId).ToList();
         var mirror = await _readModel.Query<Member>()
-            .Where(m => memberIds.Contains(m.Id.Value))
+            .Where(m => memberIds.Contains(m.Id))
             .ToDictionaryAsync(m => m.Id.Value);
 
         var members = group.Members

@@ -31,9 +31,10 @@ public class GetGroupMessagesQueryHandler : IQueryHandler<GetGroupMessagesQuery,
             throw new BuisnessRuleValidationException(rule);
 
         var messages = await _messages.GetLatestAsync(group.Id, Math.Clamp(query.Count, 1, 200));
-        var authorIds = messages.Select(m => m.AuthorId.Value).Distinct().ToList();
+        // typed ids: a relational provider cannot read .Value of a converted id in sql
+        var authorIds = messages.Select(m => m.AuthorId).Distinct().ToList();
         var names = await _readModel.Query<Member>()
-            .Where(m => authorIds.Contains(m.Id.Value))
+            .Where(m => authorIds.Contains(m.Id))
             .ToDictionaryAsync(m => m.Id.Value, m => m.Name);
 
         return messages
