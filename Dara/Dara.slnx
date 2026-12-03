@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/Api/">
     <Project Path="src/Api/Dara.Api/Dara.Api.csproj" />
+    <Project Path="src/Api/Dara.Storage.Api/Dara.Storage.Api.csproj" />
   </Folder>
   <Folder Name="/Api/RequestExamples/">
     <File Path="src/Api/RequestExamples/Auth.http" />
@@ -78,6 +79,7 @@
   <Folder Name="/Tests/" />
   <Folder Name="/Tests/Api/">
     <Project Path="tests/Api/Dara.Api.SystemTests/Dara.Api.SystemTests.csproj" />
+    <Project Path="tests/Api/Dara.Storage.Api.Tests/Dara.Storage.Api.Tests.csproj" />
   </Folder>
   <Folder Name="/Tests/BuildingBlocks/">
     <Project Path="tests/BuildingBlocks/Dara.BuildingBlocks.UnitTests/Dara.BuildingBlocks.UnitTests.csproj" />
