@@ -9,7 +9,7 @@ public class EnvironmentCheckTests
     [Fact]
     public void MissingEnvBlocksWithTheSetupScript()
     {
-        var finding = Assert.Single(EnvironmentCheck.CheckEnv(null));
+        var finding = Assert.Single(EnvironmentCheck.CheckEnv(null, withSeed: true));
 
         Assert.True(finding.Blocks);
         Assert.Equal(EnvironmentCheck.SetupFix, finding.Fix);
@@ -20,7 +20,7 @@ public class EnvironmentCheckTests
     {
         var env = EnvFile.Parse([$"Jwt__SigningKey={Key}", "Seed__UserPassword=password1", "Seed__AgentApiKey=k"]);
 
-        Assert.Empty(EnvironmentCheck.CheckEnv(env));
+        Assert.Empty(EnvironmentCheck.CheckEnv(env, withSeed: true));
     }
 
     [Theory]
@@ -29,15 +29,21 @@ public class EnvironmentCheckTests
     [InlineData("Jwt__SigningKey=" + Key, "Seed__UserPassword=1234567")]
     public void ShortSecretsBlock(string key, string password)
     {
-        var findings = EnvironmentCheck.CheckEnv(EnvFile.Parse([key, password, "Seed__AgentApiKey=k"]));
+        var findings = EnvironmentCheck.CheckEnv(EnvFile.Parse([key, password, "Seed__AgentApiKey=k"]), withSeed: true);
 
         Assert.True(Assert.Single(findings).Blocks);
     }
 
     [Fact]
-    public void WithoutTheSeedNoPasswordIsNeededAndAnEmptyAgentKeyOnlyInforms()
+    public void WithoutTheSeedNoPasswordAndNoAgentKeyIsNeeded()
     {
-        var findings = EnvironmentCheck.CheckEnv(EnvFile.Parse([$"Jwt__SigningKey={Key}", "Seed__Enabled=false"]));
+        Assert.Empty(EnvironmentCheck.CheckEnv(EnvFile.Parse([$"Jwt__SigningKey={Key}"]), withSeed: false));
+    }
+
+    [Fact]
+    public void WithTheSeedAnEmptyAgentKeyOnlyInforms()
+    {
+        var findings = EnvironmentCheck.CheckEnv(EnvFile.Parse([$"Jwt__SigningKey={Key}", "Seed__UserPassword=password1"]), withSeed: true);
 
         Assert.False(Assert.Single(findings).Blocks);
     }

@@ -1,5 +1,6 @@
 # starts the console client of one instance: takes a login code (existing client) or a registration code (-New) from
-# the running API with the password of Seed__UserPassword in .env, then runs the CLI with it
+# the running API with the password of Seed__UserPassword in .env, then runs the CLI with it; the accounts (bob,
+# room-101) and their clients come from the default seed, so the API runs with it (run-api.ps1 without -NoSeed)
 param(
     [string]$Client,
     [switch]$New,
@@ -49,7 +50,7 @@ try {
     $login = Invoke-WebRequest -Uri "$base/auth/login" -Method Post -Body $body -ContentType 'application/json' -UseBasicParsing
 } catch {
     if ($null -eq $_.Exception.Response) { Stop-Script "the host does not answer at $base; start it with Dara/scripts/run-api.ps1" }
-    Stop-Script "login of account '$Account' refused ($([int]$_.Exception.Response.StatusCode)); check the account and Seed__UserPassword in .env, the host may run with an older .env"
+    Stop-Script "login of account '$Account' refused ($([int]$_.Exception.Response.StatusCode)); check the account and Seed__UserPassword in .env; the account exists only when the host runs with the default seed (run-api.ps1 without -NoSeed), the host may run with an older .env"
 }
 
 # the cookie is marked Secure, so over http a session that sends it is built by hand
