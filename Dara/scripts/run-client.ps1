@@ -92,5 +92,8 @@ try {
 }
 if (-not $code) { Stop-Script "the host returned no code" }
 
-& dotnet run --project (Join-Path $repo 'Dara\src\Clients\Dara.Clients.Cli') -- --instance $instance --server $base $codeArgument $code
+$cliArguments = @('--instance', $instance, '--server', $base, $codeArgument, $code)
+# a new client registers under the name given to the script
+if ($New) { $cliArguments += @('--name', $Name) }
+& dotnet run --project (Join-Path $repo 'Dara\src\Clients\Dara.Clients.Cli') -- @cliArguments
 exit $LASTEXITCODE

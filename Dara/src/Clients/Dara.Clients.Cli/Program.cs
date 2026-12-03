@@ -1,4 +1,4 @@
-﻿using Dara.Clients.Sdk;
+using Dara.Clients.Sdk;
 using Dara.Clients.Cli.Logging;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,7 +10,8 @@ namespace Dara.Clients.Cli;
 
 // --instance <name> picks the folder of the client (%LOCALAPPDATA%/Dara/<name>, "default" without it), so two clients
 // run on one computer; --server <url> another server than http://127.0.0.1:5273; --login-code <code> or
-// --register-code <code> sign in at start with that code (the saved session is replaced)
+// --register-code <code> sign in at start with that code (the saved session is replaced); --name <name> the name a new
+// client registers with (the server picks one without it)
 class Program
 {
     static async Task Main(string[] args)
@@ -32,7 +33,11 @@ class Program
         }
 
         var server = builder.Configuration.GetValue<string>("server");
-        var options = DaraClientOptions.ForInstance(instance, server is null ? null : new Uri(server));
+        var name = builder.Configuration.GetValue<string>("name");
+        var options = DaraClientOptions.ForInstance(instance, server is null ? null : new Uri(server)) with
+        {
+            ClientName = string.IsNullOrWhiteSpace(name) ? null : name.Trim()
+        };
         builder.Services.AddSingleton(options);
         builder.Services.AddTransient<CLIClient>();
 
