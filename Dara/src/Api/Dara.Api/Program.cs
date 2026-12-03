@@ -26,8 +26,8 @@ using Microsoft.AspNetCore.SignalR;
 
 namespace Dara.Api;
 
-// the host: Common/ holds what every module shares (authentication, the hub, hub notifications, the seed), each
-// folder in Modules/ what the host adds for one module (http endpoints, hub notifications, seeder, mapping to
+// the host: Common/ holds what every module shares (authentication, the hub, hub notifications, the seed engine), each
+// folder in Modules/ what the host adds for one module (http endpoints, hub notifications, seed types, mapping to
 // the contract) behind its Add<Module>Api and Map<Module>Api
 public class Program
 {
@@ -46,8 +46,27 @@ public class Program
             new OrchestrationCompositionRoot(ChatClientProviders(), new ExecutionPlanGeneratorOptions()) { ParticipantPresence = new HubParticipantPresence(), PlanStepDispatcher = new HubPlanStepDispatcher() }
         };
 
-        var app = CreateApplication(args, modulesRoots);
-        app.Run();
+        WebApplication app;
+        try
+        {
+            app = CreateApplication(args, modulesRoots);
+        }
+        catch (SeedValidationException exception)
+        {
+            await Console.Error.WriteLineAsync(exception.Message);
+            Environment.ExitCode = 1;
+            return;
+        }
+
+        try
+        {
+            await app.RunAsync();
+        }
+        catch (SeedException exception)
+        {
+            await Console.Error.WriteLineAsync(exception.Message);
+            Environment.ExitCode = 1;
+        }
     }
 
     // google only; the offline dev provider (a plan without a model) only in the Development environment
@@ -61,7 +80,8 @@ public class Program
 
     // modules build their containers before the host, so tests pass their own roots here (e.g. a scripted model provider);
     // mapExtra maps endpoints of a test host (e.g. probes of the authorization policies); configureServices runs after the
-    // registrations of the host, so a test replaces a service of the host
+    // registrations of the host, so a test replaces a service of the host; with --seed <folder> the folder is checked
+    // here and a SeedValidationException lists its errors before the host starts
     public static WebApplication CreateApplication(string[] args, IReadOnlyList<IModuleCompositionRoot> modulesRoots, Action<WebApplication>? mapExtra = null,
         Action<IServiceCollection>? configureServices = null)
     {
@@ -100,15 +120,22 @@ public class Program
         builder.Services.AddScoped<LogModulesDataService>();
         builder.Services.AddScoped<ActingClientResolver>();
         builder.Services.AddSingleton(TimeProvider.System);
-        builder.Services.AddSingleton<SeedEnvironment>();
 
-        // seeders run in this order: accounts and clients first, then what the other modules build on them
         builder.AddIdentityApi();
         builder.AddAuthorizationApi();
         builder.AddGroupsApi();
         builder.AddPluginsApi();
         builder.AddOrchestrationApi();
-        builder.Services.AddHostedService<StartupSeedService>();
+
+        // no data without --seed <folder> (TASK-ENG-060); the order of the seed comes from the references in the folder
+        var seed = SeedEnvironment.FolderOf(builder.Configuration) is { } seedFolder
+            ? new SeedEnvironment(seedFolder, builder.Configuration, modulesRoots)
+            : null;
+        if (seed is not null)
+        {
+            builder.Services.AddSingleton(seed);
+            builder.Services.AddHostedService<StartupSeedService>();
+        }
 
         foreach (var module in modulesRoots)
             module.Initialize(builder.Services, eventBus);
@@ -116,6 +143,7 @@ public class Program
         configureServices?.Invoke(builder.Services);
 
         var app = builder.Build();
+        seed?.Validate(app.Services);
         app.BindOrchestrationHostPorts(modulesRoots);
 
         // the panel lived under /panel/ before; old links and bookmarks go to its start page at the root

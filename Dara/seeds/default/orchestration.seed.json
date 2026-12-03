@@ -1,0 +1,5 @@
+{
+  "$ref:Group1Agent": { "Group": "$ref:Group1", "Provider": "google", "Model": "gemini-3.1-flash-lite", "ApiKey": "$env:Seed__AgentApiKey?" },
+  "$ref:Group2Agent": { "Group": "$ref:Group2", "Provider": "google", "Model": "gemini-3.1-flash-lite", "ApiKey": "$env:Seed__AgentApiKey?" },
+  "$ref:Group3Agent": { "Group": "$ref:Group3", "Provider": "google", "Model": "gemini-3.1-flash-lite", "ApiKey": "$env:Seed__AgentApiKey?" }
+}

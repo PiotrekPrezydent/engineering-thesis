@@ -1,0 +1,18 @@
+{
+  "KeyPrefix": "$ref:",
+  "Users": ["Bob", "Room101"],
+  "Clients": ["BobPhone", "BobLaptop", "BobSmartwatch", "Room101Computer01", "Room101Computer02"],
+  "ServerAdmins": ["BobServerAdmin"],
+  "Groups": ["Group1", "Group2", "Group3"],
+  "GroupAgentSettings": ["Group1Agent", "Group2Agent", "Group3Agent"],
+  "PluginCollections": ["SamplePlugins"],
+  "Plugins": ["Files", "Lights", "Music", "RoomComputer"],
+  "PluginVariables": ["FilesFolder"],
+  "PluginInstallations": [
+    "BobPhoneMusic", "BobPhoneLights", "BobPhoneFiles",
+    "BobLaptopFiles", "BobLaptopMusic",
+    "BobSmartwatchLights",
+    "Room101Computer01RoomComputer", "Room101Computer01Lights",
+    "Room101Computer02RoomComputer", "Room101Computer02Lights"
+  ]
+}

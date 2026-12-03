@@ -1,0 +1,10 @@
+{
+  "$ref:Bob": { "Login": "bob", "Email": "bob@dara.local", "Password": "$env:Seed__UserPassword" },
+  "$ref:Room101": { "Login": "room-101", "Email": "room-101@dara.local", "Password": "$env:Seed__UserPassword" },
+
+  "$ref:BobPhone": { "Account": "$ref:Bob", "Name": "Bob-Phone", "Type": "Phone" },
+  "$ref:BobLaptop": { "Account": "$ref:Bob", "Name": "Bob-Laptop", "Type": "Pc" },
+  "$ref:BobSmartwatch": { "Account": "$ref:Bob", "Name": "Bob-Smartwatch", "Type": "Watch" },
+  "$ref:Room101Computer01": { "Account": "$ref:Room101", "Name": "Room-101-Computer-01", "Type": "Pc" },
+  "$ref:Room101Computer02": { "Account": "$ref:Room101", "Name": "Room-101-Computer-02", "Type": "Pc" }
+}

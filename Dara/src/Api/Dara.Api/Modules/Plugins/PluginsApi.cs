@@ -1,4 +1,5 @@
 using Dara.Api.Common.Seeding;
+using Dara.Api.Modules.Plugins.Seeding;
 
 namespace Dara.Api.Modules.Plugins;
 
@@ -8,7 +9,10 @@ public static class PluginsApi
 {
     public static void AddPluginsApi(this WebApplicationBuilder builder)
     {
-        builder.Services.AddScoped<ISeeder, PluginsSeeder>();
+        builder.Services.AddSeedType<PluginCollection, PluginCollectionSeedHandler>();
+        builder.Services.AddSeedType<Plugin, PluginSeedHandler>();
+        builder.Services.AddSeedType<PluginVariable, PluginVariableSeedHandler>();
+        builder.Services.AddSeedType<PluginInstallation, PluginInstallationSeedHandler>();
         builder.Services.AddSingleton<SeededInstallations>();
         builder.Services.Configure<PluginUploadOptions>(builder.Configuration.GetSection(PluginUploadOptions.Section));
         builder.Services.AddTransient<IStartupFilter, PluginUploadGuardStartupFilter>();

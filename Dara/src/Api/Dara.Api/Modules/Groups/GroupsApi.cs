@@ -1,4 +1,5 @@
 using Dara.Api.Common.Seeding;
+using Dara.Api.Modules.Groups.Seeding;
 
 namespace Dara.Api.Modules.Groups;
 
@@ -8,7 +9,7 @@ public static class GroupsApi
 {
     public static void AddGroupsApi(this WebApplicationBuilder builder)
     {
-        builder.Services.AddScoped<ISeeder, GroupsSeeder>();
+        builder.Services.AddSeedType<Group, GroupSeedHandler>();
     }
 
     public static void MapGroupsApi(this WebApplication app)

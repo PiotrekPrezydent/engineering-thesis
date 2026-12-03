@@ -1,5 +1,4 @@
 using Dara.Api.Common.Notifications;
-using Dara.Api.Common.Seeding;
 using Dara.Modules.Plugins.Application;
 using Dara.Modules.Plugins.Application.Installations.EnableInstallation;
 using Dara.Modules.Plugins.Application.Installations.EnableInstallationFunction;
@@ -16,15 +15,13 @@ public class EnableSeededInstallationsHandler : IHubNotificationHandler<ClientPl
     // a cascade of the confirmation (a republished state) may save the installation between the read and the change
     private const int MaxAttempts = 5;
 
-    private readonly SeedEnvironment _environment;
     private readonly SeededInstallations _seeded;
     private readonly IServiceScopeFactory _scopes;
     private readonly ILogger<EnableSeededInstallationsHandler> _logger;
 
-    public EnableSeededInstallationsHandler(SeedEnvironment environment, SeededInstallations seeded, IServiceScopeFactory scopes,
+    public EnableSeededInstallationsHandler(SeededInstallations seeded, IServiceScopeFactory scopes,
         ILogger<EnableSeededInstallationsHandler> logger)
     {
-        _environment = environment;
         _seeded = seeded;
         _scopes = scopes;
         _logger = logger;
@@ -32,7 +29,7 @@ public class EnableSeededInstallationsHandler : IHubNotificationHandler<ClientPl
 
     public async Task HandleAsync(ClientPluginsChangedIntegrationEvent notification, CancellationToken cancellationToken)
     {
-        if (!_environment.Enabled || _seeded.IsEmpty)
+        if (_seeded.IsEmpty)
             return;
 
         var waiting = _seeded.WaitingOn(notification.ClientId);

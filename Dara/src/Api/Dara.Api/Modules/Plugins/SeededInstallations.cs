@@ -2,8 +2,8 @@ using System.Collections.Concurrent;
 
 namespace Dara.Api.Modules.Plugins;
 
-// installations made by the seed that no device has confirmed yet; in memory only, the seed runs at every start
-// (EF InMemory), so after a restart the seed fills it again
+// installations made by the seed that no device has confirmed yet; in memory only, filled by a start with --seed
+// (on an empty database), so after a restart without the seed nothing is switched on by it
 public sealed class SeededInstallations
 {
     private readonly ConcurrentDictionary<Guid, Guid> _clientByInstallation = new();

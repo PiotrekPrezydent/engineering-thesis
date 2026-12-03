@@ -33,6 +33,11 @@
         <ProjectReference Include="..\..\..\src\Clients\Dara.Clients.Sdk\Dara.Clients.Sdk.csproj" />
     </ItemGroup>
 
+    <!-- the default seed folder, for the tests of the seed (AppHubTestHost.DefaultSeedFolder) -->
+    <ItemGroup>
+        <None Include="..\..\..\seeds\default\**" LinkBase="seeds\default" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
     <!-- every plugin of plugins/ is built with the tests and copied to Plugins/<plugin>/ of their output like for the host
          (Directory.Build.targets); the tests read them as files and never run them -->
     <PropertyGroup>
