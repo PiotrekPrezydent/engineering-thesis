@@ -14,18 +14,22 @@ public class ModuleDataAccessVisitor : IVisitor<ModuleDataAccessConfiguration>
 {
     private readonly ModuleReferencesConfiguration _referencesConfiguration;
     private readonly IServiceCollection _serviceCollection;
-    public ModuleDataAccessVisitor(ModuleReferencesConfiguration referencesConfiguration, IServiceCollection collection)
+    private readonly string? _connectionString;
+
+    // connectionString: the SQL Server database of the module (ModuleDatabases), null for an in-memory database
+    public ModuleDataAccessVisitor(ModuleReferencesConfiguration referencesConfiguration, IServiceCollection collection, string? connectionString = null)
     {
         _referencesConfiguration = referencesConfiguration;
         _serviceCollection = collection;
+        _connectionString = connectionString;
     }
-    
+
     public void Visit(ModuleDataAccessConfiguration instance)
     {
         _serviceCollection.AddScoped(typeof(IUnitOfWork), instance.UnitOfWork.Value);
         _serviceCollection.AddScoped(typeof(IReadModel), instance.ReadModel.Value);
-        
-        instance.ModuleContext.ExecuteGenericAction(new DbContextRegistrator(_serviceCollection));
+
+        instance.ModuleContext.ExecuteGenericAction(new DbContextRegistrator(_serviceCollection, _connectionString));
         
 
         
@@ -41,17 +45,25 @@ public class ModuleDataAccessVisitor : IVisitor<ModuleDataAccessConfiguration>
         
     }
     
-    public class DbContextRegistrator(IServiceCollection services) : ITypeKeyAction<DbContext>
+    public class DbContextRegistrator(IServiceCollection services, string? connectionString = null) : ITypeKeyAction<DbContext>
     {
         public void Execute<TType>(ITypeKey<DbContext> typeKey) where TType : DbContext
         {
-            // a unique name, because in-memory databases of one name are shared by the process
-            var databaseName = $"{typeof(TType).Name}-{Guid.NewGuid():N}";
-
-            services.AddDbContext<TType>(options =>
+            if (connectionString is null)
             {
-                options.UseInMemoryDatabase(databaseName);
-            });
+                // a unique name, because in-memory databases of one name are shared by the process
+                var databaseName = $"{typeof(TType).Name}-{Guid.NewGuid():N}";
+                services.AddDbContext<TType>(options => options.UseInMemoryDatabase(databaseName));
+            }
+            else
+            {
+                // no retry on failure: a retrying strategy would wrap every save and the modules keep no own transactions
+                // that need it; Id.Match(guid) of the queries becomes sql (EntityIdMatchTranslation); single queries like in
+                // memory, set explicitly so ef does not warn about it on every query with collections
+                services.AddDbContext<TType>(options => options
+                    .UseSqlServer(connectionString, sql => sql.UseQuerySplittingBehavior(QuerySplittingBehavior.SingleQuery))
+                    .UseEntityIdMatchTranslation()); // ModuleDatabases.SqlServerOptions without the migrations, the api never migrates
+            }
             
             services.AddScoped<DbContext>(sp => sp.GetRequiredService<TType>());
         }

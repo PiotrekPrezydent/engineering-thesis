@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>dotnet-Dara.MigrationService-b39207cb-581c-4ead-b430-6611addebfac</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.12" />
+    <!-- dotnet ef uses this project as its startup project (DesignTimeContexts.cs) -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.8">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Modules\Authorization\Dara.Modules.Authorization.Infrastructure\Dara.Modules.Authorization.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Groups\Dara.Modules.Groups.Infrastructure\Dara.Modules.Groups.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Identity\Dara.Modules.Identity.Infrastructure\Dara.Modules.Identity.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Orchestration\Dara.Modules.Orchestration.Infrastructure\Dara.Modules.Orchestration.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Plugins\Dara.Modules.Plugins.Infrastructure\Dara.Modules.Plugins.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <!-- the same .env as the api (connection string, seed password), loaded the same way -->
+  <ItemGroup>
+    <Compile Include="..\..\src\Api\Dara.Api\Common\Configuration\DotEnv.cs" Link="Configuration\DotEnv.cs" />
+    <None Include="..\..\src\Api\Dara.Api\.env" Link=".env" Condition="Exists('..\..\src\Api\Dara.Api\.env')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+</Project>

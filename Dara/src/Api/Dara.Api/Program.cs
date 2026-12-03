@@ -6,13 +6,13 @@ using Dara.Api.Common.Diagnostics;
 using Dara.Api.Common.Hubs;
 using Dara.Api.Common.Notifications;
 using Dara.Api.Common.Presence;
-using Dara.Api.Common.Seeding;
 using Dara.Api.Modules.Authorization;
 using Dara.Api.Modules.Groups;
 using Dara.Api.Modules.Identity;
 using Dara.Api.Modules.Orchestration;
 using Dara.Api.Modules.Plugins;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
+using Dara.BuildingBlocks.Infrastructure.Configuration.DataAccess;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 using Dara.Modules.Authorization.Infrastructure;
 using Dara.Modules.Groups.Infrastructure;
@@ -23,12 +23,13 @@ using Dara.Modules.Plugins.Infrastructure;
 using Dara.Api.Common.Configuration;
 using Dara.Contracts;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Data.SqlClient;
 
 namespace Dara.Api;
 
-// the host: Common/ holds what every module shares (authentication, the hub, hub notifications, the seed engine), each
-// folder in Modules/ what the host adds for one module (http endpoints, hub notifications, seed types, mapping to
-// the contract) behind its Add<Module>Api and Map<Module>Api
+// the host: Common/ holds what every module shares (authentication, the hub, hub notifications), each folder in
+// Modules/ what the host adds for one module (http endpoints, hub notifications, mapping to the contract) behind its
+// Add<Module>Api and Map<Module>Api
 public class Program
 {
     public static async Task Main(string[] args)
@@ -46,27 +47,46 @@ public class Program
             new OrchestrationCompositionRoot(ChatClientProviders(), new ExecutionPlanGeneratorOptions()) { ParticipantPresence = new HubParticipantPresence(), PlanStepDispatcher = new HubPlanStepDispatcher() }
         };
 
-        WebApplication app;
-        try
+        var app = CreateApplication(args, modulesRoots);
+        if (!ModuleDatabases.HasServer(app.Configuration))
         {
-            app = CreateApplication(args, modulesRoots);
-        }
-        catch (SeedValidationException exception)
-        {
-            await Console.Error.WriteLineAsync(exception.Message);
+            await Console.Error.WriteLineAsync("No ConnectionStrings:Dara: run Dara/scripts/run-api.ps1 (SQL Server in Docker, Dara.MigrationService) or set it in Dara/src/Api/Dara.Api/.env");
             Environment.ExitCode = 1;
             return;
         }
 
-        try
+        // the api never migrates: Dara.MigrationService creates and updates the databases (TASK-ENG-063)
+        if (await DatabasesProblemAsync(modulesRoots) is { } problem)
         {
-            await app.RunAsync();
-        }
-        catch (SeedException exception)
-        {
-            await Console.Error.WriteLineAsync(exception.Message);
+            await Console.Error.WriteLineAsync(problem);
             Environment.ExitCode = 1;
+            return;
         }
+
+        await app.RunAsync();
+    }
+
+    // null when every module database is reachable and has its migrations (or the modules run in memory); the migrations
+    // live in Dara.MigrationService, so the api sees only that a database was migrated, not whether a newer migration
+    // waits: run-api.ps1 and devtools run Dara.MigrationService before every start
+    private static async Task<string?> DatabasesProblemAsync(IReadOnlyList<IModuleCompositionRoot> modulesRoots)
+    {
+        const string fix = "run Dara.MigrationService first (Dara/scripts/run-api.ps1 does it)";
+        foreach (var root in modulesRoots)
+        {
+            try
+            {
+                var applied = await root.GetAppliedMigrationsAsync(CancellationToken.None);
+                if (applied is { Count: 0 })
+                    return $"the database {root.DatabaseNameOf()} has no migration: {fix}";
+            }
+            catch (SqlException exception)
+            {
+                return $"the database {root.DatabaseNameOf()} cannot be read ({exception.Message}): start SQL Server (docker compose) and {fix}";
+            }
+        }
+
+        return null;
     }
 
     // google only; the offline dev provider (a plan without a model) only in the Development environment
@@ -80,8 +100,7 @@ public class Program
 
     // modules build their containers before the host, so tests pass their own roots here (e.g. a scripted model provider);
     // mapExtra maps endpoints of a test host (e.g. probes of the authorization policies); configureServices runs after the
-    // registrations of the host, so a test replaces a service of the host; with --seed <folder> the folder is checked
-    // here and a SeedValidationException lists its errors before the host starts
+    // registrations of the host, so a test replaces a service of the host
     public static WebApplication CreateApplication(string[] args, IReadOnlyList<IModuleCompositionRoot> modulesRoots, Action<WebApplication>? mapExtra = null,
         Action<IServiceCollection>? configureServices = null)
     {
@@ -127,23 +146,14 @@ public class Program
         builder.AddPluginsApi();
         builder.AddOrchestrationApi();
 
-        // no data without --seed <folder> (TASK-ENG-060); the order of the seed comes from the references in the folder
-        var seed = SeedEnvironment.FolderOf(builder.Configuration) is { } seedFolder
-            ? new SeedEnvironment(seedFolder, builder.Configuration, modulesRoots)
-            : null;
-        if (seed is not null)
-        {
-            builder.Services.AddSingleton(seed);
-            builder.Services.AddHostedService<StartupSeedService>();
-        }
-
+        // SQL Server from ConnectionStrings:Dara (a database Dara_<Module> per module); without it the modules run in memory,
+        // which only the test hosts do: Main refuses to start then
         foreach (var module in modulesRoots)
-            module.Initialize(builder.Services, eventBus);
+            module.Initialize(builder.Services, eventBus, module.ConnectionStringOf(builder.Configuration));
 
         configureServices?.Invoke(builder.Services);
 
         var app = builder.Build();
-        seed?.Validate(app.Services);
         app.BindOrchestrationHostPorts(modulesRoots);
 
         // the panel lived under /panel/ before; old links and bookmarks go to its start page at the root

@@ -1,6 +1,4 @@
 using Dara.Api.Common.Hosting;
-using Dara.Api.Common.Seeding;
-using Dara.Api.Modules.Orchestration.Seeding;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.Modules.Orchestration.Infrastructure;
 
@@ -12,7 +10,6 @@ public static class OrchestrationApi
 {
     public static void AddOrchestrationApi(this WebApplicationBuilder builder)
     {
-        builder.Services.AddSeedType<GroupAgentSettings, GroupAgentSettingsSeedHandler>();
         builder.Services.AddScoped<GroupOwnerResolver>();
         builder.Services.AddSingleton(PlanStepDispatchOptions.Read(builder.Configuration));
     }

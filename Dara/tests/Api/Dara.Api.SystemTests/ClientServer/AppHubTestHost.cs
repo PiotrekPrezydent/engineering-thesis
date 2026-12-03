@@ -54,9 +54,6 @@ public class AppHubTestHost : IAsyncDisposable
     // no test calls the api of a model provider, every plan comes from this script
     public ScriptedChatClientProvider Model { get; } = new();
 
-    // Dara/seeds/default, copied to the output of the tests by their project
-    public static string DefaultSeedFolder { get; } = Path.Combine(AppContext.BaseDirectory, "seeds", "default");
-
     public string HubUrl { get; private set; } = "";
 
     // the http api of the host, with the base address of the host; it keeps no cookies: the panel cookie is Secure,
@@ -71,7 +68,7 @@ public class AppHubTestHost : IAsyncDisposable
     public TimeSpan ClientServerTimeout { get; private init; } = Connections.ClientServerTimeout;
 
     private AppHubTestHost(TimeSpan? accessTokenLifetime, Action<WebApplication>? mapExtra, int? clientCodePermitsPerMinute, HubTiming? timing,
-        TimeSpan? stepAckTimeout, string? seedPassword, string? seedFolder, long? pluginMaxUploadBytes)
+        TimeSpan? stepAckTimeout, long? pluginMaxUploadBytes)
     {
         // the hub of the host is the presence of participants and the way of plan steps to the test clients, like in the api
         OrchestrationRoot = new OrchestrationCompositionRoot([Model], new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5))
@@ -82,15 +79,14 @@ public class AppHubTestHost : IAsyncDisposable
         };
         PluginsRoot = new PluginsCompositionRoot { ProcessingOptions = ModulesHost.ProcessingOptions, FilesOptions = new PluginFilesOptions { Folder = _pluginFiles } };
 
-        // same order as in the api host; without --seed tests see only their own data; a test of the seed gives the
-        // password of the seeded accounts and waits longer, hosts of other tests run at the same time
+        // same order as in the api host; tests see only their own data, always in memory (an empty ConnectionStrings:Dara
+        // wins over one in the environment of the machine)
         IModuleCompositionRoot[] roots = [IdentityRoot, AuthorizationRoot, GroupsRoot, PluginsRoot, OrchestrationRoot];
         List<string> args =
         [
-            "--urls", "http://127.0.0.1:0", "--Logging:LogLevel:Default", "Warning", "--Jwt:SigningKey", SigningKey
+            "--urls", "http://127.0.0.1:0", "--Logging:LogLevel:Default", "Warning", "--Jwt:SigningKey", SigningKey,
+            "--ConnectionStrings:Dara", ""
         ];
-        if (seedPassword is not null)
-            args.AddRange(["--seed", seedFolder ?? DefaultSeedFolder, "--Seed:UserPassword", seedPassword, "--Seed:WaitTimeout", "00:00:30"]);
         if (accessTokenLifetime is { } lifetime)
             args.AddRange(["--Jwt:AccessTokenLifetime", lifetime.ToString("c")]);
         if (timing is { } hub)
@@ -111,15 +107,12 @@ public class AppHubTestHost : IAsyncDisposable
     }
 
     // stepAckTimeout: how long the host waits for the ack of a plan step (Orchestration:StepAckTimeoutSeconds);
-    // pluginMaxUploadBytes: the size limit of an uploaded plugin file (Plugins:MaxUploadBytes);
-    // seedPassword: the host starts with --seed (seedFolder, by default Dara/seeds/default with the accounts bob and
-    // room-101 with this password), the seed is done when this returns
+    // pluginMaxUploadBytes: the size limit of an uploaded plugin file (Plugins:MaxUploadBytes)
     public static async Task<AppHubTestHost> StartAsync(CancellationToken cancellationToken, TimeSpan? accessTokenLifetime = null,
         Action<WebApplication>? mapExtra = null, int? clientCodePermitsPerMinute = null, HubTiming? timing = null, TimeSpan? stepAckTimeout = null,
-        string? seedPassword = null, string? seedFolder = null, long? pluginMaxUploadBytes = null)
+        long? pluginMaxUploadBytes = null)
     {
-        var host = new AppHubTestHost(accessTokenLifetime, mapExtra, clientCodePermitsPerMinute, timing, stepAckTimeout, seedPassword, seedFolder,
-            pluginMaxUploadBytes);
+        var host = new AppHubTestHost(accessTokenLifetime, mapExtra, clientCodePermitsPerMinute, timing, stepAckTimeout, pluginMaxUploadBytes);
         await host._app.StartAsync(cancellationToken);
 
         // kestrel puts the port it got for port 0 into the addresses

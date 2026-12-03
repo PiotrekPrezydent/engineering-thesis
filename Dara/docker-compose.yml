@@ -1,0 +1,26 @@
+# SQL Server for a local run (TASK-ENG-063): one server, Dara.MigrationService creates a database Dara_<Module> per module.
+# The password comes from src/Api/Dara.Api/.env (MSSQL_SA_PASSWORD, filled by scripts/setup-dev.ps1), so start it from
+# this folder with:
+#   docker compose --env-file src/Api/Dara.Api/.env up -d --wait
+# --wait returns once the healthcheck passes; "down -v" removes the data too
+name: dara
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?MSSQL_SA_PASSWORD is empty, run scripts/setup-dev.ps1}
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD}\" -Q \"SELECT 1\" -b -o /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+volumes:
+  sqlserver-data:

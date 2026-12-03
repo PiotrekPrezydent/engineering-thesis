@@ -18,7 +18,7 @@ namespace Dara.Api.SystemTests.Clients;
 // the client library (Dara.Clients.Sdk) against the real api host: it installs the plugins assigned to its device
 // (download by hash, sha-256, load, confirmation), keeps them up to date, and runs the steps of approved plans with the
 // fixed folder of the device; the plugins are compiled in the test, the samples open a console window on every call
-// (TASK-ENG-047-D04), so only the seed test loads them and none of them runs
+// (TASK-ENG-047-D04), so none of them is loaded here
 public class ClientLibraryTests
 {
     private const string ApiKey = "client-library-test-key-not-real";
@@ -190,42 +190,6 @@ public class ClientLibraryTests
 
         Assert.Equal(("Completed", null), (ended.Status, ended.FailureReason));
         Assert.Equal("\"after the restart\"", (await laptop.Client.Api.GetAgentRunAsync(plan.AgentRunId, cancellationToken))!.Steps[0].ResultJson);
-    }
-
-    [Fact]
-    public async Task SeededPluginsAreSwitchedOnOnlyAfterTheDeviceConfirmsThem()
-    {
-        var cancellationToken = TestContext.Current.CancellationToken;
-        var password = "seed-" + Guid.NewGuid().ToString("N");
-        await using var host = await AppHubTestHost.StartAsync(cancellationToken, seedPassword: password);
-        var signIn = await host.LoginAsync(new Dara.Contracts.Auth.LoginRequest("bob", password));
-        await AppHubTestHost.EnsureAsync(signIn, "sign-in of bob");
-        var panel = new PanelTestClient(host, AppHubTestHost.SessionCookie(signIn)!);
-        var clients = (await (await panel.SendAsync(HttpMethod.Get, ClientRoutes.AccountClients)).Content
-            .ReadFromJsonAsync<List<AccountClientSnapshot>>(cancellationToken))!;
-        var laptopId = clients.Single(c => c.Name == "Bob-Laptop").ClientId;
-        var phoneId = clients.Single(c => c.Name == "Bob-Phone").ClientId;
-
-        // the seed assigns the plugins and confirms nothing for the device
-        var seeded = await panel.ReadInstallationsAsync(laptopId);
-        Assert.Equal(["Files", "Music"], seeded.Select(i => i.PluginName).Order());
-        Assert.All(seeded, i => Assert.Equal(("Pending", false), (i.Status, i.IsEnabled)));
-        Assert.Empty(await host.GetParticipantFunctionNamesAsync(laptopId));
-
-        await using var laptop = await CoreTestClient.SignInAsync(host, "bob", password, laptopId, cancellationToken);
-
-        await ModulesHost.WaitUntilAsync(async () => (await panel.ReadInstallationsAsync(laptopId))
-                .All(i => i.Status == "Installed" && i.IsEnabled && i.Functions.All(f => f.IsEnabled)),
-            "seeded installations confirmed by the device and switched on", CoreTestClient.Timeout);
-        await host.WaitForParticipantAsync(laptopId, "Bob-Laptop", "Files.CreateTextFile", "Files.ReadTextFile", "Files.ListFiles", "Files.DeleteFile");
-        var files = (await panel.ReadInstallationsAsync(laptopId)).Single(i => i.PluginName == "Files");
-        Assert.Equal(("Folder", "\"Bob-Laptop\""), files.Variables.Select(v => (v.Key, v.ValueJson)).Single());
-        var loaded = await laptop.WaitForInstallationAsync(i => i.PluginName == "Files" && i.IsEnabled && i.Functions.Count == 4, "Files switched on");
-        Assert.Equal(InstallationLoadState.Loaded, loaded.State);
-        var wanted = (await laptop.Client.Api.GetCurrentClientPluginsAsync(cancellationToken)).Single(p => p.PluginName == "Files");
-        Assert.All(wanted.Functions, f => Assert.Equal(("folder", "Folder", "Fixed"), f.Bindings.Select(b => (b.ParameterName, b.VariableKey, b.Mode)).Single()));
-        // a device that never connected keeps its plugins pending
-        Assert.All(await panel.ReadInstallationsAsync(phoneId), i => Assert.Equal(("Pending", false), (i.Status, i.IsEnabled)));
     }
 
     // a small plugin of notes in one folder; a different version makes a different file

@@ -95,7 +95,7 @@ public sealed class TestModule : IModuleCompositionRoot, IAsyncDisposable
 
     public AsyncServiceScope CreateAsyncScope() => _provider.CreateAsyncScope();
 
-    public void Initialize(IServiceCollection rootServices, IEventBus eventBus) => throw new NotSupportedException();
+    public void Initialize(IServiceCollection rootServices, IEventBus eventBus, string? connectionString = null) => throw new NotSupportedException();
 
     public T GetRequiredService<T>() where T : notnull => _provider.GetRequiredService<T>();
 

@@ -1,18 +1,14 @@
 using System.Threading.RateLimiting;
-using Dara.Api.Common.Seeding;
-using Dara.Api.Modules.Identity.Seeding;
 
 namespace Dara.Api.Modules.Identity;
 
-// what the host adds for the identity module: the rate limit of the codes, the seed types (Users, Clients) and the http endpoints of
+// what the host adds for the identity module: the rate limit of the codes and the http endpoints of
 // sign-in and clients
 public static class IdentityApi
 {
     public static void AddIdentityApi(this WebApplicationBuilder builder)
     {
         AddClientCodeRateLimit(builder);
-        builder.Services.AddSeedType<User, UserSeedHandler>();
-        builder.Services.AddSeedType<Client, ClientSeedHandler>();
     }
 
     public static void MapIdentityApi(this WebApplication app)

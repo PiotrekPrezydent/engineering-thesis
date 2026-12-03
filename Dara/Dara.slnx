@@ -64,23 +64,13 @@
     <File Path="scripts/setup-dev.ps1" />
     <File Path="scripts/update-solution.ps1" />
   </Folder>
-  <Folder Name="/Seeds/">
-    <File Path="seeds/README.md" />
-  </Folder>
-  <Folder Name="/Seeds/Default/">
-    <File Path="seeds/default/authorization.seed.json" />
-    <File Path="seeds/default/groups.seed.json" />
-    <File Path="seeds/default/identity.seed.json" />
-    <File Path="seeds/default/orchestration.seed.json" />
-    <File Path="seeds/default/plugins.seed.json" />
-    <File Path="seeds/default/seed-manifest.json" />
-  </Folder>
   <Folder Name="/Shared/">
     <Project Path="src/Shared/Dara.Analyzers/Dara.Analyzers.csproj" />
     <Project Path="src/Shared/Dara.Contracts/Dara.Contracts.csproj" />
   </Folder>
   <Folder Name="/Solution Items/">
     <File Path=".gitignore" />
+    <File Path="docker-compose.yml" />
     <File Path="Directory.Build.props" />
     <File Path="Directory.Build.targets" />
     <File Path="global.json" />
@@ -117,5 +107,6 @@
   </Folder>
   <Folder Name="/Tools/">
     <Project Path="tools/Dara.DevTools/Dara.DevTools.csproj" />
+    <Project Path="tools/Dara.MigrationService/Dara.MigrationService.csproj" />
   </Folder>
 </Solution>

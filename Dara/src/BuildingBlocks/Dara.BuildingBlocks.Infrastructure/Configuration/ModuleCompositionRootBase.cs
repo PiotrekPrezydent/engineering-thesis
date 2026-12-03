@@ -160,7 +160,7 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot
         _services = serviceProvider;
     }
 
-    public void Initialize(IServiceCollection rootServices, IEventBus eventBus)
+    public void Initialize(IServiceCollection rootServices, IEventBus eventBus, string? connectionString = null)
     {
         IServiceCollection services = new ServiceCollection();
 
@@ -186,7 +186,7 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot
         _authorizationDefinition = ModuleAuthorizationDefinitionValidator.FromAssembly(this.GetModuleName(), references.ApplicationAssembly);
 
         ModuleMediationVisitor mediationVisitor = new(references,services);
-        ModuleDataAccessVisitor dataAccessVisitor = new(references,services);
+        ModuleDataAccessVisitor dataAccessVisitor = new(references,services, connectionString);
         ModuleProcessingVisitor processingVisitor = new(references,services);
         ModuleMessagingVisitor messagingVisitor = new(references,services);
         
@@ -204,6 +204,8 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot
         {
             e.ClearProviders();
             e.AddProvider(new ModuleLoggerProvider(this.GetModuleName()));
+            // on SQL Server ef logs every command at Information; its warnings and errors stay
+            e.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.Warning);
         });
         
         
