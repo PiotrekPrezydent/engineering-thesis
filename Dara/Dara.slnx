@@ -64,6 +64,17 @@
     <File Path="scripts/setup-dev.ps1" />
     <File Path="scripts/update-solution.ps1" />
   </Folder>
+  <Folder Name="/Seeds/">
+    <File Path="seeds/README.md" />
+  </Folder>
+  <Folder Name="/Seeds/Default/">
+    <File Path="seeds/default/authorization.seed.json" />
+    <File Path="seeds/default/groups.seed.json" />
+    <File Path="seeds/default/identity.seed.json" />
+    <File Path="seeds/default/orchestration.seed.json" />
+    <File Path="seeds/default/plugins.seed.json" />
+    <File Path="seeds/default/seed-manifest.json" />
+  </Folder>
   <Folder Name="/Shared/">
     <Project Path="src/Shared/Dara.Analyzers/Dara.Analyzers.csproj" />
     <Project Path="src/Shared/Dara.Contracts/Dara.Contracts.csproj" />
