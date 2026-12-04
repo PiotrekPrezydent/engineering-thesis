@@ -19,7 +19,7 @@ public class EnvironmentCheckTests
     [Fact]
     public void ReadyEnvBlocksNothing()
     {
-        var env = EnvFile.Parse([$"Jwt__SigningKey={Key}", "Seed__UserPassword=password1", "Seed__AgentApiKey=k", .. Database]);
+        var env = EnvFile.Parse([$"Jwt__SigningKey={Key}", "Seed__UserPassword=password1", .. Database]);
 
         Assert.Empty(EnvironmentCheck.CheckEnv(env));
     }
@@ -30,7 +30,7 @@ public class EnvironmentCheckTests
     [InlineData("Jwt__SigningKey=" + Key, "Seed__UserPassword=1234567")]
     public void ShortSecretsBlock(string key, string password)
     {
-        var findings = EnvironmentCheck.CheckEnv(EnvFile.Parse([key, password, "Seed__AgentApiKey=k", .. Database]));
+        var findings = EnvironmentCheck.CheckEnv(EnvFile.Parse([key, password, .. Database]));
 
         Assert.True(Assert.Single(findings).Blocks);
     }
@@ -40,7 +40,7 @@ public class EnvironmentCheckTests
     [InlineData("MSSQL_SA_PASSWORD=Secret123", "ConnectionStrings__Dara=")]
     public void AnEmptyServerBlocks(string saPassword, string server)
     {
-        var findings = EnvironmentCheck.CheckEnv(EnvFile.Parse([$"Jwt__SigningKey={Key}", "Seed__UserPassword=password1", "Seed__AgentApiKey=k", saPassword, server]));
+        var findings = EnvironmentCheck.CheckEnv(EnvFile.Parse([$"Jwt__SigningKey={Key}", "Seed__UserPassword=password1", saPassword, server]));
 
         Assert.Equal(EnvironmentCheck.SetupFix, Assert.Single(findings).Fix);
     }

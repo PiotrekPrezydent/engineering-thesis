@@ -52,7 +52,7 @@ public class Program
         var app = CreateApplication(args, modulesRoots);
         if (!ModuleDatabases.HasServer(app.Configuration))
         {
-            await Console.Error.WriteLineAsync("No ConnectionStrings:Dara: run Dara/scripts/run-api.ps1 (SQL Server in Docker, Dara.MigrationService) or set it in Dara/src/Api/Dara.Api/.env");
+            await Console.Error.WriteLineAsync("No ConnectionStrings:Dara: run Dara/scripts/run-api.ps1 (SQL Server in Docker, Dara.MigrationService) or set it in Dara/.env");
             Environment.ExitCode = 1;
             return;
         }

@@ -1,5 +1,5 @@
 # starts the console client of one instance: takes a login code (existing client) or a registration code (-New) from
-# the running API with the password of Seed__UserPassword in .env, then runs the CLI with it; the accounts (bob,
+# the running API with the password of Seed__UserPassword in Dara/.env, then runs the CLI with it; the accounts (bob,
 # room-101, alice, carol, dave) come from the seed of Dara.MigrationService, which run-api.ps1 runs before the API;
 # the seed adds no device client, so the first start of an instance needs -New
 param(
@@ -27,13 +27,14 @@ $instance = $instance -replace '[^A-Za-z0-9_-]', ''
 if ($instance.Length -eq 0 -or $instance.Length -gt 64) { Stop-Script "the name needs 1 to 64 letters, digits, - or _" }
 
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$envPath = Join-Path $repo 'Dara\src\Api\Dara.Api\.env'
-if (-not (Test-Path $envPath)) { Stop-Script ".env not found, run Dara/scripts/setup-dev.ps1 first" }
+$envPath = Join-Path $repo 'Dara\.env'
+if (-not (Test-Path $envPath)) { Stop-Script "Dara/.env not found, run Dara/scripts/setup-dev.ps1 first" }
 $password = $null
+# the first value wins, as in the api (DotEnv)
 foreach ($l in [IO.File]::ReadAllLines($envPath)) {
-    if ($l -match '^\s*Seed__UserPassword\s*=(.*)$') { $password = $Matches[1].Trim() }
+    if ($l -match '^\s*Seed__UserPassword\s*=(.*)$') { $password = $Matches[1].Trim(); break }
 }
-if (-not $password) { Stop-Script "Seed__UserPassword is empty in .env, run Dara/scripts/setup-dev.ps1" }
+if (-not $password) { Stop-Script "Seed__UserPassword is empty in Dara/.env, run Dara/scripts/setup-dev.ps1" }
 
 $base = $Server.TrimEnd('/')
 
@@ -51,7 +52,7 @@ try {
     $login = Invoke-WebRequest -Uri "$base/auth/login" -Method Post -Body $body -ContentType 'application/json' -UseBasicParsing
 } catch {
     if ($null -eq $_.Exception.Response) { Stop-Script "the host does not answer at $base; start it with Dara/scripts/run-api.ps1" }
-    Stop-Script "login of account '$Account' refused ($([int]$_.Exception.Response.StatusCode)); check the account and Seed__UserPassword in .env; the accounts come from Dara.MigrationService (run-api.ps1 runs it), the host may run with an older .env"
+    Stop-Script "login of account '$Account' refused ($([int]$_.Exception.Response.StatusCode)); check the account and Seed__UserPassword in Dara/.env; the accounts come from Dara.MigrationService (run-api.ps1 runs it), the host may run with an older .env"
 }
 
 # the cookie is marked Secure, so over http a session that sends it is built by hand

@@ -3,7 +3,8 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Dara.Api.Common.Authentication;
 
-// configuration section "Jwt"; the signing key lives only in .env (Jwt__SigningKey), never in the repository
+// configuration section "Jwt"; the signing key lives only in Dara/.env (Jwt__SigningKey), never in the repository, the
+// lifetime in appsettings.json
 public class JwtOptions
 {
     public const string SectionName = "Jwt";
@@ -21,7 +22,7 @@ public class JwtOptions
 
         if (Encoding.UTF8.GetByteCount(options.SigningKey) < MinSigningKeyBytes)
             throw new InvalidOperationException(
-                $"Jwt__SigningKey is missing or shorter than {MinSigningKeyBytes} bytes: set it in .env next to the api (see .env.example)");
+                $"Jwt__SigningKey is missing or shorter than {MinSigningKeyBytes} bytes: run Dara/scripts/setup-dev.ps1, it fills it in Dara/.env (see Dara/.env.example)");
 
         if (options.AccessTokenLifetime <= TimeSpan.Zero)
             throw new InvalidOperationException("Jwt__AccessTokenLifetime must be positive");

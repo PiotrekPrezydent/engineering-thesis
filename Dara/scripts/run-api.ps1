@@ -1,13 +1,12 @@
-# starts the API for a local run (profile http, http://localhost:5273): prepares .env, starts SQL Server in Docker
-# (Dara/docker-compose.yml), runs Dara.MigrationService (migrations of every module, the development data on empty
-# databases: five accounts), then the API. -Reset drops the databases first
+# starts the API for a local run (profile http, http://localhost:5273): prepares Dara/.env (setup-dev.ps1), starts SQL
+# Server in Docker (Dara/docker-compose.yml, which reads Dara/.env), runs Dara.MigrationService (migrations of every
+# module, the development data on empty databases: five accounts), then the API. -Reset drops the databases first
 param(
     [switch]$Reset
 )
 $ErrorActionPreference = 'Stop'
 
 $dara = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$envFile = Join-Path $dara 'src\Api\Dara.Api\.env'
 & (Join-Path $PSScriptRoot 'setup-dev.ps1')
 
 $listener = Get-NetTCPConnection -LocalPort 5273 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -24,7 +23,7 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     exit 1
 }
 Write-Host "SQL Server: docker compose up (Dara/docker-compose.yml)"
-& docker compose --project-directory $dara -f (Join-Path $dara 'docker-compose.yml') --env-file $envFile up -d --wait
+& docker compose --project-directory $dara -f (Join-Path $dara 'docker-compose.yml') up -d --wait
 if ($LASTEXITCODE -ne 0) {
     Write-Host "SQL Server did not start; is Docker Desktop running?"
     exit $LASTEXITCODE
@@ -37,7 +36,7 @@ if ($LASTEXITCODE -ne 0) {
     Write-Host "Dara.MigrationService failed, the API does not start"
     exit $LASTEXITCODE
 }
-Write-Host "accounts: bob, room-101, alice, carol, dave; password: Dara/src/Api/Dara.Api/.env, key Seed__UserPassword"
+Write-Host "accounts: bob, room-101, alice, carol, dave; password: Dara/.env, key Seed__UserPassword"
 
 Write-Host ""
 Write-Host "panel: http://localhost:5273/"

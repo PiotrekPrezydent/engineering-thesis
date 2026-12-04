@@ -34,7 +34,7 @@ public static class EnvironmentCheck
     public static IReadOnlyList<Finding> CheckEnv(IReadOnlyDictionary<string, string>? env)
     {
         if (env is null)
-            return [new Finding(true, "Dara/src/Api/Dara.Api/.env not found", SetupFix)];
+            return [new Finding(true, "Dara/.env not found", SetupFix)];
 
         var findings = new List<Finding>();
         if (Encoding.UTF8.GetByteCount(env.GetValueOrDefault("Jwt__SigningKey", "")) < MinSigningKeyBytes)

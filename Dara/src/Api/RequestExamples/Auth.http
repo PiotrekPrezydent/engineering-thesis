@@ -1,9 +1,9 @@
-# manual checks of sign-in (Rider, Visual Studio or the VS Code REST Client); the seed makes the accounts bob and
-# room-101 with the password Seed__UserPassword of .env, and their clients Bob-Phone, Bob-Laptop, Bob-Smartwatch
-# (bob), Room-101-Computer-01 and Room-101-Computer-02 (room-101); the clientId of a client is in the answer of
-# GET /account/clients; the cookie of the panel is Secure, so use the https profile of the api
+# manual checks of sign-in (Rider, Visual Studio or the VS Code REST Client); the seed of Dara.MigrationService makes
+# the accounts bob, room-101, alice, carol and dave with the password Seed__UserPassword of Dara/.env and no device
+# clients (register one below); the clientId of a client is in the answer of GET /account/clients; the cookie of the
+# panel is Secure, so use the https profile of the api
 @host = https://localhost:7105
-@password = change-me-1
+@password = paste-Seed__UserPassword-of-Dara/.env
 @clientId = paste-the-client-id
 @code = paste-a-code
 @refreshToken = paste-a-refresh-token

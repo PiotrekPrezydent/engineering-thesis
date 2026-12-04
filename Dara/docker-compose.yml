@@ -1,7 +1,7 @@
 # SQL Server for a local run (TASK-ENG-063): one server, Dara.MigrationService creates a database Dara_<Module> per module.
-# The password comes from src/Api/Dara.Api/.env (MSSQL_SA_PASSWORD, filled by scripts/setup-dev.ps1), so start it from
-# this folder with:
-#   docker compose --env-file src/Api/Dara.Api/.env up -d --wait
+# The password comes from Dara/.env (MSSQL_SA_PASSWORD, filled by scripts/setup-dev.ps1), which compose reads from
+# this folder by itself; start it from here with:
+#   docker compose up -d --wait
 # --wait returns once the healthcheck passes; "down -v" removes the data too
 name: dara
 

@@ -34,17 +34,17 @@ public sealed class ServerTarget : IDevTarget
         foreach (var argument in new[] { "watch", "run", "--project", _paths.ApiProject, "--launch-profile", "http" })
             info.ArgumentList.Add(argument);
 
-        _prompt.Say($"panel: {DevPaths.ServerUrl} (login bob, room-101, alice, carol or dave, password: Seed__UserPassword in Dara/src/Api/Dara.Api/.env)");
+        _prompt.Say($"panel: {DevPaths.ServerUrl} (login bob, room-101, alice, carol or dave, password: Seed__UserPassword in Dara/.env)");
         _prompt.Say("the data lives in SQL Server (Docker): a restart of the server keeps it, Dara/scripts/run-api.ps1 -Reset starts from new data");
         return info;
     }
 
-    // SQL Server up (docker compose waits for its healthcheck), then the migrations and the seed of empty databases
+    // SQL Server up (docker compose reads Dara/.env of its project folder and waits for the healthcheck), then the
+    // migrations and the seed of empty databases
     private async Task<bool> PrepareDatabaseAsync()
     {
         _prompt.Say("SQL Server: docker compose up (Dara/docker-compose.yml)");
-        if (!await ConsoleCommand.RunAsync("docker", "compose", "--project-directory", _paths.Root, "-f", _paths.ComposeFile, "--env-file", _paths.EnvFile,
-                "up", "-d", "--wait"))
+        if (!await ConsoleCommand.RunAsync("docker", "compose", "--project-directory", _paths.Root, "-f", _paths.ComposeFile, "up", "-d", "--wait"))
         {
             _prompt.Say("x SQL Server did not start: is Docker Desktop running?");
             return false;

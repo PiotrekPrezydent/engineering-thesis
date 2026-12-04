@@ -4,7 +4,6 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <UserSecretsId>dotnet-Dara.MigrationService-b39207cb-581c-4ead-b430-6611addebfac</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
@@ -24,10 +23,10 @@
     <ProjectReference Include="..\..\src\Modules\Plugins\Dara.Modules.Plugins.Infrastructure\Dara.Modules.Plugins.Infrastructure.csproj" />
   </ItemGroup>
 
-  <!-- the same .env as the api (connection string, seed password), loaded the same way -->
+  <!-- Dara/.env like the api (connection string, seed password), loaded the same way -->
   <ItemGroup>
     <Compile Include="..\..\src\Api\Dara.Api\Common\Configuration\DotEnv.cs" Link="Configuration\DotEnv.cs" />
-    <None Include="..\..\src\Api\Dara.Api\.env" Link=".env" Condition="Exists('..\..\src\Api\Dara.Api\.env')">
+    <None Include="..\..\.env" Link=".env" Condition="Exists('..\..\.env')">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>

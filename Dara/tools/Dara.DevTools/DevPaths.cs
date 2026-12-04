@@ -8,7 +8,8 @@ public sealed record DevPaths(string Root)
     public static readonly Uri ServerUrl = new($"http://localhost:{ServerPort}");
 
     public string ApiProject => Path.Combine(Root, "src", "Api", "Dara.Api");
-    public string EnvFile => Path.Combine(ApiProject, ".env");
+    // the secrets of a local run (template .env.example), read by the api, Dara.MigrationService and docker compose
+    public string EnvFile => Path.Combine(Root, ".env");
     public string SetupScript => Path.Combine(Root, "scripts", "setup-dev.ps1");
 
     // SQL Server in Docker and the program that migrates and seeds it, run by start-server before the api like run-api.ps1

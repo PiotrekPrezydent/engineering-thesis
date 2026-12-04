@@ -7,8 +7,9 @@
         <Nullable>enable</Nullable>
     </PropertyGroup>
     
+    <!-- Dara/.env (secrets of a local run, template Dara/.env.example), loaded at startup by DotEnv -->
     <ItemGroup>
-        <None Include=".env" Condition="Exists('.env')">
+        <None Include="..\..\..\.env" Link=".env" Condition="Exists('..\..\..\.env')">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
     </ItemGroup>
