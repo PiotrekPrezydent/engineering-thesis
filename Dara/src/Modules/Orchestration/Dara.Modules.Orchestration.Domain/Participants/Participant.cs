@@ -1,4 +1,5 @@
 using Dara.BuildingBlocks.Domain;
+using Dara.Modules.Orchestration.Domain.Participants.Events;
 
 namespace Dara.Modules.Orchestration.Domain.Participants;
 
@@ -68,16 +69,24 @@ public class Participant : Entity, IAggregateRoot
 
         // tools of other installations are never touched
         var incomingIds = tools.Select(t => t.Id).ToHashSet();
+        var removed = _tools.Where(t => t.InstallationId == installationId && !incomingIds.Contains(t.Id)).Select(t => t.Id).ToList();
         _tools.RemoveAll(t => t.InstallationId == installationId && !incomingIds.Contains(t.Id));
 
+        var added = new List<ToolId>();
         foreach (var tool in tools)
         {
             var kept = _tools.FirstOrDefault(t => t.Id == tool.Id);
             if (kept is null)
+            {
                 _tools.Add(tool);
+                added.Add(tool.Id);
+            }
             else
                 kept.UpdateFrom(tool);
         }
+
+        if (added.Count > 0 || removed.Count > 0)
+            AddDomainEvent(new ParticipantToolsChangedDomainEvent(Id, installationId, added, removed));
 
         // a new list, so a json column sees the change
         _appliedVersions = _appliedVersions

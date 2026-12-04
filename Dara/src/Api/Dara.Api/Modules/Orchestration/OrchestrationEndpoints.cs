@@ -4,6 +4,7 @@ using Dara.Api.Common.Authentication;
 using Dara.Api.Common.Authorization;
 using Dara.Api.Common.Errors;
 using Dara.BuildingBlocks.Application.Commands;
+using Dara.Modules.Groups.Application;
 using Dara.Modules.Orchestration.Application;
 using Dara.Modules.Orchestration.Application.AgentRuns.ApproveExecutionPlan;
 using Dara.Modules.Orchestration.Application.AgentRuns.CancelAgentRun;
@@ -57,15 +58,17 @@ public static class OrchestrationEndpoints
             .AddEndpointFilter<DomainProblems>()
             .MapPost("/{stepId:guid}/result", SubmitStepResultAsync);
 
+        // a change of the settings needs the permission on the group (its owner through the relations, ADR-0035); the
+        // commands keep their own owner rule
         var settings = app.MapGroup(GroupRoutes.AccountGroups + "/{groupId:guid}/agent-settings")
             .RequireAuthorization(AuthPolicies.Account)
             .AddEndpointFilter<DomainProblems>();
         settings.MapGet("/", GetSettingsAsync);
-        settings.MapPut("/prompt-prefix", EditPromptPrefixAsync);
-        settings.MapPut("/provider", EditProviderAsync);
-        settings.MapPut("/model", EditModelAsync);
-        settings.MapPut("/endpoint", EditEndpointAsync);
-        settings.MapPut("/api-key", EditApiKeyAsync);
+        settings.MapPut("/prompt-prefix", EditPromptPrefixAsync).RequirePermission(GroupPermission.Configure, "groupId");
+        settings.MapPut("/provider", EditProviderAsync).RequirePermission(GroupPermission.Configure, "groupId");
+        settings.MapPut("/model", EditModelAsync).RequirePermission(GroupPermission.Configure, "groupId");
+        settings.MapPut("/endpoint", EditEndpointAsync).RequirePermission(GroupPermission.Configure, "groupId");
+        settings.MapPut("/api-key", EditApiKeyAsync).RequirePermission(GroupPermission.Configure, "groupId");
 
         return app;
     }

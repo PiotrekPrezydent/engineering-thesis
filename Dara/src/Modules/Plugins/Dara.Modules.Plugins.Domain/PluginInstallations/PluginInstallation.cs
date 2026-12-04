@@ -63,6 +63,7 @@ public class PluginInstallation : Entity, IAggregateRoot
         _functions = [];
         _variableValues = [];
 
+        AddDomainEvent(new PluginInstallationCreatedDomainEvent(Id, ClientId, PluginId));
         Changed();
     }
 
@@ -213,6 +214,8 @@ public class PluginInstallation : Entity, IAggregateRoot
     internal void Remove()
     {
         Changed();
+        // the installation leaves the graph of relations
+        AddDomainEvent(new PluginInstallationRemovedDomainEvent(Id, ClientId, PluginId));
     }
 
     private void SwitchFunction(string functionName, bool enabled)

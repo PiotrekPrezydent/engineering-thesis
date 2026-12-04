@@ -23,7 +23,8 @@ public class PluginTests
         Assert.Equal(["Files.Save"], release.Functions.Select(f => f.Name));
         Assert.False(plugin.IsRemoved);
         Assert.False(plugin.AllowsAutoUpdate);
-        Assert.Empty(plugin.DomainEvents);
+        var created = Assert.IsType<PluginCreatedDomainEvent>(Assert.Single(plugin.DomainEvents));
+        Assert.Equal((plugin.Id, plugin.CollectionId), (created.PluginId, created.CollectionId));
     }
 
     [Fact]
@@ -199,6 +200,7 @@ public class PluginTests
     {
         var plugin = Sample();
         var docsPath = plugin.DefineVariable("docsPath", Text, "\"C:/docs\"");
+        plugin.ClearDomainEvents();
 
         plugin.BindParameter("Files.Save", "path", docsPath, BindingMode.Fixed);
 
@@ -303,6 +305,7 @@ public class PluginTests
     public void RemovedPluginRaisesEventAndRejectsChanges()
     {
         var plugin = Sample();
+        plugin.ClearDomainEvents();
 
         plugin.Remove();
 

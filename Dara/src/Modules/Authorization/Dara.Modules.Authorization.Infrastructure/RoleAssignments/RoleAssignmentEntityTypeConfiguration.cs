@@ -1,5 +1,6 @@
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.Modules.Authorization.Domain.RoleAssignments;
+using Dara.Modules.Authorization.Infrastructure.RelationTuples;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -14,11 +15,13 @@ public class RoleAssignmentEntityTypeConfiguration : IEntityTypeConfiguration<Ro
         builder.HasKey(a => a.Id);
         builder.Property(a => a.Id).ValueGeneratedNever();
 
-        builder.Property(a => a.RoleCode).IsRequired();
-        builder.Property(a => a.ScopeCode).IsRequired();
+        builder.Property(a => a.SubjectId).HasMaxLength(RelationTupleEntityTypeConfiguration.IdLength).IsUnicode(false).IsRequired();
+        builder.Property(a => a.RoleCode).HasMaxLength(RelationTupleEntityTypeConfiguration.TypeLength).IsUnicode(false).IsRequired();
+        builder.Property(a => a.ObjectType).HasMaxLength(RelationTupleEntityTypeConfiguration.TypeLength).IsUnicode(false).IsRequired();
+        builder.Property(a => a.ObjectId).HasMaxLength(RelationTupleEntityTypeConfiguration.IdLength).IsUnicode(false).IsRequired();
 
-        // one role once per subject and resource; the checks of the access read by subject and by resource
-        builder.HasIndex(a => new { a.SubjectId, a.RoleCode, a.ScopeId }).IsUnique();
-        builder.HasIndex(a => a.ScopeId);
+        // one role once per client and entity; a check reads by client, a removed entity by its id
+        builder.HasIndex(a => new { a.SubjectId, a.RoleCode, a.ObjectId }).IsUnique();
+        builder.HasIndex(a => new { a.ObjectType, a.ObjectId });
     }
 }

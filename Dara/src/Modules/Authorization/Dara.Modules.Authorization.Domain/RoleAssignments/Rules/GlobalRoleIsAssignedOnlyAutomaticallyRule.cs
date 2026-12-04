@@ -2,7 +2,7 @@ using Dara.BuildingBlocks.Domain;
 
 namespace Dara.Modules.Authorization.Domain.RoleAssignments.Rules;
 
-// an assignment on every resource of a scope comes only from the events of modules and the seed, never from the api
+// an additional role on every entity of a type comes only from the seed, never from the api
 public class GlobalRoleIsAssignedOnlyAutomaticallyRule : IBuisnessRule
 {
     private readonly bool _isGlobal;
@@ -12,7 +12,7 @@ public class GlobalRoleIsAssignedOnlyAutomaticallyRule : IBuisnessRule
         _isGlobal = isGlobal;
     }
 
-    public string Message => "A role on every resource of a scope is granted and revoked only automatically";
+    public string Message => "A role on every entity of a type is granted and revoked only by the seed";
 
     public bool IsBroken()
     {

@@ -4,7 +4,6 @@ using Dara.BuildingBlocks.Application.Queries;
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 using Dara.Modules.Authorization.Application;
-using Dara.Modules.Authorization.Application.Definitions.SynchronizeDefinitions;
 using Dara.Modules.Authorization.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -34,8 +33,8 @@ public class AuthorizationModuleHost : IAsyncDisposable
         _workers = _services.GetServices<IHostedService>().ToList();
     }
 
-    // started like the generic host starts it: StartingAsync of every lifecycle service (the synchronization of the
-    // definitions), then StartAsync of every hosted service
+    // started like the generic host starts it: StartingAsync of every lifecycle service (the schema, written in memory),
+    // then StartAsync of every hosted service
     public static async Task<AuthorizationModuleHost> StartAsync(CancellationToken cancellationToken)
     {
         var host = new AuthorizationModuleHost();
@@ -46,12 +45,6 @@ public class AuthorizationModuleHost : IAsyncDisposable
             await worker.StartAsync(cancellationToken);
 
         return host;
-    }
-
-    // a later start with other definitions
-    public Task SynchronizeAsync(params IModuleAuthorizationDefinition[] definitions)
-    {
-        return ExecuteAsync(new SynchronizeDefinitionsCommand([Root.AuthorizationDefinition, .. definitions]));
     }
 
     // every call has its own scope, like a call of the api
@@ -99,41 +92,38 @@ public class AuthorizationModuleHost : IAsyncDisposable
     }
 }
 
-// a module "Test" with one scope: Viewer reads, Editor edits (and reads, its subordinate), Manager passes access on
-// to every role but the owner, Owner may do everything and manages every role
-public sealed record TestDefinition(IReadOnlyList<RoleDefinition> Roles) : IModuleAuthorizationDefinition
+// a module "Test": clients that call (the caller type), folders with an owner client (who edits and manages access),
+// viewers (who read; "*" for a public folder) and items in folders (whoever reads the folder reads its items)
+public sealed record TestDefinition(IReadOnlyList<RelationDefinition> Relations) : IModuleAuthorizationDefinition
 {
-    public static readonly ScopeDefinition Item = new("Test.Item");
-    public static readonly PermissionDefinition Read = new("test.item.read", Item);
-    public static readonly PermissionDefinition Edit = new("test.item.edit", Item);
-    public static readonly PermissionDefinition ManageAccess = new(Item.ManageAccessPermissionCode, Item);
+    public static readonly EntityTypeDefinition Client = new("test.client") { IsCaller = true };
+    public static readonly EntityTypeDefinition Folder = new("test.folder");
+    public static readonly EntityTypeDefinition Item = new("test.item");
 
-    public static readonly RoleDefinition Viewer = new("Test.Viewer", Item, [Read]);
-    public static readonly RoleDefinition Editor = new("Test.Editor", Item, [Edit]) { Subordinates = [Viewer] };
-    public static readonly RoleDefinition Manager = new("Test.Manager", Item, [ManageAccess])
-    {
-        Subordinates = [Viewer],
-        ManageableRoleCodes = ["Test.Manager", "Test.Editor", "Test.Viewer"]
-    };
-    // a child scope: one part of an item has its own id; the owner of the item gets PartOwner on each part with it
-    public static readonly ScopeDefinition Part = new("Test.Item.Part");
-    public static readonly PermissionDefinition UsePart = new("test.item.part.use", Part);
-    public static readonly PermissionDefinition ManagePartAccess = new(Part.ManageAccessPermissionCode, Part);
-    public static readonly RoleDefinition PartOwner = new("Test.PartOwner", Part, [UsePart, ManagePartAccess])
-    {
-        ManageableRoleCodes = ["Test.PartOwner"]
-    };
+    public static readonly PermissionDefinition ReadFolder = new("test.folder:read", Folder);
+    public static readonly PermissionDefinition EditFolder = new("test.folder:edit", Folder);
+    public static readonly PermissionDefinition ManageFolderAccess = new(Folder.ManageAccessPermissionCode, Folder);
+    public static readonly PermissionDefinition ReadItem = new("test.item:read", Item);
 
-    public static readonly RoleDefinition Owner = new("Test.Owner", Item, [])
+    public static readonly RoleDefinition ClientActor = new("test.client#actor", Client, []) { HeldBySelf = true };
+    public static readonly RoleDefinition FolderViewer = new("test.folder#viewer", Folder, [ReadFolder]);
+    public static readonly RoleDefinition FolderEditor = new("test.folder#editor", Folder, [EditFolder]) { Subordinates = [FolderViewer] };
+    public static readonly RoleDefinition FolderOwner = new("test.folder#owner", Folder, [ManageFolderAccess])
     {
-        Subordinates = [Manager, Editor, PartOwner],
-        ManageableRoleCodes = ["Test.Owner", "Test.Manager", "Test.Editor", "Test.Viewer"]
+        Subordinates = [FolderEditor],
+        ManageableRoleCodes = ["test.folder#owner", "test.folder#editor", "test.folder#viewer"]
     };
+    public static readonly RoleDefinition ItemViewer = new("test.item#viewer", Item, [ReadItem]);
 
-    public static readonly TestDefinition Instance = new([Owner, Manager, Editor, Viewer, PartOwner]);
+    public static readonly RelationDefinition Owner = new("owner", Folder, Client) { Passes = [new RolePass(ClientActor, FolderOwner)] };
+    public static readonly RelationDefinition Viewer = new("viewer", Folder, Client) { Grants = [FolderViewer] };
+    public static readonly RelationDefinition InFolder = new("folder", Item, Folder) { Passes = [new RolePass(FolderViewer, ItemViewer)] };
+
+    public static readonly TestDefinition Instance = new([Owner, Viewer, InFolder]);
 
     public string ModuleName => "Test";
-    public IEnumerable<ScopeDefinition> GetScopes() => [Item, Part];
-    public IEnumerable<PermissionDefinition> GetPermissions() => [Read, Edit, ManageAccess, UsePart, ManagePartAccess];
-    public IEnumerable<RoleDefinition> GetDefaultRoles() => Roles;
+    public IEnumerable<EntityTypeDefinition> GetEntityTypes() => [Client, Folder, Item];
+    public IEnumerable<PermissionDefinition> GetPermissions() => [ReadFolder, EditFolder, ManageFolderAccess, ReadItem];
+    public IEnumerable<RoleDefinition> GetRoles() => [ClientActor, FolderOwner, FolderEditor, FolderViewer, ItemViewer];
+    public IEnumerable<RelationDefinition> GetRelations() => Relations;
 }

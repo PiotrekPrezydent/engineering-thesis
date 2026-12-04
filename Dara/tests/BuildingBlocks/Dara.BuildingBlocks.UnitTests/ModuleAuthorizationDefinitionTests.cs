@@ -3,208 +3,193 @@ using Dara.BuildingBlocks.Integration.Authorization;
 
 namespace Dara.BuildingBlocks.UnitTests;
 
-// the start-up check of ModuleCompositionRootBase.Initialize on the definition of a test module "Test"
+// the start-up check of ModuleCompositionRootBase.Initialize on the definition of a test module "test": a folder of
+// items with members (users of another module, named by code), an item in a folder and folders in folders
 public class ModuleAuthorizationDefinitionTests
 {
-    private static readonly ScopeDefinition Item = new("Test.Item");
-    private static readonly ScopeDefinition Other = new("Test.Other");
-    private static readonly PermissionDefinition Read = new("test.item.read", Item);
-    private static readonly PermissionDefinition Edit = new("test.item.edit", Item);
-    private static readonly PermissionDefinition ManageAccess = new(Item.ManageAccessPermissionCode, Item);
-    private static readonly PermissionDefinition OtherRead = new("test.other.read", Other);
+    private static readonly EntityTypeDefinition Folder = new("test.folder");
+    private static readonly EntityTypeDefinition Item = new("test.item");
 
-    private static readonly RoleDefinition Viewer = new("Test.Viewer", Item, [Read]);
-    private static readonly RoleDefinition Editor = new("Test.Editor", Item, [Edit]) { Subordinates = [Viewer] };
-    private static readonly RoleDefinition Owner = new("Test.Owner", Item, [ManageAccess])
-    {
-        Subordinates = [Editor],
-        ManageableRoleCodes = ["Test.Owner", "Test.Editor", "Test.Viewer"]
-    };
-    private static readonly RoleDefinition OtherViewer = new("Test.OtherViewer", Other, [OtherRead]);
+    private static readonly PermissionDefinition ReadFolder = new("test.folder:read", Folder);
+    private static readonly PermissionDefinition ManageFolderAccess = new(Folder.ManageAccessPermissionCode, Folder);
+    private static readonly PermissionDefinition Read = new("test.item:read", Item);
+    private static readonly PermissionDefinition Edit = new("test.item:edit", Item);
 
-    private static TestDefinition Valid() => new([Item, Other], [Read, Edit, ManageAccess, OtherRead], [Owner, Editor, Viewer, OtherViewer])
+    private static readonly RoleDefinition FolderReader = new("test.folder#reader", Folder, [ReadFolder]);
+    private static readonly RoleDefinition FolderOwner = new("test.folder#owner", Folder, [ManageFolderAccess])
     {
-        NewPanelRoles = [new NewSubjectRole(Viewer), new NewSubjectRole(Owner, OnItself: true)]
+        Subordinates = [FolderReader],
+        ManageableRoleCodes = ["test.folder#owner", "test.folder#reader"]
     };
+    private static readonly RoleDefinition Viewer = new("test.item#viewer", Item, [Read]);
+    private static readonly RoleDefinition Editor = new("test.item#editor", Item, [Edit]) { Subordinates = [Viewer] };
+    // a carrier: no permission of its own, it only carries the access of the folder owner along the relations
+    private static readonly RoleDefinition FolderKeeper = new("test.folder#keeper", Folder, []);
+
+    // users of another module: the type and its role by code
+    private static readonly RelationDefinition Member = new("member", Folder, "other.user")
+    {
+        Passes = [new RolePass("other.user#actor", FolderReader)],
+        IsManageable = true
+    };
+    private static readonly RelationDefinition Owner = new("owner", Folder, "other.user") { Passes = [new RolePass("other.user#actor", FolderOwner)] };
+    private static readonly RelationDefinition Parent = new("parent", Folder, Folder) { Passes = [new RolePass(FolderReader, FolderReader)] };
+    private static readonly RelationDefinition InFolder = new("in_folder", Item, Folder)
+    {
+        Passes = [new RolePass(FolderOwner, Editor), new RolePass(FolderReader, Viewer)]
+    };
+
+    private static TestDefinition Valid() => new(
+        [Folder, Item],
+        [ReadFolder, ManageFolderAccess, Read, Edit],
+        [FolderOwner, FolderReader, Editor, Viewer, FolderKeeper],
+        [Member, Owner, Parent, InFolder]);
+
+    private static string ErrorOf(TestDefinition definition)
+    {
+        return Assert.Throws<InvalidOperationException>(() => ModuleAuthorizationDefinitionValidator.Validate("Test", definition)).Message;
+    }
 
     [Fact]
     public void AValidDefinitionPassesAndARoleHasThePermissionsOfItsSubordinates()
     {
         ModuleAuthorizationDefinitionValidator.Validate("Test", Valid());
 
-        Assert.Equal(["test.item.edit", "test.item.manage_access", "test.item.read"], Owner.AllPermissions().Select(p => p.Code).Order(StringComparer.Ordinal));
+        Assert.Equal(["test.folder:manage_access", "test.folder:read"], FolderOwner.AllPermissions().Select(p => p.Code).Order(StringComparer.Ordinal));
+        Assert.Empty(FolderKeeper.AllPermissions());
+        Assert.True(Member.IsManageable);
+        Assert.Equal("other.user", Owner.SubjectTypeCode);
+        Assert.Equal("test.folder#reader", Parent.Passes.Single().OnSubjectCode);
     }
 
     [Fact]
-    public void ThePermissionThatManagesAccessFollowsThePathOfItsScope()
+    public void TheCodesFollowTheFormatsOfAccessCodes()
     {
-        Assert.Equal("test.item.manage_access", Item.ManageAccessPermissionCode);
-        Assert.True(ManageAccess.ManagesAccess);
-        Assert.False(Read.ManagesAccess);
-        Assert.False(new PermissionDefinition("test.item.function.manage_access", Item).ManagesAccess);
+        Assert.Equal("test.folder:manage_access", Folder.ManageAccessPermissionCode);
+        Assert.True(ManageFolderAccess.ManagesAccess);
+        Assert.False(ReadFolder.ManagesAccess);
+        Assert.Equal("plugins.plugin_collection", AccessCodes.ResourceType("plugins", "plugin_collection"));
+        Assert.Equal("plugins.plugin_collection:add_plugin", AccessCodes.Permission("plugins.plugin_collection", "add_plugin"));
+        Assert.Equal("plugins.plugin_collection#owner", AccessCodes.Role("plugins.plugin_collection", "owner"));
+        Assert.Equal("groups.group:42", AccessCodes.Object("groups.group", "42"));
     }
 
     [Fact]
-    public void ANewSubjectRoleIsGlobalOrOnTheSubjectItself()
+    public void ARelationAndATypeBuildTheirEventsWithTextIds()
     {
-        var subject = Guid.NewGuid();
+        var folder = Guid.NewGuid();
+        var person = Guid.NewGuid();
+        var now = DateTime.UtcNow;
 
-        var global = new NewSubjectRole(Viewer).ToGrant(subject, DateTime.UtcNow);
-        var onItself = new NewSubjectRole(Owner, OnItself: true).ToGrant(subject, DateTime.UtcNow);
+        var established = Member.Established(folder, person, now);
+        var removed = Member.Removed(folder, person, now);
+        var everyone = Member.Established(EntityIds.Of(folder), EntityIds.All, now);
+        var gone = Folder.Removed(folder, now);
 
-        Assert.Equal((subject, "Test.Viewer", "Test.Item", ScopeIds.All), (global.SubjectId, global.RoleCode, global.ScopeCode, global.ScopeId));
-        Assert.Equal(subject, onItself.ScopeId);
+        Assert.Equal(("test.folder", folder.ToString("D"), "member", "other.user", person.ToString("D")),
+            (established.ObjectType, established.ObjectId, established.Relation, established.SubjectType, established.SubjectId));
+        Assert.Equal((established.ObjectId, established.SubjectId), (removed.ObjectId, removed.SubjectId));
+        Assert.Equal("*", everyone.SubjectId);
+        Assert.Equal(("test.folder", folder.ToString("D")), (gone.EntityType, gone.EntityId));
     }
 
     [Fact]
-    public void APermissionInNoRoleStopsTheModule()
+    public void BadCodesAndPermissionsStopTheModule()
     {
-        var definition = Valid() with { Roles = [Editor, Viewer, OtherViewer], NewPanelRoles = [] };
-
-        var error = Assert.Throws<InvalidOperationException>(() => ModuleAuthorizationDefinitionValidator.Validate("Test", definition));
-        Assert.Contains("module Test", error.Message);
-        Assert.Contains("permissions that no role allows: test.item.manage_access", error.Message);
-    }
-
-    [Fact]
-    public void ARoleWithAPermissionOfAnotherScopeStopsTheModule()
-    {
-        var definition = Valid() with { Roles = [.. Valid().Roles, new RoleDefinition("Test.Mixed", Item, [Read, OtherRead])] };
-
-        var error = Assert.Throws<InvalidOperationException>(() => ModuleAuthorizationDefinitionValidator.Validate("Test", definition));
-        Assert.Contains("role Test.Mixed of scope Test.Item allows permissions of another scope: test.other.read", error.Message);
-    }
-
-    [Fact]
-    public void ACodeOutsideThePathStopsTheModule()
-    {
-        var unscoped = new PermissionDefinition("test.read", Item);
         var definition = Valid() with
         {
-            Permissions = [.. Valid().Permissions, unscoped],
-            Roles = [.. Valid().Roles, new RoleDefinition("Plugins.Foreign", Item, [unscoped])]
+            Types = [.. Valid().Types, new EntityTypeDefinition("other.thing"), new EntityTypeDefinition("test.Deep")],
+            Permissions = [.. Valid().Permissions, new PermissionDefinition("test.item.edit", Item), new PermissionDefinition("test.item:lonely", Item)],
+            Roles = [.. Valid().Roles, new RoleDefinition("Test.Viewer", Item, [Read])]
         };
 
-        var error = Assert.Throws<InvalidOperationException>(() => ModuleAuthorizationDefinitionValidator.Validate("Test", definition));
-        Assert.Contains("permission test.read is not test.item.<action>", error.Message);
-        Assert.Contains("code Plugins.Foreign does not start with Test.", error.Message);
+        var error = ErrorOf(definition);
+
+        Assert.Contains("type other.thing is not test.<resource>", error);
+        Assert.Contains("type test.Deep is not test.<resource>", error);
+        Assert.Contains("permission test.item.edit is not test.item:<action>", error);
+        Assert.Contains("role Test.Viewer is not test.item#<relation>", error);
+        Assert.Contains("permissions that no role allows: test.item.edit, test.item:lonely", error);
     }
 
     [Fact]
-    public void ASubordinateOfAChildScopeIsACompanionRoleNotFlattened()
+    public void RolesAcrossTypesCyclesAndManagersWithoutAccessStopTheModule()
     {
-        var part = new ScopeDefinition("Test.Item.Part");
-        var usePart = new PermissionDefinition("test.item.part.use", part);
-        var partOwner = new RoleDefinition("Test.PartOwner", part, [usePart]);
-        var owner = Owner with { Subordinates = [Editor, partOwner] };
-        var definition = Valid() with
-        {
-            Scopes = [.. Valid().Scopes, part],
-            Permissions = [.. Valid().Permissions, usePart],
-            Roles = [owner, Editor, Viewer, OtherViewer, partOwner]
-        };
-
-        ModuleAuthorizationDefinitionValidator.Validate("Test", definition);
-        Assert.DoesNotContain("test.item.part.use", owner.AllPermissions().Select(p => p.Code));
-        Assert.Equal(["Test.PartOwner"], owner.CompanionRoles().Select(r => r.Code));
-        // a permission of the child scope declared on the parent breaks the path rule
-        var nested = new PermissionDefinition("test.item.part.read", Item);
-        var invalid = definition with { Permissions = [.. definition.Permissions, nested], Roles = [.. definition.Roles, new RoleDefinition("Test.Nested", Item, [nested])] };
-        var error = Assert.Throws<InvalidOperationException>(() => ModuleAuthorizationDefinitionValidator.Validate("Test", invalid));
-        Assert.Contains("permission test.item.part.read is not test.item.<action>", error.Message);
-    }
-
-    [Fact]
-    public void AnAccessPermissionOfAnotherPathStopsTheModule()
-    {
-        var functionAccess = new PermissionDefinition("test.item.function.manage_access", Item);
-        var definition = Valid() with
-        {
-            Permissions = [.. Valid().Permissions, functionAccess],
-            Roles = [.. Valid().Roles, new RoleDefinition("Test.FunctionManager", Item, [functionAccess])]
-        };
-
-        var error = Assert.Throws<InvalidOperationException>(() => ModuleAuthorizationDefinitionValidator.Validate("Test", definition));
-        Assert.Contains("permission test.item.function.manage_access would manage access, which in scope Test.Item only test.item.manage_access does", error.Message);
-    }
-
-    [Fact]
-    public void ADuplicateCodeAnUndeclaredScopeAndAnEmptyRoleStopTheModule()
-    {
-        var unknown = new ScopeDefinition("Test.Unknown");
-        var definition = Valid() with
-        {
-            Permissions = [.. Valid().Permissions, new PermissionDefinition("test.item.read", Item), new PermissionDefinition("test.unknown.lost", unknown)],
-            Roles = [.. Valid().Roles, new RoleDefinition("Test.Viewer", Item, [Read]), new RoleDefinition("Test.Empty", Item, [])]
-        };
-
-        var error = Assert.Throws<InvalidOperationException>(() => ModuleAuthorizationDefinitionValidator.Validate("Test", definition));
-        Assert.Contains("permission test.item.read is declared more than once", error.Message);
-        Assert.Contains("role Test.Viewer is declared more than once", error.Message);
-        Assert.Contains("permission test.unknown.lost is in scope Test.Unknown the module does not declare", error.Message);
-        Assert.Contains("role Test.Empty allows no permission", error.Message);
-    }
-
-    [Fact]
-    public void SubordinatesAndManagedRolesStayInTheScopeWithoutCycles()
-    {
-        var first = new RoleDefinition("Test.First", Item, [Read]);
-        var second = new RoleDefinition("Test.Second", Item, [Read]) { Subordinates = [first] };
-        var cyclic = first with { Subordinates = [second] };
+        var first = new RoleDefinition("test.item#first", Item, [Read]);
+        var second = new RoleDefinition("test.item#second", Item, [Read]) { Subordinates = [first] };
+        first = first with { Subordinates = [second] };
         var definition = Valid() with
         {
             Roles =
             [
-                .. Valid().Roles, cyclic, second,
-                new RoleDefinition("Test.Mixed", Item, [Read]) { Subordinates = [OtherViewer] },
-                new RoleDefinition("Test.Boss", Item, [ManageAccess]) { ManageableRoleCodes = ["Test.Nobody", "Test.OtherViewer"] }
+                .. Valid().Roles, first, second,
+                new RoleDefinition("test.item#mixed", Item, [ReadFolder]) { Subordinates = [FolderReader] },
+                new RoleDefinition("test.item#sharer", Item, [Read]) { ManageableRoleCodes = ["test.item#viewer", "test.folder#reader"] },
+                new RoleDefinition("test.item#itself", Item, [Read]) { HeldBySelf = true }
             ]
         };
 
-        var error = Assert.Throws<InvalidOperationException>(() => ModuleAuthorizationDefinitionValidator.Validate("Test", definition));
-        Assert.Contains("role Test.First is its own subordinate", error.Message);
-        Assert.Contains("role Test.Mixed of scope Test.Item has subordinate Test.OtherViewer of scope Test.Other", error.Message);
-        Assert.Contains("role Test.Boss manages role Test.Nobody the module does not declare", error.Message);
-        Assert.Contains("role Test.Boss of scope Test.Item manages role Test.OtherViewer of scope Test.Other", error.Message);
+        var error = ErrorOf(definition);
+
+        Assert.Contains("role test.item#first is its own subordinate", error);
+        Assert.Contains("role test.item#mixed of type test.item allows permissions of another type: test.folder:read", error);
+        Assert.Contains("role test.item#mixed of type test.item has subordinate test.folder#reader of type test.folder", error);
+        Assert.Contains("role test.item#sharer of type test.item manages role test.folder#reader of type test.folder", error);
+        Assert.Contains("role test.item#sharer manages roles without test.item:manage_access", error);
+        Assert.Contains("role test.item#itself is held by itself, which only a role of the caller type is", error);
     }
 
     [Fact]
-    public void ARoleThatManagesRolesWithoutManagingAccessStopsTheModule()
+    public void BadRelationsStopTheModule()
     {
-        var definition = Valid() with { Roles = [.. Valid().Roles, new RoleDefinition("Test.Sharer", Item, [Read]) { ManageableRoleCodes = ["Test.Viewer"] }] };
+        var definition = Valid() with
+        {
+            Relations =
+            [
+                .. Valid().Relations,
+                new RelationDefinition("badName", Item, Folder) { Grants = [Viewer] },
+                new RelationDefinition("member", Folder, "other.user") { Grants = [FolderReader] },
+                new RelationDefinition("ghost", Item, "test.ghost") { Grants = [Viewer] },
+                new RelationDefinition("deep", Item, "other.deep.user") { Grants = [Viewer] },
+                new RelationDefinition("empty", Item, "other.user"),
+                new RelationDefinition("wrong_grant", Item, "other.user") { Grants = [FolderReader] },
+                new RelationDefinition("wrong_pass", Item, Folder) { Passes = [new RolePass(Viewer, Editor)] },
+                new RelationDefinition("wrong_foreign_pass", Item, "other.user") { Passes = [new RolePass("elsewhere.user#actor", Editor)] },
+                new RelationDefinition("child", Folder, Folder) { Passes = [new RolePass(FolderOwner, FolderReader)] }
+            ]
+        };
 
-        var error = Assert.Throws<InvalidOperationException>(() => ModuleAuthorizationDefinitionValidator.Validate("Test", definition));
-        Assert.Contains("role Test.Sharer manages roles without test.item.manage_access", error.Message);
+        var error = ErrorOf(definition);
+
+        Assert.Contains("relation test.item#badName is not named in snake case", error);
+        Assert.Contains("relation test.folder#member is declared more than once", error);
+        Assert.Contains("relation test.item#ghost has subject type test.ghost the module does not declare", error);
+        Assert.Contains("relation test.item#deep has subject type other.deep.user, which is no type code <module>.<resource> of another module", error);
+        Assert.Contains("relation test.item#empty gives no role", error);
+        Assert.Contains("relation test.item#wrong_grant grants test.folder#reader, no declared role of test.item", error);
+        Assert.Contains("relation test.item#wrong_pass passes test.item#viewer, no declared role of its subject type test.folder", error);
+        Assert.Contains("relation test.item#wrong_foreign_pass passes elsewhere.user#actor, no role code other.user#<relation> of its subject type", error);
+        Assert.Contains("relation test.folder#child joins a type to itself, so it passes a role only to itself", error);
     }
 
     [Fact]
-    public void ANewSubjectRoleTheModuleDoesNotDeclareStopsTheModule()
+    public void ADefinitionOfAnotherModuleStopsTheModule()
     {
-        var definition = Valid() with { NewPanelRoles = [new NewSubjectRole(new RoleDefinition("Test.Ghost", Item, [Read]))] };
+        var error = Assert.Throws<InvalidOperationException>(() => ModuleAuthorizationDefinitionValidator.Validate("Other", Valid())).Message;
 
-        var error = Assert.Throws<InvalidOperationException>(() => ModuleAuthorizationDefinitionValidator.Validate("Test", definition));
-        Assert.Contains("new subjects get role Test.Ghost the module does not declare", error.Message);
-    }
-
-    [Fact]
-    public void AnAssemblyWithoutADefinitionStopsTheModule()
-    {
-        var error = Assert.Throws<InvalidOperationException>(() =>
-            ModuleAuthorizationDefinitionValidator.FromAssembly("Test", typeof(object).Assembly));
-        Assert.Contains("module Test must have exactly one implementation of IModuleAuthorizationDefinition, found 0", error.Message);
+        Assert.Contains("the definition names module test", error);
     }
 
     private sealed record TestDefinition(
-        IReadOnlyList<ScopeDefinition> Scopes,
+        IReadOnlyList<EntityTypeDefinition> Types,
         IReadOnlyList<PermissionDefinition> Permissions,
-        IReadOnlyList<RoleDefinition> Roles) : IModuleAuthorizationDefinition
+        IReadOnlyList<RoleDefinition> Roles,
+        IReadOnlyList<RelationDefinition> Relations) : IModuleAuthorizationDefinition
     {
-        public IReadOnlyList<NewSubjectRole> NewPanelRoles { get; init; } = [];
-
-        public string ModuleName => "Test";
-        public IEnumerable<ScopeDefinition> GetScopes() => Scopes;
+        public string ModuleName => "test";
+        public IEnumerable<EntityTypeDefinition> GetEntityTypes() => Types;
         public IEnumerable<PermissionDefinition> GetPermissions() => Permissions;
-        public IEnumerable<RoleDefinition> GetDefaultRoles() => Roles;
-        public IEnumerable<NewSubjectRole> GetNewPanelRoles() => NewPanelRoles;
+        public IEnumerable<RoleDefinition> GetRoles() => Roles;
+        public IEnumerable<RelationDefinition> GetRelations() => Relations;
     }
 }

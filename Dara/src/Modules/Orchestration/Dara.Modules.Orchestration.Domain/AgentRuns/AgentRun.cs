@@ -115,7 +115,8 @@ public class AgentRun : Entity, IAggregateRoot
         PlanCreatedAt = DateTime.UtcNow;
         Version++;
 
-        AddDomainEvent(new ExecutionPlanCreatedDomainEvent(Id, GroupId, AuthorId));
+        AddDomainEvent(new ExecutionPlanCreatedDomainEvent(Id, GroupId, AuthorId, Plan.Id,
+            Plan.Steps.Select(step => new PlannedStep(step.Id, step.Call.ToolId)).ToList()));
     }
 
     // a failure is a state, not an exception, so the outbox loop does not call the model again

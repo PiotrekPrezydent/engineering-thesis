@@ -40,7 +40,10 @@ public class ClientPluginRegistryTests
         Assert.False(installation.IsEnabled);
         Assert.Empty(installation.Functions);
         Assert.Equal(1, installation.Version);
-        Assert.IsType<PluginInstallationChangedDomainEvent>(Assert.Single(installation.DomainEvents));
+        // the new installation goes to Authorization (its client owns it) and to the client (its version)
+        Assert.Collection(installation.DomainEvents,
+            e => Assert.Equal(plugin.Id, Assert.IsType<PluginInstallationCreatedDomainEvent>(e).PluginId),
+            e => Assert.IsType<PluginInstallationChangedDomainEvent>(e));
     }
 
     [Fact]
@@ -90,8 +93,9 @@ public class ClientPluginRegistryTests
         Assert.Equal([installation], removed);
         Assert.Single(_registry.Plugins);
         Assert.Equal(2, installation.Version);
-        var changed = Assert.IsType<PluginInstallationChangedDomainEvent>(Assert.Single(installation.DomainEvents));
-        Assert.Equal(2, changed.Version);
+        Assert.Collection(installation.DomainEvents,
+            e => Assert.Equal(2, Assert.IsType<PluginInstallationChangedDomainEvent>(e).Version),
+            e => Assert.Equal(installation.Id, Assert.IsType<PluginInstallationRemovedDomainEvent>(e).InstallationId));
         Assert.Contains(_registry.DomainEvents, e => e is PluginRemovedFromClientDomainEvent r && r.PluginId == plugin.Id);
     }
 

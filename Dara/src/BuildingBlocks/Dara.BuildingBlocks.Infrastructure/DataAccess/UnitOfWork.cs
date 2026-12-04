@@ -32,30 +32,43 @@ public class UnitOfWork : IUnitOfWork
         _context = context;
     }
 
+    // handlers of domain events run in the same save and may raise more events (a new collection subscribes its
+    // creator): they are taken in rounds, so their notifications reach the outbox too
+    private const int MaxDomainEventRounds = 8;
+
     public async Task<int> CommitAsync()
     {
-        var entities = _context.ChangeTracker.Entries<Entity>().Where(e => e.Entity.DomainEvents.Any()).ToList();
-        var domainEvents = entities.SelectMany(e => e.Entity.DomainEvents).ToList();
-        foreach(var entity in entities)
-            entity.Entity.ClearDomainEvents();
-
         var notifications = new List<IDomainEventNotification<IDomainEvent>>();
-        foreach (var domainEvent in domainEvents)
+        for (var round = 0; ; round++)
         {
-            var notificationType = _domainEventNotificationMapper.GetNotificationTypeForDomainEvent(domainEvent.GetType());
-            if(notificationType == null)
-                continue;
-            
-            var notification = Activator.CreateInstance(notificationType, domainEvent.EventId, domainEvent) as IDomainEventNotification<IDomainEvent>;
-            if(notification == null)
-                continue;
-            
-            notifications.Add(notification);
+            var entities = _context.ChangeTracker.Entries<Entity>().Where(e => e.Entity.DomainEvents.Any()).ToList();
+            if (entities.Count == 0)
+                break;
+
+            if (round == MaxDomainEventRounds)
+                throw new InvalidOperationException($"domain event handlers kept raising events after {MaxDomainEventRounds} rounds");
+
+            var domainEvents = entities.SelectMany(e => e.Entity.DomainEvents).ToList();
+            foreach(var entity in entities)
+                entity.Entity.ClearDomainEvents();
+
+            foreach (var domainEvent in domainEvents)
+            {
+                var notificationType = _domainEventNotificationMapper.GetNotificationTypeForDomainEvent(domainEvent.GetType());
+                if(notificationType == null)
+                    continue;
+
+                var notification = Activator.CreateInstance(notificationType, domainEvent.EventId, domainEvent) as IDomainEventNotification<IDomainEvent>;
+                if(notification == null)
+                    continue;
+
+                notifications.Add(notification);
+            }
+
+            foreach (var domainEvent in domainEvents)
+                await _domainEventsDispatcher.DispatchAsync((dynamic)domainEvent); //dynamic ensure that IDomainEvent is correct type for service provider
         }
-        
-        foreach (var domainEvent in domainEvents)
-            await _domainEventsDispatcher.DispatchAsync((dynamic)domainEvent); //dynamic ensure that IDomainEvent is correct type for service provider
-        
+
         foreach (var notification in notifications)
         {
             var type = _outboxMessagesTypeMapper.GetTypeNameForMessageWithType(notification.GetType());

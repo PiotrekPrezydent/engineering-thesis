@@ -6,11 +6,12 @@ public static class AuthorizationErrorCodes
 {
     // 400, a broken rule also names the rule in the "rule" field
     public const string RuleBroken = "rule_broken";
-    // 400, the route value with the id of the resource is not a guid
-    public const string InvalidScopeId = "invalid_scope_id";
-    // 400, a role on every resource of a scope (ScopeId Guid.Empty) is granted and revoked only automatically
+    // 400, the route value with the id of the entity is not a guid
+    public const string InvalidObjectId = "invalid_object_id";
+    // 400, a role on every entity of a type (ObjectId "*") is granted and revoked only by the seed
     public const string GlobalAssignment = "global_assignment";
-    // 403: no assignment allows it (default deny), or the caller does not manage access there or holds no role that manages the role
+    // 403: no relation and no additional role gives it (default deny), or the caller does not manage access there or
+    // holds no role that manages the role
     public const string Forbidden = "forbidden";
     // 404
     public const string RoleNotFound = "role_not_found";
@@ -18,4 +19,10 @@ public static class AuthorizationErrorCodes
     public const string AssignmentNotFound = "assignment_not_found";
     // 409
     public const string AlreadyAssigned = "already_assigned";
+    // 400, the relation is no relation managed through the api (only its module publishes it)
+    public const string RelationNotManaged = "relation_not_managed";
+    // 404
+    public const string RelationNotFound = "relation_not_found";
+    // 409
+    public const string AlreadyRelated = "already_related";
 }

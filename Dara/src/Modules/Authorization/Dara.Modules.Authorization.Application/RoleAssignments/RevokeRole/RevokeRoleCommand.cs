@@ -2,7 +2,5 @@ using Dara.BuildingBlocks.Application.Commands;
 
 namespace Dara.Modules.Authorization.Application.RoleAssignments.RevokeRole;
 
-// the sender takes a role on one resource from a subject, and the companion roles it names on their resources, on
-// the same terms as a grant; all or nothing
-public record RevokeRoleCommand(Guid SenderId, Guid SubjectId, string RoleCode, Guid ScopeId,
-    IReadOnlyList<CompanionAssignment>? Companions = null) : ICommand;
+// the sender takes an additional role on one entity from a client, on the same terms as a grant
+public record RevokeRoleCommand(Guid SenderId, Guid SubjectId, string RoleCode, string ObjectId) : ICommand;

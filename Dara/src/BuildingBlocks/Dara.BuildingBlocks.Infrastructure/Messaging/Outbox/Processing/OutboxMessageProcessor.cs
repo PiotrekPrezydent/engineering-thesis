@@ -1,5 +1,8 @@
 using System.Text.Json;
 using Dara.BuildingBlocks.Application.Events;
+using Dara.BuildingBlocks.Domain.Events;
+using Dara.BuildingBlocks.Infrastructure.AccessControl;
+using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.BuildingBlocks.Infrastructure.Mediation.HandlerResolving;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Mapping;
@@ -19,17 +22,22 @@ public class OutboxMessageProcessor : IOutboxMessageProcessor
     private readonly TimeProvider _timeProvider;
     
     private readonly ILogger<OutboxMessageProcessor> _logger;
+    private readonly RelationEventMap _relationEvents;
+    private readonly IEventBus? _eventBus;
 
 
-    public OutboxMessageProcessor(DbContext context, IHandlersResolver handlersResolver, IOutboxMessagesTypeMapper typeMapper, MessageProcessingOptions options, TimeProvider timeProvider,  ILogger<OutboxMessageProcessor> logger)
+    public OutboxMessageProcessor(DbContext context, IHandlersResolver handlersResolver, IOutboxMessagesTypeMapper typeMapper, MessageProcessingOptions options, TimeProvider timeProvider,  ILogger<OutboxMessageProcessor> logger,
+        RelationEventMap? relationEvents = null, IEventBus? eventBus = null)
     {
         _context = context;
         _handlersResolver = handlersResolver;
         _typeMapper = typeMapper;
         _options = options;
         _timeProvider = timeProvider;
-        
+
         _logger = logger;
+        _relationEvents = relationEvents ?? RelationEventMap.Empty;
+        _eventBus = eventBus;
     }
 
     public async Task ProcessSingleMessageAsync(Guid messageId, CancellationToken stoppingToken)
@@ -44,6 +52,9 @@ public class OutboxMessageProcessor : IOutboxMessageProcessor
         var notification = JsonSerializer.Deserialize(message.Content, type) as IDomainEventNotification;
         
         await DispatchDomainEventNotificationAsync((dynamic)notification!);
+        // the relations the resource policies of the module mark on this domain event (ADR-0035, point 20)
+        if (_eventBus is not null && notification is IDomainEventNotification<IDomainEvent> withEvent)
+            await _relationEvents.PublishAsync(withEvent.DomainEvent, _eventBus);
         // one SaveChanges: ProcessedDate together with the internal commands the handlers queued in this scope
         message.MarkProcessed(_timeProvider.GetUtcNow().UtcDateTime);
         

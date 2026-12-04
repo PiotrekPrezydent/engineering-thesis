@@ -1,8 +1,5 @@
 namespace Dara.Contracts.Authorization;
 
-// a grant or a revoke: the subject is any id (a user, a client), the scope follows from the role; Companions: the
-// companion roles of the role on their own resources (e.g. Plugins.FunctionOwner on each function of the plugin),
-// all or nothing
-public record RoleAssignmentRequest(Guid SubjectId, string RoleCode, Guid ScopeId, IReadOnlyList<CompanionAssignmentRequest>? Companions = null);
-
-public record CompanionAssignmentRequest(string RoleCode, Guid ScopeId);
+// a grant or a revoke of an additional role (ADR-0035): the subject is the client that gets it, the entity type follows
+// from the role; ObjectId: the id of the entity (a guid in the form "D")
+public record RoleAssignmentRequest(Guid SubjectId, string RoleCode, string ObjectId);

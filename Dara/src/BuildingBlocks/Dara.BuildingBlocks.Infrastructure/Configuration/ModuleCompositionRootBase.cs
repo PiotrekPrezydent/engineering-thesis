@@ -2,6 +2,7 @@ using Dara.BuildingBlocks.Application.Authorization;
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.Events;
 using Dara.BuildingBlocks.Application.Queries;
+using Dara.BuildingBlocks.Infrastructure.AccessControl;
 using Dara.BuildingBlocks.Infrastructure.Common;
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.BuildingBlocks.Infrastructure.Common.Types;
@@ -47,9 +48,26 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot
     // the clock of retries and of the queue order; tests may give a fake one
     public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
 
-    // the scopes, permissions and roles of the module, checked by Initialize and added to the services of the host
+    // the entity types, permissions, roles and relations of the module (its resource policies), checked by Initialize
+    // and added to the services of the host
     public IModuleAuthorizationDefinition AuthorizationDefinition =>
         _authorizationDefinition ?? throw new InvalidOperationException($"{GetType().FullName} is not initialized.");
+
+    // the checked authorization definition of the module without initializing it (Dara.MigrationService, tests)
+    public IModuleAuthorizationDefinition DescribeAccessControl() => BuildAccessPolicy().Definition;
+
+    private ModuleAccessPolicy BuildAccessPolicy()
+    {
+        var moduleName = this.GetModuleName();
+        var options = new AccessControlOptions();
+        ConfigureAccessControl(options);
+        var policy = options.Build(moduleName.ToLowerInvariant());
+        ModuleAuthorizationDefinitionValidator.Validate(moduleName, policy.Definition);
+        return policy;
+    }
+
+    // initialized without a connection string: the module keeps its state in memory (the test hosts only)
+    protected bool RunsInMemory { get; private set; }
 
     public IServiceScope CreateScope()
     { 
@@ -162,6 +180,7 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot
 
     public void Initialize(IServiceCollection rootServices, IEventBus eventBus, string? connectionString = null)
     {
+        RunsInMemory = connectionString is null;
         IServiceCollection services = new ServiceCollection();
 
         ModuleReferencesConfiguration.ModuleReferencesConfigurationBuilder referencesBuilder = new();
@@ -183,12 +202,14 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot
         var messaging = messagingBuilder.Build();
 
         // the module does not start with an invalid authorization definition; checked before anything is registered
-        _authorizationDefinition = ModuleAuthorizationDefinitionValidator.FromAssembly(this.GetModuleName(), references.ApplicationAssembly);
+        var accessPolicy = BuildAccessPolicy();
+        _authorizationDefinition = accessPolicy.Definition;
+        services.AddSingleton(accessPolicy.Events);
 
         ModuleMediationVisitor mediationVisitor = new(references,services);
         ModuleDataAccessVisitor dataAccessVisitor = new(references,services, connectionString);
         ModuleProcessingVisitor processingVisitor = new(references,services);
-        ModuleMessagingVisitor messagingVisitor = new(references,services);
+        ModuleMessagingVisitor messagingVisitor = new(references,services, accessPolicy.Events.DomainEventTypes);
         
         dataAccess.Accept(dataAccessVisitor);
         mediation.Accept(mediationVisitor);
@@ -268,6 +289,12 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot
 
     // services of the module that the standard configuration does not register
     protected virtual void ConfigureServices(IServiceCollection services)
+    {
+    }
+
+    // the resource policies of the module (ADR-0035, points 17-20): its names live in <Module>AccessControl.cs of the
+    // Application assembly, its policies here; a module without resources declares none
+    protected virtual void ConfigureAccessControl(AccessControlOptions options)
     {
     }
 

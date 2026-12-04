@@ -11,8 +11,8 @@ public class RoleAssignmentChecker : IRoleAssignmentChecker
         _context = context;
     }
 
-    public bool IsAssigned(Guid subjectId, string roleCode, Guid scopeId)
+    public bool IsAssigned(string subjectId, string roleCode, string objectId)
     {
-        return _context.RoleAssignments.Any(a => a.SubjectId == subjectId && a.RoleCode == roleCode && a.ScopeId == scopeId);
+        return _context.RoleAssignments.Any(a => a.SubjectId == subjectId && a.RoleCode == roleCode && a.ObjectId == objectId);
     }
 }

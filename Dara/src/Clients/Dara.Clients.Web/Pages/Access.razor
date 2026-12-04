@@ -2,7 +2,7 @@
 @using Dara.Contracts.Authorization
 @inject PanelApi Api
 
-<PageHeader Title="Access" Subtitle="Your roles and the roles the server knows (read only)." />
+<PageHeader Title="Access" Subtitle="Your additional roles and the roles the server knows (read only)." />
 
 @if (loading)
 {
@@ -10,28 +10,28 @@
 }
 else
 {
-    <p class="notice-info">Roles are managed elsewhere for now; this page only shows them.</p>
+    <p class="notice-info">Most access comes from relations (your account, your groups, your collections); this page shows only the roles granted on top of them.</p>
 
-    <Card Title="My assignments">
+    <Card Title="My additional roles">
         @if (assignmentsProblem is not null)
         {
             <ProblemView Problem="assignmentsProblem" />
         }
         else if (assignments.Count == 0)
         {
-            <EmptyState Title="No assignments" />
+            <EmptyState Title="No additional roles" />
         }
         else
         {
             <table class="compact">
-                <thead><tr><th>Role</th><th>Scope</th><th>Scope id</th><th>Permissions</th></tr></thead>
+                <thead><tr><th>Role</th><th>Entity type</th><th>Entity id</th><th>Permissions</th></tr></thead>
                 <tbody>
                     @foreach (var a in assignments)
                     {
                         <tr>
                             <td>@a.RoleCode</td>
-                            <td>@a.ScopeCode</td>
-                            <td><code>@a.ScopeId</code></td>
+                            <td>@a.EntityType</td>
+                            <td><code>@a.ObjectId</code></td>
                             <td>@Badges(a.PermissionCodes)</td>
                         </tr>
                     }
@@ -52,17 +52,16 @@ else
         else
         {
             <table class="compact">
-                <thead><tr><th>Code</th><th>Scope</th><th>Module</th><th>Permissions</th><th>Manageable</th><th>Companion</th></tr></thead>
+                <thead><tr><th>Code</th><th>Entity type</th><th>Module</th><th>Permissions</th><th>Manageable</th></tr></thead>
                 <tbody>
                     @foreach (var r in roles)
                     {
                         <tr>
                             <td>@r.Code</td>
-                            <td>@r.ScopeCode</td>
+                            <td>@r.EntityType</td>
                             <td>@r.Module</td>
                             <td>@Badges(r.PermissionCodes)</td>
                             <td>@Badges(r.ManageableRoleCodes)</td>
-                            <td>@Badges(r.CompanionRoleCodes)</td>
                         </tr>
                     }
                 </tbody>

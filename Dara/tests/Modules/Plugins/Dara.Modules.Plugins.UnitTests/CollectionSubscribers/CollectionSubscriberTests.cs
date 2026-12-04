@@ -16,6 +16,7 @@ public class CollectionSubscriberTests
 
         Assert.Equal(defaults, subscriber.Subscriptions.Select(s => s.CollectionId));
         Assert.True(subscriber.IsSubscribed(defaults[1]));
+        Assert.Equal(defaults, subscriber.DomainEvents.Cast<CollectionSubscribedDomainEvent>().Select(e => e.CollectionId));
     }
 
     [Fact]
@@ -27,6 +28,7 @@ public class CollectionSubscriberTests
         subscriber.Subscribe(home);
 
         Assert.True(subscriber.IsSubscribed(home.Id));
+        Assert.Equal(home.Id, Assert.IsType<CollectionSubscribedDomainEvent>(Assert.Single(subscriber.DomainEvents)).CollectionId);
         AssertBroken<CollectionCannotBeSubscribedTwiceRule>(() => subscriber.Subscribe(home));
     }
 
@@ -35,6 +37,7 @@ public class CollectionSubscriberTests
     {
         var home = Collection();
         var subscriber = CollectionSubscriber.Create(User(), [home.Id]);
+        subscriber.ClearDomainEvents();
 
         subscriber.Unsubscribe(home.Id);
 

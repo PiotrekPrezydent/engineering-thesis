@@ -4,15 +4,15 @@ namespace Dara.Modules.Authorization.Domain.RoleAssignments;
 
 public interface IRoleAssignmentRepository : IRepository
 {
-    public Task<RoleAssignment?> FindAsync(Guid subjectId, string roleCode, Guid scopeId);
+    public Task<RoleAssignment?> FindAsync(string subjectId, string roleCode, string objectId);
 
-    // the assignments of the subject that hold on one resource: on it and on every resource (global ones)
-    public Task<IReadOnlyList<RoleAssignment>> GetHeldOnAsync(Guid subjectId, Guid scopeId);
+    // every additional role of the client
+    public Task<IReadOnlyList<RoleAssignment>> GetOfSubjectAsync(string subjectId);
+
+    // the additional roles on an entity of one id and one of the types, and, when the entity is a caller, those it holds
+    public Task<IReadOnlyList<RoleAssignment>> GetOnOrOfAsync(IReadOnlyCollection<string> entityTypes, string entityId, bool asSubjectToo);
 
     public Task<IReadOnlyList<RoleAssignment>> GetWithRolesAsync(IReadOnlyCollection<string> roleCodes);
-
-    // every assignment on the resource and every one the resource holds as a subject
-    public Task<IReadOnlyList<RoleAssignment>> GetOnOrOfAsync(Guid id);
 
     public Task AddAsync(RoleAssignment assignment);
 

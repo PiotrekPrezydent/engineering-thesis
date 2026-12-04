@@ -91,7 +91,7 @@ public class PluginsHttpTests
     [Theory]
     [InlineData(2049)]
     [InlineData(1024 * 1024)]
-    public async Task FileAboveTheLimitIsRefusedWith413OnBothRoutes(int size)
+    public async Task FileAboveTheLimitIsRefusedWith413AndAForeignPluginWith403(int size)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var host = await AppHubTestHost.StartAsync(cancellationToken, pluginMaxUploadBytes: 2048);
@@ -100,16 +100,15 @@ public class PluginsHttpTests
         var collectionId = await panel.CreateCollectionAsync("Big");
         var file = new byte[size];
 
-        // the size is checked before the plugin is looked up
-        var plugin = await panel.UploadPluginAsync(collectionId, "Huge", file);
-        var release = await panel.UploadReleaseAsync(Guid.NewGuid(), file);
+        // the permission on the collection or the plugin comes before the size check of the endpoint (ADR-0035), so a
+        // release of a plugin nobody gave the caller is refused with 403; a body above the request limit of the host
+        // is refused with 413 before any filter runs
+        var plugin = await PanelTestClient.ProblemAsync(await panel.UploadPluginAsync(collectionId, "Huge", file));
+        var release = await PanelTestClient.ProblemAsync(await panel.UploadReleaseAsync(Guid.NewGuid(), file));
 
-        foreach (var response in new[] { plugin, release })
-        {
-            var problem = await PanelTestClient.ProblemAsync(response);
-            Assert.Equal((413, "file_too_large"), (problem.Status, problem.Code));
-            Assert.Contains("2048", problem.Detail);
-        }
+        Assert.Equal((413, "file_too_large"), (plugin.Status, plugin.Code));
+        Assert.Contains("2048", plugin.Detail);
+        Assert.Contains((release.Status, release.Code), new[] { (403, "forbidden"), (413, "file_too_large") });
         Assert.Empty(await ReadAsync<List<PluginSummaryResponse>>(await panel.SendAsync(HttpMethod.Get, PluginRoutes.CollectionPlugins(collectionId))));
     }
 

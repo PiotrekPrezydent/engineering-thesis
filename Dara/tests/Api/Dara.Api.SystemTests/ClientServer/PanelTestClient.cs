@@ -1,7 +1,10 @@
+using Dara.Modules.Plugins.Application;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Dara.Api.Common.Authentication;
 using Dara.Contracts.Account;
+using Dara.Api.SystemTests.Hosting;
+using Dara.Contracts.Authorization;
 using Dara.Contracts.Groups;
 using Dara.Contracts.Orchestration;
 using Dara.Contracts.Plugins;
@@ -26,6 +29,18 @@ public class PanelTestClient
     public Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body = null)
     {
         return _host.SendAsPanelAsync(method, path, Cookie, body);
+    }
+
+    // the relations reach Authorization through the outbox after the save (ADR-0035): wait until the panel holds the
+    // permission on the entity
+    public async Task WaitUntilAllowedAsync(string permission, Guid objectId)
+    {
+        var path = $"{AuthorizationRoutes.Check}?permission={Uri.EscapeDataString(permission)}&objectId={objectId}";
+        await ModulesHost.WaitUntilAsync(async () =>
+        {
+            var response = await SendAsync(HttpMethod.Get, path);
+            return response.IsSuccessStatusCode && (await response.Content.ReadFromJsonAsync<AccessCheckSnapshot>())!.Allowed;
+        }, $"the panel may {permission} on {objectId}");
     }
 
     public async Task<CreateGroupResponse> CreateGroupAsync(string name, Guid ownerClientId)
@@ -94,7 +109,9 @@ public class PanelTestClient
     {
         var response = await SendAsync(HttpMethod.Post, PluginRoutes.Collections, new CreateCollectionRequest(name, null));
         await AppHubTestHost.EnsureAsync(response, $"collection {name}");
-        return (await response.Content.ReadFromJsonAsync<CreatedResponse>())!.Id;
+        var id = (await response.Content.ReadFromJsonAsync<CreatedResponse>())!.Id;
+        await WaitUntilAllowedAsync(PluginCollectionPermission.AddPlugin.Value, id);
+        return id;
     }
 
     // a plugin file in a collection; a form, so it goes with the antiforgery token of the panel
@@ -116,7 +133,9 @@ public class PanelTestClient
     {
         var response = await UploadPluginAsync(collectionId, name, file);
         await AppHubTestHost.EnsureAsync(response, $"plugin {name}");
-        return (await response.Content.ReadFromJsonAsync<CreatedResponse>())!.Id;
+        var id = (await response.Content.ReadFromJsonAsync<CreatedResponse>())!.Id;
+        await WaitUntilAllowedAsync(PluginPermission.Edit.Value, id);
+        return id;
     }
 
     public Task<HttpResponseMessage> GetPluginAsync(Guid pluginId)

@@ -12,17 +12,21 @@ public class RoleAssignmentRepository : IRoleAssignmentRepository
         _context = context;
     }
 
-    public async Task<RoleAssignment?> FindAsync(Guid subjectId, string roleCode, Guid scopeId)
+    public async Task<RoleAssignment?> FindAsync(string subjectId, string roleCode, string objectId)
     {
-        return await _context.RoleAssignments.FirstOrDefaultAsync(a =>
-            a.SubjectId == subjectId && a.RoleCode == roleCode && a.ScopeId == scopeId);
+        return await _context.RoleAssignments.FirstOrDefaultAsync(a => a.SubjectId == subjectId && a.RoleCode == roleCode && a.ObjectId == objectId);
     }
 
-    public async Task<IReadOnlyList<RoleAssignment>> GetHeldOnAsync(Guid subjectId, Guid scopeId)
+    public async Task<IReadOnlyList<RoleAssignment>> GetOfSubjectAsync(string subjectId)
     {
-        var all = RoleAssignment.AllResources;
+        return await _context.RoleAssignments.Where(a => a.SubjectId == subjectId).ToListAsync();
+    }
+
+    public async Task<IReadOnlyList<RoleAssignment>> GetOnOrOfAsync(IReadOnlyCollection<string> entityTypes, string entityId, bool asSubjectToo)
+    {
+        var types = entityTypes.ToArray();
         return await _context.RoleAssignments
-            .Where(a => a.SubjectId == subjectId && (a.ScopeId == scopeId || a.ScopeId == all))
+            .Where(a => (a.ObjectId == entityId && types.Contains(a.ObjectType)) || (asSubjectToo && a.SubjectId == entityId))
             .ToListAsync();
     }
 
@@ -30,11 +34,6 @@ public class RoleAssignmentRepository : IRoleAssignmentRepository
     {
         var codes = roleCodes.ToArray();
         return await _context.RoleAssignments.Where(a => codes.Contains(a.RoleCode)).ToListAsync();
-    }
-
-    public async Task<IReadOnlyList<RoleAssignment>> GetOnOrOfAsync(Guid id)
-    {
-        return await _context.RoleAssignments.Where(a => a.ScopeId == id || a.SubjectId == id).ToListAsync();
     }
 
     public async Task AddAsync(RoleAssignment assignment)

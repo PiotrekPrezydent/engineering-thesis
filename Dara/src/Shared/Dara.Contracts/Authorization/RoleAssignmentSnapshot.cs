@@ -1,4 +1,4 @@
 namespace Dara.Contracts.Authorization;
 
-// ScopeId: the id of the resource (e.g. a user, a client, a plugin); Guid.Empty: every resource of the scope (a global role)
-public record RoleAssignmentSnapshot(Guid SubjectId, string RoleCode, string ScopeCode, Guid ScopeId, IReadOnlyList<string> PermissionCodes);
+// an additional role of the caller; ObjectId: the id of the entity, "*" for every entity of the type (the seed only)
+public record RoleAssignmentSnapshot(Guid SubjectId, string RoleCode, string EntityType, string ObjectId, IReadOnlyList<string> PermissionCodes);

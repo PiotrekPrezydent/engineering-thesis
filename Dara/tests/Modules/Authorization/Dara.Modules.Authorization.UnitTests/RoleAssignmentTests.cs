@@ -1,101 +1,66 @@
 using Dara.BuildingBlocks.Domain.Exceptions;
+using Dara.Modules.Authorization.Domain.Access;
 using Dara.Modules.Authorization.Domain.RoleAssignments;
 using Dara.Modules.Authorization.Domain.RoleAssignments.Rules;
-using Dara.Modules.Authorization.Domain.Roles;
+using Dara.Modules.Authorization.Domain.Schema;
 
 namespace Dara.Modules.Authorization.UnitTests;
 
 public class RoleAssignmentTests
 {
-    private const string ManageAccess = "test.item.manage_access";
+    private static readonly SchemaRole Reader = TestSchema.Compiled().FindRole("Groups.Reader")!;
+    private const string Group = "g";
+    private const string Subject = "client";
 
-    private static readonly Role Editor = Role.Register("Test.Editor", "Test.Item", "Test", ["test.item.edit", "test.item.read"]);
-    private static readonly Role Owner = Role.Register("Test.Owner", "Test.Item", "Test", ["test.item.edit", ManageAccess, "test.item.read"],
-        ["Test.Owner", "Test.Editor"]);
-    private static readonly Guid Item = Guid.NewGuid();
-    private static readonly Guid Subject = Guid.NewGuid();
-
-    // a manager: manages access and the editor, not the owner
-    private static readonly GranterAccess Manager = Granter(["Test.Editor"], ManageAccess, "test.item.read");
-    private static readonly GranterAccess ServerAdmin = new(new HashSet<string>(), new HashSet<string>(), ManageAccess, IsServerAdmin: true);
-
-    private static GranterAccess Granter(string[] manageableRoleCodes, params string[] permissionCodes) =>
-        new(permissionCodes.ToHashSet(), manageableRoleCodes.ToHashSet(), ManageAccess, IsServerAdmin: false);
+    private static readonly GranterAccess Owner = new(HasManageAccess: true, HoldsAManagingRole: true, IsServerAdmin: false);
+    private static readonly GranterAccess ServerAdmin = new(false, false, IsServerAdmin: true);
 
     [Fact]
-    public void AnAssignmentTakesTheScopeOfItsRoleAndAModuleMayAssignItGlobally()
+    public void AnAssignmentTakesTheTypeOfItsRoleAndTheSeedMayAssignItOnEveryEntity()
     {
-        var assignment = RoleAssignment.Assign(Subject, Editor, Item);
-        var global = RoleAssignment.Assign(Subject, Editor, RoleAssignment.AllResources);
+        var assignment = RoleAssignment.Assign(Subject, Reader, Group);
+        var global = RoleAssignment.Assign(Subject, Reader, RoleAssignment.AllEntities);
 
-        Assert.Equal(("Test.Editor", "Test.Item", Item, Subject), (assignment.RoleCode, assignment.ScopeCode, assignment.ScopeId, assignment.SubjectId));
-        Assert.Equal(Guid.Empty, global.ScopeId);
+        Assert.Equal(("Groups.Reader", "Groups.Group", Group, Subject), (assignment.RoleCode, assignment.ObjectType, assignment.ObjectId, assignment.SubjectId));
+        Assert.Equal("*", global.ObjectId);
+        Assert.Equal(new HeldRole("Groups.Reader", "Groups.Group", Group), assignment.ToHeldRole());
     }
 
     [Fact]
-    public void AGranterWithoutTheAccessPermissionIsRefused()
+    public void AGranterWithoutManageAccessOrAManagingRoleIsRefused()
     {
-        var error = Assert.Throws<BuisnessRuleValidationException>(() =>
-            RoleAssignment.Grant(Subject, Editor, Item, Granter(["Test.Editor"], "test.item.read"), new Checker(false)));
-        Assert.IsType<GranterMustManageAccessRule>(error.BrokenRule);
+        var noAccess = Assert.Throws<BuisnessRuleValidationException>(() =>
+            RoleAssignment.Grant(Subject, Reader, Group, Owner with { HasManageAccess = false }, new Checker(false)));
+        var noRole = Assert.Throws<BuisnessRuleValidationException>(() =>
+            RoleAssignment.Grant(Subject, Reader, Group, Owner with { HoldsAManagingRole = false }, new Checker(false)));
+
+        Assert.IsType<GranterMustManageAccessRule>(noAccess.BrokenRule);
+        Assert.IsType<GranterMustManageTheRoleRule>(noRole.BrokenRule);
     }
 
     [Fact]
-    public void AGranterWithoutARoleThatManagesTheRoleIsRefused()
+    public void NobodyGrantsARoleOnEveryEntityOrTheSameRoleTwice()
     {
-        var error = Assert.Throws<BuisnessRuleValidationException>(() =>
-            RoleAssignment.Grant(Subject, Owner, Item, Manager, new Checker(false)));
-        Assert.IsType<GranterMustManageTheRoleRule>(error.BrokenRule);
+        var global = Assert.Throws<BuisnessRuleValidationException>(() =>
+            RoleAssignment.Grant(Subject, Reader, RoleAssignment.AllEntities, ServerAdmin, new Checker(false)));
+        var twice = Assert.Throws<BuisnessRuleValidationException>(() =>
+            RoleAssignment.Grant(Subject, Reader, Group, Owner, new Checker(true)));
 
-        RoleAssignment.Grant(Subject, Editor, Item, Manager, new Checker(false));
+        Assert.IsType<GlobalRoleIsAssignedOnlyAutomaticallyRule>(global.BrokenRule);
+        Assert.IsType<RoleCannotBeAssignedTwiceRule>(twice.BrokenRule);
     }
 
     [Fact]
-    public void TheServerAdminGrantsAnyRoleButNoneGlobally()
+    public void TheServerAdminGrantsAndRevokesAboveTheRules()
     {
-        RoleAssignment.Grant(Subject, Owner, Item, ServerAdmin, new Checker(false));
+        var assignment = RoleAssignment.Grant(Subject, Reader, Group, ServerAdmin, new Checker(false));
 
-        var error = Assert.Throws<BuisnessRuleValidationException>(() =>
-            RoleAssignment.Grant(Subject, Owner, RoleAssignment.AllResources, ServerAdmin, new Checker(false)));
-        Assert.IsType<GlobalRoleIsAssignedOnlyAutomaticallyRule>(error.BrokenRule);
-    }
-
-    [Fact]
-    public void ARoleIsGrantedOncePerSubjectAndResource()
-    {
-        var error = Assert.Throws<BuisnessRuleValidationException>(() =>
-            RoleAssignment.Grant(Subject, Editor, Item, Manager, new Checker(true)));
-        Assert.IsType<RoleCannotBeAssignedTwiceRule>(error.BrokenRule);
-    }
-
-    [Fact]
-    public void ARevokeFollowsTheRulesOfAGrant()
-    {
-        var owner = RoleAssignment.Assign(Subject, Owner, Item);
-        var error = Assert.Throws<BuisnessRuleValidationException>(() => owner.Revoke(Manager, Owner));
-        Assert.IsType<GranterMustManageTheRoleRule>(error.BrokenRule);
-
-        RoleAssignment.Assign(Subject, Editor, Item).Revoke(Manager, Editor);
-
-        var global = RoleAssignment.Assign(Subject, Editor, RoleAssignment.AllResources);
-        var globalError = Assert.Throws<BuisnessRuleValidationException>(() => global.Revoke(ServerAdmin, Editor));
-        Assert.IsType<GlobalRoleIsAssignedOnlyAutomaticallyRule>(globalError.BrokenRule);
-    }
-
-    [Fact]
-    public void ARoleSynchronizesOnlyWhenItsDefinitionChanged()
-    {
-        var role = Role.Register("Test.Viewer", "Test.Item", "Test", ["test.item.read"]);
-
-        Assert.False(role.Synchronize("Test.Item", "Test", ["test.item.read", "test.item.read"]));
-        Assert.True(role.Synchronize("Test.Item", "Test", ["test.item.read", "test.item.edit"]));
-        Assert.Equal(["test.item.edit", "test.item.read"], role.PermissionCodes);
-        Assert.True(role.Synchronize("Test.Item", "Test", ["test.item.read", "test.item.edit"], ["Test.Viewer"]));
-        Assert.Equal(["Test.Viewer"], role.ManageableRoleCodes);
+        assignment.Revoke(ServerAdmin);
+        Assert.Throws<BuisnessRuleValidationException>(() => assignment.Revoke(new GranterAccess(true, false, false)));
     }
 
     private sealed class Checker(bool assigned) : IRoleAssignmentChecker
     {
-        public bool IsAssigned(Guid subjectId, string roleCode, Guid scopeId) => assigned;
+        public bool IsAssigned(string subjectId, string roleCode, string objectId) => assigned;
     }
 }

@@ -1,36 +1,43 @@
 using Dara.BuildingBlocks.Application.Commands;
+using Dara.BuildingBlocks.Domain.Exceptions;
+using Dara.BuildingBlocks.Integration.Authorization;
+using Dara.Modules.Authorization.Application.Access;
+using Dara.Modules.Authorization.Application.Schema;
+using Dara.Modules.Authorization.Domain.Access;
 using Dara.Modules.Authorization.Domain.RoleAssignments;
-using Dara.Modules.Authorization.Domain.Roles;
+using Dara.Modules.Authorization.Domain.Schema.Rules;
 
 namespace Dara.Modules.Authorization.Application.RoleAssignments.GrantRole;
 
-// every assignment is checked before any is added, so a broken rule on one companion grants nothing
+// the granter manages access to the entity and holds a role there that manages the role, by a relation or an
+// additional role (AccessEvaluator), or is the administrator of the server
 public class GrantRoleCommandHandler : ICommandHandler<GrantRoleCommand>
 {
-    private readonly IRoleAssignmentRepository _assignmentRepository;
-    private readonly IRoleRepository _roleRepository;
+    private readonly IRoleAssignmentRepository _assignments;
     private readonly IRoleAssignmentChecker _checker;
+    private readonly IRelationGraph _graph;
+    private readonly IAuthorizationSchemaProvider _schema;
 
-    public GrantRoleCommandHandler(IRoleAssignmentRepository assignmentRepository, IRoleRepository roleRepository,
-        IRoleAssignmentChecker checker)
+    public GrantRoleCommandHandler(IRoleAssignmentRepository assignments, IRoleAssignmentChecker checker, IRelationGraph graph,
+        IAuthorizationSchemaProvider schema)
     {
-        _assignmentRepository = assignmentRepository;
-        _roleRepository = roleRepository;
+        _assignments = assignments;
         _checker = checker;
+        _graph = graph;
+        _schema = schema;
     }
 
     public async Task HandleAsync(GrantRoleCommand command)
     {
-        var grants = await Companions.ResolveAsync(_roleRepository, command.RoleCode, command.ScopeId, command.Companions);
+        var schema = _schema.Current;
+        var role = schema.FindRole(command.RoleCode);
+        var rule = new RoleMustExistRule(role);
+        if (rule.IsBroken())
+            throw new BuisnessRuleValidationException(rule);
 
-        var assignments = new List<RoleAssignment>();
-        foreach (var (role, scopeId) in grants)
-        {
-            var granter = await SubjectAccess.ReadGranterAsync(_assignmentRepository, _roleRepository, command.SenderId, role.ScopeCode, scopeId);
-            assignments.Add(RoleAssignment.Grant(command.SubjectId, role, scopeId, granter, _checker));
-        }
+        var caller = Callers.Of(command.SenderId, await _assignments.GetOfSubjectAsync(EntityIds.Of(command.SenderId)));
+        var granter = await Callers.ReadGranterAsync(new AccessEvaluator(schema, _graph), schema, caller, role!, command.ObjectId);
 
-        foreach (var assignment in assignments)
-            await _assignmentRepository.AddAsync(assignment);
+        await _assignments.AddAsync(RoleAssignment.Grant(EntityIds.Of(command.SubjectId), role!, command.ObjectId, granter, _checker));
     }
 }

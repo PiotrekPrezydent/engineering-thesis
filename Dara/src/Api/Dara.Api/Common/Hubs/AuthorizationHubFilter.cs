@@ -19,24 +19,24 @@ public class AuthorizationHubFilter : IHubFilter
         var authorization = invocationContext.ServiceProvider.GetRequiredService<IAuthorizationModule>();
         foreach (var attribute in attributes)
         {
-            if (!await PermissionGate.IsAllowedAsync(invocationContext.Context.User!, authorization, attribute.Permission, ScopeIdOf(invocationContext, attribute)))
+            if (!await PermissionGate.IsAllowedAsync(invocationContext.Context.User!, authorization, attribute.Permission, ObjectIdOf(invocationContext, attribute)))
                 throw new HubException(AuthorizationErrorCodes.Forbidden);
         }
 
         return await next(invocationContext);
     }
 
-    private static Guid ScopeIdOf(HubInvocationContext invocationContext, RequirePermissionAttribute attribute)
+    private static Guid ObjectIdOf(HubInvocationContext invocationContext, RequirePermissionAttribute attribute)
     {
-        var index = Array.FindIndex(invocationContext.HubMethod.GetParameters(), p => p.Name == attribute.ScopeIdArgument);
+        var index = Array.FindIndex(invocationContext.HubMethod.GetParameters(), p => p.Name == attribute.ObjectIdArgument);
         if (index < 0)
-            throw new InvalidOperationException($"{invocationContext.HubMethodName} has no argument {attribute.ScopeIdArgument}");
+            throw new InvalidOperationException($"{invocationContext.HubMethodName} has no argument {attribute.ObjectIdArgument}");
 
         return invocationContext.HubMethodArguments[index] switch
         {
             Guid id => id,
             string text when Guid.TryParse(text, out var parsed) => parsed,
-            _ => throw new HubException($"{attribute.ScopeIdArgument} is not the id of a resource")
+            _ => throw new HubException($"{attribute.ObjectIdArgument} is not the id of an entity")
         };
     }
 }

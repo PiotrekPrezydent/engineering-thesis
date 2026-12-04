@@ -4,23 +4,23 @@ namespace Dara.Modules.Authorization.Domain.RoleAssignments.Rules;
 
 public class RoleCannotBeAssignedTwiceRule : IBuisnessRule
 {
-    private readonly Guid _subjectId;
+    private readonly string _subjectId;
     private readonly string _roleCode;
-    private readonly Guid _scopeId;
+    private readonly string _objectId;
     private readonly IRoleAssignmentChecker _checker;
 
-    public RoleCannotBeAssignedTwiceRule(Guid subjectId, string roleCode, Guid scopeId, IRoleAssignmentChecker checker)
+    public RoleCannotBeAssignedTwiceRule(string subjectId, string roleCode, string objectId, IRoleAssignmentChecker checker)
     {
         _subjectId = subjectId;
         _roleCode = roleCode;
-        _scopeId = scopeId;
+        _objectId = objectId;
         _checker = checker;
     }
 
-    public string Message => "The subject has the role on this resource already";
+    public string Message => "The client has the role on this entity already";
 
     public bool IsBroken()
     {
-        return _checker.IsAssigned(_subjectId, _roleCode, _scopeId);
+        return _checker.IsAssigned(_subjectId, _roleCode, _objectId);
     }
 }

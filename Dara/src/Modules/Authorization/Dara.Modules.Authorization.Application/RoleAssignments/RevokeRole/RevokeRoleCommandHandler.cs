@@ -1,38 +1,47 @@
 using Dara.BuildingBlocks.Application.Commands;
+using Dara.BuildingBlocks.Domain;
+using Dara.BuildingBlocks.Domain.Exceptions;
+using Dara.BuildingBlocks.Integration.Authorization;
+using Dara.Modules.Authorization.Application.Access;
+using Dara.Modules.Authorization.Application.Schema;
+using Dara.Modules.Authorization.Domain.Access;
 using Dara.Modules.Authorization.Domain.RoleAssignments;
 using Dara.Modules.Authorization.Domain.RoleAssignments.Rules;
-using Dara.Modules.Authorization.Domain.Roles;
+using Dara.Modules.Authorization.Domain.Schema.Rules;
 
 namespace Dara.Modules.Authorization.Application.RoleAssignments.RevokeRole;
 
-// every assignment is checked before any is removed, so a broken rule on one companion revokes nothing
 public class RevokeRoleCommandHandler : ICommandHandler<RevokeRoleCommand>
 {
-    private readonly IRoleAssignmentRepository _assignmentRepository;
-    private readonly IRoleRepository _roleRepository;
+    private readonly IRoleAssignmentRepository _assignments;
+    private readonly IRelationGraph _graph;
+    private readonly IAuthorizationSchemaProvider _schema;
 
-    public RevokeRoleCommandHandler(IRoleAssignmentRepository assignmentRepository, IRoleRepository roleRepository)
+    public RevokeRoleCommandHandler(IRoleAssignmentRepository assignments, IRelationGraph graph, IAuthorizationSchemaProvider schema)
     {
-        _assignmentRepository = assignmentRepository;
-        _roleRepository = roleRepository;
+        _assignments = assignments;
+        _graph = graph;
+        _schema = schema;
     }
 
     public async Task HandleAsync(RevokeRoleCommand command)
     {
-        var revokes = await Companions.ResolveAsync(_roleRepository, command.RoleCode, command.ScopeId, command.Companions);
+        var schema = _schema.Current;
+        var role = schema.FindRole(command.RoleCode);
+        Check(new RoleMustExistRule(role));
 
-        var assignments = new List<RoleAssignment>();
-        foreach (var (role, scopeId) in revokes)
-        {
-            var assignment = await _assignmentRepository.FindAsync(command.SubjectId, role.Code, scopeId);
-            Companions.Check(new RoleMustBeAssignedRule(assignment));
+        var assignment = await _assignments.FindAsync(EntityIds.Of(command.SubjectId), command.RoleCode, command.ObjectId);
+        Check(new RoleMustBeAssignedRule(assignment));
 
-            var granter = await SubjectAccess.ReadGranterAsync(_assignmentRepository, _roleRepository, command.SenderId, role.ScopeCode, scopeId);
-            assignment!.Revoke(granter, role);
-            assignments.Add(assignment);
-        }
+        var caller = Callers.Of(command.SenderId, await _assignments.GetOfSubjectAsync(EntityIds.Of(command.SenderId)));
+        var granter = await Callers.ReadGranterAsync(new AccessEvaluator(schema, _graph), schema, caller, role!, command.ObjectId);
+        assignment!.Revoke(granter);
+        _assignments.Remove(assignment);
+    }
 
-        foreach (var assignment in assignments)
-            _assignmentRepository.Remove(assignment);
+    private static void Check(IBuisnessRule rule)
+    {
+        if (rule.IsBroken())
+            throw new BuisnessRuleValidationException(rule);
     }
 }

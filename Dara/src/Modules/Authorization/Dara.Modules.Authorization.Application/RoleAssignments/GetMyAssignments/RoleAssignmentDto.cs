@@ -1,4 +1,4 @@
 namespace Dara.Modules.Authorization.Application.RoleAssignments.GetMyAssignments;
 
-// ScopeId Guid.Empty: on every resource of the scope (a global role, "*")
-public record RoleAssignmentDto(Guid SubjectId, string RoleCode, string ScopeCode, Guid ScopeId, List<string> PermissionCodes);
+// ObjectId "*": on every entity of the type (a global role)
+public record RoleAssignmentDto(Guid SubjectId, string RoleCode, string ObjectType, string ObjectId, List<string> PermissionCodes);

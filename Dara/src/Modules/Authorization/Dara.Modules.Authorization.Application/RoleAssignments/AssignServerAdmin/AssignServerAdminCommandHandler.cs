@@ -1,29 +1,31 @@
 using Dara.BuildingBlocks.Application.Commands;
+using Dara.BuildingBlocks.Integration.Authorization;
+using Dara.Modules.Authorization.Application.Schema;
 using Dara.Modules.Authorization.Domain.RoleAssignments;
-using Dara.Modules.Authorization.Domain.Roles;
 
 namespace Dara.Modules.Authorization.Application.RoleAssignments.AssignServerAdmin;
 
-// a second seed of the same subject changes nothing
+// a second seed of the same client changes nothing
 public class AssignServerAdminCommandHandler : ICommandHandler<AssignServerAdminCommand>
 {
-    private readonly IRoleAssignmentRepository _assignmentRepository;
-    private readonly IRoleRepository _roleRepository;
+    private readonly IRoleAssignmentRepository _assignments;
+    private readonly IAuthorizationSchemaProvider _schema;
 
-    public AssignServerAdminCommandHandler(IRoleAssignmentRepository assignmentRepository, IRoleRepository roleRepository)
+    public AssignServerAdminCommandHandler(IRoleAssignmentRepository assignments, IAuthorizationSchemaProvider schema)
     {
-        _assignmentRepository = assignmentRepository;
-        _roleRepository = roleRepository;
+        _assignments = assignments;
+        _schema = schema;
     }
 
     public async Task HandleAsync(AssignServerAdminCommand command)
     {
-        var role = await _roleRepository.FindByCodeAsync(AuthorizationRoles.ServerAdmin.Code)
-            ?? throw new InvalidOperationException($"role {AuthorizationRoles.ServerAdmin.Code} is not synchronized");
+        var role = _schema.Current.FindRole(AuthorizationAccessControl.ServerAdminRole)
+            ?? throw new InvalidOperationException($"role {AuthorizationAccessControl.ServerAdminRole} is not in the stored schema");
+        var subjectId = EntityIds.Of(command.SubjectId);
 
-        if (await _assignmentRepository.FindAsync(command.SubjectId, role.Code, RoleAssignment.AllResources) is not null)
+        if (await _assignments.FindAsync(subjectId, role.Code, RoleAssignment.AllEntities) is not null)
             return;
 
-        await _assignmentRepository.AddAsync(RoleAssignment.Assign(command.SubjectId, role, RoleAssignment.AllResources));
+        await _assignments.AddAsync(RoleAssignment.Assign(subjectId, role, RoleAssignment.AllEntities));
     }
 }

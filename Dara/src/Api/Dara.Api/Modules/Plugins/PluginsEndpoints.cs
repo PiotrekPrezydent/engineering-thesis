@@ -52,7 +52,8 @@ namespace Dara.Api.Modules.Plugins;
 
 // the panel manages collections, plugins and releases of the account and the installations on its clients (panel
 // cookie); the client device reads its plugins, downloads a file by hash and confirms it (client token). Uploads are
-// forms, so they need the antiforgery token of the panel
+// forms, so they need the antiforgery token of the panel. A change of a plugin or adding one to a collection needs a
+// permission on it (ADR-0035): the account that created the collection owns it and its plugins
 public static class PluginsEndpoints
 {
     // a change of an installation can meet another one saved first: the device confirms while the panel switches a
@@ -122,7 +123,7 @@ public static class PluginsEndpoints
             {
                 return PluginsProblems.Rejected(exception);
             }
-        });
+        }).RequirePermission(PluginCollectionPermission.AddPlugin, "collectionId");
     }
 
     private static void MapPlugins(IEndpointRouteBuilder app)
@@ -139,13 +140,13 @@ public static class PluginsEndpoints
         {
             await plugins.ExecuteCommandAsync(new ChangePluginDetailsCommand(pluginId, request.Name, request.Description));
             return TypedResults.NoContent();
-        });
+        }).RequirePermission(PluginPermission.Edit, "pluginId");
 
         group.MapDelete("/{pluginId:guid}", async (Guid pluginId, [FromServices] IPluginsModule plugins) =>
         {
             await plugins.ExecuteCommandAsync(new RemovePluginCommand(pluginId));
             return TypedResults.NoContent();
-        });
+        }).RequirePermission(PluginPermission.Remove, "pluginId");
 
         group.MapPost("/{pluginId:guid}/releases", async (Guid pluginId, IFormFile file, [FromServices] IPluginsModule plugins,
             [FromServices] IOptions<PluginUploadOptions> upload) =>
@@ -162,27 +163,27 @@ public static class PluginsEndpoints
             {
                 return PluginsProblems.Rejected(exception);
             }
-        });
+        }).RequirePermission(PluginPermission.Release, "pluginId");
 
         group.MapPut("/{pluginId:guid}/auto-update", async (Guid pluginId, AutoUpdateRequest request, [FromServices] IPluginsModule plugins) =>
         {
             await plugins.ExecuteCommandAsync(new SetPluginAutoUpdatePolicyCommand(pluginId, request.Enabled));
             return TypedResults.NoContent();
-        });
+        }).RequirePermission(PluginPermission.Edit, "pluginId");
 
         group.MapPut("/{pluginId:guid}/functions/{functionName}/description",
             async (Guid pluginId, string functionName, DescriptionRequest request, [FromServices] IPluginsModule plugins) =>
             {
                 await plugins.ExecuteCommandAsync(new DescribeFunctionCommand(pluginId, functionName, request.Description));
                 return TypedResults.NoContent();
-            });
+            }).RequirePermission(PluginPermission.Edit, "pluginId");
 
         group.MapPut("/{pluginId:guid}/functions/{functionName}/parameters/{parameterName}/description",
             async (Guid pluginId, string functionName, string parameterName, DescriptionRequest request, [FromServices] IPluginsModule plugins) =>
             {
                 await plugins.ExecuteCommandAsync(new DescribeParameterCommand(pluginId, functionName, parameterName, request.Description));
                 return TypedResults.NoContent();
-            });
+            }).RequirePermission(PluginPermission.Edit, "pluginId");
 
         group.MapPut("/{pluginId:guid}/functions/{functionName}/parameters/{parameterName}/binding",
             async (Guid pluginId, string functionName, string parameterName, BindParameterRequest request, [FromServices] IPluginsModule plugins) =>
@@ -192,14 +193,14 @@ public static class PluginsEndpoints
 
                 await plugins.ExecuteCommandAsync(new BindParameterCommand(pluginId, functionName, parameterName, request.VariableId, mode));
                 return TypedResults.NoContent();
-            });
+            }).RequirePermission(PluginPermission.Edit, "pluginId");
 
         group.MapDelete("/{pluginId:guid}/functions/{functionName}/parameters/{parameterName}/binding",
             async (Guid pluginId, string functionName, string parameterName, [FromServices] IPluginsModule plugins) =>
             {
                 await plugins.ExecuteCommandAsync(new UnbindParameterCommand(pluginId, functionName, parameterName));
                 return TypedResults.NoContent();
-            });
+            }).RequirePermission(PluginPermission.Edit, "pluginId");
 
         group.MapPost("/{pluginId:guid}/variables", async (Guid pluginId, DefineVariableRequest request, [FromServices] IPluginsModule plugins) =>
         {
@@ -209,13 +210,13 @@ public static class PluginsEndpoints
 
             var id = await plugins.ExecuteCommandAsync<DefineVariableCommand, Guid>(new DefineVariableCommand(pluginId, request.Key, type, request.DefaultJson));
             return (IResult)TypedResults.Created(PluginRoutes.Variable(pluginId, id), new CreatedResponse(id));
-        });
+        }).RequirePermission(PluginPermission.Edit, "pluginId");
 
         group.MapDelete("/{pluginId:guid}/variables/{variableId:guid}", async (Guid pluginId, Guid variableId, [FromServices] IPluginsModule plugins) =>
         {
             await plugins.ExecuteCommandAsync(new RemoveVariableCommand(pluginId, variableId));
             return TypedResults.NoContent();
-        });
+        }).RequirePermission(PluginPermission.Edit, "pluginId");
     }
 
     // plugins of a client of the account: what is installed, what could be, install and uninstall

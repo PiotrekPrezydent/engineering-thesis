@@ -8,7 +8,8 @@ using Dara.Modules.Plugins.Domain.Plugins.Rules;
 
 namespace Dara.Modules.Plugins.Domain.PluginCollections;
 
-// plugins someone manages and others subscribe; every collection is public until authorization comes
+// plugins someone manages and others subscribe; any account may subscribe a collection, its creator owns it and its
+// plugins (relations published to Authorization, ADR-0035)
 public class PluginCollection : Entity, IAggregateRoot
 {
     public PluginCollectionId Id { get; private set; }
@@ -46,7 +47,7 @@ public class PluginCollection : Entity, IAggregateRoot
         ContainerPath = isDefault ? $"server/{Id.Value}" : $"users/{creatorId.Value}/{Id.Value}";
 
         // the creator subscribes it at once
-        AddDomainEvent(new CollectionCreatedDomainEvent(Id, CreatorId));
+        AddDomainEvent(new CollectionCreatedDomainEvent(Id, CreatorId, FileStorageServerId));
     }
 
     public static PluginCollection Create(UserId creatorId, string name, string? description, FileStorageServer storageServer,

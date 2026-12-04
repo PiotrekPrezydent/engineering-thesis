@@ -1,48 +1,39 @@
 namespace Dara.BuildingBlocks.Application.Authorization;
 
-// a named set of permissions of one scope, e.g. "Plugins.Editor"; subjects get roles, never single permissions;
-// Subordinates: roles this role stands above, e.g. Plugins.Owner over Plugins.Manager; one of the same scope gives
-// this role its permissions (recursively) without declaring them; one of a child scope (its code is the code of
-// this scope, a dot and more, e.g. Plugins.Plugin.Function under Plugins.Plugin) is a companion role: it holds on
-// other resources (each function has its own id), so it is never flattened and a grant of this role through the
-// api passes it along with the ids of those resources;
-// ManageableRoleCodes: the roles of the same scope a holder of this role may grant and revoke on the same resource
-// (an owner all of them, a manager all but the owner)
-public sealed record RoleDefinition(string Code, ScopeDefinition Scope, IReadOnlyCollection<PermissionDefinition> Permissions)
+// a named set of permissions of one entity type, e.g. "groups.group#owner", the relation of a resource that gives permissions; a caller holds a role on an entity because a
+// relation gives it (ADR-0035), because the entity is the caller itself (HeldBySelf) or as an additional role granted
+// through the api or the seed; a role may allow no permission of its own and only carry access along the relations
+// (e.g. the parent of a plugin passes the roles of its collection);
+// Subordinates: roles of the same type this role stands above (an owner above a member): a holder of this role holds
+// them too, so their permissions are this role's permissions (recursively);
+// ManageableRoleCodes: the roles of the same type a holder of this role may grant and revoke as additional roles on the
+// same entity (with the permission <type>:manage_access);
+// HeldBySelf: every entity of the type holds this role on itself (a client on itself)
+public sealed record RoleDefinition(string Code, EntityTypeDefinition EntityType, IReadOnlyCollection<PermissionDefinition> Permissions)
 {
     public IReadOnlyCollection<RoleDefinition> Subordinates { get; init; } = [];
 
     public IReadOnlyCollection<string> ManageableRoleCodes { get; init; } = [];
 
-    // its own permissions and those of its subordinates of the same scope, recursively; a cycle (an invalid
-    // definition) ends the walk
+    public bool HeldBySelf { get; init; }
+
+    // its own permissions and those of its subordinates, recursively; a cycle (an invalid definition) ends the walk
     public IReadOnlyList<PermissionDefinition> AllPermissions()
     {
         var permissions = new List<PermissionDefinition>();
-        Walk(this, permissions, new List<RoleDefinition>(), new HashSet<string>(StringComparer.Ordinal));
-        return permissions.Distinct().ToList();
-    }
-
-    // the subordinates of a child scope, of this role and of its subordinates of the same scope
-    public IReadOnlyList<RoleDefinition> CompanionRoles()
-    {
-        var companions = new List<RoleDefinition>();
-        Walk(this, new List<PermissionDefinition>(), companions, new HashSet<string>(StringComparer.Ordinal));
-        return companions.DistinctBy(r => r.Code, StringComparer.Ordinal).ToList();
-    }
-
-    private void Walk(RoleDefinition role, List<PermissionDefinition> permissions, List<RoleDefinition> companions, HashSet<string> visited)
-    {
-        if (!visited.Add(role.Code))
-            return;
-
-        permissions.AddRange(role.Permissions);
-        foreach (var subordinate in role.Subordinates)
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        var pending = new Stack<RoleDefinition>([this]);
+        while (pending.Count > 0)
         {
-            if (subordinate.Scope.Code == Scope.Code)
-                Walk(subordinate, permissions, companions, visited);
-            else
-                companions.Add(subordinate);
+            var role = pending.Pop();
+            if (!visited.Add(role.Code))
+                continue;
+
+            permissions.AddRange(role.Permissions);
+            foreach (var subordinate in role.Subordinates)
+                pending.Push(subordinate);
         }
+
+        return permissions.Distinct().ToList();
     }
 }

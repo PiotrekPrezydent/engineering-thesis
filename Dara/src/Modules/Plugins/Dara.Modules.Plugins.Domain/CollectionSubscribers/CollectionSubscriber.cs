@@ -23,6 +23,8 @@ public class CollectionSubscriber : Entity, IAggregateRoot
     {
         Id = userId;
         _subscriptions = defaultCollections.Distinct().Select(c => new Subscription(c)).ToList();
+        foreach (var subscription in _subscriptions)
+            AddDomainEvent(new CollectionSubscribedDomainEvent(Id, subscription.CollectionId));
     }
 
     // on NewUserCreatedIntegrationEvent, with every default collection
@@ -36,12 +38,14 @@ public class CollectionSubscriber : Entity, IAggregateRoot
         return _subscriptions.Any(s => s.CollectionId == collectionId);
     }
 
-    // every collection is public until authorization comes
+    // every collection may be subscribed; the subscription lets the account and its clients read it (ADR-0035)
     public void Subscribe(PluginCollection collection)
     {
         CheckRule(new CollectionCannotBeSubscribedTwiceRule(_subscriptions, collection.Id));
 
         _subscriptions.Add(new Subscription(collection.Id));
+
+        AddDomainEvent(new CollectionSubscribedDomainEvent(Id, collection.Id));
     }
 
     // plugins of the collection leave every client of this account by internal commands

@@ -2,8 +2,8 @@ using Dara.BuildingBlocks.Domain;
 
 namespace Dara.Modules.Authorization.Domain.RoleAssignments.Rules;
 
-// only a subject with the permission that manages access in the scope ("<scope path>.manage_access"), on that
-// resource, grants and revokes its roles
+// only a client with the permission that manages access to the entity ("<type>.manage_access"), by a relation or an
+// additional role, grants and revokes additional roles on it
 public class GranterMustManageAccessRule : IBuisnessRule
 {
     private readonly GranterAccess _granter;
@@ -13,7 +13,7 @@ public class GranterMustManageAccessRule : IBuisnessRule
         _granter = granter;
     }
 
-    public string Message => "The caller does not manage access to this resource";
+    public string Message => "The caller does not manage access to this entity";
 
     public bool IsBroken()
     {

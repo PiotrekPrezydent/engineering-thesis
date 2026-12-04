@@ -54,6 +54,8 @@ public class Plugin : Entity, IAggregateRoot
         _variables = [];
 
         AddRelease(collection, contents);
+
+        AddDomainEvent(new PluginCreatedDomainEvent(Id, CollectionId));
     }
 
     // only through PluginCollection.AddPlugin, which checks the name in the collection

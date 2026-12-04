@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.Modules.Groups.Domain.Members;
 using Dara.Modules.Authorization.Infrastructure;
+using Dara.Modules.Groups.Application;
 using Dara.Modules.Groups.Infrastructure;
 using Dara.Api.Common.Authentication;
 using Dara.Api.Modules.Orchestration;
@@ -160,6 +161,9 @@ public class AppHubTestHost : IAsyncDisposable
             await ModulesHost.WaitUntilAsync(async () => await QueryAsync<IOrchestrationModule, GroupAgentSettingsDto?>(module =>
                     module.ExecuteQueryAsync<GetGroupAgentSettingsQuery, GroupAgentSettingsDto?>(new GetGroupAgentSettingsQuery(group.GroupId, client.ClientId))) is not null,
                 $"{client.Identifier} in the orchestration group {groupName}");
+
+        // the relations of the group reach Authorization after the save: the panel of the owner sets up the agent
+        await ownerPanel.WaitUntilAllowedAsync(GroupPermission.Configure.Value, group.GroupId);
 
         return group;
     }
