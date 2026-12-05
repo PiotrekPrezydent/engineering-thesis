@@ -17,69 +17,72 @@ using Microsoft.AspNetCore.SignalR.Client;
 
 namespace Dara.Api.SystemTests.ClientServer;
 
-// the mechanism of ADR-0035 on probes of the test host (endpoints and hub methods marked with permissions of Identity)
-// and the endpoints of Authorization; the caller is the client of a token or the panel client of the account of the
-// panel cookie; access comes from the relations Identity publishes (the panel owns the account and so every client of
-// it; a hub client reads the account and acts only as itself) and from additional roles
+// the checks of the api on probes of the test host (endpoints and hub methods marked with permissions of Identity) and
+// the endpoints of Authorization; the caller is the client of a token or the panel client of the account of the panel
+// cookie; access comes from the relations Identity publishes (the panel is the main panel of the account and acts for
+// every client of it; a hub client reads the account and acts only as itself) and from relations granted through the
+// api
 public class AuthorizationEndpointsTests
 {
-    private const string ClientProbe = "/test/clients/{clientId}/change-context";
+    private const string ManageProbe = "/test/users/{userId}/manage";
     private const string AccountProbe = "/test/users/{userId}/read";
     private const string BothProbe = "/test/users/{userId}/clients/{clientId}";
     private const string ProbeHubPath = "/test/probe-hub";
 
     private static void MapProbes(WebApplication app)
     {
-        app.MapGet(ClientProbe, () => Results.Ok()).RequirePermission(ClientPermission.ManageAccess, "clientId");
+        app.MapGet(ManageProbe, () => Results.Ok()).RequirePermission(UserPermission.Manage, "userId");
         app.MapGet(AccountProbe, () => Results.Ok()).RequirePermission(UserPermission.Read, "userId");
         app.MapGet(BothProbe, () => Results.Ok())
             .RequirePermission(UserPermission.Read, "userId")
-            .RequirePermission(ClientPermission.ManageAccess, "clientId");
+            .RequirePermission(ClientPermission.ActAs, "clientId");
         app.MapHub<ProbeHub>(ProbeHubPath).RequireAuthorization(AuthPolicies.Client);
     }
 
     [Fact]
-    public async Task ThePanelOwnsTheAccountAndItsClientsAndAHubClientOnlyActsAsItself()
+    public async Task ThePanelActsForTheClientsOfItsAccountAndAHubClientOnlyAsItself()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var host = await AppHubTestHost.StartAsync(cancellationToken, mapExtra: MapProbes);
         var alice = await NewClientAsync(host, "authz-alice");
         var panel = await host.SignInAccountAsync("authz-alice");
 
-        var manages = await CheckAsPanelAsync(host, panel, UserPermission.ManageClients.Value, alice.UserId);
+        var manages = await CheckAsPanelAsync(host, panel, UserPermission.Manage.Value, alice.UserId);
         Assert.True(manages.Allowed);
-        Assert.EndsWith("#main_panel@caller", manages.Via);
-        Assert.True((await CheckAsPanelAsync(host, panel, ClientPermission.ManageAccess.Value, alice.ClientId)).Allowed);
-        // the hub client is an authorized client of the account: it reads the account but manages neither it nor itself
+        Assert.Contains($"identity.user:{alice.UserId}#main_panel@identity.client:", manages.Via);
+        var actsAs = await CheckAsPanelAsync(host, panel, ClientPermission.ActAs.Value, alice.ClientId);
+        Assert.True(actsAs.Allowed);
+        Assert.StartsWith($"identity.client:{alice.ClientId}#account@identity.user:{alice.UserId} > ", actsAs.Via);
+
+        // the hub client is an authorized client of the account: it reads the account but does not manage it
         Assert.True((await CheckAsync(host, alice.AccessToken, UserPermission.Read.Value, alice.UserId)).Allowed);
-        Assert.False((await CheckAsync(host, alice.AccessToken, UserPermission.ManageClients.Value, alice.UserId)).Allowed);
-        Assert.False((await CheckAsync(host, alice.AccessToken, ClientPermission.ManageAccess.Value, alice.ClientId)).Allowed);
+        Assert.False((await CheckAsync(host, alice.AccessToken, UserPermission.Manage.Value, alice.UserId)).Allowed);
+        Assert.EndsWith("is the caller", (await CheckAsync(host, alice.AccessToken, ClientPermission.ActAs.Value, alice.ClientId)).Via);
 
-        // relations are no additional roles
-        Assert.Empty(await GetAsync<List<RoleAssignmentSnapshot>>(host, AuthorizationRoutes.MyAssignments, alice.AccessToken));
+        var mine = await GetAsync<List<RelationTupleSnapshot>>(host, AuthorizationRoutes.MyRelations, alice.AccessToken);
+        Assert.Contains(mine, t => t is { ObjectType: "identity.user", Relation: "authorized_client" } && t.ObjectId == alice.UserId.ToString());
 
-        var roles = await GetAsync<List<RoleSnapshot>>(host, AuthorizationRoutes.Roles, alice.AccessToken);
-        Assert.Contains(roles, r => r is { Code: "identity.user#main_panel", EntityType: "identity.user", Module: "identity" });
-        Assert.Contains(roles, r => r is { Code: "plugins.plugin_collection#owner", EntityType: "plugins.plugin_collection" });
-        Assert.Contains(roles, r => r is { Code: "authorization.server#admin", EntityType: "authorization.server" });
+        var schema = await GetAsync<List<AccessResourceSnapshot>>(host, AuthorizationRoutes.Schema, alice.AccessToken);
+        Assert.Contains(schema, r => r is { Type: "identity.user", Module: "identity" } && r.Relations.Any(x => x is { Name: "main_panel", SubjectType: "identity.client" }));
+        Assert.Contains(schema, r => r.Type == "plugins.plugin_collection" && r.Relations.Any(x => x is { Name: "editor", Grantable: true }));
+        Assert.Contains(schema, r => r.Type == "authorization.server");
     }
 
     [Fact]
-    public async Task AMarkedEndpointAllowsOnlyWhatTheRelationsAndAdditionalRolesOfTheCallerGive()
+    public async Task AMarkedEndpointAllowsOnlyWhatTheRelationsOfTheCallerGive()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var host = await AppHubTestHost.StartAsync(cancellationToken, mapExtra: MapProbes);
         var alice = await NewClientAsync(host, "authz-owner");
         var bob = await NewClientAsync(host, "authz-guest");
         var panel = await host.SignInAccountAsync("authz-owner");
-        var clientProbe = ClientProbe.Replace("{clientId}", alice.ClientId.ToString());
+        var manageProbe = ManageProbe.Replace("{userId}", alice.UserId.ToString());
         var accountProbe = AccountProbe.Replace("{userId}", alice.UserId.ToString());
-        var bothProbe = BothProbe.Replace("{userId}", alice.UserId.ToString()).Replace("{clientId}", alice.ClientId.ToString());
 
-        Assert.Equal(HttpStatusCode.OK, (await host.SendAsPanelAsync(HttpMethod.Get, clientProbe, panel)).StatusCode);
-        await AssertProblemAsync(await SendAsync(host, HttpMethod.Get, clientProbe, alice.AccessToken), HttpStatusCode.Forbidden, AuthorizationErrorCodes.Forbidden);
-        await AssertProblemAsync(await SendAsync(host, HttpMethod.Get, clientProbe, bob.AccessToken), HttpStatusCode.Forbidden, AuthorizationErrorCodes.Forbidden);
-        await AssertProblemAsync(await host.SendAsPanelAsync(HttpMethod.Get, ClientProbe.Replace("{clientId}", "not-a-guid"), panel),
+        Assert.Equal(HttpStatusCode.OK, (await host.SendAsPanelAsync(HttpMethod.Get, manageProbe, panel)).StatusCode);
+        await AssertProblemAsync(await SendAsync(host, HttpMethod.Get, manageProbe, alice.AccessToken), HttpStatusCode.Forbidden, AuthorizationErrorCodes.Forbidden);
+        await AssertProblemAsync(await SendAsync(host, HttpMethod.Get, manageProbe, bob.AccessToken), HttpStatusCode.Forbidden, AuthorizationErrorCodes.Forbidden);
+        await AssertProblemAsync(await host.SendAsPanelAsync(HttpMethod.Get, ManageProbe.Replace("{userId}", "not-a-guid"), panel),
             HttpStatusCode.BadRequest, AuthorizationErrorCodes.InvalidObjectId);
 
         // every client of the account reads it (identity.user#authorized_client), a client of another account does not
@@ -87,87 +90,52 @@ public class AuthorizationEndpointsTests
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(host, HttpMethod.Get, accountProbe, alice.AccessToken)).StatusCode);
         await AssertProblemAsync(await SendAsync(host, HttpMethod.Get, accountProbe, bob.AccessToken), HttpStatusCode.Forbidden, AuthorizationErrorCodes.Forbidden);
 
-        // two marks: both are checked
-        Assert.Equal(HttpStatusCode.OK, (await host.SendAsPanelAsync(HttpMethod.Get, bothProbe, panel)).StatusCode);
-        await AssertProblemAsync(await SendAsync(host, HttpMethod.Get, bothProbe, alice.AccessToken), HttpStatusCode.Forbidden, AuthorizationErrorCodes.Forbidden);
+        // two marks: both are checked; bob acts as himself but does not read the account of alice
+        var both = BothProbe.Replace("{userId}", alice.UserId.ToString());
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(host, HttpMethod.Get, both.Replace("{clientId}", alice.ClientId.ToString()), alice.AccessToken)).StatusCode);
+        await AssertProblemAsync(await SendAsync(host, HttpMethod.Get, both.Replace("{clientId}", bob.ClientId.ToString()), bob.AccessToken),
+            HttpStatusCode.Forbidden, AuthorizationErrorCodes.Forbidden);
+        await AssertProblemAsync(await SendAsync(host, HttpMethod.Get, both.Replace("{clientId}", bob.ClientId.ToString()), alice.AccessToken),
+            HttpStatusCode.Forbidden, AuthorizationErrorCodes.Forbidden);
     }
 
     [Fact]
-    public async Task GrantsAndRevokesOfAdditionalRolesFollowTheAccessOfTheCaller()
+    public async Task ThePanelSharesACollectionThroughAGrantableRelationAndTakesItBack()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var host = await AppHubTestHost.StartAsync(cancellationToken, mapExtra: MapProbes);
-        var alice = await NewClientAsync(host, "authz-sharer");
-        var bob = await NewClientAsync(host, "authz-receiver");
-        var panel = await host.SignInAccountAsync("authz-sharer");
-        var clientProbe = ClientProbe.Replace("{clientId}", alice.ClientId.ToString());
-        var accountProbe = AccountProbe.Replace("{userId}", alice.UserId.ToString());
-        var holdAlicesClient = new RoleAssignmentRequest(bob.ClientId, "identity.client#owner", alice.ClientId.ToString());
-        var viewAlicesAccount = new RoleAssignmentRequest(bob.ClientId, "identity.user#authorized_client", alice.UserId.ToString());
-
-        // neither bob nor the hub client of alice manages access to that client
-        await AssertProblemAsync(await SendAsync(host, HttpMethod.Post, AuthorizationRoutes.Assignments, bob.AccessToken, holdAlicesClient),
-            HttpStatusCode.Forbidden, AuthorizationErrorCodes.Forbidden);
-        await AssertProblemAsync(await SendAsync(host, HttpMethod.Post, AuthorizationRoutes.Assignments, alice.AccessToken, holdAlicesClient),
-            HttpStatusCode.Forbidden, AuthorizationErrorCodes.Forbidden);
-
-        Assert.Equal(HttpStatusCode.NoContent, (await host.SendAsPanelAsync(HttpMethod.Post, AuthorizationRoutes.Assignments, panel, holdAlicesClient)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await SendAsync(host, HttpMethod.Get, clientProbe, bob.AccessToken)).StatusCode);
-        var check = await CheckAsync(host, bob.AccessToken, ClientPermission.ManageAccess.Value, alice.ClientId);
-        Assert.Equal($"role identity.client#owner on identity.client:{alice.ClientId}", check.Via);
-        Assert.Contains(await GetAsync<List<RoleAssignmentSnapshot>>(host, AuthorizationRoutes.MyAssignments, bob.AccessToken),
-            a => a is { RoleCode: "identity.client#owner", EntityType: "identity.client" } && a.ObjectId == alice.ClientId.ToString());
-        await AssertProblemAsync(await host.SendAsPanelAsync(HttpMethod.Post, AuthorizationRoutes.Assignments, panel, holdAlicesClient),
-            HttpStatusCode.Conflict, AuthorizationErrorCodes.AlreadyAssigned);
-        await AssertProblemAsync(await host.SendAsPanelAsync(HttpMethod.Post, AuthorizationRoutes.Assignments, panel, holdAlicesClient with { RoleCode = "identity.client#nobody" }),
-            HttpStatusCode.NotFound, AuthorizationErrorCodes.RoleNotFound);
-        await AssertProblemAsync(await host.SendAsPanelAsync(HttpMethod.Post, AuthorizationRoutes.Assignments, panel, viewAlicesAccount with { ObjectId = "*" }),
-            HttpStatusCode.BadRequest, AuthorizationErrorCodes.GlobalAssignment);
-
-        // the panel of alice lets the client of bob see her account; a viewer manages no access there
-        Assert.Equal(HttpStatusCode.NoContent, (await host.SendAsPanelAsync(HttpMethod.Post, AuthorizationRoutes.Assignments, panel, viewAlicesAccount)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await SendAsync(host, HttpMethod.Get, accountProbe, bob.AccessToken)).StatusCode);
-        await AssertProblemAsync(await SendAsync(host, HttpMethod.Post, AuthorizationRoutes.Assignments, bob.AccessToken, viewAlicesAccount with { RoleCode = "identity.user#main_panel" }),
-            HttpStatusCode.Forbidden, AuthorizationErrorCodes.Forbidden);
-
-        Assert.Equal(HttpStatusCode.NoContent, (await host.SendAsPanelAsync(HttpMethod.Post, AuthorizationRoutes.Revoke, panel, holdAlicesClient)).StatusCode);
-        await AssertProblemAsync(await SendAsync(host, HttpMethod.Get, clientProbe, bob.AccessToken), HttpStatusCode.Forbidden, AuthorizationErrorCodes.Forbidden);
-        await AssertProblemAsync(await host.SendAsPanelAsync(HttpMethod.Post, AuthorizationRoutes.Revoke, panel, holdAlicesClient),
-            HttpStatusCode.NotFound, AuthorizationErrorCodes.AssignmentNotFound);
-    }
-
-    [Fact]
-    public async Task ThePanelSharesACollectionThroughAManagedRelationAndTakesItBack()
-    {
-        var cancellationToken = TestContext.Current.CancellationToken;
-        await using var host = await AppHubTestHost.StartAsync(cancellationToken, mapExtra: MapProbes);
-        await NewClientAsync(host, "authz-collector");
+        var alice = await NewClientAsync(host, "authz-collector");
         var bob = await NewClientAsync(host, "authz-editor");
         var alicePanel = new PanelTestClient(host, await host.SignInAccountAsync("authz-collector"));
         var bobPanel = await host.SignInAccountAsync("authz-editor");
         var collection = await alicePanel.CreateCollectionAsync("authz-shared");
         var addPlugin = PluginCollectionPermission.AddPlugin.Value;
-        var authorized = new RelationRequest(PluginsAccessControl.PluginCollection, collection.ToString(), PluginCollectionRelation.Authorized.Value,
+        var editor = new RelationRequest(PluginsAccessControl.PluginCollection, collection.ToString(), PluginCollectionRelation.Editor.Value,
             IdentityAccessControl.User, bob.UserId.ToString());
 
-        // bob may not share a collection of alice; a subscription is a fact of Plugins, not a relation of the api
+        // bob may not share a collection of alice; a subscription and the relations of an account are facts of their
+        // modules, not relations of the api
         Assert.False((await CheckAsPanelAsync(host, bobPanel, addPlugin, collection)).Allowed);
-        await AssertProblemAsync(await host.SendAsPanelAsync(HttpMethod.Post, AuthorizationRoutes.Relations, bobPanel, authorized),
+        await AssertProblemAsync(await host.SendAsPanelAsync(HttpMethod.Post, AuthorizationRoutes.Relations, bobPanel, editor),
             HttpStatusCode.Forbidden, AuthorizationErrorCodes.Forbidden);
         await AssertProblemAsync(await alicePanel.SendAsync(HttpMethod.Post, AuthorizationRoutes.Relations,
-            authorized with { Relation = PluginCollectionRelation.Subscriber.Value }), HttpStatusCode.BadRequest, AuthorizationErrorCodes.RelationNotManaged);
+            editor with { Relation = PluginCollectionRelation.Subscriber.Value }), HttpStatusCode.BadRequest, AuthorizationErrorCodes.RelationNotGrantable);
+        await AssertProblemAsync(await alicePanel.SendAsync(HttpMethod.Post, AuthorizationRoutes.Relations,
+                new RelationRequest(IdentityAccessControl.User, alice.UserId.ToString(), UserRelation.AuthorizedClient.Value, IdentityAccessControl.Client,
+                    bob.ClientId.ToString())),
+            HttpStatusCode.BadRequest, AuthorizationErrorCodes.RelationNotGrantable);
 
         // the panel of bob adds plugins, every client of his account only reads the collection
-        Assert.Equal(HttpStatusCode.NoContent, (await alicePanel.SendAsync(HttpMethod.Post, AuthorizationRoutes.Relations, authorized)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await alicePanel.SendAsync(HttpMethod.Post, AuthorizationRoutes.Relations, editor)).StatusCode);
         Assert.True((await CheckAsPanelAsync(host, bobPanel, addPlugin, collection)).Allowed);
         Assert.True((await CheckAsync(host, bob.AccessToken, PluginCollectionPermission.Read.Value, collection)).Allowed);
         Assert.False((await CheckAsync(host, bob.AccessToken, addPlugin, collection)).Allowed);
-        await AssertProblemAsync(await alicePanel.SendAsync(HttpMethod.Post, AuthorizationRoutes.Relations, authorized),
+        await AssertProblemAsync(await alicePanel.SendAsync(HttpMethod.Post, AuthorizationRoutes.Relations, editor),
             HttpStatusCode.Conflict, AuthorizationErrorCodes.AlreadyRelated);
 
-        Assert.Equal(HttpStatusCode.NoContent, (await alicePanel.SendAsync(HttpMethod.Post, AuthorizationRoutes.RevokeRelation, authorized)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await alicePanel.SendAsync(HttpMethod.Post, AuthorizationRoutes.RevokeRelation, editor)).StatusCode);
         Assert.False((await CheckAsPanelAsync(host, bobPanel, addPlugin, collection)).Allowed);
-        await AssertProblemAsync(await alicePanel.SendAsync(HttpMethod.Post, AuthorizationRoutes.RevokeRelation, authorized),
+        await AssertProblemAsync(await alicePanel.SendAsync(HttpMethod.Post, AuthorizationRoutes.RevokeRelation, editor),
             HttpStatusCode.NotFound, AuthorizationErrorCodes.RelationNotFound);
     }
 
@@ -178,22 +146,20 @@ public class AuthorizationEndpointsTests
         await using var host = await AppHubTestHost.StartAsync(cancellationToken, mapExtra: MapProbes);
         var alice = await NewClientAsync(host, "authz-hub-owner");
         var bob = await NewClientAsync(host, "authz-hub-guest");
-        var panel = await host.SignInAccountAsync("authz-hub-owner");
-        var holdAlicesClient = new RoleAssignmentRequest(bob.ClientId, "identity.client#owner", alice.ClientId.ToString());
-        Assert.Equal(HttpStatusCode.NoContent, (await host.SendAsPanelAsync(HttpMethod.Post, AuthorizationRoutes.Assignments, panel, holdAlicesClient)).StatusCode);
 
         await using var connection = new HubConnectionBuilder()
             .WithUrl(new Uri(host.Http.BaseAddress!, ProbeHubPath), options => options.AccessTokenProvider = () => Task.FromResult<string?>(bob.AccessToken))
             .Build();
         await connection.StartAsync(cancellationToken);
 
-        Assert.Equal("ok", await connection.InvokeAsync<string>(nameof(ProbeHub.ManageClientAccess), alice.ClientId, cancellationToken));
-        var own = await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync<string>(nameof(ProbeHub.ManageClientAccess), bob.ClientId, cancellationToken));
-        Assert.Contains(AuthorizationErrorCodes.Forbidden, own.Message);
+        Assert.Equal("ok", await connection.InvokeAsync<string>(nameof(ProbeHub.ActAs), bob.ClientId, cancellationToken));
+        var other = await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync<string>(nameof(ProbeHub.ActAs), alice.ClientId, cancellationToken));
+        Assert.Contains(AuthorizationErrorCodes.Forbidden, other.Message);
 
-        // the role on the client of alice is no role on her account
+        // bob acts as himself, but the account of alice is not his to read
+        Assert.Equal("ok", await connection.InvokeAsync<string>(nameof(ProbeHub.ReadAccountOf), bob.UserId, bob.ClientId, cancellationToken));
         var second = await Assert.ThrowsAsync<HubException>(() =>
-            connection.InvokeAsync<string>(nameof(ProbeHub.ReadAccountOf), alice.UserId, alice.ClientId, cancellationToken));
+            connection.InvokeAsync<string>(nameof(ProbeHub.ReadAccountOf), alice.UserId, bob.ClientId, cancellationToken));
         Assert.Contains(AuthorizationErrorCodes.Forbidden, second.Message);
     }
 
@@ -210,16 +176,15 @@ public class AuthorizationEndpointsTests
 
         await ModulesHost.WaitUntilAsync(async () => !(await CheckAsPanelAsync(host, cookie, ClientPermission.Read.Value, alice.ClientId)).Allowed,
             "the panel no longer reaches the revoked client");
-        Assert.True((await CheckAsPanelAsync(host, cookie, UserPermission.ManageClients.Value, alice.UserId)).Allowed);
+        Assert.True((await CheckAsPanelAsync(host, cookie, UserPermission.Manage.Value, alice.UserId)).Allowed);
     }
-
-    // an account with one client whose relations from Identity have arrived in Authorization: the panel owns the client
+    // an account with one client whose relations from Identity have arrived in Authorization: the panel acts for the client
     private static async Task<AuthTokensResponse> NewClientAsync(AppHubTestHost host, string login)
     {
         await host.RegisterAsync(login);
         var tokens = await host.RegisterClientAsync(login);
         var panel = await host.SignInAccountAsync(login);
-        await ModulesHost.WaitUntilAsync(async () => (await CheckAsPanelAsync(host, panel, ClientPermission.ManageAccess.Value, tokens.ClientId)).Allowed,
+        await ModulesHost.WaitUntilAsync(async () => (await CheckAsPanelAsync(host, panel, ClientPermission.ActAs.Value, tokens.ClientId)).Allowed,
             $"the relations of {login}");
         return tokens;
     }
@@ -271,10 +236,10 @@ public class AuthorizationEndpointsTests
 // a hub of the tests only, so no method of AppHub is marked
 public class ProbeHub : Hub
 {
-    [RequirePermission(typeof(ClientPermission), nameof(ClientPermission.ManageAccess), ObjectIdArgument = "clientId")]
-    public string ManageClientAccess(Guid clientId) => "ok";
+    [RequirePermission(typeof(ClientPermission), nameof(ClientPermission.ActAs), ObjectIdArgument = "clientId")]
+    public string ActAs(Guid clientId) => "ok";
 
-    [RequirePermission(typeof(ClientPermission), nameof(ClientPermission.ManageAccess), ObjectIdArgument = "clientId")]
+    [RequirePermission(typeof(ClientPermission), nameof(ClientPermission.ActAs), ObjectIdArgument = "clientId")]
     [RequirePermission(typeof(UserPermission), nameof(UserPermission.Read), ObjectIdArgument = "userId")]
     public string ReadAccountOf(Guid userId, Guid clientId) => "ok";
 }

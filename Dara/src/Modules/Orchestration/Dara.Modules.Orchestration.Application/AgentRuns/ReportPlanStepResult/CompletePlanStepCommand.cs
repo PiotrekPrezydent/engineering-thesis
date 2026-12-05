@@ -6,7 +6,7 @@ using Dara.Modules.Orchestration.Domain.Participants;
 
 namespace Dara.Modules.Orchestration.Application.AgentRuns.ReportPlanStepResult;
 
-// the client answers with the step id only; null result for a function without one (TASK-ENG-046-D05)
+// the client answers with the step id only; null result for a function without one
 public record CompletePlanStepCommand(Guid StepId, Guid ClientId, string? ResultJson) : ICommand;
 
 public class CompletePlanStepCommandHandler : ICommandHandler<CompletePlanStepCommand>

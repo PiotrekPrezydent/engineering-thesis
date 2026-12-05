@@ -1,13 +1,9 @@
 namespace Dara.Modules.Authorization.Domain.Access;
 
-// the stored relation tuples as a graph the evaluator walks, one query per step of an access path
+// the stored relation tuples as a graph the evaluator walks, one query per relation of an object
 public interface IRelationGraph
 {
-    // the subjects of the tuples object#relation@subject of the given objects of one type ("*" included as it is)
-    public Task<IReadOnlyCollection<string>> GetSubjectIdsAsync(string objectType, IReadOnlyCollection<string> objectIds, string relation,
+    // the subjects of the tuples object#relation@subject of one object whose subject is of the given type
+    public Task<IReadOnlyList<string>> GetSubjectIdsAsync(string objectType, string objectId, string relation, string subjectType,
         CancellationToken cancellationToken = default);
-
-    // whether a tuple of one of the objects names one of the subjects
-    public Task<bool> HasSubjectAsync(string objectType, IReadOnlyCollection<string> objectIds, string relation,
-        IReadOnlyCollection<string> subjectIds, CancellationToken cancellationToken = default);
 }

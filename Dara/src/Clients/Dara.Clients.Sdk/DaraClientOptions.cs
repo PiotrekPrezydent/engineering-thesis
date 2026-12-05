@@ -1,7 +1,7 @@
 namespace Dara.Clients.Sdk;
 
 // where the client talks to and where its instance keeps its files (state.json, plugins/); tests give the address of a
-// host on a random port and a temporary folder (TASK-ENG-047-D05)
+// host on a random port and a temporary folder
 public sealed record DaraClientOptions(Uri ServerUrl, string DataFolder)
 {
     public const string DefaultInstance = "default";

@@ -38,7 +38,7 @@ public class CollectionSubscriber : Entity, IAggregateRoot
         return _subscriptions.Any(s => s.CollectionId == collectionId);
     }
 
-    // every collection may be subscribed; the subscription lets the account and its clients read it (ADR-0035)
+    // every collection may be subscribed; the subscription lets the account and its clients read it
     public void Subscribe(PluginCollection collection)
     {
         CheckRule(new CollectionCannotBeSubscribedTwiceRule(_subscriptions, collection.Id));

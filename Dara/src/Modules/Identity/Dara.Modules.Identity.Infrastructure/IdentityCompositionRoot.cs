@@ -71,20 +71,17 @@ public class IdentityCompositionRoot : ModuleCompositionRootBase
         services.AddScoped<PanelSignInAuthenticator>();
     }
 
-    // the account and its clients (ADR-0035, point 13): the panel changes what the account may change, every client
-    // of the account acts for it and reads what it reads, the panel controls every client of the account; a client
-    // is the caller and acts as itself
+    // the account and its clients: every client of the account reads what the account reads, its panel changes what
+    // the account may change and acts for every client of the account; a client is the caller and acts as itself
     protected override void ConfigureAccessControl(AccessControlOptions options)
     {
         options.AddResourcePolicy<UserResource, UserRelation, UserPermission>(user =>
         {
-            user.Relation(UserRelation.MainPanel).From<ClientResource>().Direct()
-                .Grants(UserPermission.ManageClients, UserPermission.ManageAccess)
-                .Includes(UserRelation.AuthorizedClient)
-                .Manages(UserRelation.MainPanel, UserRelation.AuthorizedClient)
+            user.Relation(UserRelation.MainPanel).Of<ClientResource>()
+                .Grants(UserPermission.Read, UserPermission.Manage)
                 .EstablishedOn<PanelClientCreatedDomainEvent>(e => (e.UserId.Value, e.ClientId.Value));
 
-            user.Relation(UserRelation.AuthorizedClient).From<ClientResource>().Direct()
+            user.Relation(UserRelation.AuthorizedClient).Of<ClientResource>()
                 .Grants(UserPermission.Read)
                 .EstablishedOn<PanelClientCreatedDomainEvent>(e => (e.UserId.Value, e.ClientId.Value))
                 .EstablishedOn<UserClientRegisteredDomainEvent>(e => (e.UserId.Value, e.ClientId.Value));
@@ -92,17 +89,16 @@ public class IdentityCompositionRoot : ModuleCompositionRootBase
 
         options.AddResourcePolicy<ClientResource, ClientRelation, ClientPermission>(client =>
         {
-            client.IsCaller();
-            client.Relation(ClientRelation.Actor).HeldBySelf();
+            client.IsCaller(ClientPermission.ActAs);
+            client.SelfGrants(ClientPermission.ActAs, ClientPermission.Read);
 
-            client.Relation(ClientRelation.Owner).Through(UserRelation.MainPanel)
-                .Grants(ClientPermission.Read, ClientPermission.ManageAccess)
-                .Includes(ClientRelation.Actor)
-                .Manages(ClientRelation.Owner, ClientRelation.Actor)
+            client.Relation(ClientRelation.Account).Of<UserResource>()
+                .Passes(UserPermission.Manage).As(ClientPermission.ActAs)
+                .Passes(UserPermission.Read).As(ClientPermission.Read)
                 .EstablishedOn<PanelClientCreatedDomainEvent>(e => (e.ClientId.Value, e.UserId.Value))
                 .EstablishedOn<UserClientRegisteredDomainEvent>(e => (e.ClientId.Value, e.UserId.Value));
 
-            // a revoked client is gone for good: its tuples and additional roles, on it and as a subject, disappear
+            // a revoked client is gone for good: its tuples, on it and as a subject, disappear
             client.RemovedOn<UserClientRevokedDomainEvent>(e => e.ClientId.Value);
         });
     }

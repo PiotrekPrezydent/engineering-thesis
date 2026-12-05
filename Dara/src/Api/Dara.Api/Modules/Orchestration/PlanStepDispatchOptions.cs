@@ -1,7 +1,7 @@
 namespace Dara.Api.Modules.Orchestration;
 
 // how long the host waits for the ack of a step (Orchestration:StepAckTimeoutSeconds, 10 s by default); the run of the
-// function after the ack has no limit (TASK-ENG-046-A1)
+// function after the ack has no limit
 public sealed record PlanStepDispatchOptions(TimeSpan AckTimeout)
 {
     public const string AckTimeoutKey = "Orchestration:StepAckTimeoutSeconds";

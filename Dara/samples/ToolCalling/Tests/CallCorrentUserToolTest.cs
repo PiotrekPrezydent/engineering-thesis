@@ -42,7 +42,7 @@ public class CallCorrentUserToolTest : ITest
     // note:
     // ai having information of capabilities for each client successfully chosed correct ones to call and used previous calls result as arguments when needed
     // bob phone requested to take photo from his laptop and save it to his phone
-    // the plan was to call F1: CameraCapture on laptop, F2: PhotosPath on phone, and then SaveFile(F2,F1) 
+    // the plan was to call CameraCapture on the laptop, PhotosPath on the phone, and then SaveFile(path, photo) 
     public async Task Run(string api)
     {
         var client = new Client(apiKey: api);

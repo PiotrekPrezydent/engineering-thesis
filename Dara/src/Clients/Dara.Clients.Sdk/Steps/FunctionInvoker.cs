@@ -5,7 +5,7 @@ namespace Dara.Clients.Sdk.Steps;
 
 public sealed record FunctionOutcome(bool Succeeded, JsonElement? Result, string? Error);
 
-// runs a function on a new instance of its class (TASK-ENG-034 29A): Task and ValueTask are awaited, void gives no
+// runs a function on a new instance of its class: Task and ValueTask are awaited, void gives no
 // result, the result goes to json the way the server checks it; an exception of the function is the error of the step
 internal static class FunctionInvoker
 {

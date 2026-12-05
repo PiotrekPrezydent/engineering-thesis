@@ -10,8 +10,8 @@ using Microsoft.Extensions.Hosting;
 
 namespace Dara.Modules.Authorization.IntegrationTests;
 
-// the authorization module alone with its inbox and internal commands loops and the definition of a module "Test" in
-// the services of the host; the events of the modules are published on the bus by the tests
+// the authorization module alone with its inbox and internal commands loops and the access schemas of a module
+// "identity" (the caller type) and a module "test" in the services of the host; the events of the modules are published on the bus by the tests
 public class AuthorizationModuleHost : IAsyncDisposable
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
@@ -26,14 +26,15 @@ public class AuthorizationModuleHost : IAsyncDisposable
     private AuthorizationModuleHost()
     {
         var services = new ServiceCollection();
-        services.AddSingleton<IModuleAuthorizationDefinition>(TestDefinition.Instance);
+        foreach (var module in TestAccess.Modules)
+            services.AddSingleton(module);
         Root.Initialize(services, EventBus);
 
         _services = services.BuildServiceProvider();
         _workers = _services.GetServices<IHostedService>().ToList();
     }
 
-    // started like the generic host starts it: StartingAsync of every lifecycle service (the schema, written in memory),
+    // started like the generic host starts it: StartingAsync of every lifecycle service (the schema, built in memory),
     // then StartAsync of every hosted service
     public static async Task<AuthorizationModuleHost> StartAsync(CancellationToken cancellationToken)
     {
@@ -92,38 +93,30 @@ public class AuthorizationModuleHost : IAsyncDisposable
     }
 }
 
-// a module "Test": clients that call (the caller type), folders with an owner client (who edits and manages access),
-// viewers (who read; "*" for a public folder) and items in folders (whoever reads the folder reads its items)
-public sealed record TestDefinition(IReadOnlyList<RelationDefinition> Relations) : IModuleAuthorizationDefinition
+// a module "identity" with the caller type (a client acts only as itself here) and a module "test": folders with an
+// owner client (who edits and manages access), viewers granted through the api (who read) and items in folders
+// (whoever reads the folder reads its items)
+public static class TestAccess
 {
-    public static readonly EntityTypeDefinition Client = new("test.client") { IsCaller = true };
-    public static readonly EntityTypeDefinition Folder = new("test.folder");
-    public static readonly EntityTypeDefinition Item = new("test.item");
+    public const string Client = "identity.client", Folder = "test.folder", Item = "test.item";
 
-    public static readonly PermissionDefinition ReadFolder = new("test.folder:read", Folder);
-    public static readonly PermissionDefinition EditFolder = new("test.folder:edit", Folder);
-    public static readonly PermissionDefinition ManageFolderAccess = new(Folder.ManageAccessPermissionCode, Folder);
-    public static readonly PermissionDefinition ReadItem = new("test.item:read", Item);
+    public static readonly ModuleAccessSchema Identity = new("identity",
+    [
+        new ResourceSchema(Client, [], [new PermissionSchema($"{Client}:act_as", [PermissionTerm.Self])], $"{Client}:act_as")
+    ]);
 
-    public static readonly RoleDefinition ClientActor = new("test.client#actor", Client, []) { HeldBySelf = true };
-    public static readonly RoleDefinition FolderViewer = new("test.folder#viewer", Folder, [ReadFolder]);
-    public static readonly RoleDefinition FolderEditor = new("test.folder#editor", Folder, [EditFolder]) { Subordinates = [FolderViewer] };
-    public static readonly RoleDefinition FolderOwner = new("test.folder#owner", Folder, [ManageFolderAccess])
-    {
-        Subordinates = [FolderEditor],
-        ManageableRoleCodes = ["test.folder#owner", "test.folder#editor", "test.folder#viewer"]
-    };
-    public static readonly RoleDefinition ItemViewer = new("test.item#viewer", Item, [ReadItem]);
+    public static ModuleAccessSchema Test(bool withViewer = true) => new("test",
+    [
+        new ResourceSchema(Folder,
+            withViewer ? [new RelationSchema("owner", Client), new RelationSchema("viewer", Client, Grantable: true)] : [new RelationSchema("owner", Client)],
+            [
+                new PermissionSchema($"{Folder}:read", withViewer ? [PermissionTerm.Of("owner"), PermissionTerm.Of("viewer")] : [PermissionTerm.Of("owner")]),
+                new PermissionSchema($"{Folder}:edit", [PermissionTerm.Of("owner")]),
+                new PermissionSchema($"{Folder}:manage_access", [PermissionTerm.Of("owner")])
+            ]),
+        new ResourceSchema(Item, [new RelationSchema("folder", Folder)],
+            [new PermissionSchema($"{Item}:read", [PermissionTerm.Arrow("folder", $"{Folder}:read")])])
+    ]);
 
-    public static readonly RelationDefinition Owner = new("owner", Folder, Client) { Passes = [new RolePass(ClientActor, FolderOwner)] };
-    public static readonly RelationDefinition Viewer = new("viewer", Folder, Client) { Grants = [FolderViewer] };
-    public static readonly RelationDefinition InFolder = new("folder", Item, Folder) { Passes = [new RolePass(FolderViewer, ItemViewer)] };
-
-    public static readonly TestDefinition Instance = new([Owner, Viewer, InFolder]);
-
-    public string ModuleName => "Test";
-    public IEnumerable<EntityTypeDefinition> GetEntityTypes() => [Client, Folder, Item];
-    public IEnumerable<PermissionDefinition> GetPermissions() => [ReadFolder, EditFolder, ManageFolderAccess, ReadItem];
-    public IEnumerable<RoleDefinition> GetRoles() => [ClientActor, FolderOwner, FolderEditor, FolderViewer, ItemViewer];
-    public IEnumerable<RelationDefinition> GetRelations() => Relations;
+    public static IReadOnlyList<ModuleAccessSchema> Modules { get; } = [Identity, Test()];
 }

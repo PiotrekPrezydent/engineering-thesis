@@ -52,7 +52,7 @@ public class OutboxMessageProcessor : IOutboxMessageProcessor
         var notification = JsonSerializer.Deserialize(message.Content, type) as IDomainEventNotification;
         
         await DispatchDomainEventNotificationAsync((dynamic)notification!);
-        // the relations the resource policies of the module mark on this domain event (ADR-0035, point 20)
+        // the relations the resource policies of the module mark on this domain event
         if (_eventBus is not null && notification is IDomainEventNotification<IDomainEvent> withEvent)
             await _relationEvents.PublishAsync(withEvent.DomainEvent, _eventBus);
         // one SaveChanges: ProcessedDate together with the internal commands the handlers queued in this scope

@@ -1,9 +1,8 @@
 namespace Dara.BuildingBlocks.Integration.Authorization;
 
 // the facts of relations between entities that Authorization keeps as relation tuples ("object#relation@subject", e.g.
-// "Groups.Group:g1#member@Groups.Member:m7"); a module publishes them from the handler of its own domain event when the
-// state of its entities changes; which roles a relation gives says the schema the modules declare, never the event;
-// Authorization subscribes and publishes nothing back (ADR-0035)
+// "groups.group:g1#member@identity.client:c7"); a module publishes them after its own domain events, as its access
+// policy marks them; what a relation gives says the policy, never the event; Authorization publishes nothing back
 
 // the relation holds from now on; a repeated event changes nothing
 public record RelationEstablishedIntegrationEvent : IntegrationEventBase

@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dara.Api.SystemTests.Persistence;
 
 // the suite runs in memory, so this is the check that the SQL Server model of every module has its migration
-// (TASK-ENG-063-D10): a change of the model without "dotnet ef migrations add" fails here; nothing connects; the migrations come from Dara.MigrationService (ModuleDatabases.MigrationsAssembly)
+// too: a change of the model without "dotnet ef migrations add" fails here; nothing connects; the migrations come from Dara.MigrationService (ModuleDatabases.MigrationsAssembly)
 public class ModuleMigrationsTests
 {
     public static TheoryData<string> Modules => ["Identity", "Authorization", "Groups", "Plugins", "Orchestration"];

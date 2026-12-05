@@ -100,7 +100,7 @@ public class PluginsHttpTests
         var collectionId = await panel.CreateCollectionAsync("Big");
         var file = new byte[size];
 
-        // the permission on the collection or the plugin comes before the size check of the endpoint (ADR-0035), so a
+        // the permission on the collection or the plugin comes before the size check of the endpoint, so a
         // release of a plugin nobody gave the caller is refused with 403; a body above the request limit of the host
         // is refused with 413 before any filter runs
         var plugin = await PanelTestClient.ProblemAsync(await panel.UploadPluginAsync(collectionId, "Huge", file));

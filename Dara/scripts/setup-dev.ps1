@@ -11,9 +11,9 @@ $ErrorActionPreference = 'Stop'
 $dara = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $examplePath = Join-Path $dara '.env.example'
 $envPath = Join-Path $dara '.env'
-# the place of .env until TASK-ENG-068
+# the old place of .env, next to the api
 $oldEnvPath = Join-Path $dara 'src\Api\Dara.Api\.env'
-# keys nothing reads any more (the seed of the api before TASK-ENG-063, the disk file store before TASK-ENG-064)
+# keys nothing reads any more (the old seed of the api, the old disk file store)
 $retiredKeys = @('Seed__Enabled', 'Seed__WaitTimeout', 'Seed__AgentProvider', 'Seed__AgentModel', 'Seed__AgentApiKey', 'Plugins__FilesFolder')
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $prefix = if ($DryRun) { 'would have ' } else { '' }

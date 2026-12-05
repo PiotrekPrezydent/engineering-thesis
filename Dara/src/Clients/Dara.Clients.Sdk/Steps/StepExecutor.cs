@@ -7,10 +7,10 @@ using Microsoft.Extensions.Logging;
 
 namespace Dara.Clients.Sdk.Steps;
 
-// a step of a plan on this client (ADR-0030 point 8): the answer goes at once and reads only the map of functions in
-// memory (TASK-ENG-046-A3, no I/O before the ack); the function runs in the background and its result goes over http
+// a step of a plan on this client: the answer goes at once and reads only the map of functions in
+// memory (no I/O before the ack); the function runs in the background and its result goes over http
 // with the step id, again after a failure of the network or the server. A step id seen before is accepted without a
-// second run (TASK-ENG-046-A4); results do not outlive a restart of the client
+// second run; results do not outlive a restart of the client
 internal sealed class StepExecutor : IAsyncDisposable
 {
     private const int SeenLimit = 1000;

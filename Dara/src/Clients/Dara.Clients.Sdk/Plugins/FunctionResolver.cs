@@ -3,7 +3,7 @@ using Dara.Contracts.Plugins;
 
 namespace Dara.Clients.Sdk.Plugins;
 
-// the light check of TASK-ENG-034-D09 A: a function of the server is exactly one public instance method of a public,
+// a light check: a function of the server is exactly one public instance method of a public,
 // concrete, non-generic type with a public constructor without parameters, as the reader of the server found it
 internal static class FunctionResolver
 {

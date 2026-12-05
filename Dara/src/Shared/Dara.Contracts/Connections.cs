@@ -7,7 +7,7 @@ public static class Connections
     public const string HubName = "app";
 
     // a client pings the server this often and gives it up after this long without a message; the server waits
-    // twice its own keep-alive for a client (TASK-ENG-032-D05: 5 s and 10 s on both sides)
+    // twice its own keep-alive for a client (5 s and 10 s on both sides)
     public static readonly TimeSpan ClientKeepAliveInterval = TimeSpan.FromSeconds(5);
     public static readonly TimeSpan ClientServerTimeout = TimeSpan.FromSeconds(10);
 }

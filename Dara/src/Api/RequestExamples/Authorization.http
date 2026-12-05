@@ -1,30 +1,37 @@
 # manual checks of Authorization with a client token (Auth.http: register-client or client-login) or the panel
-# cookie; the sender is the client of the token or the user of the cookie; the panel of a new account is its
-# identity.user#main_panel, every client of it identity.user#authorized_client, the panel owns every client of the
-# account (identity.client#owner); the roles of a module are its relations, coded {type}#{relation} (ADR-0035)
+# cookie; the caller is the client of the token or the panel client of the cookie; the panel of a new account is its
+# identity.user#main_panel, every client of it identity.user#authorized_client, and every client points at its account
+# (identity.client#account), so the panel acts for every client of the account (identity.client:act_as)
 @host = https://localhost:7105
 @accessToken = paste-an-access-token
 @clientId = paste-the-client-id-of-the-token
-@otherClientId = paste-the-client-id-of-another-account
+@collectionId = paste-the-id-of-a-collection-of-the-account
+@otherUserId = paste-the-user-id-of-another-account
 
-### every role the modules declare, with every permission (also of subordinate roles) and the roles it manages
-GET {{host}}/authorization/roles
+### every resource type the modules declare: its relations (subject type, grantable) and its permissions as sums of
+### relations and arrows
+GET {{host}}/authorization/schema
 Authorization: Bearer {{accessToken}}
 
-### the assignments of the sender
-GET {{host}}/authorization/me/assignments
+### the tuples that name the caller
+GET {{host}}/authorization/me/relations
 Authorization: Bearer {{accessToken}}
 
-### the client lets another client hold it as well (403 without identity.client:manage_access on the client)
-POST {{host}}/authorization/assignments
+### may the caller act as the client, and through which tuples
+GET {{host}}/authorization/check?permission=identity.client:act_as&objectId={{clientId}}
+Authorization: Bearer {{accessToken}}
+
+### the owner of a collection lets another account add plugins to it (403 without
+### plugins.plugin_collection:manage_access, 400 for a relation that is not grantable)
+POST {{host}}/authorization/relations
 Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
-{ "subjectId": "{{otherClientId}}", "roleCode": "identity.client#owner", "scopeId": "{{clientId}}" }
+{ "objectType": "plugins.plugin_collection", "objectId": "{{collectionId}}", "relation": "editor", "subjectType": "identity.user", "subjectId": "{{otherUserId}}" }
 
 ### and takes it back
-POST {{host}}/authorization/assignments/revoke
+POST {{host}}/authorization/relations/revoke
 Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
-{ "subjectId": "{{otherClientId}}", "roleCode": "identity.client#owner", "scopeId": "{{clientId}}" }
+{ "objectType": "plugins.plugin_collection", "objectId": "{{collectionId}}", "relation": "editor", "subjectType": "identity.user", "subjectId": "{{otherUserId}}" }

@@ -1,7 +1,7 @@
 namespace Dara.Modules.Orchestration.Application.AgentRuns.ExecutePlan;
 
 // the host sends a step saved as sent to the newest connection of its client and waits a short time for the ack;
-// the module does not know the hub (TASK-ENG-046-D01)
+// the module does not know the hub
 public interface IPlanStepDispatcher
 {
     Task<PlanStepDeliveryResult> DispatchAsync(PlanStepDelivery delivery, CancellationToken cancellationToken);

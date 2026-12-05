@@ -17,7 +17,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Dara.Api.Modules.Groups;
 
 // the client writes in its groups (client token); the panel creates groups and moves a client of its account in and
-// out of them (panel cookie). Until TASK-ENG-030 a group is owned by a client and joined with its code
+// out of them (panel cookie). For now a group is owned by a client and joined with its code
 public static class GroupsEndpoints
 {
     public static IEndpointRouteBuilder MapGroupsEndpoints(this IEndpointRouteBuilder app)
@@ -51,7 +51,7 @@ public static class GroupsEndpoints
         return TypedResults.NoContent();
     }
 
-    // the owner client gets OnGroupCreated with the code too; TASK-ENG-030 makes the account the owner and the code real
+    // the owner client gets OnGroupCreated with the code too; later the account becomes the owner and the code a real invitation
     private static async Task<IResult> CreateAsync(CreateGroupRequest request, ClaimsPrincipal user, [FromServices] ActingClientResolver acting,
         [FromServices] IGroupsModule groups)
     {

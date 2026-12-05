@@ -8,8 +8,9 @@ using Microsoft.AspNetCore.SignalR;
 
 namespace Dara.Api.Modules.Orchestration;
 
-// a step of orchestration goes to the newest hub connection of its client, which answers at once (TASK-ENG-046-D01,
-// A11); the call has a result, so it goes through the untyped hub context (A3). Only the ack has a limit (A1), the
+// a step of orchestration goes to the newest hub connection of its client, which answers at once
+// (the module does not know the hub); the call has a result, so it goes through the untyped hub context. Only the ack
+// has a limit, the
 // result of the function comes later over http
 public sealed class HubPlanStepDispatcher : IPlanStepDispatcher, IHostBound
 {

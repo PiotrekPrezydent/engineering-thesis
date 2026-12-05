@@ -1,23 +1,16 @@
-using Dara.BuildingBlocks.Application.Authorization;
 using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.BuildingBlocks.Integration.Authorization;
 using Dara.Modules.Authorization.Application.Access.CheckAccess;
+using Dara.Modules.Authorization.Application.Access.GetSchema;
 using Dara.Modules.Authorization.Application.Access.IsAuthorized;
-using Dara.Modules.Authorization.Application.RoleAssignments.AssignServerAdmin;
-using Dara.Modules.Authorization.Application.RoleAssignments.GetMyAssignments;
-using Dara.Modules.Authorization.Application.RoleAssignments.GrantRole;
-using Dara.Modules.Authorization.Application.RoleAssignments.RevokeRole;
-using Dara.Modules.Authorization.Application.Schema;
-using Dara.Modules.Authorization.Application.Schema.GetRoles;
+using Dara.Modules.Authorization.Application.RelationTuples.GetMyRelations;
+using Dara.Modules.Authorization.Application.RelationTuples.GrantRelation;
+using Dara.Modules.Authorization.Application.RelationTuples.RevokeRelation;
 using Dara.Modules.Authorization.Domain.RelationTuples;
-using Dara.Modules.Authorization.Domain.RoleAssignments;
-using Dara.Modules.Authorization.Domain.RoleAssignments.Rules;
-using Dara.Modules.Authorization.Domain.Schema;
-using Dara.Modules.Authorization.Domain.Schema.Rules;
-using Dara.Modules.Authorization.Infrastructure;
-using Dara.Modules.Authorization.Infrastructure.Schema;
-using Microsoft.EntityFrameworkCore;
+using Dara.Modules.Authorization.Domain.RelationTuples.Rules;
+using Dara.Modules.Authorization.Infrastructure.Access;
 using Microsoft.Extensions.DependencyInjection;
+using static Dara.Modules.Authorization.IntegrationTests.TestAccess;
 
 namespace Dara.Modules.Authorization.IntegrationTests;
 
@@ -26,22 +19,22 @@ public class AuthorizationTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task TheStartWritesTheSchemaInMemoryAndTheRolesComeFromIt()
+    public async Task TheStartBuildsTheSchemaOfTheModulesInMemory()
     {
         await using var host = await AuthorizationModuleHost.StartAsync(Token);
 
-        var roles = await host.QueryAsync<GetRolesQuery, List<RoleDto>>(new GetRolesQuery());
-        var paths = await host.ReadAsync(r => r.Query<SchemaPath>().Count());
+        var resources = await host.QueryAsync<GetAccessSchemaQuery, List<AccessResourceDto>>(new GetAccessSchemaQuery());
 
-        var owner = Assert.Single(roles, r => r.Code == "test.folder#owner");
-        Assert.Equal(("test.folder", "Test"), (owner.EntityType, owner.Module));
-        Assert.Equal(["test.folder:edit", "test.folder:manage_access", "test.folder:read"], owner.PermissionCodes);
-        Assert.Contains(roles, r => r.Code == "authorization.server#admin" && r.EntityType == "authorization.server");
-        Assert.True(paths > 0);
+        var folder = Assert.Single(resources, r => r.Type == Folder);
+        Assert.Equal("test", folder.Module);
+        Assert.Equal([("owner", Client, false), ("viewer", Client, true)], folder.Relations.Select(r => (r.Name, r.SubjectType, r.Grantable)));
+        Assert.Contains(folder.Permissions, p => p.Code == $"{Folder}:read" && p.Expression == "owner + viewer");
+        var server = Assert.Single(resources, r => r.Type == "authorization.server");
+        Assert.Equal(("admin", Client), (server.Relations.Single().Name, server.Relations.Single().SubjectType));
     }
 
     [Fact]
-    public async Task ARelationEventGivesAccessAlongThePathsAndItsRemovalTakesItAway()
+    public async Task ARelationEventGivesAccessAlongTheArrowsAndItsRemovalTakesItAway()
     {
         await using var host = await AuthorizationModuleHost.StartAsync(Token);
         var client = Guid.NewGuid();
@@ -49,167 +42,123 @@ public class AuthorizationTests
         var folder = Guid.NewGuid();
         var item = Guid.NewGuid();
 
-        await EstablishAsync(host, TestDefinition.Owner, folder, client);
-        await EstablishAsync(host, TestDefinition.InFolder, item, folder);
+        await EstablishAsync(host, Folder, folder, "owner", Client, client);
+        await EstablishAsync(host, Item, item, "folder", Folder, folder);
 
-        Assert.True(await IsAuthorizedAsync(host, client, "test.folder:manage_access", folder));
-        Assert.True(await IsAuthorizedAsync(host, client, "test.item:read", item));
-        Assert.False(await IsAuthorizedAsync(host, other, "test.item:read", item));
-        Assert.False(await IsAuthorizedAsync(host, client, "test.item:read", Guid.NewGuid()));
+        Assert.True(await IsAuthorizedAsync(host, client, $"{Folder}:manage_access", folder));
+        Assert.True(await IsAuthorizedAsync(host, client, $"{Item}:read", item));
+        Assert.False(await IsAuthorizedAsync(host, other, $"{Item}:read", item));
+        Assert.False(await IsAuthorizedAsync(host, client, $"{Item}:read", Guid.NewGuid()));
 
         // a repeated event changes nothing
-        await EstablishAsync(host, TestDefinition.Owner, folder, client);
+        await EstablishAsync(host, Folder, folder, "owner", Client, client);
         Assert.Equal(1, await host.ReadAsync(r => r.Query<RelationTuple>().Count(t => t.Relation == "owner")));
 
-        await host.EventBus.PublishAsync(TestDefinition.Owner.Removed(folder, client, DateTime.UtcNow));
+        await host.EventBus.PublishAsync(new RelationRemovedIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, Folder, EntityIds.Of(folder), "owner",
+            Client, EntityIds.Of(client)));
         await host.WaitUntilAsync(r => !r.Query<RelationTuple>().Any(t => t.Relation == "owner"), "the owner tuple removed");
-        Assert.False(await IsAuthorizedAsync(host, client, "test.item:read", item));
+        Assert.False(await IsAuthorizedAsync(host, client, $"{Item}:read", item));
     }
 
     [Fact]
-    public async Task APublicFolderIsReadByEveryClientAndEditedByNone()
-    {
-        await using var host = await AuthorizationModuleHost.StartAsync(Token);
-        var folder = Guid.NewGuid();
-
-        await host.EventBus.PublishAsync(TestDefinition.Viewer.Established(EntityIds.Of(folder), EntityIds.All, DateTime.UtcNow));
-        await host.WaitUntilAsync(r => r.Query<RelationTuple>().Any(t => t.SubjectId == EntityIds.All), "the public tuple stored");
-
-        Assert.True(await IsAuthorizedAsync(host, Guid.NewGuid(), "test.folder:read", folder));
-        Assert.False(await IsAuthorizedAsync(host, Guid.NewGuid(), "test.folder:edit", folder));
-    }
-
-    [Fact]
-    public async Task ARemovedClientTakesItsTuplesAndItsAdditionalRolesAlong()
+    public async Task ARemovedClientTakesItsTuplesAlong()
     {
         await using var host = await AuthorizationModuleHost.StartAsync(Token);
         var owner = Guid.NewGuid();
         var viewer = Guid.NewGuid();
         var folder = Guid.NewGuid();
-        await EstablishAsync(host, TestDefinition.Owner, folder, owner);
-        await host.ExecuteAsync(new GrantRoleCommand(owner, viewer, TestDefinition.FolderViewer.Code, EntityIds.Of(folder)));
-        Assert.True(await IsAuthorizedAsync(host, viewer, "test.folder:read", folder));
+        await EstablishAsync(host, Folder, folder, "owner", Client, owner);
+        await host.ExecuteAsync(Grant(owner, folder, "viewer", viewer));
+        Assert.True(await IsAuthorizedAsync(host, viewer, $"{Folder}:read", folder));
 
-        await host.EventBus.PublishAsync(TestDefinition.Client.Removed(owner, DateTime.UtcNow));
-        await host.EventBus.PublishAsync(TestDefinition.Client.Removed(viewer, DateTime.UtcNow));
-        await host.WaitUntilAsync(r => !r.Query<RelationTuple>().Any() && !r.Query<RoleAssignment>().Any(),
-            "the tuples and the additional roles of the removed clients are gone");
+        await host.EventBus.PublishAsync(new EntityRemovedIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, Client, EntityIds.Of(owner)));
+        await host.EventBus.PublishAsync(new EntityRemovedIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, Client, EntityIds.Of(viewer)));
+        await host.WaitUntilAsync(r => !r.Query<RelationTuple>().Any(), "the tuples of the removed clients are gone");
 
-        Assert.False(await IsAuthorizedAsync(host, owner, "test.folder:edit", folder));
+        Assert.False(await IsAuthorizedAsync(host, owner, $"{Folder}:edit", folder));
     }
 
     [Fact]
-    public async Task AGranterGrantsAndRevokesOnlyWhatItsRolesManage()
-    {
-        await using var host = await AuthorizationModuleHost.StartAsync(Token);
-        var owner = Guid.NewGuid();
-        var editor = Guid.NewGuid();
-        var other = Guid.NewGuid();
-        var folder = Guid.NewGuid();
-        var id = EntityIds.Of(folder);
-        await EstablishAsync(host, TestDefinition.Owner, folder, owner);
-
-        await host.ExecuteAsync(new GrantRoleCommand(owner, editor, TestDefinition.FolderEditor.Code, id));
-        Assert.True(await IsAuthorizedAsync(host, editor, "test.folder:edit", folder));
-        Assert.False(await IsAuthorizedAsync(host, editor, "test.folder:manage_access", folder));
-
-        await AssertBrokenAsync<GranterMustManageAccessRule>(host, new GrantRoleCommand(editor, other, TestDefinition.FolderViewer.Code, id));
-        await AssertBrokenAsync<GranterMustManageAccessRule>(host, new GrantRoleCommand(owner, other, TestDefinition.FolderViewer.Code, EntityIds.Of(Guid.NewGuid())));
-        await AssertBrokenAsync<RoleCannotBeAssignedTwiceRule>(host, new GrantRoleCommand(owner, editor, TestDefinition.FolderEditor.Code, id));
-        await AssertBrokenAsync<GlobalRoleIsAssignedOnlyAutomaticallyRule>(host, new GrantRoleCommand(owner, other, TestDefinition.FolderViewer.Code, EntityIds.All));
-        await AssertBrokenAsync<RoleMustExistRule>(host, new GrantRoleCommand(owner, other, "test.folder#nobody", id));
-
-        await AssertBrokenAsync<GranterMustManageAccessRule>(host, new RevokeRoleCommand(editor, editor, TestDefinition.FolderEditor.Code, id));
-        await host.ExecuteAsync(new RevokeRoleCommand(owner, editor, TestDefinition.FolderEditor.Code, id));
-        Assert.False(await IsAuthorizedAsync(host, editor, "test.folder:edit", folder));
-        await AssertBrokenAsync<RoleMustBeAssignedRule>(host, new RevokeRoleCommand(owner, editor, TestDefinition.FolderEditor.Code, id));
-    }
-
-    [Fact]
-    public async Task AnAdditionalRoleOfAFolderPassesToItsItems()
+    public async Task ACallerWithManageAccessGrantsAndRevokesTheGrantableRelations()
     {
         await using var host = await AuthorizationModuleHost.StartAsync(Token);
         var owner = Guid.NewGuid();
         var reader = Guid.NewGuid();
+        var other = Guid.NewGuid();
         var folder = Guid.NewGuid();
         var item = Guid.NewGuid();
-        await EstablishAsync(host, TestDefinition.Owner, folder, owner);
-        await EstablishAsync(host, TestDefinition.InFolder, item, folder);
+        await EstablishAsync(host, Folder, folder, "owner", Client, owner);
+        await EstablishAsync(host, Item, item, "folder", Folder, folder);
 
-        await host.ExecuteAsync(new GrantRoleCommand(owner, reader, TestDefinition.FolderViewer.Code, EntityIds.Of(folder)));
-
-        var check = await host.QueryAsync<CheckAccessQuery, AccessCheckDto>(new CheckAccessQuery(reader, "test.item:read", EntityIds.Of(item)));
-        var mine = await host.QueryAsync<GetMyAssignmentsQuery, List<RoleAssignmentDto>>(new GetMyAssignmentsQuery(reader));
+        await host.ExecuteAsync(Grant(owner, folder, "viewer", reader));
+        var check = await host.QueryAsync<CheckAccessQuery, AccessCheckDto>(new CheckAccessQuery(reader, $"{Item}:read", EntityIds.Of(item)));
+        var mine = await host.QueryAsync<GetMyRelationsQuery, List<RelationTupleDto>>(new GetMyRelationsQuery(reader));
 
         Assert.True(check.Allowed);
-        Assert.Contains("test.item#folder test.folder with role test.folder#viewer", check.Via);
-        var assignment = Assert.Single(mine);
-        Assert.Equal(("test.folder#viewer", "test.folder", EntityIds.Of(folder)), (assignment.RoleCode, assignment.ObjectType, assignment.ObjectId));
-        Assert.Equal(["test.folder:read"], assignment.PermissionCodes);
+        Assert.Equal($"{Item}:{item}#folder@{Folder}:{folder} > {Folder}:{folder}#viewer@{Client}:{reader}", check.Via);
+        Assert.Equal((Folder, EntityIds.Of(folder), "viewer"), (Assert.Single(mine).ObjectType, mine[0].ObjectId, mine[0].Relation));
+        Assert.False(await IsAuthorizedAsync(host, reader, $"{Folder}:edit", folder));
+
+        await AssertBrokenAsync<GranterMustManageAccessRule>(host, Grant(reader, folder, "viewer", other));
+        await AssertBrokenAsync<RelationMustBeGrantableRule>(host, Grant(owner, folder, "owner", other));
+        await AssertBrokenAsync<RelationCannotBeEstablishedTwiceRule>(host, Grant(owner, folder, "viewer", reader));
+        await AssertBrokenAsync<RelationMustBeDeclaredRule>(host, Grant(owner, folder, "editor", other));
+
+        await AssertBrokenAsync<GranterMustManageAccessRule>(host, Revoke(reader, folder, "viewer", reader));
+        await host.ExecuteAsync(Revoke(owner, folder, "viewer", reader));
+        Assert.False(await IsAuthorizedAsync(host, reader, $"{Item}:read", item));
+        await AssertBrokenAsync<RelationMustBeEstablishedRule>(host, Revoke(owner, folder, "viewer", reader));
     }
 
     [Fact]
-    public async Task TheServerAdminGrantsAndRevokesEveryRoleOnEveryEntity()
+    public async Task TheServerAdminGrantsAndRevokesOnEveryEntity()
     {
         await using var host = await AuthorizationModuleHost.StartAsync(Token);
         var admin = Guid.NewGuid();
         var other = Guid.NewGuid();
-        var folder = EntityIds.Of(Guid.NewGuid());
+        var folder = Guid.NewGuid();
 
-        await host.ExecuteAsync(new AssignServerAdminCommand(admin));
-        await host.ExecuteAsync(new AssignServerAdminCommand(admin));
-        await host.ExecuteAsync(new GrantRoleCommand(admin, other, TestDefinition.FolderOwner.Code, folder));
+        await host.EventBus.PublishAsync(new RelationEstablishedIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, "authorization.server", "main", "admin",
+            Client, EntityIds.Of(admin)));
+        await host.WaitUntilAsync(r => r.Query<RelationTuple>().Any(t => t.Relation == "admin"), "the admin tuple stored");
 
-        Assert.Equal(1, await host.ReadAsync(r => r.Query<RoleAssignment>().Count(a => a.RoleCode == "authorization.server#admin")));
-        Assert.True(await host.QueryAsync<IsAuthorizedQuery, bool>(new IsAuthorizedQuery(other, "test.folder:manage_access", folder)));
-        await host.ExecuteAsync(new RevokeRoleCommand(admin, other, TestDefinition.FolderOwner.Code, folder));
-        Assert.False(await host.QueryAsync<IsAuthorizedQuery, bool>(new IsAuthorizedQuery(other, "test.folder:manage_access", folder)));
+        await host.ExecuteAsync(Grant(admin, folder, "viewer", other));
+        Assert.True(await IsAuthorizedAsync(host, other, $"{Folder}:read", folder));
+        Assert.False(await IsAuthorizedAsync(host, admin, $"{Folder}:read", folder));
+
+        await host.ExecuteAsync(Revoke(admin, folder, "viewer", other));
+        Assert.False(await IsAuthorizedAsync(host, other, $"{Folder}:read", folder));
     }
 
     [Fact]
-    public async Task TheWriterStoresANewSchemaOnceAndRemovesWhatItNoLongerDeclares()
-    {
-        await using var host = await AuthorizationModuleHost.StartAsync(Token);
-        var definitions = new IModuleAuthorizationDefinition[] { host.Root.AuthorizationDefinition, TestDefinition.Instance };
-        await using var context = new AuthorizationContext(new DbContextOptionsBuilder<AuthorizationContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
-        var schema = SchemaCompiler.Compile(AuthorizationSchemaDefinitions.ToModel(definitions));
-
-        var created = await AuthorizationSchemaWriter.WriteAsync(context, definitions, DateTime.UtcNow, Token);
-        context.RelationTuples.Add(RelationTuple.Establish(schema, "test.folder", "f", "viewer", "test.client", "c"));
-        context.RelationTuples.Add(RelationTuple.Establish(schema, "test.folder", "f", "owner", "test.client", "c"));
-        await context.SaveChangesAsync(Token);
-        var unchanged = await AuthorizationSchemaWriter.WriteAsync(context, definitions, DateTime.UtcNow, Token);
-        var updated = await AuthorizationSchemaWriter.WriteAsync(context,
-            [host.Root.AuthorizationDefinition, new TestDefinition([TestDefinition.Owner, TestDefinition.InFolder])], DateTime.UtcNow, Token);
-
-        Assert.Equal(SchemaWriteOutcome.Created, created.Outcome);
-        Assert.Equal(SchemaWriteOutcome.Unchanged, unchanged.Outcome);
-        Assert.Equal((SchemaWriteOutcome.Updated, 1), (updated.Outcome, updated.RemovedTuples));
-        Assert.Equal(["owner"], context.RelationTuples.Select(t => t.Relation).ToList());
-    }
-
-    [Fact]
-    public async Task AHostWhoseModulesDeclareAnotherSchemaRefusesToStart()
+    public async Task AHostWhoseModulesDeclareAnInvalidSchemaRefusesToStart()
     {
         await using var host = await AuthorizationModuleHost.StartAsync(Token);
         var services = new ServiceCollection()
-            .AddSingleton(host.Root.AuthorizationDefinition)
-            .AddSingleton<IModuleAuthorizationDefinition>(new TestDefinition([TestDefinition.Owner]))
+            .AddSingleton(host.Root.AccessSchema)
+            .AddSingleton(Test())
             .BuildServiceProvider();
 
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            new AuthorizationSchemaStartup(host.Root, services, writesSchema: false).StartingAsync(Token));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => new AccessSchemaStartup(host.Root, services).StartingAsync(Token));
 
-        Assert.Contains("run Dara.MigrationService first", error.Message);
+        Assert.Contains("exactly one resource type is the caller type", error.Message);
     }
 
-    private static async Task EstablishAsync(AuthorizationModuleHost host, RelationDefinition relation, Guid objectId, Guid subjectId)
+    private static GrantRelationCommand Grant(Guid sender, Guid folder, string relation, Guid subject) =>
+        new(sender, Folder, EntityIds.Of(folder), relation, Client, EntityIds.Of(subject));
+
+    private static RevokeRelationCommand Revoke(Guid sender, Guid folder, string relation, Guid subject) =>
+        new(sender, Folder, EntityIds.Of(folder), relation, Client, EntityIds.Of(subject));
+
+    private static async Task EstablishAsync(AuthorizationModuleHost host, string objectType, Guid objectId, string relation, string subjectType,
+        Guid subjectId)
     {
-        await host.EventBus.PublishAsync(relation.Established(objectId, subjectId, DateTime.UtcNow));
         var objectKey = EntityIds.Of(objectId);
         var subjectKey = EntityIds.Of(subjectId);
-        await host.WaitUntilAsync(r => r.Query<RelationTuple>().Any(t => t.ObjectId == objectKey && t.Relation == relation.Name && t.SubjectId == subjectKey),
-            $"{relation.ObjectType.Code}#{relation.Name} stored");
+        await host.EventBus.PublishAsync(new RelationEstablishedIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, objectType, objectKey, relation,
+            subjectType, subjectKey));
+        await host.WaitUntilAsync(r => r.Query<RelationTuple>().Any(t => t.ObjectId == objectKey && t.Relation == relation && t.SubjectId == subjectKey),
+            $"{objectType}#{relation} stored");
     }
 
     private static Task<bool> IsAuthorizedAsync(AuthorizationModuleHost host, Guid senderId, string permissionCode, Guid objectId)
@@ -217,13 +166,13 @@ public class AuthorizationTests
         return host.QueryAsync<IsAuthorizedQuery, bool>(new IsAuthorizedQuery(senderId, permissionCode, EntityIds.Of(objectId)));
     }
 
-    private static async Task AssertBrokenAsync<TRule>(AuthorizationModuleHost host, GrantRoleCommand command)
+    private static async Task AssertBrokenAsync<TRule>(AuthorizationModuleHost host, GrantRelationCommand command)
     {
         var error = await Assert.ThrowsAsync<BuisnessRuleValidationException>(() => host.ExecuteAsync(command));
         Assert.IsType<TRule>(error.BrokenRule);
     }
 
-    private static async Task AssertBrokenAsync<TRule>(AuthorizationModuleHost host, RevokeRoleCommand command)
+    private static async Task AssertBrokenAsync<TRule>(AuthorizationModuleHost host, RevokeRelationCommand command)
     {
         var error = await Assert.ThrowsAsync<BuisnessRuleValidationException>(() => host.ExecuteAsync(command));
         Assert.IsType<TRule>(error.BrokenRule);

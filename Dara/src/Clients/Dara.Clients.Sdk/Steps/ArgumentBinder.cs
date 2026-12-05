@@ -4,7 +4,7 @@ using Dara.Contracts.Plugins;
 
 namespace Dara.Clients.Sdk.Steps;
 
-// the value of every parameter of a function (ADR-0030 point 8): a Fixed binding always takes its variable (a value of
+// the value of every parameter of a function: a Fixed binding always takes its variable (a value of
 // the step is ignored), then the value of the step, then a Preset variable, then the default of C#; a parameter of type
 // CancellationToken gets the token of the client. A missing required value fails the step
 internal static class ArgumentBinder

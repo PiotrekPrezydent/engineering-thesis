@@ -1,5 +1,5 @@
 using Dara.BuildingBlocks.Domain;
-using Dara.Modules.Authorization.Domain.Schema;
+using Dara.Modules.Authorization.Domain.Access;
 
 namespace Dara.Modules.Authorization.Domain.RelationTuples.Rules;
 

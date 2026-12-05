@@ -15,7 +15,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Dara.Api.SystemTests.ClientServer;
 
-// plugin files lie on Dara.Storage.Api (TASK-ENG-064): the panel uploads through the api of Dara, which sends the file to
+// plugin files lie on Dara.Storage.Api: the panel uploads through the api of Dara, which sends the file to
 // <container path>/<remote file name> of the default file storage server; the client downloads through the api of Dara,
 // which checks the bytes against the hash of the release and keeps the time of the last good check
 public class PluginFilesStorageTests

@@ -23,7 +23,7 @@ public static class ClaimsPrincipalExtensions
     }
 
     // the subject Authorization checks: the client of a client token, the panel client of the account of the panel
-    // cookie; each has only its own roles (a client does not get the roles of the panel), the account itself has none
+    // cookie; the account itself is never the caller, the panel acts for the clients of its account (identity.client:act_as)
     public static Guid SenderId(this ClaimsPrincipal principal)
     {
         return principal.ClientId();

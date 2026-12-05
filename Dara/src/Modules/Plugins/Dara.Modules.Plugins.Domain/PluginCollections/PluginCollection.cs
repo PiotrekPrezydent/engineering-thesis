@@ -8,8 +8,8 @@ using Dara.Modules.Plugins.Domain.Plugins.Rules;
 
 namespace Dara.Modules.Plugins.Domain.PluginCollections;
 
-// plugins someone manages and others subscribe; any account may subscribe a collection, its creator owns it and its
-// plugins (relations published to Authorization, ADR-0035)
+// plugins someone manages and others subscribe; any account may subscribe a collection, its creator owns it (relations
+// published to Authorization)
 public class PluginCollection : Entity, IAggregateRoot
 {
     public PluginCollectionId Id { get; private set; }
@@ -56,12 +56,13 @@ public class PluginCollection : Entity, IAggregateRoot
         return new PluginCollection(creatorId, name, description, storageServer, isDefault);
     }
 
-    // collection plugins are the plugins of this collection the handler loaded, removed ones free their names
-    public Plugin AddPlugin(IReadOnlyList<Plugin> collectionPlugins, string name, AssemblyContents contents)
+    // collection plugins are the plugins of this collection the handler loaded, removed ones free their names; the
+    // creator is the account that adds it, the creator of the collection when none is given
+    public Plugin AddPlugin(IReadOnlyList<Plugin> collectionPlugins, string name, AssemblyContents contents, UserId? creatorId = null)
     {
         CheckRule(new PluginNameMustBeProvidedRule(name));
         CheckRule(new PluginNameMustBeUniqueInCollectionRule(collectionPlugins.Where(p => p.CollectionId == Id).ToList(), name));
 
-        return Plugin.Create(this, name, contents);
+        return Plugin.Create(this, creatorId ?? CreatorId, name, contents);
     }
 }

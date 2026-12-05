@@ -7,7 +7,7 @@ namespace Dara.BuildingBlocks.Infrastructure.AccessControl;
 // established or removed, an entity removed)
 public sealed record RelationEventMarker(Type DomainEventType, Func<IDomainEvent, IEventBus, Task> Publish);
 
-// the domain events of a module after which it publishes its relations to Authorization (ADR-0035, point 20): the
+// the domain events of a module after which it publishes its relations to Authorization: the
 // outbox processor calls PublishAsync after the handlers of the notification of the event, so the relation leaves the
 // module with the change of its state (the notification is written to the outbox in the same transaction)
 public sealed class RelationEventMap

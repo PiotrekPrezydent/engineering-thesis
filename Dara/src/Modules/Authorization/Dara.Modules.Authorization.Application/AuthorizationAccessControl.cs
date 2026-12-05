@@ -2,21 +2,14 @@ using Dara.BuildingBlocks.Application.Authorization;
 
 namespace Dara.Modules.Authorization.Application;
 
-// the names of Authorization in the graph of relations (ADR-0035, points 17-19); its policy:
-// AuthorizationCompositionRoot.ConfigureAccessControl
+// the names of Authorization in the graph of relations; its policy: AuthorizationCompositionRoot.ConfigureAccessControl
 public static class AuthorizationAccessControl
 {
     public const string ModuleName = "authorization";
 
-    // the server as a whole: a resource without entities, its roles are additional roles on every entity ("*")
+    // the server as a whole: one object, Server:main
     public const string Server = $"{ModuleName}.server";
-
-    // the administrator of the server, the only role above all others; assigned by the seed on every entity ("*"),
-    // nobody grants or revokes it through the api
-    public const string ServerAdminRole = $"{Server}#admin";
-
-    // grants and revokes every additional role and managed relation on every entity, above the rules of the types
-    public const string AdministerPermission = $"{Server}:administer";
+    public const string ServerId = "main";
 }
 
 public sealed class ServerResource : IAccessResource
@@ -26,6 +19,7 @@ public sealed class ServerResource : IAccessResource
 
 public sealed record ServerRelation : ResourceRelation<ServerResource>
 {
+    // the administrator of the server: a client the seed relates to the server
     public static readonly ServerRelation Admin = new("admin");
 
     private ServerRelation(string value) : base(value) { }
@@ -33,6 +27,7 @@ public sealed record ServerRelation : ResourceRelation<ServerResource>
 
 public sealed record ServerPermission : ResourcePermission<ServerResource>
 {
+    // grants and revokes every grantable relation of every object, without manage_access there
     public static readonly ServerPermission Administer = new("administer");
 
     private ServerPermission(string action) : base(action) { }

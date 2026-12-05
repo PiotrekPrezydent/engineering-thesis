@@ -1,22 +1,22 @@
 using Dara.BuildingBlocks.Application.Authorization;
 using Dara.BuildingBlocks.Domain.Events;
+using Dara.BuildingBlocks.Integration.Authorization;
+using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 
 namespace Dara.BuildingBlocks.Infrastructure.AccessControl;
 
-// one relation of a resource: what holding it gives (Grants, Includes, Manages, HeldBySelf), whose tuples it has
-// (From) and how a subject comes to hold it (Direct: the subject itself, a caller; Through: whoever holds a relation
-// on the subject), whether the api of Authorization establishes its tuples (Manageable) and which domain events of
-// the module establish, remove or change them (EstablishedOn, RemovedOn, ChangedOn: ADR-0035, point 20)
+// one relation of a resource: the type of its subjects (Of), what it gives on the object (Grants: to a caller its
+// tuple names; Passes(p).As(...): to whoever holds p on its subject), whether a caller with manage_access on the
+// object grants and revokes it through the api (Grantable) and which domain events of the module establish, remove or
+// change its tuples (EstablishedOn, RemovedOn, ChangedOn)
 public sealed class RelationPolicyBuilder<TResource, TRelation, TPermission>
     where TResource : IAccessResource
     where TRelation : class, IResourceRelation<TResource>
     where TPermission : class, IResourcePermission<TResource>
 {
-    private readonly List<string> _permissions = [];
-    private readonly List<string> _includes = [];
-    private readonly List<string> _manages = [];
-    private readonly List<(string SubjectRelation, string? ObjectRelation)> _passes = [];
-    private readonly List<Func<RelationDefinition, RelationEventMarker>> _markers = [];
+    private readonly List<string> _grants = [];
+    private readonly List<(string OnSubject, List<string> OnObject)> _passes = [];
+    private readonly List<Func<string, RelationEventMarker>> _markers = [];
 
     internal RelationPolicyBuilder(string name)
     {
@@ -27,65 +27,20 @@ public sealed class RelationPolicyBuilder<TResource, TRelation, TPermission>
 
     internal string? SubjectType { get; private set; }
 
-    internal bool IsDirect { get; private set; }
+    internal bool IsGrantable { get; private set; }
 
-    internal bool IsManageable { get; private set; }
+    internal IReadOnlyList<string> GrantedPermissions => _grants;
 
-    internal bool IsHeldBySelf { get; private set; }
+    internal IReadOnlyList<(string OnSubject, List<string> OnObject)> PassedPermissions => _passes;
 
-    internal IReadOnlyList<string> PermissionCodes => _permissions;
-
-    internal IReadOnlyList<string> IncludedRelations => _includes;
-
-    internal IReadOnlyList<string> ManagedRelations => _manages;
-
-    internal IReadOnlyList<(string SubjectRelation, string? ObjectRelation)> Passes => _passes;
-
-    // a role for the engine: it gives something itself, has no tuples, or its tuples give it to their subject
-    internal bool IsRole => _permissions.Count > 0 || _includes.Count > 0 || _manages.Count > 0 || IsHeldBySelf || SubjectType is null
-                            || IsDirect || _passes.Any(p => p.ObjectRelation is null || p.ObjectRelation == Name);
-
-    internal bool HasSubjectOnlySettings => IsDirect || IsManageable || _passes.Count > 0 || _markers.Count > 0;
-
-    internal IEnumerable<string> ReferencedRelations() =>
-        _includes.Concat(_manages).Concat(_passes.Where(p => p.ObjectRelation is not null).Select(p => p.ObjectRelation!));
-
-    // the permissions on the object a holder of the relation has
-    public RelationPolicyBuilder<TResource, TRelation, TPermission> Grants(params TPermission[] permissions)
+    // the subject type of its tuples: a resource of the module
+    public RelationPolicyBuilder<TResource, TRelation, TPermission> Of<TSubject>() where TSubject : IAccessResource
     {
-        _permissions.AddRange(permissions.Select(p => p.Value).Where(p => !_permissions.Contains(p)));
-        return this;
+        return Of(TSubject.ResourceType);
     }
 
-    // relations a holder of this one holds too (the owner is an admin, the admin authorized)
-    public RelationPolicyBuilder<TResource, TRelation, TPermission> Includes(params TRelation[] relations)
-    {
-        _includes.AddRange(relations.Select(r => r.Value).Where(r => !_includes.Contains(r)));
-        return this;
-    }
-
-    // relations a holder grants and revokes on the same object, as tuples through the api (when Manageable) or as
-    // additional roles; needs the permission that manages access, its own or of an included relation
-    public RelationPolicyBuilder<TResource, TRelation, TPermission> Manages(params TRelation[] relations)
-    {
-        _manages.AddRange(relations.Select(r => r.Value).Where(r => !_manages.Contains(r)));
-        return this;
-    }
-
-    // every entity of the caller type holds it on itself (a client acts as itself)
-    public RelationPolicyBuilder<TResource, TRelation, TPermission> HeldBySelf()
-    {
-        IsHeldBySelf = true;
-        return this;
-    }
-
-    // the subject type of its tuples: a resource of the module or the type code of another module
-    public RelationPolicyBuilder<TResource, TRelation, TPermission> From<TSubject>() where TSubject : IAccessResource
-    {
-        return From(TSubject.ResourceType);
-    }
-
-    public RelationPolicyBuilder<TResource, TRelation, TPermission> From(string subjectType)
+    // or a type another module publishes in its Integration assembly (IdentityAccess.Client)
+    public RelationPolicyBuilder<TResource, TRelation, TPermission> Of(string subjectType)
     {
         if (SubjectType is not null && SubjectType != subjectType)
             throw new InvalidOperationException($"relation {TResource.ResourceType}#{Name} has subject {SubjectType}, not {subjectType}");
@@ -94,31 +49,26 @@ public sealed class RelationPolicyBuilder<TResource, TRelation, TPermission>
         return this;
     }
 
-    // the subject of a tuple holds the relation itself; only a caller may be such a subject
-    public RelationPolicyBuilder<TResource, TRelation, TPermission> Direct()
+    // the permissions on the object a caller holds when a tuple names it (or a client it acts as)
+    public RelationPolicyBuilder<TResource, TRelation, TPermission> Grants(params TPermission[] permissions)
     {
-        IsDirect = true;
+        _grants.AddRange(permissions.Select(p => p.Value).Where(p => !_grants.Contains(p)));
         return this;
     }
 
-    // whoever holds subjectRelation on the subject of a tuple holds onObject (by default this relation) on its object
-    public RelationPolicyBuilder<TResource, TRelation, TPermission> Through(string subjectRelation, TRelation? onObject = default)
+    // an arrow: whoever holds onSubject (a permission of the subject type) on a subject of the relation holds what As
+    // names on the object, e.g. Relation(Group).Of(GroupsAccess.Group).Passes(GroupsAccess.GroupRead).As(Read)
+    public PassBuilder Passes(IAccessPermission onSubject)
     {
-        _passes.Add((subjectRelation, onObject?.Value));
-        return this;
+        var onObject = new List<string>();
+        _passes.Add((onSubject.Value, onObject));
+        return new PassBuilder(this, onObject);
     }
 
-    public RelationPolicyBuilder<TResource, TRelation, TPermission> Through<TSubject>(IResourceRelation<TSubject> subjectRelation, TRelation? onObject = default)
-        where TSubject : IAccessResource
+    // its tuples are added and removed through the api of Authorization too, by a caller with manage_access on the object
+    public RelationPolicyBuilder<TResource, TRelation, TPermission> Grantable()
     {
-        From<TSubject>();
-        return Through(subjectRelation.Value, onObject);
-    }
-
-    // its tuples are established and removed through the api of Authorization too (admin, authorized, viewer)
-    public RelationPolicyBuilder<TResource, TRelation, TPermission> Manageable()
-    {
-        IsManageable = true;
+        IsGrantable = true;
         return this;
     }
 
@@ -126,56 +76,36 @@ public sealed class RelationPolicyBuilder<TResource, TRelation, TPermission>
     public RelationPolicyBuilder<TResource, TRelation, TPermission> EstablishedOn<TEvent>(Func<TEvent, (Guid Object, Guid Subject)> tuple,
         Func<TEvent, bool>? when = null) where TEvent : IDomainEvent
     {
-        _markers.Add(definition => new RelationEventMarker(typeof(TEvent), (e, bus) =>
-        {
-            var domainEvent = (TEvent)e;
-            if (when is not null && !when(domainEvent))
-                return Task.CompletedTask;
-
-            var (objectId, subjectId) = tuple(domainEvent);
-            return bus.PublishAsync(definition.Established(objectId, subjectId, e.OccuredOn));
-        }));
-        return this;
+        return Mark<TEvent>((e, publisher) => when is null || when(e) ? publisher.EstablishAsync(tuple(e)) : Task.CompletedTask);
     }
 
     // after the domain event the tuple (object, subject) is gone
     public RelationPolicyBuilder<TResource, TRelation, TPermission> RemovedOn<TEvent>(Func<TEvent, (Guid Object, Guid Subject)> tuple,
         Func<TEvent, bool>? when = null) where TEvent : IDomainEvent
     {
-        _markers.Add(definition => new RelationEventMarker(typeof(TEvent), (e, bus) =>
-        {
-            var domainEvent = (TEvent)e;
-            if (when is not null && !when(domainEvent))
-                return Task.CompletedTask;
-
-            var (objectId, subjectId) = tuple(domainEvent);
-            return bus.PublishAsync(definition.Removed(objectId, subjectId, e.OccuredOn));
-        }));
-        return this;
+        return Mark<TEvent>((e, publisher) => when is null || when(e) ? publisher.RemoveAsync(tuple(e)) : Task.CompletedTask);
     }
 
     // after the domain event every tuple of the list exists (the steps of a new plan, the tools of an installation)
     public RelationPolicyBuilder<TResource, TRelation, TPermission> EstablishedOnEach<TEvent>(Func<TEvent, IEnumerable<(Guid Object, Guid Subject)>> tuples)
         where TEvent : IDomainEvent
     {
-        _markers.Add(definition => new RelationEventMarker(typeof(TEvent), async (e, bus) =>
+        return Mark<TEvent>(async (e, publisher) =>
         {
-            foreach (var (objectId, subjectId) in tuples((TEvent)e))
-                await bus.PublishAsync(definition.Established(objectId, subjectId, e.OccuredOn));
-        }));
-        return this;
+            foreach (var tuple in tuples(e))
+                await publisher.EstablishAsync(tuple);
+        });
     }
 
     // after the domain event no tuple of the list exists
     public RelationPolicyBuilder<TResource, TRelation, TPermission> RemovedOnEach<TEvent>(Func<TEvent, IEnumerable<(Guid Object, Guid Subject)>> tuples)
         where TEvent : IDomainEvent
     {
-        _markers.Add(definition => new RelationEventMarker(typeof(TEvent), async (e, bus) =>
+        return Mark<TEvent>(async (e, publisher) =>
         {
-            foreach (var (objectId, subjectId) in tuples((TEvent)e))
-                await bus.PublishAsync(definition.Removed(objectId, subjectId, e.OccuredOn));
-        }));
-        return this;
+            foreach (var tuple in tuples(e))
+                await publisher.RemoveAsync(tuple);
+        });
     }
 
     // after the domain event the object has another subject: the old tuple is removed and the new one established
@@ -183,19 +113,54 @@ public sealed class RelationPolicyBuilder<TResource, TRelation, TPermission>
     public RelationPolicyBuilder<TResource, TRelation, TPermission> ChangedOn<TEvent>(Func<TEvent, (Guid Object, Guid? OldSubject, Guid? NewSubject)> change)
         where TEvent : IDomainEvent
     {
-        _markers.Add(definition => new RelationEventMarker(typeof(TEvent), async (e, bus) =>
+        return Mark<TEvent>(async (e, publisher) =>
         {
-            var (objectId, oldSubject, newSubject) = change((TEvent)e);
+            var (objectId, oldSubject, newSubject) = change(e);
             if (oldSubject == newSubject)
                 return;
 
             if (oldSubject is { } old)
-                await bus.PublishAsync(definition.Removed(objectId, old, e.OccuredOn));
+                await publisher.RemoveAsync((objectId, old));
             if (newSubject is { } subject)
-                await bus.PublishAsync(definition.Established(objectId, subject, e.OccuredOn));
-        }));
+                await publisher.EstablishAsync((objectId, subject));
+        });
+    }
+
+    internal IEnumerable<RelationEventMarker> Markers(string objectType) => _markers.Select(m => m(objectType));
+
+    private RelationPolicyBuilder<TResource, TRelation, TPermission> Mark<TEvent>(Func<TEvent, TuplePublisher, Task> publish) where TEvent : IDomainEvent
+    {
+        _markers.Add(objectType => new RelationEventMarker(typeof(TEvent),
+            (e, bus) => publish((TEvent)e, new TuplePublisher(bus, objectType, Name, SubjectType!, e.OccuredOn))));
         return this;
     }
 
-    internal IEnumerable<RelationEventMarker> Markers(RelationDefinition definition) => _markers.Select(m => m(definition));
+    public sealed class PassBuilder
+    {
+        private readonly RelationPolicyBuilder<TResource, TRelation, TPermission> _relation;
+        private readonly List<string> _onObject;
+
+        internal PassBuilder(RelationPolicyBuilder<TResource, TRelation, TPermission> relation, List<string> onObject)
+        {
+            _relation = relation;
+            _onObject = onObject;
+        }
+
+        public RelationPolicyBuilder<TResource, TRelation, TPermission> As(params TPermission[] permissions)
+        {
+            _onObject.AddRange(permissions.Select(p => p.Value).Where(p => !_onObject.Contains(p)));
+            return _relation;
+        }
+    }
+
+    private sealed record TuplePublisher(IEventBus Bus, string ObjectType, string Relation, string SubjectType, DateTime OccurredOn)
+    {
+        public Task EstablishAsync((Guid Object, Guid Subject) tuple) =>
+            Bus.PublishAsync(new RelationEstablishedIntegrationEvent(Guid.NewGuid(), OccurredOn, ObjectType, EntityIds.Of(tuple.Object), Relation,
+                SubjectType, EntityIds.Of(tuple.Subject)));
+
+        public Task RemoveAsync((Guid Object, Guid Subject) tuple) =>
+            Bus.PublishAsync(new RelationRemovedIntegrationEvent(Guid.NewGuid(), OccurredOn, ObjectType, EntityIds.Of(tuple.Object), Relation,
+                SubjectType, EntityIds.Of(tuple.Subject)));
+    }
 }

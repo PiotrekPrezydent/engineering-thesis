@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -11,8 +11,8 @@ namespace Dara.MigrationService.Migrations.Authorization
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            // ADR-0035: access comes from the relations the modules publish from now on, so the assignments of the old
-            // roles (ADR-0025) go; only the administrators of the server stay, as additional roles on every server.
+            // access comes from the relations the modules publish from now on, so the assignments of the old roles go;
+            // only the administrators of the server stay, as additional roles on every server.
             // Accounts of an existing database get no relations here (they live in other databases): run the
             // migration service with --reset to start from the seed
             migrationBuilder.Sql("DELETE FROM [RoleAssignments] WHERE [RoleCode] <> 'Authorization.ServerAdmin'");

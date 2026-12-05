@@ -9,9 +9,9 @@ using Dara.Modules.Identity.Application.GetClients;
 
 namespace Dara.Api.Modules.Orchestration;
 
-// until TASK-ENG-030 a group is owned by a client: the panel acts as the owner client of the group when that client
-// belongs to its account; a group of another account looks missing (404). TASK-ENG-030 gives the group an owner
-// account and removes this class
+// for now a group is owned by a client: the panel acts as the owner client of the group when that client
+// belongs to its account; a group of another account looks missing (404). Once a group has an owner account this class
+// goes
 public class GroupOwnerResolver
 {
     private readonly IGroupsModule _groups;

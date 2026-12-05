@@ -308,6 +308,9 @@ namespace Dara.MigrationService.Migrations.Plugins
                     b.Property<Guid>("CollectionId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid>("CreatorId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("CurrentReleaseId")
                         .HasColumnType("uniqueidentifier");
 

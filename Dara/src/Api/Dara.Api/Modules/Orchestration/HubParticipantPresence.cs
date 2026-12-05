@@ -4,7 +4,7 @@ using Dara.Modules.Orchestration.Application.Presence;
 
 namespace Dara.Api.Modules.Orchestration;
 
-// the presence of the hub for orchestration (TASK-ENG-046-D02): a participant is online while its client has a hub
+// the presence of the hub for orchestration: a participant is online while its client has a hub
 // connection
 public sealed class HubParticipantPresence : IParticipantPresence, IHostBound
 {

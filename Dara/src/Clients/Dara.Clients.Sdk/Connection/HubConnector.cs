@@ -42,7 +42,7 @@ internal sealed class HubConnector : IAsyncDisposable
             .WithAutomaticReconnect()
             .Build();
         RegisterNotifications(notifications);
-        // the answer goes at once, the function runs later (TASK-ENG-046-A3): a slow handler would hold the next messages
+        // the answer goes at once, the function runs later: a slow handler would hold the next messages
         _connection.On<ExecuteStepRequest, ExecuteStepAck>(ClientMethods.ExecuteStep, executeStep);
         _connection.Reconnecting += error =>
         {

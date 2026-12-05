@@ -6,7 +6,7 @@ using Dara.Modules.Identity.Domain.Users.Rules;
 namespace Dara.Modules.Identity.Domain.Users;
 
 // the account: its id is the user id that other modules know; the password is kept only as a slow salted hash; it is
-// not a subject of Authorization: its clients are (Client, the panel client too), each with its own roles; the
+// never the caller of Authorization: its clients are (Client, the panel client too), related to it by tuples; the
 // account keeps the open registration codes, because a code says which account a new client joins
 public class User : Entity, IAggregateRoot
 {

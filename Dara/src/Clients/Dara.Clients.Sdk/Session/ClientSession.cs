@@ -8,7 +8,7 @@ namespace Dara.Clients.Sdk.Session;
 
 // the session of the client: a new client registers with a registration code of the account panel, a known one signs in
 // with a login code; the refresh token goes to the state store after every sign-in and every refresh, so a restart goes
-// on with the session without a new code (TASK-ENG-047-D05)
+// on with the session without a new code
 public sealed class ClientSession
 {
     // a token that expires sooner is refreshed before it is given out

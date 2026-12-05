@@ -18,18 +18,11 @@ public class RelationTupleRepository : IRelationTupleRepository
             && t.Relation == relation && t.SubjectType == subjectType && t.SubjectId == subjectId);
     }
 
-    public async Task<IReadOnlyList<RelationTuple>> GetOfEntityAsync(IReadOnlyCollection<string> entityTypes, string entityId)
+    public async Task<IReadOnlyList<RelationTuple>> GetOfEntityAsync(string entityType, string entityId)
     {
-        var types = entityTypes.ToArray();
         return await _context.RelationTuples
-            .Where(t => (t.ObjectId == entityId && types.Contains(t.ObjectType)) || (t.SubjectId == entityId && types.Contains(t.SubjectType)))
+            .Where(t => (t.ObjectType == entityType && t.ObjectId == entityId) || (t.SubjectType == entityType && t.SubjectId == entityId))
             .ToListAsync();
-    }
-
-    public async Task<IReadOnlyList<RelationTuple>> GetOfRelationsAsync(IReadOnlyCollection<string> relationKeys)
-    {
-        var keys = relationKeys.ToArray();
-        return await _context.RelationTuples.Where(t => keys.Contains(t.ObjectType + "#" + t.Relation)).ToListAsync();
     }
 
     public async Task AddAsync(RelationTuple tuple)

@@ -42,7 +42,7 @@ public class GroupAgentSettingsTests
         var stolen = await PanelTestClient.ProblemAsync(await memberPanel.EditApiKeyAsync(group.GroupId, "stolen"));
         var prefix = await PanelTestClient.ProblemAsync(await ownerPanel.EditPromptPrefixAsync(group.GroupId, "with space"));
 
-        // the member operates the agent but does not own it (ADR-0035)
+        // the member operates the agent but does not own it
         Assert.Equal((403, "forbidden"), (stolen.Status, stolen.Code));
         Assert.Equal((400, "rule_broken", "PromptMessagePrefixMustBeProvidedRule"), (prefix.Status, prefix.Code, prefix.Rule));
         Assert.Contains("Prompt message prefix must be provided", prefix.Detail);
@@ -71,7 +71,7 @@ public class GroupAgentSettingsTests
         var foreign = await PanelTestClient.ProblemAsync(await memberPanel.EditEndpointAsync(group.GroupId, "http://evil.local"));
         Assert.Equal((400, "rule_broken", "EndpointMustBeAbsoluteHttpUriRule"), (relative.Status, relative.Code, relative.Rule));
         Assert.Equal((400, "rule_broken", "EndpointMustBeAbsoluteHttpUriRule"), (notHttp.Status, notHttp.Code, notHttp.Rule));
-        // the member operates the agent but does not own it (ADR-0035)
+        // the member operates the agent but does not own it
         Assert.Equal((403, "forbidden"), (foreign.Status, foreign.Code));
         Assert.Equal("http://localhost:11434/", (await ownerPanel.ReadAgentSettingsAsync(group.GroupId)).Endpoint);
 

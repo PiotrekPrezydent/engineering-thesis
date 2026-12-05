@@ -16,7 +16,7 @@ public class NotifyClientRenamedHandler : IHubNotificationHandler<UserClientRena
         _context = context;
     }
 
-    // only the connections of the client; members of its groups are told in TASK-ENG-030 and 032
+    // only the connections of the client; members of its groups are not told yet
     public async Task HandleAsync(UserClientRenamedIntegrationEvent notification, CancellationToken cancellationToken)
     {
         var client = _context.Clients.Group(HubGroups.Client(notification.ClientId));

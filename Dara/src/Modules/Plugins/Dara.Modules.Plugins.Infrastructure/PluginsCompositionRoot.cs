@@ -1,4 +1,3 @@
-using Dara.BuildingBlocks.Application.Authorization;
 using Dara.BuildingBlocks.Infrastructure.AccessControl;
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.Modules.Plugins.Domain.ClientPluginRegistries.Events;
@@ -16,6 +15,7 @@ using Dara.BuildingBlocks.Infrastructure.Configuration.References;
 using Dara.Modules.Plugins.Application;
 using Dara.Modules.Plugins.Application.Files;
 using Dara.Modules.Plugins.Application.Releases;
+using Dara.Modules.Identity.Integration;
 using Dara.Modules.Plugins.Infrastructure.Files;
 using Dara.Modules.Plugins.Infrastructure.Releases;
 using Microsoft.Extensions.DependencyInjection;
@@ -63,89 +63,64 @@ public class PluginsCompositionRoot : ModuleCompositionRootBase
         services.AddSingleton<IPluginAssemblyReader, MetadataPluginAssemblyReader>();
     }
 
-    // the canvas of the owner (ADR-0035, points 14-16): the ladder owner > admin > authorized > viewer on the resources
-    // of an account (server, collection, plugin) and of a client (installation); the module publishes the owners from
-    // its facts, the api of Authorization the other rungs; rights flow from a parent to its children
+    // the account that made a resource owns it (the panel of the account changes it, every client of the account reads
+    // it), the owner grants editors and moderators through the api of Authorization, and rights flow down through
+    // parent: server > collection > plugin; a client reads the plugins it added and uses its installations
     protected override void ConfigureAccessControl(AccessControlOptions options)
     {
         options.AddResourcePolicy<StorageServerResource, StorageServerRelation, StorageServerPermission>(server =>
         {
-            OfAccount(server.Relation(StorageServerRelation.Owner), StorageServerRelation.Viewer)
-                .Includes(StorageServerRelation.Admin)
-                .Manages(StorageServerRelation.Owner, StorageServerRelation.Admin, StorageServerRelation.Authorized, StorageServerRelation.Viewer)
+            server.Relation(StorageServerRelation.Owner).Of(IdentityAccess.User)
+                .Passes(IdentityAccess.UserRead).As(StorageServerPermission.Read)
+                .Passes(IdentityAccess.UserManage).As(StorageServerPermission.Store, StorageServerPermission.Moderate,
+                    StorageServerPermission.Edit, StorageServerPermission.ManageAccess)
                 .EstablishedOn<StorageServerCreatedDomainEvent>(e => (e.StorageServerId.Value, e.OwnerId!.Value), e => e.OwnerId is not null);
-            OfAccount(server.Relation(StorageServerRelation.Admin), StorageServerRelation.Viewer)
-                .Grants(StorageServerPermission.Edit, StorageServerPermission.ManageAccess)
-                .Includes(StorageServerRelation.Authorized)
-                .Manages(StorageServerRelation.Authorized, StorageServerRelation.Viewer);
-            OfAccount(server.Relation(StorageServerRelation.Authorized), StorageServerRelation.Viewer)
-                .Grants(StorageServerPermission.Store)
-                .Includes(StorageServerRelation.Viewer);
-            OfAccount(server.Relation(StorageServerRelation.Viewer), StorageServerRelation.Viewer)
-                .Grants(StorageServerPermission.Read);
+            server.Relation(StorageServerRelation.Moderator).Of(IdentityAccess.User).Grantable()
+                .Passes(IdentityAccess.UserRead).As(StorageServerPermission.Read)
+                .Passes(IdentityAccess.UserManage).As(StorageServerPermission.Store, StorageServerPermission.Moderate);
         });
 
         options.AddResourcePolicy<PluginCollectionResource, PluginCollectionRelation, PluginCollectionPermission>(collection =>
         {
-            OfAccount(collection.Relation(PluginCollectionRelation.Owner), PluginCollectionRelation.Viewer)
-                .Includes(PluginCollectionRelation.Admin)
-                .Manages(PluginCollectionRelation.Owner, PluginCollectionRelation.Admin, PluginCollectionRelation.Authorized, PluginCollectionRelation.Viewer)
+            collection.Relation(PluginCollectionRelation.Owner).Of(IdentityAccess.User)
+                .Passes(IdentityAccess.UserRead).As(PluginCollectionPermission.Read)
+                .Passes(IdentityAccess.UserManage).As(PluginCollectionPermission.AddPlugin, PluginCollectionPermission.Edit,
+                    PluginCollectionPermission.ManageAccess)
                 .EstablishedOn<CollectionCreatedDomainEvent>(e => (e.CollectionId.Value, e.CreatorId.Value));
-            OfAccount(collection.Relation(PluginCollectionRelation.Admin), PluginCollectionRelation.Viewer)
-                .Grants(PluginCollectionPermission.Edit, PluginCollectionPermission.ManageAccess)
-                .Includes(PluginCollectionRelation.Authorized)
-                .Manages(PluginCollectionRelation.Authorized, PluginCollectionRelation.Viewer);
-            OfAccount(collection.Relation(PluginCollectionRelation.Authorized), PluginCollectionRelation.Viewer)
-                .Grants(PluginCollectionPermission.AddPlugin)
-                .Includes(PluginCollectionRelation.Viewer);
-            OfAccount(collection.Relation(PluginCollectionRelation.Viewer), PluginCollectionRelation.Viewer)
-                .Grants(PluginCollectionPermission.Read);
-
-            collection.Relation(PluginCollectionRelation.Subscriber).From(PluginsAccessControl.IdentityUser)
-                .Through(PluginsAccessControl.UserMainPanel).Through(PluginsAccessControl.UserAuthorizedClient)
-                .Includes(PluginCollectionRelation.Viewer)
+            collection.Relation(PluginCollectionRelation.Editor).Of(IdentityAccess.User).Grantable()
+                .Passes(IdentityAccess.UserRead).As(PluginCollectionPermission.Read)
+                .Passes(IdentityAccess.UserManage).As(PluginCollectionPermission.AddPlugin);
+            collection.Relation(PluginCollectionRelation.Subscriber).Of(IdentityAccess.User)
+                .Passes(IdentityAccess.UserRead).As(PluginCollectionPermission.Read)
                 .EstablishedOn<CollectionSubscribedDomainEvent>(e => (e.CollectionId.Value, e.UserId.Value))
                 .RemovedOn<CollectionUnsubscribedDomainEvent>(e => (e.CollectionId.Value, e.UserId.Value));
 
-            // the admins of the server administer the collections on it; authorized on the server only stores there
-            collection.Relation(PluginCollectionRelation.Parent)
-                .Through(StorageServerRelation.Admin, PluginCollectionRelation.Admin)
-                .Through(StorageServerRelation.Viewer, PluginCollectionRelation.Viewer)
+            // whoever moderates the server changes the collections on it
+            collection.Relation(PluginCollectionRelation.Parent).Of<StorageServerResource>()
+                .Passes(StorageServerPermission.Moderate).As(PluginCollectionPermission.Read, PluginCollectionPermission.AddPlugin,
+                    PluginCollectionPermission.Edit)
                 .EstablishedOn<CollectionCreatedDomainEvent>(e => (e.CollectionId.Value, e.StorageServerId.Value));
         });
 
         options.AddResourcePolicy<PluginResource, PluginRelation, PluginPermission>(plugin =>
         {
-            OfAccount(plugin.Relation(PluginRelation.Owner), PluginRelation.Viewer)
-                .Grants(PluginPermission.Remove)
-                .Includes(PluginRelation.Admin)
-                .Manages(PluginRelation.Owner, PluginRelation.Admin, PluginRelation.Authorized, PluginRelation.Viewer);
-            OfAccount(plugin.Relation(PluginRelation.Admin), PluginRelation.Viewer)
-                .Grants(PluginPermission.ManageAccess)
-                .Includes(PluginRelation.Authorized)
-                .Manages(PluginRelation.Authorized, PluginRelation.Viewer);
-            OfAccount(plugin.Relation(PluginRelation.Authorized), PluginRelation.Viewer)
-                .Grants(PluginPermission.Edit, PluginPermission.Release)
-                .Includes(PluginRelation.Viewer);
-            OfAccount(plugin.Relation(PluginRelation.Viewer), PluginRelation.Viewer)
-                .Grants(PluginPermission.Read);
-
-            plugin.Relation(PluginRelation.Subscriber).From(PluginsAccessControl.IdentityClient).Through(PluginsAccessControl.ClientActor)
-                .Includes(PluginRelation.Viewer)
+            // the account that added the plugin owns it, also when it may only add plugins to the collection
+            plugin.Relation(PluginRelation.Owner).Of(IdentityAccess.User)
+                .Passes(IdentityAccess.UserRead).As(PluginPermission.Read)
+                .Passes(IdentityAccess.UserManage).As(PluginPermission.Edit, PluginPermission.Release, PluginPermission.Remove,
+                    PluginPermission.ManageAccess)
+                .EstablishedOn<PluginCreatedDomainEvent>(e => (e.PluginId.Value, e.CreatorId.Value));
+            plugin.Relation(PluginRelation.Editor).Of(IdentityAccess.User).Grantable()
+                .Passes(IdentityAccess.UserRead).As(PluginPermission.Read)
+                .Passes(IdentityAccess.UserManage).As(PluginPermission.Edit, PluginPermission.Release);
+            plugin.Relation(PluginRelation.Subscriber).Of(IdentityAccess.Client)
+                .Grants(PluginPermission.Read)
                 .EstablishedOn<PluginAddedToClientDomainEvent>(e => (e.PluginId.Value, e.ClientId.Value))
                 .RemovedOn<PluginRemovedFromClientDomainEvent>(e => (e.PluginId.Value, e.ClientId.Value));
-
-            // the client of an installation subscribes its plugin; the installation leaves with its tuples
-            plugin.Relation(PluginRelation.Subscription)
-                .Through(PluginInstallationRelation.Owner, PluginRelation.Subscriber)
-                .EstablishedOn<PluginInstallationCreatedDomainEvent>(e => (e.PluginId.Value, e.InstallationId.Value));
-
-            // the domain does not know who made a plugin: the ladder of its collection owns it
-            plugin.Relation(PluginRelation.Parent)
-                .Through(PluginCollectionRelation.Owner, PluginRelation.Owner)
-                .Through(PluginCollectionRelation.Admin, PluginRelation.Admin)
-                .Through(PluginCollectionRelation.Authorized, PluginRelation.Authorized)
-                .Through(PluginCollectionRelation.Viewer, PluginRelation.Viewer)
+            plugin.Relation(PluginRelation.Parent).Of<PluginCollectionResource>()
+                .Passes(PluginCollectionPermission.Read).As(PluginPermission.Read)
+                .Passes(PluginCollectionPermission.Edit).As(PluginPermission.Edit, PluginPermission.Release, PluginPermission.Remove)
+                .Passes(PluginCollectionPermission.ManageAccess).As(PluginPermission.ManageAccess)
                 .EstablishedOn<PluginCreatedDomainEvent>(e => (e.PluginId.Value, e.CollectionId.Value));
 
             // a removed plugin stays as a row but is gone for authorization
@@ -154,34 +129,11 @@ public class PluginsCompositionRoot : ModuleCompositionRootBase
 
         options.AddResourcePolicy<PluginInstallationResource, PluginInstallationRelation, PluginInstallationPermission>(installation =>
         {
-            installation.Relation(PluginInstallationRelation.Owner).From(PluginsAccessControl.IdentityClient).Through(PluginsAccessControl.ClientActor)
-                .Grants(PluginInstallationPermission.ManageAccess)
-                .Includes(PluginInstallationRelation.Authorized)
-                .Manages(PluginInstallationRelation.Authorized, PluginInstallationRelation.Viewer)
+            installation.Relation(PluginInstallationRelation.Client).Of(IdentityAccess.Client)
+                .Grants(PluginInstallationPermission.Read, PluginInstallationPermission.Configure)
                 .EstablishedOn<PluginInstallationCreatedDomainEvent>(e => (e.InstallationId.Value, e.ClientId.Value));
-            installation.Relation(PluginInstallationRelation.Authorized).From(PluginsAccessControl.IdentityClient).Through(PluginsAccessControl.ClientActor)
-                .Manageable()
-                .Grants(PluginInstallationPermission.Configure)
-                .Includes(PluginInstallationRelation.Viewer);
-            installation.Relation(PluginInstallationRelation.Viewer).From(PluginsAccessControl.IdentityClient).Through(PluginsAccessControl.ClientActor)
-                .Manageable()
-                .Grants(PluginInstallationPermission.Read);
 
             installation.RemovedOn<PluginInstallationRemovedDomainEvent>(e => e.InstallationId.Value);
         });
-    }
-
-    // a rung of the ladder of a resource of an account: the panel of the account holds it, every client of the account
-    // views; the api of Authorization establishes and removes its tuples too
-    private static RelationPolicyBuilder<TResource, TRelation, TPermission> OfAccount<TResource, TRelation, TPermission>(
-        RelationPolicyBuilder<TResource, TRelation, TPermission> relation, TRelation viewer)
-        where TResource : IAccessResource
-        where TRelation : class, IResourceRelation<TResource>
-        where TPermission : class, IResourcePermission<TResource>
-    {
-        return relation.From(PluginsAccessControl.IdentityUser)
-            .Through(PluginsAccessControl.UserMainPanel)
-            .Through(PluginsAccessControl.UserAuthorizedClient, viewer)
-            .Manageable();
     }
 }

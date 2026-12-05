@@ -1,5 +1,5 @@
 using Dara.BuildingBlocks.Application.Commands;
-using Dara.Modules.Authorization.Application.Schema;
+using Dara.Modules.Authorization.Application.Access;
 using Dara.Modules.Authorization.Domain.RelationTuples;
 
 namespace Dara.Modules.Authorization.Application.RelationTuples.EstablishRelation;
@@ -9,9 +9,9 @@ namespace Dara.Modules.Authorization.Application.RelationTuples.EstablishRelatio
 public class EstablishRelationCommandHandler : ICommandHandler<EstablishRelationCommand>
 {
     private readonly IRelationTupleRepository _tuples;
-    private readonly IAuthorizationSchemaProvider _schema;
+    private readonly IAccessSchemaProvider _schema;
 
-    public EstablishRelationCommandHandler(IRelationTupleRepository tuples, IAuthorizationSchemaProvider schema)
+    public EstablishRelationCommandHandler(IRelationTupleRepository tuples, IAccessSchemaProvider schema)
     {
         _tuples = tuples;
         _schema = schema;

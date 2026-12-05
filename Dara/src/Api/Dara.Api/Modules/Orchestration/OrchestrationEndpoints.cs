@@ -28,7 +28,7 @@ namespace Dara.Api.Modules.Orchestration;
 
 // the author of a prompt reads, decides and cancels its agent run (the panel of its account does the same for it), the client a step went to sends its result (client
 // token); the panel of the owner of a group reads and edits its agent settings (panel cookie, as the owner client of
-// the group until TASK-ENG-030)
+// the group for now)
 public static class OrchestrationEndpoints
 {
     // a result or a decision may lose on the version of the run against the ack of the step or a disconnect
@@ -58,7 +58,7 @@ public static class OrchestrationEndpoints
             .AddEndpointFilter<DomainProblems>()
             .MapPost("/{stepId:guid}/result", SubmitStepResultAsync);
 
-        // a change of the settings needs the permission on the group (its owner through the relations, ADR-0035); the
+        // a change of the settings needs the permission on the group (its owner through the relations); the
         // commands keep their own owner rule
         var settings = app.MapGroup(GroupRoutes.AccountGroups + "/{groupId:guid}/agent-settings")
             .RequireAuthorization(AuthPolicies.Account)
@@ -141,7 +141,7 @@ public static class OrchestrationEndpoints
     }
 
     // the body is checked first, then the step: an unknown step and a step of another client look the same (404), a
-    // step that takes no result any more is 409 (TASK-ENG-046-D05)
+    // step that takes no result any more is 409
     private static async Task<IResult> SubmitStepResultAsync(Guid stepId, StepResultRequest request, ClaimsPrincipal user,
         [FromServices] IServiceScopeFactory scopes)
     {

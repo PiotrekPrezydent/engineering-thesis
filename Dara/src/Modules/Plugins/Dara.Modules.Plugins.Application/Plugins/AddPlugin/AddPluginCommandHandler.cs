@@ -1,3 +1,4 @@
+using Dara.Modules.Plugins.Domain.Common;
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.Modules.Plugins.Application.Files;
 using Dara.Modules.Plugins.Application.Releases;
@@ -26,7 +27,8 @@ public class AddPluginCommandHandler : ICommandHandler<AddPluginCommand, Guid>
         var collection = await _collections.GetByIdAsync(new PluginCollectionId(command.CollectionId));
         var contents = _reader.ReadOrThrow(command.Assembly);
 
-        var plugin = collection.AddPlugin(await _plugins.GetByCollectionAsync(collection.Id), command.Name, contents);
+        var plugin = collection.AddPlugin(await _plugins.GetByCollectionAsync(collection.Id), command.Name, contents,
+            command.CreatorId is { } creator ? new UserId(creator) : null);
 
         // the file goes to the place the release names before the release is saved, a file without a release is harmless
         await _files.UploadAsync(plugin.CurrentRelease, command.Assembly);

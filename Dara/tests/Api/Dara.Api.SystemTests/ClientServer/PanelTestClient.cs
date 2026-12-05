@@ -31,7 +31,7 @@ public class PanelTestClient
         return _host.SendAsPanelAsync(method, path, Cookie, body);
     }
 
-    // the relations reach Authorization through the outbox after the save (ADR-0035): wait until the panel holds the
+    // the relations reach Authorization through the outbox after the save: wait until the panel holds the
     // permission on the entity
     public async Task WaitUntilAllowedAsync(string permission, Guid objectId)
     {

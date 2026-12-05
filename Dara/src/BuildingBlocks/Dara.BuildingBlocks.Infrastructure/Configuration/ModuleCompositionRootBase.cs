@@ -40,7 +40,7 @@ namespace Dara.BuildingBlocks.Infrastructure.Configuration;
 public abstract class ModuleCompositionRootBase : IModuleCompositionRoot
 {
     private IServiceProvider _services = null!;
-    private IModuleAuthorizationDefinition? _authorizationDefinition;
+    private ModuleAccessSchema? _accessSchema;
 
     // how the outbox, inbox and internal commands workers of the module process and retry messages
     public MessageProcessingOptions ProcessingOptions { get; init; } = new();
@@ -48,22 +48,20 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot
     // the clock of retries and of the queue order; tests may give a fake one
     public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
 
-    // the entity types, permissions, roles and relations of the module (its resource policies), checked by Initialize
-    // and added to the services of the host
-    public IModuleAuthorizationDefinition AuthorizationDefinition =>
-        _authorizationDefinition ?? throw new InvalidOperationException($"{GetType().FullName} is not initialized.");
+    // the resources, relations and permissions of the module (its resource policies), checked by Initialize and added
+    // to the services of the host, where Authorization joins the schemas of all modules
+    public ModuleAccessSchema AccessSchema =>
+        _accessSchema ?? throw new InvalidOperationException($"{GetType().FullName} is not initialized.");
 
-    // the checked authorization definition of the module without initializing it (Dara.MigrationService, tests)
-    public IModuleAuthorizationDefinition DescribeAccessControl() => BuildAccessPolicy().Definition;
+    // the checked access schema of the module without initializing it (Dara.MigrationService, tests)
+    public ModuleAccessSchema DescribeAccessControl() => BuildAccessPolicy().Schema;
 
     private ModuleAccessPolicy BuildAccessPolicy()
     {
         var moduleName = this.GetModuleName();
         var options = new AccessControlOptions();
         ConfigureAccessControl(options);
-        var policy = options.Build(moduleName.ToLowerInvariant());
-        ModuleAuthorizationDefinitionValidator.Validate(moduleName, policy.Definition);
-        return policy;
+        return options.Build(moduleName.ToLowerInvariant());
     }
 
     // initialized without a connection string: the module keeps its state in memory (the test hosts only)
@@ -201,9 +199,9 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot
         var processing = processingBuilder.Build();
         var messaging = messagingBuilder.Build();
 
-        // the module does not start with an invalid authorization definition; checked before anything is registered
+        // the module does not start with an invalid access policy; checked before anything is registered
         var accessPolicy = BuildAccessPolicy();
-        _authorizationDefinition = accessPolicy.Definition;
+        _accessSchema = accessPolicy.Schema;
         services.AddSingleton(accessPolicy.Events);
 
         ModuleMediationVisitor mediationVisitor = new(references,services);
@@ -260,8 +258,8 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot
         rootServices.AddKeyedScoped<IServiceScope>(this, (_, _) => CreateScope());
         rootServices.AddScoped(moduleDeclaration.Interface, sp => sp.GetRequiredKeyedService<IServiceScope>(this).ServiceProvider.GetRequiredService(moduleDeclaration.Interface));
         
-        // Authorization reads the definitions of all modules from the services of the host
-        rootServices.AddSingleton(_authorizationDefinition);
+        // Authorization reads the access schemas of all modules from the services of the host
+        rootServices.AddSingleton(_accessSchema!);
         ConfigureRootServices(rootServices);
 
         rootServices.AddSingleton<IHostedService>(_ => _services.GetRequiredService<OutboxBackgroundWorker>());
@@ -292,7 +290,7 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot
     {
     }
 
-    // the resource policies of the module (ADR-0035, points 17-20): its names live in <Module>AccessControl.cs of the
+    // the resource policies of the module: its names live in <Module>AccessControl.cs of the
     // Application assembly, its policies here; a module without resources declares none
     protected virtual void ConfigureAccessControl(AccessControlOptions options)
     {

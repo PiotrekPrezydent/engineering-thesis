@@ -1,6 +1,6 @@
 namespace Dara.Clients.Sdk.State;
 
-// the state of one instance; the file store keeps the refresh token as plain text (TASK-ENG-034-D04 A, a known limit),
+// the state of one instance; the file store keeps the refresh token as plain text (a known limit),
 // a desktop or mobile client can put a protected store behind this interface
 public interface IClientStateStore
 {

@@ -1,7 +1,7 @@
 namespace Dara.Api.Common.Hubs;
 
 // section SignalR: how often the server pings a client and how long it waits for a client that sends nothing; a
-// broken client is offline after about ClientTimeoutInterval (TASK-ENG-032-D05: 5 s and 10 s, the defaults of
+// broken client is offline after about ClientTimeoutInterval (5 s and 10 s here, the defaults of
 // asp.net core are 15 s and 30 s). Each timeout is at least twice the keep-alive of the other side
 public sealed class SignalRTimingOptions
 {

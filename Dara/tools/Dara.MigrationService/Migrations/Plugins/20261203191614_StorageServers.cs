@@ -68,7 +68,7 @@ namespace Dara.MigrationService.Migrations.Plugins
                     table.PrimaryKey("PK_FileStorageServers", x => x.Id);
                 });
 
-            // TASK-ENG-064-D07: older rows point at the default server (the fixed id of DefaultFileStorageServer), the
+            // older rows point at the default server (the fixed id of DefaultFileStorageServer), the
             // folder of their collection and <plugin id>/<hash>.dll; no file is copied, so an older release without a
             // file on Dara.Storage.Api answers 404 until it is uploaded again or the databases are reset. The address
             // and the key of the server come from Dara.MigrationService right after the migrations.

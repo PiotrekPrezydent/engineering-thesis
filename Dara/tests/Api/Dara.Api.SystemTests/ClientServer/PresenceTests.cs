@@ -37,7 +37,7 @@ public class PresenceTests
         Assert.DoesNotContain(disconnected.Events, e => e.ClientId == phone.ClientId);
     }
 
-    // a step of a plan goes to the connection a client opened last (TASK-ENG-046-A11), the older one may be closing
+    // a step of a plan goes to the connection a client opened last, the older one may be closing
     [Fact]
     public async Task TheNewestOfTwoConnectionsIsTheOneForSteps()
     {

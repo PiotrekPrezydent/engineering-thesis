@@ -1,9 +1,12 @@
 using Dara.BuildingBlocks.Application.Authorization;
+using Dara.Modules.Plugins.Integration;
 
 namespace Dara.Modules.Plugins.Application;
 
-// the names of Plugins in the graph of relations (ADR-0035, points 14-19); its policy:
-// PluginsCompositionRoot.ConfigureAccessControl
+// the names of Plugins in the graph of relations; its policy: PluginsCompositionRoot.ConfigureAccessControl. The
+// hierarchy goes through parent: a storage server holds collections, a collection holds plugins, and the rights of a
+// parent flow to its children; an account is related to its resources (owner, editor, moderator, subscriber), a client
+// to the plugins it added (subscriber) and to its installations (client)
 public static class PluginsAccessControl
 {
     public const string ModuleName = "plugins";
@@ -11,19 +14,9 @@ public static class PluginsAccessControl
     public const string StorageServer = $"{ModuleName}.storage_server";
     public const string PluginCollection = $"{ModuleName}.plugin_collection";
     public const string Plugin = $"{ModuleName}.plugin";
-    public const string PluginInstallation = $"{ModuleName}.plugin_installation";
-
-    // the account (the panel changes what it may change, every client of it reads what it reads) and the client of
-    // Identity (whoever acts as it)
-    public const string IdentityUser = "identity.user";
-    public const string UserMainPanel = "main_panel";
-    public const string UserAuthorizedClient = "authorized_client";
-    public const string IdentityClient = "identity.client";
-    public const string ClientActor = "actor";
+    public const string PluginInstallation = PluginsAccess.PluginInstallation;
 }
 
-// the ladder of the resources of an account and of a client (ADR-0035, point 14): an owner is an admin, an admin is
-// authorized, an authorized one is a viewer
 public sealed class StorageServerResource : IAccessResource
 {
     public static string ResourceType => PluginsAccessControl.StorageServer;
@@ -31,12 +24,11 @@ public sealed class StorageServerResource : IAccessResource
 
 public sealed record StorageServerRelation : ResourceRelation<StorageServerResource>
 {
+    // the account that registered the server
     public static readonly StorageServerRelation Owner = new("owner");
-    public static readonly StorageServerRelation Admin = new("admin");
 
-    // may keep its collections on the server
-    public static readonly StorageServerRelation Authorized = new("authorized");
-    public static readonly StorageServerRelation Viewer = new("viewer");
+    // an account the owner lets keep and moderate collections on the server
+    public static readonly StorageServerRelation Moderator = new("moderator");
 
     private StorageServerRelation(string value) : base(value) { }
 }
@@ -45,6 +37,9 @@ public sealed record StorageServerPermission : ResourcePermission<StorageServerR
 {
     public static readonly StorageServerPermission Read = new("read");
     public static readonly StorageServerPermission Store = new("store");
+
+    // changes every collection on the server
+    public static readonly StorageServerPermission Moderate = new("moderate");
     public static readonly StorageServerPermission Edit = new("edit");
     public static readonly StorageServerPermission ManageAccess = new(AccessCodes.ManageAccess);
 
@@ -58,14 +53,13 @@ public sealed class PluginCollectionResource : IAccessResource
 
 public sealed record PluginCollectionRelation : ResourceRelation<PluginCollectionResource>
 {
+    // the account that created the collection
     public static readonly PluginCollectionRelation Owner = new("owner");
-    public static readonly PluginCollectionRelation Admin = new("admin");
 
-    // may add plugins to the collection
-    public static readonly PluginCollectionRelation Authorized = new("authorized");
-    public static readonly PluginCollectionRelation Viewer = new("viewer");
+    // an account the owner lets add plugins
+    public static readonly PluginCollectionRelation Editor = new("editor");
 
-    // an account that subscribes the collection, with all its clients
+    // an account that subscribes the collection
     public static readonly PluginCollectionRelation Subscriber = new("subscriber");
 
     // the server the releases of the collection lie on
@@ -91,18 +85,14 @@ public sealed class PluginResource : IAccessResource
 
 public sealed record PluginRelation : ResourceRelation<PluginResource>
 {
+    // the account that added the plugin, whatever it may do in the collection
     public static readonly PluginRelation Owner = new("owner");
-    public static readonly PluginRelation Admin = new("admin");
 
-    // edits and releases the plugin
-    public static readonly PluginRelation Authorized = new("authorized");
-    public static readonly PluginRelation Viewer = new("viewer");
+    // an account the owner lets edit and release the plugin
+    public static readonly PluginRelation Editor = new("editor");
 
     // a client that added the plugin to its registry
     public static readonly PluginRelation Subscriber = new("subscriber");
-
-    // an installation of the plugin on a client
-    public static readonly PluginRelation Subscription = new("subscription");
 
     // the collection of the plugin
     public static readonly PluginRelation Parent = new("parent");
@@ -131,11 +121,7 @@ public sealed class PluginInstallationResource : IAccessResource
 public sealed record PluginInstallationRelation : ResourceRelation<PluginInstallationResource>
 {
     // the client the plugin is installed on
-    public static readonly PluginInstallationRelation Owner = new("owner");
-
-    // configures the installation (variables, functions)
-    public static readonly PluginInstallationRelation Authorized = new("authorized");
-    public static readonly PluginInstallationRelation Viewer = new("viewer");
+    public static readonly PluginInstallationRelation Client = new("client");
 
     private PluginInstallationRelation(string value) : base(value) { }
 }
@@ -143,8 +129,9 @@ public sealed record PluginInstallationRelation : ResourceRelation<PluginInstall
 public sealed record PluginInstallationPermission : ResourcePermission<PluginInstallationResource>
 {
     public static readonly PluginInstallationPermission Read = new("read");
+
+    // variables and functions of the installation
     public static readonly PluginInstallationPermission Configure = new("configure");
-    public static readonly PluginInstallationPermission ManageAccess = new(AccessCodes.ManageAccess);
 
     private PluginInstallationPermission(string action) : base(action) { }
 }

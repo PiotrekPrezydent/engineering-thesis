@@ -18,7 +18,7 @@ namespace Dara.Api.SystemTests.Clients;
 // the client library (Dara.Clients.Sdk) against the real api host: it installs the plugins assigned to its device
 // (download by hash, sha-256, load, confirmation), keeps them up to date, and runs the steps of approved plans with the
 // fixed folder of the device; the plugins are compiled in the test, the samples open a console window on every call
-// (TASK-ENG-047-D04), so none of them is loaded here
+// on purpose, so none of them is loaded here
 public class ClientLibraryTests
 {
     private const string ApiKey = "client-library-test-key-not-real";

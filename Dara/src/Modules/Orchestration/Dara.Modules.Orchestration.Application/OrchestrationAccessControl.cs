@@ -2,9 +2,11 @@ using Dara.BuildingBlocks.Application.Authorization;
 
 namespace Dara.Modules.Orchestration.Application;
 
-// the names of Orchestration in the graph of relations (ADR-0035, points 12, 15 and 17-19); its policy:
-// OrchestrationCompositionRoot.ConfigureAccessControl; the settings of the agent of a group are a function of
-// Orchestration on an entity of Groups, so they use the permission of Groups (groups.group:configure)
+// the names of Orchestration in the graph of relations; its policy: OrchestrationCompositionRoot.ConfigureAccessControl.
+// The hierarchy goes through parent: a group of Groups holds runs, a run holds its plan, a plan holds its function calls;
+// a call runs a tool of a participant, and a tool comes from an installation of Plugins. The settings of the agent of a
+// group are a function of Orchestration on an entity of Groups, so they use the permission of Groups
+// (GroupsAccess.GroupConfigure)
 public static class OrchestrationAccessControl
 {
     public const string ModuleName = "orchestration";
@@ -13,17 +15,6 @@ public static class OrchestrationAccessControl
     public const string ExecutionPlan = $"{ModuleName}.execution_plan";
     public const string FunctionCall = $"{ModuleName}.function_call";
     public const string ParticipantTool = $"{ModuleName}.participant_tool";
-
-    // the client of Identity (a participant is the client of the same id), the group of Groups and the installation of
-    // Plugins (a tool comes from one)
-    public const string IdentityClient = "identity.client";
-    public const string ClientActor = "actor";
-    public const string GroupsGroup = "groups.group";
-    public const string GroupReader = "reader";
-    public const string PluginsInstallation = "plugins.plugin_installation";
-    public const string InstallationOwner = "owner";
-    public const string InstallationAuthorized = "authorized";
-    public const string InstallationViewer = "viewer";
 }
 
 public sealed class AgentRunResource : IAccessResource
@@ -33,14 +24,11 @@ public sealed class AgentRunResource : IAccessResource
 
 public sealed record AgentRunRelation : ResourceRelation<AgentRunResource>
 {
-    // the participant whose message started the run: decides its plan (ADR-0030)
+    // the client whose message started the run: decides its plan
     public static readonly AgentRunRelation Author = new("author");
 
-    // follows the run: every reader of its group
-    public static readonly AgentRunRelation Viewer = new("viewer");
-
     // the group whose agent runs it
-    public static readonly AgentRunRelation Creator = new("creator");
+    public static readonly AgentRunRelation Parent = new("parent");
 
     private AgentRunRelation(string value) : base(value) { }
 }
@@ -60,11 +48,8 @@ public sealed class ExecutionPlanResource : IAccessResource
 
 public sealed record ExecutionPlanRelation : ResourceRelation<ExecutionPlanResource>
 {
-    public static readonly ExecutionPlanRelation Approver = new("approver");
-    public static readonly ExecutionPlanRelation Viewer = new("viewer");
-
     // the run that made the plan
-    public static readonly ExecutionPlanRelation Creator = new("creator");
+    public static readonly ExecutionPlanRelation Parent = new("parent");
 
     private ExecutionPlanRelation(string value) : base(value) { }
 }
@@ -84,10 +69,6 @@ public sealed class FunctionCallResource : IAccessResource
 
 public sealed record FunctionCallRelation : ResourceRelation<FunctionCallResource>
 {
-    // reports the result of the call: whoever executes its tool
-    public static readonly FunctionCallRelation Executor = new("executor");
-    public static readonly FunctionCallRelation Viewer = new("viewer");
-
     // the plan the call is a step of
     public static readonly FunctionCallRelation Parent = new("parent");
 
@@ -112,12 +93,6 @@ public sealed class ParticipantToolResource : IAccessResource
 
 public sealed record ParticipantToolRelation : ResourceRelation<ParticipantToolResource>
 {
-    public static readonly ParticipantToolRelation Owner = new("owner");
-
-    // uses the tool in plans
-    public static readonly ParticipantToolRelation Authorized = new("authorized");
-    public static readonly ParticipantToolRelation Viewer = new("viewer");
-
     // the client that runs the tool
     public static readonly ParticipantToolRelation Executor = new("executor");
 
@@ -130,9 +105,10 @@ public sealed record ParticipantToolRelation : ResourceRelation<ParticipantToolR
 public sealed record ParticipantToolPermission : ResourcePermission<ParticipantToolResource>
 {
     public static readonly ParticipantToolPermission Read = new("read");
+
+    // uses the tool in plans
     public static readonly ParticipantToolPermission Use = new("use");
     public static readonly ParticipantToolPermission Execute = new("execute");
-    public static readonly ParticipantToolPermission ManageAccess = new(AccessCodes.ManageAccess);
 
     private ParticipantToolPermission(string action) : base(action) { }
 }

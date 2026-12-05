@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.SignalR;
 namespace Dara.Api.Common.Hubs;
 
 // a client token only (claims sub and client); an account cookie gets 403 at the negotiation. The hub only sends:
-// notifications and calls of the server; every command and query of a client goes over http (TASK-ENG-032-D01).
+// notifications and calls of the server; every command and query of a client goes over http.
 // Each connection joins the groups of its client and its account; the first connection and the last disconnection of
 // a client are published as ClientConnected and ClientDisconnected for the modules
 [Authorize(Policy = AuthPolicies.Client)]

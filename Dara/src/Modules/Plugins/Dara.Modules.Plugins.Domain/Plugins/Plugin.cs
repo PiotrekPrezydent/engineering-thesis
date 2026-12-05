@@ -1,3 +1,4 @@
+using Dara.Modules.Plugins.Domain.Common;
 using System.Diagnostics.CodeAnalysis;
 using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Plugins.Domain.PluginCollections;
@@ -14,6 +15,9 @@ public class Plugin : Entity, IAggregateRoot
     public PluginId Id { get; private set; }
 
     public PluginCollectionId CollectionId { get; private set; }
+
+    // the account that added the plugin, it owns the plugin even when it only edits the collection
+    public UserId CreatorId { get; private set; }
 
     public string Name { get; private set; }
 
@@ -44,10 +48,11 @@ public class Plugin : Entity, IAggregateRoot
     private Plugin() { }
 #pragma warning restore CS8618
 
-    private Plugin(PluginCollection collection, string name, AssemblyContents contents)
+    private Plugin(PluginCollection collection, UserId creatorId, string name, AssemblyContents contents)
     {
         Id = new PluginId(Guid.NewGuid());
         CollectionId = collection.Id;
+        CreatorId = creatorId;
         Name = name.Trim();
         _releases = [];
         _documentation = [];
@@ -55,13 +60,13 @@ public class Plugin : Entity, IAggregateRoot
 
         AddRelease(collection, contents);
 
-        AddDomainEvent(new PluginCreatedDomainEvent(Id, CollectionId));
+        AddDomainEvent(new PluginCreatedDomainEvent(Id, CollectionId, CreatorId));
     }
 
     // only through PluginCollection.AddPlugin, which checks the name in the collection
-    internal static Plugin Create(PluginCollection collection, string name, AssemblyContents contents)
+    internal static Plugin Create(PluginCollection collection, UserId creatorId, string name, AssemblyContents contents)
     {
-        return new Plugin(collection, name, contents);
+        return new Plugin(collection, creatorId, name, contents);
     }
 
     public PluginRelease? FindRelease(PluginReleaseId releaseId)

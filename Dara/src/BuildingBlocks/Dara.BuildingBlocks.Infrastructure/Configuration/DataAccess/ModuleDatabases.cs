@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Dara.BuildingBlocks.Infrastructure.Configuration.DataAccess;
 
-// where the database of a module lives (TASK-ENG-063): one SQL Server from ConnectionStrings:Dara with a database
+// where the database of a module lives: one SQL Server from ConnectionStrings:Dara with a database
 // Dara_<Module> per module, ConnectionStrings:<Module> replaces it for one module; the api and Dara.MigrationService
 // require it, only the test hosts run the modules in memory. The schema comes only from the migrations of the modules,
 // which live in Dara.MigrationService (Migrations/<Module>/) and only it applies; the api never loads them.

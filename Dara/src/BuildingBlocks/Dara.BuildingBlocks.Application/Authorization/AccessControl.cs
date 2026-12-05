@@ -1,12 +1,15 @@
+using Dara.BuildingBlocks.Integration.Authorization;
+
 namespace Dara.BuildingBlocks.Application.Authorization;
 
-// the names of the graph of relations (ADR-0035, points 17-19): a resource type is "{module}.{resource}" in lower case
-// snake case (plugins.plugin_collection), an object "{resourceType}:{id}", a relation lower case snake case
-// (main_panel), a permission "{resourceType}:{action}" and a relation that gives permissions is a role
-// "{resourceType}#{relation}"; every module keeps its names in one file <Module>AccessControl.cs of its Application
-// assembly and declares its policy in its composition root (ConfigureAccessControl)
+// the names of the graph of relations: a resource type is "{module}.{resource}" in lower case snake case
+// (plugins.plugin_collection), an object "{resourceType}:{id}", a relation lower case snake case (main_panel) and a
+// permission "{resourceType}:{action}"; every module keeps its own names in one file <Module>AccessControl.cs of its
+// Application assembly, the names other modules may use in <Module>Access.cs of its Integration assembly, and declares
+// its policy in its composition root (ConfigureAccessControl)
 public static class AccessCodes
 {
+    // the permission that lets a holder grant and revoke the relations of an object marked Grantable
     public const string ManageAccess = "manage_access";
 
     public static string ResourceType(string module, string resource) => $"{module}.{resource}";
@@ -17,7 +20,9 @@ public static class AccessCodes
 
     public static string ManageAccessPermission(string resourceType) => Permission(resourceType, ManageAccess);
 
-    public static string Role(string resourceType, string relation) => $"{resourceType}#{relation}";
+    // the resource type of a permission code: the part before the colon
+    public static string ResourceTypeOf(string permissionCode) =>
+        permissionCode.IndexOf(':') is var colon and > 0 ? permissionCode[..colon] : "";
 }
 
 // a kind of entity of a module in the graph, e.g. GroupResource with ResourceType "groups.group"
@@ -29,12 +34,6 @@ public interface IAccessResource
 // a relation of a resource, e.g. GroupRelation.Owner with Value "owner"; bound to its resource, so a policy of another
 // resource does not take it
 public interface IResourceRelation<TResource> where TResource : IAccessResource
-{
-    string Value { get; }
-}
-
-// a permission code, e.g. "groups.group:read"; the host checks it (RequirePermission) without knowing the resource
-public interface IAccessPermission
 {
     string Value { get; }
 }

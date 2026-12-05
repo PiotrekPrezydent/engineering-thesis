@@ -1,6 +1,6 @@
 namespace Dara.Clients.Sdk.Events;
 
-// everything the client wants its user to know, in one stream for a console or a UI (TASK-ENG-034-D12): notifications
+// everything the client wants its user to know, in one stream for a console or a UI: notifications
 // of the hub, the connection, the session, the plugins and the steps it runs; a UI switches on the type
 public abstract record DaraClientEvent;
 

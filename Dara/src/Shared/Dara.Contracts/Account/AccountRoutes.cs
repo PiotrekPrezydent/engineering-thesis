@@ -2,7 +2,7 @@ namespace Dara.Contracts.Account;
 
 public static class AccountRoutes
 {
-    // a token for the forms of the panel (the upload of a plugin package, TASK-ENG-031); json endpoints need none
+    // a token for the forms of the panel (the upload of a plugin package); json endpoints need none
     public const string Antiforgery = "/account/antiforgery";
 
     // the account of the panel cookie: GET reads it, the changes need the current password

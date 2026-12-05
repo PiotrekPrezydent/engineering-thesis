@@ -1,4 +1,4 @@
-using Dara.BuildingBlocks.Application.Authorization;
+using Dara.BuildingBlocks.Integration.Authorization;
 using System.Reflection;
 
 namespace Dara.Api.Common.Authorization;

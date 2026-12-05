@@ -26,7 +26,7 @@ public class GroupEntityTypeConfiguration : IEntityTypeConfiguration<Group>
         builder.Navigation(x => x.Members).UsePropertyAccessMode(PropertyAccessMode.Field);
         
         // the creator is a member of the group: a required key to its membership made a cycle a relational database cannot
-        // insert (group -> membership -> group), so CreatorId is a plain column (TASK-ENG-061, DATA-05)
+        // insert (group -> membership -> group), so CreatorId is a plain column
         builder.Ignore(x => x.Creator);
     }
 }

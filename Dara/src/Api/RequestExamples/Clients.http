@@ -1,4 +1,4 @@
-# manual checks of clients until the account panel exists (TASK-ENG-036); sign in the panel first (Auth.http, the
+# manual checks of clients without the account panel; sign in the panel first (Auth.http, the
 # cookie dara.account), the https profile of the api; ids come from the answers; a client registers itself with a
 # registration code (Auth.http), so there is no create here
 @host = https://localhost:7105

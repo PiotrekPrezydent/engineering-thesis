@@ -7,10 +7,10 @@ using Microsoft.Extensions.Logging;
 
 namespace Dara.Clients.Sdk.Plugins;
 
-// the plugins of this client (ADR-0029 points 5 and 8): a signal of the hub or a new connection starts a synchronization
+// the plugins of this client: a signal of the hub or a new connection starts a synchronization
 // that reads the state over http, downloads a missing file by its hash, checks it, loads the target release and
 // confirms it (or reports the failure) and loads the confirmed release whose functions run. The server says which
-// release is confirmed, so a synchronization is safe to repeat: nothing is confirmed twice (TASK-ENG-047-D01). One runs
+// release is confirmed, so a synchronization is safe to repeat: nothing is confirmed twice. One runs
 // at a time; a signal during one asks for exactly one more. The map of functions is replaced as a whole, so a step
 // reads it without a lock; a release nobody uses any more is unloaded and its file removed
 internal sealed class PluginRuntime : IAsyncDisposable

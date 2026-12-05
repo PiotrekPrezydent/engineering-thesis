@@ -1,11 +1,11 @@
-using Dara.BuildingBlocks.Application.Authorization;
+using Dara.BuildingBlocks.Integration.Authorization;
 using Dara.Modules.Authorization.Application;
 using Dara.Contracts.Authorization;
 
 namespace Dara.Api.Common.Authorization;
 
 // before the handler: the id of the entity from the route (400 when it is no guid), then the permission of the
-// caller on that entity (403 when no relation and no additional role gives it)
+// caller on that entity (403 when no relation gives it)
 public sealed class RequirePermissionEndpointFilter : IEndpointFilter
 {
     private readonly IAccessPermission _permission;

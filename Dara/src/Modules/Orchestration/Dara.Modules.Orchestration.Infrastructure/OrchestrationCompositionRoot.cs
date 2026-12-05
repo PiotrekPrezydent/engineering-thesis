@@ -9,6 +9,9 @@ using Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
 using Dara.BuildingBlocks.Infrastructure.Configuration.Processing;
 using Dara.BuildingBlocks.Infrastructure.Configuration.References;
 using Dara.Modules.Orchestration.Application;
+using Dara.Modules.Groups.Integration;
+using Dara.Modules.Identity.Integration;
+using Dara.Modules.Plugins.Integration;
 using Dara.Modules.Orchestration.Application.AgentRuns.ExecutePlan;
 using Dara.Modules.Orchestration.Application.AgentRuns.GenerateExecutionPlan;
 using Dara.Modules.Orchestration.Application.Presence;
@@ -80,69 +83,47 @@ public class OrchestrationCompositionRoot : ModuleCompositionRootBase
         services.AddSingleton(PlanStepDispatcher);
     }
 
-    // the canvas of the owner (ADR-0035): a group creates runs, a run creates its plan, a function call is a step of a
-    // plan and runs a tool of a participant, a tool comes from an installation of Plugins and its client executes it
+    // a group holds runs, a run its plan, a plan its function calls (parent): whoever reads the group reads them all; the
+    // author of a run decides its plan; a call runs a tool of a participant, whose client executes it and reports the
+    // result; a tool comes from an installation of Plugins, whose client reads and uses it
     protected override void ConfigureAccessControl(AccessControlOptions options)
     {
         options.AddResourcePolicy<AgentRunResource, AgentRunRelation, AgentRunPermission>(run =>
         {
-            run.Relation(AgentRunRelation.Author).From(OrchestrationAccessControl.IdentityClient).Through(OrchestrationAccessControl.ClientActor)
-                .Grants(AgentRunPermission.DecidePlan)
-                .Includes(AgentRunRelation.Viewer)
+            run.Relation(AgentRunRelation.Author).Of(IdentityAccess.Client)
+                .Grants(AgentRunPermission.Read, AgentRunPermission.DecidePlan)
                 .EstablishedOn<AgentRunStartedDomainEvent>(e => (e.AgentRunId.Value, e.AuthorId.Value));
-            run.Relation(AgentRunRelation.Viewer).Grants(AgentRunPermission.Read);
-            run.Relation(AgentRunRelation.Creator).From(OrchestrationAccessControl.GroupsGroup)
-                .Through(OrchestrationAccessControl.GroupReader, AgentRunRelation.Viewer)
+            run.Relation(AgentRunRelation.Parent).Of(GroupsAccess.Group)
+                .Passes(GroupsAccess.GroupRead).As(AgentRunPermission.Read)
                 .EstablishedOn<AgentRunStartedDomainEvent>(e => (e.AgentRunId.Value, e.GroupId.Value));
         });
 
         options.AddResourcePolicy<ExecutionPlanResource, ExecutionPlanRelation, ExecutionPlanPermission>(plan =>
         {
-            plan.Relation(ExecutionPlanRelation.Approver).Grants(ExecutionPlanPermission.Approve).Includes(ExecutionPlanRelation.Viewer);
-            plan.Relation(ExecutionPlanRelation.Viewer).Grants(ExecutionPlanPermission.Read);
-            plan.Relation(ExecutionPlanRelation.Creator)
-                .Through(AgentRunRelation.Author, ExecutionPlanRelation.Approver)
-                .Through(AgentRunRelation.Viewer, ExecutionPlanRelation.Viewer)
+            plan.Relation(ExecutionPlanRelation.Parent).Of<AgentRunResource>()
+                .Passes(AgentRunPermission.Read).As(ExecutionPlanPermission.Read)
+                .Passes(AgentRunPermission.DecidePlan).As(ExecutionPlanPermission.Approve)
                 .EstablishedOn<ExecutionPlanCreatedDomainEvent>(e => (e.PlanId.Value, e.AgentRunId.Value));
         });
 
         options.AddResourcePolicy<FunctionCallResource, FunctionCallRelation, FunctionCallPermission>(call =>
         {
-            call.Relation(FunctionCallRelation.Executor).Grants(FunctionCallPermission.ReportResult).Includes(FunctionCallRelation.Viewer);
-            call.Relation(FunctionCallRelation.Viewer).Grants(FunctionCallPermission.Read);
-            call.Relation(FunctionCallRelation.Parent)
-                .Through(ExecutionPlanRelation.Viewer, FunctionCallRelation.Viewer)
+            call.Relation(FunctionCallRelation.Parent).Of<ExecutionPlanResource>()
+                .Passes(ExecutionPlanPermission.Read).As(FunctionCallPermission.Read)
                 .EstablishedOnEach<ExecutionPlanCreatedDomainEvent>(e => e.Steps.Select(s => (s.StepId.Value, e.PlanId.Value)));
-            call.Relation(FunctionCallRelation.Tool)
-                .Through(ParticipantToolRelation.Executor, FunctionCallRelation.Executor)
+            call.Relation(FunctionCallRelation.Tool).Of<ParticipantToolResource>()
+                .Passes(ParticipantToolPermission.Execute).As(FunctionCallPermission.Read, FunctionCallPermission.ReportResult)
                 .EstablishedOnEach<ExecutionPlanCreatedDomainEvent>(e => e.Steps.Select(s => (s.StepId.Value, s.ToolId.Value)));
         });
 
         options.AddResourcePolicy<ParticipantToolResource, ParticipantToolRelation, ParticipantToolPermission>(tool =>
         {
-            tool.Relation(ParticipantToolRelation.Owner).From(OrchestrationAccessControl.IdentityClient).Through(OrchestrationAccessControl.ClientActor)
-                .Manageable()
-                .Grants(ParticipantToolPermission.ManageAccess)
-                .Includes(ParticipantToolRelation.Authorized)
-                .Manages(ParticipantToolRelation.Owner, ParticipantToolRelation.Authorized, ParticipantToolRelation.Viewer);
-            tool.Relation(ParticipantToolRelation.Authorized).From(OrchestrationAccessControl.IdentityClient).Through(OrchestrationAccessControl.ClientActor)
-                .Manageable()
-                .Grants(ParticipantToolPermission.Use)
-                .Includes(ParticipantToolRelation.Viewer);
-            tool.Relation(ParticipantToolRelation.Viewer).From(OrchestrationAccessControl.IdentityClient).Through(OrchestrationAccessControl.ClientActor)
-                .Manageable()
-                .Grants(ParticipantToolPermission.Read);
-
-            // only the client itself runs its tools, not the panel of its account
-            tool.Relation(ParticipantToolRelation.Executor).From(OrchestrationAccessControl.IdentityClient).Direct()
-                .Grants(ParticipantToolPermission.Execute)
-                .Includes(ParticipantToolRelation.Viewer)
+            tool.Relation(ParticipantToolRelation.Executor).Of(IdentityAccess.Client)
+                .Grants(ParticipantToolPermission.Read, ParticipantToolPermission.Execute)
                 .EstablishedOnEach<ParticipantToolsChangedDomainEvent>(e => e.Added.Select(t => (t.Value, e.ParticipantId.Value)));
-
-            tool.Relation(ParticipantToolRelation.Parent).From(OrchestrationAccessControl.PluginsInstallation)
-                .Through(OrchestrationAccessControl.InstallationOwner, ParticipantToolRelation.Owner)
-                .Through(OrchestrationAccessControl.InstallationAuthorized, ParticipantToolRelation.Authorized)
-                .Through(OrchestrationAccessControl.InstallationViewer, ParticipantToolRelation.Viewer)
+            tool.Relation(ParticipantToolRelation.Parent).Of(PluginsAccess.PluginInstallation)
+                .Passes(PluginsAccess.InstallationRead).As(ParticipantToolPermission.Read)
+                .Passes(PluginsAccess.InstallationConfigure).As(ParticipantToolPermission.Use)
                 .EstablishedOnEach<ParticipantToolsChangedDomainEvent>(e => e.Added.Select(t => (t.Value, e.InstallationId.Value)));
 
             tool.RemovedOnEach<ParticipantToolsChangedDomainEvent>(e => e.Removed.Select(t => t.Value));

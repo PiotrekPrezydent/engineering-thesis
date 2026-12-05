@@ -6,11 +6,8 @@ public interface IRelationTupleRepository : IRepository
 {
     public Task<RelationTuple?> FindAsync(string objectType, string objectId, string relation, string subjectType, string subjectId);
 
-    // the tuples with an entity of one id and one of the types as the object or as the subject
-    public Task<IReadOnlyList<RelationTuple>> GetOfEntityAsync(IReadOnlyCollection<string> entityTypes, string entityId);
-
-    // the tuples of relations ("<object type>#<name>") the schema no longer declares
-    public Task<IReadOnlyList<RelationTuple>> GetOfRelationsAsync(IReadOnlyCollection<string> relationKeys);
+    // the tuples with the entity as the object or as the subject
+    public Task<IReadOnlyList<RelationTuple>> GetOfEntityAsync(string entityType, string entityId);
 
     public Task AddAsync(RelationTuple tuple);
 

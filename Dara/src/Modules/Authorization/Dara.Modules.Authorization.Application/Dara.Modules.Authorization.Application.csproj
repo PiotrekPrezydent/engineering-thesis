@@ -5,6 +5,7 @@
     <ProjectReference Include="..\..\..\BuildingBlocks\Dara.BuildingBlocks.Infrastructure\Dara.BuildingBlocks.Infrastructure.csproj" />
     <ProjectReference Include="..\Dara.Modules.Authorization.Domain\Dara.Modules.Authorization.Domain.csproj" />
     <ProjectReference Include="..\Dara.Modules.Authorization.Integration\Dara.Modules.Authorization.Integration.csproj" />
+    <ProjectReference Include="..\..\Identity\Dara.Modules.Identity.Integration\Dara.Modules.Identity.Integration.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

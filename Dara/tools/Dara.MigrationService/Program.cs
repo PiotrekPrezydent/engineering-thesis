@@ -1,15 +1,14 @@
 using Dara.Api.Common.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Configuration.DataAccess;
 using Dara.MigrationService;
-using Dara.Modules.Authorization.Infrastructure.Schema;
 using Dara.MigrationService.Seeding;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
-// one run and exit (TASK-ENG-063): creates or updates the database Dara_<Module> of every module on the server of
+// one run and exit: creates or updates the database Dara_<Module> of every module on the server of
 // ConnectionStrings:Dara with the migrations of the module, inserts or updates the default file storage server
-// (DefaultFileStorageServer), writes the authorization schema of all modules (ModuleAuthorization, ADR-0035), then inserts the development data (DevelopmentData) when the database of Identity has no
-// account. --reset drops the five databases first. Exit code 0 when done, 1 on any
+// (DefaultFileStorageServer), then inserts the development data (DevelopmentData) when the database of Identity has
+// no account. --reset drops the five databases first. Exit code 0 when done, 1 on any
 // problem. The api never migrates, it refuses to start while a migration is missing.
 
 // the .env of the api (connection string, seed password), copied next to this program
@@ -43,10 +42,6 @@ try
         logger.LogInformation("{Database}: {Count} migration(s) applied{List}", database, pending.Count,
             pending.Count == 0 ? "" : " (" + string.Join(", ", pending) + ")");
     }
-
-    // the one writer of the authorization schema: the api refuses to start while the stored one differs from its code
-    var schema = await AuthorizationSchemaWriter.WriteAsync(contexts.Authorization, ModuleAuthorization.Definitions, DateTime.UtcNow, cancellationToken);
-    logger.LogInformation("Authorization schema: {Result}", schema);
 
     var storage = await DefaultFileStorageServer.EnsureAsync(contexts.Plugins, builder.Configuration, builder.Environment.IsDevelopment(), cancellationToken);
     logger.LogInformation("Default file storage server: {Result}", storage);

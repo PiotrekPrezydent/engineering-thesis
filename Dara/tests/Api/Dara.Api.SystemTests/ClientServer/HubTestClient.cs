@@ -72,7 +72,7 @@ public class HubTestClient : IAsyncDisposable
         _connection = BuildConnection();
     }
 
-    // the client library has no plugin runtime yet (TASK-ENG-047), so a test plays the device by hand: the file of the
+    // the client library is not used here, so a test plays the device by hand: the file of the
     // target release by its hash, and the confirmation of an installation
     public Task<HttpResponseMessage> DownloadPluginFileAsync(string hash)
     {
@@ -116,7 +116,7 @@ public class HubTestClient : IAsyncDisposable
         await _connection.StartAsync(cancellationToken);
     }
 
-    // the renewal of a token (TASK-ENG-032-D08): the new connection opens before the old one closes, so the client
+    // the renewal of a token: the new connection opens before the old one closes, so the client
     // never looks offline
     public async Task RenewAsync(CancellationToken cancellationToken)
     {
@@ -170,7 +170,7 @@ public class HubTestClient : IAsyncDisposable
             .Build();
 
         connection.Register<IAppHubClient>(Events);
-        // a method with a result, TypedSignalR.Client cannot register it (TASK-ENG-046-A3)
+        // a method with a result, TypedSignalR.Client cannot register it
         connection.On<ExecuteStepRequest, ExecuteStepAck>(ClientMethods.ExecuteStep, request =>
         {
             lock (_stepsLock)

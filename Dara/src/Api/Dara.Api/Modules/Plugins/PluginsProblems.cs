@@ -11,7 +11,7 @@ using Dara.Contracts.Errors;
 namespace Dara.Api.Modules.Plugins;
 
 // rules of plugins that are no validation: a repeated or clashing state (409), something the client or the plugin does
-// not have (404); there is no 403, plugins have no owner check (ADR-0029 point 8.3)
+// not have (404); there is no 403, a missing permission is 404 too
 public static class PluginsProblems
 {
     public static IResult? From(IBuisnessRule rule)

@@ -2,7 +2,7 @@
 @using Dara.Contracts.Authorization
 @inject PanelApi Api
 
-<PageHeader Title="Access" Subtitle="Your additional roles and the roles the server knows (read only)." />
+<PageHeader Title="Access" Subtitle="Your relations and the schema of the server (read only)." />
 
 @if (loading)
 {
@@ -10,29 +10,29 @@
 }
 else
 {
-    <p class="notice-info">Most access comes from relations (your account, your groups, your collections); this page shows only the roles granted on top of them.</p>
+    <p class="notice-info">Access comes from relations: a permission is a sum of relations and arrows through related objects (e.g. parent->read).</p>
 
-    <Card Title="My additional roles">
-        @if (assignmentsProblem is not null)
+    <Card Title="My relations">
+        @if (relationsProblem is not null)
         {
-            <ProblemView Problem="assignmentsProblem" />
+            <ProblemView Problem="relationsProblem" />
         }
-        else if (assignments.Count == 0)
+        else if (relations.Count == 0)
         {
-            <EmptyState Title="No additional roles" />
+            <EmptyState Title="No relations" />
         }
         else
         {
             <table class="compact">
-                <thead><tr><th>Role</th><th>Entity type</th><th>Entity id</th><th>Permissions</th></tr></thead>
+                <thead><tr><th>Object type</th><th>Object id</th><th>Relation</th><th>Subject</th></tr></thead>
                 <tbody>
-                    @foreach (var a in assignments)
+                    @foreach (var t in relations)
                     {
                         <tr>
-                            <td>@a.RoleCode</td>
-                            <td>@a.EntityType</td>
-                            <td><code>@a.ObjectId</code></td>
-                            <td>@Badges(a.PermissionCodes)</td>
+                            <td>@t.ObjectType</td>
+                            <td><code>@t.ObjectId</code></td>
+                            <td>@t.Relation</td>
+                            <td>@t.SubjectType:<code>@t.SubjectId</code></td>
                         </tr>
                     }
                 </tbody>
@@ -40,28 +40,31 @@ else
         }
     </Card>
 
-    <Card Title="Role catalogue">
-        @if (rolesProblem is not null)
+    <Card Title="Schema">
+        @if (schemaProblem is not null)
         {
-            <ProblemView Problem="rolesProblem" />
+            <ProblemView Problem="schemaProblem" />
         }
-        else if (roles.Count == 0)
+        else if (schema.Count == 0)
         {
-            <EmptyState Title="No roles" />
+            <EmptyState Title="No resources" />
         }
         else
         {
             <table class="compact">
-                <thead><tr><th>Code</th><th>Entity type</th><th>Module</th><th>Permissions</th><th>Manageable</th></tr></thead>
+                <thead><tr><th>Resource type</th><th>Relations</th><th>Permissions</th></tr></thead>
                 <tbody>
-                    @foreach (var r in roles)
+                    @foreach (var r in schema)
                     {
                         <tr>
-                            <td>@r.Code</td>
-                            <td>@r.EntityType</td>
-                            <td>@r.Module</td>
-                            <td>@Badges(r.PermissionCodes)</td>
-                            <td>@Badges(r.ManageableRoleCodes)</td>
+                            <td>@r.Type</td>
+                            <td>@Badges(r.Relations.Select(x => $"{x.Name}: {x.SubjectType}{(x.Grantable ? " (grantable)" : "")}").ToList())</td>
+                            <td>
+                                @foreach (var p in r.Permissions)
+                                {
+                                    <div><code>@p.Code</code> = @p.Expression</div>
+                                }
+                            </td>
                         </tr>
                     }
                 </tbody>
@@ -71,20 +74,20 @@ else
 }
 
 @code {
-    private List<RoleSnapshot> roles = [];
-    private List<RoleAssignmentSnapshot> assignments = [];
-    private ApiProblem? rolesProblem;
-    private ApiProblem? assignmentsProblem;
+    private List<AccessResourceSnapshot> schema = [];
+    private List<RelationTupleSnapshot> relations = [];
+    private ApiProblem? schemaProblem;
+    private ApiProblem? relationsProblem;
     private bool loading = true;
 
     protected override async Task OnInitializedAsync()
     {
-        var mine = await Api.GetAsync<List<RoleAssignmentSnapshot>>(AuthorizationRoutes.MyAssignments);
-        assignmentsProblem = mine.Problem;
-        assignments = mine.Value ?? [];
-        var all = await Api.GetAsync<List<RoleSnapshot>>(AuthorizationRoutes.Roles);
-        rolesProblem = all.Problem;
-        roles = all.Value ?? [];
+        var mine = await Api.GetAsync<List<RelationTupleSnapshot>>(AuthorizationRoutes.MyRelations);
+        relationsProblem = mine.Problem;
+        relations = mine.Value ?? [];
+        var all = await Api.GetAsync<List<AccessResourceSnapshot>>(AuthorizationRoutes.Schema);
+        schemaProblem = all.Problem;
+        schema = all.Value ?? [];
         loading = false;
     }
 

@@ -6,7 +6,7 @@ using Dara.Modules.Identity.Domain.Users;
 
 namespace Dara.Modules.Identity.Domain.Clients;
 
-// a subject that acts for an account and holds its own roles in Authorization: an app of the hub (the CLI on a
+// the caller of Authorization, acting for an account (identity.client#account): an app of the hub (the CLI on a
 // computer, the phone app) or the account panel over http (one per account); it belongs to one account for good, so
 // a change of one client never loads the account or its other clients; a revoked client takes no change at all
 public class Client : Entity, IAggregateRoot

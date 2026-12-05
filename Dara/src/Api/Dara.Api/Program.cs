@@ -57,7 +57,7 @@ public class Program
             return;
         }
 
-        // the api never migrates: Dara.MigrationService creates and updates the databases (TASK-ENG-063)
+        // the api never migrates: Dara.MigrationService creates and updates the databases
         if (await DatabasesProblemAsync(modulesRoots) is { } problem)
         {
             await Console.Error.WriteLineAsync(problem);
@@ -129,7 +129,7 @@ public class Program
         builder.Services.AddSingleton<IClientPresence>(sp => sp.GetRequiredService<ClientPresenceTracker>());
 
         builder.AddDaraAuthentication();
-        // minimal api checks the token only on endpoints that bind a form (the panel, TASK-ENG-036);
+        // minimal api checks the token only on endpoints that bind a form (the panel);
         // json endpoints of the panel are covered by the SameSite=Strict cookie
         builder.Services.AddAntiforgery();
         builder.Services.AddProblemDetails();
@@ -143,7 +143,6 @@ public class Program
         builder.Services.AddSingleton(TimeProvider.System);
 
         builder.AddIdentityApi();
-        builder.AddAuthorizationApi();
         builder.AddGroupsApi();
         builder.AddPluginsApi();
         builder.AddOrchestrationApi();

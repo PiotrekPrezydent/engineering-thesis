@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 
 namespace Dara.Clients.Sdk.Plugins;
 
-// the files of plugin releases in plugins/<sha256>.dll of the instance folder (TASK-ENG-034-D10 A): the name is the
+// the files of plugin releases in plugins/<sha256>.dll of the instance folder: the name is the
 // hash, the content is checked against it on every read, so a changed or broken file is removed and downloaded again
 internal sealed class PluginFileStore
 {

@@ -9,7 +9,7 @@ using Dara.Contracts.Plugins;
 
 namespace Dara.Api.SystemTests.ClientServer;
 
-// every endpoint of TASK-ENG-032 takes only its own kind of session: a client route only the client token, a panel route
+// every endpoint of clients and the panel takes only its own kind of session: a client route only the client token, a panel route
 // only the panel cookie, both answer 401 without a redirect otherwise; the panel acts only on clients of its account
 public class HttpEndpointsTests
 {

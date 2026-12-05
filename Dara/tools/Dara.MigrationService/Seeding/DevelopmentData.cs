@@ -1,9 +1,7 @@
-using Dara.BuildingBlocks.Application.Authorization;
 using Dara.BuildingBlocks.Integration.Authorization;
 using Dara.Modules.Authorization.Application;
+using Dara.Modules.Authorization.Domain.Access;
 using Dara.Modules.Authorization.Domain.RelationTuples;
-using Dara.Modules.Authorization.Domain.RoleAssignments;
-using Dara.Modules.Authorization.Domain.Schema;
 using Dara.Modules.Identity.Application;
 using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.Users;
@@ -14,10 +12,11 @@ using PluginsUserId = Dara.Modules.Plugins.Domain.Common.UserId;
 
 namespace Dara.MigrationService.Seeding;
 
-// the development data in code (TASK-ENG-063-D06): five accounts with fixed ids, written straight into the database of
+// the development data in code: five accounts with fixed ids, written straight into the database of
 // every module through its context, with the rows the modules would make from the events of a registration
 // (RegisterUserCommand): Identity the user, its panel client and panel session; Authorization the relations of the
-// account and its panel (identity.user#main_panel, identity.user#authorized_client, identity.client#owner; ADR-0035) and the administrator of the server for the first account;
+// account and its panel (identity.user#main_panel, identity.user#authorized_client, identity.client#account) and, for the first account, its
+// panel as the administrator of the server (authorization.server:main#admin);
 // Plugins the collection subscriber.
 // Groups and Orchestration keep nothing of an account (they learn only devices). No commands, no events, no devices,
 // groups or plugins.
@@ -41,8 +40,7 @@ public static class DevelopmentData
     public static async Task SeedAsync(ModuleContexts contexts, string password, CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow;
-        var schema = ModuleAuthorization.Compile();
-        var serverAdmin = schema.FindRole(AuthorizationAccessControl.ServerAdminRole)!;
+        var schema = ModuleAuthorization.Build();
         var hasher = new AspNetPasswordHasher();
         foreach (var account in Accounts)
         {
@@ -56,9 +54,10 @@ public static class DevelopmentData
             // what IdentityCompositionRoot establishes from PanelClientCreatedDomainEvent
             contexts.Authorization.RelationTuples.Add(Tuple(schema, IdentityAccessControl.User, account.UserId, UserRelation.MainPanel.Value, IdentityAccessControl.Client, account.PanelClientId));
             contexts.Authorization.RelationTuples.Add(Tuple(schema, IdentityAccessControl.User, account.UserId, UserRelation.AuthorizedClient.Value, IdentityAccessControl.Client, account.PanelClientId));
-            contexts.Authorization.RelationTuples.Add(Tuple(schema, IdentityAccessControl.Client, account.PanelClientId, ClientRelation.Owner.Value, IdentityAccessControl.User, account.UserId));
+            contexts.Authorization.RelationTuples.Add(Tuple(schema, IdentityAccessControl.Client, account.PanelClientId, ClientRelation.Account.Value, IdentityAccessControl.User, account.UserId));
             if (account == Accounts[0])
-                contexts.Authorization.RoleAssignments.Add(RoleAssignment.Assign(EntityIds.Of(account.PanelClientId), serverAdmin, RoleAssignment.AllEntities));
+                contexts.Authorization.RelationTuples.Add(RelationTuple.Establish(schema, AuthorizationAccessControl.Server, AuthorizationAccessControl.ServerId,
+                    ServerRelation.Admin.Value, IdentityAccessControl.Client, EntityIds.Of(account.PanelClientId)));
 
             // no collection is default yet on new databases
             contexts.Plugins.CollectionSubscribers.Add(CollectionSubscriber.Create(new PluginsUserId(account.UserId), []));
@@ -68,7 +67,7 @@ public static class DevelopmentData
             await context.SaveChangesAsync(cancellationToken);
     }
 
-    private static RelationTuple Tuple(CompiledSchema schema, string objectType, Guid objectId, string relation, string subjectType, Guid subjectId)
+    private static RelationTuple Tuple(AccessSchema schema, string objectType, Guid objectId, string relation, string subjectType, Guid subjectId)
     {
         return RelationTuple.Establish(schema, objectType, EntityIds.Of(objectId), relation, subjectType, EntityIds.Of(subjectId));
     }

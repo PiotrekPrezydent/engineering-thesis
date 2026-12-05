@@ -53,7 +53,7 @@ namespace Dara.Api.Modules.Plugins;
 // the panel manages collections, plugins and releases of the account and the installations on its clients (panel
 // cookie); the client device reads its plugins, downloads a file by hash and confirms it (client token). Uploads are
 // forms, so they need the antiforgery token of the panel. A change of a plugin or adding one to a collection needs a
-// permission on it (ADR-0035): the account that created the collection owns it and its plugins
+// permission on it: the account that created a collection owns it, the account that added a plugin owns the plugin
 public static class PluginsEndpoints
 {
     // a change of an installation can meet another one saved first: the device confirms while the panel switches a
@@ -108,7 +108,7 @@ public static class PluginsEndpoints
             return TypedResults.Ok(list.Select(p => p.ToResponse()).ToList());
         });
 
-        collections.MapPost("/{collectionId:guid}/plugins", async (Guid collectionId, [FromForm] string name, IFormFile file, [FromServices] IPluginsModule plugins,
+        collections.MapPost("/{collectionId:guid}/plugins", async (Guid collectionId, [FromForm] string name, IFormFile file, ClaimsPrincipal user, [FromServices] IPluginsModule plugins,
             [FromServices] IOptions<PluginUploadOptions> upload) =>
         {
             if (file.Length > upload.Value.Limit)
@@ -116,7 +116,7 @@ public static class PluginsEndpoints
 
             try
             {
-                var id = await plugins.ExecuteCommandAsync<AddPluginCommand, Guid>(new AddPluginCommand(collectionId, name, await ReadAsync(file)));
+                var id = await plugins.ExecuteCommandAsync<AddPluginCommand, Guid>(new AddPluginCommand(collectionId, name, await ReadAsync(file), user.UserId()));
                 return (IResult)TypedResults.Created(PluginRoutes.Plugin(id), new CreatedResponse(id));
             }
             catch (PluginAssemblyRejectedException exception)

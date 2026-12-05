@@ -8,61 +8,51 @@ using Dara.BuildingBlocks.Integration.Authorization;
 
 namespace Dara.BuildingBlocks.UnitTests;
 
-// the resource policies of a test module "test" (ADR-0035, points 17-20): folders owned by users of another module,
+// the resource policies of a test module "test": folders owned by users of another module and viewed by its clients,
 // items in folders; what the builder makes of them for the engine and which events the domain events publish
 public class ResourcePolicyBuilderTests
 {
     private const string OtherUser = "other.user";
-    private const string UserActor = "actor";
+    private const string OtherClient = "other.client";
+    private static readonly AccessPermission UserManage = new(OtherUser, "manage");
 
     private static AccessControlOptions Policies() => new AccessControlOptions()
         .AddResourcePolicy<FolderResource, FolderRelation, FolderPermission>(folder =>
         {
-            folder.Relation(FolderRelation.Owner).From(OtherUser).Through(UserActor)
-                .Grants(FolderPermission.ManageAccess).Includes(FolderRelation.Reader).Manages(FolderRelation.Owner, FolderRelation.Reader)
+            folder.Relation(FolderRelation.Owner).Of(OtherUser)
+                .Passes(UserManage).As(FolderPermission.ManageAccess, FolderPermission.Read)
                 .EstablishedOn<FolderCreated>(e => (e.Folder, e.Creator));
-            folder.Relation(FolderRelation.Reader).From(OtherUser).Through(UserActor).Manageable().Grants(FolderPermission.Read);
+            folder.Relation(FolderRelation.Reader).Of(OtherClient).Grantable().Grants(FolderPermission.Read);
             folder.RemovedOn<FolderDeleted>(e => e.Folder);
         })
         .AddResourcePolicy<ItemResource, ItemRelation, ItemPermission>(item =>
         {
-            item.Relation(ItemRelation.Parent)
-                .Through(FolderRelation.Owner, ItemRelation.Editor)
-                .Through(FolderRelation.Reader, ItemRelation.Viewer)
+            item.Relation(ItemRelation.Parent).Of<FolderResource>()
+                .Passes(FolderPermission.ManageAccess).As(ItemPermission.Edit)
+                .Passes(FolderPermission.Read).As(ItemPermission.Read)
                 .ChangedOn<ItemMoved>(e => (e.Item, e.From, e.To));
-            item.Relation(ItemRelation.Editor).Grants(ItemPermission.Edit).Includes(ItemRelation.Viewer);
-            item.Relation(ItemRelation.Viewer).Grants(ItemPermission.Read);
         });
 
     [Fact]
-    public void ThePoliciesBuildAValidDefinitionWhereARelationThatGivesPermissionsIsARole()
+    public void ThePoliciesBuildTheSchemaOfTheModuleAsRelationsWithSubjectTypesAndPermissionsAsSumsOfTerms()
     {
-        var definition = Policies().Build("test").Definition;
-        ModuleAuthorizationDefinitionValidator.Validate("Test", definition);
+        var schema = Policies().Build("test").Schema;
 
-        Assert.Equal(["test.folder", "test.item"], definition.EntityTypes.Select(t => t.Code));
-        Assert.Equal(["test.folder:manage_access", "test.folder:read", "test.item:edit", "test.item:read"],
-            definition.Permissions.Select(p => p.Code).Order(StringComparer.Ordinal));
-        Assert.Equal(["test.folder#owner", "test.folder#reader", "test.item#editor", "test.item#viewer"],
-            definition.Roles.Select(r => r.Code).Order(StringComparer.Ordinal));
+        Assert.Equal("test", schema.Module);
+        Assert.Equal(["test.folder", "test.item"], schema.Resources.Select(r => r.Type));
 
-        var owner = definition.Roles.Single(r => r.Code == "test.folder#owner");
-        Assert.Equal(["test.folder:manage_access", "test.folder:read"], owner.AllPermissions().Select(p => p.Code).Order(StringComparer.Ordinal));
-        Assert.Equal(["test.folder#owner", "test.folder#reader"], owner.ManageableRoleCodes);
+        var folder = schema.Resources.Single(r => r.Type == "test.folder");
+        Assert.Equal(["owner: other.user", "reader: other.client (grantable)"],
+            folder.Relations.Select(r => $"{r.Name}: {r.SubjectType}{(r.Grantable ? " (grantable)" : "")}"));
+        Assert.Equal(["test.folder:manage_access = owner->other.user:manage", "test.folder:read = owner->other.user:manage + reader"],
+            folder.Permissions.Select(p => $"{p.Code} = {p.Expression}").Order(StringComparer.Ordinal));
+        Assert.False(folder.IsCaller);
 
-        var reader = definition.Relations.Single(r => r.Name == "reader");
-        Assert.True(reader.IsManageable);
-        Assert.Equal(("other.user#actor", "test.folder#reader"), (reader.Passes.Single().OnSubjectCode, reader.Passes.Single().OnObject.Code));
-
-        // the parent is a link: it passes the roles of the folder and is no role itself
-        var parent = definition.Relations.Single(r => r.Name == "parent");
-        Assert.Equal("test.folder", parent.SubjectTypeCode);
-        Assert.Equal(["test.folder#owner>test.item#editor", "test.folder#reader>test.item#viewer"],
-            parent.Passes.Select(p => $"{p.OnSubjectCode}>{p.OnObject.Code}"));
-        Assert.DoesNotContain(definition.Roles, r => r.Code == "test.item#parent");
-        Assert.DoesNotContain(definition.Relations, r => r.Name == "editor");
+        // the parent passes the permissions of the folder to the item
+        var item = schema.Resources.Single(r => r.Type == "test.item");
+        Assert.Equal(["test.item:edit = parent->test.folder:manage_access", "test.item:read = parent->test.folder:read"],
+            item.Permissions.Select(p => $"{p.Code} = {p.Expression}").Order(StringComparer.Ordinal));
     }
-
     [Fact]
     public async Task TheMarkedDomainEventsPublishTheRelationsOfThePolicies()
     {
@@ -102,17 +92,43 @@ public class ResourcePolicyBuilderTests
     }
 
     [Fact]
-    public void ARelationThePolicyDoesNotDeclareOrAMarkWithoutASubjectStopsTheBuild()
+    public void ARelationWithoutASubjectThatGivesNothingOrPassesAForeignPermissionStopsTheBuild()
     {
-        var undeclared = new AccessControlOptions().AddResourcePolicy<ItemResource, ItemRelation, ItemPermission>(item =>
-            item.Relation(ItemRelation.Editor).Grants(ItemPermission.Edit).Includes(ItemRelation.Viewer));
         var withoutSubject = new AccessControlOptions().AddResourcePolicy<ItemResource, ItemRelation, ItemPermission>(item =>
-            item.Relation(ItemRelation.Viewer).Grants(ItemPermission.Read).EstablishedOn<ItemMoved>(e => (e.Item, e.Item)));
+            item.Relation(ItemRelation.Parent).Grants(ItemPermission.Read));
+        var givesNothing = new AccessControlOptions().AddResourcePolicy<ItemResource, ItemRelation, ItemPermission>(item =>
+            item.Relation(ItemRelation.Parent).Of<FolderResource>().EstablishedOn<ItemMoved>(e => (e.Item, e.Item)));
+        var foreign = new AccessControlOptions().AddResourcePolicy<ItemResource, ItemRelation, ItemPermission>(item =>
+            item.Relation(ItemRelation.Parent).Of<FolderResource>().Passes(UserManage).As(ItemPermission.Edit));
 
-        Assert.Contains("refers to relation viewer it does not declare", Assert.Throws<InvalidOperationException>(() => undeclared.Build("test")).Message);
-        Assert.Contains("relation test.item#viewer has no subject", Assert.Throws<InvalidOperationException>(() => withoutSubject.Build("test")).Message);
+        Assert.Contains("relation test.item#parent has no subject type", Assert.Throws<InvalidOperationException>(() => withoutSubject.Build("test")).Message);
+        Assert.Contains("relation test.item#parent gives no permission", Assert.Throws<InvalidOperationException>(() => givesNothing.Build("test")).Message);
+        Assert.Contains("passes other.user:manage, no permission of its subject type test.folder",
+            Assert.Throws<InvalidOperationException>(() => foreign.Build("test")).Message);
     }
 
+    [Fact]
+    public void OnlyTheCallerTypeGrantsToItselfAndItsActAsPermission()
+    {
+        var self = new AccessControlOptions().AddResourcePolicy<FolderResource, FolderRelation, FolderPermission>(folder =>
+            folder.SelfGrants(FolderPermission.Read));
+        var caller = new AccessControlOptions().AddResourcePolicy<FolderResource, FolderRelation, FolderPermission>(folder =>
+        {
+            folder.IsCaller(FolderPermission.ManageAccess);
+            folder.SelfGrants(FolderPermission.ManageAccess);
+        }).Build("test").Schema.Resources.Single();
+
+        Assert.Contains("grants permissions to itself", Assert.Throws<InvalidOperationException>(() => self.Build("test")).Message);
+        Assert.Equal(("test.folder:manage_access", "self"), (caller.ActAsPermission, caller.Permissions.Single().Expression));
+    }
+
+    [Fact]
+    public void TheNamesFollowTheConventionOfTheModule()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => Policies().Build("other"));
+
+        Assert.Contains("type test.folder is not other.<resource>", error.Message);
+    }
     private sealed class FolderResource : IAccessResource
     {
         public static string ResourceType => "test.folder";
@@ -140,8 +156,6 @@ public class ResourcePolicyBuilderTests
     private sealed record ItemRelation(string Value) : IResourceRelation<ItemResource>
     {
         public static readonly ItemRelation Parent = new("parent");
-        public static readonly ItemRelation Editor = new("editor");
-        public static readonly ItemRelation Viewer = new("viewer");
     }
 
     private sealed record ItemPermission(string Action) : IResourcePermission<ItemResource>

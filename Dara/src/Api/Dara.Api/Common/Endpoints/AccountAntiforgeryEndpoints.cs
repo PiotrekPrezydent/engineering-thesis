@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 
 namespace Dara.Api.Common.Endpoints;
 
-// the panel takes a token here for its forms (the upload of a plugin package, TASK-ENG-031); the token is bound to the
+// the panel takes a token here for its forms (the upload of a plugin package); the token is bound to the
 // identity of the cookie, so after a new sign-in the panel takes a new one. Json endpoints of the panel need none
 public static class AccountAntiforgeryEndpoints
 {

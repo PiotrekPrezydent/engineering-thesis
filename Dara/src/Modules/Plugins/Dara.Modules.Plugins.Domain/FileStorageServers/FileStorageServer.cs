@@ -25,8 +25,8 @@ public class FileStorageServer : Entity, IAggregateRoot
     // new collections store their releases here
     public bool IsDefault { get; private set; }
 
-    // the account that owns the server (ADR-0035, point 16); none for the default server of the system, which only the
-    // server administrator and relations granted through the api manage
+    // the account that owns the server; none for the default server of the system, which only the server administrator
+    // and the moderators granted through the api manage
     public UserId? OwnerId { get; private set; }
 
     // ef core fills the properties

@@ -15,9 +15,9 @@ public interface IClientPresence
 public readonly record struct PresenceChange(bool Changed, bool IsOnline, long Sequence);
 
 // the open hub connections of every client in memory (one server): a client may have two connections while it
-// renews its token (TASK-ENG-032-D08), an account many clients. The hub context of every connection is kept, so a
+// renews its token, an account many clients. The hub context of every connection is kept, so a
 // revocation over http closes them at once, and its connect order, so a step of a plan goes to the newest connection
-// (TASK-ENG-046-A11); the entry goes with the connection. After a restart the map is empty and every client connects
+// (the older one may be closing); the entry goes with the connection. After a restart the map is empty and every client connects
 // again
 public sealed class ClientPresenceTracker : IClientPresence
 {

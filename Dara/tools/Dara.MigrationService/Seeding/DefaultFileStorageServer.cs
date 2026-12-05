@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.MigrationService.Seeding;
 
-// the file storage server new plugin collections use (TASK-ENG-064-D08): inserted on every run when it is missing, also
+// the file storage server new plugin collections use: inserted on every run when it is missing, also
 // when the accounts are already there; its address and key follow the configuration Storage:DefaultServer:Url and
 // :ApiKey (Storage__DefaultServer__Url in the .env of the api), by default the local Dara.Storage.Api of its launch
 // profile and, only in Development, its development key
