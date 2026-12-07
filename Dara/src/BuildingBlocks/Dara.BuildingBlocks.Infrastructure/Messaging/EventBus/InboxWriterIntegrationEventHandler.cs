@@ -4,7 +4,7 @@ using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Mapping;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Persistence;
-using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Processing;
+using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Services;
 using Dara.BuildingBlocks.Integration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;

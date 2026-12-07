@@ -1,4 +1,4 @@
-using Dara.Api.Common.Configuration;
+using Dara.Api.Common;
 using Dara.BuildingBlocks.Infrastructure.Configuration.DataAccess;
 using Dara.MigrationService;
 using Dara.MigrationService.Seeding;
@@ -9,16 +9,17 @@ using Microsoft.EntityFrameworkCore;
 // ConnectionStrings:Dara with the migrations of the module, inserts or updates the default file storage server
 // (DefaultFileStorageServer), then inserts the development data (DevelopmentData) when the database of Identity has
 // no account. --reset drops the five databases first. Exit code 0 when done, 1 on any
-// problem. The api never migrates, it refuses to start while a migration is missing.
-
-// the .env of the api (connection string, seed password), copied next to this program
-DotEnv.Load(Path.Combine(AppContext.BaseDirectory, ".env"));
+// problem. The api never migrates.
 
 var reset = args.Contains("--reset");
 var builder = Host.CreateApplicationBuilder(args.Where(a => a != "--reset").ToArray());
-if (!ModuleDatabases.HasServer(builder.Configuration))
+
+// Dara/.env (connection string, seed password), copied next to this program, overrides appsettings.json
+builder.Configuration.AddDotEnv(Path.Combine(AppContext.BaseDirectory, ".env"));
+
+if (string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(ModuleConnectionStrings.ServerName)))
 {
-    Console.Error.WriteLine("No ConnectionStrings:Dara: run Dara/scripts/setup-dev.ps1, it writes the server of Dara/docker-compose.yml to the .env of the api");
+    Console.Error.WriteLine("No ConnectionStrings:Dara: run Dara/scripts/setup-dev.ps1, it writes the server of Dara/docker-compose.yml to Dara/.env");
     return 1;
 }
 
@@ -55,7 +56,7 @@ try
     var password = builder.Configuration["Seed:UserPassword"];
     if (string.IsNullOrEmpty(password) || password.Length is < 8 or > 128)
     {
-        Console.Error.WriteLine("Seed__UserPassword needs 8 to 128 characters: Dara/scripts/setup-dev.ps1 fills it in Dara/src/Api/Dara.Api/.env");
+        Console.Error.WriteLine("Seed__UserPassword needs 8 to 128 characters: Dara/scripts/setup-dev.ps1 fills it in Dara/.env");
         return 1;
     }
 
@@ -67,7 +68,7 @@ try
 catch (SqlException exception)
 {
     Console.Error.WriteLine($"SQL Server refused: {exception.Message}");
-    Console.Error.WriteLine("Is it running? From the folder Dara: docker compose --env-file src/Api/Dara.Api/.env up -d --wait");
+    Console.Error.WriteLine("Is it running? From the folder Dara: docker compose --env-file .env up -d --wait");
     return 1;
 }
 catch (Exception exception) when (exception is not OperationCanceledException)

@@ -7,7 +7,7 @@ using Dara.BuildingBlocks.Infrastructure.DataAccess.DomainEventsMapping;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Mapping;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Persistence;
-using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Processing;
+using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Services;
 using Dara.BuildingBlocks.Infrastructure.Processing.DomainEvents;
 using Microsoft.EntityFrameworkCore;
 

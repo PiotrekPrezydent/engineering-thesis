@@ -1,4 +1,3 @@
-using Dara.BuildingBlocks.Infrastructure.AccessControl;
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Configuration.DataAccess;
@@ -13,15 +12,17 @@ using Dara.Modules.Identity.Domain.Clients.Events;
 using Dara.Modules.Identity.Domain.Users;
 using Dara.Modules.Identity.Infrastructure.UserSessions;
 using Dara.Modules.Identity.Infrastructure.Users;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dara.Modules.Identity.Infrastructure;
 
 public class IdentityCompositionRoot : ModuleCompositionRootBase
 {
-    private readonly IdentityOptions _options;
+    private readonly IdentityOptions? _options;
 
-    public IdentityCompositionRoot() : this(new IdentityOptions())
+    // the lifetimes come from Modules:Identity of the configuration
+    public IdentityCompositionRoot()
     {
     }
 
@@ -62,44 +63,12 @@ public class IdentityCompositionRoot : ModuleCompositionRootBase
 
     protected override void ConfigureServices(IServiceCollection services)
     {
-        services.AddSingleton(_options);
+        services.AddSingleton(_options ?? ModuleSection.Get<IdentityOptions>() ?? new IdentityOptions());
         services.AddSingleton<IPasswordHasher, AspNetPasswordHasher>();
         services.AddSingleton<IRefreshTokenFactory, RefreshTokenFactory>();
         services.AddSingleton<IClientCodeFactory, ClientCodeFactory>();
         services.AddScoped<IUserUniquenessChecker, UserUniquenessChecker>();
         services.AddScoped<CredentialsVerifier>();
         services.AddScoped<PanelSignInAuthenticator>();
-    }
-
-    // the account and its clients: every client of the account reads what the account reads, its panel changes what
-    // the account may change and acts for every client of the account; a client is the caller and acts as itself
-    protected override void ConfigureAccessControl(AccessControlOptions options)
-    {
-        options.AddResourcePolicy<UserResource, UserRelation, UserPermission>(user =>
-        {
-            user.Relation(UserRelation.MainPanel).Of<ClientResource>()
-                .Grants(UserPermission.Read, UserPermission.Manage)
-                .EstablishedOn<PanelClientCreatedDomainEvent>(e => (e.UserId.Value, e.ClientId.Value));
-
-            user.Relation(UserRelation.AuthorizedClient).Of<ClientResource>()
-                .Grants(UserPermission.Read)
-                .EstablishedOn<PanelClientCreatedDomainEvent>(e => (e.UserId.Value, e.ClientId.Value))
-                .EstablishedOn<UserClientRegisteredDomainEvent>(e => (e.UserId.Value, e.ClientId.Value));
-        });
-
-        options.AddResourcePolicy<ClientResource, ClientRelation, ClientPermission>(client =>
-        {
-            client.IsCaller(ClientPermission.ActAs);
-            client.SelfGrants(ClientPermission.ActAs, ClientPermission.Read);
-
-            client.Relation(ClientRelation.Account).Of<UserResource>()
-                .Passes(UserPermission.Manage).As(ClientPermission.ActAs)
-                .Passes(UserPermission.Read).As(ClientPermission.Read)
-                .EstablishedOn<PanelClientCreatedDomainEvent>(e => (e.ClientId.Value, e.UserId.Value))
-                .EstablishedOn<UserClientRegisteredDomainEvent>(e => (e.ClientId.Value, e.UserId.Value));
-
-            // a revoked client is gone for good: its tuples, on it and as a subject, disappear
-            client.RemovedOn<UserClientRevokedDomainEvent>(e => e.ClientId.Value);
-        });
     }
 }

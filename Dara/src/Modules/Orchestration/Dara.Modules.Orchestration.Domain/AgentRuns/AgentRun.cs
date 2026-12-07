@@ -66,7 +66,7 @@ public class AgentRun : Entity, IAggregateRoot
         AddDomainEvent(new PlanGenerationRequestedDomainEvent(Id));
     }
 
-    // the snapshots are built by the application: revoked clients and clients offline are already left out
+    // the snapshots are built by the application: revoked clients are already left out
     public static AgentRun Start(
         GroupSnapshot group,
         IReadOnlyList<ParticipantSnapshot> participants,

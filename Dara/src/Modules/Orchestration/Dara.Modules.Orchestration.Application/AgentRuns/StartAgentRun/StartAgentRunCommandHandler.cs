@@ -1,6 +1,5 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Domain.Exceptions;
-using Dara.Modules.Orchestration.Application.Presence;
 using Dara.Modules.Orchestration.Domain.AgentRuns;
 using Dara.Modules.Orchestration.Domain.Groups;
 using Dara.Modules.Orchestration.Domain.Participants;
@@ -14,16 +13,14 @@ public class StartAgentRunCommandHandler : ICommandHandler<StartAgentRunCommand>
     private readonly IGroupRepository _groupRepository;
     private readonly IParticipantRepository _participantRepository;
     private readonly IAgentRunRepository _agentRunRepository;
-    private readonly IParticipantPresence _presence;
     private readonly ILogger<StartAgentRunCommandHandler> _logger;
 
     public StartAgentRunCommandHandler(IGroupRepository groupRepository, IParticipantRepository participantRepository,
-        IAgentRunRepository agentRunRepository, IParticipantPresence presence, ILogger<StartAgentRunCommandHandler> logger)
+        IAgentRunRepository agentRunRepository, ILogger<StartAgentRunCommandHandler> logger)
     {
         _groupRepository = groupRepository;
         _participantRepository = participantRepository;
         _agentRunRepository = agentRunRepository;
-        _presence = presence;
         _logger = logger;
     }
 
@@ -36,10 +33,9 @@ public class StartAgentRunCommandHandler : ICommandHandler<StartAgentRunCommand>
         if (prompt is null)
             return;
 
-        // revoked clients never take part; the author may be offline, but only devices online get steps
+        // revoked clients never take part
         var participants = (await _participantRepository.GetByIdsAsync(group.Participants)).Where(p => !p.IsRevoked).ToList();
         var tools = participants
-            .Where(p => _presence.IsOnline(p.Id.Value))
             .SelectMany(p => p.ToToolSnapshots())
             .ToList();
 

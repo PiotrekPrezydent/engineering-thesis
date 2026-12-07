@@ -16,7 +16,7 @@ public class ModuleDataAccessVisitor : IVisitor<ModuleDataAccessConfiguration>
     private readonly IServiceCollection _serviceCollection;
     private readonly string? _connectionString;
 
-    // connectionString: the SQL Server database of the module (ModuleDatabases), null for an in-memory database
+    // connectionString: the SQL Server database of the module, null for an in-memory database
     public ModuleDataAccessVisitor(ModuleReferencesConfiguration referencesConfiguration, IServiceCollection collection, string? connectionString = null)
     {
         _referencesConfiguration = referencesConfiguration;
@@ -62,7 +62,7 @@ public class ModuleDataAccessVisitor : IVisitor<ModuleDataAccessConfiguration>
                 // memory, set explicitly so ef does not warn about it on every query with collections
                 services.AddDbContext<TType>(options => options
                     .UseSqlServer(connectionString, sql => sql.UseQuerySplittingBehavior(QuerySplittingBehavior.SingleQuery))
-                    .UseEntityIdMatchTranslation()); // ModuleDatabases.SqlServerOptions without the migrations, the api never migrates
+                    .UseEntityIdMatchTranslation()); // without the migrations, the api never migrates
             }
             
             services.AddScoped<DbContext>(sp => sp.GetRequiredService<TType>());

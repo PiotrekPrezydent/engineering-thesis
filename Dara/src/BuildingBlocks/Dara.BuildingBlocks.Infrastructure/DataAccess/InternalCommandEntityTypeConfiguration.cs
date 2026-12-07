@@ -1,5 +1,5 @@
 using Dara.BuildingBlocks.Infrastructure.Messaging;
-using Dara.BuildingBlocks.Infrastructure.Processing.InternalCommands;
+using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 

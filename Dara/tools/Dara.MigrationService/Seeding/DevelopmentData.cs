@@ -1,7 +1,3 @@
-using Dara.BuildingBlocks.Integration.Authorization;
-using Dara.Modules.Authorization.Application;
-using Dara.Modules.Authorization.Domain.Access;
-using Dara.Modules.Authorization.Domain.RelationTuples;
 using Dara.Modules.Identity.Application;
 using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.Users;
@@ -14,10 +10,7 @@ namespace Dara.MigrationService.Seeding;
 
 // the development data in code: five accounts with fixed ids, written straight into the database of
 // every module through its context, with the rows the modules would make from the events of a registration
-// (RegisterUserCommand): Identity the user, its panel client and panel session; Authorization the relations of the
-// account and its panel (identity.user#main_panel, identity.user#authorized_client, identity.client#account) and, for the first account, its
-// panel as the administrator of the server (authorization.server:main#admin);
-// Plugins the collection subscriber.
+// (RegisterUserCommand): Identity the user, its panel client and panel session; Plugins the collection subscriber.
 // Groups and Orchestration keep nothing of an account (they learn only devices). No commands, no events, no devices,
 // groups or plugins.
 public static class DevelopmentData
@@ -27,7 +20,6 @@ public static class DevelopmentData
         public string Email => $"{Login}@dara.local";
     }
 
-    // the first one administers the server
     public static IReadOnlyList<Account> Accounts { get; } =
     [
         new("bob", Guid.Parse("0b0b0000-0000-4000-8000-000000000001"), Guid.Parse("0b0b0000-0000-4000-8000-0000000000c1")),
@@ -40,7 +32,6 @@ public static class DevelopmentData
     public static async Task SeedAsync(ModuleContexts contexts, string password, CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow;
-        var schema = ModuleAuthorization.Build();
         var hasher = new AspNetPasswordHasher();
         foreach (var account in Accounts)
         {
@@ -51,25 +42,12 @@ public static class DevelopmentData
             contexts.Identity.Clients.Add(panel);
             contexts.Identity.UserSessions.Add(UserSession.StartPanel(panel.Id, user.Id, now));
 
-            // what IdentityCompositionRoot establishes from PanelClientCreatedDomainEvent
-            contexts.Authorization.RelationTuples.Add(Tuple(schema, IdentityAccessControl.User, account.UserId, UserRelation.MainPanel.Value, IdentityAccessControl.Client, account.PanelClientId));
-            contexts.Authorization.RelationTuples.Add(Tuple(schema, IdentityAccessControl.User, account.UserId, UserRelation.AuthorizedClient.Value, IdentityAccessControl.Client, account.PanelClientId));
-            contexts.Authorization.RelationTuples.Add(Tuple(schema, IdentityAccessControl.Client, account.PanelClientId, ClientRelation.Account.Value, IdentityAccessControl.User, account.UserId));
-            if (account == Accounts[0])
-                contexts.Authorization.RelationTuples.Add(RelationTuple.Establish(schema, AuthorizationAccessControl.Server, AuthorizationAccessControl.ServerId,
-                    ServerRelation.Admin.Value, IdentityAccessControl.Client, EntityIds.Of(account.PanelClientId)));
-
             // no collection is default yet on new databases
             contexts.Plugins.CollectionSubscribers.Add(CollectionSubscriber.Create(new PluginsUserId(account.UserId), []));
         }
 
         foreach (var context in contexts.All)
             await context.SaveChangesAsync(cancellationToken);
-    }
-
-    private static RelationTuple Tuple(AccessSchema schema, string objectType, Guid objectId, string relation, string subjectType, Guid subjectId)
-    {
-        return RelationTuple.Establish(schema, objectType, EntityIds.Of(objectId), relation, subjectType, EntityIds.Of(subjectId));
     }
 
     private static T WithId<T>(T entity, object id) where T : class

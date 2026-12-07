@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.MigrationService;
 
-// the five module contexts on SQL Server, each on its own database Dara_<Module> (ModuleDatabases.ConnectionStringOf)
+// the five module contexts on SQL Server, each on its own database Dara_<Module> (ModuleConnectionStrings.Of)
 public sealed class ModuleContexts : IAsyncDisposable
 {
     public IdentityContext Identity { get; }
@@ -29,7 +29,7 @@ public sealed class ModuleContexts : IAsyncDisposable
     }
 
     private static DbContextOptions Options(IConfiguration configuration, string module) =>
-        ModuleDatabases.SqlServerOptions(ModuleDatabases.ConnectionStringOf(configuration, module)
+        MigrationDatabases.SqlServerOptions(ModuleConnectionStrings.Of(configuration, module)
             ?? throw new InvalidOperationException("No ConnectionStrings:Dara"));
 
     public async ValueTask DisposeAsync()

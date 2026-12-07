@@ -11,6 +11,7 @@ using Dara.Modules.Orchestration.Infrastructure;
 using Dara.Modules.Orchestration.Infrastructure.AgentRuns.Generation;
 using Dara.Modules.Orchestration.Integration;
 using Dara.Modules.Orchestration.IntegrationTests.Fakes;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -22,36 +23,31 @@ public class OrchestrationModuleHost : IAsyncDisposable
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(25);
 
-    private readonly ServiceProvider _services;
     private readonly IReadOnlyList<IHostedService> _workers;
     private readonly PublishedEvents _published = new();
 
-    // retries in milliseconds, so a test with a failing handler does not wait seconds
-    public static readonly MessageProcessingOptions ProcessingOptions = new()
-    {
-        Retry = new RetryPolicy(TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(200)),
-    };
+    // no connection string keeps the module in memory; retries in milliseconds, so a test with a failing handler does
+    // not wait seconds
+    private static readonly IConfiguration Configuration = new ConfigurationBuilder()
+        .AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Messaging:Retry:BaseDelay"] = "00:00:00.010",
+            ["Messaging:Retry:MaxDelay"] = "00:00:00.200"
+        })
+        .Build();
 
     public InMemoryEventBus EventBus { get; } = new();
     public OrchestrationCompositionRoot Root { get; }
     public ScriptedChatClientProvider Model { get; }
-    public TestPresence Presence { get; } = new();
-    public TestDispatcher Dispatcher { get; } = new();
 
     public IReadOnlyList<IIntegrationEvent> Published => _published.Snapshot();
 
     private OrchestrationModuleHost(ScriptedChatClientProvider model)
     {
         Model = model;
-        Root = new OrchestrationCompositionRoot([model], new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5))
-        {
-            ProcessingOptions = ProcessingOptions,
-            ParticipantPresence = Presence,
-            PlanStepDispatcher = Dispatcher
-        };
+        Root = new OrchestrationCompositionRoot([model], new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5));
 
-        var services = new ServiceCollection();
-        Root.Initialize(services, EventBus);
+        Root.Initialize(Configuration, EventBus);
         EventBus.Subscribe<AgentRunStartedIntegrationEvent>(_published);
         EventBus.Subscribe<ExecutionPlanCreatedIntegrationEvent>(_published);
         EventBus.Subscribe<ExecutionPlanGenerationFailedIntegrationEvent>(_published);
@@ -60,8 +56,9 @@ public class OrchestrationModuleHost : IAsyncDisposable
         EventBus.Subscribe<PlanStepStatusChangedIntegrationEvent>(_published);
         EventBus.Subscribe<AgentRunEndedIntegrationEvent>(_published);
 
-        _services = services.BuildServiceProvider();
-        _workers = _services.GetServices<IHostedService>().ToList();
+        // the outbox, inbox and internal commands workers of the module, started and stopped by this host
+        using (var scope = Root.CreateScope())
+            _workers = scope.ServiceProvider.GetServices<IHostedService>().ToList();
     }
 
     public static async Task<OrchestrationModuleHost> StartAsync(CancellationToken cancellationToken, params ScriptedRound[] rounds)
@@ -76,13 +73,13 @@ public class OrchestrationModuleHost : IAsyncDisposable
     // every call has its own scope, like a call of the hub
     public async Task ExecuteAsync<TCommand>(TCommand command) where TCommand : ICommand
     {
-        await using var scope = _services.CreateAsyncScope();
+        await using var scope = Root.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<IOrchestrationModule>().ExecuteCommandAsync(command);
     }
 
     public async Task<TResult> QueryAsync<TQuery, TResult>(TQuery query) where TQuery : IQuery<TResult>
     {
-        await using var scope = _services.CreateAsyncScope();
+        await using var scope = Root.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<IOrchestrationModule>().ExecuteQueryAsync<TQuery, TResult>(query);
     }
 
@@ -128,7 +125,7 @@ public class OrchestrationModuleHost : IAsyncDisposable
         foreach (var worker in _workers.Reverse())
             await worker.StopAsync(CancellationToken.None);
 
-        await _services.DisposeAsync();
+        await Root.DisposeAsync();
     }
 
     // the outbox loop publishes on its own thread

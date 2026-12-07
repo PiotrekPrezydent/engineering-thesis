@@ -1,15 +1,17 @@
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dara.BuildingBlocks.Infrastructure.Configuration;
 
-public interface IModuleCompositionRoot
+// the host disposes the root at shutdown, which disposes the container of the module
+public interface IModuleCompositionRoot : IAsyncDisposable
 {
-    // connectionString: the SQL Server database of the module (ModuleDatabases.ConnectionStringOf), null for an in-memory
-    // database of its own (the test hosts only; the api and Dara.MigrationService require SQL Server)
-    public void Initialize(IServiceCollection rootServices, IEventBus eventBus, string? connectionString = null);
+    // builds the services of the module; its database comes from ConnectionStrings:<Module> of the configuration
+    // (empty keeps the state of the module in memory), its inbox listens to the integration events of the bus
+    public void Initialize(IConfiguration configuration, IEventBus eventBus);
+
     public IServiceScope CreateScope();
-    
+
     public AsyncServiceScope CreateAsyncScope();
 }
-

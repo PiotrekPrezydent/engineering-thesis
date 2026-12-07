@@ -3,7 +3,7 @@ using Dara.Modules.Authorization.Domain.Access;
 
 namespace Dara.Modules.Authorization.Infrastructure.Access;
 
-// one per module container: filled once by AccessSchemaStartup before the host serves anything
+// one per module container: holds the access schema once it is loaded; until then Current throws
 public class AccessSchemaProvider : IAccessSchemaProvider
 {
     private AccessSchema? _current;

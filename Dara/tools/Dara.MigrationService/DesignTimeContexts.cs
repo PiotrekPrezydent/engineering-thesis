@@ -1,4 +1,3 @@
-using Dara.BuildingBlocks.Infrastructure.Configuration.DataAccess;
 using Dara.Modules.Authorization.Infrastructure;
 using Dara.Modules.Groups.Infrastructure;
 using Dara.Modules.Identity.Infrastructure;
@@ -15,25 +14,25 @@ namespace Dara.MigrationService;
 //     --output-dir Migrations/<M> --namespace Dara.MigrationService.Migrations.<M>
 public sealed class IdentityContextFactory : IDesignTimeDbContextFactory<IdentityContext>
 {
-    public IdentityContext CreateDbContext(string[] args) => new(ModuleDatabases.DesignTimeOptions("Identity"));
+    public IdentityContext CreateDbContext(string[] args) => new(MigrationDatabases.DesignTimeOptions("Identity"));
 }
 
 public sealed class AuthorizationContextFactory : IDesignTimeDbContextFactory<AuthorizationContext>
 {
-    public AuthorizationContext CreateDbContext(string[] args) => new(ModuleDatabases.DesignTimeOptions("Authorization"));
+    public AuthorizationContext CreateDbContext(string[] args) => new(MigrationDatabases.DesignTimeOptions("Authorization"));
 }
 
 public sealed class GroupsContextFactory : IDesignTimeDbContextFactory<GroupsContext>
 {
-    public GroupsContext CreateDbContext(string[] args) => new(ModuleDatabases.DesignTimeOptions("Groups"));
+    public GroupsContext CreateDbContext(string[] args) => new(MigrationDatabases.DesignTimeOptions("Groups"));
 }
 
 public sealed class PluginsContextFactory : IDesignTimeDbContextFactory<PluginsContext>
 {
-    public PluginsContext CreateDbContext(string[] args) => new(ModuleDatabases.DesignTimeOptions("Plugins"));
+    public PluginsContext CreateDbContext(string[] args) => new(MigrationDatabases.DesignTimeOptions("Plugins"));
 }
 
 public sealed class OrchestrationContextFactory : IDesignTimeDbContextFactory<OrchestrationContext>
 {
-    public OrchestrationContext CreateDbContext(string[] args) => new(ModuleDatabases.DesignTimeOptions("Orchestration"));
+    public OrchestrationContext CreateDbContext(string[] args) => new(MigrationDatabases.DesignTimeOptions("Orchestration"));
 }

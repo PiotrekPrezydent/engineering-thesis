@@ -25,7 +25,7 @@
 
   <!-- Dara/.env like the api (connection string, seed password), loaded the same way -->
   <ItemGroup>
-    <Compile Include="..\..\src\Api\Dara.Api\Common\Configuration\DotEnv.cs" Link="Configuration\DotEnv.cs" />
+    <Compile Include="..\..\src\Api\Dara.Api\Common\DotEnv.cs" Link="Configuration\DotEnv.cs" />
     <None Include="..\..\.env" Link=".env" Condition="Exists('..\..\.env')">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

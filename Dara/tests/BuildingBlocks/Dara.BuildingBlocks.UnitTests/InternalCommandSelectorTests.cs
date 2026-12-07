@@ -1,4 +1,5 @@
-using Dara.BuildingBlocks.Infrastructure.Processing.InternalCommands;
+using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Persistence;
+using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Services;
 
 namespace Dara.BuildingBlocks.UnitTests;
 

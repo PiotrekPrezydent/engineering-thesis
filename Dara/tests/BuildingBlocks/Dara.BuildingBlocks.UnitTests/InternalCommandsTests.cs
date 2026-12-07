@@ -1,6 +1,6 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
-using Dara.BuildingBlocks.Infrastructure.Processing.InternalCommands;
+using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -102,7 +102,8 @@ public class InternalCommandsTests
     [Fact]
     public async Task GroupRunsNoMoreCommandsAtOnceThanItsLimit()
     {
-        var options = TestModule.FastOptions with { ConcurrencyLimits = new Dictionary<string, int> { ["plan-generation"] = 2 } };
+        var options = TestModule.FastOptions;
+        options.ConcurrencyLimits = new Dictionary<string, int> { ["plan-generation"] = 2 };
         await using var module = new TestModule(options);
         string[] names = ["a", "b", "c"];
         foreach (var name in names)

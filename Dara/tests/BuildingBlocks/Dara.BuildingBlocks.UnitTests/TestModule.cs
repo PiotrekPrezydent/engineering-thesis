@@ -5,6 +5,7 @@ using Dara.BuildingBlocks.Application.Events;
 using Dara.BuildingBlocks.Domain.Events;
 using Dara.BuildingBlocks.Infrastructure.Common;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
+using Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.BuildingBlocks.Infrastructure.Mediation.HandlerResolving;
 using Dara.BuildingBlocks.Infrastructure.Messaging;
@@ -12,15 +13,19 @@ using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Mapping;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Persistence;
-using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Processing;
+using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Services;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Mapping;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Persistence;
-using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Processing;
+using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Services;
 using Dara.BuildingBlocks.Infrastructure.Processing.Commands;
-using Dara.BuildingBlocks.Infrastructure.Processing.InternalCommands;
+using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands;
+using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Mapping;
+using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Persistence;
+using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Services;
 using Dara.BuildingBlocks.Integration;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -30,11 +35,11 @@ namespace Dara.BuildingBlocks.UnitTests;
 // the internal commands, outbox and inbox services and test handlers driven by the Probe
 public sealed class TestModule : IModuleCompositionRoot, IAsyncDisposable
 {
-    public static MessageProcessingOptions FastOptions { get; } = new()
-    {
-        IdleTimeout = TimeSpan.FromSeconds(1),
-        Retry = new RetryPolicy(TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(100)),
-    };
+    // a new instance each time, so a test can change it
+    public static ModuleMessagingConfiguration FastOptions => ModuleMessagingConfiguration.GetBuilder()
+        .WithIdleTimeout(TimeSpan.FromSeconds(1))
+        .WithRetry(new RetryPolicy(TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(100)))
+        .Build();
 
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
 
@@ -43,7 +48,7 @@ public sealed class TestModule : IModuleCompositionRoot, IAsyncDisposable
 
     public Probe Probe { get; }
 
-    public TestModule(MessageProcessingOptions? options = null, Action<IServiceCollection>? configure = null)
+    public TestModule(ModuleMessagingConfiguration? options = null, Action<IServiceCollection>? configure = null)
     {
         var services = new ServiceCollection();
         var databaseName = $"test-module-{Guid.NewGuid():N}";
@@ -95,7 +100,7 @@ public sealed class TestModule : IModuleCompositionRoot, IAsyncDisposable
 
     public AsyncServiceScope CreateAsyncScope() => _provider.CreateAsyncScope();
 
-    public void Initialize(IServiceCollection rootServices, IEventBus eventBus, string? connectionString = null) => throw new NotSupportedException();
+    public void Initialize(IConfiguration configuration, IEventBus eventBus) => throw new NotSupportedException();
 
     public T GetRequiredService<T>() where T : notnull => _provider.GetRequiredService<T>();
 

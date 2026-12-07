@@ -2,8 +2,8 @@ using System.Text.Json;
 using Dara.BuildingBlocks.Application.Events;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
-using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Processing;
-using Dara.BuildingBlocks.Infrastructure.Processing.InternalCommands;
+using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Services;
+using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 

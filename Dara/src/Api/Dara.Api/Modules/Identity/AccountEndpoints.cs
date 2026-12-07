@@ -1,70 +1,96 @@
-using System.Security.Claims;
-using Dara.Api.Common.Authentication;
-using Dara.BuildingBlocks.Domain.Exceptions;
+using Dara.Api.Modules.Contracts;
 using Dara.Modules.Identity.Application;
-using Dara.Modules.Identity.Application.Account;
-using Dara.Modules.Identity.Domain.Users.Rules;
-using Dara.Contracts.Account;
-using Dara.Contracts.Errors;
-using Microsoft.AspNetCore.Mvc;
+
+#pragma warning disable CS1998 // the handlers stay empty until the module answers
 
 namespace Dara.Api.Modules.Identity;
 
-// the account panel reads its account and changes the e-mail and the password with the current password (the cookie
-// of the panel); the clients of the account are in AccountClientsEndpoints
+// the account, its clients and the users the caller has access to. A client of the account is the route value
+// accountClientId, clientId is always the client that sends the request; the antiforgery token of the panel stays in
+// Common/AccountAntiforgeryEndpoints.cs
 public static class AccountEndpoints
 {
     public static IEndpointRouteBuilder MapAccountEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup(AccountRoutes.Account)
-            .RequireAuthorization(AuthPolicies.Account)
-            .AddEndpointFilter<AccountProblems>();
+        var account = app.MapGroup("/account").RequireAuthorization();
 
-        group.MapGet("/", GetAsync);
-        group.MapPut("/email", ChangeEmailAsync);
-        group.MapPut("/password", ChangePasswordAsync);
+        account.MapGet("", GetAccountAsync);
+        account.MapPut("/email", ChangeEmailAsync);
+        account.MapPut("/password", ChangePasswordAsync);
+
+        var clients = account.MapGroup("/clients");
+
+        clients.MapGet("", ListClientsAsync);
+        clients.MapGet("/{accountClientId:guid}", GetClientAsync);
+        clients.MapPatch("/{accountClientId:guid}", UpdateClientAsync);
+        clients.MapPost("/{accountClientId:guid}/revoke", RevokeClientAsync);
+        clients.MapPost("/registration-code", CreateRegistrationCodeAsync);
+        clients.MapPost("/{accountClientId:guid}/login-code", CreateLoginCodeAsync);
+
+        var users = app.MapGroup("/users").RequireAuthorization();
+
+        users.MapGet("", ListUsersAsync);
+        users.MapGet("/{userId:guid}", GetUserAsync);
 
         return app;
     }
 
-    private static async Task<IResult> GetAsync(ClaimsPrincipal user, [FromServices] IIdentityModule identity)
+    private static async Task<IResult> GetAccountAsync(IIdentityModule module, Guid clientId, [AsParameters] GetAccountRequest request)
     {
-        var account = await identity.ExecuteQueryAsync<GetAccountQuery, AccountDto?>(new GetAccountQuery(user.UserId()));
-        return account is null
-            ? ClientProblems.Problem(StatusCodes.Status404NotFound, ApiErrorCodes.NotFound, "No such account")
-            : TypedResults.Ok(new AccountResponse(account.UserId, account.Login, account.Email));
+        return TypedResults.Ok();
     }
 
-    private static async Task<IResult> ChangeEmailAsync(ChangeEmailRequest request, ClaimsPrincipal user, [FromServices] IIdentityModule identity)
+    private static async Task<IResult> ChangeEmailAsync(IIdentityModule module, Guid clientId, ChangeEmailRequest request)
     {
-        await identity.ExecuteCommandAsync(new ChangeAccountEmailCommand(user.UserId(), request.CurrentPassword, request.NewEmail));
-        return TypedResults.NoContent();
+        return TypedResults.Ok();
     }
 
-    // the other browsers of the account sign in again, this one and the clients of the hub stay
-    private static async Task<IResult> ChangePasswordAsync(ChangePasswordRequest request, ClaimsPrincipal user, [FromServices] IIdentityModule identity)
+    private static async Task<IResult> ChangePasswordAsync(IIdentityModule module, Guid clientId, ChangePasswordRequest request)
     {
-        await identity.ExecuteCommandAsync(new ChangeAccountPasswordCommand(user.UserId(), user.PanelSignInId(), request.CurrentPassword, request.NewPassword));
-        return TypedResults.NoContent();
+        return TypedResults.Ok();
     }
 
-    // a wrong current password is 403 (the cookie is fine, the proof is not), any other rule is 400 with its name
-    private class AccountProblems : IEndpointFilter
+    private static async Task<IResult> ListClientsAsync(IIdentityModule module, Guid clientId, [AsParameters] ListAccountClientsRequest request)
     {
-        public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
-        {
-            try
-            {
-                return await next(context);
-            }
-            catch (BuisnessRuleValidationException exception) when (exception.BrokenRule is CurrentPasswordMustMatchRule)
-            {
-                return ClientProblems.Problem(StatusCodes.Status403Forbidden, ApiErrorCodes.Forbidden, exception.BrokenRule.Message);
-            }
-            catch (BuisnessRuleValidationException exception)
-            {
-                return ClientProblems.From(exception.BrokenRule);
-            }
-        }
+        return TypedResults.Ok();
+    }
+
+    private static async Task<IResult> GetClientAsync(IIdentityModule module, Guid clientId, [AsParameters] GetAccountClientRequest request)
+    {
+        return TypedResults.Ok();
+    }
+
+    // a new name of the client
+    private static async Task<IResult> UpdateClientAsync(IIdentityModule module, Guid clientId, Guid accountClientId, UpdateAccountClientRequest request)
+    {
+        return TypedResults.Ok();
+    }
+
+    private static async Task<IResult> RevokeClientAsync(IIdentityModule module, Guid clientId, [AsParameters] RevokeAccountClientRequest request)
+    {
+        return TypedResults.Ok();
+    }
+
+    // a code that registers one new client
+    private static async Task<IResult> CreateRegistrationCodeAsync(IIdentityModule module, Guid clientId, CreateRegistrationCodeRequest request)
+    {
+        return TypedResults.Ok();
+    }
+
+    // a code that signs in an existing client once
+    private static async Task<IResult> CreateLoginCodeAsync(IIdentityModule module, Guid clientId, [AsParameters] CreateLoginCodeRequest request)
+    {
+        return TypedResults.Ok();
+    }
+
+    // the accounts the caller has any access to
+    private static async Task<IResult> ListUsersAsync(IIdentityModule module, Guid clientId, [AsParameters] ListUsersRequest request)
+    {
+        return TypedResults.Ok();
+    }
+
+    private static async Task<IResult> GetUserAsync(IIdentityModule module, Guid clientId, [AsParameters] GetUserRequest request)
+    {
+        return TypedResults.Ok();
     }
 }

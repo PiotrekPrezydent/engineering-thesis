@@ -1,113 +1,67 @@
-using System.Security.Claims;
-using Dara.Api.Common.Authentication;
-using Dara.Api.Common.Authorization;
-using Dara.Api.Common.Errors;
+using Dara.Api.Modules.Contracts;
 using Dara.Modules.Groups.Application;
-using Dara.Modules.Groups.Application.Groups.CreateNewGroup;
-using Dara.Modules.Groups.Application.Groups.GetMemberGroupDetails;
-using Dara.Modules.Groups.Application.Groups.GetMemberGroups;
-using Dara.Modules.Groups.Application.Groups.JoinToGroup;
-using Dara.Modules.Groups.Application.Groups.LeaveGroup;
-using Dara.Modules.Groups.Application.Messages.GetGroupMessages;
-using Dara.Modules.Groups.Application.Messages.SendGroupMessage;
-using Dara.Contracts.Auth;
-using Dara.Contracts.Groups;
-using Microsoft.AspNetCore.Mvc;
+
+#pragma warning disable CS1998 // the handlers stay empty until the module answers
 
 namespace Dara.Api.Modules.Groups;
 
-// the client writes in its groups (client token); the panel creates groups and moves a client of its account in and
-// out of them (panel cookie). For now a group is owned by a client and joined with its code
+// the groups the caller has access to, joining with a code, leaving and the messages of a group
 public static class GroupsEndpoints
 {
     public static IEndpointRouteBuilder MapGroupsEndpoints(this IEndpointRouteBuilder app)
     {
-        var client = app.MapGroup(GroupRoutes.ClientGroups)
-            .RequireAuthorization(AuthPolicies.Client)
-            .AddEndpointFilter<DomainProblems>();
-        client.MapPost("/{groupId:guid}/messages", SendMessageAsync);
+        var groups = app.MapGroup("/groups").RequireAuthorization();
 
-        var account = app.MapGroup(GroupRoutes.AccountGroups)
-            .RequireAuthorization(AuthPolicies.Account)
-            .AddEndpointFilter<DomainProblems>();
-        account.MapPost("/", CreateAsync);
-
-        var accountClient = app.MapGroup(AuthRoutes.AccountClientsGroup + "/{clientId:guid}/groups")
-            .RequireAuthorization(AuthPolicies.Account)
-            .AddEndpointFilter<DomainProblems>();
-        accountClient.MapPost("/join", JoinAsync);
-        accountClient.MapDelete("/{groupId:guid}", LeaveAsync);
-        accountClient.MapGet("/", ListAsync);
-        accountClient.MapGet("/{groupId:guid}", DetailsAsync);
-        accountClient.MapGet("/{groupId:guid}/messages", MessagesAsync);
-        accountClient.MapPost("/{groupId:guid}/messages", SendAsPanelAsync);
+        groups.MapGet("", ListGroupsAsync);
+        groups.MapPost("", CreateGroupAsync);
+        groups.MapGet("/{groupId:guid}", GetGroupAsync);
+        groups.MapDelete("/{groupId:guid}", DeleteGroupAsync);
+        groups.MapPost("/{groupId:guid}/join", JoinGroupAsync);
+        groups.MapPost("/{groupId:guid}/leave", LeaveGroupAsync);
+        groups.MapGet("/{groupId:guid}/messages", ListMessagesAsync);
+        groups.MapPost("/{groupId:guid}/messages", PostMessageAsync);
 
         return app;
     }
 
-    private static async Task<IResult> SendMessageAsync(Guid groupId, SendGroupMessageRequest request, ClaimsPrincipal user, [FromServices] IGroupsModule groups)
+    private static async Task<IResult> ListGroupsAsync(IGroupsModule module, Guid clientId, [AsParameters] ListGroupsRequest request)
     {
-        await groups.ExecuteCommandAsync(new SendGroupMessageCommand(groupId, user.ClientId(), request.Content));
-        return TypedResults.NoContent();
+        return TypedResults.Ok();
     }
 
-    // the owner client gets OnGroupCreated with the code too; later the account becomes the owner and the code a real invitation
-    private static async Task<IResult> CreateAsync(CreateGroupRequest request, ClaimsPrincipal user, [FromServices] ActingClientResolver acting,
-        [FromServices] IGroupsModule groups)
+    private static async Task<IResult> CreateGroupAsync(IGroupsModule module, Guid clientId, CreateGroupRequest request)
     {
-        var owner = await acting.FromPanelAsync(user, request.ClientId);
-        var joinCode = "DEFAULT-CODE" + Random.Shared.Next();
-        var groupId = await groups.ExecuteCommandAsync<CreateNewGroupCommand, Guid>(new CreateNewGroupCommand(owner.ClientId, request.Name, joinCode));
-
-        return TypedResults.Created($"{GroupRoutes.AccountGroups}/{groupId}", new CreateGroupResponse(groupId, joinCode));
+        return TypedResults.Ok();
     }
 
-    private static async Task<IResult> JoinAsync(Guid clientId, JoinGroupRequest request, ClaimsPrincipal user, [FromServices] ActingClientResolver acting,
-        [FromServices] IGroupsModule groups)
+    private static async Task<IResult> GetGroupAsync(IGroupsModule module, Guid clientId, [AsParameters] GetGroupRequest request)
     {
-        var member = await acting.FromPanelAsync(user, clientId);
-        await groups.ExecuteCommandAsync(new JoinToGroupCommand(request.GroupId, member.ClientId, request.JoinCode));
-        return TypedResults.NoContent();
+        return TypedResults.Ok();
     }
 
-    private static async Task<IResult> ListAsync(Guid clientId, ClaimsPrincipal user, [FromServices] ActingClientResolver acting,
-        [FromServices] IGroupsModule groups)
+    private static async Task<IResult> DeleteGroupAsync(IGroupsModule module, Guid clientId, [AsParameters] DeleteGroupRequest request)
     {
-        var member = await acting.FromPanelAsync(user, clientId);
-        var list = await groups.ExecuteQueryAsync<GetMemberGroupsQuery, List<MemberGroupDto>>(new GetMemberGroupsQuery(member.ClientId));
-        return TypedResults.Ok(list.Select(g => g.ToResponse()).ToList());
+        return TypedResults.Ok();
     }
 
-    // a client that is no member is refused with 403 (OnlyActualGroupMemberCanReadGroupRule), an unknown group is 404
-    private static async Task<IResult> DetailsAsync(Guid clientId, Guid groupId, ClaimsPrincipal user, [FromServices] ActingClientResolver acting,
-        [FromServices] IGroupsModule groups)
+    // joins with the code of the group
+    private static async Task<IResult> JoinGroupAsync(IGroupsModule module, Guid clientId, Guid groupId, JoinGroupRequest request)
     {
-        var member = await acting.FromPanelAsync(user, clientId);
-        var details = await groups.ExecuteQueryAsync<GetMemberGroupDetailsQuery, MemberGroupDetailsDto>(new GetMemberGroupDetailsQuery(groupId, member.ClientId));
-        return TypedResults.Ok(details.ToResponse());
+        return TypedResults.Ok();
     }
 
-    private static async Task<IResult> MessagesAsync(Guid clientId, Guid groupId, ClaimsPrincipal user, [FromServices] ActingClientResolver acting,
-        [FromServices] IGroupsModule groups)
+    private static async Task<IResult> LeaveGroupAsync(IGroupsModule module, Guid clientId, [AsParameters] LeaveGroupRequest request)
     {
-        var member = await acting.FromPanelAsync(user, clientId);
-        var list = await groups.ExecuteQueryAsync<GetGroupMessagesQuery, List<GroupMessageDto>>(new GetGroupMessagesQuery(groupId, member.ClientId));
-        return TypedResults.Ok(list.Select(m => m.ToResponse()).ToList());
+        return TypedResults.Ok();
     }
 
-    private static async Task<IResult> SendAsPanelAsync(Guid clientId, Guid groupId, SendGroupMessageRequest request, ClaimsPrincipal user,
-        [FromServices] ActingClientResolver acting, [FromServices] IGroupsModule groups)
+    private static async Task<IResult> ListMessagesAsync(IGroupsModule module, Guid clientId, [AsParameters] ListGroupMessagesRequest request)
     {
-        var member = await acting.FromPanelAsync(user, clientId);
-        await groups.ExecuteCommandAsync(new SendGroupMessageCommand(groupId, member.ClientId, request.Content));
-        return TypedResults.NoContent();
+        return TypedResults.Ok();
     }
 
-    private static async Task<IResult> LeaveAsync(Guid clientId, Guid groupId, ClaimsPrincipal user, [FromServices] ActingClientResolver acting,
-        [FromServices] IGroupsModule groups)
+    private static async Task<IResult> PostMessageAsync(IGroupsModule module, Guid clientId, Guid groupId, PostGroupMessageRequest request)
     {
-        var member = await acting.FromPanelAsync(user, clientId);
-        await groups.ExecuteCommandAsync(new LeaveGroupCommand(groupId, member.ClientId));
-        return TypedResults.NoContent();
+        return TypedResults.Ok();
     }
 }

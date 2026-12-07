@@ -50,11 +50,6 @@ public static class EnumExtensions
             constraints.Add("struct");
         }
         
-        // if (attributes.HasFlag(GenericParameterAttributes.AllowByRefLike))
-        // {
-        //     constraints.Add("allows ref struct");
-        // }
-        
         if (attributes.HasFlag(GenericParameterAttributes.DefaultConstructorConstraint) && 
             !attributes.HasFlag(GenericParameterAttributes.NotNullableValueTypeConstraint))
         {

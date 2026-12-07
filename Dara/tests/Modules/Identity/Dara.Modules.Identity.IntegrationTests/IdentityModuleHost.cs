@@ -9,6 +9,7 @@ using Dara.Modules.Identity.Application.RegisterClient;
 using Dara.Modules.Identity.Application.RegisterUser;
 using Dara.Modules.Identity.Application.SignIn;
 using Dara.Modules.Identity.Infrastructure;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -19,8 +20,10 @@ public class IdentityModuleHost : IAsyncDisposable
 {
     public const string Password = "test-password-1";
 
-    private readonly ServiceProvider _services;
     private readonly IReadOnlyList<IHostedService> _workers;
+
+    // no connection string: the module keeps its state in memory
+    private static readonly IConfiguration Configuration = new ConfigurationBuilder().Build();
 
     public InMemoryEventBus EventBus { get; } = new();
 
@@ -30,11 +33,11 @@ public class IdentityModuleHost : IAsyncDisposable
     {
         Root = new IdentityCompositionRoot(options);
 
-        var services = new ServiceCollection();
-        Root.Initialize(services, EventBus);
+        Root.Initialize(Configuration, EventBus);
 
-        _services = services.BuildServiceProvider();
-        _workers = _services.GetServices<IHostedService>().ToList();
+        // the outbox, inbox and internal commands workers of the module, started and stopped by this host
+        using (var scope = Root.CreateScope())
+            _workers = scope.ServiceProvider.GetServices<IHostedService>().ToList();
     }
 
     public static async Task<IdentityModuleHost> StartAsync(CancellationToken cancellationToken, IdentityOptions? options = null)
@@ -49,26 +52,26 @@ public class IdentityModuleHost : IAsyncDisposable
     // every call has its own scope, like a call of the api
     public async Task ExecuteAsync<TCommand>(TCommand command) where TCommand : ICommand
     {
-        await using var scope = _services.CreateAsyncScope();
+        await using var scope = Root.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<IIdentityModule>().ExecuteCommandAsync(command);
     }
 
     public async Task<TResult> ExecuteAsync<TCommand, TResult>(TCommand command) where TCommand : ICommand<TResult>
     {
-        await using var scope = _services.CreateAsyncScope();
+        await using var scope = Root.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<IIdentityModule>().ExecuteCommandAsync<TCommand, TResult>(command);
     }
 
     public async Task<TResult> QueryAsync<TQuery, TResult>(TQuery query) where TQuery : IQuery<TResult>
     {
-        await using var scope = _services.CreateAsyncScope();
+        await using var scope = Root.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<IIdentityModule>().ExecuteQueryAsync<TQuery, TResult>(query);
     }
 
     // the user id of a valid sign-in of the panel
     public async Task<Guid?> AuthenticateAsync(Guid panelSignInId)
     {
-        await using var scope = _services.CreateAsyncScope();
+        await using var scope = Root.CreateAsyncScope();
         return (await scope.ServiceProvider.GetRequiredService<IIdentityModule>().AuthenticatePanelSignInAsync(panelSignInId))?.UserId;
     }
 
@@ -132,6 +135,6 @@ public class IdentityModuleHost : IAsyncDisposable
         foreach (var worker in _workers.Reverse())
             await worker.StopAsync(CancellationToken.None);
 
-        await _services.DisposeAsync();
+        await Root.DisposeAsync();
     }
 }

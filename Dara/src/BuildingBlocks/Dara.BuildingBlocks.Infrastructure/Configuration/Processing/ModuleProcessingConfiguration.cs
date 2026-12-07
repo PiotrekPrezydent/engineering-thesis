@@ -1,13 +1,13 @@
-using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Infrastructure.Common.Types;
 using Dara.BuildingBlocks.Infrastructure.Common.Visitors;
 using Dara.BuildingBlocks.Infrastructure.Processing.Commands;
 using Dara.BuildingBlocks.Infrastructure.Processing.DomainEvents;
-using Dara.BuildingBlocks.Infrastructure.Processing.InternalCommands;
 using Dara.Analyzers.Attributes;
 
 namespace Dara.BuildingBlocks.Infrastructure.Configuration.Processing;
 
+// commands and domain events of a module; its internal commands live with the outbox and the inbox in
+// ModuleMessagingConfiguration, because their worker shares the options of those workers
 [GenerateBuilder]
 public partial class ModuleProcessingConfiguration : IVisitable<ModuleProcessingConfiguration>
 {
@@ -16,12 +16,6 @@ public partial class ModuleProcessingConfiguration : IVisitable<ModuleProcessing
 
     [ObsoleteMethodOnRepeatedType(typeof(ICommandExecutor))]
     public ITypeKey<ICommandExecutor> CommandExecutor { get; set; }
-
-    [ObsoleteMethodOnRepeatedType(typeof(IInternalCommandScheduler))]
-    public ITypeKey<IInternalCommandScheduler> InternalCommandScheduler { get; set; }
-
-    [ObsoleteMethodOnRepeatedType(typeof(IInternalCommandProcessor))]
-    public ITypeKey<IInternalCommandProcessor> InternalCommandProcessor { get; set; }
 
     public void Accept(IVisitor<ModuleProcessingConfiguration> visitor)
     {

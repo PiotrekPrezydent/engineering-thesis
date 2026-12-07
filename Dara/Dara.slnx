@@ -79,7 +79,6 @@
   </Folder>
   <Folder Name="/Tests/" />
   <Folder Name="/Tests/Api/">
-    <Project Path="tests/Api/Dara.Api.SystemTests/Dara.Api.SystemTests.csproj" />
     <Project Path="tests/Api/Dara.Storage.Api.Tests/Dara.Storage.Api.Tests.csproj" />
   </Folder>
   <Folder Name="/Tests/BuildingBlocks/">
@@ -90,7 +89,6 @@
   </Folder>
   <Folder Name="/Tests/Modules/" />
   <Folder Name="/Tests/Modules/Authorization/">
-    <Project Path="tests/Modules/Authorization/Dara.Modules.Authorization.IntegrationTests/Dara.Modules.Authorization.IntegrationTests.csproj" />
     <Project Path="tests/Modules/Authorization/Dara.Modules.Authorization.UnitTests/Dara.Modules.Authorization.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Tests/Modules/Identity/">

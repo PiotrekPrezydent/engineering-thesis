@@ -1,4 +1,3 @@
-using Dara.BuildingBlocks.Infrastructure.AccessControl;
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Configuration.DataAccess;
@@ -12,9 +11,7 @@ using Dara.Modules.Authorization.Domain.Access;
 using Dara.Modules.Authorization.Domain.RelationTuples;
 using Dara.Modules.Authorization.Infrastructure.Access;
 using Dara.Modules.Authorization.Infrastructure.RelationTuples;
-using Dara.Modules.Identity.Integration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 
 namespace Dara.Modules.Authorization.Infrastructure;
 
@@ -55,18 +52,5 @@ public class AuthorizationCompositionRoot : ModuleCompositionRootBase
         services.AddScoped<IRelationGraph, RelationGraph>();
         services.AddSingleton<AccessSchemaProvider>();
         services.AddSingleton<IAccessSchemaProvider>(sp => sp.GetRequiredService<AccessSchemaProvider>());
-    }
-
-    // the schemas of all modules are known only in the host: joined and checked at its start
-    protected override void ConfigureRootServices(IServiceCollection rootServices)
-    {
-        rootServices.AddSingleton<IHostedService>(sp => new AccessSchemaStartup(this, sp));
-    }
-
-    // the administrator of the server: a client the seed relates to the one server object
-    protected override void ConfigureAccessControl(AccessControlOptions options)
-    {
-        options.AddResourcePolicy<ServerResource, ServerRelation, ServerPermission>(server =>
-            server.Relation(ServerRelation.Admin).Of(IdentityAccess.Client).Grants(ServerPermission.Administer));
     }
 }

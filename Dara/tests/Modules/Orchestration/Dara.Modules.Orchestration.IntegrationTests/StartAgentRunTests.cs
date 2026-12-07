@@ -63,33 +63,6 @@ public class StartAgentRunTests
         Assert.DoesNotContain(PlanningScenario.ApiKey, System.Text.Json.JsonSerializer.Serialize(run.Settings));
     }
 
-    [Fact]
-    public async Task ToolsOfDevicesOfflineAreLeftOutButTheirOwnerMayStillAsk()
-    {
-        await using var host = await OrchestrationModuleHost.StartAsync(TestContext.Current.CancellationToken, Text("nothing to do"));
-        var scenario = await PlanningScenario.CreateAsync(host);
-        host.Presence.SetOffline(scenario.PhoneId);
-
-        await host.ExecuteAsync(new StartAgentRunCommand(Guid.NewGuid(), scenario.GroupId, scenario.PhoneId, "/prompt take a photo"));
-
-        var run = Assert.Single(await scenario.ReadRunsAsync(host));
-        Assert.Equal(scenario.PhoneId, run.AuthorId.Value);
-        Assert.Equal([scenario.TakePhotoId], run.Tools.Select(t => t.ToolId.Value));
-    }
-
-    [Fact]
-    public async Task RunWithoutAnyDeviceOnlineIsNotStarted()
-    {
-        await using var host = await OrchestrationModuleHost.StartAsync(TestContext.Current.CancellationToken);
-        var scenario = await PlanningScenario.CreateAsync(host);
-        host.Presence.SetOffline(scenario.PhoneId);
-        host.Presence.SetOffline(scenario.LaptopId);
-
-        await host.ExecuteAsync(new StartAgentRunCommand(Guid.NewGuid(), scenario.GroupId, scenario.PhoneId, "/prompt take a photo"));
-
-        Assert.Empty(await scenario.ReadRunsAsync(host));
-    }
-
     // a broken rule does not change on a retry, so the queued command ends without a run
     [Fact]
     public async Task StrangerCannotStartARunInTheGroup()
