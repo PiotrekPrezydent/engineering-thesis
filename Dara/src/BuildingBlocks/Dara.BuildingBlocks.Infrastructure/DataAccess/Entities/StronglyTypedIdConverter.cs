@@ -2,7 +2,7 @@ using System.Linq.Expressions;
 using Dara.BuildingBlocks.Domain.Entities;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
-namespace Dara.BuildingBlocks.Infrastructure.DataAccess;
+namespace Dara.BuildingBlocks.Infrastructure.DataAccess.Entities;
 
 public class StronglyTypedIdConverter<TId> : ValueConverter<TId, Guid>
     where TId : BaseEntityId

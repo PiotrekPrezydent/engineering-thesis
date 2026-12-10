@@ -1,4 +1,4 @@
-namespace Dara.BuildingBlocks.Infrastructure.Messaging;
+namespace Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 
 // state of a stored message that is processed exactly once and retried after a failure until it succeeds,
 // or parked when no retry can help;

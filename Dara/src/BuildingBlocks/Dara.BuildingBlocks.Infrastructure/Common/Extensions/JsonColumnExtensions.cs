@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Dara.BuildingBlocks.Infrastructure.DataAccess.Json;
+namespace Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 
 // value objects as one json column; the tracker compares json text, because a record with a list does not compare by
 // value, and its snapshot is a json copy, so lists changed in place are seen too

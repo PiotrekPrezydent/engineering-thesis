@@ -1,6 +1,6 @@
 using System.Threading.Channels;
 
-namespace Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Services;
+namespace Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 
 // wakes the internal commands worker: a command was stored, or a running command finished;
 // many signals before the worker wakes count as one

@@ -1,5 +1,5 @@
-using Dara.BuildingBlocks.Infrastructure.Messaging;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands;
+using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 
 namespace Dara.BuildingBlocks.UnitTests;
 

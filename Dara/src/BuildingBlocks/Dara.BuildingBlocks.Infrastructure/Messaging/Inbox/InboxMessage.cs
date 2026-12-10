@@ -1,3 +1,5 @@
+using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
+
 namespace Dara.BuildingBlocks.Infrastructure.Messaging.Inbox;
 
 public class InboxMessage : RetryableMessage

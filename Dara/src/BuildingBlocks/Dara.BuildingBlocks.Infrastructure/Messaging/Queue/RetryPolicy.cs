@@ -1,6 +1,6 @@
 using Dara.BuildingBlocks.Application.Exceptions;
 
-namespace Dara.BuildingBlocks.Infrastructure.Messaging;
+namespace Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 
 // delay after the n-th failure = min(BaseDelay * 2^(n-1), MaxDelay); no limit of attempts; a message with
 // a permanent failure is not retried, it is parked and stays in its table

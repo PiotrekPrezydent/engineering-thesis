@@ -1,6 +1,7 @@
+using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
-namespace Dara.BuildingBlocks.Infrastructure.Configuration;
+namespace Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 
 public sealed class ModuleQueuesHealthOptions
 {

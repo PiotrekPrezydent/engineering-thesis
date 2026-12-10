@@ -1,5 +1,5 @@
 using Dara.BuildingBlocks.Infrastructure.Configuration.DataAccess;
-using Dara.BuildingBlocks.Infrastructure.DataAccess;
+using Dara.BuildingBlocks.Infrastructure.DataAccess.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dara.MigrationService;

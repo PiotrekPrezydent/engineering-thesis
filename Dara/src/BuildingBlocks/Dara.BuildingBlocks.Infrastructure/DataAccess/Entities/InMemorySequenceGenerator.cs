@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.ValueGeneration;
 
-namespace Dara.BuildingBlocks.Infrastructure.DataAccess;
+namespace Dara.BuildingBlocks.Infrastructure.DataAccess.Entities;
 
 // stands in for an identity column: the in-memory provider gives values only to keys
 public class InMemorySequenceGenerator : ValueGenerator<long>

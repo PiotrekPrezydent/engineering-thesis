@@ -3,6 +3,7 @@ using Dara.BuildingBlocks.Infrastructure.Common.Types;
 using Dara.BuildingBlocks.Infrastructure.Common.Visitors;
 using Dara.BuildingBlocks.Infrastructure.Configuration.References;
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
+using Dara.BuildingBlocks.Infrastructure.DataAccess.Entities;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Persistence;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Persistence;
 using Microsoft.EntityFrameworkCore;

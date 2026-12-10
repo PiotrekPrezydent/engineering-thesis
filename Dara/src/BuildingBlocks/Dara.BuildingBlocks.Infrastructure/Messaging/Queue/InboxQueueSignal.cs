@@ -1,6 +1,6 @@
 using System.Threading.Channels;
 
-namespace Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Services;
+namespace Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 
 public class InboxQueueSignal
 {

@@ -2,6 +2,7 @@ using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Mapping;
 using System.Text.Json;
 using Dara.BuildingBlocks.Application.Commands;
+using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Services;

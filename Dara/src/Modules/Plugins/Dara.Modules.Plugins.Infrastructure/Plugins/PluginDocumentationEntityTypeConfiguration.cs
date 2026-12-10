@@ -1,5 +1,4 @@
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
-using Dara.BuildingBlocks.Infrastructure.DataAccess.Json;
 using Dara.Modules.Plugins.Domain.Plugins.Documentation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;

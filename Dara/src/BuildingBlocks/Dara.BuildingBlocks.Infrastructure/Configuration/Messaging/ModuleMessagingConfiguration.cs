@@ -1,13 +1,13 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Infrastructure.Common.Types;
 using Dara.BuildingBlocks.Infrastructure.Common.Visitors;
-using Dara.BuildingBlocks.Infrastructure.Messaging;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Persistence;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Services;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Services;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Persistence;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Services;
 using Dara.Analyzers.Attributes;
+using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 
 namespace Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
 

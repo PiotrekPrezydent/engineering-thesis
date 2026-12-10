@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.EntityFrameworkCore.Query.SqlExpressions;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Dara.BuildingBlocks.Infrastructure.DataAccess;
+namespace Dara.BuildingBlocks.Infrastructure.DataAccess.Entities;
 
 // queries of the modules compare typed ids with Id.Match(guid); in memory that runs as c#, a relational provider needs it
 // as sql: column = @guid (the id column is the guid through its converter, the guid parameter takes the default mapping)

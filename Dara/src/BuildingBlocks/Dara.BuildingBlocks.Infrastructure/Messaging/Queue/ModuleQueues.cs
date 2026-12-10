@@ -1,12 +1,12 @@
 using System.Linq.Expressions;
-using Dara.BuildingBlocks.Infrastructure.Messaging;
+using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Dara.BuildingBlocks.Infrastructure.Configuration;
+namespace Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 
 // the three queues of a module together (outbox, inbox, internal commands): Pending messages wait for their turn or
 // a retry, Parked ones failed for good; OldestPendingAge is null when none is pending; Failed is the type of a message

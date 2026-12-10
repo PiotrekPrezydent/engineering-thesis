@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Dara.BuildingBlocks.Application.Exceptions;
 
-namespace Dara.BuildingBlocks.Infrastructure.Messaging;
+namespace Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 
 // stored type name and json back to an object; the same text always fails the same way, so a failure is permanent
 public static class MessageContentReader

@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
-using Dara.BuildingBlocks.Infrastructure.DataAccess.Json;
+using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.Modules.Plugins.Domain.Types;
 
 namespace Dara.Modules.Plugins.Infrastructure.Types;

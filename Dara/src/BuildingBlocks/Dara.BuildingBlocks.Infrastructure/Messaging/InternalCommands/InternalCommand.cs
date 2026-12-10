@@ -1,6 +1,6 @@
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Mapping;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Services;
-using Dara.BuildingBlocks.Infrastructure.Messaging;
+using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 
 namespace Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands;
 
