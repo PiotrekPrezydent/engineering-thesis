@@ -75,6 +75,7 @@ public sealed class TestModule : IModuleCompositionRoot, IAsyncDisposable
         outboxMap.Add(typeof(TestNotification), nameof(TestNotification));
         services.AddSingleton<IOutboxMessagesTypeMapper>(new OutboxMessagesTypeMapper(outboxMap));
         services.AddScoped<IOutboxRepository, OutboxRepository<TestDbContext>>();
+        services.AddScoped<OutboxMessageContext>();
         services.AddTransient<IOutboxMessageProcessor, OutboxMessageProcessor>();
         services.AddSingleton<OutboxQueueSignal>();
         services.AddSingleton<OutboxBackgroundWorker>();
@@ -177,6 +178,7 @@ public class TestDbContext : DbContext
     {
         modelBuilder.ApplyConfiguration(new InternalCommandEntityTypeConfiguration());
         modelBuilder.ApplyConfiguration(new OutboxMessageEntityTypeConfiguration());
+        modelBuilder.Entity<OutboxMessage>().Property(m => m.Sequence).HasValueGenerator<InMemorySequenceGenerator>();
         modelBuilder.ApplyConfiguration(new InboxMessageEntityTypeConfiguration());
         modelBuilder.Entity<Effect>().HasKey(e => e.Id);
     }

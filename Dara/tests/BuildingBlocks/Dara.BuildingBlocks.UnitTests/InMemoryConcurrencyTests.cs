@@ -2,7 +2,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.BuildingBlocks.UnitTests;
 
-// two internal commands on one aggregate (for example AgentRun.Version) collide on its concurrency token;
+// two internal commands on one aggregate collide on its concurrency token (a plain number here, the in-memory provider
+// gives no row version);
 // the second save throws, so its command is retried instead of overwriting the first change
 public class InMemoryConcurrencyTests
 {
