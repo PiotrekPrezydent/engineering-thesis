@@ -11,7 +11,7 @@ public static class ModuleConnectionStrings
     public const string ServerName = "Dara";
     public const string DatabasePrefix = "Dara_";
 
-    // module: the name of the module (Identity, Authorization, Groups, Plugins, Orchestration); null means in memory
+    // module: the name of the module (Identity, Authorization, Groups, Plugins); null means in memory
     public static string? Of(IConfiguration configuration, string module)
     {
         var own = configuration.GetConnectionString(module);

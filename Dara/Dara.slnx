@@ -19,7 +19,9 @@
     <Project Path="src/Clients/Dara.Clients.Sdk/Dara.Clients.Sdk.csproj" />
     <Project Path="src/Clients/Dara.Clients.Web/Dara.Clients.Web.csproj" />
   </Folder>
-  <Folder Name="/Modules/" />
+  <Folder Name="/Modules/">
+    <File Path="src/Modules/Directory.Build.props" />
+  </Folder>
   <Folder Name="/Modules/Authorization/">
     <Project Path="src/Modules/Authorization/Dara.Modules.Authorization.Application/Dara.Modules.Authorization.Application.csproj" />
     <Project Path="src/Modules/Authorization/Dara.Modules.Authorization.Domain/Dara.Modules.Authorization.Domain.csproj" />
@@ -37,12 +39,6 @@
     <Project Path="src/Modules/Identity/Dara.Modules.Identity.Domain/Dara.Modules.Identity.Domain.csproj" />
     <Project Path="src/Modules/Identity/Dara.Modules.Identity.Infrastructure/Dara.Modules.Identity.Infrastructure.csproj" />
     <Project Path="src/Modules/Identity/Dara.Modules.Identity.Integration/Dara.Modules.Identity.Integration.csproj" />
-  </Folder>
-  <Folder Name="/Modules/Orchestration/">
-    <Project Path="src/Modules/Orchestration/Dara.Modules.Orchestration.Application/Dara.Modules.Orchestration.Application.csproj" />
-    <Project Path="src/Modules/Orchestration/Dara.Modules.Orchestration.Domain/Dara.Modules.Orchestration.Domain.csproj" />
-    <Project Path="src/Modules/Orchestration/Dara.Modules.Orchestration.Infrastructure/Dara.Modules.Orchestration.Infrastructure.csproj" />
-    <Project Path="src/Modules/Orchestration/Dara.Modules.Orchestration.Integration/Dara.Modules.Orchestration.Integration.csproj" />
   </Folder>
   <Folder Name="/Modules/Plugins/">
     <Project Path="src/Modules/Plugins/Dara.Modules.Plugins.Application/Dara.Modules.Plugins.Application.csproj" />
@@ -87,7 +83,9 @@
   <Folder Name="/Tests/Clients/">
     <Project Path="tests/Clients/Dara.Clients.Sdk.UnitTests/Dara.Clients.Sdk.UnitTests.csproj" />
   </Folder>
-  <Folder Name="/Tests/Modules/" />
+  <Folder Name="/Tests/Modules/">
+    <File Path="tests/Modules/Directory.Build.props" />
+  </Folder>
   <Folder Name="/Tests/Modules/Authorization/">
     <Project Path="tests/Modules/Authorization/Dara.Modules.Authorization.UnitTests/Dara.Modules.Authorization.UnitTests.csproj" />
   </Folder>
