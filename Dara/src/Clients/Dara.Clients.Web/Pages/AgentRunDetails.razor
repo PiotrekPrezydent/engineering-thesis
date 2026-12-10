@@ -1,8 +1,8 @@
 @page "/my/clients/{ClientId:guid}/runs/{AgentRunId:guid}"
 @using System.Text.Json
-@using Dara.Contracts.Clients
-@using Dara.Contracts.Orchestration
-@using Dara.Contracts.StateSnapshots
+@using Dara.Contracts.Groups.Responses
+@using Dara.Contracts.Groups.Routes
+@using Dara.Contracts.Identity.Responses
 @inject PanelApi Api
 @inject ToastService Toasts
 
@@ -58,9 +58,9 @@ else
             <ol class="steps">
                 @foreach (var step in run.Steps.OrderBy(s => s.Number))
                 {
-                    <li @key="step.StepId">
+                    <li @key="step.ToolCallId">
                         <div class="row-between">
-                            <div><strong>@step.ParticipantName</strong> - @step.FunctionName</div>
+                            <div><strong>@step.ExecutorName</strong> - @step.MethodKey</div>
                             <StatusBadge Status="@step.Status" />
                         </div>
                         <div class="muted small">@(step.SentArgumentsJson is null ? "Planned arguments" : "Arguments sent")</div>
@@ -74,7 +74,6 @@ else
                         {
                             <div class="problem">@step.FailureReason</div>
                         }
-                        <div class="muted small">@Times(step)</div>
                     </li>
                 }
             </ol>
@@ -91,8 +90,8 @@ else
     [Parameter] public Guid ClientId { get; set; }
     [Parameter] public Guid AgentRunId { get; set; }
 
-    private AccountClientSnapshot? client;
-    private AgentRunSnapshot? run;
+    private ClientResponse? client;
+    private AgentRunResponse? run;
     private ApiProblem? problem;
     private bool loading = true;
     private bool busy;
@@ -103,7 +102,7 @@ else
     protected override async Task OnParametersSetAsync()
     {
         loading = true;
-        var clientResult = await Api.GetAsync<AccountClientSnapshot>(ClientRoutes.Client(ClientId));
+        var clientResult = await Api.GetClientAsync(ClientId);
         client = clientResult.Value;
         problem = clientResult.Problem;
         if (clientResult.Ok)
@@ -113,7 +112,7 @@ else
 
     private async Task LoadAsync()
     {
-        var result = await Api.GetAsync<AgentRunSnapshot>(AgentRunRoutes.ClientAgentRun(ClientId, AgentRunId));
+        var result = await Api.GetAsync<AgentRunResponse>(AgentRunRoutes.AgentRun(AgentRunId), actAs: ClientId);
         problem = result.Problem;
         if (result.Ok)
             run = result.Value;
@@ -129,7 +128,7 @@ else
     private async Task ActAsync(string url, string done)
     {
         busy = true;
-        var result = await Api.PostAsync(url);
+        var result = await Api.PostAsync(url, actAs: ClientId);
         if (result.Ok)
             Toasts.Success(done);
         await LoadAsync();
@@ -137,9 +136,9 @@ else
         busy = false;
     }
 
-    private Task ApproveAsync() => ActAsync(AgentRunRoutes.ClientApprove(ClientId, AgentRunId), "Run approved.");
-    private Task RejectAsync() => ActAsync(AgentRunRoutes.ClientReject(ClientId, AgentRunId), "Run rejected.");
-    private Task CancelAsync() => ActAsync(AgentRunRoutes.ClientCancel(ClientId, AgentRunId), "Run cancelled.");
+    private Task ApproveAsync() => ActAsync(AgentRunRoutes.Approve(AgentRunId), "Run approved.");
+    private Task RejectAsync() => ActAsync(AgentRunRoutes.Reject(AgentRunId), "Run rejected.");
+    private Task CancelAsync() => ActAsync(AgentRunRoutes.Cancel(AgentRunId), "Run cancelled.");
 
     private static string Pretty(string json)
     {
@@ -154,13 +153,4 @@ else
         }
     }
 
-    private static string Times(AgentRunStepSnapshot step)
-    {
-        var parts = new List<string>();
-        if (step.SentAt is { } sent)
-            parts.Add($"sent {sent.ToLocalTime():HH:mm:ss}");
-        if (step.EndedAt is { } ended)
-            parts.Add($"ended {ended.ToLocalTime():HH:mm:ss}");
-        return string.Join(" - ", parts);
-    }
 }

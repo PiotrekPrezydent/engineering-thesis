@@ -1,5 +1,4 @@
 @page "/"
-@using Dara.Contracts.Plugins
 @inject AccountState Account
 @inject PanelApi Api
 
@@ -35,10 +34,10 @@
             <a href="/my/clients">Clients</a>, Add client, then <code>run-client.ps1 -New -Name &lt;name&gt;</code>.</li>
         <li>Install plugins on a client in <a href="/my/clients">Clients</a>, Plugins of this client; the client confirms
             the installation.</li>
-        <li>Open <a href="/my/groups">Groups</a>, pick a client and a group, and chat. A message with the group prefix
-            (default <code>/prompt</code>) starts an agent run.</li>
-        <li>Without a model key set the provider to <code>dev</code> in the agent settings of the group:
-            <code>/prompt &lt;tool name&gt; &lt;json&gt;</code> plans one call; any other prompt lists the tool names.</li>
+        <li>Open <a href="/my/groups">Groups</a>, pick a client and a group, and chat. A message in the channel Agent
+            starts an agent run.</li>
+        <li>Without a model key choose a configuration of the provider <code>dev</code> as the agent of the group:
+            <code>&lt;tool name&gt; &lt;json&gt;</code> plans one call; any other prompt gets the expected form.</li>
     </ol>
 </Card>
 
@@ -48,14 +47,13 @@
     private static readonly Area[] areas =
     [
         new("Clients", "Devices of your account: add one with a code, sign one in, rename it or revoke it.", "/my/clients"),
-        new("Plugins", "Collections and plugins: upload a .dll, edit functions and variables, install plugins on a client.", "/my/plugins"),
+        new("Plugins", "Plugins: upload a .dll, edit its documentation, install plugins on a client.", "/my/plugins"),
         new("Groups", "Groups of your clients: chat in a group, give the agent a prompt, approve or cancel its runs.", "/my/groups"),
         new("Access", "Your relations and the access schema (read only).", "/my/access"),
         new("Account", "Your login, e-mail and password.", "/my/account")
     ];
 
     private string? clientsCount;
-    private string? collectionsCount;
 
     protected override async Task OnInitializedAsync()
     {
@@ -65,16 +63,11 @@
             var live = list.Count(c => !c.IsRevoked);
             clientsCount = $"{live} live, {list.Count - live} revoked";
         }
-
-        var collections = await Api.GetAsync<List<CollectionResponse>>(PluginRoutes.Collections);
-        if (collections.Ok && collections.Value is { } all)
-            collectionsCount = $"{all.Count(c => c.IsSubscribed)} of {all.Count} collections subscribed";
     }
 
     private string? Count(string area) => area switch
     {
         "Clients" => clientsCount,
-        "Plugins" => collectionsCount,
         _ => null
     };
 }

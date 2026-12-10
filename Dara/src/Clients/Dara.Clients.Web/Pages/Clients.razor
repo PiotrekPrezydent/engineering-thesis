@@ -1,6 +1,6 @@
 @page "/my/clients"
-@using Dara.Contracts.Auth
-@using Dara.Contracts.Clients
+@using Dara.Contracts.Identity.Responses
+@using Dara.Contracts.Identity.Routes
 @inject PanelApi Api
 @inject NavigationManager Navigation
 
@@ -46,7 +46,7 @@ else
                 {
                     <tr class="row-link" @onclick="() => Open(client.ClientId)">
                         <td><a href="/my/clients/@client.ClientId" @onclick:stopPropagation>@client.Name</a></td>
-                        <td><span class="badge badge-grey">@client.ClientType</span></td>
+                        <td><span class="badge badge-grey">@client.ClientDeviceType</span></td>
                         <td><span class="badge @(client.IsRevoked ? "badge-red" : "badge-green")">@(client.IsRevoked ? "Revoked" : "Live")</span></td>
                         <td>@client.RegisteredAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
                         <td>@(client.RevokedAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "-")</td>
@@ -58,7 +58,7 @@ else
 }
 
 @code {
-    private List<AccountClientSnapshot> clients = [];
+    private List<ClientResponse> clients = [];
     private ApiProblem? problem;
     private ApiProblem? addProblem;
     private ClientCodeResponse? code;
@@ -81,7 +81,7 @@ else
     {
         adding = true;
         addProblem = null;
-        var result = await Api.PostAsync<ClientCodeResponse>(AuthRoutes.RegistrationCode);
+        var result = await Api.PostAsync<ClientCodeResponse>(ClientRoutes.RegistrationCodes);
         addProblem = result.Problem;
         code = result.Value;
         adding = false;

@@ -1,7 +1,8 @@
 using System.Net.Http.Json;
 using Dara.Clients.Web.Api;
-using Dara.Contracts.Account;
-using Dara.Contracts.Auth;
+using Dara.Contracts.Identity.Requests;
+using Dara.Contracts.Identity.Responses;
+using Dara.Contracts.Identity.Routes;
 
 namespace Dara.Clients.Web.Auth;
 
@@ -44,7 +45,7 @@ public sealed class AccountState(HttpClient http)
     {
         try
         {
-            using var response = await http.PostAsJsonAsync(AuthRoutes.Login, new LoginRequest(login, password));
+            using var response = await http.PostAsJsonAsync(AuthRoutes.AccountLogin, new SignInAccountRequest(login, password));
             if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
                 return "Wrong login or password";
             if (!response.IsSuccessStatusCode)

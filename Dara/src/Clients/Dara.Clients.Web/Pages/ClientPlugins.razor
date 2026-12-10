@@ -1,11 +1,13 @@
 @page "/my/clients/{ClientId:guid}/plugins"
-@using Dara.Contracts.Clients
-@using Dara.Contracts.Plugins
+@using Dara.Contracts.Identity.Responses
+@using Dara.Contracts.Plugins.Requests
+@using Dara.Contracts.Plugins.Responses
+@using Dara.Contracts.Plugins.Routes
 @inject PanelApi Api
 @inject ToastService Toasts
 @inject NavigationManager Navigation
 
-<PageHeader Title="Plugins of this client" Subtitle="Install plugins from your subscribed collections and set them up for this client.">
+<PageHeader Title="Plugins of this client" Subtitle="Install the plugins you may use and set them up for this client.">
     <a class="btn btn-secondary btn-small" href="/my/clients/@ClientId">Back to the client</a>
 </PageHeader>
 
@@ -32,28 +34,28 @@ else
         <InstallationCard @key="installation.Id" ClientId="ClientId" Installation="installation" ReadOnly="@revoked" OnChanged="ReloadAsync" />
     }
 
-    <Section @ref="availableSection" Title="Available" Description="Plugins of the collections you subscribed to.">
+    <Section @ref="availableSection" Title="Available" Description="Plugins of the storage servers you may use.">
         @{
-            var notInstalled = available.Where(a => !a.IsInstalled).ToList();
+            var notInstalled = available.Where(a => a.IsInstalled != true).ToList();
         }
         @if (notInstalled.Count == 0)
         {
-            <p class="muted">Nothing to install. Subscribe to a collection on the Plugins page to see more.</p>
+            <p class="muted">Nothing to install.</p>
         }
         else
         {
             <table>
-                <thead><tr><th>Plugin</th><th>Collection</th><th>Version</th><th></th></tr></thead>
+                <thead><tr><th>Plugin</th><th>Server</th><th>Release</th><th></th></tr></thead>
                 <tbody>
                     @foreach (var item in notInstalled)
                     {
                         <tr>
-                            <td><a href="/my/plugins/@item.PluginId">@item.Name</a><div class="muted small">@item.Description</div></td>
-                            <td>@item.CollectionName</td>
-                            <td>@item.CurrentVersion</td>
+                            <td><a href="/my/plugins/@item.Id">@item.Name</a><div class="muted small">@item.Description</div></td>
+                            <td>@item.ServerName</td>
+                            <td>@item.CurrentReleaseUploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
                             <td>
                                 <button type="button" class="btn btn-primary btn-small" disabled="@revoked"
-                                        @onclick="() => InstallAsync(item.PluginId, item.Name)">Install</button>
+                                        @onclick="() => InstallAsync(item.Id, item.Name)">Install</button>
                             </td>
                         </tr>
                     }
@@ -71,9 +73,9 @@ else
 @code {
     [Parameter] public Guid ClientId { get; set; }
 
-    private AccountClientSnapshot? client;
+    private ClientResponse? client;
     private List<InstallationResponse> installations = [];
-    private List<AvailablePluginResponse> available = [];
+    private List<PluginSummaryResponse> available = [];
     private ApiProblem? problem;
     private bool loading = true;
     private Section? availableSection;
@@ -86,7 +88,7 @@ else
     protected override async Task OnParametersSetAsync()
     {
         loading = true;
-        var clientResult = await Api.GetAsync<AccountClientSnapshot>(ClientRoutes.Client(ClientId));
+        var clientResult = await Api.GetClientAsync(ClientId);
         client = clientResult.Value;
         problem = clientResult.Problem;
         if (clientResult.Ok)
@@ -102,12 +104,12 @@ else
 
     private async Task LoadAsync()
     {
-        var list = await Api.GetAsync<List<InstallationResponse>>(PluginRoutes.ClientPlugins(ClientId));
+        var list = await Api.GetListAsync<InstallationResponse>(InstallationRoutes.Installations, actAs: ClientId);
         problem = list.Problem;
         if (list.Ok)
             installations = list.Value ?? [];
 
-        var more = await Api.GetAsync<List<AvailablePluginResponse>>(PluginRoutes.AvailablePlugins(ClientId));
+        var more = await Api.GetListAsync<PluginSummaryResponse>(PluginRoutes.Plugins(installable: true), actAs: ClientId);
         if (more.Ok)
             available = more.Value ?? [];
         else
@@ -131,7 +133,7 @@ else
 
     private Task InstallAsync(Guid pluginId, string pluginName) => availableSection!.RunAsync(async () =>
     {
-        var result = await Api.PostAsync(PluginRoutes.ClientPlugins(ClientId), new InstallPluginRequest(pluginId));
+        var result = await Api.PostAsync(InstallationRoutes.Installations, new InstallPluginRequest(pluginId), actAs: ClientId);
         if (result.Ok)
             Toasts.Success(DoneText(pluginName));
         await LoadAsync();

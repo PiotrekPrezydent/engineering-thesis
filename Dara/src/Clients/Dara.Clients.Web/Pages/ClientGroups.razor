@@ -1,6 +1,8 @@
 @page "/my/clients/{ClientId:guid}/groups"
-@using Dara.Contracts.Clients
-@using Dara.Contracts.Groups
+@using Dara.Contracts.Groups.Requests
+@using Dara.Contracts.Groups.Responses
+@using Dara.Contracts.Groups.Routes
+@using Dara.Contracts.Identity.Responses
 @inject PanelApi Api
 @inject ToastService Toasts
 @inject NavigationManager Navigation
@@ -80,7 +82,7 @@ else
 @code {
     [Parameter] public Guid ClientId { get; set; }
 
-    private AccountClientSnapshot? client;
+    private ClientResponse? client;
     private List<GroupSummaryResponse> groups = [];
     private ApiProblem? problem;
     private bool loading = true;
@@ -95,7 +97,7 @@ else
     {
         loading = true;
         created = null;
-        var clientResult = await Api.GetAsync<AccountClientSnapshot>(ClientRoutes.Client(ClientId));
+        var clientResult = await Api.GetClientAsync(ClientId);
         client = clientResult.Value;
         problem = clientResult.Problem;
         if (clientResult.Ok)
@@ -111,7 +113,7 @@ else
 
     private async Task LoadAsync()
     {
-        var list = await Api.GetAsync<List<GroupSummaryResponse>>(GroupRoutes.ClientGroupsOf(ClientId));
+        var list = await Api.GetListAsync<GroupSummaryResponse>(GroupRoutes.Groups, actAs: ClientId);
         problem = list.Problem;
         if (list.Ok)
             groups = list.Value ?? [];
@@ -131,7 +133,7 @@ else
 
     private async Task<ApiResult> CreateAsync()
     {
-        var result = await Api.PostAsync<CreateGroupResponse>(GroupRoutes.AccountGroups, new CreateGroupRequest(newName.Trim(), ClientId));
+        var result = await Api.PostAsync<CreateGroupResponse>(GroupRoutes.Groups, new CreateGroupRequest(newName.Trim()), actAs: ClientId);
         if (result.Ok)
         {
             created = result.Value;
@@ -147,7 +149,7 @@ else
         if (!Guid.TryParse(joinId.Trim(), out var groupId))
             return ApiResult.Fail(ApiProblem.Local("The group id is not valid. Paste the id the owner gave you."));
 
-        var result = await Api.PostAsync(GroupRoutes.Join(ClientId), new JoinGroupRequest(groupId, joinCode.Trim()));
+        var result = await Api.PostAsync(GroupRoutes.Join(groupId), new JoinGroupRequest(joinCode.Trim()), actAs: ClientId);
         if (result.Ok)
         {
             Toasts.Success("You joined the group.");

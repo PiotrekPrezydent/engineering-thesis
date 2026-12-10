@@ -1,6 +1,7 @@
 @page "/my/plugins/{PluginId:guid}"
-@using Dara.Contracts.Plugins
-@using Dara.Contracts.Types
+@using Dara.Contracts.Plugins.Requests
+@using Dara.Contracts.Plugins.Responses
+@using Dara.Contracts.Plugins.Routes
 @inject PanelApi Api
 @inject ToastService Toasts
 
@@ -16,12 +17,12 @@ else if (plugin is null)
 }
 else
 {
-    <PageHeader Title="@plugin.Name" Subtitle="@($"Version {CurrentVersion}")">
+    <PageHeader Title="@plugin.Name" Subtitle="@($"Release of {CurrentRelease}")">
         @if (plugin.IsRemoved)
         {
             <span class="badge badge-red">Removed</span>
         }
-        <a class="btn btn-secondary btn-small" href="/my/plugins/collections/@plugin.CollectionId">Back to collection</a>
+        <a class="btn btn-secondary btn-small" href="/my/plugins/servers/@plugin.ServerId">Back to the server</a>
     </PageHeader>
 
     @if (plugin.IsRemoved)
@@ -42,14 +43,13 @@ else
 
     <Card Title="Releases">
         <table>
-            <thead><tr><th>Version</th><th>Hash</th><th>Uploaded</th><th></th></tr></thead>
+            <thead><tr><th>Uploaded</th><th>Hash</th><th></th></tr></thead>
             <tbody>
                 @foreach (var release in plugin.Releases.OrderByDescending(r => r.UploadedAt))
                 {
                     <tr>
-                        <td>@release.Version</td>
-                        <td><code>@Short(release.Hash)</code></td>
                         <td>@release.UploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                        <td><code>@Short(release.Hash)</code></td>
                         <td>@if (release.Id == plugin.CurrentReleaseId) { <span class="badge badge-green">Current</span> }</td>
                     </tr>
                 }
@@ -64,89 +64,41 @@ else
                    SuccessText="Release uploaded." OnUploaded="UploadedAsync" />
     }
 
-    <Section @ref="autoSection" Title="Auto-update consent" Description="When allowed, clients may update this plugin to a new release by themselves.">
-        <Toggle Value="plugin.AllowsAutoUpdate" Label="Allow auto-update" Disabled="@readOnly"
-                DisabledReason="This plugin was removed." ValueChanged="SetAutoUpdateAsync" />
-    </Section>
-
-    <Section @ref="functionsSection" Title="Functions" Description="Descriptions are shown to the assistant. Types and constraints come from the file and are read only.">
-        @if (plugin.Functions.Count == 0)
+    <Section Title="Methods" Description="Descriptions are shown to the assistant. Types and defaults come from the file and are read only."
+             SaveLabel="Save documentation" OnSave="@(readOnly ? null : SaveDocumentationAsync)" OnReload="LoadAsync">
+        @if (plugin.Methods.Count == 0)
         {
-            <p class="muted">This plugin has no functions.</p>
+            <p class="muted">This plugin has no methods.</p>
         }
-        @foreach (var function in plugin.Functions)
+        @foreach (var method in plugin.Methods)
         {
             <details class="fn-card">
-                <summary><strong>@function.Name</strong> <span class="muted">(@function.Parameters.Count @(function.Parameters.Count == 1 ? "parameter" : "parameters"))</span></summary>
+                <summary><strong>@method.Key</strong> <span class="muted">(@method.Parameters.Count @(method.Parameters.Count == 1 ? "parameter" : "parameters"))</span></summary>
                 <div class="fn-body">
                     <div class="field wide">
                         <label>Description</label>
-                        <div class="form-actions">
-                            <input class="input" @bind="functionDescriptions[function.Name]" @bind:event="oninput" disabled="@readOnly" />
-                            <button type="button" class="btn btn-secondary btn-small" disabled="@readOnly"
-                                    @onclick="() => SaveFunctionDescriptionAsync(function.Name)">Save</button>
-                        </div>
+                        <input class="input" @bind="methodDescriptions[method.Key]" @bind:event="oninput" disabled="@readOnly" />
                     </div>
-                    @if (function.Returns is not null)
+                    @if (method.Returns is not null)
                     {
-                        <p class="small">Returns <code>@TypeText.Describe(function.Returns)</code></p>
+                        <p class="small">Returns <code>@TypeText.Describe(method.Returns)</code></p>
                     }
-                    @if (function.Parameters.Count > 0)
+                    @if (method.Parameters.Count > 0)
                     {
                         <table class="compact">
-                            <thead><tr><th>Parameter</th><th>Type</th><th>Required</th><th>Default</th><th>Description</th><th>Binding</th></tr></thead>
+                            <thead><tr><th>Parameter</th><th>Type</th><th>Required</th><th>Default</th><th>Description</th><th>Configurable</th><th>Hidden</th></tr></thead>
                             <tbody>
-                                @foreach (var parameter in function.Parameters)
+                                @foreach (var parameter in method.Parameters)
                                 {
-                                    var key = Key(function.Name, parameter.Name);
+                                    var key = Key(method.Key, parameter.Name);
                                     <tr>
                                         <td><code>@parameter.Name</code></td>
                                         <td class="small"><code>@TypeText.Describe(parameter.Type)</code></td>
                                         <td>@(parameter.IsRequired ? "Yes" : "No")</td>
                                         <td><code>@parameter.DefaultJson</code></td>
-                                        <td>
-                                            <div class="form-actions">
-                                                <input class="input" @bind="parameterDescriptions[key]" @bind:event="oninput" disabled="@readOnly" />
-                                                <button type="button" class="btn btn-secondary btn-small" disabled="@readOnly"
-                                                        @onclick="() => SaveParameterDescriptionAsync(function.Name, parameter.Name)">Save</button>
-                                            </div>
-                                        </td>
-                                        <td>
-                                            @if (parameter.Binding is { } binding)
-                                            {
-                                                <div class="form-actions">
-                                                    <span>@VariableKey(binding.VariableId) <span class="badge badge-grey">@binding.Mode</span></span>
-                                                    <button type="button" class="btn btn-ghost btn-small" disabled="@readOnly"
-                                                            @onclick="() => UnbindAsync(function.Name, parameter.Name)">Unbind</button>
-                                                </div>
-                                            }
-                                            else
-                                            {
-                                                var candidates = plugin.Variables.Where(v => v.Type.Kind == parameter.Type.Kind).ToList();
-                                                if (candidates.Count == 0)
-                                                {
-                                                    <span class="muted small">No variable of this type.</span>
-                                                }
-                                                else
-                                                {
-                                                    <div class="form-actions">
-                                                        <select class="input" @bind="bindVariable[key]" disabled="@readOnly">
-                                                            <option value="">Variable...</option>
-                                                            @foreach (var candidate in candidates)
-                                                            {
-                                                                <option value="@candidate.Id">@candidate.Key</option>
-                                                            }
-                                                        </select>
-                                                        <select class="input" @bind="bindMode[key]" disabled="@readOnly">
-                                                            <option value="Fixed">Fixed</option>
-                                                            <option value="Preset">Preset</option>
-                                                        </select>
-                                                        <button type="button" class="btn btn-secondary btn-small" disabled="@readOnly"
-                                                                @onclick="() => BindAsync(function.Name, parameter.Name)">Bind</button>
-                                                    </div>
-                                                }
-                                            }
-                                        </td>
+                                        <td><input class="input" @bind="parameterDescriptions[key]" @bind:event="oninput" disabled="@readOnly" /></td>
+                                        <td><input type="checkbox" @bind="configurable[key]" disabled="@readOnly" /></td>
+                                        <td><input type="checkbox" @bind="hidden[key]" disabled="@readOnly" /></td>
                                     </tr>
                                 }
                             </tbody>
@@ -154,66 +106,6 @@ else
                     }
                 </div>
             </details>
-        }
-    </Section>
-
-    <Section @ref="variablesSection" Title="Variables" Description="Variables are not secrets. A variable bound to a parameter cannot be removed."
-             SaveLabel="Define variable" OnSave="@(readOnly ? null : DefineVariableAsync)" OnReload="LoadAsync">
-        @if (plugin.Variables.Count > 0)
-        {
-            <table>
-                <thead><tr><th>Key</th><th>Type</th><th>Default</th><th></th></tr></thead>
-                <tbody>
-                    @foreach (var variable in plugin.Variables)
-                    {
-                        <tr>
-                            <td><code>@variable.Key</code></td>
-                            <td class="small"><code>@TypeText.Describe(variable.Type)</code></td>
-                            <td><code>@variable.DefaultJson</code></td>
-                            <td>
-                                <button type="button" class="btn btn-danger-ghost btn-small"
-                                        disabled="@(readOnly || IsBound(variable.Id))" title="@(IsBound(variable.Id) ? "Bound to a parameter: unbind it first." : null)"
-                                        @onclick="() => RemoveVariableAsync(variable.Id)">Remove</button>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        }
-        else
-        {
-            <p class="muted">No variables yet.</p>
-        }
-        @if (!readOnly)
-        {
-            <div class="field">
-                <label for="variable-key">Key</label>
-                <input id="variable-key" class="input" @bind="variableKey" @bind:event="oninput" />
-            </div>
-            <div class="field">
-                <label for="variable-kind">Type</label>
-                <select id="variable-kind" class="input" value="@variableKind" @onchange="KindChanged">
-                    <option value="string">string</option>
-                    <option value="integer">integer</option>
-                    <option value="number">number</option>
-                    <option value="boolean">boolean</option>
-                </select>
-            </div>
-            <div class="field">
-                <label for="variable-default">Default value</label>
-                @if (variableKind == "boolean")
-                {
-                    <select id="variable-default" class="input" @bind="variableDefault">
-                        <option value="false">false</option>
-                        <option value="true">true</option>
-                    </select>
-                }
-                else
-                {
-                    <input id="variable-default" class="input" @bind="variableDefault" @bind:event="oninput" />
-                }
-            </div>
-            <label class="check"><input type="checkbox" @bind="variableNullable" /> Nullable (an empty default is null)</label>
         }
     </Section>
 
@@ -235,22 +127,15 @@ else
     private bool loading = true;
     private string name = "";
     private string description = "";
-    private Section? autoSection;
-    private Section? functionsSection;
-    private Section? variablesSection;
     private Section? dangerSection;
-    private readonly Dictionary<string, string> functionDescriptions = [];
+    private readonly Dictionary<string, string> methodDescriptions = [];
     private readonly Dictionary<string, string> parameterDescriptions = [];
-    private readonly Dictionary<string, string> bindVariable = [];
-    private readonly Dictionary<string, string> bindMode = [];
-    private string variableKey = "";
-    private string variableKind = "string";
-    private string variableDefault = "";
-    private bool variableNullable;
+    private readonly Dictionary<string, bool> configurable = [];
+    private readonly Dictionary<string, bool> hidden = [];
 
     private bool readOnly => plugin?.IsRemoved ?? true;
 
-    private string CurrentVersion => plugin?.Releases.FirstOrDefault(r => r.Id == plugin.CurrentReleaseId)?.Version ?? "-";
+    private string CurrentRelease => plugin?.Releases.FirstOrDefault(r => r.Id == plugin.CurrentReleaseId)?.UploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "-";
 
     protected override async Task OnParametersSetAsync()
     {
@@ -259,14 +144,9 @@ else
         loading = false;
     }
 
-    private static string Key(string function, string parameter) => function + "/" + parameter;
+    private static string Key(string method, string parameter) => method + "/" + parameter;
 
     private static string Short(string hash) => hash.Length > 12 ? hash[..12] : hash;
-
-    private string VariableKey(Guid id) => plugin?.Variables.FirstOrDefault(v => v.Id == id)?.Key ?? "?";
-
-    private bool IsBound(Guid variableId)
-        => plugin?.Functions.Any(f => f.Parameters.Any(p => p.Binding?.VariableId == variableId)) ?? false;
 
     private async Task LoadAsync()
     {
@@ -278,19 +158,19 @@ else
 
         name = plugin.Name;
         description = plugin.Description ?? "";
-        functionDescriptions.Clear();
+        methodDescriptions.Clear();
         parameterDescriptions.Clear();
-        bindVariable.Clear();
-        bindMode.Clear();
-        foreach (var function in plugin.Functions)
+        configurable.Clear();
+        hidden.Clear();
+        foreach (var method in plugin.Methods)
         {
-            functionDescriptions[function.Name] = function.Description;
-            foreach (var parameter in function.Parameters)
+            methodDescriptions[method.Key] = method.Description ?? "";
+            foreach (var parameter in method.Parameters)
             {
-                var key = Key(function.Name, parameter.Name);
-                parameterDescriptions[key] = parameter.Description;
-                bindVariable[key] = "";
-                bindMode[key] = "Fixed";
+                var key = Key(method.Key, parameter.Name);
+                parameterDescriptions[key] = parameter.Description ?? "";
+                configurable[key] = parameter.IsConfigurable;
+                hidden[key] = parameter.IsHidden;
             }
         }
     }
@@ -301,90 +181,32 @@ else
     {
         if (string.IsNullOrWhiteSpace(name))
             return ApiResult.Fail(ApiProblem.Local("Enter a name."));
-        var text = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
-        var result = await Api.PutAsync(PluginRoutes.Plugin(PluginId), new ChangePluginDetailsRequest(name.Trim(), text));
+        var result = await Api.PatchAsync(PluginRoutes.Plugin(PluginId), new ChangePluginRequest(name.Trim(), description.Trim()));
         if (result.Ok)
             Toasts.Success("Details saved.");
         return result;
     }
 
-    private Task SetAutoUpdateAsync(bool enabled) => Reloading(autoSection, async () =>
+    // the api takes the whole documentation of the current release
+    private async Task<ApiResult> SaveDocumentationAsync()
     {
-        var result = await Api.PutAsync(PluginRoutes.PluginAutoUpdate(PluginId), new AutoUpdateRequest(enabled));
-        if (result.Ok)
-            Toasts.Success(enabled ? "Auto-update allowed." : "Auto-update not allowed.");
-        return result;
-    });
-
-    private Task SaveFunctionDescriptionAsync(string function) => Reloading(functionsSection, async () =>
-    {
-        var result = await Api.PutAsync(PluginRoutes.FunctionDescription(PluginId, function), new DescriptionRequest(functionDescriptions[function]));
-        if (result.Ok)
-            Toasts.Success("Description saved.");
-        return result;
-    });
-
-    private Task SaveParameterDescriptionAsync(string function, string parameter) => Reloading(functionsSection, async () =>
-    {
-        var text = parameterDescriptions[Key(function, parameter)];
-        var result = await Api.PutAsync(PluginRoutes.ParameterDescription(PluginId, function, parameter), new DescriptionRequest(text));
-        if (result.Ok)
-            Toasts.Success("Description saved.");
-        return result;
-    });
-
-    private Task BindAsync(string function, string parameter) => Reloading(functionsSection, async () =>
-    {
-        var key = Key(function, parameter);
-        if (!Guid.TryParse(bindVariable[key], out var variableId))
-            return ApiResult.Fail(ApiProblem.Local("Choose a variable."));
-        var result = await Api.PutAsync(PluginRoutes.ParameterBinding(PluginId, function, parameter), new BindParameterRequest(variableId, bindMode[key]));
-        if (result.Ok)
-            Toasts.Success("Parameter bound.");
-        return result;
-    });
-
-    private Task UnbindAsync(string function, string parameter) => Reloading(functionsSection, async () =>
-    {
-        var result = await Api.DeleteAsync(PluginRoutes.ParameterBinding(PluginId, function, parameter));
-        if (result.Ok)
-            Toasts.Success("Parameter unbound.");
-        return result;
-    });
-
-    private void KindChanged(ChangeEventArgs args)
-    {
-        variableKind = args.Value?.ToString() ?? "string";
-        variableDefault = variableKind == "boolean" ? "false" : "";
-    }
-
-    private async Task<ApiResult> DefineVariableAsync()
-    {
-        if (string.IsNullOrWhiteSpace(variableKey))
-            return ApiResult.Fail(ApiProblem.Local("Enter a key."));
-        var type = new TypeDescription(Enum.Parse<TypeKind>(variableKind, true), variableNullable);
-        if (variableKind is "integer" or "number" && !decimal.TryParse(variableDefault, System.Globalization.NumberStyles.Float,
-                System.Globalization.CultureInfo.InvariantCulture, out _) && !(variableNullable && string.IsNullOrWhiteSpace(variableDefault)))
-            return ApiResult.Fail(ApiProblem.Local("The default value must be a number."));
-
-        var json = TypeText.ToJson(variableDefault, type);
-        var result = await Api.PostAsync(PluginRoutes.Variables(PluginId), new DefineVariableRequest(variableKey.Trim(), variableKind, variableNullable, json));
+        var methods = plugin!.Methods
+            .Select(m => new MethodDocumentationRequest(m.Key, methodDescriptions[m.Key], m.Parameters
+                .Select(p =>
+                {
+                    var key = Key(m.Key, p.Name);
+                    return new ParameterDocumentationRequest(p.Name, parameterDescriptions[key], configurable[key], hidden[key]);
+                })
+                .ToList()))
+            .ToList();
+        var result = await Api.PutAsync(PluginRoutes.Documentation(PluginId), new ChangeDocumentationRequest(methods));
         if (result.Ok)
         {
-            Toasts.Success("Variable defined.");
-            variableKey = "";
-            variableDefault = variableKind == "boolean" ? "false" : "";
+            Toasts.Success("Documentation saved.");
+            await LoadAsync();
         }
         return result;
     }
-
-    private Task RemoveVariableAsync(Guid variableId) => variablesSection!.RunAsync(async () =>
-    {
-        var result = await Api.DeleteAsync(PluginRoutes.Variable(PluginId, variableId));
-        if (result.Ok)
-            Toasts.Success("Variable removed.");
-        return result;
-    });
 
     private Task RemovePluginAsync() => dangerSection!.RunAsync(async () =>
     {
@@ -393,17 +215,4 @@ else
             Toasts.Success("Plugin removed.");
         return result;
     });
-
-    // runs an action in a section (busy state, error under it) and reads the plugin again after it
-    private async Task Reloading(Section? section, Func<Task<ApiResult>> action)
-    {
-        if (section is null)
-            return;
-        await section.RunAsync(async () =>
-        {
-            var result = await action();
-            await LoadAsync();
-            return result;
-        });
-    }
 }

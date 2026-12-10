@@ -1,4 +1,4 @@
-@using Dara.Contracts.Clients
+@using Dara.Contracts.Identity.Responses
 @inject PanelApi Api
 
 <div class="field">
@@ -25,7 +25,7 @@
             @foreach (var client in clients)
             {
                 <option value="@client.ClientId" disabled="@client.IsRevoked" selected="@(Value == client.ClientId)">
-                    @client.Name (@client.ClientType)@(client.IsRevoked ? " - revoked" : "")
+                    @client.Name (@client.ClientDeviceType)@(client.IsRevoked ? " - revoked" : "")
                 </option>
             }
         </select>
@@ -33,7 +33,7 @@
 </div>
 
 @code {
-    private List<AccountClientSnapshot> clients = [];
+    private List<ClientResponse> clients = [];
     private ApiProblem? problem;
     private bool loading = true;
 

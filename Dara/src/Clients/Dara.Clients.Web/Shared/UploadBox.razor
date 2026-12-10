@@ -1,4 +1,5 @@
-@using Dara.Contracts.Plugins
+@using Dara.Contracts.Http
+@using Dara.Contracts.Plugins.Values
 @inject PanelApi Api
 @inject AntiforgeryTokenStore Antiforgery
 @inject ToastService Toasts
@@ -42,6 +43,8 @@
     [Parameter] public string? Description { get; set; }
     [Parameter, EditorRequired] public string Url { get; set; } = "";
     [Parameter] public bool AskName { get; set; }
+    // the storage server of a new plugin, without it the default one
+    [Parameter] public Guid? ServerId { get; set; }
     [Parameter] public string ButtonText { get; set; } = "Upload";
     [Parameter] public string SuccessText { get; set; } = "Uploaded.";
     // raised after every upload, ok or not, so the parent reads its data again (id of the created thing, empty on error)
@@ -96,10 +99,12 @@
             {
                 var form = new MultipartFormDataContent();
                 if (AskName)
-                    form.Add(new StringContent(nameValue), "name");
+                    form.Add(new StringContent(nameValue), PluginFormFields.Name);
+                if (ServerId is { } serverId)
+                    form.Add(new StringContent(serverId.ToString()), PluginFormFields.ServerId);
                 var content = new ByteArrayContent(bytes);
                 content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
-                form.Add(content, "file", fileName);
+                form.Add(content, PluginFormFields.File, fileName);
                 return new HttpRequestMessage(HttpMethod.Post, Url) { Content = form };
             });
 

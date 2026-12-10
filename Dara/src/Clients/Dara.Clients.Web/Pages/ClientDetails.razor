@@ -1,6 +1,7 @@
 @page "/my/clients/{ClientId:guid}"
-@using Dara.Contracts.Auth
-@using Dara.Contracts.Clients
+@using Dara.Contracts.Identity.Requests
+@using Dara.Contracts.Identity.Responses
+@using Dara.Contracts.Identity.Routes
 @inject PanelApi Api
 @inject ToastService Toasts
 @inject NavigationManager Navigation
@@ -17,7 +18,7 @@ else if (client is null)
 }
 else
 {
-    <PageHeader Title="@client.Name" Subtitle="@($"{client.ClientType} - registered {client.RegisteredAt.ToLocalTime():yyyy-MM-dd HH:mm}")">
+    <PageHeader Title="@client.Name" Subtitle="@($"{client.ClientDeviceType} - registered {client.RegisteredAt.ToLocalTime():yyyy-MM-dd HH:mm}")">
         <span class="badge @(client.IsRevoked ? "badge-red" : "badge-green")">@(client.IsRevoked ? "Revoked" : "Live")</span>
     </PageHeader>
 
@@ -65,7 +66,7 @@ else
 @code {
     [Parameter] public Guid ClientId { get; set; }
 
-    private AccountClientSnapshot? client;
+    private ClientResponse? client;
     private ApiProblem? problem;
     private ClientCodeResponse? code;
     private Section? codeSection;
@@ -82,7 +83,7 @@ else
 
     private async Task LoadAsync()
     {
-        var result = await Api.GetAsync<AccountClientSnapshot>(ClientRoutes.Client(ClientId));
+        var result = await Api.GetClientAsync(ClientId);
         problem = result.Problem;
         client = result.Value;
         name = client?.Name ?? "";
@@ -93,7 +94,7 @@ else
     {
         if (string.IsNullOrWhiteSpace(name))
             return ApiResult.Fail(ApiProblem.Local("Enter a name."));
-        var result = await Api.PutAsync(ClientRoutes.Name(ClientId), new RenameClientRequest(name.Trim()));
+        var result = await Api.PatchAsync(ClientRoutes.Client(ClientId), new RenameClientRequest(name.Trim()));
         if (result.Ok)
             Toasts.Success("Client renamed.");
         return result;
@@ -101,7 +102,7 @@ else
 
     private Task IssueCodeAsync() => codeSection!.RunAsync(async () =>
     {
-        var result = await Api.PostAsync<ClientCodeResponse>(AuthRoutes.ClientLoginCode(ClientId));
+        var result = await Api.PostAsync<ClientCodeResponse>(ClientRoutes.LoginCodes(ClientId));
         code = result.Value;
         return result;
     });

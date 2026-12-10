@@ -1,10 +1,12 @@
 @page "/my/clients/{ClientId:guid}/groups/{GroupId:guid}"
-@using Dara.Contracts.Clients
-@using Dara.Contracts.Groups
-@using Dara.Contracts.Orchestration
-@using Dara.Contracts.StateSnapshots
+@using Dara.Contracts.Groups.Requests
+@using Dara.Contracts.Groups.Responses
+@using Dara.Contracts.Groups.Routes
+@using Dara.Contracts.Groups.Values
+@using Dara.Contracts.Identity.Responses
 @implements IDisposable
 @inject PanelApi Api
+@inject AccountState Account
 @inject ToastService Toasts
 @inject NavigationManager Navigation
 
@@ -43,7 +45,13 @@ else
 
     @if (tab == "Chat")
     {
-        <Card Title="Chat">
+        <div class="tabs" role="tablist">
+            @foreach (var name in new[] { MessageChannels.Chat, MessageChannels.Agent })
+            {
+                <button type="button" role="tab" class="tab @(channel == name ? "is-active" : "")" @onclick="() => ChannelChosenAsync(name)">@name</button>
+            }
+        </div>
+        <Card Title="@channel">
             <div class="chat">
                 @if (messages.Count == 0)
                 {
@@ -51,9 +59,9 @@ else
                 }
                 @foreach (var message in messages.AsEnumerable().Reverse())
                 {
-                    <div @key="message.MessageId" class="chat-message @(message.AuthorId == ClientId ? "is-own" : "")">
-                        <div class="chat-meta"><strong>@message.AuthorName</strong> <span class="muted small">@message.SentAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</span></div>
-                        <div class="chat-text">@message.Content</div>
+                    <div @key="message.MessageId" class="chat-message @(message.Author.MemberId == ClientId ? "is-own" : "")">
+                        <div class="chat-meta"><strong>@message.Author.Name</strong> <span class="muted small">@message.SentAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</span></div>
+                        <div class="chat-text">@Text(message.Content)</div>
                     </div>
                 }
             </div>
@@ -62,9 +70,9 @@ else
             <div class="field">
                 <textarea class="input" rows="3" @bind="draft" @bind:event="oninput" disabled="@revoked" placeholder="Write a message"></textarea>
                 <p class="help">@PromptHint</p>
-                @if (settings?.ChatClientProviderName == "dev")
+                @if (channel == MessageChannels.Agent && agent?.ProviderName == "dev")
                 {
-                    <p class="help">Dev provider: write the tool and its arguments, for example <code>@(Prefix) BobLaptop_Files_ListFiles {"pattern":"*"}</code>. A wrong prompt fails with the list of tool names.</p>
+                    <p class="help">Dev provider: write the tool and its arguments, for example <code>BobLaptop_Files_ListFiles {"pattern":"*"}</code>. A wrong prompt fails with the expected form.</p>
                 }
             </div>
         </Section>
@@ -88,54 +96,36 @@ else
                 </tbody>
             </table>
         </Card>
-        @if (details.IsOwner && !string.IsNullOrEmpty(details.JoinCode))
+        @if (details.IsOwner && details.JoinCode is { } joinCode)
         {
             <Card Title="Invite">
                 <div class="field"><label>Group id</label><CopyText Text="@details.GroupId.ToString()" /></div>
-                <div class="field"><label>Join code</label><CopyText Text="@details.JoinCode" /></div>
+                <div class="field"><label>Join code</label><CopyText Text="@joinCode.JoinCode" /></div>
             </Card>
         }
     }
-    else if (tab == "Agent settings" && details.IsOwner)
+    else if (tab == "Agent" && details.IsOwner)
     {
-        @if (settings is null)
-        {
-            <Loading />
-        }
-        else
-        {
-            <Section Title="Prompt prefix" Description="A message that starts with it starts an agent run." OnSave="@(revoked ? null : SavePrefixAsync)" OnReload="LoadSettingsAsync">
-                <div class="field"><input class="input" @bind="prefix" @bind:event="oninput" disabled="@revoked" /></div>
-            </Section>
-            <Section Title="Provider" Description="google needs an API key and a model; dev needs neither (Development only)." OnSave="@(revoked ? null : SaveProviderAsync)" OnReload="LoadSettingsAsync">
-                <div class="field">
-                    <input class="input" list="providers" @bind="provider" @bind:event="oninput" disabled="@revoked" />
-                    <datalist id="providers"><option value="google"></option><option value="dev"></option></datalist>
-                </div>
-            </Section>
-            <Section Title="Model" Description="For example gemini-3.1-flash-lite." OnSave="@(revoked ? null : SaveModelAsync)" OnReload="LoadSettingsAsync">
-                <div class="field"><input class="input" @bind="model" @bind:event="oninput" disabled="@revoked" /></div>
-            </Section>
-            <Section Title="Endpoint" Description="Address of a local model server (http or https). Empty removes it." OnSave="@(revoked ? null : SaveEndpointAsync)" OnReload="LoadSettingsAsync">
-                <div class="field"><input class="input" @bind="endpoint" @bind:event="oninput" disabled="@revoked" /></div>
-            </Section>
-            <Section @ref="keySection" Title="API key" Description="The key is write only: it is never shown again." SaveLabel="Set key" OnSave="@(revoked ? null : SaveKeyAsync)" OnReload="LoadSettingsAsync">
-                <p>Status: <span class="badge @(KeyIsSet ? "badge-green" : "badge-grey")">@(KeyIsSet ? "set" : "empty")</span></p>
-                <div class="field">
-                    <input class="input" type="password" autocomplete="new-password" placeholder="New key" @bind="apiKey" @bind:event="oninput" disabled="@revoked" />
-                </div>
-                <div class="form-actions">
-                    <button type="button" class="btn btn-secondary btn-small" disabled="@(revoked || !KeyIsSet)" @onclick="ClearKeyAsync">Clear key</button>
-                </div>
-            </Section>
-        }
+        <Section Title="Agent" Description="A configuration of your account answers the prompts of this group. Keys and configurations belong to the account."
+                 SaveLabel="Choose" OnSave="@(revoked ? null : ChooseAgentAsync)" OnReload="LoadAgentAsync">
+            <p>Now: @(agent?.AgentConfigurationId is null ? "no agent" : $"{agent.Name} ({agent.ProviderName}, {agent.ModelName})")</p>
+            <div class="field">
+                <select class="input" disabled="@revoked" @bind="configurationId">
+                    <option value="">No agent</option>
+                    @foreach (var configuration in configurations)
+                    {
+                        <option value="@configuration.AgentConfigurationId">@configuration.Name (@configuration.ProviderName, @configuration.ModelName)</option>
+                    }
+                </select>
+            </div>
+        </Section>
     }
     else if (tab == "Runs")
     {
         <Card Title="Agent runs of this client in this group">
             @if (runs.Count == 0)
             {
-                <p class="muted">No runs yet. Send a message that starts with the prompt prefix.</p>
+                <p class="muted">No runs yet. Send a message in the channel Agent.</p>
             }
             else
             {
@@ -148,7 +138,7 @@ else
                                 <td>@run.Prompt</td>
                                 <td><StatusBadge Status="@run.Status" /></td>
                                 <td>@run.StartedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</td>
-                                <td>@run.StepCount</td>
+                                <td>@run.CallCount</td>
                                 <td><a class="btn btn-secondary btn-small" href="/my/clients/@ClientId/runs/@run.AgentRunId">Open</a></td>
                             </tr>
                         }
@@ -172,48 +162,49 @@ else
     [Parameter] public Guid ClientId { get; set; }
     [Parameter] public Guid GroupId { get; set; }
 
-    private AccountClientSnapshot? client;
-    private GroupDetailsResponse? details;
-    private GroupAgentSettingsSnapshot? settings;
+    private ClientResponse? client;
+    private GroupResponse? details;
+    private GroupAgentResponse? agent;
+    private List<AgentConfigurationResponse> configurations = [];
     private List<GroupMessageResponse> messages = [];
     private List<AgentRunSummaryResponse> runs = [];
     private ApiProblem? problem;
     private bool loading = true;
     private bool leaving;
     private string tab = "Chat";
+    private string channel = MessageChannels.Chat;
     private string draft = "";
-    private string prefix = "", provider = "", model = "", endpoint = "", apiKey = "";
+    private string configurationId = "";
     private Section? chatSection;
-    private Section? keySection;
     private bool disposed;
 
     private bool revoked => client?.IsRevoked ?? false;
-    private bool KeyIsSet => !string.IsNullOrEmpty(settings?.ApiKey);
-    private string Prefix => settings?.PromptMessagePrefix ?? "/prompt";
-    private string PromptHint => $"A message that starts with {Prefix} starts an agent run authored by this client.";
+    private string PromptHint => channel == MessageChannels.Agent
+        ? "A message in this channel is a prompt: it starts an agent run authored by this client."
+        : "A message in this channel goes to the members only.";
     private IEnumerable<string> Tabs => details?.IsOwner == true
-        ? ["Chat", "Members", "Agent settings", "Runs", "Leave"]
+        ? ["Chat", "Members", "Agent", "Runs", "Leave"]
         : ["Chat", "Members", "Runs", "Leave"];
 
     protected override async Task OnParametersSetAsync()
     {
         loading = true;
-        settings = null;
-        var clientResult = await Api.GetAsync<AccountClientSnapshot>(ClientRoutes.Client(ClientId));
+        agent = null;
+        var clientResult = await Api.GetClientAsync(ClientId);
         client = clientResult.Value;
         problem = clientResult.Problem;
         if (clientResult.Ok)
         {
             await LoadAsync();
-            if (details?.IsOwner == true)
-                await LoadSettingsAsync();
+            if (details is not null)
+                await LoadAgentAsync();
         }
         loading = false;
     }
 
     private async Task LoadAsync()
     {
-        var detailsResult = await Api.GetAsync<GroupDetailsResponse>(GroupRoutes.GroupOf(ClientId, GroupId));
+        var detailsResult = await Api.GetAsync<GroupResponse>(GroupRoutes.Group(GroupId), actAs: ClientId);
         problem = detailsResult.Problem;
         if (!detailsResult.Ok)
         {
@@ -227,35 +218,44 @@ else
     // the parts that change while the page is open: messages and runs
     private async Task LoadLiveAsync()
     {
-        var messagesResult = await Api.GetAsync<List<GroupMessageResponse>>(GroupRoutes.MessagesOf(ClientId, GroupId));
+        var messagesResult = await Api.GetListAsync<GroupMessageResponse>(GroupRoutes.Messages(GroupId, channel), actAs: ClientId);
         if (messagesResult.Ok)
             messages = messagesResult.Value ?? [];
         else
             problem ??= messagesResult.Problem;
 
-        var runsResult = await Api.GetAsync<List<AgentRunSummaryResponse>>(AgentRunRoutes.ClientAgentRunsOfGroup(ClientId, GroupId));
+        var runsResult = await Api.GetListAsync<AgentRunSummaryResponse>(AgentRunRoutes.AgentRuns(GroupId), actAs: ClientId);
         if (runsResult.Ok)
             runs = runsResult.Value ?? [];
         else
             problem ??= runsResult.Problem;
     }
 
-    private async Task LoadSettingsAsync()
+    private async Task LoadAgentAsync()
     {
-        var result = await Api.GetAsync<GroupAgentSettingsSnapshot>(AgentRunRoutes.AgentSettings(GroupId));
+        var result = await Api.GetAsync<GroupAgentResponse>(GroupRoutes.Agent(GroupId), actAs: ClientId);
         if (!result.Ok)
         {
             problem = result.Problem;
             return;
         }
-        settings = result.Value;
-        if (settings is null)
-            return;
-        prefix = settings.PromptMessagePrefix;
-        provider = settings.ChatClientProviderName;
-        model = settings.ClientModelName;
-        endpoint = settings.Endpoint ?? "";
-        apiKey = "";
+        agent = result.Value;
+        configurationId = agent?.AgentConfigurationId?.ToString() ?? "";
+
+        if (details?.IsOwner == true && Account.Current is { } account)
+        {
+            var list = await Api.GetListAsync<AgentConfigurationResponse>(AgentOwnerRoutes.AgentConfigurations(account.UserId));
+            if (list.Ok)
+                configurations = list.Value ?? [];
+            else
+                problem ??= list.Problem;
+        }
+    }
+
+    private async Task ChannelChosenAsync(string chosen)
+    {
+        channel = chosen;
+        await LoadLiveAsync();
     }
 
     private async Task<bool> PollAsync()
@@ -274,7 +274,7 @@ else
         if (content.Length == 0)
             return ApiResult.Fail(ApiProblem.Local("Write a message first."));
 
-        var result = await Api.PostAsync(GroupRoutes.MessagesOf(ClientId, GroupId), new SendGroupMessageRequest(content));
+        var result = await Api.PostAsync(GroupRoutes.Messages(GroupId), new SendGroupMessageRequest(channel, content), actAs: ClientId);
         if (result.Ok)
         {
             draft = "";
@@ -283,32 +283,22 @@ else
         return result;
     }
 
-    private async Task<ApiResult> SaveSettingAsync(string url, object body)
+    private async Task<ApiResult> ChooseAgentAsync()
     {
-        var result = await Api.PutAsync(url, body);
+        Guid? chosen = Guid.TryParse(configurationId, out var id) ? id : null;
+        var result = await Api.PutAsync(GroupRoutes.Agent(GroupId), new ChooseGroupAgentRequest(chosen), actAs: ClientId);
         if (result.Ok)
+        {
             Toasts.Success("Saved.");
+            await LoadAgentAsync();
+        }
         return result;
     }
-
-    private Task<ApiResult> SavePrefixAsync() => SaveSettingAsync(AgentRunRoutes.PromptPrefix(GroupId), new EditPromptMessagePrefixRequest(prefix.Trim()));
-    private Task<ApiResult> SaveProviderAsync() => SaveSettingAsync(AgentRunRoutes.Provider(GroupId), new EditChatClientProviderRequest(provider.Trim()));
-    private Task<ApiResult> SaveModelAsync() => SaveSettingAsync(AgentRunRoutes.Model(GroupId), new EditClientModelRequest(model.Trim()));
-    private Task<ApiResult> SaveEndpointAsync() => SaveSettingAsync(AgentRunRoutes.Endpoint(GroupId), new EditEndpointRequest(string.IsNullOrWhiteSpace(endpoint) ? null : endpoint.Trim()));
-
-    private Task<ApiResult> SaveKeyAsync()
-    {
-        if (string.IsNullOrWhiteSpace(apiKey))
-            return Task.FromResult(ApiResult.Fail(ApiProblem.Local("Type the new key first.")));
-        return SaveSettingAsync(AgentRunRoutes.ApiKey(GroupId), new EditApiKeyRequest(apiKey.Trim()));
-    }
-
-    private Task ClearKeyAsync() => keySection!.RunAsync(() => SaveSettingAsync(AgentRunRoutes.ApiKey(GroupId), new EditApiKeyRequest("")));
 
     private async Task LeaveAsync()
     {
         leaving = true;
-        var result = await Api.DeleteAsync(GroupRoutes.Membership(ClientId, GroupId));
+        var result = await Api.PostAsync(GroupRoutes.Leave(GroupId), actAs: ClientId);
         leaving = false;
         if (result.Ok)
         {
@@ -320,6 +310,17 @@ else
             problem = result.Problem;
         }
     }
+
+    // a message other than text points to what happened, its details are read by their ids
+    private static string Text(MessageContentResponse content) => content.Kind switch
+    {
+        MessageContentKinds.Text => content.Text ?? "",
+        MessageContentKinds.MemberJoined => "A member joined the group.",
+        MessageContentKinds.PlanProposed => "The agent proposed a plan.",
+        MessageContentKinds.ToolCallEnded => "A tool call ended.",
+        MessageContentKinds.RunEnded => "The agent run ended.",
+        _ => content.Kind
+    };
 
     public void Dispose() => disposed = true;
 }

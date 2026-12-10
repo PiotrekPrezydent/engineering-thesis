@@ -1,5 +1,6 @@
 @page "/my/access"
-@using Dara.Contracts.Authorization
+@using Dara.Contracts.Authorization.Responses
+@using Dara.Contracts.Authorization.Routes
 @inject PanelApi Api
 
 <PageHeader Title="Access" Subtitle="Your relations and the schema of the server (read only)." />
@@ -29,8 +30,8 @@ else
                     @foreach (var t in relations)
                     {
                         <tr>
-                            <td>@t.ObjectType</td>
-                            <td><code>@t.ObjectId</code></td>
+                            <td>@t.ResourceType</td>
+                            <td><code>@t.ResourceId</code></td>
                             <td>@t.Relation</td>
                             <td>@t.SubjectType:<code>@t.SubjectId</code></td>
                         </tr>
@@ -58,11 +59,11 @@ else
                     {
                         <tr>
                             <td>@r.Type</td>
-                            <td>@Badges(r.Relations.Select(x => $"{x.Name}: {x.SubjectType}{(x.Grantable ? " (grantable)" : "")}").ToList())</td>
+                            <td>@Badges(r.Relations.Select(x => $"{x.Name}: {string.Join(" | ", x.AllowedSubjects)}").ToList())</td>
                             <td>
                                 @foreach (var p in r.Permissions)
                                 {
-                                    <div><code>@p.Code</code> = @p.Expression</div>
+                                    <div><code>@p.Name</code> = @p.Expression</div>
                                 }
                             </td>
                         </tr>
@@ -74,18 +75,18 @@ else
 }
 
 @code {
-    private List<AccessResourceSnapshot> schema = [];
-    private List<RelationTupleSnapshot> relations = [];
+    private List<AccessResourceResponse> schema = [];
+    private List<RelationTupleResponse> relations = [];
     private ApiProblem? schemaProblem;
     private ApiProblem? relationsProblem;
     private bool loading = true;
 
     protected override async Task OnInitializedAsync()
     {
-        var mine = await Api.GetAsync<List<RelationTupleSnapshot>>(AuthorizationRoutes.MyRelations);
+        var mine = await Api.GetListAsync<RelationTupleResponse>(AuthorizationRoutes.MyRelations);
         relationsProblem = mine.Problem;
         relations = mine.Value ?? [];
-        var all = await Api.GetAsync<List<AccessResourceSnapshot>>(AuthorizationRoutes.Schema);
+        var all = await Api.GetListAsync<AccessResourceResponse>(AuthorizationRoutes.Schema);
         schemaProblem = all.Problem;
         schema = all.Value ?? [];
         loading = false;
