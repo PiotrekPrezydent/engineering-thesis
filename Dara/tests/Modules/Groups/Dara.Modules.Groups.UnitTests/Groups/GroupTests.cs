@@ -1,0 +1,187 @@
+using Dara.Modules.Groups.Domain.AgentOwners;
+using Dara.Modules.Groups.Domain.AgentOwners.Rules;
+using Dara.Modules.Groups.Domain.AgentRuns;
+using Dara.Modules.Groups.Domain.GroupMessages;
+using Dara.Modules.Groups.Domain.GroupMessages.Authors;
+using Dara.Modules.Groups.Domain.GroupMessages.Contents;
+using Dara.Modules.Groups.Domain.Groups;
+using Dara.Modules.Groups.Domain.Groups.Events;
+using Dara.Modules.Groups.Domain.Groups.Rules;
+using static Dara.Modules.Groups.UnitTests.GroupsSamples;
+
+namespace Dara.Modules.Groups.UnitTests.Groups;
+
+public class GroupTests
+{
+    private readonly SampleClient _owner = Client("Owner");
+    private readonly SampleClient _member = Client("Member");
+    private readonly AgentOwner _agentOwner;
+
+    public GroupTests()
+    {
+        _agentOwner = AgentOwner.Create(_owner.Member.UserId);
+    }
+
+    private AgentConfiguration AddConfiguration(Uri? endpoint = null)
+        => _agentOwner.AddConfiguration("local", "openai", "llama", null, endpoint, null);
+
+    [Fact]
+    public void NewGroupHasItsNameItsOwnerAsMemberAndNoAgent()
+    {
+        var group = Group.Create(_owner.Id, " Home ");
+
+        Assert.Equal("Home", group.Name);
+        Assert.Equal(_owner.Id, group.OwnerId);
+        Assert.Equal([_owner.Id], group.MemberIds);
+        Assert.Equal(8, group.JoinCode.Value.Length);
+        Assert.Null(group.JoinCode.ExpiresAt);
+        Assert.Null(group.AgentConfigurationId);
+    }
+
+    [Fact]
+    public void MemberJoinsOnceAndLeavesOnce()
+    {
+        var group = GroupOf(_owner, _member);
+
+        Assert.Equal([_owner.Id, _member.Id], group.MemberIds);
+        AssertBroken<GroupMemberCannotBeAddedTwiceRule>(() => group.Join(_member.Member, group.JoinCode.Value));
+
+        group.Leave(_member.Id);
+
+        Assert.Equal([_owner.Id], group.MemberIds);
+        Assert.Equal([_owner.Id], Assert.IsType<MemberLeftGroupDomainEvent>(group.DomainEvents.Last()).MemberIds);
+        AssertBroken<NonActualMemberCannotLeaveGroupRule>(() => group.Leave(_member.Id));
+    }
+
+    [Fact]
+    public void OwnerLeavesOnlyAsTheLastMemberAndTheGroupGoesWithIt()
+    {
+        var group = GroupOf(_owner, _member);
+
+        AssertBroken<OwnerCannotLeaveNonEmptyGroupRule>(() => group.Leave(_owner.Id));
+
+        group.Leave(_member.Id);
+        group.Leave(_owner.Id);
+
+        Assert.NotNull(group.DeletedAt);
+        Assert.IsType<GroupDeletedDomainEvent>(group.DomainEvents.Last());
+    }
+
+    [Fact]
+    public void ReplacedOrExpiredCodeWorksLikeAWrongOne()
+    {
+        var group = GroupOf(_owner);
+        var oldCode = group.JoinCode.Value;
+
+        group.RegenerateJoinCode(DateTime.UtcNow.AddMinutes(-1));
+
+        AssertBroken<ProvidedGroupJoiningCodeMustBeValidRule>(() => group.Join(_member.Member, oldCode));
+        AssertBroken<ProvidedGroupJoiningCodeMustBeValidRule>(() => group.Join(_member.Member, group.JoinCode.Value));
+
+        group.RegenerateJoinCode(DateTime.UtcNow.AddHours(1));
+        group.Join(_member.Member, group.JoinCode.Value);
+
+        Assert.Contains(_member.Id, group.MemberIds);
+    }
+
+    [Fact]
+    public void OwnerChoosesAndClearsTheAgent()
+    {
+        var group = GroupOf(_owner);
+        var configuration = AddConfiguration();
+
+        group.ChooseAgent(_owner.Id, _agentOwner, configuration.Id);
+        Assert.Equal(configuration.Id, group.AgentConfigurationId);
+        Assert.IsType<GroupAgentChangedDomainEvent>(group.DomainEvents.Last());
+
+        // the group already uses another configuration
+        group.ClearAgent(new AgentConfigurationId(Guid.NewGuid()));
+        Assert.Equal(configuration.Id, group.AgentConfigurationId);
+
+        group.ChooseAgent(_owner.Id, _agentOwner, null);
+        Assert.Null(group.AgentConfigurationId);
+    }
+
+    [Fact]
+    public void OnlyOwnerChoosesTheAgentAndOnlyFromItsConfigurations()
+    {
+        var group = GroupOf(_owner, _member);
+        var configuration = AddConfiguration();
+
+        AssertBroken<OnlyGroupOwnerCanChooseAgentRule>(() => group.ChooseAgent(_member.Id, _agentOwner, configuration.Id));
+        AssertBroken<AgentConfigurationMustBelongToGroupOwnerRule>(() => group.ChooseAgent(_owner.Id, null, configuration.Id));
+        AssertBroken<AgentConfigurationMustBelongToGroupOwnerRule>(() =>
+            group.ChooseAgent(_owner.Id, _agentOwner, new AgentConfigurationId(Guid.NewGuid())));
+
+        Assert.Null(group.AgentConfigurationId);
+    }
+
+    [Theory]
+    [InlineData("http://localhost:11434/v1")]
+    [InlineData("https://models.example.com:8443/api/")]
+    public void EndpointIsAnAbsoluteHttpAddress(string endpoint)
+    {
+        Assert.Equal(new Uri(endpoint), AddConfiguration(new Uri(endpoint)).Endpoint);
+    }
+
+    [Fact]
+    public void EndpointCanBeClearedForACloudProvider()
+    {
+        var configuration = AddConfiguration(new Uri("http://localhost:11434"));
+
+        _agentOwner.ChangeConfiguration(configuration.Id, "cloud", "google", "gemini-2.5-flash", null, null, null);
+
+        Assert.Null(configuration.Endpoint);
+    }
+
+    [Theory]
+    [InlineData("/v1")]
+    [InlineData("ftp://models.example.com")]
+    [InlineData("file:///c:/models")]
+    public void EndpointMustBeAnAbsoluteHttpOrHttpsAddress(string endpoint)
+    {
+        AssertBroken<EndpointMustBeAbsoluteHttpUriRule>(() => AddConfiguration(new Uri(endpoint, UriKind.RelativeOrAbsolute)));
+        Assert.Empty(_agentOwner.Configurations);
+    }
+
+    [Fact]
+    public void TextInTheAgentChannelIsAPromptAndNeedsAnAgent()
+    {
+        var group = GroupOf(_owner, _member);
+
+        var chat = group.SendMessage(_member.Member, MessageChannel.Chat, "hello");
+        Assert.Equal(MessageChannel.Chat, chat.Channel);
+        Assert.Equal(new MemberAuthor(_member.Id), chat.Author);
+        Assert.Equal(new TextContent("hello"), chat.Content);
+
+        AssertBroken<AgentMustBeConfiguredRule>(() => group.SendMessage(_member.Member, MessageChannel.Agent, "turn on the light"));
+
+        group.ChooseAgent(_owner.Id, _agentOwner, AddConfiguration().Id);
+        var prompt = group.SendMessage(_member.Member, MessageChannel.Agent, "turn on the light");
+
+        Assert.Equal(MessageChannel.Agent, prompt.Channel);
+    }
+
+    [Fact]
+    public void ApiKeyStaysOutOfTheSnapshot()
+    {
+        var apiKey = _agentOwner.AddApiKey("my key", "google", new EncryptedApiKey("secret-key"));
+        var configuration = _agentOwner.AddConfiguration("cloud", "google", "gemini-2.5-flash", apiKey.Id, null, null);
+
+        var snapshot = _agentOwner.TakeSnapshot(configuration.Id)!;
+
+        Assert.Equal(nameof(AgentConfigurationSnapshot.ApiKeyId),
+            Assert.Single(typeof(AgentConfigurationSnapshot).GetProperties(), p => p.Name.Contains("Key")).Name);
+        Assert.Equal(apiKey.Id, snapshot.ApiKeyId);
+        Assert.DoesNotContain("secret-key", snapshot.ToString());
+    }
+
+    [Fact]
+    public void OnlyAMemberOfTheGroupIsAnAuthor()
+    {
+        var group = GroupOf(_owner, _member);
+
+        Assert.False(new AuthorMustBeGroupMemberRule(group.MemberIds, _member.Id).IsBroken());
+        Assert.True(new AuthorMustBeGroupMemberRule(group.MemberIds, Client("Stranger").Id).IsBroken());
+    }
+}

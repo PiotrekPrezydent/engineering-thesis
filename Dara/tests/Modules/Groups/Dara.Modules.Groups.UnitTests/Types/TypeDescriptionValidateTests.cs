@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using System.Text.Json;
-using Dara.Modules.Orchestration.Domain.Types;
+using Dara.Modules.Groups.Domain.Types;
 
-namespace Dara.Modules.Orchestration.UnitTests.Types;
+namespace Dara.Modules.Groups.UnitTests.Types;
 
 public class TypeDescriptionValidateTests
 {

@@ -1,23 +1,30 @@
 using Dara.BuildingBlocks.Domain.Exceptions;
-using Dara.Modules.Orchestration.Domain.Groups;
-using Dara.Modules.Orchestration.Domain.Participants;
-using Dara.Modules.Orchestration.Domain.Types;
+using Dara.Modules.Groups.Domain.AgentOwners;
+using Dara.Modules.Groups.Domain.AgentRuns;
+using Dara.Modules.Groups.Domain.Groups;
+using Dara.Modules.Groups.Domain.Members;
+using Dara.Modules.Groups.Domain.Members.Tools;
+using Dara.Modules.Groups.Domain.Types;
 
-namespace Dara.Modules.Orchestration.UnitTests;
+namespace Dara.Modules.Groups.UnitTests;
 
-// a function of a plugin before an installation offers it
-internal record SampleFunction(string Name, string Description, IReadOnlyList<ToolParameter> Parameters, TypeDescription? Returns);
+// a method of a plugin before an installation offers it
+internal record SampleFunction(string Name, string Description, IReadOnlyList<ToolParameter> Parameters, TypeDescriptor? Returns);
 
-// a client with the tools of one installation, as an agent run takes it
-internal record SampleClient(ParticipantSnapshot Participant, IReadOnlyList<ParticipantToolSnapshot> Tools)
+// a client with the tools of one installation
+internal record SampleClient(Member Member)
 {
-    public ParticipantId Id => Participant.ParticipantId;
+    public MemberId Id => Member.Id;
 
-    public ParticipantToolSnapshot Tool(string functionName) => Tools.Single(t => t.Name == functionName);
+    // as an agent run takes it
+    public MemberSnapshot Snapshot => new(Member.Id, Member.UserId, Member.Name,
+        Member.Installations.SelectMany(i => i.Tools.Select(t => RunTool.From(i.Id, t))).ToList());
+
+    public RunTool Tool(string functionName) => Snapshot.Tools.Single(t => t.ToolId.MethodKey == functionName);
 }
 
 // two clients with a few functions and a group around them; each test breaks one thing
-internal static class OrchestrationSamples
+internal static class GroupsSamples
 {
     public static StringType Text => new();
 
@@ -27,11 +34,11 @@ internal static class OrchestrationSamples
 
     public static BooleanType Boolean => new();
 
-    public static ArrayType ListOf(TypeDescription items) => new(items);
+    public static ArrayType ListOf(TypeDescriptor items) => new(items);
 
-    public static ToolParameter Required(string name, TypeDescription type) => new(name, $"{name} description", type, true, null);
+    public static ToolParameter Required(string name, TypeDescriptor type) => new(name, $"{name} description", type, true, null);
 
-    public static ToolParameter Optional(string name, TypeDescription type, string? defaultJson = null)
+    public static ToolParameter Optional(string name, TypeDescriptor type, string? defaultJson = null)
         => new(name, $"{name} description", type, false, defaultJson);
 
     public static SampleFunction Function(string name, params ToolParameter[] parameters) => new(name, $"{name} description", parameters, null);
@@ -63,28 +70,25 @@ internal static class OrchestrationSamples
 
     public static SampleFunction SendFiles => Function("FileTools.SendFiles", Required("paths", ListOf(Text)));
 
-    public static ParticipantTool ToolOf(SampleFunction function, InstallationId installation, ToolId? id = null)
-        => ParticipantTool.Create(id ?? new ToolId(Guid.NewGuid()), installation, function.Name, function.Description,
-            function.Parameters, function.Returns);
+    public static MemberTool ToolOf(SampleFunction function)
+        => new(function.Name, function.Description, function.Parameters, function.Returns);
 
     public static SampleClient Client(string name, params SampleFunction[] functions)
     {
-        var participant = Participant.Create(new ParticipantId(Guid.NewGuid()), name);
-        var installation = new InstallationId(Guid.NewGuid());
-        participant.ReplaceInstallationTools(installation, 1, functions.Select(f => ToolOf(f, installation)).ToList());
-
-        return new SampleClient(participant.ToSnapshot(), participant.ToToolSnapshots());
+        var member = Member.Create(new MemberId(Guid.NewGuid()), new UserId(Guid.NewGuid()), ClientKind.PluginHost, name);
+        member.ReplaceInstallationTools(new InstallationId(Guid.NewGuid()), 1, functions.Select(ToolOf).ToList());
+        return new SampleClient(member);
     }
 
     public static SampleClient Phone => Client("Bob's phone", SaveFile, ReadFile, GetBatteryLevel, Ping);
-
     public static SampleClient Laptop => Client("Alice laptop", Notify, SetVolume, ListFiles, SendFiles);
 
+    // the first client is the owner
     public static Group GroupOf(params SampleClient[] clients)
     {
-        var group = Group.CreateDefault(new GroupId(Guid.NewGuid()), "Home", clients[0].Id);
+        var group = Group.Create(clients[0].Id, "Home");
         foreach (var client in clients.Skip(1))
-            group.AddParticipant(client.Id);
+            group.Join(client.Member, group.JoinCode.Value);
 
         return group;
     }

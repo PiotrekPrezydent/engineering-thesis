@@ -91,13 +91,15 @@
   <Folder Name="/Tests/Modules/Authorization/">
     <Project Path="tests/Modules/Authorization/Dara.Modules.Authorization.UnitTests/Dara.Modules.Authorization.UnitTests.csproj" />
   </Folder>
+  <Folder Name="/Tests/Modules/Groups/">
+    <Project Path="tests/Modules/Groups/Dara.Modules.Groups.UnitTests/Dara.Modules.Groups.UnitTests.csproj" />
+  </Folder>
   <Folder Name="/Tests/Modules/Identity/">
     <Project Path="tests/Modules/Identity/Dara.Modules.Identity.IntegrationTests/Dara.Modules.Identity.IntegrationTests.csproj" />
     <Project Path="tests/Modules/Identity/Dara.Modules.Identity.UnitTests/Dara.Modules.Identity.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Tests/Modules/Orchestration/">
     <Project Path="tests/Modules/Orchestration/Dara.Modules.Orchestration.IntegrationTests/Dara.Modules.Orchestration.IntegrationTests.csproj" />
-    <Project Path="tests/Modules/Orchestration/Dara.Modules.Orchestration.UnitTests/Dara.Modules.Orchestration.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Tests/Modules/Plugins/">
     <Project Path="tests/Modules/Plugins/Dara.Modules.Plugins.IntegrationTests/Dara.Modules.Plugins.IntegrationTests.csproj" />

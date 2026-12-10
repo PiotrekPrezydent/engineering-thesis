@@ -1,10 +1,10 @@
-using Dara.Modules.Orchestration.Domain.AgentRuns;
-using Dara.Modules.Orchestration.Domain.AgentRuns.Rules;
-using Dara.Modules.Orchestration.Domain.AgentRuns.ToolCalls;
-using Dara.Modules.Orchestration.Domain.Participants;
-using static Dara.Modules.Orchestration.UnitTests.OrchestrationSamples;
+using Dara.Modules.Groups.Domain.AgentRuns;
+using Dara.Modules.Groups.Domain.AgentRuns.Rules;
+using Dara.Modules.Groups.Domain.AgentRuns.ToolCalls;
+using Dara.Modules.Groups.Domain.Members.Tools;
+using static Dara.Modules.Groups.UnitTests.GroupsSamples;
 
-namespace Dara.Modules.Orchestration.UnitTests.AgentRuns;
+namespace Dara.Modules.Groups.UnitTests.AgentRuns;
 
 public class ToolCallRulesTests
 {
@@ -13,11 +13,11 @@ public class ToolCallRulesTests
 
     private static readonly IReadOnlyList<RunTool> Tools =
     [
-        .. PhoneClient.Tools.Select(t => RunTool.From(t, PhoneClient.Participant.Name)),
-        .. LaptopClient.Tools.Select(t => RunTool.From(t, LaptopClient.Participant.Name))
+        .. PhoneClient.Snapshot.Tools,
+        .. LaptopClient.Snapshot.Tools
     ];
 
-    private static ToolId IdOf(string functionName) => Tools.Single(t => t.Name == functionName).ToolId;
+    private static ToolId IdOf(string functionName) => Tools.Single(t => t.ToolId.MethodKey == functionName).ToolId;
 
     // arguments as the model writes them, name and json value
     private static ToolCall Call(string functionName, params (string Name, string Json)[] arguments)
@@ -41,11 +41,11 @@ public class ToolCallRulesTests
     [Fact]
     public void ToolOutsideTheRunIsTheOnlyProblem()
     {
-        var unknown = new ToolId(Guid.NewGuid());
+        var unknown = new ToolId(new InstallationId(Guid.NewGuid()), "Network.Ping");
 
         var problems = ToolCallRules.Check(Tools, new ToolCall(unknown, [new ToolCallArgument("x", new LiteralSource("1"))]), []);
 
-        Assert.Equal([$"tool {unknown.Value} is not part of this run"], problems);
+        Assert.Equal([$"tool Network.Ping of installation {unknown.InstallationId.Value} is not part of this run"], problems);
     }
 
     [Theory]

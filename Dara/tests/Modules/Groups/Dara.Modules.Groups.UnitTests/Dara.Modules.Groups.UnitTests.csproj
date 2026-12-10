@@ -5,7 +5,7 @@
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
-        <RootNamespace>Dara.Modules.Orchestration.UnitTests</RootNamespace>
+        <RootNamespace>Dara.Modules.Groups.UnitTests</RootNamespace>
         <IsPackable>false</IsPackable>
     </PropertyGroup>
 
@@ -18,7 +18,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\..\..\src\Modules\Orchestration\Dara.Modules.Orchestration.Domain\Dara.Modules.Orchestration.Domain.csproj" />
+        <ProjectReference Include="..\..\..\..\src\Modules\Groups\Dara.Modules.Groups.Domain\Dara.Modules.Groups.Domain.csproj" />
     </ItemGroup>
 
 </Project>
