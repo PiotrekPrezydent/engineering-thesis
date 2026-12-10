@@ -1,11 +1,10 @@
 using Dara.BuildingBlocks.Domain.Exceptions;
-using Dara.Modules.Identity.Application;
-using Dara.Modules.Identity.Application.Clients;
-using Dara.Modules.Identity.Application.GetClients;
-using Dara.Modules.Identity.Application.GetUser;
-using Dara.Modules.Identity.Application.RegisterUser;
-using Dara.Modules.Identity.Application.SignOut;
-using Dara.Modules.Identity.Domain.Clients;
+using Dara.Modules.Identity.Application.Options;
+using Dara.Modules.Identity.Application.Results;
+using Dara.Modules.Identity.Application.UserSessions.Commands.SignOutAccount;
+using Dara.Modules.Identity.Application.Users.Commands.RegisterUser;
+using Dara.Modules.Identity.Application.Users.Queries.GetUser;
+using Dara.Modules.Identity.Application.Users.Queries.GetUsers;
 using Dara.Modules.Identity.Domain.UserSessions;
 using Dara.Modules.Identity.Domain.Users;
 using Dara.Modules.Identity.Domain.Users.Rules;
@@ -28,29 +27,28 @@ public class IdentityCommandsTests
         Assert.Equal("ALICE@TEST.LOCAL", user.NormalizedEmail);
         Assert.DoesNotContain(IdentityModuleHost.Password, user.PasswordHash);
 
-        var users = await host.QueryAsync<GetAllUsersQuery, List<(Guid userId, string login)>>(new GetAllUsersQuery());
-        Assert.Equal([(userId, "alice.b")], users);
+        var users = await host.QueryAsync<GetUsersQuery, List<UserSummaryDto>>(new GetUsersQuery([userId, Guid.NewGuid()]));
+        Assert.Equal([new UserSummaryDto(userId, "alice.b")], users);
     }
 
-    // the account and its panel client are two subjects with other ids; every sign-in of the panel acts as that client
+    // the account and its main client are two subjects with other ids; every sign-in of the panel acts as that client
     [Fact]
-    public async Task ANewAccountGetsItsPanelClientWithItsOwnId()
+    public async Task ANewAccountGetsItsMainClientWithItsOwnId()
     {
         await using var host = await IdentityModuleHost.StartAsync(TestContext.Current.CancellationToken);
         var userId = await host.RegisterAsync("alice");
 
-        var panelClientId = await host.QueryAsync<GetPanelClientIdQuery, Guid?>(new GetPanelClientIdQuery(userId));
+        var user = await host.QueryAsync<GetUserQuery, UserDto?>(new GetUserQuery(userId));
         var first = await host.SignInAccountAsync("alice");
         var second = await host.SignInAccountAsync("alice");
 
-        Assert.NotNull(panelClientId);
-        Assert.NotEqual(userId, panelClientId.Value);
-        Assert.Equal(panelClientId.Value, first.PanelClientId);
-        Assert.Equal(panelClientId.Value, second.PanelClientId);
+        Assert.NotNull(user);
+        Assert.NotEqual(userId, user.MainClientId);
+        Assert.Equal(user.MainClientId, first.MainClientId);
+        Assert.Equal(user.MainClientId, second.MainClientId);
         Assert.NotEqual(first.PanelSignInId, second.PanelSignInId);
-        var panel = await host.ReadAsync(r => r.Query<Client>().Single());
-        Assert.Equal(ClientKind.Panel, panel.Kind);
-        Assert.Empty(await host.QueryAsync<GetAccountClientsQuery, List<UserClientDto>>(new GetAccountClientsQuery(userId)));
+        var main = Assert.Single(user.Clients);
+        Assert.Equal((user.MainClientId, "Basic", true), (main.ClientId, main.Kind, main.IsMain));
     }
 
     [Fact]

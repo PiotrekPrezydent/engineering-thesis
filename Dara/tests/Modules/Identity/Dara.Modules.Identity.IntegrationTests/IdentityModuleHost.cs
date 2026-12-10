@@ -3,11 +3,14 @@ using Dara.BuildingBlocks.Application.Queries;
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 using Dara.Modules.Identity.Application;
-using Dara.Modules.Identity.Application.CreateClientRegistrationCode;
-using Dara.Modules.Identity.Application.IssueClientLoginCode;
-using Dara.Modules.Identity.Application.RegisterClient;
-using Dara.Modules.Identity.Application.RegisterUser;
-using Dara.Modules.Identity.Application.SignIn;
+using Dara.Modules.Identity.Application.Clients.Commands.IssueClientLoginCode;
+using Dara.Modules.Identity.Application.Clients.Commands.RegisterClient;
+using Dara.Modules.Identity.Application.Options;
+using Dara.Modules.Identity.Application.Results;
+using Dara.Modules.Identity.Application.UserSessions.Commands.SignInAccount;
+using Dara.Modules.Identity.Application.UserSessions.Commands.SignInClient;
+using Dara.Modules.Identity.Application.Users.Commands.CreateClientRegistrationCode;
+using Dara.Modules.Identity.Application.Users.Commands.RegisterUser;
 using Dara.Modules.Identity.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -92,17 +95,17 @@ public class IdentityModuleHost : IAsyncDisposable
         return ExecuteAsync<CreateClientRegistrationCodeCommand, ClientCodeResult>(new CreateClientRegistrationCodeCommand(userId));
     }
 
-    public Task<ClientTokensResult> RegisterClientWithCodeAsync(string code, string? type = "Pc", string? name = null)
+    public Task<ClientTokensResult> RegisterClientWithCodeAsync(string code, string? type = "Pc", string? name = null, string kind = "PluginHost")
     {
-        return ExecuteAsync<RegisterClientCommand, ClientTokensResult>(new RegisterClientCommand(code, type, name));
+        return ExecuteAsync<RegisterClientCommand, ClientTokensResult>(new RegisterClientCommand(code, kind, type, name));
     }
 
     // the panel creates a registration code and the app of the client registers itself with it
-    public async Task<ClientTokensResult> RegisterClientAsync(Guid userId, string? type = "Pc", string? name = null)
+    public async Task<ClientTokensResult> RegisterClientAsync(Guid userId, string? type = "Pc", string? name = null, string kind = "PluginHost")
     {
         var code = await CreateRegistrationCodeAsync(userId);
         Assert.True(code.Succeeded, $"registration code: {code.Error}");
-        var tokens = await RegisterClientWithCodeAsync(code.Code!, type, name);
+        var tokens = await RegisterClientWithCodeAsync(code.Code!, type, name, kind);
         Assert.True(tokens.Succeeded, $"registration: {tokens.Error}");
         return tokens;
     }

@@ -1,13 +1,14 @@
 using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.Clients.Events;
+using Dara.Modules.Identity.Domain.Clients.Kinds;
 using Dara.Modules.Identity.Domain.Clients.Rules;
 using Dara.Modules.Identity.Domain.Users;
 
 namespace Dara.Modules.Identity.UnitTests;
 
-// the clients of an account: a client of the hub registers with a one-time code of the panel, the panel client comes
-// with the account; each is its own aggregate
+// the clients of an account: a client registers with a one-time code of the panel, the main client comes with the
+// account; each is its own aggregate
 public class ClientTests
 {
     private static readonly DateTime Now = new(2026, 11, 26, 12, 0, 0, DateTimeKind.Utc);
@@ -16,14 +17,14 @@ public class ClientTests
 
     private static User NewUser(string login = "alice")
     {
-        var user = User.Register(login, login + "@test.local", "password-1234", Now, new FakePasswordHasher(), new FakeUniquenessChecker());
+        var user = User.Register(login, login + "@test.local", "password-1234", new ClientId(Guid.NewGuid()), Now, new FakePasswordHasher(), new FakeUniquenessChecker());
         user.ClearDomainEvents();
         return user;
     }
 
     private static Client Register(ClientType type = ClientType.Pc, string? name = null, int sameTypeCount = 0, UserId? userId = null)
     {
-        var client = Client.RegisterHub(userId ?? UserId, type, name, sameTypeCount, Now);
+        var client = Client.Register(userId ?? UserId, ClientKind.PluginHost, type, name, sameTypeCount, Now);
         client.ClearDomainEvents();
         return client;
     }
@@ -68,31 +69,32 @@ public class ClientTests
     }
 
     [Fact]
-    public void ARegisteredClientOfTheHubRaisesItsEvent()
+    public void ARegisteredClientRaisesItsEvent()
     {
-        var client = Client.RegisterHub(UserId, ClientType.Phone, " My phone ", 0, Now);
+        var client = Client.Register(UserId, ClientKind.Basic, ClientType.Phone, " My phone ", 0, Now);
 
         Assert.Equal(UserId, client.UserId);
-        Assert.Equal(ClientKind.Hub, client.Kind);
-        Assert.Equal("My phone", client.Hub!.Name);
-        Assert.Equal(ClientType.Phone, client.Hub.Type);
-        var registered = Assert.IsType<UserClientRegisteredDomainEvent>(Assert.Single(client.DomainEvents));
-        Assert.Equal(client.Id, registered.ClientId);
+        Assert.Equal(ClientKind.Basic, client.Kind);
+        Assert.False(client.IsMain);
+        Assert.Equal("My phone", client.Name);
+        Assert.Equal(ClientType.Phone, client.Type);
+        var registered = Assert.IsType<ClientRegisteredDomainEvent>(Assert.Single(client.DomainEvents));
+        Assert.Equal((client.Id, ClientKind.Basic, "My phone", false), (registered.ClientId, registered.Kind, registered.Name, registered.IsMain));
     }
 
     // the count of clients of the type in the account (revoked ones too) comes from the application
     [Fact]
     public void AnEmptyNameGetsTheLabelOfTheTypeWithTheNextNumber()
     {
-        Assert.Equal("PC 1", Register(ClientType.Pc).Hub!.Name);
-        Assert.Equal("PC 2", Register(ClientType.Pc, " ", sameTypeCount: 1).Hub!.Name);
-        Assert.Equal("Phone 1", Register(ClientType.Phone).Hub!.Name);
+        Assert.Equal("PC 1", Register(ClientType.Pc).Name);
+        Assert.Equal("PC 2", Register(ClientType.Pc, " ", sameTypeCount: 1).Name);
+        Assert.Equal("Phone 1", Register(ClientType.Phone).Name);
     }
 
     [Fact]
     public void AnInvalidNameIsRefused()
     {
-        AssertBroken<ClientNameMustBeValidRule>(() => Client.RegisterHub(UserId, ClientType.Pc, new string('n', 51), 0, Now));
+        AssertBroken<ClientNameMustBeValidRule>(() => Client.Register(UserId, ClientKind.PluginHost, ClientType.Pc, new string('n', 51), 0, Now));
     }
 
     [Fact]
@@ -103,7 +105,7 @@ public class ClientTests
 
         Assert.True(client.HasLoginCode("l1"));
         Assert.True(client.ConsumeLoginCode("l1", Now.AddMinutes(1)));
-        Assert.Null(client.Hub!.LoginCode);
+        Assert.Null(client.LoginCode);
         Assert.False(client.ConsumeLoginCode("l1", Now.AddMinutes(2)));
     }
 
@@ -116,7 +118,7 @@ public class ClientTests
 
         Assert.False(client.ConsumeLoginCode("l1", Now));
         Assert.False(client.ConsumeLoginCode("l2", Now + CodeLifetime));
-        Assert.NotNull(client.Hub!.LoginCode);
+        Assert.NotNull(client.LoginCode);
     }
 
     [Fact]
@@ -127,8 +129,8 @@ public class ClientTests
         client.Rename(" Laptop ");
         client.Rename("Laptop");
 
-        Assert.Equal("Laptop", client.Hub!.Name);
-        Assert.IsType<UserClientRenamedDomainEvent>(Assert.Single(client.DomainEvents));
+        Assert.Equal("Laptop", client.Name);
+        Assert.IsType<ClientRenamedDomainEvent>(Assert.Single(client.DomainEvents));
     }
 
     [Fact]
@@ -149,28 +151,29 @@ public class ClientTests
         client.Revoke(Now);
 
         Assert.True(client.IsRevoked);
-        Assert.Null(client.Hub!.LoginCode);
-        Assert.IsType<UserClientRevokedDomainEvent>(Assert.Single(client.DomainEvents));
+        Assert.Null(client.LoginCode);
+        Assert.IsType<ClientRevokedDomainEvent>(Assert.Single(client.DomainEvents));
         Assert.False(client.HasLoginCode("l1"));
         AssertBroken<ClientMustNotBeRevokedRule>(() => client.Revoke(Now));
         AssertBroken<ClientMustNotBeRevokedRule>(() => client.Rename("Other"));
         AssertBroken<ClientMustNotBeRevokedRule>(() => client.IssueLoginCode("l2", Now, CodeLifetime));
     }
 
-    // the panel client comes with the account and has nothing of a client of the hub
+    // the main client comes with the account, keeps its name and lives as long as the account
     [Fact]
-    public void ThePanelClientTakesNoChangeOfAHubClient()
+    public void TheMainClientTakesNoChange()
     {
-        var panel = Client.CreatePanel(UserId, Now);
+        var mainClientId = new ClientId(Guid.NewGuid());
+        var main = Client.CreateMain(mainClientId, UserId, Now);
 
-        Assert.Equal(ClientKind.Panel, panel.Kind);
-        Assert.Null(panel.Hub);
-        var created = Assert.IsType<PanelClientCreatedDomainEvent>(Assert.Single(panel.DomainEvents));
-        Assert.Equal(panel.Id, created.ClientId);
-        Assert.Equal(UserId, created.UserId);
-        Assert.False(panel.HasLoginCode("l1"));
-        AssertBroken<ClientMustBeHubClientRule>(() => panel.Revoke(Now));
-        AssertBroken<ClientMustBeHubClientRule>(() => panel.Rename("Panel"));
-        AssertBroken<ClientMustBeHubClientRule>(() => panel.IssueLoginCode("l1", Now, CodeLifetime));
+        Assert.Equal(mainClientId, main.Id);
+        Assert.Equal(ClientKind.Basic, main.Kind);
+        Assert.True(main.IsMain);
+        var registered = Assert.IsType<ClientRegisteredDomainEvent>(Assert.Single(main.DomainEvents));
+        Assert.Equal((mainClientId, UserId, true), (registered.ClientId, registered.UserId, registered.IsMain));
+        Assert.False(main.HasLoginCode("l1"));
+        AssertBroken<ClientMustNotBeMainRule>(() => main.Revoke(Now));
+        AssertBroken<ClientMustNotBeMainRule>(() => main.Rename("Other"));
+        AssertBroken<ClientMustNotBeMainRule>(() => main.IssueLoginCode("l1", Now, CodeLifetime));
     }
 }

@@ -1,12 +1,13 @@
 using Dara.BuildingBlocks.Domain.Exceptions;
-using Dara.Modules.Identity.Domain.UserSessions;
-using Dara.Modules.Identity.Domain.Users;
 using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.Clients.Rules;
+using Dara.Modules.Identity.Domain.UserSessions;
+using Dara.Modules.Identity.Domain.UserSessions.Rules;
+using Dara.Modules.Identity.Domain.Users;
 
 namespace Dara.Modules.Identity.UnitTests;
 
-// the refresh token rules of the session of a client of the hub, which starts signed in with the registration of the
+// the refresh token rules of the session of a client with tokens, which starts signed in with the registration of the
 // client, and the kinds of sessions
 public class UserSessionTests
 {
@@ -16,21 +17,19 @@ public class UserSessionTests
 
     private static UserSession Start(string tokenHash, DateTime now)
     {
-        return UserSession.StartHub(new ClientId(Guid.NewGuid()), UserId, tokenHash, now, Lifetime);
+        return UserSession.StartWithTokens(new ClientId(Guid.NewGuid()), UserId, tokenHash, now, Lifetime);
     }
 
     [Fact]
     public void RefreshUsesUpTheTokenAndIssuesANewOne()
     {
         var session = Start("t1", Now);
-        var version = session.Version;
 
         Assert.Equal(RefreshOutcome.Refreshed, session.Refresh("t1", "t2", Now.AddMinutes(1), Lifetime));
 
         Assert.NotNull(session.Tokens.Single(t => t.TokenHash == "t1").ConsumedAt);
         Assert.True(session.Tokens.Single(t => t.TokenHash == "t2").IsActive(Now.AddMinutes(1)));
         Assert.Equal(Now.AddMinutes(1), session.LastRefreshedAt);
-        Assert.True(session.Version > version);
     }
 
     [Fact]
@@ -65,11 +64,9 @@ public class UserSessionTests
         var session = Start("t1", Now);
 
         session.SignOut(Now);
-        var version = session.Version;
         session.SignOut(Now.AddMinutes(1));
 
         Assert.Equal(Now, session.EndedAt);
-        Assert.Equal(version, session.Version);
         Assert.Equal(RefreshOutcome.Revoked, session.Refresh("t1", "t2", Now, Lifetime));
     }
 
@@ -115,29 +112,27 @@ public class UserSessionTests
         var session = Start("t1", Now);
 
         session.Revoke(Now);
-        var version = session.Version;
         session.Revoke(Now.AddMinutes(1));
 
         Assert.Equal(Now, session.RevokedAt);
-        Assert.Equal(version, session.Version);
         Assert.Equal(RefreshOutcome.Revoked, session.Refresh("t1", "t2", Now, Lifetime));
         var refused = Assert.Throws<BusinessRuleValidationException>(() => session.SignIn("t2", Now, Lifetime));
         Assert.IsType<ClientMustNotBeRevokedRule>(refused.BrokenRule);
     }
 
-    // a session of the hub has no sign-ins of browsers, the session of the panel has no refresh tokens
+    // a session with tokens has no sign-ins of browsers, the session of the panel has no refresh tokens
     [Fact]
-    public void ASessionTakesOnlyTheChangesOfItsKind()
+    public void ASessionTakesOnlyTheChangesOfItsMode()
     {
-        var hub = Start("t1", Now);
+        var tokens = Start("t1", Now);
         var panel = UserSession.StartPanel(new ClientId(Guid.NewGuid()), UserId, Now);
 
-        var refused = Assert.Throws<BusinessRuleValidationException>(() => hub.StartPanelSignIn(Now, Lifetime));
-        Assert.IsType<SessionMustMatchClientKindRule>(refused.BrokenRule);
+        var refused = Assert.Throws<BusinessRuleValidationException>(() => tokens.StartPanelSignIn(Now, Lifetime));
+        Assert.IsType<SessionMustMatchSignInModeRule>(refused.BrokenRule);
         refused = Assert.Throws<BusinessRuleValidationException>(() => panel.SignIn("t2", Now, Lifetime));
-        Assert.IsType<SessionMustMatchClientKindRule>(refused.BrokenRule);
+        Assert.IsType<SessionMustMatchSignInModeRule>(refused.BrokenRule);
         refused = Assert.Throws<BusinessRuleValidationException>(() => panel.Revoke(Now));
-        Assert.IsType<SessionMustMatchClientKindRule>(refused.BrokenRule);
+        Assert.IsType<SessionMustMatchSignInModeRule>(refused.BrokenRule);
         Assert.Empty(panel.Tokens);
     }
 }

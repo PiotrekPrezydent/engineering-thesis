@@ -1,5 +1,8 @@
 using Dara.BuildingBlocks.Domain.Exceptions;
+using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.Users;
+using Dara.Modules.Identity.Domain.Users.Events;
+using Dara.Modules.Identity.Domain.Users.Passwords;
 using Dara.Modules.Identity.Domain.Users.Rules;
 
 namespace Dara.Modules.Identity.UnitTests;
@@ -8,6 +11,7 @@ public class UserTests
 {
     private const string Password = "password-1";
     private static readonly DateTime Now = new(2026, 11, 26, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly ClientId MainClientId = new(Guid.NewGuid());
 
     private readonly FakePasswordHasher _hasher = new();
     private readonly FakeUniquenessChecker _checker = new();
@@ -15,15 +19,15 @@ public class UserTests
     [Fact]
     public void RegisterNormalizesTheLoginAndHashesThePassword()
     {
-        var user = User.Register(" Alice ", " alice@test.local ", Password, Now, _hasher, _checker);
+        var user = User.Register(" Alice ", " alice@test.local ", Password, MainClientId, Now, _hasher, _checker);
 
         Assert.Equal("alice", user.Login);
         Assert.Equal("alice@test.local", user.Email);
         Assert.Equal("ALICE@TEST.LOCAL", user.NormalizedEmail);
         Assert.Equal("hash:" + Password, user.PasswordHash);
         Assert.Equal(Now, user.RegisteredAt);
-        // the new account is published by its panel client, created with it by the application
-        Assert.Empty(user.DomainEvents);
+        var registered = Assert.IsType<UserRegisteredDomainEvent>(Assert.Single(user.DomainEvents));
+        Assert.Equal((user.Id, MainClientId), (registered.UserId, registered.MainClientId));
     }
 
     [Theory]
@@ -33,7 +37,7 @@ public class UserTests
     [InlineData("a23456789012345678901234567890123")]
     public void RegisterRefusesALoginOfWrongFormat(string login)
     {
-        AssertBroken<LoginMustHaveValidFormatRule>(() => User.Register(login, "a@test.local", Password, Now, _hasher, _checker));
+        AssertBroken<LoginMustHaveValidFormatRule>(() => User.Register(login, "a@test.local", Password, MainClientId, Now, _hasher, _checker));
     }
 
     [Theory]
@@ -42,14 +46,14 @@ public class UserTests
     [InlineData("Alice <alice@test.local>")]
     public void RegisterRefusesAnEMailOfWrongFormat(string email)
     {
-        AssertBroken<EmailMustHaveValidFormatRule>(() => User.Register("alice", email, Password, Now, _hasher, _checker));
+        AssertBroken<EmailMustHaveValidFormatRule>(() => User.Register("alice", email, Password, MainClientId, Now, _hasher, _checker));
     }
 
     [Fact]
     public void RegisterRefusesATooLongEMail()
     {
         var email = new string('a', 250) + "@t.pl";
-        AssertBroken<EmailMustHaveValidFormatRule>(() => User.Register("alice", email, Password, Now, _hasher, _checker));
+        AssertBroken<EmailMustHaveValidFormatRule>(() => User.Register("alice", email, Password, MainClientId, Now, _hasher, _checker));
     }
 
     [Theory]
@@ -57,7 +61,7 @@ public class UserTests
     [InlineData(129)]
     public void RegisterRefusesAPasswordOutsideThePolicy(int length)
     {
-        AssertBroken<PasswordMustMeetPolicyRule>(() => User.Register("alice", "a@test.local", new string('p', length), Now, _hasher, _checker));
+        AssertBroken<PasswordMustMeetPolicyRule>(() => User.Register("alice", "a@test.local", new string('p', length), MainClientId, Now, _hasher, _checker));
     }
 
     [Fact]
@@ -66,14 +70,14 @@ public class UserTests
         _checker.Logins.Add("alice");
         _checker.Emails.Add("BOB@TEST.LOCAL");
 
-        AssertBroken<LoginMustBeUniqueRule>(() => User.Register("ALICE", "a@test.local", Password, Now, _hasher, _checker));
-        AssertBroken<EmailMustBeUniqueRule>(() => User.Register("bob", "Bob@Test.local", Password, Now, _hasher, _checker));
+        AssertBroken<LoginMustBeUniqueRule>(() => User.Register("ALICE", "a@test.local", Password, MainClientId, Now, _hasher, _checker));
+        AssertBroken<EmailMustBeUniqueRule>(() => User.Register("bob", "Bob@Test.local", Password, MainClientId, Now, _hasher, _checker));
     }
 
     [Fact]
     public void VerifyPasswordReplacesAnOldHash()
     {
-        var user = User.Register("alice", "a@test.local", Password, Now, _hasher, _checker);
+        var user = User.Register("alice", "a@test.local", Password, MainClientId, Now, _hasher, _checker);
         typeof(User).GetProperty(nameof(User.PasswordHash))!.SetValue(user, "old:" + Password);
 
         Assert.Equal(PasswordCheck.Failed, user.VerifyPassword("wrong-password", _hasher));
@@ -87,7 +91,7 @@ public class UserTests
     [Fact]
     public void ChangeEMailTrimsAndNormalizesTheNewAddress()
     {
-        var user = User.Register("alice", "a@test.local", Password, Now, _hasher, _checker);
+        var user = User.Register("alice", "a@test.local", Password, MainClientId, Now, _hasher, _checker);
 
         user.ChangeEmail(" New@Test.local ", Password, _hasher, _checker);
 
@@ -98,7 +102,7 @@ public class UserTests
     [Fact]
     public void ChangeEMailRefusesAWrongCurrentPasswordBeforeAnythingElse()
     {
-        var user = User.Register("alice", "a@test.local", Password, Now, _hasher, _checker);
+        var user = User.Register("alice", "a@test.local", Password, MainClientId, Now, _hasher, _checker);
 
         AssertBroken<CurrentPasswordMustMatchRule>(() => user.ChangeEmail("not-an-email", "wrong-password", _hasher, _checker));
         Assert.Equal("a@test.local", user.Email);
@@ -109,7 +113,7 @@ public class UserTests
     [InlineData("not-an-email")]
     public void ChangeEMailRefusesAnEMailOfWrongFormat(string email)
     {
-        var user = User.Register("alice", "a@test.local", Password, Now, _hasher, _checker);
+        var user = User.Register("alice", "a@test.local", Password, MainClientId, Now, _hasher, _checker);
 
         AssertBroken<EmailMustHaveValidFormatRule>(() => user.ChangeEmail(email, Password, _hasher, _checker));
         Assert.Equal("a@test.local", user.Email);
@@ -118,7 +122,7 @@ public class UserTests
     [Fact]
     public void ChangeEMailRefusesATakenEMailButAcceptsItsOwn()
     {
-        var user = User.Register("alice", "a@test.local", Password, Now, _hasher, _checker);
+        var user = User.Register("alice", "a@test.local", Password, MainClientId, Now, _hasher, _checker);
         _checker.Emails.Add("A@TEST.LOCAL");
         _checker.Emails.Add("BOB@TEST.LOCAL");
 
@@ -132,7 +136,7 @@ public class UserTests
     [Fact]
     public void ChangePasswordHashesTheNewPassword()
     {
-        var user = User.Register("alice", "a@test.local", Password, Now, _hasher, _checker);
+        var user = User.Register("alice", "a@test.local", Password, MainClientId, Now, _hasher, _checker);
 
         user.ChangePassword(Password, "password-2", _hasher);
 
@@ -143,7 +147,7 @@ public class UserTests
     [Fact]
     public void ChangePasswordRefusesAWrongCurrentPassword()
     {
-        var user = User.Register("alice", "a@test.local", Password, Now, _hasher, _checker);
+        var user = User.Register("alice", "a@test.local", Password, MainClientId, Now, _hasher, _checker);
 
         AssertBroken<CurrentPasswordMustMatchRule>(() => user.ChangePassword("wrong-password", "password-2", _hasher));
         Assert.Equal("hash:" + Password, user.PasswordHash);
@@ -154,7 +158,7 @@ public class UserTests
     [InlineData(129)]
     public void ChangePasswordRefusesANewPasswordOutsideThePolicy(int length)
     {
-        var user = User.Register("alice", "a@test.local", Password, Now, _hasher, _checker);
+        var user = User.Register("alice", "a@test.local", Password, MainClientId, Now, _hasher, _checker);
 
         AssertBroken<PasswordMustMeetPolicyRule>(() => user.ChangePassword(Password, new string('p', length), _hasher));
         Assert.Equal("hash:" + Password, user.PasswordHash);

@@ -1,16 +1,20 @@
 using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
-using Dara.Modules.Identity.Application;
-using Dara.Modules.Identity.Application.Clients;
-using Dara.Modules.Identity.Application.GetClients;
-using Dara.Modules.Identity.Application.RefreshSession;
-using Dara.Modules.Identity.Application.RenameClient;
-using Dara.Modules.Identity.Application.RevokeClient;
-using Dara.Modules.Identity.Application.SignOut;
+using Dara.Modules.Identity.Application.Clients.Commands.RenameClient;
+using Dara.Modules.Identity.Application.Clients.Commands.RevokeClient;
+using Dara.Modules.Identity.Application.Clients.Dtos;
+using Dara.Modules.Identity.Application.Clients.Queries.GetAccountClients;
+using Dara.Modules.Identity.Application.Clients.Queries.GetClient;
+using Dara.Modules.Identity.Application.Options;
+using Dara.Modules.Identity.Application.Ports;
+using Dara.Modules.Identity.Application.Results;
+using Dara.Modules.Identity.Application.UserSessions.Commands.RefreshSession;
+using Dara.Modules.Identity.Application.UserSessions.Commands.SignOutClient;
+using Dara.Modules.Identity.Domain.Clients;
+using Dara.Modules.Identity.Domain.Clients.Kinds;
+using Dara.Modules.Identity.Domain.Clients.Rules;
 using Dara.Modules.Identity.Domain.UserSessions;
 using Dara.Modules.Identity.Domain.Users;
-using Dara.Modules.Identity.Domain.Clients;
-using Dara.Modules.Identity.Domain.Clients.Rules;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -40,12 +44,12 @@ public class ClientCommandsTests
         Assert.NotEqual(Guid.Empty, client.ClientId);
         var user = await host.ReadAsync(r => r.Query<User>().Single());
         Assert.Empty(user.ClientRegistrationCodes);
-        var registered = await host.ReadAsync(r => r.Query<Client>().Single(c => c.Kind == ClientKind.Hub));
+        var registered = await host.ReadAsync(r => r.Query<Client>().Single(c => !c.IsMain));
         Assert.Equal(client.ClientId, registered.Id.Value);
-        Assert.Equal(ClientType.Phone, registered.Hub!.Type);
-        Assert.Equal("Phone 1", registered.Hub.Name);
+        Assert.Equal(ClientType.Phone, registered.Type);
+        Assert.Equal("Phone 1", registered.Name);
 
-        var session = await host.ReadAsync(r => r.Query<UserSession>().Single(s => s.Kind == ClientKind.Hub));
+        var session = await host.ReadAsync(r => r.Query<UserSession>().Single(s => s.Mode == SessionMode.Tokens));
         Assert.Equal(client.ClientId, session.ClientId.Value);
         Assert.DoesNotContain(client.RefreshToken, session.Tokens.Select(t => t.TokenHash));
     }
@@ -91,7 +95,7 @@ public class ClientCommandsTests
         Assert.Equal(registered.ClientId, signedIn.ClientId);
         Assert.Equal(AuthError.RefreshRevoked, (await RefreshAsync(host, registered.RefreshToken!)).Error);
         Assert.True((await RefreshAsync(host, signedIn.RefreshToken!)).Succeeded);
-        Assert.Null(await host.ReadAsync(r => r.Query<Client>().Single(c => c.Kind == ClientKind.Hub).Hub!.LoginCode));
+        Assert.Null(await host.ReadAsync(r => r.Query<Client>().Single(c => !c.IsMain).LoginCode));
     }
 
     [Fact]
@@ -199,7 +203,7 @@ public class ClientCommandsTests
         var rename = await Assert.ThrowsAsync<BusinessRuleValidationException>(() =>
             host.ExecuteAsync(new RenameClientCommand(userId, client.ClientId, "Other")));
         Assert.IsType<ClientMustNotBeRevokedRule>(rename.BrokenRule);
-        Assert.NotNull(await host.ReadAsync(r => r.Query<UserSession>().Single(s => s.Kind == ClientKind.Hub).RevokedAt));
+        Assert.NotNull(await host.ReadAsync(r => r.Query<UserSession>().Single(s => s.Mode == SessionMode.Tokens).RevokedAt));
     }
 
     [Fact]
@@ -230,20 +234,18 @@ public class ClientCommandsTests
 
         await host.ExecuteAsync(new RenameClientCommand(aliceId, first.ClientId, "  Work PC "));
 
-        var all = await host.QueryAsync<GetAccountClientsQuery, List<UserClientDto>>(new GetAccountClientsQuery(aliceId));
-        Assert.Equal([first.ClientId, second.ClientId], all.Select(c => c.ClientId));
-        var changed = all[0];
+        var all = await host.QueryAsync<GetAccountClientsQuery, List<ClientDto>>(new GetAccountClientsQuery(aliceId, IncludeRevoked: true));
+        Assert.True(all[0].IsMain);
+        Assert.Equal([first.ClientId, second.ClientId], all.Skip(1).Select(c => c.ClientId));
+        var changed = all[1];
         Assert.Equal("Work PC", changed.Name);
         Assert.Equal("Pc", changed.ClientType);
 
-        Assert.NotNull(await host.QueryAsync<GetAccountClientQuery, UserClientDto?>(new GetAccountClientQuery(aliceId, first.ClientId)));
-        Assert.Null(await host.QueryAsync<GetAccountClientQuery, UserClientDto?>(new GetAccountClientQuery(bobId, first.ClientId)));
-        Assert.Equal("Work PC", (await host.QueryAsync<GetCurrentClientQuery, UserClientDto?>(new GetCurrentClientQuery(first.ClientId)))!.Name);
+        Assert.Equal("Work PC", (await host.QueryAsync<GetClientQuery, ClientDto?>(new GetClientQuery(first.ClientId)))!.Name);
         Assert.Equal("Phone 1", (await host.QueryAsync<GetClientQuery, ClientDto?>(new GetClientQuery(second.ClientId)))!.Name);
         Assert.Null(await host.QueryAsync<GetClientQuery, ClientDto?>(new GetClientQuery(Guid.NewGuid())));
-        var some = await host.QueryAsync<GetClientsQuery, List<ClientDto>>(new GetClientsQuery([second.ClientId, Guid.NewGuid()]));
-        Assert.Equal(second.ClientId, Assert.Single(some).ClientId);
-        Assert.Empty(await host.QueryAsync<GetAccountClientsQuery, List<UserClientDto>>(new GetAccountClientsQuery(bobId)));
+        var bobs = await host.QueryAsync<GetAccountClientsQuery, List<ClientDto>>(new GetAccountClientsQuery(bobId, IncludeRevoked: true));
+        Assert.True(Assert.Single(bobs).IsMain);
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using Dara.Modules.Identity.Domain.Users;
+using Dara.Modules.Identity.Domain.Users.Passwords;
 
 namespace Dara.Modules.Identity.UnitTests;
 

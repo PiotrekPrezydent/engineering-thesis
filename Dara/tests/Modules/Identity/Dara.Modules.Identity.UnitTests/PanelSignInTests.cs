@@ -1,10 +1,11 @@
 using Dara.Modules.Identity.Domain.Clients;
-using Dara.Modules.Identity.Domain.Users;
 using Dara.Modules.Identity.Domain.UserSessions;
+using Dara.Modules.Identity.Domain.UserSessions.PanelSignIns;
+using Dara.Modules.Identity.Domain.Users;
 
 namespace Dara.Modules.Identity.UnitTests;
 
-// the sign-ins of browsers in the session of the panel client: each valid until a sign-out or 30 days without use
+// the sign-ins of browsers in the session of the main client: each valid until a sign-out or 30 days without use
 public class PanelSignInTests
 {
     private static readonly DateTime Now = new(2026, 11, 26, 12, 0, 0, DateTimeKind.Utc);
@@ -50,7 +51,7 @@ public class PanelSignInTests
         Assert.False(session.UsePanelSignIn(signIn.Id, Now.AddMinutes(2), IdleLifetime));
     }
 
-    // several browsers act as one panel client; a sign-out of one leaves the others
+    // several browsers act as one main client; a sign-out of one leaves the others
     [Fact]
     public void BrowsersSignInApartAndOldSignInsGoWithTheNextOne()
     {
@@ -65,18 +66,19 @@ public class PanelSignInTests
         Assert.Equal([second.Id, third.Id], session.PanelSignIns.Select(s => s.Id));
     }
 
-    // the sign-ins of the panel never raise the concurrency token of the session, so parallel requests do not conflict
+    // the sign-ins of the panel leave the session itself as it is, so parallel requests do not conflict
     [Fact]
-    public void SignInsDoNotChangeTheVersion()
+    public void SignInsDoNotChangeTheSessionItself()
     {
         var session = NewPanelSession();
-        var version = session.Version;
 
         var signIn = session.StartPanelSignIn(Now, IdleLifetime);
         session.UsePanelSignIn(signIn.Id, Now.AddMinutes(1), IdleLifetime);
         session.SignOutPanelSignIn(signIn.Id, Now.AddMinutes(2));
 
-        Assert.Equal(version, session.Version);
+        Assert.Equal(SessionMode.Panel, session.Mode);
+        Assert.Equal(Now, session.LastRefreshedAt);
+        Assert.Null(session.EndedAt);
     }
 
     [Fact]
