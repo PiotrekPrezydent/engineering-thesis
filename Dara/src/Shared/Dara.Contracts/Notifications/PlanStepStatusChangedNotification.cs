@@ -1,4 +1,4 @@
 namespace Dara.Contracts.Notifications;
 
-// a step of an approved plan changed its state: Sent, Running, Completed, Failed, TimedOut or Cancelled
-public record PlanStepStatusChangedNotification(Guid AgentRunId, Guid GroupId, Guid StepId, int Number, string Status);
+// Status is one of PlanStepStatuses
+public record PlanStepStatusChangedNotification(Guid AgentRunId, Guid ToolCallId, int Number, string Status);

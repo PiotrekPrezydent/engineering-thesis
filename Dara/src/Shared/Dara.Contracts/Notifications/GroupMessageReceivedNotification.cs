@@ -1,3 +1,12 @@
+using Dara.Contracts.Groups.Responses;
+
 namespace Dara.Contracts.Notifications;
 
-public record GroupMessageReceivedNotification(Guid GroupId, Guid MessageId, Guid MessageAuthorId, string Message);
+// Channel is one of MessageChannels; AgentRunId only for a prompt, the run it started
+public record GroupMessageReceivedNotification(
+    Guid MessageId,
+    Guid GroupId,
+    string Channel,
+    MessageAuthorResponse Author,
+    MessageContentResponse Content,
+    Guid? AgentRunId);

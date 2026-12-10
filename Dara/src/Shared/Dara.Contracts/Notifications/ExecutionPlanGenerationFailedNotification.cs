@@ -1,3 +1,4 @@
 namespace Dara.Contracts.Notifications;
 
-public record ExecutionPlanGenerationFailedNotification(Guid AgentRunId, Guid GroupId, string Reason);
+// the reason never has the api key
+public record ExecutionPlanGenerationFailedNotification(Guid AgentRunId, string Reason);

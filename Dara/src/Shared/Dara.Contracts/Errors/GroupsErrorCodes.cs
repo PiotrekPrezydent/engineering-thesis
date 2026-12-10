@@ -1,0 +1,26 @@
+namespace Dara.Contracts.Errors;
+
+// the "code" of a refused request about groups, agent runs, tool calls and the agent settings of an account
+public static class GroupsErrorCodes
+{
+    // 403, the join code is wrong or expired
+    public const string InvalidJoinCode = "invalid_join_code";
+    // 409, the client is already in the group
+    public const string AlreadyMember = "already_member";
+    // 409, the owner stays as long as the group has other members
+    public const string OwnerCannotLeave = "owner_cannot_leave";
+    // 409, the owner cannot be removed from its own group
+    public const string OwnerCannotBeRemoved = "owner_cannot_be_removed";
+    // 409, the client registered a moment ago and groups do not know it yet, it tries again shortly
+    public const string MemberNotReady = "member_not_ready";
+
+    // 409, a prompt in a group without a chosen agent configuration, the message is not saved
+    public const string AgentNotConfigured = "agent_not_configured";
+    // 409, an agent configuration still uses the api key
+    public const string AgentApiKeyInUse = "agent_api_key_in_use";
+
+    // 409, the tool call already ended, so it takes no result and no rejection
+    public const string ToolCallNotAwaiting = "tool_call_not_awaiting";
+    // 400, the result is not json or is above ToolCallResultLimits
+    public const string InvalidToolCallResult = "invalid_tool_call_result";
+}
