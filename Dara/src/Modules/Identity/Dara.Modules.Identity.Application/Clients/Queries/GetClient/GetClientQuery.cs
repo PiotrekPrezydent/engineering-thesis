@@ -1,5 +1,5 @@
 using Dara.BuildingBlocks.Application.Queries;
-using Dara.Modules.Identity.Application.Clients.Dtos;
+using Dara.Modules.Identity.Application.Clients.Queries.Dtos;
 using Dara.Modules.Identity.Domain.Clients;
 
 namespace Dara.Modules.Identity.Application.Clients.Queries.GetClient;

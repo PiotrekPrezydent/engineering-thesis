@@ -1,11 +1,12 @@
 using Dara.Modules.Identity.Integration.Clients;
 using Dara.Modules.Plugins.Application.Installations.Commands.ConfirmInstallation;
 using Dara.Modules.Plugins.Application.Installations.Commands.InstallPlugin;
-using Dara.Modules.Plugins.Application.Installations.Dtos;
+using Dara.Modules.Plugins.Application.Installations.Queries.Dtos;
 using Dara.Modules.Plugins.Application.Installations.Queries.GetClientInstallations;
 using Dara.Modules.Plugins.Application.Installations.Queries.GetClientManifest;
 using Dara.Modules.Plugins.Application.Plugins.Commands.AddPlugin;
 using Dara.Modules.Plugins.Application.Plugins.Commands.UploadRelease;
+using Dara.Modules.Plugins.Application.Plugins.Queries.Dtos;
 using Dara.Modules.Plugins.Application.Plugins.Queries.GetPlugin;
 using Dara.Modules.Plugins.Domain.Common;
 using Dara.Modules.Plugins.Domain.Plugins.Documentation;

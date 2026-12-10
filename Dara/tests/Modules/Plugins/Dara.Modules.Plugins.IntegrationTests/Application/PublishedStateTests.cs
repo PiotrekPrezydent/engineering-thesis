@@ -1,7 +1,7 @@
 using Dara.Modules.Identity.Integration.Clients;
 using Dara.Modules.Plugins.Application.Installations.Commands.ChangeInstallationSettings;
 using Dara.Modules.Plugins.Application.Installations.Commands.UninstallPlugin;
-using Dara.Modules.Plugins.Application.Installations.Queries.GetClientManifest;
+using Dara.Modules.Plugins.Application.Installations.Queries.Dtos;
 using Dara.Modules.Plugins.Application.Plugins.Commands.ChangeDocumentation;
 using Dara.Modules.Plugins.Domain.PluginInstallations.Settings;
 using Dara.Modules.Plugins.Domain.Plugins.Documentation;

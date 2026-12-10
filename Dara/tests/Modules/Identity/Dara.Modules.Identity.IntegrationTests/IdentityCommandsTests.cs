@@ -3,6 +3,7 @@ using Dara.Modules.Identity.Application.Options;
 using Dara.Modules.Identity.Application.Results;
 using Dara.Modules.Identity.Application.UserSessions.Commands.SignOutAccount;
 using Dara.Modules.Identity.Application.Users.Commands.RegisterUser;
+using Dara.Modules.Identity.Application.Users.Queries.Dtos;
 using Dara.Modules.Identity.Application.Users.Queries.GetUser;
 using Dara.Modules.Identity.Application.Users.Queries.GetUsers;
 using Dara.Modules.Identity.Domain.UserSessions;

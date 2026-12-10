@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Plugins.Application.Files;
 using Dara.Modules.Plugins.Application.Plugins.Commands.AddPlugin;
+using Dara.Modules.Plugins.Application.Plugins.Queries.Dtos;
 using Dara.Modules.Plugins.Application.Plugins.Queries.GetPlugins;
 using Dara.Modules.Plugins.Application.Releases;
 using Dara.Modules.Plugins.Domain.Common;

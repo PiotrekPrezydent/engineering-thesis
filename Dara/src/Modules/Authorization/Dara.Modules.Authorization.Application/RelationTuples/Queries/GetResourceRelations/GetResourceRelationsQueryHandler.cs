@@ -2,7 +2,7 @@ using Dara.BuildingBlocks.Application.Queries;
 using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.Modules.Authorization.Application.Access;
-using Dara.Modules.Authorization.Application.RelationTuples.Dtos;
+using Dara.Modules.Authorization.Application.RelationTuples.Queries.Dtos;
 using Dara.Modules.Authorization.Domain.RelationGraphs;
 using Dara.Modules.Authorization.Domain.RelationTuples;
 using Dara.Modules.Authorization.Domain.RelationTuples.Rules;

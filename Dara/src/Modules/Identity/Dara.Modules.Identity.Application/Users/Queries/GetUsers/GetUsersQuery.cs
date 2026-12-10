@@ -1,4 +1,5 @@
 using Dara.BuildingBlocks.Application.Queries;
+using Dara.Modules.Identity.Application.Users.Queries.Dtos;
 
 namespace Dara.Modules.Identity.Application.Users.Queries.GetUsers;
 

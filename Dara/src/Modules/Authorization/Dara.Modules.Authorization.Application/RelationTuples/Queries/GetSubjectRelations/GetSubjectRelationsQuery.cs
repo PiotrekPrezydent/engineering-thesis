@@ -1,5 +1,5 @@
 using Dara.BuildingBlocks.Application.Queries;
-using Dara.Modules.Authorization.Application.RelationTuples.Dtos;
+using Dara.Modules.Authorization.Application.RelationTuples.Queries.Dtos;
 
 namespace Dara.Modules.Authorization.Application.RelationTuples.Queries.GetSubjectRelations;
 

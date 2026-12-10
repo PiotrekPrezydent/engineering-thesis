@@ -1,5 +1,6 @@
 using Dara.BuildingBlocks.Application.Queries;
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
+using Dara.Modules.Plugins.Application.Plugins.Queries.Dtos;
 using Dara.Modules.Plugins.Domain.Common;
 using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Domain.PluginInstallations;

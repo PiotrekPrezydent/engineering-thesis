@@ -1,4 +1,5 @@
 using Dara.BuildingBlocks.Application.Queries;
+using Dara.Modules.Plugins.Application.Installations.Queries.Dtos;
 
 namespace Dara.Modules.Plugins.Application.Installations.Queries.GetClientManifest;
 

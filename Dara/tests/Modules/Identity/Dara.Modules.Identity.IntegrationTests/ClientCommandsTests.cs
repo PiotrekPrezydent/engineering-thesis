@@ -2,7 +2,7 @@ using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.Modules.Identity.Application.Clients.Commands.RenameClient;
 using Dara.Modules.Identity.Application.Clients.Commands.RevokeClient;
-using Dara.Modules.Identity.Application.Clients.Dtos;
+using Dara.Modules.Identity.Application.Clients.Queries.Dtos;
 using Dara.Modules.Identity.Application.Clients.Queries.GetAccountClients;
 using Dara.Modules.Identity.Application.Clients.Queries.GetClient;
 using Dara.Modules.Identity.Application.Options;

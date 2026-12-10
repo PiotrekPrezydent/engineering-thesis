@@ -3,7 +3,8 @@ using Dara.Modules.Plugins.Application.Installations.Commands.ChangeInstallation
 using Dara.Modules.Plugins.Application.Installations.Commands.ConfirmInstallation;
 using Dara.Modules.Plugins.Application.Installations.Commands.InstallPlugin;
 using Dara.Modules.Plugins.Application.Installations.Commands.ReportInstallationFailure;
-using Dara.Modules.Plugins.Application.Installations.Dtos;
+using Dara.Modules.Plugins.Application.Installations.Queries.Dtos;
+using Dara.Modules.Plugins.Application.Plugins.Queries.Dtos;
 using Dara.Modules.Plugins.Application.Plugins.Queries.GetPlugins;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
 using Dara.Modules.Plugins.Domain.PluginInstallations.Settings;

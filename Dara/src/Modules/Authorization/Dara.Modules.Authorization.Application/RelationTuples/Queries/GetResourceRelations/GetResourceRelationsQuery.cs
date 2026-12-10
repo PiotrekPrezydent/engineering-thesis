@@ -1,6 +1,6 @@
 using Dara.BuildingBlocks.Application.Queries;
 using Dara.BuildingBlocks.Infrastructure.AccessControl;
-using Dara.Modules.Authorization.Application.RelationTuples.Dtos;
+using Dara.Modules.Authorization.Application.RelationTuples.Queries.Dtos;
 
 namespace Dara.Modules.Authorization.Application.RelationTuples.Queries.GetResourceRelations;
 

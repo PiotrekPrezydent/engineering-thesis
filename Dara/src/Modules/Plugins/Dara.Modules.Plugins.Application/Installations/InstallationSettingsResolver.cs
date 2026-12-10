@@ -1,4 +1,4 @@
-using Dara.Modules.Plugins.Application.Installations.Queries.GetClientManifest;
+using Dara.Modules.Plugins.Application.Installations.Queries.Dtos;
 using Dara.Modules.Plugins.Application.Types;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
 using Dara.Modules.Plugins.Domain.PluginInstallations.Rules;

@@ -1,5 +1,5 @@
 using Dara.BuildingBlocks.Application.Queries;
-using Dara.Modules.Plugins.Application.FileStorageServers.Dtos;
+using Dara.Modules.Plugins.Application.FileStorageServers.Queries.Dtos;
 
 namespace Dara.Modules.Plugins.Application.FileStorageServers.Queries.GetStorageServers;
 

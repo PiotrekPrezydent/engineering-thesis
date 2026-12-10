@@ -1,6 +1,6 @@
 using Dara.BuildingBlocks.Application.Queries;
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
-using Dara.Modules.Plugins.Application.Installations.Dtos;
+using Dara.Modules.Plugins.Application.Installations.Queries.Dtos;
 using Dara.Modules.Plugins.Domain.Common;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
 using Microsoft.EntityFrameworkCore;
