@@ -1,4 +1,4 @@
-namespace Dara.Modules.Identity.Domain.Clients;
+namespace Dara.Modules.Identity.Domain.Clients.LoginCodes;
 
 // the one-time code the account panel shows for an existing client; only its hash is stored, the code goes to the
 // panel once; a client has at most one open code

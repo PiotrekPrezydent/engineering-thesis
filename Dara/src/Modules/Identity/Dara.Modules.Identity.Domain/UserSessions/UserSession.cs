@@ -1,14 +1,19 @@
 using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.Clients.Rules;
 using Dara.Modules.Identity.Domain.Users;
+using Dara.Modules.Identity.Domain.UserSessions.PanelSignIns;
+using Dara.Modules.Identity.Domain.UserSessions.RefreshTokens;
+using Dara.Modules.Identity.Domain.UserSessions.Rules;
 
 namespace Dara.Modules.Identity.Domain.UserSessions;
 
-// the sessions of the user through one client, one per client, started with the client: a client of the hub has
-// refresh tokens (rotation on every refresh, the full lifetime for every new token, the end of the session when a
-// used token comes back), the panel client has the sign-ins of its browsers (a cookie each, an idle lifetime);
-// refusals are results, not exceptions, because a change of state (an ended session) must be saved and the unit of
-// work saves nothing after an exception; a separate aggregate from Client for its concurrency token
+// the session of one client, started with the client: a client registered with a code has refresh tokens (rotation on
+// every refresh, the full lifetime for every new token, the end of the session when a used token comes back), the main
+// client has the sign-ins of its browsers (a cookie each, an idle lifetime); refusals are results, not exceptions,
+// because a change of state (an ended session) must be saved and the unit of work saves nothing after an exception; a
+// separate aggregate from Client for its concurrency token: every change of the tokens also changes the session itself,
+// so of two parallel refreshes with one token only one is saved, while the sign-ins of the panel change only their own
+// rows and never conflict
 public class UserSession : Entity, IAggregateRoot
 {
     // used and revoked tokens kept to recognize a reuse; older ones are removed, so a very old token is Invalid
@@ -20,19 +25,14 @@ public class UserSession : Entity, IAggregateRoot
     public UserSessionId Id { get; private set; }
     public ClientId ClientId { get; private set; }
     public UserId UserId { get; private set; }
-    public ClientKind Kind { get; private set; }
+    public SessionMode Mode { get; private set; }
     public DateTime CreatedAt { get; private set; }
-    // the hub: the last token issued
+    // tokens: the last one issued
     public DateTime LastRefreshedAt { get; private set; }
-    // the hub: sign-out, revocation or a reused token
+    // tokens: sign-out, revocation or a reused token
     public DateTime? EndedAt { get; private set; }
-    // the hub: the client was revoked in its account; the session cannot sign in again
+    // tokens: the client was revoked in its account; the session cannot sign in again
     public DateTime? RevokedAt { get; private set; }
-
-    // concurrency token of the refresh tokens: of two parallel refreshes with one token only one is saved; the
-    // sign-ins of the panel do not raise it, so parallel requests of the panel (each moves its idle lifetime) never
-    // conflict
-    public int Version { get; private set; }
 
     public IReadOnlyCollection<RefreshToken> Tokens => _tokens;
 
@@ -44,37 +44,36 @@ public class UserSession : Entity, IAggregateRoot
 
     private UserSession() { }
 
-    private UserSession(ClientId clientId, UserId userId, ClientKind kind, DateTime now)
+    private UserSession(ClientId clientId, UserId userId, SessionMode mode, DateTime now)
     {
         Id = new UserSessionId(Guid.NewGuid());
         ClientId = clientId;
         UserId = userId;
-        Kind = kind;
+        Mode = mode;
         CreatedAt = now;
         LastRefreshedAt = now;
-        Version = 1;
     }
 
-    // the registration of a client of the hub gives its first refresh token at once
-    public static UserSession StartHub(ClientId clientId, UserId userId, string tokenHash, DateTime now, TimeSpan lifetime)
+    // the registration of a client gives its first refresh token at once, of either kind
+    public static UserSession StartWithTokens(ClientId clientId, UserId userId, string tokenHash, DateTime now, TimeSpan lifetime)
     {
-        var session = new UserSession(clientId, userId, ClientKind.Hub, now);
+        var session = new UserSession(clientId, userId, SessionMode.Tokens, now);
         session.IssueToken(tokenHash, now, lifetime);
         return session;
     }
 
-    // created with the panel client of a new account, without any sign-in
+    // created with the main client of a new account, without any sign-in
     public static UserSession StartPanel(ClientId clientId, UserId userId, DateTime now)
     {
-        return new UserSession(clientId, userId, ClientKind.Panel, now);
+        return new UserSession(clientId, userId, SessionMode.Panel, now);
     }
 
-    // the hub, after a login code of the panel: the tokens of the earlier copy of the app end and a signed-out
+    // after a login code of the panel: the tokens of the earlier copy of the app end and a signed-out
     // session opens again; Client refuses the code of a revoked client, so a revoked session here is a bug of the
     // caller
     public void SignIn(string tokenHash, DateTime now, TimeSpan lifetime)
     {
-        CheckRule(new SessionMustMatchClientKindRule(Kind, ClientKind.Hub));
+        CheckRule(new SessionMustMatchSignInModeRule(Mode, SessionMode.Tokens));
         CheckRule(new ClientMustNotBeRevokedRule(IsRevoked));
 
         RevokeActiveTokens(now);
@@ -105,7 +104,7 @@ public class UserSession : Entity, IAggregateRoot
         return RefreshOutcome.Refreshed;
     }
 
-    // the hub; a repeated sign-out changes nothing
+    // tokens; a repeated sign-out changes nothing
     public void SignOut(DateTime now)
     {
         if (IsEnded)
@@ -114,22 +113,21 @@ public class UserSession : Entity, IAggregateRoot
         End(now);
     }
 
-    // the hub; a repeated revocation changes nothing
+    // tokens; a repeated revocation changes nothing
     public void Revoke(DateTime now)
     {
-        CheckRule(new SessionMustMatchClientKindRule(Kind, ClientKind.Hub));
+        CheckRule(new SessionMustMatchSignInModeRule(Mode, SessionMode.Tokens));
         if (IsRevoked)
             return;
 
         RevokedAt = now;
         SignOut(now);
-        Changed();
     }
 
     // the panel, after the password: every sign-in is a new one (another browser); ended and idle sign-ins go here
     public PanelSignIn StartPanelSignIn(DateTime now, TimeSpan idleLifetime)
     {
-        CheckRule(new SessionMustMatchClientKindRule(Kind, ClientKind.Panel));
+        CheckRule(new SessionMustMatchSignInModeRule(Mode, SessionMode.Panel));
 
         _panelSignIns.RemoveAll(s => s.IsEnded || s.IsIdle(now, idleLifetime));
 
@@ -160,25 +158,17 @@ public class UserSession : Entity, IAggregateRoot
 
     private void IssueToken(string tokenHash, DateTime now, TimeSpan lifetime)
     {
-        CheckRule(new SessionMustMatchClientKindRule(Kind, ClientKind.Hub));
+        CheckRule(new SessionMustMatchSignInModeRule(Mode, SessionMode.Tokens));
 
         _tokens.Add(RefreshToken.Create(tokenHash, now, lifetime));
         LastRefreshedAt = now;
         RemoveOldTokens(now);
-        Changed();
     }
 
     private void RevokeActiveTokens(DateTime now)
     {
         foreach (var token in _tokens.Where(t => t.ConsumedAt == null && t.RevokedAt == null))
             token.Revoke(now);
-
-        Changed();
-    }
-
-    private void Changed()
-    {
-        Version++;
     }
 
     private void End(DateTime now)

@@ -1,4 +1,4 @@
-namespace Dara.Modules.Identity.Domain.Clients;
+namespace Dara.Modules.Identity.Domain.Clients.Kinds;
 
 // labels of client types for the name a client gets when it registers without a name ("PC 1", "Phone 2")
 public static class ClientTypeLabels

@@ -1,3 +1,5 @@
+using Dara.Modules.Identity.Domain.Users.Passwords;
+
 namespace Dara.Modules.Identity.Domain.Users.Rules;
 
 // a change of the account takes the current password again, so a stolen cookie alone cannot take the account over

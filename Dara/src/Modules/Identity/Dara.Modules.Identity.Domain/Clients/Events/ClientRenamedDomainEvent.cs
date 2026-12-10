@@ -3,4 +3,4 @@ using Dara.Modules.Identity.Domain.Users;
 
 namespace Dara.Modules.Identity.Domain.Clients.Events;
 
-public record UserClientRevokedDomainEvent(UserId UserId, ClientId ClientId) : DomainEventBase;
+public record ClientRenamedDomainEvent(UserId UserId, ClientId ClientId, string Name) : DomainEventBase;

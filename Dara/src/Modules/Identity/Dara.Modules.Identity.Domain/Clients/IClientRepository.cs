@@ -1,3 +1,4 @@
+using Dara.Modules.Identity.Domain.Clients.Kinds;
 using Dara.Modules.Identity.Domain.Users;
 
 namespace Dara.Modules.Identity.Domain.Clients;
@@ -8,12 +9,12 @@ public interface IClientRepository : IRepository
 
     Task<Client?> FindByIdAsync(ClientId id);
 
-    // the client of the hub whose open login code has this hash
+    // the client whose open login code has this hash
     Task<Client?> FindByLoginCodeHashAsync(string codeHash);
 
     // every account has exactly one, created with it
-    Task<Client> GetPanelAsync(UserId userId);
+    Task<Client> GetMainAsync(UserId userId);
 
-    // clients of the hub of the account with this type, revoked ones too (the numbering of default names)
-    Task<int> CountHubClientsAsync(UserId userId, ClientType type);
+    // every client of the account with this type, revoked ones too (the numbering of default names)
+    Task<int> CountClientsAsync(UserId userId, ClientType type);
 }

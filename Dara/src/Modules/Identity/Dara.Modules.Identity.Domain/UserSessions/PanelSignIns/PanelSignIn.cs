@@ -1,8 +1,8 @@
-namespace Dara.Modules.Identity.Domain.UserSessions;
+namespace Dara.Modules.Identity.Domain.UserSessions.PanelSignIns;
 
 // one sign-in of a browser into the account panel with the password; its id lives in the cookie of the panel and the
 // server checks it on every request, so a sign-out works at once; a panel may have several (several browsers), all
-// acting as the one panel client of the account
+// acting as the main client of the account
 public class PanelSignIn : Entity
 {
     public PanelSignInId Id { get; private set; }

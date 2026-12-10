@@ -1,4 +1,4 @@
-namespace Dara.Modules.Identity.Domain.Users;
+namespace Dara.Modules.Identity.Domain.Users.Passwords;
 
 public enum PasswordCheck
 {

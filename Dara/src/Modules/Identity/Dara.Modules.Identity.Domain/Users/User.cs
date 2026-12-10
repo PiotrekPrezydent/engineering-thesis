@@ -1,11 +1,14 @@
 using Dara.BuildingBlocks.Domain.Exceptions;
+using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.Users.ClientRegistrationCodes;
+using Dara.Modules.Identity.Domain.Users.Events;
+using Dara.Modules.Identity.Domain.Users.Passwords;
 using Dara.Modules.Identity.Domain.Users.Rules;
 
 namespace Dara.Modules.Identity.Domain.Users;
 
 // the account: its id is the user id that other modules know; the password is kept only as a slow salted hash; it is
-// never the caller of Authorization: its clients are (Client, the panel client too), related to it by tuples; the
+// never the caller of Authorization: its clients are (Client, the main client too), related to it by tuples; the
 // account keeps the open registration codes, because a code says which account a new client joins
 public class User : Entity, IAggregateRoot
 {
@@ -34,9 +37,9 @@ public class User : Entity, IAggregateRoot
         RegisteredAt = registeredAt;
     }
 
-    // the application creates the panel client of the account in the same unit of work (Client.CreatePanel), which
-    // publishes the new account
-    public static User Register(string login, string email, string password, DateTime now, IPasswordHasher hasher, IUserUniquenessChecker checker)
+    // the application picks the id of the main client first and creates the client in the same unit of work
+    // (Client.CreateMain), so an account never exists without it
+    public static User Register(string login, string email, string password, ClientId mainClientId, DateTime now, IPasswordHasher hasher, IUserUniquenessChecker checker)
     {
         var normalizedLogin = NormalizeLogin(login);
         var trimmedEmail = (email ?? string.Empty).Trim();
@@ -49,7 +52,9 @@ public class User : Entity, IAggregateRoot
             new LoginMustBeUniqueRule(normalizedLogin, checker),
             new EmailMustBeUniqueRule(NormalizeEmail(trimmedEmail), checker));
 
-        return new User(normalizedLogin, trimmedEmail, hasher.Hash(password), now);
+        var user = new User(normalizedLogin, trimmedEmail, hasher.Hash(password), now);
+        user.AddDomainEvent(new UserRegisteredDomainEvent(user.Id, mainClientId));
+        return user;
     }
 
     // a hash made with older settings of the hasher is replaced by a new one on a successful check
@@ -99,7 +104,7 @@ public class User : Entity, IAggregateRoot
     }
 
     // uses up the code; false when it is unknown, used or expired (a result, not an exception, like every refused
-    // sign-in); the application registers the new client (Client.RegisterHub) and starts its session in the same unit
+    // sign-in); the application registers the new client (Client.Register) and starts its session in the same unit
     // of work, so a code is used once
     public bool UseClientRegistrationCode(string registrationCodeHash, DateTime now)
     {

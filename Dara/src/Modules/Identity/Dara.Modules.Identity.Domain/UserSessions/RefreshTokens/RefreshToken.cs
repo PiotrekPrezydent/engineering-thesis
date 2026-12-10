@@ -1,4 +1,4 @@
-namespace Dara.Modules.Identity.Domain.UserSessions;
+namespace Dara.Modules.Identity.Domain.UserSessions.RefreshTokens;
 
 // one refresh token of a session; only the hash of the token is stored, the token itself goes to the client once
 public class RefreshToken : Entity
