@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 namespace Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Services;
 
 // processes the ready inbox messages one by one, each in its own scope; a failed message gets Attempts, LastError and
-// NextAttemptAt in a new scope and waits for its retry, while the later messages go on
+// NextAttemptAt in a new scope and waits for its retry (or is parked when no retry can help), while the later messages go on
 public class InboxBackgroundWorker : BackgroundService
 {
     private readonly InboxQueueSignal _inboxQueueSignal;
@@ -107,7 +107,7 @@ public class InboxBackgroundWorker : BackgroundService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to process message {MessageId}, it waits for a retry.", messageId);
+            _logger.LogError(ex, "Failed to process message {MessageId}.", messageId);
             await RecordFailureAsync(messageId, ex);
         }
     }

@@ -14,8 +14,9 @@ public class OutboxRepository<TDbcontext> : IOutboxRepository where TDbcontext :
     public async Task<IReadOnlyList<Guid>> GetPendingMessagesAsync(int batchSize, DateTime now, CancellationToken ct)
     {
         return await _dbContext.Set<OutboxMessage>()
-            .Where(m => m.ProcessedDate == null && m.NextAttemptAt <= now)
+            .Where(m => m.ProcessedDate == null && m.ParkedAt == null && m.NextAttemptAt <= now)
             .OrderBy(m => m.OccurredOn)
+            .ThenBy(m => m.Sequence)
             .Select(m=>m.Id)
             .Take(batchSize)
             .ToListAsync(ct);
@@ -24,7 +25,7 @@ public class OutboxRepository<TDbcontext> : IOutboxRepository where TDbcontext :
     public async Task<DateTime?> GetNextAttemptAtAsync(CancellationToken ct)
     {
         return await _dbContext.Set<OutboxMessage>()
-            .Where(m => m.ProcessedDate == null)
+            .Where(m => m.ProcessedDate == null && m.ParkedAt == null)
             .Select(m => (DateTime?)m.NextAttemptAt)
             .MinAsync(ct);
     }

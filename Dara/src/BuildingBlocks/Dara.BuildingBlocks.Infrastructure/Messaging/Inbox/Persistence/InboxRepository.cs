@@ -14,7 +14,7 @@ public class InboxRepository<TDbcontext> : IInboxRepository where TDbcontext : D
     public async Task<IReadOnlyList<Guid>> GetPendingMessagesAsync(int batchSize, DateTime now, CancellationToken ct)
     {
         return await _context.Set<InboxMessage>()
-            .Where(m => m.ProcessedDate == null && m.NextAttemptAt <= now)
+            .Where(m => m.ProcessedDate == null && m.ParkedAt == null && m.NextAttemptAt <= now)
             .OrderBy(m => m.OccurredOn)
             .Select(m=>m.Id)
             .Take(batchSize)
@@ -24,7 +24,7 @@ public class InboxRepository<TDbcontext> : IInboxRepository where TDbcontext : D
     public async Task<DateTime?> GetNextAttemptAtAsync(CancellationToken ct)
     {
         return await _context.Set<InboxMessage>()
-            .Where(m => m.ProcessedDate == null)
+            .Where(m => m.ProcessedDate == null && m.ParkedAt == null)
             .Select(m => (DateTime?)m.NextAttemptAt)
             .MinAsync(ct);
     }

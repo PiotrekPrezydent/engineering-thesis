@@ -41,6 +41,9 @@ public class ModuleContextBase : DbContext, IReadModel
         modelBuilder.ApplyConfiguration(new OutboxMessageEntityTypeConfiguration());
         modelBuilder.ApplyConfiguration(new InternalCommandEntityTypeConfiguration());
 
+        if (Database.IsInMemory())
+            modelBuilder.Entity<OutboxMessage>().Property(m => m.Sequence).HasValueGenerator<InMemorySequenceGenerator>();
+
         base.OnModelCreating(modelBuilder);
     }
 

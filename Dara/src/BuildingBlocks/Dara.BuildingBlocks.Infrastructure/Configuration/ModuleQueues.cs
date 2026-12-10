@@ -1,15 +1,17 @@
+using System.Linq.Expressions;
 using Dara.BuildingBlocks.Infrastructure.Messaging;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox;
-using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands;
+using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dara.BuildingBlocks.Infrastructure.Configuration;
 
-// unprocessed messages of the three queues of a module (outbox, inbox, internal commands); Failed is the type of a
-// message with a failed attempt, null when none failed
-public sealed record ModuleQueuesState(int Pending, string? Failed)
+// the three queues of a module together (outbox, inbox, internal commands): Pending messages wait for their turn or
+// a retry, Parked ones failed for good; OldestPendingAge is null when none is pending; Failed is the type of a message
+// with a failed attempt, null when none failed
+public sealed record ModuleQueuesState(int Pending, int Parked, TimeSpan? OldestPendingAge, string? Failed)
 {
     public bool IsEmpty => Pending == 0;
 }
@@ -21,23 +23,32 @@ public static class ModuleQueues
     {
         await using var scope = root.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<DbContext>();
+        var now = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
 
-        var outbox = await ReadAsync(context.Set<OutboxMessage>().AsNoTracking(), m => "outbox " + m.Type, cancellationToken);
-        var inbox = await ReadAsync(context.Set<InboxMessage>().AsNoTracking(), m => "inbox " + m.Type, cancellationToken);
-        var commands = await ReadAsync(context.Set<InternalCommand>().AsNoTracking(), c => "internal command " + c.Type, cancellationToken);
+        var outbox = await ReadAsync(context.Set<OutboxMessage>(), m => m.OccurredOn, m => "outbox " + m.Type, cancellationToken);
+        var inbox = await ReadAsync(context.Set<InboxMessage>(), m => m.OccurredOn, m => "inbox " + m.Type, cancellationToken);
+        var commands = await ReadAsync(context.Set<InternalCommand>(), c => c.EnqueuedAt, c => "internal command " + c.Type, cancellationToken);
 
-        return new ModuleQueuesState(outbox.Pending + inbox.Pending + commands.Pending, outbox.Failed ?? inbox.Failed ?? commands.Failed);
+        // Min skips the queues without a pending message
+        var oldest = new[] { outbox.Oldest, inbox.Oldest, commands.Oldest }.Min();
+        return new ModuleQueuesState(
+            outbox.Pending + inbox.Pending + commands.Pending,
+            outbox.Parked + inbox.Parked + commands.Parked,
+            now - oldest,
+            outbox.Failed ?? inbox.Failed ?? commands.Failed);
     }
 
-    private static async Task<ModuleQueuesState> ReadAsync<TMessage>(IQueryable<TMessage> messages, Func<TMessage, string> describe,
+    private static async Task<(int Pending, int Parked, DateTime? Oldest, string? Failed)> ReadAsync<TMessage>(
+        DbSet<TMessage> messages, Expression<Func<TMessage, DateTime?>> createdAt, Expression<Func<TMessage, string>> describe,
         CancellationToken cancellationToken) where TMessage : RetryableMessage
     {
-        var pending = messages.Where(m => m.ProcessedDate == null);
-        var count = await pending.CountAsync(cancellationToken);
-        if (count == 0)
-            return new ModuleQueuesState(0, null);
+        var unprocessed = messages.AsNoTracking().Where(m => m.ProcessedDate == null);
+        var pending = unprocessed.Where(m => m.ParkedAt == null);
 
-        var failed = await pending.Where(m => m.Attempts > 0).FirstOrDefaultAsync(cancellationToken);
-        return new ModuleQueuesState(count, failed is null ? null : describe(failed));
+        return (
+            await pending.CountAsync(cancellationToken),
+            await unprocessed.CountAsync(m => m.ParkedAt != null, cancellationToken),
+            await pending.MinAsync(createdAt, cancellationToken),
+            await unprocessed.Where(m => m.Attempts > 0).Select(describe).FirstOrDefaultAsync(cancellationToken));
     }
 }

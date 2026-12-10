@@ -3,6 +3,8 @@ using Dara.BuildingBlocks.Integration;
 namespace Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 
 // one bus per host, created by the host and passed to every module
+// it calls the subscribers in the outbox worker of the publisher, so a subscriber only writes an inbox row or puts
+// a notification into a queue in memory: no logic and no other i/o
 public class InMemoryEventBus : IEventBus
 {
     readonly IDictionary<Type, List<IIntegrationEventHandler>> _eventHandlers = new Dictionary<Type, List<IIntegrationEventHandler>>();

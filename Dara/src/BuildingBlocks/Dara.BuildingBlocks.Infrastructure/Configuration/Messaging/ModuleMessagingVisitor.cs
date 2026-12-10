@@ -9,6 +9,7 @@ using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Services;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Mapping;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Persistence;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Services;
+using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Mapping;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Persistence;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Services;
@@ -35,6 +36,7 @@ public class ModuleMessagingVisitor : IVisitor<ModuleMessagingConfiguration>
         _services.AddSingleton(instance.TimeProvider);
 
         _services.AddScoped(typeof(IOutboxRepository),instance.OutboxRepository.Value);
+        _services.AddScoped<OutboxMessageContext>();
         _services.AddTransient(typeof(IOutboxMessageProcessor),instance.OutboxProcessor.Value);
 
         _services.AddScoped(typeof(IInboxRepository),instance.InboxRepository.Value);

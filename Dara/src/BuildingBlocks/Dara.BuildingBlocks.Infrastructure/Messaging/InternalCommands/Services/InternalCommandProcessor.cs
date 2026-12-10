@@ -1,6 +1,5 @@
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Mapping;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Persistence;
-using System.Text.Json;
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
@@ -34,14 +33,12 @@ public class InternalCommandProcessor : IInternalCommandProcessor
     public async Task ProcessAsync(Guid commandId, CancellationToken ct)
     {
         var command = await _repository.GetAsync(commandId, ct);
-        if (command == null || command.ProcessedDate != null)
+        if (command == null || command.ProcessedDate != null || command.ParkedAt != null)
             return;
 
         _logger.LogDebug("STARTING INTERNAL COMMAND {CommandId} {CommandType}, attempt {Attempt}", commandId, command.Type, command.Attempts + 1);
 
-        var type = _typeMapper.GetTypeForCommandWithTypeName(command.Type);
-        var payload = JsonSerializer.Deserialize(command.Data, type) as ICommand
-                      ?? throw new InvalidOperationException($"Internal command {commandId} of type {command.Type} has no data.");
+        var payload = MessageContentReader.Read<ICommand>(command.Type, command.Data, _typeMapper.GetTypeForCommandWithTypeName);
 
         // tracked only; the unit of work of the command handler saves it together with the changes of the handler
         command.MarkProcessed(_timeProvider.GetUtcNow().UtcDateTime);
@@ -57,10 +54,20 @@ public class InternalCommandProcessor : IInternalCommandProcessor
     public async Task RecordFailureAsync(Guid commandId, Exception error, CancellationToken ct)
     {
         var command = await _repository.GetAsync(commandId, ct);
-        if (command == null || command.ProcessedDate != null)
+        if (command == null || command.ProcessedDate != null || command.ParkedAt != null)
             return;
 
-        command.RecordFailure(error, _timeProvider.GetUtcNow().UtcDateTime, _options.Retry);
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        if (RetryPolicy.IsPermanent(error))
+        {
+            // the later commands with its ordering key go on
+            command.Park(error, now);
+            await _context.SaveChangesAsync(ct);
+            _logger.LogError(error, "INTERNAL COMMAND {CommandId} {CommandType} CANNOT BE PROCESSED, IT IS PARKED", commandId, command.Type);
+            return;
+        }
+
+        command.RecordFailure(error, now, _options.Retry);
         await _context.SaveChangesAsync(ct);
 
         _logger.LogWarning("INTERNAL COMMAND {CommandId} {CommandType} FAILED {Attempts} TIME(S), NEXT ATTEMPT AT {NextAttemptAt:O}", commandId, command.Type, command.Attempts, command.NextAttemptAt);

@@ -1,5 +1,7 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Dara.BuildingBlocks.Application.Events;
+using Dara.BuildingBlocks.Application.Exceptions;
 using Dara.BuildingBlocks.Domain.Entities;
 using Dara.BuildingBlocks.Domain.Events;
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
@@ -9,6 +11,7 @@ using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Mapping;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Persistence;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Services;
 using Dara.BuildingBlocks.Infrastructure.Processing.DomainEvents;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dara.BuildingBlocks.Infrastructure.DataAccess;
@@ -35,6 +38,10 @@ public class UnitOfWork : IUnitOfWork
     // handlers of domain events run in the same save and may raise more events (a new collection subscribes its
     // creator): they are taken in rounds, so their notifications reach the outbox too
     private const int MaxDomainEventRounds = 8;
+
+    // error numbers of sql server
+    private const int DuplicateKeyInIndex = 2601;
+    private const int DuplicateKeyInConstraint = 2627;
 
     public async Task<int> CommitAsync()
     {
@@ -79,12 +86,40 @@ public class UnitOfWork : IUnitOfWork
             await _outboxRepository.AddAsync(message, CancellationToken.None);
         }
         
-        await _context.SaveChangesAsync();
+        // handlers of domain events may add messages too
+        var hasNewMessages = _context.ChangeTracker.Entries<OutboxMessage>().Any(e => e.State == EntityState.Added);
+
+        await SaveChangesAsync();
         //fix for too many outbox calls
-        if(notifications.Any())
+        if (hasNewMessages)
             _outboxQueueSignal.NotifyNewMessage();
         
         return 0;
+    }
+
+    // callers outside this project do not know ef core, so a lost race gets an exception of its own
+    private async Task SaveChangesAsync()
+    {
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            throw new ConcurrencyConflictException(ex);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: DuplicateKeyInIndex or DuplicateKeyInConstraint } sqlError)
+        {
+            throw new UniqueConstraintViolationException(GetIndexName(sqlError), ex);
+        }
+    }
+
+    // the message quotes the table and then the index, or the constraint and then the table
+    private static string? GetIndexName(SqlException error)
+    {
+        var quoted = Regex.Matches(error.Message, "'([^']+)'");
+        var position = error.Number == DuplicateKeyInIndex ? 1 : 0;
+        return quoted.Count > position ? quoted[position].Groups[1].Value : null;
     }
 }
 

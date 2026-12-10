@@ -16,7 +16,7 @@ public class InternalCommandRepository : IInternalCommandRepository
     {
         return await _context.Set<InternalCommand>()
             .AsNoTracking()
-            .Where(c => c.ProcessedDate == null)
+            .Where(c => c.ProcessedDate == null && c.ParkedAt == null)
             .OrderBy(c => c.EnqueuedAt)
             .Take(maxCount)
             .Select(c => new PendingInternalCommand(c.Id, c.NextAttemptAt, c.OrderingKey, c.ConcurrencyGroup))

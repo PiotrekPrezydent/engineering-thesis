@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.BuildingBlocks.Infrastructure.Mediation.HandlerResolving;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Mapping;
@@ -35,15 +34,14 @@ public class InboxMessageProcessor : IInboxMessageProcessor
     public async Task ProcessSingleMessageAsync(Guid messageId, CancellationToken stoppingToken)
     {
         var message = await _context.Set<InboxMessage>().FindAsync([messageId], stoppingToken);
-        if (message == null || message.ProcessedDate != null)
+        if (message == null || message.ProcessedDate != null || message.ParkedAt != null)
             return;
         
         _logger.LogDebug($"STARTING PROCESSING MESSAGE: {messageId} \n\tWITH TYPE: {message.Type} \n\tWITH CONTENT: {message.Content}");
         
-        var type = _typeMapper.GetTypeForMessageWithTypeName(message.Type);
-        var integrationEvent = JsonSerializer.Deserialize(message.Content, type) as IIntegrationEvent;
+        var integrationEvent = MessageContentReader.Read<IIntegrationEvent>(message.Type, message.Content, _typeMapper.GetTypeForMessageWithTypeName);
         
-        await DispatchIntegrationEventAsync((dynamic)integrationEvent!);
+        await DispatchIntegrationEventAsync((dynamic)integrationEvent);
         // one SaveChanges: ProcessedDate together with the internal commands the handlers queued in this scope
         message.MarkProcessed(_timeProvider.GetUtcNow().UtcDateTime);
         
@@ -55,10 +53,19 @@ public class InboxMessageProcessor : IInboxMessageProcessor
     public async Task RecordFailureAsync(Guid messageId, Exception error, CancellationToken ct)
     {
         var message = await _context.Set<InboxMessage>().FindAsync([messageId], ct);
-        if (message == null || message.ProcessedDate != null)
+        if (message == null || message.ProcessedDate != null || message.ParkedAt != null)
             return;
 
-        message.RecordFailure(error, _timeProvider.GetUtcNow().UtcDateTime, _options.Retry);
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        if (RetryPolicy.IsPermanent(error))
+        {
+            message.Park(error, now);
+            await _context.SaveChangesAsync(ct);
+            _logger.LogError(error, "MESSAGE {MessageId} {MessageType} CANNOT BE PROCESSED, IT IS PARKED", messageId, message.Type);
+            return;
+        }
+
+        message.RecordFailure(error, now, _options.Retry);
         await _context.SaveChangesAsync(ct);
 
         _logger.LogWarning("MESSAGE {MessageId} {MessageType} FAILED {Attempts} TIME(S), NEXT ATTEMPT AT {NextAttemptAt:O}", messageId, message.Type, message.Attempts, message.NextAttemptAt);

@@ -1,6 +1,9 @@
+using Dara.BuildingBlocks.Application.Exceptions;
+
 namespace Dara.BuildingBlocks.Infrastructure.Messaging;
 
-// delay after the n-th failure = min(BaseDelay * 2^(n-1), MaxDelay); no limit of attempts, a message is never dropped
+// delay after the n-th failure = min(BaseDelay * 2^(n-1), MaxDelay); no limit of attempts; a message with
+// a permanent failure is not retried, it is parked and stays in its table
 public sealed record RetryPolicy
 {
     public TimeSpan BaseDelay { get; }
@@ -28,4 +31,7 @@ public sealed record RetryPolicy
 
         return ticks >= MaxDelay.Ticks ? MaxDelay : TimeSpan.FromTicks((long)ticks);
     }
+
+    // everything else is worth a retry, also a lost race for the same data (ConcurrencyConflictException)
+    public static bool IsPermanent(Exception error) => error is PermanentFailureException;
 }

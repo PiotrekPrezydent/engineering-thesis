@@ -4,6 +4,9 @@ public class OutboxMessage : RetryableMessage
 {
     public Guid Id { get; private set; }
     public DateTime OccurredOn { get; private set; }
+
+    // given by the database at insert; orders the messages of one module
+    public long Sequence { get; private set; }
     
     // ReSharper disable once EntityFramework.ModelValidation.UnlimitedStringLength
     public string Type { get; private set; }
