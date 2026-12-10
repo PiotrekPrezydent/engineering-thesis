@@ -19,6 +19,5 @@ public record AgentRunResponse(
     IReadOnlyList<RunToolResponse> Tools,
     // empty before the plan and when the model answered with text
     IReadOnlyList<PlanStepResponse> Steps,
-    string? Summary,
     long InputTokens,
     long OutputTokens);
