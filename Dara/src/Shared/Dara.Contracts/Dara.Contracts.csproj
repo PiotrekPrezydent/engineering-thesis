@@ -6,9 +6,4 @@
         <Nullable>enable</Nullable>
     </PropertyGroup>
 
-    <ItemGroup>
-        <!-- not rewritten yet -->
-        <Compile Remove="Groups/*.cs;Orchestration/**;Plugins/**;StateSnapshots/**" />
-    </ItemGroup>
-
 </Project>
