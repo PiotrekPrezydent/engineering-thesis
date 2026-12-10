@@ -16,5 +16,5 @@ public interface IClientRepository : IRepository
     Task<Client> GetMainAsync(UserId userId);
 
     // every client of the account with this type, revoked ones too (the numbering of default names)
-    Task<int> CountClientsAsync(UserId userId, ClientType type);
+    Task<int> CountClientsAsync(UserId userId, ClientDeviceType deviceType);
 }

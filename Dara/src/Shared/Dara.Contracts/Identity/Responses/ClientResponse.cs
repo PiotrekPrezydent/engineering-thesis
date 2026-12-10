@@ -1,6 +1,6 @@
 namespace Dara.Contracts.Identity.Responses;
 
-// Kind is one of ClientKinds, ClientType is Pc, Phone, Tablet, Watch or Other; IsConnected says whether the client has
+// Kind is one of ClientKinds, ClientDeviceType is Pc, Phone, Tablet, Watch or Other; IsConnected says whether the client has
 // a connection to the hub now
 public record ClientResponse(
     Guid ClientId,
@@ -8,7 +8,7 @@ public record ClientResponse(
     string Kind,
     bool IsMain,
     string Name,
-    string ClientType,
+    string ClientDeviceType,
     bool IsRevoked,
     DateTime RegisteredAt,
     DateTime? RevokedAt,

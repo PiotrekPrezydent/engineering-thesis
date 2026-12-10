@@ -11,24 +11,17 @@ public sealed class IdentityAccessSchema : IModuleAccessSchema
                 .AllowsSubject(IdentityResources.Client))
             .HasRelation(IdentityRelations.AuthorizedClient, authorizedClient => authorizedClient
                 .AllowsSubject(IdentityResources.Client))
-            .HasRelation(IdentityRelations.Manager, manager => manager
-                .AllowsSubject(IdentityResources.Client))
             .HasPermission(IdentityPermissions.GetUser, p => p
                 .Relation(IdentityRelations.MainPanel)
-                .Relation(IdentityRelations.AuthorizedClient)
-                .Relation(IdentityRelations.Manager))
+                .Relation(IdentityRelations.AuthorizedClient))
             .HasPermission(IdentityPermissions.ManageUser, p => p
-                .Relation(IdentityRelations.MainPanel)
-                .Relation(IdentityRelations.Manager))
+                .Relation(IdentityRelations.MainPanel))
             .HasPermission(IdentityPermissions.ChangeUserEmail, p => p
                 .Permission(IdentityPermissions.ManageUser))
             .HasPermission(IdentityPermissions.ChangeUserPassword, p => p
                 .Permission(IdentityPermissions.ManageUser))
             .HasPermission(IdentityPermissions.CreateClientRegistrationCode, p => p
-                .Permission(IdentityPermissions.ManageUser))
-            // a manager never makes another manager
-            .HasPermission(IdentityPermissions.GrantUserManager, p => p
-                .Relation(IdentityRelations.MainPanel)))
+                .Permission(IdentityPermissions.ManageUser)))
         .HasResource(IdentityResources.Client, client => client
             .HasRelation(IdentityRelations.Account, account => account
                 .AllowsSubject(IdentityResources.User))

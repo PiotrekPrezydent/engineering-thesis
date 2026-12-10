@@ -36,7 +36,7 @@ public class RegisterUserCommandHandler : ICommandHandler<RegisterUserCommand, G
         var user = User.Register(command.Login, command.Email, command.Password, mainClientId, now, _passwordHasher, _uniquenessChecker);
         await _userRepository.AddAsync(user);
 
-        await _clients.AddAsync(Client.CreateMain(mainClientId, user.Id, now));
+        await _clients.AddAsync(Client.CreateMain(mainClientId, user.Id, user.Login, now));
         await _sessions.AddAsync(UserSession.StartPanel(mainClientId, user.Id, now));
 
         return user.Id.Value;

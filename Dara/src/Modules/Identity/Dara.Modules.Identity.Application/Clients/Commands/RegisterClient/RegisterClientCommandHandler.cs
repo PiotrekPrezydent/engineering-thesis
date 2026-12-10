@@ -51,9 +51,9 @@ public class RegisterClientCommandHandler : ICommandHandler<RegisterClientComman
             return ClientTokensResult.Failed(AuthError.InvalidRegistrationCode);
 
         // a broken rule (a name too long) throws, so the unit of work saves nothing and the code stays open
-        var type = ClientTypeLabels.Parse(command.AppType);
-        var sameTypeCount = await _clients.CountClientsAsync(user.Id, type);
-        var client = Client.Register(user.Id, kind, type, command.Name, sameTypeCount, now);
+        var deviceType = ClientDeviceTypeLabels.Parse(command.ClientDeviceType);
+        var sameTypeCount = await _clients.CountClientsAsync(user.Id, deviceType);
+        var client = Client.Register(user.Id, kind, deviceType, command.Name, sameTypeCount, now);
         await _clients.AddAsync(client);
 
         var lifetime = _options.RefreshTokenLifetime;

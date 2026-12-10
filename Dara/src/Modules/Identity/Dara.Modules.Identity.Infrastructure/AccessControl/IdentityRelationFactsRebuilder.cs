@@ -4,8 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Identity.Infrastructure.AccessControl;
 
-// the same facts as ConfigureRelationFacts of IdentityCompositionRoot gives for the clients that are not revoked; a
-// manager is given by hand, so it has no entity to read it from
+// the same facts as ConfigureRelationFacts of IdentityCompositionRoot gives for the clients that are not revoked
 public class IdentityRelationFactsRebuilder : IRelationFactsRebuilder
 {
     private readonly IdentityContext _context;

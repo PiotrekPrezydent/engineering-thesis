@@ -12,7 +12,7 @@ internal static class ClientMapping
             client.Kind.ToString(),
             client.IsMain,
             client.Name,
-            client.Type.ToString(),
+            client.DeviceType.ToString(),
             client.IsRevoked,
             client.RegisteredAt,
             client.RevokedAt);

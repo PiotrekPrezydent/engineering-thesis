@@ -22,7 +22,7 @@ public class ClientTests
         return user;
     }
 
-    private static Client Register(ClientType type = ClientType.Pc, string? name = null, int sameTypeCount = 0, UserId? userId = null)
+    private static Client Register(ClientDeviceType type = ClientDeviceType.Pc, string? name = null, int sameTypeCount = 0, UserId? userId = null)
     {
         var client = Client.Register(userId ?? UserId, ClientKind.PluginHost, type, name, sameTypeCount, Now);
         client.ClearDomainEvents();
@@ -71,13 +71,13 @@ public class ClientTests
     [Fact]
     public void ARegisteredClientRaisesItsEvent()
     {
-        var client = Client.Register(UserId, ClientKind.Basic, ClientType.Phone, " My phone ", 0, Now);
+        var client = Client.Register(UserId, ClientKind.Basic, ClientDeviceType.Phone, " My phone ", 0, Now);
 
         Assert.Equal(UserId, client.UserId);
         Assert.Equal(ClientKind.Basic, client.Kind);
         Assert.False(client.IsMain);
         Assert.Equal("My phone", client.Name);
-        Assert.Equal(ClientType.Phone, client.Type);
+        Assert.Equal(ClientDeviceType.Phone, client.DeviceType);
         var registered = Assert.IsType<ClientRegisteredDomainEvent>(Assert.Single(client.DomainEvents));
         Assert.Equal((client.Id, ClientKind.Basic, "My phone", false), (registered.ClientId, registered.Kind, registered.Name, registered.IsMain));
     }
@@ -86,15 +86,15 @@ public class ClientTests
     [Fact]
     public void AnEmptyNameGetsTheLabelOfTheTypeWithTheNextNumber()
     {
-        Assert.Equal("PC 1", Register(ClientType.Pc).Name);
-        Assert.Equal("PC 2", Register(ClientType.Pc, " ", sameTypeCount: 1).Name);
-        Assert.Equal("Phone 1", Register(ClientType.Phone).Name);
+        Assert.Equal("PC 1", Register(ClientDeviceType.Pc).Name);
+        Assert.Equal("PC 2", Register(ClientDeviceType.Pc, " ", sameTypeCount: 1).Name);
+        Assert.Equal("Phone 1", Register(ClientDeviceType.Phone).Name);
     }
 
     [Fact]
     public void AnInvalidNameIsRefused()
     {
-        AssertBroken<ClientNameMustBeValidRule>(() => Client.Register(UserId, ClientKind.PluginHost, ClientType.Pc, new string('n', 51), 0, Now));
+        AssertBroken<ClientNameMustBeValidRule>(() => Client.Register(UserId, ClientKind.PluginHost, ClientDeviceType.Pc, new string('n', 51), 0, Now));
     }
 
     [Fact]
@@ -164,7 +164,7 @@ public class ClientTests
     public void TheMainClientTakesNoChange()
     {
         var mainClientId = new ClientId(Guid.NewGuid());
-        var main = Client.CreateMain(mainClientId, UserId, Now);
+        var main = Client.CreateMain(mainClientId, UserId, "owner", Now);
 
         Assert.Equal(mainClientId, main.Id);
         Assert.Equal(ClientKind.Basic, main.Kind);

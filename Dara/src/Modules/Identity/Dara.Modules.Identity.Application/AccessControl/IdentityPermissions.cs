@@ -10,7 +10,6 @@ public static class IdentityPermissions
     public static readonly Permission ChangeUserEmail = new("change_user_email");
     public static readonly Permission ChangeUserPassword = new("change_user_password");
     public static readonly Permission CreateClientRegistrationCode = new("create_client_registration_code");
-    public static readonly Permission GrantUserManager = new("grant_user_manager");
 
     public static readonly Permission ActAsClient = new("act_as_client");
     public static readonly Permission GetClient = new("get_client");

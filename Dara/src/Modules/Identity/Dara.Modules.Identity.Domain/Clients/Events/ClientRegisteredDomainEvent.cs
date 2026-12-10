@@ -10,5 +10,5 @@ public record ClientRegisteredDomainEvent(
     ClientId ClientId,
     ClientKind Kind,
     string Name,
-    ClientType Type,
+    ClientDeviceType DeviceType,
     bool IsMain) : DomainEventBase;

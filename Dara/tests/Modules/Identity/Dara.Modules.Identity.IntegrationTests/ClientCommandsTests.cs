@@ -46,7 +46,7 @@ public class ClientCommandsTests
         Assert.Empty(user.ClientRegistrationCodes);
         var registered = await host.ReadAsync(r => r.Query<Client>().Single(c => !c.IsMain));
         Assert.Equal(client.ClientId, registered.Id.Value);
-        Assert.Equal(ClientType.Phone, registered.Type);
+        Assert.Equal(ClientDeviceType.Phone, registered.DeviceType);
         Assert.Equal("Phone 1", registered.Name);
 
         var session = await host.ReadAsync(r => r.Query<UserSession>().Single(s => s.Mode == SessionMode.Tokens));
@@ -239,7 +239,7 @@ public class ClientCommandsTests
         Assert.Equal([first.ClientId, second.ClientId], all.Skip(1).Select(c => c.ClientId));
         var changed = all[1];
         Assert.Equal("Work PC", changed.Name);
-        Assert.Equal("Pc", changed.ClientType);
+        Assert.Equal("Pc", changed.ClientDeviceType);
 
         Assert.Equal("Work PC", (await host.QueryAsync<GetClientQuery, ClientDto?>(new GetClientQuery(first.ClientId)))!.Name);
         Assert.Equal("Phone 1", (await host.QueryAsync<GetClientQuery, ClientDto?>(new GetClientQuery(second.ClientId)))!.Name);

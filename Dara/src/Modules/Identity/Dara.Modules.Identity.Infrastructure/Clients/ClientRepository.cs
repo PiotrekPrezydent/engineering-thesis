@@ -35,8 +35,8 @@ public class ClientRepository : IClientRepository
         return await _context.Clients.FirstAsync(c => c.UserId == userId && c.IsMain);
     }
 
-    public async Task<int> CountClientsAsync(UserId userId, ClientType type)
+    public async Task<int> CountClientsAsync(UserId userId, ClientDeviceType deviceType)
     {
-        return await _context.Clients.CountAsync(c => c.UserId == userId && c.Type == type);
+        return await _context.Clients.CountAsync(c => c.UserId == userId && c.DeviceType == deviceType);
     }
 }

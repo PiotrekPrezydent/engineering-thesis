@@ -12,16 +12,13 @@ namespace Dara.Modules.Identity.Domain.Clients;
 // account or its other clients; a revoked client takes no change at all
 public class Client : Entity, IAggregateRoot
 {
-    // the main client is the panel of the account, its name never changes
-    public const string MainClientName = "Panel";
-
     public ClientId Id { get; private set; }
     public UserId UserId { get; private set; }
     public ClientKind Kind { get; private set; }
     // one per account, created with it
     public bool IsMain { get; private set; }
     public string Name { get; private set; }
-    public ClientType Type { get; private set; }
+    public ClientDeviceType DeviceType { get; private set; }
     // the open code of the panel, null when none was issued or it was used
     public ClientLoginCode? LoginCode { get; private set; }
     public DateTime RegisteredAt { get; private set; }
@@ -31,35 +28,36 @@ public class Client : Entity, IAggregateRoot
 
     private Client() { }
 
-    private Client(ClientId id, UserId userId, ClientKind kind, bool isMain, string name, ClientType type, DateTime now)
+    private Client(ClientId id, UserId userId, ClientKind kind, bool isMain, string name, ClientDeviceType deviceType, DateTime now)
     {
         Id = id;
         UserId = userId;
         Kind = kind;
         IsMain = isMain;
         Name = name;
-        Type = type;
+        DeviceType = deviceType;
         RegisteredAt = now;
 
-        AddDomainEvent(new ClientRegisteredDomainEvent(userId, id, kind, name, type, isMain));
+        AddDomainEvent(new ClientRegisteredDomainEvent(userId, id, kind, name, deviceType, isMain));
     }
 
     // the application has used up the registration code of the account in the same unit of work; an empty name gets
-    // the label of the type with a number from the count of the clients of this type in the account (revoked ones
+    // the label of the device type with a number from the count of the clients of this type in the account (revoked ones
     // too, so a default name is not reused; two parallel registrations may get the same number, names need not be
     // unique)
-    public static Client Register(UserId userId, ClientKind kind, ClientType type, string? name, int sameTypeCount, DateTime now)
+    public static Client Register(UserId userId, ClientKind kind, ClientDeviceType deviceType, string? name, int sameTypeCount, DateTime now)
     {
-        var clientName = string.IsNullOrWhiteSpace(name) ? ClientTypeLabels.DefaultName(type, sameTypeCount) : name.Trim();
+        var clientName = string.IsNullOrWhiteSpace(name) ? ClientDeviceTypeLabels.DefaultName(deviceType, sameTypeCount) : name.Trim();
         CheckStaticRule(new ClientNameMustBeValidRule(clientName));
 
-        return new Client(new ClientId(Guid.NewGuid()), userId, kind, isMain: false, clientName, type, now);
+        return new Client(new ClientId(Guid.NewGuid()), userId, kind, isMain: false, clientName, deviceType, now);
     }
 
-    // created with the account, in the same unit of work; the account already knows the id
-    public static Client CreateMain(ClientId mainClientId, UserId userId, DateTime now)
+    // created with the account, in the same unit of work; the account already knows the id. The name is the login of the
+    // account, neither of them changes
+    public static Client CreateMain(ClientId mainClientId, UserId userId, string login, DateTime now)
     {
-        return new Client(mainClientId, userId, ClientKind.Basic, isMain: true, MainClientName, ClientType.Other, now);
+        return new Client(mainClientId, userId, ClientKind.Basic, isMain: true, login, ClientDeviceType.Other, now);
     }
 
     // a client of another account looks to the caller like an unknown one or breaks this rule
