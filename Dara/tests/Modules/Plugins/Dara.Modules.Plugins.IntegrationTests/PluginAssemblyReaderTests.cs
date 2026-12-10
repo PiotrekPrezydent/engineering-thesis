@@ -2,8 +2,8 @@ using System.Security.Cryptography;
 using Dara.Modules.Plugins.Application.Releases;
 using Dara.Modules.Plugins.Domain.Common;
 using Dara.Modules.Plugins.Domain.FileStorageServers;
-using Dara.Modules.Plugins.Domain.PluginCollections;
 using Dara.Modules.Plugins.Domain.Plugins;
+using Dara.Modules.Plugins.Domain.Plugins.Releases;
 using Dara.Modules.Plugins.Domain.Types;
 using Dara.Modules.Plugins.Infrastructure.Releases;
 
@@ -22,8 +22,6 @@ public class PluginAssemblyReaderTests
         """;
 
     private const string FilesPlugin = Usings + """
-        [assembly: System.Reflection.AssemblyInformationalVersion("1.2.3-beta+abc123")]
-
         namespace Sample.Plugin;
 
         public enum Color { Red, Green = 5, Blue = 2 }
@@ -74,28 +72,27 @@ public class PluginAssemblyReaderTests
         return Assert.IsType<AssemblyRejected>(Reader.Read(TestAssemblies.Compile(source))).Problems;
     }
 
-    private static string Plugin(string members)
+    private static string Source(string members)
     {
         return Usings + "namespace Sample.Plugin;\n" + members;
     }
 
     [Fact]
-    public void HashVersionAndFunctionsOfPublicClassesAreRead()
+    public void HashAndMethodsOfPublicClassesWithAnEmptyConstructorAreRead()
     {
         var bytes = TestAssemblies.Compile(FilesPlugin);
 
         var contents = Assert.IsType<AssemblyRead>(Reader.Read(bytes)).Contents;
 
         Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(bytes)), contents.Hash);
-        Assert.Equal("1.2.3-beta", contents.Version);
-        Assert.Equal(["Files.Save", "Files.Find", "Files.Dim", "Files.Count"], contents.Functions.Select(f => f.Name));
-        Assert.All(contents.Functions, f => Assert.Equal("Sample.Plugin.Files", f.TypeFullName));
+        Assert.Equal(["Files.Save", "Files.Find", "Files.Dim", "Files.Count"], contents.Methods.Select(m => m.Key));
+        Assert.All(contents.Methods, m => Assert.Equal("Sample.Plugin.Files", m.TypeFullName));
     }
 
     [Fact]
     public void TaskResultAndConstraintsAreMappedAndCancellationTokenIsLeftOut()
     {
-        var save = ReadContents(FilesPlugin).Functions.Single(f => f.Name == "Files.Save");
+        var save = ReadContents(FilesPlugin).Methods.Single(m => m.Key == "Files.Save");
 
         Assert.Equal(["path", "content", "overwrite"], save.Parameters.Select(p => p.Name));
         Assert.Equal(new StringType { Pattern = "^[a-z/]+$" }, save.FindParameter("path")!.Type);
@@ -105,15 +102,15 @@ public class PluginAssemblyReaderTests
         Assert.Equal(new BooleanType(), overwrite.Type);
         Assert.False(overwrite.IsRequired);
         Assert.Equal("false", overwrite.DefaultJson);
-        Assert.Equal(new BooleanType(), save.Returns);
+        Assert.Equal(new BooleanType(), save.ReturnType);
     }
 
     [Fact]
     public void NullabilityEnumsAndDefaultsFollowMeai()
     {
-        var find = ReadContents(FilesPlugin).Functions.Single(f => f.Name == "Files.Find");
+        var find = ReadContents(FilesPlugin).Methods.Single(m => m.Key == "Files.Find");
 
-        Assert.Equal(new StringType { IsNullable = true }, find.Returns);
+        Assert.Equal(new StringType { IsNullable = true }, find.ReturnType);
         Assert.Equal(new StringType { IsNullable = true }, find.FindParameter("name")!.Type);
         Assert.Equal("null", find.FindParameter("name")!.DefaultJson);
         Assert.Equal(new StringType { Format = "uuid", IsNullable = true }, find.FindParameter("id")!.Type);
@@ -129,9 +126,9 @@ public class PluginAssemblyReaderTests
     [Fact]
     public void RangesAllowedValuesAndStructDefaults()
     {
-        var dim = ReadContents(FilesPlugin).Functions.Single(f => f.Name == "Files.Dim");
+        var dim = ReadContents(FilesPlugin).Methods.Single(m => m.Key == "Files.Dim");
 
-        Assert.Null(dim.Returns);
+        Assert.Null(dim.ReturnType);
         Assert.Equal(new IntegerType { Minimum = 0, Maximum = 10 }, dim.FindParameter("level")!.Type);
         Assert.Equal(new NumberType { Minimum = 0.5m, Maximum = 2.5m }, dim.FindParameter("speed")!.Type);
         Assert.Equal(["low", "high"], Assert.IsType<StringType>(dim.FindParameter("mode")!.Type).Enum!);
@@ -146,20 +143,10 @@ public class PluginAssemblyReaderTests
     [Fact]
     public void ValueTaskOfNullableIntegerIsNullableResult()
     {
-        var count = ReadContents(FilesPlugin).Functions.Single(f => f.Name == "Files.Count");
+        var count = ReadContents(FilesPlugin).Methods.Single(m => m.Key == "Files.Count");
 
-        Assert.Equal(new IntegerType { IsNullable = true }, count.Returns);
+        Assert.Equal(new IntegerType { IsNullable = true }, count.ReturnType);
         Assert.Empty(count.Parameters);
-    }
-
-    [Fact]
-    public void DescriptionsBecomeHints()
-    {
-        var hint = Assert.Single(ReadContents(FilesPlugin).Hints);
-
-        Assert.Equal("Files.Save", hint.FunctionName);
-        Assert.Equal("Saves text to a file", hint.Description);
-        Assert.Equal(new ParameterHint("path", "Where to save"), Assert.Single(hint.Parameters));
     }
 
     [Fact]
@@ -167,17 +154,18 @@ public class PluginAssemblyReaderTests
     {
         var contents = ReadContents(FilesPlugin);
 
-        var plugin = PluginCollection.Create(new UserId(Guid.NewGuid()), "Home", null,
-            FileStorageServer.Create("Test storage", "memory", "http://memory.test", null, isDefault: true)).AddPlugin([], "Files", contents);
+        var owner = new UserId(Guid.NewGuid());
+        var server = FileStorageServer.Register(owner, "Test storage", "memory", "http://memory.test", null);
+        var plugin = Plugin.Create(server, owner, [], "Files", null, contents, [new("Files.Save", "Saves text to a file", [])]);
 
-        Assert.Equal("Saves text to a file", plugin.FindDocumentation("Files.Save")!.Description);
-        Assert.Equal(4, plugin.CurrentRelease.Functions.Count);
+        Assert.Equal(4, plugin.CurrentRelease.Methods.Count);
+        Assert.Equal("Saves text to a file", plugin.GetDocumentationFor(plugin.CurrentReleaseId).FindMethod("Files.Save")!.Description);
     }
 
     [Fact]
     public void OverloadsAreRejected()
     {
-        var problems = ReadProblems(Plugin("public class Files { public void Save(string a) { } public void Save(string a, int b) { } }"));
+        var problems = ReadProblems(Source("public class Files { public void Save(string a) { } public void Save(string a, int b) { } }"));
 
         Assert.Contains(problems, p => p.StartsWith("Files.Save: overloads"));
     }
@@ -186,7 +174,7 @@ public class PluginAssemblyReaderTests
     public void ReferenceOutsideDotNetIsRejected()
     {
         var helper = TestAssemblies.Compile("namespace Sample.Helper; public class Point { }", "Sample.Helper");
-        var plugin = TestAssemblies.Compile(Plugin("public class Moves { public void Move(Sample.Helper.Point point) { } }"), "Sample.Plugin", helper);
+        var plugin = TestAssemblies.Compile(Source("public class Moves { public void Move(Sample.Helper.Point point) { } }"), "Sample.Plugin", helper);
 
         var problems = Assert.IsType<AssemblyRejected>(Reader.Read(plugin)).Problems;
 
@@ -209,15 +197,15 @@ public class PluginAssemblyReaderTests
     [InlineData("public class Data { public void Put([AllowedValues(1, 2)] string value) { } }", "Data.Put(value): [AllowedValues] must list text values")]
     public void UnsupportedSignaturesAreRejectedWithProblems(string members, string problem)
     {
-        Assert.Contains(ReadProblems(Plugin(members)), p => p.StartsWith(problem, StringComparison.Ordinal));
+        Assert.Contains(ReadProblems(Source(members)), p => p.StartsWith(problem, StringComparison.Ordinal));
     }
 
     [Fact]
-    public void FileWithoutFunctionsIsRejected()
+    public void FileWithoutMethodsIsRejected()
     {
-        var problems = ReadProblems(Plugin("internal class Hidden { public void Run() { } }"));
+        var problems = ReadProblems(Source("internal class Hidden { public void Run() { } }"));
 
-        Assert.Contains(problems, p => p.StartsWith("the file has no functions"));
+        Assert.Contains(problems, p => p.StartsWith("the file has no methods"));
     }
 
     [Fact]
@@ -231,16 +219,8 @@ public class PluginAssemblyReaderTests
     [Fact]
     public void AssemblyNamedLikeDotNetIsRejected()
     {
-        var bytes = TestAssemblies.Compile(Plugin("public class Data { public void Run() { } }"), "System.Collections");
+        var bytes = TestAssemblies.Compile(Source("public class Data { public void Run() { } }"), "System.Collections");
 
         Assert.Equal(["assembly name System.Collections is a name of .NET"], Assert.IsType<AssemblyRejected>(Reader.Read(bytes)).Problems);
-    }
-
-    [Fact]
-    public void VersionFallsBackToAssemblyVersion()
-    {
-        var contents = ReadContents(Plugin("public class Data { public void Run() { } }"));
-
-        Assert.Equal("0.0.0.0", contents.Version);
     }
 }

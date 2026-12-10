@@ -1,19 +1,11 @@
-using Dara.Modules.Identity.Integration;
-using Dara.Modules.Plugins.Application.Installations.EnableInstallation;
-using Dara.Modules.Plugins.Application.Installations.EnableInstallationFunction;
-using Dara.Modules.Plugins.Application.Installations.GetClientPlugins;
-using Dara.Modules.Plugins.Application.Installations.SetInstallationAutoUpdate;
-using Dara.Modules.Plugins.Application.Installations.SetInstallationVariable;
-using Dara.Modules.Plugins.Application.Installations.UninstallPlugin;
-using Dara.Modules.Plugins.Application.Installations.UpdateInstallation;
-using Dara.Modules.Plugins.Application.Plugins.BindParameter;
-using Dara.Modules.Plugins.Application.Plugins.DefineVariable;
-using Dara.Modules.Plugins.Application.Plugins.DescribeFunction;
-using Dara.Modules.Plugins.Application.Plugins.DescribeParameter;
-using Dara.Modules.Plugins.Application.Plugins.UploadRelease;
-using Dara.Modules.Plugins.Domain.Plugins;
-using Dara.Modules.Plugins.Domain.Types;
-using Dara.Modules.Plugins.Integration;
+using Dara.Modules.Identity.Integration.Clients;
+using Dara.Modules.Plugins.Application.Installations.Commands.ChangeInstallationSettings;
+using Dara.Modules.Plugins.Application.Installations.Commands.UninstallPlugin;
+using Dara.Modules.Plugins.Application.Installations.Queries.GetClientManifest;
+using Dara.Modules.Plugins.Application.Plugins.Commands.ChangeDocumentation;
+using Dara.Modules.Plugins.Domain.PluginInstallations.Settings;
+using Dara.Modules.Plugins.Domain.Plugins.Documentation;
+using Dara.Modules.Plugins.Integration.Installations;
 
 namespace Dara.Modules.Plugins.IntegrationTests.Application;
 
@@ -22,19 +14,13 @@ public class PublishedStateTests
 {
     private const string Members = "public class Tools { public void Run() { } public bool Dim(int c, int a, int b = 5) { return true; } }";
 
-    // the installation is confirmed and enabled, no function is enabled yet
-    private static async Task<(Guid ClientId, Guid PluginId, Guid InstallationId)> EnabledInstallationAsync(PluginsModuleHost host, byte[]? assembly = null)
-    {
-        var (_, clientId, _, pluginId, installationId) = await Scenario.InstalledPluginAsync(host, assembly ?? Scenario.Plugin(members: Members));
-        await host.ExecuteAsync(new EnableInstallationCommand(installationId));
-
-        return (clientId, pluginId, installationId);
-    }
-
-    private static async Task<Guid> FunctionIdAsync(PluginsModuleHost host, Guid clientId, string name)
-    {
-        return (await Scenario.GetInstallationsAsync(host, clientId)).Single().Functions.Single(f => f.Name == name).Id;
-    }
+    // an installation may set c and a, the model never sees b
+    private static readonly MethodDocumentation Dim = new("Tools.Dim", "Dims the light",
+    [
+        new ParameterDocumentation("c", "", IsConfigurable: true, IsHidden: false),
+        new ParameterDocumentation("a", "How bright", IsConfigurable: true, IsHidden: false),
+        new ParameterDocumentation("b", "", IsConfigurable: true, IsHidden: true)
+    ]);
 
     private static Task<InstalledPluginFunctionsChangedIntegrationEvent> WaitForStateAsync(
         PluginsModuleHost host, Guid installationId, Func<InstalledPluginFunctionsChangedIntegrationEvent, bool> match, string description)
@@ -43,23 +29,17 @@ public class PublishedStateTests
     }
 
     [Fact]
-    public async Task EnabledFunctionIsPublishedWithItsSignatureAndDescriptions()
+    public async Task InstalledMethodIsPublishedWithItsSignatureAndDescriptions()
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
-        var (clientId, pluginId, installationId) = await EnabledInstallationAsync(host);
-        await host.ExecuteAsync(new DescribeFunctionCommand(pluginId, "Tools.Dim", "Dims the light"));
-        await host.ExecuteAsync(new DescribeParameterCommand(pluginId, "Tools.Dim", "a", "How bright"));
-        // each description republishes the installation, enabling a function right away would race that cascade
-        await host.WaitForCascadesAsync();
+        var documentation = new MethodDocumentation("Tools.Dim", "Dims the light", [new ParameterDocumentation("a", "How bright", false, false)]);
 
-        await host.ExecuteAsync(new EnableInstallationFunctionCommand(installationId, "Tools.Dim"));
+        var (_, clientId, _, installationId) = await Scenario.InstalledPluginAsync(host, Scenario.Plugin(members: Members), documentation);
 
-        var functionId = await FunctionIdAsync(host, clientId, "Tools.Dim");
-        var state = await WaitForStateAsync(host, installationId, e => e.Functions.Any(f => f.Description == "Dims the light"), "a state with the described tool");
-        var tool = Assert.Single(state.Functions);
+        var state = await WaitForStateAsync(host, installationId, e => e.Functions.Count == 2, "a state with both tools");
+        var tool = state.Functions.Single(f => f.MethodKey == "Tools.Dim");
         Assert.Equal(clientId, state.ClientId);
-        Assert.Equal(functionId, tool.FunctionId);
-        Assert.Equal("Tools.Dim", tool.Name);
+        Assert.Equal("Dims the light", tool.Description);
         Assert.Equal(["c", "a", "b"], tool.Parameters.Select(p => p.Name));
         Assert.Equal([true, true, false], tool.Parameters.Select(p => p.IsRequired));
         Assert.Equal(["", "How bright", ""], tool.Parameters.Select(p => p.Description));
@@ -70,108 +50,92 @@ public class PublishedStateTests
     }
 
     [Fact]
-    public async Task FixedParameterIsLeftOutAndPresetOneIsOptionalWithTheValueOfTheInstallation()
+    public async Task FixedAndHiddenParametersAreLeftOutAndADefaultOneIsOptionalWithoutItsValue()
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
-        var (clientId, pluginId, installationId) = await EnabledInstallationAsync(host);
-        var fixedId = await host.ExecuteAsync<DefineVariableCommand, Guid>(new DefineVariableCommand(pluginId, "fixed", new IntegerType(), "1"));
-        var presetId = await host.ExecuteAsync<DefineVariableCommand, Guid>(new DefineVariableCommand(pluginId, "preset", new IntegerType(), "3"));
-        await host.ExecuteAsync(new BindParameterCommand(pluginId, "Tools.Dim", "a", fixedId, BindingMode.Fixed));
-        await host.ExecuteAsync(new BindParameterCommand(pluginId, "Tools.Dim", "c", presetId, BindingMode.Preset));
+        var (_, clientId, pluginId, installationId) = await Scenario.InstalledPluginAsync(host, Scenario.Plugin(members: Members), Dim);
+
+        await host.ExecuteAsync(new ChangeInstallationSettingsCommand(installationId, clientId,
+            [new FixedParameterValue("Tools.Dim", "a", "1"), new DefaultParameterValue("Tools.Dim", "c", "3")]));
+
+        var state = await WaitForStateAsync(host, installationId, e => e.Functions.Any(f => f.Parameters.Count == 1), "a state with the settings");
+        var parameter = Assert.Single(state.Functions.Single(f => f.MethodKey == "Tools.Dim").Parameters);
+        Assert.Equal(("c", false, null), (parameter.Name, parameter.IsRequired, parameter.DefaultJson));
+
+        // the next release has no a, so its limit is gone and the method waits for new settings
         await host.WaitForCascadesAsync();
-        await host.ExecuteAsync(new EnableInstallationFunctionCommand(installationId, "Tools.Dim"));
+        await Scenario.UploadReleaseAsync(host, pluginId, Scenario.Plugin("2.0.0", "public class Tools { public void Run() { } public bool Dim(int c) { return true; } }"));
+        await host.WaitForCascadesAsync();
+        await Scenario.ConfirmCurrentReleaseAsync(host, clientId, installationId, pluginId);
 
-        var byDefault = await WaitForStateAsync(host, installationId, e => e.Functions.Any(f => f.Parameters.Any(p => p.Name == "c" && p.DefaultJson == "3")), "the plugin default of the preset");
-        var tool = Assert.Single(byDefault.Functions);
-        Assert.Equal(["c", "b"], tool.Parameters.Select(p => p.Name));
-        var preset = tool.Parameters.Single(p => p.Name == "c");
-        Assert.False(preset.IsRequired);
-        Assert.Equal("3", preset.DefaultJson);
-
-        await host.ExecuteAsync(new SetInstallationVariableCommand(installationId, presetId, "7"));
-
-        var changed = await WaitForStateAsync(host, installationId, e => e.Functions.Any(f => f.Parameters.Any(p => p.Name == "c" && p.DefaultJson == "7")), "the value of the installation");
-        Assert.True(changed.Version > byDefault.Version);
-        Assert.Equal(clientId, changed.ClientId);
+        await WaitForStateAsync(host, installationId, e => e.SourceSequence > state.SourceSequence && e.Functions.All(f => f.MethodKey == "Tools.Run"), "a state without the method");
+        var installation = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
+        Assert.Equal([("a", true), ("c", false)], installation.Settings.Select(s => (s.ParameterName!, s.IsOutdated)));
     }
 
     [Fact]
-    public async Task UninstallPublishesAnEmptyStateWithANewerVersion()
+    public async Task UninstallPublishesANewerEmptyState()
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
-        var (clientId, pluginId, installationId) = await EnabledInstallationAsync(host);
-        await host.ExecuteAsync(new EnableInstallationFunctionCommand(installationId, "Tools.Run"));
-        var last = await WaitForStateAsync(host, installationId, e => e.Functions.Count == 1, "the tool");
+        var (_, clientId, _, installationId) = await Scenario.InstalledPluginAsync(host);
+        var last = await WaitForStateAsync(host, installationId, e => e.Functions.Count == 2, "the tools");
 
-        await host.ExecuteAsync(new UninstallPluginCommand(clientId, pluginId));
+        await host.ExecuteAsync(new UninstallPluginCommand(installationId, clientId));
 
-        var empty = await WaitForStateAsync(host, installationId, e => e.Functions.Count == 0 && e.Version > last.Version, "an empty state after uninstall");
+        var empty = await WaitForStateAsync(host, installationId, e => e.Functions.Count == 0 && e.SourceSequence > last.SourceSequence, "an empty state after uninstall");
         Assert.Equal(clientId, empty.ClientId);
     }
 
     [Fact]
-    public async Task RevokedClientPublishesAnEmptyStateWithANewerVersion()
+    public async Task RevokedClientPublishesANewerEmptyState()
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
-        var (userId, clientId, _, _, installationId) = await Scenario.InstalledPluginAsync(host, Scenario.Plugin(members: Members));
-        await host.ExecuteAsync(new EnableInstallationCommand(installationId));
-        await host.ExecuteAsync(new EnableInstallationFunctionCommand(installationId, "Tools.Run"));
-        var last = await WaitForStateAsync(host, installationId, e => e.Functions.Count == 1, "the tool");
+        var (userId, clientId, _, installationId) = await Scenario.InstalledPluginAsync(host);
+        var last = await WaitForStateAsync(host, installationId, e => e.Functions.Count == 2, "the tools");
 
-        await host.EventBus.PublishAsync(new UserClientRevokedIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, clientId, userId));
+        await host.EventBus.PublishAsync(new ClientRevokedIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, clientId, userId, ClientKinds.PluginHost));
 
-        await WaitForStateAsync(host, installationId, e => e.Functions.Count == 0 && e.Version > last.Version, "an empty state after the revoke");
+        await WaitForStateAsync(host, installationId, e => e.Functions.Count == 0 && e.SourceSequence > last.SourceSequence, "an empty state after the revoke");
     }
 
     [Fact]
     public async Task ChangedDescriptionPublishesTheStateAgain()
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
-        var (_, pluginId, installationId) = await EnabledInstallationAsync(host);
-        await host.ExecuteAsync(new EnableInstallationFunctionCommand(installationId, "Tools.Run"));
-        var before = await WaitForStateAsync(host, installationId, e => e.Functions.Count == 1, "the tool");
-        // a notification of an earlier change still in the outbox reads the new description with the old version
+        var (_, _, pluginId, installationId) = await Scenario.InstalledPluginAsync(host);
+        var before = await WaitForStateAsync(host, installationId, e => e.Functions.Count == 2, "the tools");
+        // a notification of an earlier change still in the outbox reads the new description with the old sequence
         await host.WaitForCascadesAsync();
 
-        await host.ExecuteAsync(new DescribeFunctionCommand(pluginId, "Tools.Run", "Runs the tool"));
+        await host.ExecuteAsync(new ChangeDocumentationCommand(pluginId, [new MethodDocumentation("Tools.Run", "Runs the tool", [])]));
 
         var after = await WaitForStateAsync(host, installationId, e => e.Functions.Any(f => f.Description == "Runs the tool"), "the new description");
-        Assert.True(after.Version > before.Version);
+        Assert.True(after.SourceSequence > before.SourceSequence);
     }
 
     [Fact]
-    public async Task ClientGetsTargetReleaseAvailableFunctionsBindingsAndMergedValues()
+    public async Task ManifestHasBothReleasesAndTheMethodsWithDefaultAndFixedValues()
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
-        var (clientId, pluginId, installationId) = await EnabledInstallationAsync(host);
-        var presetId = await host.ExecuteAsync<DefineVariableCommand, Guid>(new DefineVariableCommand(pluginId, "preset", new IntegerType(), "3"));
-        var otherId = await host.ExecuteAsync<DefineVariableCommand, Guid>(new DefineVariableCommand(pluginId, "other", new IntegerType(), "9"));
-        await host.ExecuteAsync(new BindParameterCommand(pluginId, "Tools.Dim", "a", presetId, BindingMode.Fixed));
-        await host.ExecuteAsync(new BindParameterCommand(pluginId, "Tools.Dim", "b", otherId, BindingMode.Preset));
-        await host.WaitForCascadesAsync();
-        await host.ExecuteAsync(new EnableInstallationFunctionCommand(installationId, "Tools.Dim"));
-        await host.ExecuteAsync(new SetInstallationVariableCommand(installationId, presetId, "7"));
+        var (_, clientId, pluginId, installationId) = await Scenario.InstalledPluginAsync(host, Scenario.Plugin(members: Members), Dim);
+        await host.ExecuteAsync(new ChangeInstallationSettingsCommand(installationId, clientId,
+            [new DisableMethod("Tools.Run"), new FixedParameterValue("Tools.Dim", "a", "7"), new DefaultParameterValue("Tools.Dim", "c", "3")]));
 
-        // the test updates by hand, the auto-update cascade would race it on the version of the installation
-        await host.ExecuteAsync(new SetInstallationAutoUpdateCommand(installationId, false));
-        var installedRelease = (await Scenario.GetPluginAsync(host, pluginId)).CurrentReleaseId;
-        var nextReleaseId = await host.ExecuteAsync<UploadReleaseCommand, Guid>(new UploadReleaseCommand(pluginId, Scenario.Plugin("2.0.0", Members)));
+        var nextReleaseId = await Scenario.UploadReleaseAsync(host, pluginId, Scenario.Plugin("2.0.0", Members));
         await host.WaitForCascadesAsync();
-        await host.ExecuteAsync(new UpdateInstallationCommand(installationId, nextReleaseId));
 
-        var plugin = Assert.Single(await host.QueryAsync<GetClientPluginsQuery, IReadOnlyList<ClientPluginDto>>(new GetClientPluginsQuery(clientId)));
+        var entry = Assert.Single(await Scenario.GetManifestAsync(host, clientId));
         var releases = (await Scenario.GetPluginAsync(host, pluginId)).Releases;
         var next = releases.Single(r => r.Id == nextReleaseId);
-        var installed = releases.Single(r => r.Id == installedRelease);
-        Assert.NotEqual(installedRelease, nextReleaseId);
-        Assert.Equal((installationId, "Tools", nextReleaseId, next.Hash, true), (plugin.PluginInstallationId, plugin.PluginName, plugin.ReleaseId, plugin.ReleaseHash, plugin.IsEnabled));
+        var installed = releases.Single(r => r.Id != nextReleaseId);
+        Assert.Equal((installationId, "Tools", next.Id, next.Hash), (entry.PluginInstallationId, entry.PluginName, entry.ReleaseId, entry.ReleaseHash));
         // the update is not confirmed yet, the client still runs the confirmed release
-        Assert.Equal((installed.Id, installed.Hash), (plugin.InstalledReleaseId, plugin.InstalledReleaseHash));
+        Assert.Equal((installed.Id, installed.Hash), (entry.InstalledReleaseId, entry.InstalledReleaseHash));
 
-        var function = Assert.Single(plugin.Functions);
-        Assert.Equal(await FunctionIdAsync(host, clientId, "Tools.Dim"), function.FunctionId);
-        Assert.Equal(("Sample.Plugin.Tools", "Dim"), (function.TypeName, function.MethodName));
-        Assert.Equal([new ClientBindingDto("a", "preset", "Fixed"), new ClientBindingDto("b", "other", "Preset")], function.Bindings);
-        Assert.Equal([new ClientVariableDto("other", "9"), new ClientVariableDto("preset", "7")], plugin.Variables);
+        var method = Assert.Single(entry.Methods);
+        Assert.Equal(("Tools.Dim", "Sample.Plugin.Tools", "Dim"), (method.MethodKey, method.TypeFullName, method.MethodName));
+        Assert.Equal([new ManifestValueDto("c", "3")], method.DefaultValues);
+        // the hidden parameter keeps its c# default
+        Assert.Equal([new ManifestValueDto("a", "7"), new ManifestValueDto("b", "5")], method.FixedValues);
     }
 }

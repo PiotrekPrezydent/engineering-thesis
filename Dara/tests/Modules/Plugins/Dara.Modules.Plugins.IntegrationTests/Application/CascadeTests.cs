@@ -1,6 +1,6 @@
-using Dara.Modules.Identity.Integration;
-using Dara.Modules.Plugins.Application.Collections.UnsubscribeCollection;
-using Dara.Modules.Plugins.Application.Plugins.RemovePlugin;
+using Dara.Modules.Identity.Integration.Clients;
+using Dara.Modules.Plugins.Application.Installations.Commands.InstallPlugin;
+using Dara.Modules.Plugins.Application.Plugins.Commands.RemovePlugin;
 
 namespace Dara.Modules.Plugins.IntegrationTests.Application;
 
@@ -18,7 +18,7 @@ public class CascadeTests
     public async Task RemovedPluginLeavesTheClient()
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
-        var (_, clientId, _, pluginId, _) = await Scenario.InstalledPluginAsync(host);
+        var (_, clientId, pluginId, _) = await Scenario.InstalledPluginAsync(host);
         Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
 
         await host.ExecuteAsync(new RemovePluginCommand(pluginId));
@@ -28,24 +28,14 @@ public class CascadeTests
     }
 
     [Fact]
-    public async Task UnsubscribedCollectionLeavesTheClient()
-    {
-        await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
-        var (userId, clientId, collectionId, _, _) = await Scenario.InstalledPluginAsync(host);
-
-        await host.ExecuteAsync(new UnsubscribeCollectionCommand(userId, collectionId));
-
-        await WaitForNoInstallationsAsync(host, clientId);
-    }
-
-    [Fact]
     public async Task RevokedClientLosesItsInstallations()
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
-        var (userId, clientId, _, _, _) = await Scenario.InstalledPluginAsync(host);
+        var (userId, clientId, pluginId, _) = await Scenario.InstalledPluginAsync(host);
 
-        await host.EventBus.PublishAsync(new UserClientRevokedIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, clientId, userId));
+        await host.EventBus.PublishAsync(new ClientRevokedIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, clientId, userId, ClientKinds.PluginHost));
 
         await WaitForNoInstallationsAsync(host, clientId);
+        await Assert.ThrowsAsync<ClientCannotHostPluginsException>(() => Scenario.InstallAsync(host, clientId, pluginId));
     }
 }

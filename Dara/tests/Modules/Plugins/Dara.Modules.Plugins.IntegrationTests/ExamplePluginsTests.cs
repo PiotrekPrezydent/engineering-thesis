@@ -3,7 +3,7 @@ using Dara.Modules.Plugins.Infrastructure.Releases;
 
 namespace Dara.Modules.Plugins.IntegrationTests;
 
-// the sample plugins of plugins, built as files next to the tests, pass the reader with every hint
+// the sample plugins of plugins, built as files next to the tests, pass the reader
 public class ExamplePluginsTests
 {
     private static readonly MetadataPluginAssemblyReader Reader = new();
@@ -14,10 +14,9 @@ public class ExamplePluginsTests
     [InlineData("Dara.Plugins.Music", new[] { "Music.Play", "Music.Pause", "Music.Skip", "Music.SetVolume" })]
     [InlineData("Dara.Plugins.RoomComputer",
         new[] { "RoomComputer.OpenPresentation", "RoomComputer.SwitchProjector", "RoomComputer.LockScreen", "RoomComputer.ScheduleShutdown" })]
-    public void ExamplePluginIsAcceptedWithDescriptionOfEveryFunctionAndParameter(string assemblyName, string[] functions)
+    public void ExamplePluginIsAcceptedWithEveryMethod(string assemblyName, string[] methodKeys)
     {
         var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, assemblyName + ".dll"));
-
         var result = Reader.Read(bytes);
 
         if (result is AssemblyRejected rejected)
@@ -26,11 +25,6 @@ public class ExamplePluginsTests
         }
 
         var contents = Assert.IsType<AssemblyRead>(result).Contents;
-        Assert.Equal("1.0.0", contents.Version);
-        Assert.Equal(functions.Order(), contents.Functions.Select(f => f.Name).Order());
-        Assert.All(contents.Hints, h => Assert.False(string.IsNullOrWhiteSpace(h.Description)));
-        Assert.Equal(
-            contents.Functions.Sum(f => f.Parameters.Count),
-            contents.Hints.Sum(h => h.Parameters.Count));
+        Assert.Equal(methodKeys.Order(), contents.Methods.Select(m => m.Key).Order());
     }
 }

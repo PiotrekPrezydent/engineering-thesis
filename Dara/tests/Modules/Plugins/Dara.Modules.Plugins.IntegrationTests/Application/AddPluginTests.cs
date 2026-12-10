@@ -1,39 +1,42 @@
 using System.Security.Cryptography;
 using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Plugins.Application.Files;
-using Dara.Modules.Plugins.Application.Plugins.GetCollectionPlugins;
-using Dara.Modules.Plugins.Domain.FileStorageServers;
+using Dara.Modules.Plugins.Application.Plugins.Commands.AddPlugin;
+using Dara.Modules.Plugins.Application.Plugins.Queries.GetPlugins;
 using Dara.Modules.Plugins.Application.Releases;
+using Dara.Modules.Plugins.Domain.Common;
+using Dara.Modules.Plugins.Domain.FileStorageServers;
+using Dara.Modules.Plugins.Domain.Plugins;
+using Dara.Modules.Plugins.Domain.Plugins.Documentation;
+using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Plugins.IntegrationTests.Application;
 
-// a plugin enters a collection with the first release read from its file
+// a plugin enters a server with the first release read from its file
 public class AddPluginTests
 {
-    private static Task<IReadOnlyList<PluginSummaryDto>> GetSummariesAsync(PluginsModuleHost host, Guid collectionId)
+    private static Task<int> CountPluginsAsync(PluginsModuleHost host)
     {
-        return host.QueryAsync<GetCollectionPluginsQuery, IReadOnlyList<PluginSummaryDto>>(new GetCollectionPluginsQuery(collectionId));
+        return host.ReadAsync(rm => rm.Query<Plugin>().CountAsync(Scenario.Token));
     }
 
     [Fact]
-    public async Task LightsPluginShowsDescribedFunctionsVersionAndItsFileOpensByHash()
+    public async Task LightsPluginShowsItsMethodsAndItsFileOpensByHash()
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
-        var (userId, _) = await Scenario.RegisterAccountAsync(host);
-        var collectionId = await Scenario.CreateCollectionAsync(host, userId);
+        var userId = Guid.NewGuid();
         var bytes = Scenario.Sample("Lights");
 
-        var pluginId = await Scenario.AddPluginAsync(host, collectionId, "Lights", bytes);
+        var pluginId = await Scenario.AddPluginAsync(host, userId, "Lights", bytes,
+            new MethodDocumentation("Lights.Switch", "Turns a light on or off", []));
 
         var plugin = await Scenario.GetPluginAsync(host, pluginId);
         Assert.Equal("Lights", plugin.Name);
-        Assert.Equal(collectionId, plugin.CollectionId);
-        Assert.Equal(["Lights.SetBrightness", "Lights.SetColor", "Lights.Switch"], plugin.Functions.Select(f => f.Name).Order());
-        Assert.All(plugin.Functions, f => Assert.False(string.IsNullOrWhiteSpace(f.Description)));
-        Assert.All(plugin.Functions.SelectMany(f => f.Parameters), p => Assert.False(string.IsNullOrWhiteSpace(p.Description)));
+        Assert.Equal((host.DefaultServer.Id.Value, userId), (plugin.ServerId, plugin.OwnerId));
+        Assert.Equal(["Lights.SetBrightness", "Lights.SetColor", "Lights.Switch"], plugin.Methods.Select(m => m.MethodKey).Order());
+        Assert.Equal("Turns a light on or off", plugin.Methods.Single(m => m.MethodKey == "Lights.Switch").Description);
         var release = Assert.Single(plugin.Releases);
         Assert.Equal(plugin.CurrentReleaseId, release.Id);
-        Assert.Equal("1.0.0", release.Version);
         Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(bytes)), release.Hash);
 
         await using var file = host.OpenFile(release.Hash);
@@ -42,63 +45,49 @@ public class AddPluginTests
         await file.CopyToAsync(copy, Scenario.Token);
         Assert.Equal(bytes, copy.ToArray());
 
-        var summary = Assert.Single(await GetSummariesAsync(host, collectionId));
-        Assert.Equal("1.0.0", summary.CurrentVersion);
+        var summary = Assert.Single(await host.QueryAsync<GetPluginsQuery, List<PluginSummaryDto>>(new GetPluginsQuery([pluginId], null, null)));
+        Assert.Equal((release.Id, release.UploadedAt), (summary.CurrentReleaseId, summary.CurrentReleaseUploadedAt));
     }
 
     [Fact]
     public async Task RejectedFileThrowsWithProblemsAndSavesNothing()
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
-        var collectionId = await Scenario.CreateCollectionAsync(host, Guid.NewGuid());
         var bytes = Scenario.Plugin(members: "public class Files { public void Save(string a) { } public void Save(string a, int b) { } }");
 
-        var exception = await Assert.ThrowsAsync<PluginAssemblyRejectedException>(() => Scenario.AddPluginAsync(host, collectionId, "Files", bytes));
+        var exception = await Assert.ThrowsAsync<PluginAssemblyRejectedException>(() => Scenario.AddPluginAsync(host, Guid.NewGuid(), "Files", bytes));
 
         Assert.Contains(exception.Problems, p => p.StartsWith("Files.Save: overloads"));
-        Assert.Empty(await GetSummariesAsync(host, collectionId));
-        Assert.Null(host.OpenFile(Convert.ToHexStringLower(SHA256.HashData(bytes))));
+        Assert.Equal(0, await CountPluginsAsync(host));
         Assert.Empty(host.Files.Keys);
     }
 
     [Fact]
-    public async Task DuplicateNameInACollectionThrows()
-    {
-        await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
-        var collectionId = await Scenario.CreateCollectionAsync(host, Guid.NewGuid());
-        await Scenario.AddPluginAsync(host, collectionId, "Lights", Scenario.Sample("Lights"));
-
-        await Assert.ThrowsAsync<BusinessRuleValidationException>(() => Scenario.AddPluginAsync(host, collectionId, "Lights", Scenario.Sample("Music")));
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task FileLiesInTheFolderOfItsCollectionOnTheDefaultServer(bool isDefault)
+    public async Task DuplicateNameOfAnOwnerOnAServerThrows()
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
         var userId = Guid.NewGuid();
-        var collectionId = await Scenario.CreateCollectionAsync(host, userId, isDefault: isDefault);
-        var bytes = Scenario.Sample("Lights");
+        await Scenario.AddPluginAsync(host, userId, "Lights", Scenario.Sample("Lights"));
 
-        var pluginId = await Scenario.AddPluginAsync(host, collectionId, "Lights", bytes);
+        await Assert.ThrowsAsync<BusinessRuleValidationException>(() => Scenario.AddPluginAsync(host, userId, "Lights", Scenario.Sample("Music")));
 
-        var hash = Convert.ToHexStringLower(SHA256.HashData(bytes));
-        var folder = isDefault ? $"server/{collectionId}" : $"users/{userId}/{collectionId}";
-        Assert.Equal([$"{host.DefaultServer.Url}/{folder}/{pluginId}/{hash}.dll"], host.Files.Keys);
+        // the name is taken only for the account
+        await Scenario.AddPluginAsync(host, Guid.NewGuid(), "Lights", Scenario.Sample("Lights"));
+        Assert.Equal(2, await CountPluginsAsync(host));
     }
 
     [Fact]
     public async Task ServerTypeWithoutHandlerFailsTheUploadAndSavesNothing()
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
-        var collectionId = await Scenario.CreateCollectionAsync(host, Guid.NewGuid());
-        var other = FileStorageServer.Create("Elsewhere", "s3", "https://s3.example/dara", null, isDefault: false);
+        var userId = Guid.NewGuid();
+        var other = FileStorageServer.Register(new UserId(userId), "Elsewhere", "s3", "https://s3.example/dara", null);
         await host.AddServerAsync(other);
-        await host.MoveCollectionToServerAsync(collectionId, other.Id);
 
-        var exception = await Assert.ThrowsAsync<UnknownFileStorageTypeException>(() => Scenario.AddPluginAsync(host, collectionId, "Lights", Scenario.Sample("Lights")));
-        Assert.Equal("s3", exception.TypeName);
-        Assert.Empty(await GetSummariesAsync(host, collectionId));
+        var exception = await Assert.ThrowsAsync<UnknownFileStorageTypeException>(() => host.ExecuteAsync<AddPluginCommand, Guid>(
+            new AddPluginCommand(other.Id.Value, userId, "Lights", null, Scenario.Sample("Lights"), null)));
+
+        Assert.Equal("s3", exception.ServerTypeName);
+        Assert.Equal(0, await CountPluginsAsync(host));
     }
 }

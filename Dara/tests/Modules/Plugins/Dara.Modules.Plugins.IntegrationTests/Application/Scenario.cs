@@ -1,13 +1,15 @@
-using Dara.Modules.Identity.Integration;
-using Dara.Modules.Plugins.Application.Collections.CreateCollection;
-using Dara.Modules.Plugins.Application.Installations.ConfirmInstallation;
-using Dara.Modules.Plugins.Application.Installations.GetClientInstallations;
-using Dara.Modules.Plugins.Application.Installations.InstallPlugin;
-using Dara.Modules.Plugins.Application.Plugins.AddPlugin;
-using Dara.Modules.Plugins.Application.Plugins.GetPlugin;
-using Dara.Modules.Plugins.Domain.ClientPluginRegistries;
-using Dara.Modules.Plugins.Domain.CollectionSubscribers;
+using Dara.Modules.Identity.Integration.Clients;
+using Dara.Modules.Plugins.Application.Installations.Commands.ConfirmInstallation;
+using Dara.Modules.Plugins.Application.Installations.Commands.InstallPlugin;
+using Dara.Modules.Plugins.Application.Installations.Dtos;
+using Dara.Modules.Plugins.Application.Installations.Queries.GetClientInstallations;
+using Dara.Modules.Plugins.Application.Installations.Queries.GetClientManifest;
+using Dara.Modules.Plugins.Application.Plugins.Commands.AddPlugin;
+using Dara.Modules.Plugins.Application.Plugins.Commands.UploadRelease;
+using Dara.Modules.Plugins.Application.Plugins.Queries.GetPlugin;
 using Dara.Modules.Plugins.Domain.Common;
+using Dara.Modules.Plugins.Domain.Plugins.Documentation;
+using Dara.Modules.Plugins.Domain.Subscribers;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Plugins.IntegrationTests.Application;
@@ -31,31 +33,30 @@ internal static class Scenario
         return TestAssemblies.Compile($"{Usings}[assembly: System.Reflection.AssemblyInformationalVersion(\"{version}\")]\nnamespace Sample.Plugin;\n{members}");
     }
 
-    // an account with one client, both known to the module when this returns
+    // an account with one plugin host, known to the module when this returns
     public static async Task<(Guid UserId, Guid ClientId)> RegisterAccountAsync(PluginsModuleHost host)
     {
         var userId = Guid.NewGuid();
         var clientId = Guid.NewGuid();
-        await host.EventBus.PublishAsync(new NewUserCreatedIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, userId, Guid.NewGuid()));
-        await host.EventBus.PublishAsync(new UserClientRegisteredIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, clientId, userId, "pc", "Pc"));
+        await host.EventBus.PublishAsync(new ClientRegisteredIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, clientId, userId, ClientKinds.PluginHost, "Pc", false));
 
         await PluginsModuleHost.WaitUntilAsync(
-            () => host.ReadAsync(async rm =>
-                await rm.Query<CollectionSubscriber>().AnyAsync(s => s.Id == new UserId(userId), Token)
-                && await rm.Query<ClientPluginRegistry>().AnyAsync(r => r.Id == new ClientId(clientId), Token)),
-            "the subscriber and the registry exist");
+            () => host.ReadAsync(rm => rm.Query<PluginSubscriber>().AnyAsync(s => s.Id == new ClientId(clientId), Token)),
+            "the subscriber exists");
 
         return (userId, clientId);
     }
 
-    public static Task<Guid> CreateCollectionAsync(PluginsModuleHost host, Guid creatorId, string name = "Home", bool isDefault = false)
+    // on the default server
+    public static Task<Guid> AddPluginAsync(PluginsModuleHost host, Guid ownerId, string name, byte[] assembly, params MethodDocumentation[] documentation)
     {
-        return host.ExecuteAsync<CreateCollectionCommand, Guid>(new CreateCollectionCommand(creatorId, name, null, isDefault));
+        return host.ExecuteAsync<AddPluginCommand, Guid>(new AddPluginCommand(null, ownerId, name, null, assembly, documentation));
     }
 
-    public static Task<Guid> AddPluginAsync(PluginsModuleHost host, Guid collectionId, string name, byte[] assembly)
+    // with a copy of the documentation of the previous release
+    public static Task<Guid> UploadReleaseAsync(PluginsModuleHost host, Guid pluginId, byte[] assembly)
     {
-        return host.ExecuteAsync<AddPluginCommand, Guid>(new AddPluginCommand(collectionId, name, assembly));
+        return host.ExecuteAsync<UploadReleaseCommand, Guid>(new UploadReleaseCommand(pluginId, assembly, null));
     }
 
     public static Task<Guid> InstallAsync(PluginsModuleHost host, Guid clientId, Guid pluginId)
@@ -68,9 +69,14 @@ internal static class Scenario
         return host.QueryAsync<GetPluginQuery, PluginDetailsDto>(new GetPluginQuery(pluginId));
     }
 
-    public static Task<IReadOnlyList<InstallationDto>> GetInstallationsAsync(PluginsModuleHost host, Guid clientId)
+    public static Task<List<InstallationDto>> GetInstallationsAsync(PluginsModuleHost host, Guid clientId)
     {
-        return host.QueryAsync<GetClientInstallationsQuery, IReadOnlyList<InstallationDto>>(new GetClientInstallationsQuery(clientId));
+        return host.QueryAsync<GetClientInstallationsQuery, List<InstallationDto>>(new GetClientInstallationsQuery(clientId));
+    }
+
+    public static Task<List<ManifestEntryDto>> GetManifestAsync(PluginsModuleHost host, Guid clientId)
+    {
+        return host.QueryAsync<GetClientManifestQuery, List<ManifestEntryDto>>(new GetClientManifestQuery(clientId));
     }
 
     // the client downloaded the current release and confirms it with the hash of the file
@@ -81,16 +87,15 @@ internal static class Scenario
         await host.ExecuteAsync(new ConfirmInstallationCommand(clientId, installationId, release.Id, release.Hash));
     }
 
-    // an account with a collection of its own, a plugin in it and the plugin installed and confirmed on its client
-    public static async Task<(Guid UserId, Guid ClientId, Guid CollectionId, Guid PluginId, Guid InstallationId)> InstalledPluginAsync(
-        PluginsModuleHost host, byte[]? assembly = null)
+    // an account with a plugin of its own, installed and confirmed on its client
+    public static async Task<(Guid UserId, Guid ClientId, Guid PluginId, Guid InstallationId)> InstalledPluginAsync(
+        PluginsModuleHost host, byte[]? assembly = null, params MethodDocumentation[] documentation)
     {
         var (userId, clientId) = await RegisterAccountAsync(host);
-        var collectionId = await CreateCollectionAsync(host, userId);
-        var pluginId = await AddPluginAsync(host, collectionId, "Tools", assembly ?? Plugin());
+        var pluginId = await AddPluginAsync(host, userId, "Tools", assembly ?? Plugin(), documentation);
         var installationId = await InstallAsync(host, clientId, pluginId);
         await ConfirmCurrentReleaseAsync(host, clientId, installationId, pluginId);
 
-        return (userId, clientId, collectionId, pluginId, installationId);
+        return (userId, clientId, pluginId, installationId);
     }
 }

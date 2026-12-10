@@ -1,28 +1,28 @@
-using Dara.Modules.Plugins.Domain.ClientPluginRegistries;
-using Dara.Modules.Plugins.Domain.CollectionSubscribers;
 using Dara.Modules.Plugins.Domain.Common;
 using Dara.Modules.Plugins.Domain.FileStorageServers;
-using Dara.Modules.Plugins.Domain.PluginCollections;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
+using Dara.Modules.Plugins.Domain.PluginInstallations.Settings;
 using Dara.Modules.Plugins.Domain.Plugins;
+using Dara.Modules.Plugins.Domain.Plugins.Documentation;
+using Dara.Modules.Plugins.Domain.Plugins.Releases;
+using Dara.Modules.Plugins.Domain.Plugins.Signatures;
+using Dara.Modules.Plugins.Domain.Subscribers;
 using Dara.Modules.Plugins.Domain.Types;
-using Dara.Modules.Plugins.Infrastructure;
-using Dara.Modules.Plugins.Infrastructure.ClientPluginRegistries;
-using Dara.Modules.Plugins.Infrastructure.CollectionSubscribers;
 using Dara.Modules.Plugins.Infrastructure.FileStorageServers;
-using Dara.Modules.Plugins.Infrastructure.PluginCollections;
+using Dara.Modules.Plugins.Infrastructure.Persistence;
 using Dara.Modules.Plugins.Infrastructure.PluginInstallations;
 using Dara.Modules.Plugins.Infrastructure.Plugins;
+using Dara.Modules.Plugins.Infrastructure.Subscribers;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Plugins.IntegrationTests;
 
-// the five aggregates through their repositories and a fresh context each time, like separate requests
+// the aggregates through their repositories and a fresh context each time, like separate requests
 public class PersistenceTests
 {
     private static readonly StringType Text = new();
 
-    private static readonly FunctionSignature Save = new("Dara.Samples.Files", "Save",
+    private static readonly MethodSignature Save = new("Dara.Samples.Files", "Save",
     [
         new("path", Text with { Pattern = "^[a-z/]+$", MaxLength = 50 }, true, null),
         new("mode", Text with { Enum = ["Append", "Replace"], IsNullable = true }, false, "\"Replace\""),
@@ -32,7 +32,10 @@ public class PersistenceTests
         AdditionalProperties = new BooleanType()
     });
 
-    private static readonly FunctionSignature Delete = new("Dara.Samples.Files", "Delete", [new("path", Text, true, null)], null);
+    private static readonly MethodSignature Delete = new("Dara.Samples.Files", "Delete", [new("path", Text, true, null)], null);
+
+    private static readonly MethodDocumentation SaveDocumentation = new("Files.Save", "Saves a file",
+        [new("path", "Where", IsConfigurable: true, IsHidden: false), new("size", "", IsConfigurable: true, IsHidden: true)]);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -43,56 +46,49 @@ public class PersistenceTests
         return new PluginsContext(new DbContextOptionsBuilder<PluginsContext>().UseInMemoryDatabase(_database).Options);
     }
 
-    private static AssemblyContents Contents(char hash, params FunctionSignature[] functions)
+    private static AssemblyContents Contents(char hash, params MethodSignature[] methods)
     {
-        return new AssemblyContents(new string(hash, 64), "1.0.0", functions, [new("Files.Save", "Saves a file", [new("path", "Where")])]);
+        return new AssemblyContents(new string(hash, 64), methods);
     }
 
-    private async Task<(PluginCollection Collection, Plugin Plugin)> SavePluginAsync()
+    private async Task<(FileStorageServer Server, Plugin Plugin)> SavePluginAsync()
     {
-        var server = FileStorageServer.Create("Test storage", "memory", "http://memory.test/dara-plugins", null, isDefault: true);
-        var collection = PluginCollection.Create(new UserId(Guid.NewGuid()), "Home", null, server, isDefault: true);
-        var plugin = collection.AddPlugin([], "Files", Contents('a', Save, Delete));
-        var size = plugin.DefineVariable("size", new IntegerType { Minimum = 1, Maximum = 5 }, "3");
-        plugin.BindParameter("Files.Save", "size", size, BindingMode.Preset);
+        var server = FileStorageServer.CreateDefault(
+            new FileStorageServerId(Guid.NewGuid()), new UserId(Guid.NewGuid()), "Test storage", "memory", "http://memory.test/dara-plugins", null);
+        var plugin = Plugin.Create(server, new UserId(Guid.NewGuid()), [], "Files", null, Contents('a', Save, Delete), [SaveDocumentation]);
 
         await using var context = Context();
         await new FileStorageServerRepository(context).AddAsync(server);
-        await new PluginCollectionRepository(context).AddAsync(collection);
         await new PluginRepository(context).AddAsync(plugin);
         await context.SaveChangesAsync(Token);
 
-        return (collection, plugin);
+        return (server, plugin);
     }
 
     [Fact]
-    public async Task PluginKeepsReleasesSignaturesDocumentationAndVariables()
+    public async Task PluginKeepsReleasesSignaturesAndDocumentation()
     {
-        var (collection, saved) = await SavePluginAsync();
+        var (server, saved) = await SavePluginAsync();
 
         await using var context = Context();
         var plugin = await new PluginRepository(context).GetByIdAsync(saved.Id);
 
-        Assert.Equal(collection.Id, plugin.CollectionId);
+        Assert.Equal((server.Id, saved.OwnerId), (plugin.ServerId, plugin.OwnerId));
         Assert.Equal(saved.CurrentReleaseId, plugin.CurrentRelease.Id);
-        var save = plugin.CurrentRelease.FindFunction("Files.Save")!;
+        var save = plugin.CurrentRelease.FindMethod("Files.Save")!;
         Assert.Equal(Save.Parameters.Select(p => (p.Name, p.IsRequired, p.DefaultJson)), save.Parameters.Select(p => (p.Name, p.IsRequired, p.DefaultJson)));
         Assert.Equal(Save.Parameters[0].Type, save.Parameters[0].Type);
         Assert.Equal(Save.Parameters[2].Type, save.Parameters[2].Type);
-        Assert.Equal(new NumberType { Minimum = 0.5m }, ((ObjectType)save.Returns!).Find("written")!.Type);
-        var returns = Assert.IsType<ObjectType>(save.Returns);
+        var returns = Assert.IsType<ObjectType>(save.ReturnType);
+        Assert.Equal(new NumberType { Minimum = 0.5m }, returns.Find("written")!.Type);
         Assert.IsType<BooleanType>(returns.AdditionalProperties);
         Assert.IsType<ArrayType>(returns.Find("tags")!.Type);
         Assert.Equal(["Append", "Replace"], Assert.IsType<StringType>(save.FindParameter("mode")!.Type).Enum!);
-        Assert.Null(plugin.CurrentRelease.FindFunction("Files.Delete")!.Returns);
+        Assert.Null(plugin.CurrentRelease.FindMethod("Files.Delete")!.ReturnType);
 
-        var documentation = plugin.FindDocumentation("Files.Save")!;
+        var documentation = Assert.Single(plugin.GetDocumentationFor(plugin.CurrentReleaseId).Methods);
         Assert.Equal("Saves a file", documentation.Description);
-        Assert.Equal("Where", documentation.FindParameter("path")!.Description);
-        var variable = Assert.Single(plugin.Variables);
-        Assert.Equal(new ParameterBinding(variable.Id, BindingMode.Preset), documentation.FindParameter("size")!.Binding);
-        Assert.Equal(new IntegerType { Minimum = 1, Maximum = 5 }, variable.Type);
-        Assert.Equal("3", variable.DefaultJson);
+        Assert.Equal(SaveDocumentation.Parameters, documentation.Parameters);
     }
 
     [Fact]
@@ -103,108 +99,75 @@ public class PersistenceTests
         await using (var context = Context())
         {
             var plugin = await new PluginRepository(context).GetByIdAsync(saved.Id);
-            plugin.DescribeParameter("Files.Save", "path", "Folder and name");
-            plugin.UnbindParameter("Files.Save", "size");
-            plugin.UploadRelease(await new PluginCollectionRepository(context).GetByIdAsync(plugin.CollectionId), Contents('b', Save));
-            plugin.SetAutoUpdatePolicy(true);
+            plugin.ChangeDocumentation([SaveDocumentation with { Description = "Writes a file" }]);
+            plugin.UploadRelease(await new FileStorageServerRepository(context).GetByIdAsync(plugin.ServerId), Contents('b', Save));
+            plugin.ChangeDetails([], "My files", "Files of the house");
             await context.SaveChangesAsync(Token);
         }
 
         await using (var context = Context())
         {
-            var plugin = await new PluginRepository(context).GetByIdAsync(saved.Id);
+            var plugins = new PluginRepository(context);
+            var plugin = Assert.Single(await plugins.GetByOwnerOnServerAsync(saved.ServerId, saved.OwnerId));
 
+            Assert.Equal(("My files", "Files of the house"), (plugin.Name, plugin.Description));
             Assert.Equal(2, plugin.Releases.Count);
             Assert.Equal(new string('b', 64), plugin.CurrentRelease.Hash);
-            Assert.True(plugin.AllowsAutoUpdate);
-            var documentation = plugin.FindDocumentation("Files.Save")!;
-            Assert.Equal("Folder and name", documentation.FindParameter("path")!.Description);
-            Assert.Null(documentation.FindParameter("size")!.Binding);
-            Assert.Single(await new PluginRepository(context).GetByCollectionAsync(plugin.CollectionId));
+            Assert.Equal(3, plugin.Documentations.Count);
+            Assert.Equal("Writes a file", plugin.GetDocumentationFor(plugin.CurrentReleaseId).FindMethod("Files.Save")!.Description);
+            Assert.Equal(1, await plugins.CountLiveOnServerAsync(saved.ServerId));
         }
     }
 
     [Fact]
-    public async Task DefaultCollectionsAndSubscriptionsAreFound()
+    public async Task SubscriberAndInstallationAreSavedTogetherAndRemovedTogether()
     {
-        var (collection, _) = await SavePluginAsync();
-        var user = new UserId(Guid.NewGuid());
-
-        await using (var context = Context())
-        {
-            var defaults = await new PluginCollectionRepository(context).GetDefaultAsync();
-            await new CollectionSubscriberRepository(context).AddAsync(CollectionSubscriber.Create(user, defaults.Select(c => c.Id).ToList()));
-            await context.SaveChangesAsync(Token);
-        }
-
-        await using (var context = Context())
-        {
-            var subscriber = await new CollectionSubscriberRepository(context).GetByIdAsync(user);
-            Assert.True(subscriber.IsSubscribed(collection.Id));
-
-            subscriber.Unsubscribe(collection.Id);
-            await context.SaveChangesAsync(Token);
-        }
-
-        await using (var context = Context())
-        {
-            Assert.Empty((await new CollectionSubscriberRepository(context).GetByIdAsync(user)).Subscriptions);
-        }
-    }
-
-    [Fact]
-    public async Task RegistryAndInstallationAreSavedTogetherAndRemovedTogether()
-    {
-        var (collection, plugin) = await SavePluginAsync();
-        var owner = CollectionSubscriber.Create(new UserId(Guid.NewGuid()), [collection.Id]);
+        var (_, plugin) = await SavePluginAsync();
         var clientId = new ClientId(Guid.NewGuid());
+        var userId = new UserId(Guid.NewGuid());
 
         await using (var context = Context())
         {
-            var registry = ClientPluginRegistry.Create(clientId, owner.Id);
-            var installation = registry.AddPlugin(plugin, owner);
-            await new ClientPluginRegistryRepository(context).AddAsync(registry);
-            await new PluginInstallationRepository(context).AddAsync(installation);
+            var subscriber = PluginSubscriber.Register(clientId, userId);
+            await new PluginSubscriberRepository(context).AddAsync(subscriber);
+            await new PluginInstallationRepository(context).AddAsync(PluginInstallation.Create(subscriber, plugin));
             await context.SaveChangesAsync(Token);
         }
 
         await using (var context = Context())
         {
-            Assert.Equal(clientId, Assert.Single(await new ClientPluginRegistryRepository(context).GetWithPluginAsync(plugin.Id)).Id);
-            Assert.Single(await new ClientPluginRegistryRepository(context).GetByOwnerAsync(owner.Id));
-            var installation = await new PluginInstallationRepository(context).GetByClientAndPluginAsync(clientId, plugin.Id);
-            Assert.Equal(InstallationStatus.Pending, installation!.Status);
-        }
-
-        await using (var context = Context())
-        {
-            var registries = new ClientPluginRegistryRepository(context);
+            var subscribers = new PluginSubscriberRepository(context);
             var installations = new PluginInstallationRepository(context);
-            var registry = await registries.GetByIdAsync(clientId);
+            var subscriber = await subscribers.FindByIdAsync(clientId);
+            Assert.Equal(userId, subscriber!.UserId);
+            Assert.True(await installations.ExistsAsync(clientId, plugin.Id));
+            Assert.Single(await installations.GetByPluginAsync(plugin.Id));
+            var installation = Assert.Single(await installations.GetBySubscriberAsync(clientId));
+            Assert.Equal(InstallationStatus.Pending, installation.Status);
 
-            foreach (var removed in registry.RemovePlugin(plugin.Id, await installations.GetByClientAsync(clientId)))
-            {
-                installations.Remove(removed);
-            }
-
+            installations.Remove(installation);
+            subscribers.Remove(subscriber);
             await context.SaveChangesAsync(Token);
         }
 
         await using (var context = Context())
         {
-            Assert.Empty((await new ClientPluginRegistryRepository(context).GetByIdAsync(clientId)).Plugins);
-            Assert.Empty(await new PluginInstallationRepository(context).GetByClientAsync(clientId));
-            Assert.Empty(await new ClientPluginRegistryRepository(context).GetWithPluginAsync(plugin.Id));
+            Assert.Null(await new PluginSubscriberRepository(context).FindByIdAsync(clientId));
+            Assert.False(await new PluginInstallationRepository(context).ExistsAsync(clientId, plugin.Id));
         }
     }
 
     [Fact]
-    public async Task InstallationKeepsFunctionIdsVariableValuesAndVersion()
+    public async Task InstallationKeepsItsReleasesAndSettings()
     {
-        var (collection, plugin) = await SavePluginAsync();
-        var owner = CollectionSubscriber.Create(new UserId(Guid.NewGuid()), [collection.Id]);
-        var installation = ClientPluginRegistry.Create(new ClientId(Guid.NewGuid()), owner.Id).AddPlugin(plugin, owner);
-        var variableId = plugin.Variables.Single().Id;
+        var (_, plugin) = await SavePluginAsync();
+        var installation = PluginInstallation.Create(PluginSubscriber.Register(new ClientId(Guid.NewGuid()), new UserId(Guid.NewGuid())), plugin);
+        InstallationSetting[] settings =
+        [
+            new DisableMethod("Files.Delete"),
+            new DefaultParameterValue("Files.Save", "path", "\"home\""),
+            new FixedParameterValue("Files.Save", "size", "4")
+        ];
 
         await using (var context = Context())
         {
@@ -212,15 +175,11 @@ public class PersistenceTests
             await context.SaveChangesAsync(Token);
         }
 
-        InstallationFunctionId saveId;
         await using (var context = Context())
         {
             var loaded = await new PluginInstallationRepository(context).GetByIdAsync(installation.Id);
             loaded.ConfirmInstalled(plugin, loaded.TargetReleaseId, new string('a', 64));
-            loaded.Enable();
-            loaded.EnableFunction("Files.Save");
-            loaded.SetVariable(plugin, variableId, "4");
-            saveId = loaded.Functions.Single(f => f.FunctionName == "Files.Save").Id;
+            loaded.ChangeSettings(plugin, settings);
             await context.SaveChangesAsync(Token);
         }
 
@@ -229,61 +188,22 @@ public class PersistenceTests
             var loaded = await new PluginInstallationRepository(context).GetByIdAsync(installation.Id);
 
             Assert.Equal(InstallationStatus.Installed, loaded.Status);
-            Assert.Equal(5, loaded.Version);
-            Assert.Equal(saveId, Assert.Single(loaded.GetAvailableFunctions()).Id);
-            Assert.Equal(new VariableValue(variableId, "4"), Assert.Single(loaded.VariableValues));
+            Assert.Equal(plugin.CurrentReleaseId, loaded.InstalledReleaseId);
+            Assert.Equal(settings, loaded.Settings);
         }
-    }
-
-    [Fact]
-    public async Task OlderCopyOfInstallationCannotOverwriteNewerVersion()
-    {
-        var (collection, plugin) = await SavePluginAsync();
-        var owner = CollectionSubscriber.Create(new UserId(Guid.NewGuid()), [collection.Id]);
-        var installation = ClientPluginRegistry.Create(new ClientId(Guid.NewGuid()), owner.Id).AddPlugin(plugin, owner);
-        await using (var context = Context())
-        {
-            await new PluginInstallationRepository(context).AddAsync(installation);
-            await context.SaveChangesAsync(Token);
-        }
-
-        await using var first = Context();
-        await using var second = Context();
-        var firstCopy = await new PluginInstallationRepository(first).GetByIdAsync(installation.Id);
-        var secondCopy = await new PluginInstallationRepository(second).GetByIdAsync(installation.Id);
-
-        firstCopy.Republish();
-        await first.SaveChangesAsync(Token);
-        secondCopy.ReportFailure(secondCopy.TargetReleaseId, "late");
-
-        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => second.SaveChangesAsync(Token));
     }
 
     [Fact]
     public async Task FileStorageServerAndPlacesOfFilesAreSaved()
     {
-        var (collection, saved) = await SavePluginAsync();
+        var (savedServer, saved) = await SavePluginAsync();
 
-        await using (var context = Context())
-        {
-            var release = (await new PluginRepository(context).GetByIdAsync(saved.Id)).CurrentRelease;
-            release.MarkValidated(new DateTime(2026, 12, 3, 12, 0, 0, DateTimeKind.Utc));
-            await context.SaveChangesAsync(Token);
-        }
+        await using var context = Context();
+        var server = await new FileStorageServerRepository(context).GetDefaultAsync();
+        Assert.Equal((savedServer.Id, savedServer.OwnerId), (server.Id, server.OwnerId));
+        Assert.Equal(("Test storage", "memory", "http://memory.test/dara-plugins", "{}"), (server.Name, server.ServerTypeName, server.Url, server.AuthConfig));
 
-        await using (var context = Context())
-        {
-            var server = await new FileStorageServerRepository(context).GetDefaultAsync();
-            Assert.Equal(("Test storage", "memory", "http://memory.test/dara-plugins", "{}"), (server.Name, server.TypeName, server.Url, server.AuthConfig));
-
-            var loaded = await new PluginCollectionRepository(context).GetByIdAsync(collection.Id);
-            Assert.Equal((server.Id, $"server/{collection.Id.Value}"), (loaded.FileStorageServerId, loaded.ContainerPath));
-
-            var release = (await new PluginRepository(context).GetByIdAsync(saved.Id)).CurrentRelease;
-            Assert.Equal(server.Id, release.FileStorageServerId);
-            Assert.Equal(loaded.ContainerPath, release.ContainerPath);
-            Assert.Equal($"{saved.Id.Value}/{new string('a', 64)}.dll", release.RemoteFileName);
-            Assert.Equal(new DateTime(2026, 12, 3, 12, 0, 0, DateTimeKind.Utc), release.LastValidatedAt);
-        }
+        var release = (await new PluginRepository(context).GetByIdAsync(saved.Id)).CurrentRelease;
+        Assert.Equal($"users/{saved.OwnerId.Value}/{saved.Id.Value}/{new string('a', 64)}.dll", release.FileKey);
     }
 }

@@ -1,52 +1,55 @@
 using Dara.BuildingBlocks.Domain.Exceptions;
-using Dara.Modules.Plugins.Application.Installations.ConfirmInstallation;
-using Dara.Modules.Plugins.Application.Installations.EnableInstallation;
-using Dara.Modules.Plugins.Application.Installations.EnableInstallationFunction;
-using Dara.Modules.Plugins.Application.Installations.GetAvailablePlugins;
-using Dara.Modules.Plugins.Application.Installations.ReportInstallationFailure;
+using Dara.Modules.Plugins.Application.Installations.Commands.ChangeInstallationSettings;
+using Dara.Modules.Plugins.Application.Installations.Commands.ConfirmInstallation;
+using Dara.Modules.Plugins.Application.Installations.Commands.InstallPlugin;
+using Dara.Modules.Plugins.Application.Installations.Commands.ReportInstallationFailure;
+using Dara.Modules.Plugins.Application.Installations.Dtos;
+using Dara.Modules.Plugins.Application.Plugins.Queries.GetPlugins;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
+using Dara.Modules.Plugins.Domain.PluginInstallations.Settings;
 
 namespace Dara.Modules.Plugins.IntegrationTests.Application;
 
-// a plugin goes from the collection to a client: install, confirm by the client, switch on
+// a plugin goes from the server to a client: install, confirm by the client, change the settings
 public class InstallationFlowTests
 {
+    private static Task<List<PluginSummaryDto>> GetInstallableAsync(PluginsModuleHost host, Guid pluginId, Guid clientId)
+    {
+        return host.QueryAsync<GetPluginsQuery, List<PluginSummaryDto>>(new GetPluginsQuery([pluginId], null, clientId));
+    }
+
     [Fact]
-    public async Task InstallConfirmEnableAndEnableFunction()
+    public async Task InstallConfirmAndDisableAMethod()
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
         var (userId, clientId) = await Scenario.RegisterAccountAsync(host);
-        var collectionId = await Scenario.CreateCollectionAsync(host, userId);
-        var pluginId = await Scenario.AddPluginAsync(host, collectionId, "Lights", Scenario.Sample("Lights"));
-
-        var available = Assert.Single(await host.QueryAsync<GetAvailablePluginsQuery, IReadOnlyList<AvailablePluginDto>>(new GetAvailablePluginsQuery(clientId)));
-        Assert.Equal(pluginId, available.PluginId);
-        Assert.False(available.IsInstalled);
+        var pluginId = await Scenario.AddPluginAsync(host, userId, "Lights", Scenario.Sample("Lights"));
+        Assert.False(Assert.Single(await GetInstallableAsync(host, pluginId, clientId)).IsInstalled);
 
         var installationId = await Scenario.InstallAsync(host, clientId, pluginId);
 
         var pending = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
-        Assert.Equal(installationId, pending.Id);
+        Assert.Equal((installationId, clientId), (pending.Id, pending.SubscriberId));
         Assert.Equal(InstallationStatus.Pending, pending.Status);
-        Assert.Empty(pending.Functions);
-        Assert.False(pending.IsEnabled);
-        Assert.True(Assert.Single(await host.QueryAsync<GetAvailablePluginsQuery, IReadOnlyList<AvailablePluginDto>>(new GetAvailablePluginsQuery(clientId))).IsInstalled);
+        Assert.Empty(Assert.Single(await Scenario.GetManifestAsync(host, clientId)).Methods);
+        Assert.True(Assert.Single(await GetInstallableAsync(host, pluginId, clientId)).IsInstalled);
+        await Assert.ThrowsAsync<PluginAlreadyInstalledException>(() => Scenario.InstallAsync(host, clientId, pluginId));
 
         await Scenario.ConfirmCurrentReleaseAsync(host, clientId, installationId, pluginId);
 
         var installed = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
         Assert.Equal(InstallationStatus.Installed, installed.Status);
-        Assert.Equal("1.0.0", installed.InstalledVersion);
-        Assert.Equal(3, installed.Functions.Count);
-        Assert.All(installed.Functions, f => Assert.False(f.IsEnabled));
-        Assert.All(installed.Functions, f => Assert.False(string.IsNullOrWhiteSpace(f.Description)));
+        Assert.Equal(installed.TargetReleaseId, installed.InstalledReleaseId);
+        Assert.Equal(3, installed.Methods.Count);
+        Assert.Equal(3, Assert.Single(await Scenario.GetManifestAsync(host, clientId)).Methods.Count);
 
-        await host.ExecuteAsync(new EnableInstallationCommand(installationId));
-        await host.ExecuteAsync(new EnableInstallationFunctionCommand(installationId, "Lights.Switch"));
+        await host.ExecuteAsync(new ChangeInstallationSettingsCommand(installationId, clientId, [new DisableMethod("Lights.Switch")]));
 
-        var enabled = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
-        Assert.True(enabled.IsEnabled);
-        Assert.Equal(["Lights.Switch"], enabled.Functions.Where(f => f.IsEnabled).Select(f => f.Name));
+        var changed = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
+        Assert.Equal(new InstallationSettingDto("disable_method", "Lights.Switch", null, null, false), Assert.Single(changed.Settings));
+        Assert.Equal(
+            ["Lights.SetBrightness", "Lights.SetColor"],
+            Assert.Single(await Scenario.GetManifestAsync(host, clientId)).Methods.Select(m => m.MethodKey).Order());
     }
 
     [Fact]
@@ -54,8 +57,7 @@ public class InstallationFlowTests
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
         var (userId, clientId) = await Scenario.RegisterAccountAsync(host);
-        var collectionId = await Scenario.CreateCollectionAsync(host, userId);
-        var pluginId = await Scenario.AddPluginAsync(host, collectionId, "Tools", Scenario.Plugin());
+        var pluginId = await Scenario.AddPluginAsync(host, userId, "Tools", Scenario.Plugin());
         var installationId = await Scenario.InstallAsync(host, clientId, pluginId);
         var releaseId = (await Scenario.GetPluginAsync(host, pluginId)).CurrentReleaseId;
 
@@ -69,7 +71,7 @@ public class InstallationFlowTests
     public async Task InstallationOfAnotherClientIsNotFound()
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
-        var (_, clientId, _, pluginId, installationId) = await Scenario.InstalledPluginAsync(host);
+        var (_, clientId, pluginId, installationId) = await Scenario.InstalledPluginAsync(host);
         var release = (await Scenario.GetPluginAsync(host, pluginId)).Releases.Single();
 
         await Assert.ThrowsAsync<EntityNotFoundException>(
@@ -80,18 +82,18 @@ public class InstallationFlowTests
         Assert.Equal(InstallationStatus.Installed, Assert.Single(await Scenario.GetInstallationsAsync(host, clientId)).Status);
     }
 
+    // a panel or a client the module does not know
     [Fact]
-    public async Task PluginOfACollectionTheOwnerDidNotSubscribeCannotBeInstalled()
+    public async Task ClientThatIsNotAPluginHostCannotInstall()
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
-        var (_, clientId) = await Scenario.RegisterAccountAsync(host);
-        var foreignCollectionId = await Scenario.CreateCollectionAsync(host, Guid.NewGuid(), "Foreign");
-        var pluginId = await Scenario.AddPluginAsync(host, foreignCollectionId, "Tools", Scenario.Plugin());
+        var clientId = Guid.NewGuid();
+        var pluginId = await Scenario.AddPluginAsync(host, Guid.NewGuid(), "Tools", Scenario.Plugin());
 
-        await Assert.ThrowsAsync<BusinessRuleValidationException>(() => Scenario.InstallAsync(host, clientId, pluginId));
+        await Assert.ThrowsAsync<ClientCannotHostPluginsException>(() => Scenario.InstallAsync(host, clientId, pluginId));
 
         Assert.Empty(await Scenario.GetInstallationsAsync(host, clientId));
-        Assert.Empty(await host.QueryAsync<GetAvailablePluginsQuery, IReadOnlyList<AvailablePluginDto>>(new GetAvailablePluginsQuery(clientId)));
+        Assert.Empty(await GetInstallableAsync(host, pluginId, clientId));
     }
 
     [Fact]
@@ -99,8 +101,7 @@ public class InstallationFlowTests
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
         var (userId, clientId) = await Scenario.RegisterAccountAsync(host);
-        var collectionId = await Scenario.CreateCollectionAsync(host, userId);
-        var pluginId = await Scenario.AddPluginAsync(host, collectionId, "Music", Scenario.Sample("Music"));
+        var pluginId = await Scenario.AddPluginAsync(host, userId, "Music", Scenario.Sample("Music"));
         var installationId = await Scenario.InstallAsync(host, clientId, pluginId);
         var releaseId = (await Scenario.GetPluginAsync(host, pluginId)).CurrentReleaseId;
 

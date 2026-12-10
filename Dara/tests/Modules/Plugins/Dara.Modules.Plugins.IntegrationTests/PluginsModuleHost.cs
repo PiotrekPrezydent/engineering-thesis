@@ -9,9 +9,11 @@ using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands;
 using Dara.BuildingBlocks.Integration;
 using Microsoft.EntityFrameworkCore;
 using Dara.Modules.Plugins.Application;
+using Dara.Modules.Plugins.Domain.Common;
 using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Infrastructure;
-using Dara.Modules.Plugins.Integration;
+using Dara.Modules.Plugins.Infrastructure.Persistence;
+using Dara.Modules.Plugins.Integration.Installations;
 using Dara.Modules.Plugins.IntegrationTests.Fakes;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -45,8 +47,8 @@ public class PluginsModuleHost : IAsyncDisposable
     // the files of the default server, a server of the test type "memory"
     public InMemoryFileStorageHandler Files { get; } = new();
 
-    public FileStorageServer DefaultServer { get; } =
-        FileStorageServer.Create("Test storage", InMemoryFileStorageHandler.Type, "http://memory.test/dara-plugins", null, isDefault: true);
+    public FileStorageServer DefaultServer { get; } = FileStorageServer.CreateDefault(
+        new FileStorageServerId(Guid.NewGuid()), new UserId(Guid.NewGuid()), "Test storage", InMemoryFileStorageHandler.TypeName, "http://memory.test/dara-plugins", null);
 
     public IReadOnlyList<InstalledPluginFunctionsChangedIntegrationEvent> Published => _published.Snapshot();
 
@@ -101,7 +103,7 @@ public class PluginsModuleHost : IAsyncDisposable
     }
 
     // waits until the outbox and the internal commands are processed (checked twice, a handler may enqueue a cascade),
-    // so no cascade races the next command of a test on the version of an installation
+    // so no cascade races the next command of a test on an installation
     public async Task WaitForCascadesAsync()
     {
         using var timeoutCts = new CancellationTokenSource(Timeout);
@@ -134,16 +136,6 @@ public class PluginsModuleHost : IAsyncDisposable
         await using var scope = Root.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<PluginsContext>();
         context.FileStorageServers.Add(server);
-        await context.SaveChangesAsync();
-    }
-
-    // the module has no command for it yet, so the column is set directly
-    public async Task MoveCollectionToServerAsync(Guid collectionId, FileStorageServerId serverId)
-    {
-        await using var scope = Root.CreateAsyncScope();
-        var context = scope.ServiceProvider.GetRequiredService<PluginsContext>();
-        var collection = await context.PluginCollections.SingleAsync(c => c.Id == new Domain.PluginCollections.PluginCollectionId(collectionId));
-        context.Entry(collection).Property(c => c.FileStorageServerId).CurrentValue = serverId;
         await context.SaveChangesAsync();
     }
 

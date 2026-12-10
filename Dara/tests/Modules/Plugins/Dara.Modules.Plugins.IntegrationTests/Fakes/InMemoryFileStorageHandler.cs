@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
 using Dara.Modules.Plugins.Application.Files;
 
 namespace Dara.Modules.Plugins.IntegrationTests.Fakes;
@@ -7,30 +8,39 @@ namespace Dara.Modules.Plugins.IntegrationTests.Fakes;
 // and picks it by the type name of the server, so a new type needs no change in Plugins
 public sealed class InMemoryFileStorageHandler : IFileStorageHandler
 {
-    public const string Type = "memory";
+    public const string TypeName = "memory";
 
     private readonly ConcurrentDictionary<string, byte[]> _files = new();
 
-    public string TypeName => Type;
+    public string ServerTypeName => TypeName;
 
     // server url + key of every stored file
     public IReadOnlyCollection<string> Keys => _files.Keys.ToList();
 
-    public async Task UploadAsync(FileStorageServerInfo server, StoredFileLocation location, Stream content, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<StoredFile>> ListAsync(FileStorageServerInfo server, CancellationToken cancellationToken = default)
+    {
+        var root = PathOf(server, "");
+        return Task.FromResult<IReadOnlyList<StoredFile>>(_files
+            .Where(f => f.Key.StartsWith(root, StringComparison.Ordinal))
+            .Select(f => new StoredFile(f.Key[root.Length..], Convert.ToHexStringLower(SHA256.HashData(f.Value))))
+            .ToList());
+    }
+
+    public async Task UploadAsync(FileStorageServerInfo server, string fileKey, Stream content, CancellationToken cancellationToken = default)
     {
         using var buffer = new MemoryStream();
         await content.CopyToAsync(buffer, cancellationToken);
-        _files[PathOf(server, location)] = buffer.ToArray();
+        _files[PathOf(server, fileKey)] = buffer.ToArray();
     }
 
-    public Task<Stream?> OpenAsync(FileStorageServerInfo server, StoredFileLocation location, CancellationToken cancellationToken = default)
+    public Task<Stream?> OpenAsync(FileStorageServerInfo server, string fileKey, CancellationToken cancellationToken = default)
     {
-        return Task.FromResult<Stream?>(_files.TryGetValue(PathOf(server, location), out var bytes) ? new MemoryStream(bytes, writable: false) : null);
+        return Task.FromResult<Stream?>(_files.TryGetValue(PathOf(server, fileKey), out var bytes) ? new MemoryStream(bytes, writable: false) : null);
     }
 
-    public Task DeleteAsync(FileStorageServerInfo server, StoredFileLocation location, CancellationToken cancellationToken = default)
+    public Task DeleteAsync(FileStorageServerInfo server, string fileKey, CancellationToken cancellationToken = default)
     {
-        _files.TryRemove(PathOf(server, location), out _);
+        _files.TryRemove(PathOf(server, fileKey), out _);
         return Task.CompletedTask;
     }
 
@@ -52,5 +62,5 @@ public sealed class InMemoryFileStorageHandler : IFileStorageHandler
         _files.TryRemove(_files.Keys.Single(k => k.EndsWith($"/{hash}.dll", StringComparison.Ordinal)), out _);
     }
 
-    private static string PathOf(FileStorageServerInfo server, StoredFileLocation location) => $"{server.Url}/{location.Key}";
+    private static string PathOf(FileStorageServerInfo server, string fileKey) => $"{server.Url}/{fileKey}";
 }

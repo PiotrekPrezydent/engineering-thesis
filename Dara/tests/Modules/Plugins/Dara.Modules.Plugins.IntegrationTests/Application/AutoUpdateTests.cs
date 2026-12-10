@@ -1,50 +1,49 @@
-using Dara.Modules.Plugins.Application.Installations.SetInstallationAutoUpdate;
-using Dara.Modules.Plugins.Application.Plugins.SetPluginAutoUpdatePolicy;
-using Dara.Modules.Plugins.Application.Plugins.UploadRelease;
+using Dara.Modules.Plugins.Application.Installations.Commands.ChangeInstallationTarget;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
 
 namespace Dara.Modules.Plugins.IntegrationTests.Application;
 
-// a new release reaches installations that follow releases, when the plugin lets it
+// a new release reaches the clients of its owner at once, other accounts decide themselves
 public class AutoUpdateTests
 {
     [Fact]
-    public async Task InstallationWithAutoUpdateMovesToTheNewRelease()
+    public async Task InstallationOfTheOwnerMovesToTheNewRelease()
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
-        var (_, clientId, _, pluginId, installationId) = await Scenario.InstalledPluginAsync(host);
-        await host.ExecuteAsync(new SetPluginAutoUpdatePolicyCommand(pluginId, true));
-        await host.ExecuteAsync(new SetInstallationAutoUpdateCommand(installationId, true));
+        var (_, clientId, pluginId, _) = await Scenario.InstalledPluginAsync(host);
+        var installedReleaseId = (await Scenario.GetPluginAsync(host, pluginId)).CurrentReleaseId;
 
-        await host.ExecuteAsync<UploadReleaseCommand, Guid>(new UploadReleaseCommand(pluginId, Scenario.Plugin("1.1.0")));
+        var releaseId = await Scenario.UploadReleaseAsync(host, pluginId, Scenario.Plugin("1.1.0"));
 
         await PluginsModuleHost.WaitUntilAsync(
-            async () => (await Scenario.GetInstallationsAsync(host, clientId)).Single().TargetVersion == "1.1.0",
+            async () => (await Scenario.GetInstallationsAsync(host, clientId)).Single().TargetReleaseId == releaseId,
             "the target is the new release");
         var installation = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
         Assert.Equal(InstallationStatus.Updating, installation.Status);
-        Assert.Equal("1.0.0", installation.InstalledVersion);
-        Assert.Equal("1.1.0", installation.CurrentVersion);
+        Assert.Equal(installedReleaseId, installation.InstalledReleaseId);
         Assert.False(installation.IsUpdateAvailable);
     }
 
     [Fact]
-    public async Task WithoutTheFlagOfThePluginTheTargetStaysAndAnUpdateIsAvailable()
+    public async Task InstallationOfAnotherAccountWaitsForItsConsent()
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
-        var (_, clientId, _, pluginId, installationId) = await Scenario.InstalledPluginAsync(host);
-        await host.ExecuteAsync(new SetPluginAutoUpdatePolicyCommand(pluginId, true));
-        await host.ExecuteAsync(new SetInstallationAutoUpdateCommand(installationId, true));
-        await host.ExecuteAsync(new SetPluginAutoUpdatePolicyCommand(pluginId, false));
+        var (_, clientId) = await Scenario.RegisterAccountAsync(host);
+        var pluginId = await Scenario.AddPluginAsync(host, Guid.NewGuid(), "Tools", Scenario.Plugin());
+        var installationId = await Scenario.InstallAsync(host, clientId, pluginId);
+        await Scenario.ConfirmCurrentReleaseAsync(host, clientId, installationId, pluginId);
 
-        await host.ExecuteAsync<UploadReleaseCommand, Guid>(new UploadReleaseCommand(pluginId, Scenario.Plugin("1.1.0")));
+        var releaseId = await Scenario.UploadReleaseAsync(host, pluginId, Scenario.Plugin("1.1.0"));
 
-        // nothing is queued, so there is nothing to wait for, only a moment for a command that should not come
-        await Task.Delay(500, Scenario.Token);
-        var installation = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
-        Assert.Equal(InstallationStatus.Installed, installation.Status);
-        Assert.Equal("1.0.0", installation.TargetVersion);
-        Assert.Equal("1.1.0", installation.CurrentVersion);
-        Assert.True(installation.IsUpdateAvailable);
+        await host.WaitForCascadesAsync();
+        var waiting = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
+        Assert.Equal(InstallationStatus.Installed, waiting.Status);
+        Assert.NotEqual(releaseId, waiting.TargetReleaseId);
+        Assert.True(waiting.IsUpdateAvailable);
+
+        await host.ExecuteAsync(new ChangeInstallationTargetCommand(installationId, clientId, releaseId));
+
+        var updating = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
+        Assert.Equal((InstallationStatus.Updating, releaseId, false), (updating.Status, updating.TargetReleaseId, updating.IsUpdateAvailable));
     }
 }
