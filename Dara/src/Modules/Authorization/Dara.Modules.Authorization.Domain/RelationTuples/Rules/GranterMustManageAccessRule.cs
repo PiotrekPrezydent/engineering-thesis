@@ -1,10 +1,8 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Authorization.Domain.RelationTuples.Rules;
 
 // only a caller with the permission manage_access on the object, or the administrator of the server, grants and
 // revokes its relations
-public class GranterMustManageAccessRule : IBuisnessRule
+public class GranterMustManageAccessRule : IBusinessRule
 {
     private readonly GranterAccess _granter;
 

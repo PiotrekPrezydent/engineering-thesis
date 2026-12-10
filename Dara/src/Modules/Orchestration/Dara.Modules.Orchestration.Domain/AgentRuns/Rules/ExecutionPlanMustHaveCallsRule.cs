@@ -1,10 +1,9 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Orchestration.Domain.AgentRuns.ToolCalls;
 
 namespace Dara.Modules.Orchestration.Domain.AgentRuns.Rules;
 
 // a model that answers with text only has made no plan, the run then fails with the reason
-public class ExecutionPlanMustHaveCallsRule : IBuisnessRule
+public class ExecutionPlanMustHaveCallsRule : IBusinessRule
 {
     private readonly IReadOnlyList<ToolCall> _calls;
 

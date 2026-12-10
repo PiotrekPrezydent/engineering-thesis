@@ -1,5 +1,3 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Plugins.Domain.Types;
 
 // one property of an object type, the name is camelCase like in json

@@ -59,11 +59,11 @@ public class IdentityCommandsTests
         await using var host = await IdentityModuleHost.StartAsync(TestContext.Current.CancellationToken);
         await host.RegisterAsync("alice");
 
-        var login = await Assert.ThrowsAsync<BuisnessRuleValidationException>(() =>
+        var login = await Assert.ThrowsAsync<BusinessRuleValidationException>(() =>
             host.ExecuteAsync<RegisterUserCommand, Guid>(new RegisterUserCommand("ALICE", "other@test.local", IdentityModuleHost.Password)));
         Assert.IsType<LoginMustBeUniqueRule>(login.BrokenRule);
 
-        var email = await Assert.ThrowsAsync<BuisnessRuleValidationException>(() =>
+        var email = await Assert.ThrowsAsync<BusinessRuleValidationException>(() =>
             host.ExecuteAsync<RegisterUserCommand, Guid>(new RegisterUserCommand("bob", "ALICE@test.local", IdentityModuleHost.Password)));
         Assert.IsType<EmailMustBeUniqueRule>(email.BrokenRule);
     }

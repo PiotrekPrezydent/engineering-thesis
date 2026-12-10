@@ -1,8 +1,6 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Plugins.Domain.PluginCollections.Rules;
 
-public class CollectionNameMustBeProvidedRule : IBuisnessRule
+public class CollectionNameMustBeProvidedRule : IBusinessRule
 {
     private readonly string? _name;
 

@@ -1,9 +1,7 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Identity.Domain.Users.Rules;
 
 // a change of the account takes the current password again, so a stolen cookie alone cannot take the account over
-public class CurrentPasswordMustMatchRule : IBuisnessRule
+public class CurrentPasswordMustMatchRule : IBusinessRule
 {
     private readonly string _passwordHash;
     private readonly string? _currentPassword;

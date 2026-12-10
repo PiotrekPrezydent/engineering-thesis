@@ -1,10 +1,9 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Plugins.Domain.Types;
 
 namespace Dara.Modules.Plugins.Domain.Plugins.Rules;
 
 // every value of the variable fits the parameter, so an installation checks values only against the variable type
-public class BoundParameterTypeMustMatchVariableRule : IBuisnessRule
+public class BoundParameterTypeMustMatchVariableRule : IBusinessRule
 {
     private readonly TypeDescription _parameterType;
     private readonly TypeDescription _variableType;

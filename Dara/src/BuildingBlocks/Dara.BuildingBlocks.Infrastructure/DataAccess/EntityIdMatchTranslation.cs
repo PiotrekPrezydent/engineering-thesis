@@ -1,5 +1,5 @@
 using System.Reflection;
-using Dara.BuildingBlocks.Domain;
+using Dara.BuildingBlocks.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;

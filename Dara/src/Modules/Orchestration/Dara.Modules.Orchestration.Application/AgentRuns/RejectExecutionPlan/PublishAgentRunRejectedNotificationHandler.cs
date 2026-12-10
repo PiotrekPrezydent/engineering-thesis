@@ -17,7 +17,7 @@ public class PublishAgentRunRejectedNotificationHandler : IDomainEventNotificati
     {
         await _eventBus.PublishAsync(new AgentRunRejectedIntegrationEvent(
             notification.NotificationId,
-            notification.DomainEvent.OccuredOn,
+            notification.DomainEvent.OccurredOn,
             notification.DomainEvent.AgentRunId.Value,
             notification.DomainEvent.GroupId.Value,
             notification.DomainEvent.AuthorId.Value));

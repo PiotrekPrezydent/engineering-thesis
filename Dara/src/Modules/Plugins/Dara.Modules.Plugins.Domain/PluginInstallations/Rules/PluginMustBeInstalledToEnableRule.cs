@@ -1,10 +1,9 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Plugins.Domain.Plugins;
 
 namespace Dara.Modules.Plugins.Domain.PluginInstallations.Rules;
 
 // the client must have confirmed some release, installed or updating
-public class PluginMustBeInstalledToEnableRule : IBuisnessRule
+public class PluginMustBeInstalledToEnableRule : IBusinessRule
 {
     private readonly PluginReleaseId? _installedReleaseId;
 

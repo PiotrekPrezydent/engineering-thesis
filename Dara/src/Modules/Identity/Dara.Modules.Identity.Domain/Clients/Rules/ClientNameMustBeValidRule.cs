@@ -1,10 +1,8 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Identity.Domain.Clients.Rules;
 
 // 1 to 50 characters after trim, no control characters; names need not be unique (orchestration numbers repeated
 // tool prefixes)
-public class ClientNameMustBeValidRule : IBuisnessRule
+public class ClientNameMustBeValidRule : IBusinessRule
 {
     public const int MaxLength = 50;
 

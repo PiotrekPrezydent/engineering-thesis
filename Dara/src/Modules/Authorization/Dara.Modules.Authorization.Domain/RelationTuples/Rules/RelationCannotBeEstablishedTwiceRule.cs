@@ -1,8 +1,6 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Authorization.Domain.RelationTuples.Rules;
 
-public class RelationCannotBeEstablishedTwiceRule : IBuisnessRule
+public class RelationCannotBeEstablishedTwiceRule : IBusinessRule
 {
     private readonly bool _isEstablished;
 

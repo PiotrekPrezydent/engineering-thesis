@@ -1,5 +1,3 @@
-using Dara.BuildingBlocks.Domain.Events;
-
 namespace Dara.BuildingBlocks.Application.Events;
 
 public interface IDomainEventNotification
@@ -10,9 +8,4 @@ public interface IDomainEventNotification
 public interface IDomainEventNotification<out TEvent> : IDomainEventNotification
 {
     TEvent DomainEvent { get; }
-
-    public virtual static string Test(IDomainEvent e)
-    {
-        return e.GetType().Name;
-    }
 }

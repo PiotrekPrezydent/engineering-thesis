@@ -1,5 +1,3 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Identity.Domain.Users;
 
 public interface IUserRepository : IRepository

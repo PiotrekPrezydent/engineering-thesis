@@ -15,8 +15,8 @@ public class RelationTupleTests
     public void AModuleEstablishesOnlyARelationTheSchemaDeclaresWithItsSubjectType()
     {
         var tuple = RelationTuple.Establish(Schema, Group, "g", "member", Client, "d");
-        var wrongSubject = Assert.Throws<BuisnessRuleValidationException>(() => RelationTuple.Establish(Schema, Group, "g", "member", User, "u"));
-        var unknown = Assert.Throws<BuisnessRuleValidationException>(() => RelationTuple.Establish(Schema, Group, "g", "reader", Client, "d"));
+        var wrongSubject = Assert.Throws<BusinessRuleValidationException>(() => RelationTuple.Establish(Schema, Group, "g", "member", User, "u"));
+        var unknown = Assert.Throws<BusinessRuleValidationException>(() => RelationTuple.Establish(Schema, Group, "g", "reader", Client, "d"));
 
         Assert.Equal((Group, "g", "member", Client, "d"), (tuple.ObjectType, tuple.ObjectId, tuple.Relation, tuple.SubjectType, tuple.SubjectId));
         Assert.IsType<RelationMustBeDeclaredRule>(wrongSubject.BrokenRule);
@@ -26,7 +26,7 @@ public class RelationTupleTests
     [Fact]
     public void ACallerGrantsOnlyAGrantableRelation()
     {
-        var error = Assert.Throws<BuisnessRuleValidationException>(() =>
+        var error = Assert.Throws<BusinessRuleValidationException>(() =>
             RelationTuple.Grant(Schema, Group, "g", "member", Client, "d", Manager, isEstablished: false));
 
         Assert.IsType<RelationMustBeGrantableRule>(error.BrokenRule);
@@ -35,7 +35,7 @@ public class RelationTupleTests
     [Fact]
     public void AGranterNeedsManageAccessOnTheObjectOrToAdministerTheServer()
     {
-        var refused = Assert.Throws<BuisnessRuleValidationException>(() =>
+        var refused = Assert.Throws<BusinessRuleValidationException>(() =>
             RelationTuple.Grant(Schema, Folder, "f", "viewer", Client, "d", new GranterAccess(false, false), isEstablished: false));
         var admin = RelationTuple.Grant(Schema, Folder, "f", "viewer", Client, "d", new GranterAccess(false, IsServerAdmin: true), isEstablished: false);
 
@@ -46,10 +46,10 @@ public class RelationTupleTests
     [Fact]
     public void NobodyGrantsTheSameRelationTwiceAndARevokeHasTheTermsOfAGrant()
     {
-        var twice = Assert.Throws<BuisnessRuleValidationException>(() =>
+        var twice = Assert.Throws<BusinessRuleValidationException>(() =>
             RelationTuple.Grant(Schema, Folder, "f", "viewer", Client, "d", Manager, isEstablished: true));
         var owner = RelationTuple.Establish(Schema, Folder, "f", "owner", Client, "d");
-        var revokeOwner = Assert.Throws<BuisnessRuleValidationException>(() => owner.Revoke(Schema, Manager));
+        var revokeOwner = Assert.Throws<BusinessRuleValidationException>(() => owner.Revoke(Schema, Manager));
 
         Assert.IsType<RelationCannotBeEstablishedTwiceRule>(twice.BrokenRule);
         Assert.IsType<RelationMustBeGrantableRule>(revokeOwner.BrokenRule);

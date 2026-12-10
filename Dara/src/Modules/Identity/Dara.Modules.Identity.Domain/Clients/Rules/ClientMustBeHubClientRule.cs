@@ -1,10 +1,8 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Identity.Domain.Clients.Rules;
 
 // names, types, context, login codes and revocation are for clients of the hub; the panel client of an account has
 // none of them and lives as long as the account
-public class ClientMustBeHubClientRule : IBuisnessRule
+public class ClientMustBeHubClientRule : IBusinessRule
 {
     private readonly ClientKind _kind;
 

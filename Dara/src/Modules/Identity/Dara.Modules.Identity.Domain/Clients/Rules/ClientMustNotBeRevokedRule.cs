@@ -1,9 +1,7 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Identity.Domain.Clients.Rules;
 
 // a revoked client takes no change, gets no code and cannot sign in again
-public class ClientMustNotBeRevokedRule : IBuisnessRule
+public class ClientMustNotBeRevokedRule : IBusinessRule
 {
     private readonly bool _isRevoked;
 

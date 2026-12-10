@@ -1,10 +1,9 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Orchestration.Domain.AgentRuns.ExecutionPlans;
 
 namespace Dara.Modules.Orchestration.Domain.AgentRuns.Rules;
 
 // steps run one at a time, so every result a step refers to is there when it is sent
-public class PlanMustHaveNoStepInProgressRule : IBuisnessRule
+public class PlanMustHaveNoStepInProgressRule : IBusinessRule
 {
     private readonly PlanStep? _inProgress;
 

@@ -1,4 +1,3 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Groups.Domain.Groups;
 using Dara.Modules.Groups.Domain.Members.Events;
 

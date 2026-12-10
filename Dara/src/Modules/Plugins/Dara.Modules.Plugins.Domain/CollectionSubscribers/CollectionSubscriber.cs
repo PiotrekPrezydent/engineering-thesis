@@ -1,4 +1,3 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Plugins.Domain.CollectionSubscribers.Events;
 using Dara.Modules.Plugins.Domain.CollectionSubscribers.Rules;
 using Dara.Modules.Plugins.Domain.Common;

@@ -59,7 +59,7 @@ public class InstallationFlowTests
         var installationId = await Scenario.InstallAsync(host, clientId, pluginId);
         var releaseId = (await Scenario.GetPluginAsync(host, pluginId)).CurrentReleaseId;
 
-        await Assert.ThrowsAsync<BuisnessRuleValidationException>(
+        await Assert.ThrowsAsync<BusinessRuleValidationException>(
             () => host.ExecuteAsync(new ConfirmInstallationCommand(clientId, installationId, releaseId, new string('0', 64))));
 
         Assert.Equal(InstallationStatus.Pending, Assert.Single(await Scenario.GetInstallationsAsync(host, clientId)).Status);
@@ -88,7 +88,7 @@ public class InstallationFlowTests
         var foreignCollectionId = await Scenario.CreateCollectionAsync(host, Guid.NewGuid(), "Foreign");
         var pluginId = await Scenario.AddPluginAsync(host, foreignCollectionId, "Tools", Scenario.Plugin());
 
-        await Assert.ThrowsAsync<BuisnessRuleValidationException>(() => Scenario.InstallAsync(host, clientId, pluginId));
+        await Assert.ThrowsAsync<BusinessRuleValidationException>(() => Scenario.InstallAsync(host, clientId, pluginId));
 
         Assert.Empty(await Scenario.GetInstallationsAsync(host, clientId));
         Assert.Empty(await host.QueryAsync<GetAvailablePluginsQuery, IReadOnlyList<AvailablePluginDto>>(new GetAvailablePluginsQuery(clientId)));

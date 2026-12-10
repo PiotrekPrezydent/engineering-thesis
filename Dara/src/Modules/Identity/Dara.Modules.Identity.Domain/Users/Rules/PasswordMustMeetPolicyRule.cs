@@ -1,8 +1,6 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Identity.Domain.Users.Rules;
 
-public class PasswordMustMeetPolicyRule : IBuisnessRule
+public class PasswordMustMeetPolicyRule : IBusinessRule
 {
     public const int MinLength = 8;
     // the upper limit keeps the slow hash away from very long input

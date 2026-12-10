@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Dara.BuildingBlocks.Application.Events;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Mapping;

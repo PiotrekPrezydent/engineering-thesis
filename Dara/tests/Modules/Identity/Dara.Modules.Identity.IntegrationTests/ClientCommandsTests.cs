@@ -196,7 +196,7 @@ public class ClientCommandsTests
         Assert.Equal(AuthError.RefreshRevoked, (await RefreshAsync(host, client.RefreshToken!)).Error);
         Assert.Equal(AuthError.InvalidLoginCode, (await host.SignInWithCodeAsync(openCode.Code!)).Error);
         Assert.Equal(AuthError.ClientRevoked, (await host.IssueLoginCodeAsync(userId, client.ClientId)).Error);
-        var rename = await Assert.ThrowsAsync<BuisnessRuleValidationException>(() =>
+        var rename = await Assert.ThrowsAsync<BusinessRuleValidationException>(() =>
             host.ExecuteAsync(new RenameClientCommand(userId, client.ClientId, "Other")));
         Assert.IsType<ClientMustNotBeRevokedRule>(rename.BrokenRule);
         Assert.NotNull(await host.ReadAsync(r => r.Query<UserSession>().Single(s => s.Kind == ClientKind.Hub).RevokedAt));
@@ -210,10 +210,10 @@ public class ClientCommandsTests
         var bobId = await host.RegisterAsync("bob");
         var client = await host.RegisterClientAsync(aliceId);
 
-        var rename = await Assert.ThrowsAsync<BuisnessRuleValidationException>(() =>
+        var rename = await Assert.ThrowsAsync<BusinessRuleValidationException>(() =>
             host.ExecuteAsync(new RenameClientCommand(bobId, client.ClientId, "Bob's now")));
         Assert.IsType<ClientMustBelongToUserRule>(rename.BrokenRule);
-        var revoke = await Assert.ThrowsAsync<BuisnessRuleValidationException>(() =>
+        var revoke = await Assert.ThrowsAsync<BusinessRuleValidationException>(() =>
             host.ExecuteAsync(new RevokeClientCommand(bobId, client.ClientId)));
         Assert.IsType<ClientMustBelongToUserRule>(revoke.BrokenRule);
         Assert.True((await RefreshAsync(host, client.RefreshToken!)).Succeeded);

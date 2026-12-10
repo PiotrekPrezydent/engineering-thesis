@@ -1,5 +1,3 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Identity.Domain.Clients;
 
 // the one-time code the account panel shows for an existing client; only its hash is stored, the code goes to the

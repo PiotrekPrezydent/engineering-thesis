@@ -1,10 +1,9 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Orchestration.Domain.AgentRuns.ToolCalls;
 
 namespace Dara.Modules.Orchestration.Domain.AgentRuns.Rules;
 
 // the same rules inside the aggregate, the run does not trust infrastructure; the message is what the model would get
-public class ToolCallMustFollowRulesRule : IBuisnessRule
+public class ToolCallMustFollowRulesRule : IBusinessRule
 {
     private readonly IReadOnlyList<string> _problems;
 

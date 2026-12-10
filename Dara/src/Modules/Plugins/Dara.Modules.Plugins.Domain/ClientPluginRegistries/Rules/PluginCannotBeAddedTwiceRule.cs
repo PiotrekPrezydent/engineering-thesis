@@ -1,10 +1,9 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Plugins.Domain.Plugins;
 
 namespace Dara.Modules.Plugins.Domain.ClientPluginRegistries.Rules;
 
 // at most one installation of a plugin on a client
-public class PluginCannotBeAddedTwiceRule : IBuisnessRule
+public class PluginCannotBeAddedTwiceRule : IBusinessRule
 {
     private readonly IReadOnlyList<RegisteredPlugin> _plugins;
     private readonly PluginId _pluginId;

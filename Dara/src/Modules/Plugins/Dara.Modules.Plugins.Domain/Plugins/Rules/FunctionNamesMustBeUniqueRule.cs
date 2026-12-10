@@ -1,9 +1,7 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Plugins.Domain.Plugins.Rules;
 
 // overloads share a name; names differing only in letter case would collide in tool aliases
-public class FunctionNamesMustBeUniqueRule : IBuisnessRule
+public class FunctionNamesMustBeUniqueRule : IBusinessRule
 {
     private readonly IReadOnlyList<FunctionSignature> _functions;
 

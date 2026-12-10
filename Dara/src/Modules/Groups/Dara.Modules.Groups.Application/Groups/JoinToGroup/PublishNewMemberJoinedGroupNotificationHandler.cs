@@ -17,7 +17,7 @@ public class PublishNewMemberJoinedGroupNotificationHandler : IDomainEventNotifi
     {
         await _eventBus.PublishAsync(
             new MemberJoinedGroupIntegrationEvent(notification.NotificationId,
-                notification.DomainEvent.OccuredOn,
+                notification.DomainEvent.OccurredOn,
                 notification.DomainEvent.GroupId,
                 notification.DomainEvent.MemberId));
     }

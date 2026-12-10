@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Dara.BuildingBlocks.Application.Events;
-using Dara.BuildingBlocks.Domain;
+using Dara.BuildingBlocks.Domain.Entities;
 using Dara.BuildingBlocks.Domain.Events;
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.BuildingBlocks.Infrastructure.DataAccess.DomainEventsMapping;
@@ -74,7 +74,7 @@ public class UnitOfWork : IUnitOfWork
             var type = _outboxMessagesTypeMapper.GetTypeNameForMessageWithType(notification.GetType());
             var data = JsonSerializer.Serialize(notification,notification.GetType());
             
-            var message = new OutboxMessage(notification.NotificationId, notification.DomainEvent.OccuredOn,type,data);
+            var message = new OutboxMessage(notification.NotificationId, notification.DomainEvent.OccurredOn,type,data);
             
             await _outboxRepository.AddAsync(message, CancellationToken.None);
         }

@@ -1,8 +1,6 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Plugins.Domain.Plugins.Rules;
 
-public class VariableMustExistRule : IBuisnessRule
+public class VariableMustExistRule : IBusinessRule
 {
     private readonly IReadOnlyList<PluginVariable> _variables;
     private readonly PluginVariableId _variableId;

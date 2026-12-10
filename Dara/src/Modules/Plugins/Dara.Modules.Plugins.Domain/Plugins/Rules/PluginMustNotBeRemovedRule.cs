@@ -1,8 +1,6 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Plugins.Domain.Plugins.Rules;
 
-public class PluginMustNotBeRemovedRule : IBuisnessRule
+public class PluginMustNotBeRemovedRule : IBusinessRule
 {
     private readonly bool _isRemoved;
 

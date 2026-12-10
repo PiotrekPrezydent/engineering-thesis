@@ -31,7 +31,7 @@ public class VariablesTests
         var byDefault = Assert.Single((await Scenario.GetInstallationsAsync(host, clientId)).Single().Variables);
         Assert.Equal(("3", true), (byDefault.ValueJson, byDefault.IsDefault));
 
-        await Assert.ThrowsAsync<BuisnessRuleValidationException>(
+        await Assert.ThrowsAsync<BusinessRuleValidationException>(
             () => host.ExecuteAsync(new SetInstallationVariableCommand(installationId, variableId, "\"text\"")));
 
         await host.ExecuteAsync(new SetInstallationVariableCommand(installationId, variableId, "7"));

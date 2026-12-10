@@ -1,9 +1,8 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Plugins.Domain.PluginCollections;
 
 namespace Dara.Modules.Plugins.Domain.CollectionSubscribers.Rules;
 
-public class CollectionMustBeSubscribedRule : IBuisnessRule
+public class CollectionMustBeSubscribedRule : IBusinessRule
 {
     private readonly IReadOnlyList<Subscription> _subscriptions;
     private readonly PluginCollectionId _collectionId;

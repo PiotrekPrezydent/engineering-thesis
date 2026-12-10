@@ -1,7 +1,6 @@
 using Dara.BuildingBlocks.Infrastructure.Messaging;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.BuildingBlocks.Application.Commands;
-using Dara.BuildingBlocks.Application.Events;
 using Dara.BuildingBlocks.Application.Queries;
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;

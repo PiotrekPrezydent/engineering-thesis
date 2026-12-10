@@ -1,4 +1,3 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Identity.Domain.Clients.Rules;
 
 namespace Dara.Modules.Identity.Domain.Clients;

@@ -1,10 +1,9 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Orchestration.Domain.AgentRuns.ExecutionPlans;
 
 namespace Dara.Modules.Orchestration.Domain.AgentRuns.Rules;
 
 // steps go in the order of the model, a repeated or late send of a step is refused
-public class PlanStepMustBeNextRule : IBuisnessRule
+public class PlanStepMustBeNextRule : IBusinessRule
 {
     private readonly PlanStep? _next;
     private readonly PlanStep _step;

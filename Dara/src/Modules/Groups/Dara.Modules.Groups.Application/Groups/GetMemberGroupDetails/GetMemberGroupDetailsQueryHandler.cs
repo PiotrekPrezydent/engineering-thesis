@@ -25,7 +25,7 @@ public class GetMemberGroupDetailsQueryHandler : IQueryHandler<GetMemberGroupDet
 
         var rule = new OnlyActualGroupMemberCanReadGroupRule(group.Members, new MemberId(query.MemberId));
         if (rule.IsBroken())
-            throw new BuisnessRuleValidationException(rule);
+            throw new BusinessRuleValidationException(rule);
 
         // typed ids: a relational provider cannot read .Value of a converted id in sql
         var memberIds = group.Members.Select(m => m.MemberId).ToList();

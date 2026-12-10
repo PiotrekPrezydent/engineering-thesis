@@ -46,7 +46,7 @@ public class StartAgentRunCommandHandler : ICommandHandler<StartAgentRunCommand>
 
             await _agentRunRepository.AddAsync(agentRun);
         }
-        catch (BuisnessRuleValidationException exception)
+        catch (BusinessRuleValidationException exception)
         {
             // a broken rule does not change on a retry, so the command ends here
             _logger.LogWarning("agent run for message {MessageId} not started: {Reason}", command.MessageId, exception.BrokenRule.Message);

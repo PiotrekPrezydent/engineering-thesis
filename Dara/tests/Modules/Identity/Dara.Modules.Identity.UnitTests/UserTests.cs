@@ -162,7 +162,7 @@ public class UserTests
 
     private static void AssertBroken<TRule>(Action action)
     {
-        var exception = Assert.Throws<BuisnessRuleValidationException>(action);
+        var exception = Assert.Throws<BusinessRuleValidationException>(action);
         Assert.IsType<TRule>(exception.BrokenRule);
     }
 }

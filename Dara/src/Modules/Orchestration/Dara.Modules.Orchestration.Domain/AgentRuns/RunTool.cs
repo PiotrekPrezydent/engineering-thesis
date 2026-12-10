@@ -1,4 +1,3 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Orchestration.Domain.Participants;
 using Dara.Modules.Orchestration.Domain.Types;
 

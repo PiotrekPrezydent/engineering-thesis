@@ -1,9 +1,7 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Identity.Domain.Clients.Rules;
 
 // refresh tokens are for a session of a client of the hub, sign-ins of browsers for the session of the panel client
-public class SessionMustMatchClientKindRule : IBuisnessRule
+public class SessionMustMatchClientKindRule : IBusinessRule
 {
     private readonly ClientKind _kind;
     private readonly ClientKind _expected;

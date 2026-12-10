@@ -1,4 +1,3 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.BuildingBlocks.Domain.Exceptions;
 using System.Runtime.CompilerServices;
 using Dara.Modules.Plugins.Domain.Common;
@@ -61,9 +60,9 @@ internal static class PluginSamples
 
     public static Plugin Sample(AssemblyContents? contents = null) => Collection().AddSample(contents: contents);
 
-    public static void AssertBroken<TRule>(Action action) where TRule : IBuisnessRule
+    public static void AssertBroken<TRule>(Action action) where TRule : IBusinessRule
     {
-        var exception = Assert.Throws<BuisnessRuleValidationException>(action);
+        var exception = Assert.Throws<BusinessRuleValidationException>(action);
         Assert.IsType<TRule>(exception.BrokenRule);
     }
 }

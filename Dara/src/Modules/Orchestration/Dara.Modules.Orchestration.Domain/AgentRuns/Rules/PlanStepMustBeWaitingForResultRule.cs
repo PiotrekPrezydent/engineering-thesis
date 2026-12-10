@@ -1,10 +1,9 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Orchestration.Domain.AgentRuns.ExecutionPlans;
 
 namespace Dara.Modules.Orchestration.Domain.AgentRuns.Rules;
 
 // a result or an error only for a step in progress, a second answer for an ended step is refused
-public class PlanStepMustBeWaitingForResultRule : IBuisnessRule
+public class PlanStepMustBeWaitingForResultRule : IBusinessRule
 {
     private readonly PlanStep _step;
 

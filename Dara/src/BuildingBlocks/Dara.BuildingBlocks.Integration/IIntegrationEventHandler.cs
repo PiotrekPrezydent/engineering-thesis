@@ -1,6 +1,4 @@
-using Dara.BuildingBlocks.Integration;
-
-namespace Dara.BuildingBlocks.Application.Events;
+namespace Dara.BuildingBlocks.Integration;
 
 public interface IIntegrationEventHandler;
 public interface IIntegrationEventHandler<in TEvent> : IIntegrationEventHandler where TEvent : IIntegrationEvent 

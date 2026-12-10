@@ -1,10 +1,9 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Orchestration.Domain.Participants;
 
 namespace Dara.Modules.Orchestration.Domain.Groups.Rules;
 
 // the api key and the other agent settings belong to the group owner
-public class OnlyGroupOwnerCanChangeAgentSettingsRule : IBuisnessRule
+public class OnlyGroupOwnerCanChangeAgentSettingsRule : IBusinessRule
 {
     private readonly ParticipantId _ownerId;
     private readonly ParticipantId _editorId;

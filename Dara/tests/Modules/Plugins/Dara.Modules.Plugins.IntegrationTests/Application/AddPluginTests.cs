@@ -68,7 +68,7 @@ public class AddPluginTests
         var collectionId = await Scenario.CreateCollectionAsync(host, Guid.NewGuid());
         await Scenario.AddPluginAsync(host, collectionId, "Lights", Scenario.Sample("Lights"));
 
-        await Assert.ThrowsAsync<BuisnessRuleValidationException>(() => Scenario.AddPluginAsync(host, collectionId, "Lights", Scenario.Sample("Music")));
+        await Assert.ThrowsAsync<BusinessRuleValidationException>(() => Scenario.AddPluginAsync(host, collectionId, "Lights", Scenario.Sample("Music")));
     }
 
     [Theory]

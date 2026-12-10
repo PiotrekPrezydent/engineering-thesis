@@ -1,4 +1,3 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Identity.Domain.Users.ClientRegistrationCodes;
 using Dara.Modules.Identity.Domain.Users.Rules;
@@ -123,12 +122,12 @@ public class User : Entity, IAggregateRoot
     }
 
     // the user does not exist yet when its rules are checked, so the instance method of Entity does not fit
-    private static void CheckRules(params IBuisnessRule[] rules)
+    private static void CheckRules(params IBusinessRule[] rules)
     {
         foreach (var rule in rules)
         {
             if (rule.IsBroken())
-                throw new BuisnessRuleValidationException(rule);
+                throw new BusinessRuleValidationException(rule);
         }
     }
 }

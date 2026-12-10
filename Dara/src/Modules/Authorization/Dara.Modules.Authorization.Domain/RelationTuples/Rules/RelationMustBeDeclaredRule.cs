@@ -1,10 +1,9 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Authorization.Domain.Access;
 
 namespace Dara.Modules.Authorization.Domain.RelationTuples.Rules;
 
 // a tuple of a relation no module declares, or with another subject type, is an error of the module that published it
-public class RelationMustBeDeclaredRule : IBuisnessRule
+public class RelationMustBeDeclaredRule : IBusinessRule
 {
     private readonly SchemaRelation? _declared;
     private readonly string _objectType;

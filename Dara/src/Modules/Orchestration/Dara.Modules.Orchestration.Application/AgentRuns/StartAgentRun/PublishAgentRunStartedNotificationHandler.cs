@@ -17,7 +17,7 @@ public class PublishAgentRunStartedNotificationHandler : IDomainEventNotificatio
     {
         await _eventBus.PublishAsync(new AgentRunStartedIntegrationEvent(
             notification.NotificationId,
-            notification.DomainEvent.OccuredOn,
+            notification.DomainEvent.OccurredOn,
             notification.DomainEvent.AgentRunId.Value,
             notification.DomainEvent.GroupId.Value,
             notification.DomainEvent.AuthorId.Value,

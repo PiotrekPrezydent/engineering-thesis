@@ -1,4 +1,4 @@
-using Dara.BuildingBlocks.Domain;
+using Dara.BuildingBlocks.Domain.Repositories;
 using Dara.BuildingBlocks.Infrastructure.Common.Types;
 using Dara.BuildingBlocks.Infrastructure.Common.Visitors;
 using Dara.BuildingBlocks.Infrastructure.Configuration.References;

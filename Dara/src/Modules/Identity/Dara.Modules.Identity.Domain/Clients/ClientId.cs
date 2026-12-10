@@ -1,5 +1,3 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Identity.Domain.Clients;
 
 // given by the server when a client is created, global and never changed; other modules know a client of the hub by

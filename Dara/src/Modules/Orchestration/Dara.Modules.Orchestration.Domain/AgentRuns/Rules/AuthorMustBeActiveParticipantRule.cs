@@ -1,10 +1,9 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Orchestration.Domain.Participants;
 
 namespace Dara.Modules.Orchestration.Domain.AgentRuns.Rules;
 
 // the snapshots leave revoked clients out, so a revoked author cannot start a run
-public class AuthorMustBeActiveParticipantRule : IBuisnessRule
+public class AuthorMustBeActiveParticipantRule : IBusinessRule
 {
     private readonly IReadOnlyList<ParticipantSnapshot> _participants;
     private readonly ParticipantId _authorId;

@@ -1,9 +1,7 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Orchestration.Domain.AgentRuns.Rules;
 
 // every step of a run is allowed in one status only, so a repeated or late command cannot move the run back
-public class AgentRunMustBeInStatusRule : IBuisnessRule
+public class AgentRunMustBeInStatusRule : IBusinessRule
 {
     private readonly AgentRunStatus _current;
     private readonly AgentRunStatus _expected;

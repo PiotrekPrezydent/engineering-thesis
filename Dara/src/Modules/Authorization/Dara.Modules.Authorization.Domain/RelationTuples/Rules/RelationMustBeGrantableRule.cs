@@ -1,11 +1,10 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Authorization.Domain.Access;
 
 namespace Dara.Modules.Authorization.Domain.RelationTuples.Rules;
 
 // only a relation its module marks Grantable (the editor of a collection) is granted and revoked by a caller; the facts
 // of the modules (a creator, a member, the collection of a plugin) only by their events
-public class RelationMustBeGrantableRule : IBuisnessRule
+public class RelationMustBeGrantableRule : IBusinessRule
 {
     private readonly SchemaRelation? _declared;
     private readonly string _objectType;

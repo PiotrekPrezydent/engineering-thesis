@@ -1,10 +1,9 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Plugins.Domain.Common;
 
 namespace Dara.Modules.Plugins.Domain.ClientPluginRegistries.Rules;
 
 // subscriptions of the client's owner count, not of the person who clicks
-public class SubscriberMustBeClientOwnerRule : IBuisnessRule
+public class SubscriberMustBeClientOwnerRule : IBusinessRule
 {
     private readonly UserId _ownerId;
     private readonly UserId _subscriberId;

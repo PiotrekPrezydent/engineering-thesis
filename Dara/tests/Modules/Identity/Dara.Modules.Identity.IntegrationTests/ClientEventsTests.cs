@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using Dara.BuildingBlocks.Application.Events;
 using Dara.BuildingBlocks.Integration;
 using Dara.Modules.Identity.Application.RenameClient;
 using Dara.Modules.Identity.Application.RevokeClient;

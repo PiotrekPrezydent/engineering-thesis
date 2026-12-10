@@ -13,7 +13,7 @@ internal static class OwnedClient
     {
         var client = await clients.FindByIdAsync(new ClientId(clientId));
         if (client == null)
-            throw new BuisnessRuleValidationException(new ClientMustBelongToUserRule(false));
+            throw new BusinessRuleValidationException(new ClientMustBelongToUserRule(false));
 
         client.EnsureOwnedBy(new UserId(userId));
         return client;

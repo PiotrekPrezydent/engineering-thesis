@@ -1,9 +1,7 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Orchestration.Domain.AgentRuns.Rules;
 
 // without tools the model has nothing to plan with, so it is not called at all
-public class RunMustHaveToolsRule : IBuisnessRule
+public class RunMustHaveToolsRule : IBusinessRule
 {
     private readonly IReadOnlyList<RunTool> _tools;
 

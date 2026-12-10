@@ -1,8 +1,6 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Plugins.Domain.FileStorageServers.Rules;
 
-public class StorageServerNameMustBeProvidedRule : IBuisnessRule
+public class StorageServerNameMustBeProvidedRule : IBusinessRule
 {
     private readonly string? _name;
 

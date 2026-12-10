@@ -1,4 +1,3 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Identity.Domain.Clients.Events;
 using Dara.Modules.Identity.Domain.Clients.Rules;
@@ -108,9 +107,9 @@ public class Client : Entity, IAggregateRoot
     }
 
     // the client does not exist yet when its name is checked, so the instance method of Entity does not fit
-    private static void CheckStaticRule(IBuisnessRule rule)
+    private static void CheckStaticRule(IBusinessRule rule)
     {
         if (rule.IsBroken())
-            throw new BuisnessRuleValidationException(rule);
+            throw new BusinessRuleValidationException(rule);
     }
 }

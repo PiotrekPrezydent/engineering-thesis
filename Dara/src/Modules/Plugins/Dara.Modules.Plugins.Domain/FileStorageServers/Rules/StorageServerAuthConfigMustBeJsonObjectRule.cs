@@ -1,10 +1,9 @@
 using System.Text.Json;
-using Dara.BuildingBlocks.Domain;
 
 namespace Dara.Modules.Plugins.Domain.FileStorageServers.Rules;
 
 // empty means no credentials, anything else is read by the handler of the type
-public class StorageServerAuthConfigMustBeJsonObjectRule : IBuisnessRule
+public class StorageServerAuthConfigMustBeJsonObjectRule : IBusinessRule
 {
     private readonly string? _authConfig;
 

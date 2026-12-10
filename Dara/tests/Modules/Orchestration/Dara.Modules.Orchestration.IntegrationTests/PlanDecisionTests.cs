@@ -86,7 +86,7 @@ public class PlanDecisionTests
 
     private static async Task AssertBrokenAsync<TRule>(Func<Task> action)
     {
-        var exception = await Assert.ThrowsAsync<BuisnessRuleValidationException>(action);
+        var exception = await Assert.ThrowsAsync<BusinessRuleValidationException>(action);
         Assert.IsType<TRule>(exception.BrokenRule);
     }
 }

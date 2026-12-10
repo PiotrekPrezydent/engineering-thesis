@@ -121,7 +121,7 @@ public class UserSessionTests
         Assert.Equal(Now, session.RevokedAt);
         Assert.Equal(version, session.Version);
         Assert.Equal(RefreshOutcome.Revoked, session.Refresh("t1", "t2", Now, Lifetime));
-        var refused = Assert.Throws<BuisnessRuleValidationException>(() => session.SignIn("t2", Now, Lifetime));
+        var refused = Assert.Throws<BusinessRuleValidationException>(() => session.SignIn("t2", Now, Lifetime));
         Assert.IsType<ClientMustNotBeRevokedRule>(refused.BrokenRule);
     }
 
@@ -132,11 +132,11 @@ public class UserSessionTests
         var hub = Start("t1", Now);
         var panel = UserSession.StartPanel(new ClientId(Guid.NewGuid()), UserId, Now);
 
-        var refused = Assert.Throws<BuisnessRuleValidationException>(() => hub.StartPanelSignIn(Now, Lifetime));
+        var refused = Assert.Throws<BusinessRuleValidationException>(() => hub.StartPanelSignIn(Now, Lifetime));
         Assert.IsType<SessionMustMatchClientKindRule>(refused.BrokenRule);
-        refused = Assert.Throws<BuisnessRuleValidationException>(() => panel.SignIn("t2", Now, Lifetime));
+        refused = Assert.Throws<BusinessRuleValidationException>(() => panel.SignIn("t2", Now, Lifetime));
         Assert.IsType<SessionMustMatchClientKindRule>(refused.BrokenRule);
-        refused = Assert.Throws<BuisnessRuleValidationException>(() => panel.Revoke(Now));
+        refused = Assert.Throws<BusinessRuleValidationException>(() => panel.Revoke(Now));
         Assert.IsType<SessionMustMatchClientKindRule>(refused.BrokenRule);
         Assert.Empty(panel.Tokens);
     }

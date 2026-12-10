@@ -1,5 +1,3 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Authorization.Domain.RelationTuples;
 
 public interface IRelationTupleRepository : IRepository

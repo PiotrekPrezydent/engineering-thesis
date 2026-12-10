@@ -1,10 +1,9 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Orchestration.Domain.Participants;
 
 namespace Dara.Modules.Orchestration.Domain.AgentRuns.Rules;
 
 // only the client the step was sent to answers for it
-public class ResultMustComeFromStepParticipantRule : IBuisnessRule
+public class ResultMustComeFromStepParticipantRule : IBusinessRule
 {
     private readonly ParticipantId _stepParticipantId;
     private readonly ParticipantId _clientId;

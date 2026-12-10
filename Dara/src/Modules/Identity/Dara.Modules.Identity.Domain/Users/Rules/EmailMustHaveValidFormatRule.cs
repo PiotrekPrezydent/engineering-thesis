@@ -1,9 +1,8 @@
 using System.Net.Mail;
-using Dara.BuildingBlocks.Domain;
 
 namespace Dara.Modules.Identity.Domain.Users.Rules;
 
-public class EmailMustHaveValidFormatRule : IBuisnessRule
+public class EmailMustHaveValidFormatRule : IBusinessRule
 {
     public const int MaxLength = 254;
 

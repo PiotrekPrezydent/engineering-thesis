@@ -1,12 +1,12 @@
 using Dara.BuildingBlocks.Infrastructure.Messaging;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.BuildingBlocks.Application.Commands;
-using Dara.BuildingBlocks.Application.Events;
 using Dara.BuildingBlocks.Application.Queries;
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands;
+using Dara.BuildingBlocks.Integration;
 using Microsoft.EntityFrameworkCore;
 using Dara.Modules.Plugins.Application;
 using Dara.Modules.Plugins.Domain.FileStorageServers;

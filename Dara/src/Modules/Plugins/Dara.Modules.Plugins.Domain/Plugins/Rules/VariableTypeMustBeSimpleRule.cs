@@ -1,10 +1,9 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Plugins.Domain.Types;
 
 namespace Dara.Modules.Plugins.Domain.Plugins.Rules;
 
 // a variable is one value a person types in the panel, lists and objects are left out
-public class VariableTypeMustBeSimpleRule : IBuisnessRule
+public class VariableTypeMustBeSimpleRule : IBusinessRule
 {
     private readonly TypeDescription _type;
 

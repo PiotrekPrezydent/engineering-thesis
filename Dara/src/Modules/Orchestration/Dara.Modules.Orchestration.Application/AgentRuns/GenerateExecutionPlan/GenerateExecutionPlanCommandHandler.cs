@@ -52,7 +52,7 @@ public class GenerateExecutionPlanCommandHandler : ICommandHandler<GenerateExecu
         {
             agentRun.CreatePlan(generated.Calls);
         }
-        catch (BuisnessRuleValidationException exception)
+        catch (BusinessRuleValidationException exception)
         {
             agentRun.FailPlanGeneration($"the plan broke a rule: {exception.BrokenRule.Message}");
         }

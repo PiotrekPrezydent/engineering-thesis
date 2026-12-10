@@ -1,4 +1,4 @@
-using Dara.BuildingBlocks.Domain;
+using Dara.BuildingBlocks.Domain.Entities;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands;

@@ -1,10 +1,9 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Orchestration.Domain.Participants;
 
 namespace Dara.Modules.Orchestration.Domain.AgentRuns.Rules;
 
 // the author approves or rejects the whole plan and is the only one who can stop it
-public class OnlyAuthorCanDecideAboutPlanRule : IBuisnessRule
+public class OnlyAuthorCanDecideAboutPlanRule : IBusinessRule
 {
     private readonly ParticipantId _authorId;
     private readonly ParticipantId _deciderId;

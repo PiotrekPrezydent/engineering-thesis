@@ -1,8 +1,6 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Orchestration.Domain.Groups.Rules;
 
-public class PromptMustBeProvidedRule : IBuisnessRule
+public class PromptMustBeProvidedRule : IBusinessRule
 {
     private readonly string? _prompt;
 

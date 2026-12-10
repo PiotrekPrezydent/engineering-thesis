@@ -1,10 +1,9 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Plugins.Domain.Types;
 
 namespace Dara.Modules.Plugins.Domain.Plugins.Rules;
 
 // a json value of a variable, the message lists what is wrong
-public class ValueMustMatchTypeRule : IBuisnessRule
+public class ValueMustMatchTypeRule : IBusinessRule
 {
     private readonly IReadOnlyList<string> _problems;
 

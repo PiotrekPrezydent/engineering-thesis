@@ -1,9 +1,8 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Plugins.Domain.Plugins;
 
 namespace Dara.Modules.Plugins.Domain.PluginInstallations.Rules;
 
-public class ReleaseMustBelongToPluginRule : IBuisnessRule
+public class ReleaseMustBelongToPluginRule : IBusinessRule
 {
     private readonly Plugin _plugin;
     private readonly PluginReleaseId _releaseId;

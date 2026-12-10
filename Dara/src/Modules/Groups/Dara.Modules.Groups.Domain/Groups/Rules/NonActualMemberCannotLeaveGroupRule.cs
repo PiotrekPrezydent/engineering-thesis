@@ -1,9 +1,8 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Groups.Domain.Members;
 
 namespace Dara.Modules.Groups.Domain.Groups.Rules;
 
-public class NonActualMemberCannotLeaveGroupRule : IBuisnessRule
+public class NonActualMemberCannotLeaveGroupRule : IBusinessRule
 {
     private readonly IReadOnlyList<GroupMember> _members;
     private readonly MemberId _memberId;

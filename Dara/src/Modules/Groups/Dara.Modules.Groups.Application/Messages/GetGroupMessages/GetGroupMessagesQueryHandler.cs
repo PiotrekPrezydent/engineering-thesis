@@ -28,7 +28,7 @@ public class GetGroupMessagesQueryHandler : IQueryHandler<GetGroupMessagesQuery,
 
         var rule = new OnlyActualGroupMemberCanReadGroupRule(group.Members, new MemberId(query.MemberId));
         if (rule.IsBroken())
-            throw new BuisnessRuleValidationException(rule);
+            throw new BusinessRuleValidationException(rule);
 
         var messages = await _messages.GetLatestAsync(group.Id, Math.Clamp(query.Count, 1, 200));
         // typed ids: a relational provider cannot read .Value of a converted id in sql

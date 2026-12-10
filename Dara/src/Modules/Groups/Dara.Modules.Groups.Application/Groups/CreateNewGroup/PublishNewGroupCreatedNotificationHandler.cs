@@ -16,7 +16,7 @@ public class PublishNewGroupCreatedNotificationHandler : IDomainEventNotificatio
     public async Task HandleAsync(NewGroupCreatedNotification notification)
     {
         await _eventBus.PublishAsync(new NewGroupCreatedIntegrationEvent(notification.NotificationId,
-            notification.DomainEvent.OccuredOn,
+            notification.DomainEvent.OccurredOn,
             notification.DomainEvent.GroupId,
             notification.DomainEvent.CreatorId,
             notification.DomainEvent.Name));

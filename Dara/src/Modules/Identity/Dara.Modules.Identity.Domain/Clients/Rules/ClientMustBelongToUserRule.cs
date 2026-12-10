@@ -1,9 +1,7 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Identity.Domain.Clients.Rules;
 
 // a change of a client comes only from its own account; an id of a client of another account is refused
-public class ClientMustBelongToUserRule : IBuisnessRule
+public class ClientMustBelongToUserRule : IBusinessRule
 {
     private readonly bool _belongs;
 

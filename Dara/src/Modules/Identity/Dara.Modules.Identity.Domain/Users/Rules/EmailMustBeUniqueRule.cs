@@ -1,8 +1,6 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Identity.Domain.Users.Rules;
 
-public class EmailMustBeUniqueRule : IBuisnessRule
+public class EmailMustBeUniqueRule : IBusinessRule
 {
     private readonly string _normalizedEmail;
     private readonly IUserUniquenessChecker _checker;

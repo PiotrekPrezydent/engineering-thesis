@@ -1,4 +1,4 @@
-namespace Dara.BuildingBlocks.Domain;
+namespace Dara.BuildingBlocks.Domain.Entities;
 
 public abstract record BaseEntityId(Guid Value) : IEntityId
 {

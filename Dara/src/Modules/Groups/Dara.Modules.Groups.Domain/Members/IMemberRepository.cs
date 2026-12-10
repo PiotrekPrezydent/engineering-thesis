@@ -1,5 +1,3 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Groups.Domain.Members;
 
 public interface IMemberRepository : IRepository

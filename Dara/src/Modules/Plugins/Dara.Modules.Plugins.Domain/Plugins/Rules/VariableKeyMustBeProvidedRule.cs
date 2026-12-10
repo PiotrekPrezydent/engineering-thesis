@@ -1,8 +1,6 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Plugins.Domain.Plugins.Rules;
 
-public class VariableKeyMustBeProvidedRule : IBuisnessRule
+public class VariableKeyMustBeProvidedRule : IBusinessRule
 {
     private readonly string? _key;
 

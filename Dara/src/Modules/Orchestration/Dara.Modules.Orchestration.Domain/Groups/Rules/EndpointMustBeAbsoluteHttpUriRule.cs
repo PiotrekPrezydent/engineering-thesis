@@ -1,9 +1,7 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Orchestration.Domain.Groups.Rules;
 
 // a local model server is reached over http or https with a full address; no endpoint is fine for cloud providers
-public class EndpointMustBeAbsoluteHttpUriRule : IBuisnessRule
+public class EndpointMustBeAbsoluteHttpUriRule : IBusinessRule
 {
     private readonly Uri? _endpoint;
 

@@ -15,6 +15,9 @@
 
     <ItemGroup>
         <Using Include="Xunit" />
+        <Using Include="Dara.BuildingBlocks.Domain.Entities" />
+        <Using Include="Dara.BuildingBlocks.Domain.Repositories" />
+        <Using Include="Dara.BuildingBlocks.Domain.Rules" />
     </ItemGroup>
 
     <ItemGroup>

@@ -1,5 +1,5 @@
 using Dara.BuildingBlocks.Application.Commands;
-using Dara.BuildingBlocks.Application.Events;
+using Dara.BuildingBlocks.Integration;
 using Dara.Modules.Groups.Integration;
 
 namespace Dara.Modules.Orchestration.Application.AgentRuns.StartAgentRun;

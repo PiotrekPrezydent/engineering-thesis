@@ -51,28 +51,28 @@ public class PublishAuthorNotificationsHandler :
     public async Task HandleAsync(PlanStepChangedNotification notification)
     {
         var e = notification.DomainEvent;
-        await _eventBus.PublishAsync(new PlanStepStatusChangedIntegrationEvent(notification.NotificationId, e.OccuredOn,
+        await _eventBus.PublishAsync(new PlanStepStatusChangedIntegrationEvent(notification.NotificationId, e.OccurredOn,
             e.AgentRunId.Value, e.GroupId.Value, e.AuthorId.Value, e.StepId.Value, e.Number, e.Status.ToString()));
     }
 
     public async Task HandleAsync(AgentRunCompletedNotification notification)
     {
         var e = notification.DomainEvent;
-        await _eventBus.PublishAsync(new AgentRunEndedIntegrationEvent(notification.NotificationId, e.OccuredOn,
+        await _eventBus.PublishAsync(new AgentRunEndedIntegrationEvent(notification.NotificationId, e.OccurredOn,
             e.AgentRunId.Value, e.GroupId.Value, e.AuthorId.Value, AgentRunStatus.Completed.Value, null));
     }
 
     public async Task HandleAsync(AgentRunFailedNotification notification)
     {
         var e = notification.DomainEvent;
-        await _eventBus.PublishAsync(new AgentRunEndedIntegrationEvent(notification.NotificationId, e.OccuredOn,
+        await _eventBus.PublishAsync(new AgentRunEndedIntegrationEvent(notification.NotificationId, e.OccurredOn,
             e.AgentRunId.Value, e.GroupId.Value, e.AuthorId.Value, AgentRunStatus.Failed.Value, e.Reason));
     }
 
     public async Task HandleAsync(AgentRunCancelledNotification notification)
     {
         var e = notification.DomainEvent;
-        await _eventBus.PublishAsync(new AgentRunEndedIntegrationEvent(notification.NotificationId, e.OccuredOn,
+        await _eventBus.PublishAsync(new AgentRunEndedIntegrationEvent(notification.NotificationId, e.OccurredOn,
             e.AgentRunId.Value, e.GroupId.Value, e.AuthorId.Value, AgentRunStatus.Cancelled.Value, null));
     }
 }

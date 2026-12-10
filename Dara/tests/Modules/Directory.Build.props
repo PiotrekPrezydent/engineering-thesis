@@ -1,0 +1,10 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)..\'))" />
+
+  <!-- base types of the domain, the same as in the projects of the modules -->
+  <ItemGroup>
+    <Using Include="Dara.BuildingBlocks.Domain.Entities" />
+    <Using Include="Dara.BuildingBlocks.Domain.Repositories" />
+    <Using Include="Dara.BuildingBlocks.Domain.Rules" />
+  </ItemGroup>
+</Project>

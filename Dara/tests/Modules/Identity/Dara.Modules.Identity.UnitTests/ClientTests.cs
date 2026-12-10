@@ -1,4 +1,3 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.Clients.Events;
@@ -29,9 +28,9 @@ public class ClientTests
         return client;
     }
 
-    private static void AssertBroken<TRule>(Action action) where TRule : IBuisnessRule
+    private static void AssertBroken<TRule>(Action action) where TRule : IBusinessRule
     {
-        var refused = Assert.Throws<BuisnessRuleValidationException>(action);
+        var refused = Assert.Throws<BusinessRuleValidationException>(action);
         Assert.IsType<TRule>(refused.BrokenRule);
     }
 

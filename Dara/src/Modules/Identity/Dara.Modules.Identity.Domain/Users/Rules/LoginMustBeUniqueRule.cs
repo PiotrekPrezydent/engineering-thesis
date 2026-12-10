@@ -1,8 +1,6 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Identity.Domain.Users.Rules;
 
-public class LoginMustBeUniqueRule : IBuisnessRule
+public class LoginMustBeUniqueRule : IBusinessRule
 {
     private readonly string _normalizedLogin;
     private readonly IUserUniquenessChecker _checker;

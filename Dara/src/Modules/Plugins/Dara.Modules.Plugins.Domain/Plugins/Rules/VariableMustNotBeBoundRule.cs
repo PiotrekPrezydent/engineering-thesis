@@ -1,9 +1,7 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Plugins.Domain.Plugins.Rules;
 
 // a bound parameter would lose its value, so bindings are removed first
-public class VariableMustNotBeBoundRule : IBuisnessRule
+public class VariableMustNotBeBoundRule : IBusinessRule
 {
     private readonly IReadOnlyList<FunctionDocumentation> _documentation;
     private readonly PluginVariableId _variableId;

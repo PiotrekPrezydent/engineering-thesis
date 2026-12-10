@@ -1,8 +1,6 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Plugins.Domain.FileStorageServers.Rules;
 
-public class StorageServerUrlMustBeAbsoluteRule : IBuisnessRule
+public class StorageServerUrlMustBeAbsoluteRule : IBusinessRule
 {
     private readonly string? _url;
 

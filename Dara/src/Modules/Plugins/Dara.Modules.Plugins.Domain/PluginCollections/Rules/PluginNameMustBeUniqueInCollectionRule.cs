@@ -1,10 +1,9 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Plugins.Domain.Plugins;
 
 namespace Dara.Modules.Plugins.Domain.PluginCollections.Rules;
 
 // names differing only in letter case look the same in the panel; a removed plugin frees its name
-public class PluginNameMustBeUniqueInCollectionRule : IBuisnessRule
+public class PluginNameMustBeUniqueInCollectionRule : IBusinessRule
 {
     private readonly IReadOnlyList<Plugin> _collectionPlugins;
     private readonly string _name;

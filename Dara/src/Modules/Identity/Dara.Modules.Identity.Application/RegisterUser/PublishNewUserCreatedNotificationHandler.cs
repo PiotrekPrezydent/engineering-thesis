@@ -18,7 +18,7 @@ public class PublishNewUserCreatedNotificationHandler : IDomainEventNotification
     public async Task HandleAsync(PanelClientCreatedNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new NewUserCreatedIntegrationEvent(notification.NotificationId, domainEvent.OccuredOn,
+        await _eventBus.PublishAsync(new NewUserCreatedIntegrationEvent(notification.NotificationId, domainEvent.OccurredOn,
             domainEvent.UserId.Value, domainEvent.ClientId.Value));
     }
 }

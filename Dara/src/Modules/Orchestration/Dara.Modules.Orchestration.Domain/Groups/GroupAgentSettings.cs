@@ -1,5 +1,3 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Orchestration.Domain.Groups;
 
 // how the group talks to the model, without the api key kept by the group itself;

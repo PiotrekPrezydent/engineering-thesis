@@ -1,8 +1,6 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Plugins.Domain.PluginInstallations.Rules;
 
-public class PluginMustAllowAutoUpdateRule : IBuisnessRule
+public class PluginMustAllowAutoUpdateRule : IBusinessRule
 {
     private readonly bool _allowsAutoUpdate;
 

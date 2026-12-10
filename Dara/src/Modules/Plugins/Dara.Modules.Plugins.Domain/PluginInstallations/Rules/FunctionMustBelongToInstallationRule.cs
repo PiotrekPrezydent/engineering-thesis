@@ -1,9 +1,7 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Plugins.Domain.PluginInstallations.Rules;
 
 // a function of the confirmed release
-public class FunctionMustBelongToInstallationRule : IBuisnessRule
+public class FunctionMustBelongToInstallationRule : IBusinessRule
 {
     private readonly IReadOnlyList<InstalledFunction> _functions;
     private readonly string _functionName;

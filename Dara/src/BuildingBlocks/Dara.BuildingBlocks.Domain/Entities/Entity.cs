@@ -1,7 +1,8 @@
 using Dara.BuildingBlocks.Domain.Events;
 using Dara.BuildingBlocks.Domain.Exceptions;
+using Dara.BuildingBlocks.Domain.Rules;
 
-namespace Dara.BuildingBlocks.Domain;
+namespace Dara.BuildingBlocks.Domain.Entities;
 
 public abstract class Entity
 {
@@ -18,9 +19,9 @@ public abstract class Entity
         _domainEvents.Add(domainEvent);
     }
 
-    protected void CheckRule(IBuisnessRule rule)
+    protected void CheckRule(IBusinessRule rule)
     {
         if (rule.IsBroken())
-            throw new BuisnessRuleValidationException(rule);
+            throw new BusinessRuleValidationException(rule);
     }
 }

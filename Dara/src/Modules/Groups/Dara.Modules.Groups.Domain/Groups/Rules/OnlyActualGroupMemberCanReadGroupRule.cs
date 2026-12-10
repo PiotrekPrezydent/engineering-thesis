@@ -1,9 +1,8 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Groups.Domain.Members;
 
 namespace Dara.Modules.Groups.Domain.Groups.Rules;
 
-public class OnlyActualGroupMemberCanReadGroupRule : IBuisnessRule
+public class OnlyActualGroupMemberCanReadGroupRule : IBusinessRule
 {
     private readonly IReadOnlyList<GroupMember> _members;
     private readonly MemberId _memberId;

@@ -1,9 +1,8 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Orchestration.Domain.AgentRuns.ExecutionPlans;
 
 namespace Dara.Modules.Orchestration.Domain.AgentRuns.Rules;
 
-public class PlanStepMustExistRule : IBuisnessRule
+public class PlanStepMustExistRule : IBusinessRule
 {
     private readonly PlanStep? _step;
     private readonly PlanStepId _stepId;

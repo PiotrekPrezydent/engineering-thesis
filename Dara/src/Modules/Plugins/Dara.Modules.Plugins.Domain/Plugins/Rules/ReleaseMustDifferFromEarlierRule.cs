@@ -1,9 +1,7 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Plugins.Domain.Plugins.Rules;
 
 // the hash identifies a release, the same file twice would be two releases with one file
-public class ReleaseMustDifferFromEarlierRule : IBuisnessRule
+public class ReleaseMustDifferFromEarlierRule : IBusinessRule
 {
     private readonly IReadOnlyList<PluginRelease> _releases;
     private readonly string _hash;

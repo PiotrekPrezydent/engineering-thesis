@@ -1,6 +1,5 @@
 using Dara.Modules.Plugins.Domain.Common;
 using System.Diagnostics.CodeAnalysis;
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Plugins.Domain.PluginCollections;
 using Dara.Modules.Plugins.Domain.PluginCollections.Rules;
 using Dara.Modules.Plugins.Domain.Plugins.Events;

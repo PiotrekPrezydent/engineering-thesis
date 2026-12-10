@@ -1,9 +1,7 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Plugins.Domain.Plugins.Rules;
 
 // a function of any release, installations with older releases still use its documentation
-public class FunctionMustExistRule : IBuisnessRule
+public class FunctionMustExistRule : IBusinessRule
 {
     private readonly IReadOnlyList<PluginRelease> _releases;
     private readonly string _functionName;

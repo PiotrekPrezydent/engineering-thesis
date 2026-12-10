@@ -34,9 +34,9 @@ public class PluginInstallationChangedNotificationHandler : IDomainEventNotifica
         var functions = installation is null ? [] : await ToToolsAsync(installation);
 
         await _eventBus.PublishAsync(new InstalledPluginFunctionsChangedIntegrationEvent(
-            notification.NotificationId, domainEvent.OccuredOn, domainEvent.ClientId.Value, domainEvent.InstallationId.Value, version, functions));
+            notification.NotificationId, domainEvent.OccurredOn, domainEvent.ClientId.Value, domainEvent.InstallationId.Value, version, functions));
         await _eventBus.PublishAsync(new ClientPluginsChangedIntegrationEvent(
-            Guid.NewGuid(), domainEvent.OccuredOn, domainEvent.ClientId.Value));
+            Guid.NewGuid(), domainEvent.OccurredOn, domainEvent.ClientId.Value));
     }
 
     private async Task<IReadOnlyList<ToolDto>> ToToolsAsync(PluginInstallation installation)

@@ -1,9 +1,7 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Plugins.Domain.PluginInstallations.Rules;
 
 // the client loaded exactly the file of the release
-public class ReportedHashMustMatchReleaseRule : IBuisnessRule
+public class ReportedHashMustMatchReleaseRule : IBusinessRule
 {
     private readonly string _releaseHash;
     private readonly string? _reportedHash;

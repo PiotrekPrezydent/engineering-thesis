@@ -1,9 +1,7 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Plugins.Domain.Plugins.Rules;
 
 // keys differing only in letter case look the same in the panel
-public class VariableKeyMustBeUniqueRule : IBuisnessRule
+public class VariableKeyMustBeUniqueRule : IBusinessRule
 {
     private readonly IReadOnlyList<PluginVariable> _variables;
     private readonly string _key;

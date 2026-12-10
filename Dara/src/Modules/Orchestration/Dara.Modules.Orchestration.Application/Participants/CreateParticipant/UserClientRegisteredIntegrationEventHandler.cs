@@ -1,5 +1,5 @@
 using Dara.BuildingBlocks.Application.Commands;
-using Dara.BuildingBlocks.Application.Events;
+using Dara.BuildingBlocks.Integration;
 using Dara.Modules.Identity.Integration;
 
 namespace Dara.Modules.Orchestration.Application.Participants.CreateParticipant;

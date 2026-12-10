@@ -1,9 +1,8 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Plugins.Domain.Plugins;
 
 namespace Dara.Modules.Plugins.Domain.ClientPluginRegistries.Rules;
 
-public class PluginMustBeOnClientRule : IBuisnessRule
+public class PluginMustBeOnClientRule : IBusinessRule
 {
     private readonly IReadOnlyList<RegisteredPlugin> _plugins;
     private readonly PluginId _pluginId;

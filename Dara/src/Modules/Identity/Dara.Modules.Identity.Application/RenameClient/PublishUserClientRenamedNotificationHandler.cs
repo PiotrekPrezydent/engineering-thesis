@@ -16,7 +16,7 @@ public class PublishUserClientRenamedNotificationHandler : IDomainEventNotificat
     public async Task HandleAsync(UserClientRenamedNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new UserClientRenamedIntegrationEvent(notification.NotificationId, domainEvent.OccuredOn,
+        await _eventBus.PublishAsync(new UserClientRenamedIntegrationEvent(notification.NotificationId, domainEvent.OccurredOn,
             domainEvent.ClientId.Value, domainEvent.UserId.Value, domainEvent.Name));
     }
 }

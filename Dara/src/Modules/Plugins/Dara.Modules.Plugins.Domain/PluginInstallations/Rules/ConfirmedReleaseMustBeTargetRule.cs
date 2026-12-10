@@ -1,10 +1,9 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Plugins.Domain.Plugins;
 
 namespace Dara.Modules.Plugins.Domain.PluginInstallations.Rules;
 
 // a late confirmation of an older target changes nothing
-public class ConfirmedReleaseMustBeTargetRule : IBuisnessRule
+public class ConfirmedReleaseMustBeTargetRule : IBusinessRule
 {
     private readonly PluginReleaseId _targetReleaseId;
     private readonly PluginReleaseId _confirmedReleaseId;

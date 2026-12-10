@@ -16,7 +16,7 @@ public class PublishUserClientRevokedNotificationHandler : IDomainEventNotificat
     public async Task HandleAsync(UserClientRevokedNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new UserClientRevokedIntegrationEvent(notification.NotificationId, domainEvent.OccuredOn,
+        await _eventBus.PublishAsync(new UserClientRevokedIntegrationEvent(notification.NotificationId, domainEvent.OccurredOn,
             domainEvent.ClientId.Value, domainEvent.UserId.Value));
     }
 }

@@ -1,8 +1,6 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Groups.Domain.Groups.Rules;
 
-public class ProvidedGroupJoiningCodeMustBeValidRule : IBuisnessRule
+public class ProvidedGroupJoiningCodeMustBeValidRule : IBusinessRule
 {
     private readonly string _providedCode;
     private readonly string _groupCode;

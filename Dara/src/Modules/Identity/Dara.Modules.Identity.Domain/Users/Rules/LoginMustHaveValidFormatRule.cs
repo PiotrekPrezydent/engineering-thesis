@@ -1,9 +1,8 @@
 using System.Text.RegularExpressions;
-using Dara.BuildingBlocks.Domain;
 
 namespace Dara.Modules.Identity.Domain.Users.Rules;
 
-public partial class LoginMustHaveValidFormatRule : IBuisnessRule
+public partial class LoginMustHaveValidFormatRule : IBusinessRule
 {
     private readonly string _normalizedLogin;
 

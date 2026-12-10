@@ -1,5 +1,3 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Identity.Domain.Users.ClientRegistrationCodes;
 
 // the one-time code the account panel shows for a new client; the app of the client registers itself with it and

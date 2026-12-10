@@ -1,9 +1,7 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Orchestration.Domain.Groups.Rules;
 
 // without a prefix every group message would start an agent run
-public class PromptMessagePrefixMustBeProvidedRule : IBuisnessRule
+public class PromptMessagePrefixMustBeProvidedRule : IBusinessRule
 {
     private readonly string? _prefix;
 

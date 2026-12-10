@@ -1,4 +1,3 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Orchestration.Domain.AgentRuns.Events;
 using Dara.Modules.Orchestration.Domain.AgentRuns.ExecutionPlans;
@@ -312,9 +311,9 @@ public class AgentRun : Entity, IAggregateRoot
     }
 
     // a static factory has no entity to check its rules on
-    private static void CheckStartRule(IBuisnessRule rule)
+    private static void CheckStartRule(IBusinessRule rule)
     {
         if (rule.IsBroken())
-            throw new BuisnessRuleValidationException(rule);
+            throw new BusinessRuleValidationException(rule);
     }
 }

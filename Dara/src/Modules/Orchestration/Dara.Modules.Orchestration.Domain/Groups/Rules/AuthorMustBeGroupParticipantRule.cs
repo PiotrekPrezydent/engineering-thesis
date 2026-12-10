@@ -1,9 +1,8 @@
-using Dara.BuildingBlocks.Domain;
 using Dara.Modules.Orchestration.Domain.Participants;
 
 namespace Dara.Modules.Orchestration.Domain.Groups.Rules;
 
-public class AuthorMustBeGroupParticipantRule : IBuisnessRule
+public class AuthorMustBeGroupParticipantRule : IBusinessRule
 {
     private readonly GroupSnapshot _group;
     private readonly ParticipantId _authorId;

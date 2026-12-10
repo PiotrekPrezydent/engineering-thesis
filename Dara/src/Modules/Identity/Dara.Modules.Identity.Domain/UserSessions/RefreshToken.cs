@@ -1,5 +1,3 @@
-using Dara.BuildingBlocks.Domain;
-
 namespace Dara.Modules.Identity.Domain.UserSessions;
 
 // one refresh token of a session; only the hash of the token is stored, the token itself goes to the client once
