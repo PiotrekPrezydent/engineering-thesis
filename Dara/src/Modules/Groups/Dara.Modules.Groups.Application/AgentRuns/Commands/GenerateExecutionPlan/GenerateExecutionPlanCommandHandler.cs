@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
@@ -51,7 +52,16 @@ public class GenerateExecutionPlanCommandHandler : ICommandHandler<GenerateExecu
                 return;
             }
 
-            apiKey = _apiKeyProtector.Unprotect(key.EncryptedKey);
+            // a key encrypted with another server key never becomes readable, a retry would not help
+            try
+            {
+                apiKey = _apiKeyProtector.Unprotect(key.EncryptedKey);
+            }
+            catch (CryptographicException)
+            {
+                agentRun.FailPlanGeneration("the api key cannot be read, enter it again", usage: null);
+                return;
+            }
         }
 
         var request = new PlanGenerationRequest(await ReadPromptAsync(agentRun.MessageId), agentRun.AuthorName, configuration, apiKey,

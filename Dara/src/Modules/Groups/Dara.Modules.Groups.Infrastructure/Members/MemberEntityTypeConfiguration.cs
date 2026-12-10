@@ -10,12 +10,25 @@ public class MemberEntityTypeConfiguration : IEntityTypeConfiguration<Member>
     public void Configure(EntityTypeBuilder<Member> builder)
     {
         builder.ToTable(Member.DbTableName);
-        
-        builder.HasKey(x => x.Id);
 
-        builder.Property(x => x.Id).HasConversion(id => id.Value, value => new MemberId(value));
+        // the id of the client from identity
+        builder.HasKey(m => m.Id);
+        builder.Property(m => m.Id).ValueGeneratedNever();
 
-        builder.Property(x => x.UserId);
-        builder.Property(x => x.IsRevoked);
+        builder.Property(m => m.UserId).IsRequired();
+        builder.Property(m => m.Kind).HasConversion<string>();
+        builder.Property(m => m.Name).IsRequired();
+        builder.Property(m => m.IsRevoked);
+        builder.Ignore(m => m.IsRegistered);
+
+        // required, so an installation removed from the list is deleted, not left behind without its member
+        builder.HasMany(m => m.Installations)
+            .WithOne()
+            .HasForeignKey("MemberId")
+            .IsRequired()
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(m => m.Installations)
+            .HasField("_installations")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

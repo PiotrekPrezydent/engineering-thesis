@@ -1,7 +1,5 @@
-using Dara.Modules.Identity.Integration;
 using Dara.BuildingBlocks.Infrastructure.AccessControl;
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
-using Dara.Modules.Groups.Domain.Groups.Events;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Configuration.DataAccess;
 using Dara.BuildingBlocks.Infrastructure.Configuration.Mediation;
@@ -9,6 +7,7 @@ using Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
 using Dara.BuildingBlocks.Infrastructure.Configuration.Processing;
 using Dara.BuildingBlocks.Infrastructure.Configuration.References;
 using Dara.Modules.Groups.Application;
+using Dara.Modules.Groups.Infrastructure.Persistence;
 
 
 namespace Dara.Modules.Groups.Infrastructure;

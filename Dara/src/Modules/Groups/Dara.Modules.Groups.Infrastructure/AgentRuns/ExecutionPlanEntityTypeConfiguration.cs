@@ -1,9 +1,9 @@
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
-using Dara.Modules.Orchestration.Domain.AgentRuns.ExecutionPlans;
+using Dara.Modules.Groups.Domain.AgentRuns.ExecutionPlans;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Dara.Modules.Orchestration.Infrastructure.AgentRuns;
+namespace Dara.Modules.Groups.Infrastructure.AgentRuns;
 
 // steps change state often, so each one is a row of its own and not an item of a json list
 public class ExecutionPlanEntityTypeConfiguration : IEntityTypeConfiguration<ExecutionPlan>
@@ -12,17 +12,20 @@ public class ExecutionPlanEntityTypeConfiguration : IEntityTypeConfiguration<Exe
     {
         builder.ToTable(ExecutionPlan.DbTableName);
 
-        builder.HasKey(x => x.Id);
+        // added to a run already read, so the domain gives the id
+        builder.HasKey(p => p.Id);
+        builder.Property(p => p.Id).ValueGeneratedNever();
 
-        builder.Ignore(x => x.NextStep);
-        builder.Ignore(x => x.StepInProgress);
+        builder.Ignore(p => p.NextStep);
+        builder.Ignore(p => p.StepInProgress);
 
-        builder.HasMany(x => x.Steps)
+        builder.HasMany(p => p.Steps)
             .WithOne()
             .HasForeignKey("ExecutionPlanId")
+            .IsRequired()
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.Navigation(x => x.Steps)
+        builder.Navigation(p => p.Steps)
             .HasField("_steps")
             .UsePropertyAccessMode(PropertyAccessMode.Field);
     }

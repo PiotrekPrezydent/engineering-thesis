@@ -1,15 +1,23 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
-using Dara.Modules.Orchestration.Domain.AgentRuns.ToolCalls;
+using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
+using Dara.Modules.Groups.Domain.AgentRuns.ToolCalls;
 
-namespace Dara.Modules.Orchestration.Infrastructure.AgentRuns;
+namespace Dara.Modules.Groups.Infrastructure.Persistence.Json;
 
 // the subtypes of an argument source for the json column of a plan step; the numbers of calls are computed, not stored
 internal static class ArgumentSourcePolymorphism
 {
-    public const string DiscriminatorName = "source";
+    private const string DiscriminatorName = "source";
 
-    public static void Apply(JsonTypeInfo typeInfo)
+    // for the call of a plan step
+    public static readonly JsonSerializerOptions JsonOptions = new(JsonColumnExtensions.DefaultOptions)
+    {
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { Apply } }
+    };
+
+    private static void Apply(JsonTypeInfo typeInfo)
     {
         if (typeInfo.Kind == JsonTypeInfoKind.Object && typeof(ArgumentSource).IsAssignableFrom(typeInfo.Type))
         {

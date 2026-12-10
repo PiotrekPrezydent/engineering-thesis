@@ -1,5 +1,6 @@
 using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Groups.Domain.Groups;
+using Dara.Modules.Groups.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Groups.Infrastructure.Groups;
@@ -15,11 +16,13 @@ public class GroupRepository : IGroupRepository
 
     public async Task AddAsync(Group group)
     {
-       await _context.Groups.AddAsync(group);
+        await _context.Groups.AddAsync(group);
     }
 
+    // the domain has no rule for a deleted group, for commands it does not exist
     public async Task<Group> GetByIdAsync(GroupId groupId)
     {
-        return await _context.Groups.Include(g=>g.Members).FirstOrDefaultAsync(e=>e.Id == groupId) ?? throw new EntityNotFoundException("Group", groupId);
+        return await _context.Groups.SingleOrDefaultAsync(g => g.Id == groupId && g.DeletedAt == null)
+               ?? throw new EntityNotFoundException("Group", groupId);
     }
 }
