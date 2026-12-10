@@ -1,5 +1,6 @@
 using Dara.Modules.Groups.Domain.AgentOwners.Events;
 using Dara.Modules.Groups.Domain.AgentOwners.Rules;
+using Dara.Modules.Groups.Domain.AgentRuns;
 
 namespace Dara.Modules.Groups.Domain.AgentOwners;
 
@@ -42,6 +43,14 @@ public class AgentOwner : Entity, IAggregateRoot
     public AgentConfiguration? FindConfiguration(AgentConfigurationId configurationId)
     {
         return _configurations.FirstOrDefault(c => c.Id == configurationId);
+    }
+
+    // what a run freezes, null when the configuration is gone
+    public AgentConfigurationSnapshot? TakeSnapshot(AgentConfigurationId configurationId)
+    {
+        return FindConfiguration(configurationId) is { } c
+            ? new AgentConfigurationSnapshot(Id, c.Id, c.ApiKeyId, c.ProviderName, c.ModelName, c.Endpoint, c.SystemPrompt)
+            : null;
     }
 
     public ApiKey AddApiKey(string name, string providerName, EncryptedApiKey encryptedKey)

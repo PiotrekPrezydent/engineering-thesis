@@ -1,0 +1,137 @@
+using Dara.Modules.Groups.Domain.AgentRuns;
+using Dara.Modules.Groups.Domain.AgentRuns.ToolCalls;
+using Dara.Modules.Groups.Domain.Groups;
+using Dara.Modules.Groups.Domain.Members;
+using Dara.Modules.Groups.Domain.MemberToolCalls.Events;
+using Dara.Modules.Groups.Domain.MemberToolCalls.Rules;
+
+namespace Dara.Modules.Groups.Domain.MemberToolCalls;
+
+// one method one device is asked to run; waiting calls of a member are its inbox, and every call ends exactly once
+public class MemberToolCall : Entity, IAggregateRoot
+{
+    public MemberToolCallId Id { get; private set; }
+
+    public GroupId GroupId { get; private set; }
+
+    // the executor, only it answers
+    public MemberId MemberId { get; private set; }
+
+    // the run that asks, null for a call made by hand
+    public AgentRunId? AgentRunId { get; private set; }
+
+    public CalledTool Tool { get; private set; }
+
+    public IReadOnlyList<ResolvedArgument> Arguments { get; private set; }
+
+    public MemberToolCallStatus Status { get; private set; }
+
+    // only for a completed call, json null for a method without a result
+    public string? ResultJson { get; private set; }
+
+    public string? FailureReason { get; private set; }
+
+    public DateTime CreatedAt { get; private set; }
+
+    public DateTime? EndedAt { get; private set; }
+
+    // commands of the server check it first, a call that ended in the meantime is no error for them
+    public bool IsWaiting => Status == MemberToolCallStatus.Waiting;
+
+    // ef core fills the properties
+#pragma warning disable CS8618
+    private MemberToolCall() { }
+#pragma warning restore CS8618
+
+    private MemberToolCall(MemberToolCallId id, GroupId groupId, MemberId memberId, AgentRunId? agentRunId, CalledTool tool,
+        IReadOnlyList<ResolvedArgument> arguments)
+    {
+        Id = id;
+        GroupId = groupId;
+        MemberId = memberId;
+        AgentRunId = agentRunId;
+        Tool = tool;
+        Arguments = arguments.ToList();
+        Status = MemberToolCallStatus.Waiting;
+        CreatedAt = DateTime.UtcNow;
+
+        AddDomainEvent(new MemberToolCallRequestedDomainEvent(Id, GroupId, MemberId, AgentRunId));
+    }
+
+    // the id comes from the plan, so a repeated command cannot make a second call
+    public static MemberToolCall Request(MemberToolCallId id, GroupId groupId, MemberId memberId, AgentRunId? agentRunId, CalledTool tool,
+        IReadOnlyList<ResolvedArgument> arguments)
+    {
+        return new MemberToolCall(id, groupId, memberId, agentRunId, tool, arguments);
+    }
+
+    // the executor ran the method
+    public void Complete(MemberId executorId, bool succeeded, string? resultJson, string? error)
+    {
+        CheckAnswer(executorId);
+
+        if (!succeeded)
+        {
+            End(MemberToolCallStatus.Failed, ReasonOrUnknown(error));
+            return;
+        }
+
+        // a method without a result answers with nothing
+        var result = resultJson ?? "null";
+
+        // a device cannot return a value its method type does not allow
+        if (Tool.Returns?.Validate(result) is { Count: > 0 } problems)
+        {
+            End(MemberToolCallStatus.Failed,
+                $"the result does not fit the return type: {string.Join("; ", problems.Select(p => ToolCallRules.WithName("result", p)))}");
+            return;
+        }
+
+        ResultJson = result;
+        End(MemberToolCallStatus.Completed, reason: null);
+    }
+
+    // the executor ran nothing, for example the method was disabled in the meantime
+    public void Reject(MemberId executorId, string reason)
+    {
+        CheckAnswer(executorId);
+
+        End(MemberToolCallStatus.Rejected, ReasonOrUnknown(reason));
+    }
+
+    public void TimeOut()
+    {
+        CheckRule(new ToolCallMustBeWaitingRule(Status));
+
+        End(MemberToolCallStatus.TimedOut, "the device did not answer in time");
+    }
+
+    // the device may have started already, its late result is refused
+    public void Cancel()
+    {
+        CheckRule(new ToolCallMustBeWaitingRule(Status));
+
+        End(MemberToolCallStatus.Cancelled, reason: null);
+    }
+
+    // the executor goes first, another client learns nothing about the call
+    private void CheckAnswer(MemberId executorId)
+    {
+        CheckRule(new OnlyExecutorCanAnswerToolCallRule(MemberId, executorId));
+        CheckRule(new ToolCallMustBeWaitingRule(Status));
+    }
+
+    private void End(MemberToolCallStatus status, string? reason)
+    {
+        Status = status;
+        FailureReason = reason;
+        EndedAt = DateTime.UtcNow;
+
+        AddDomainEvent(new MemberToolCallEndedDomainEvent(Id, GroupId, MemberId, AgentRunId, Status, FailureReason));
+    }
+
+    private static string ReasonOrUnknown(string? reason)
+    {
+        return string.IsNullOrWhiteSpace(reason) ? "unknown" : reason.Trim();
+    }
+}

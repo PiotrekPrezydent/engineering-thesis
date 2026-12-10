@@ -1,0 +1,270 @@
+using Dara.Modules.Groups.Domain.AgentRuns.Events;
+using Dara.Modules.Groups.Domain.AgentRuns.ExecutionPlans;
+using Dara.Modules.Groups.Domain.AgentRuns.Rules;
+using Dara.Modules.Groups.Domain.AgentRuns.ToolCalls;
+using Dara.Modules.Groups.Domain.GroupMessages;
+using Dara.Modules.Groups.Domain.Groups;
+using Dara.Modules.Groups.Domain.Members;
+using Dara.Modules.Groups.Domain.MemberToolCalls;
+
+namespace Dara.Modules.Groups.Domain.AgentRuns;
+
+// one prompt to an answer, or to a plan the author approves and its steps one by one, on the configuration and tools frozen at
+// the start; the run keeps the order of the steps, what a device did with one is in its tool call
+public class AgentRun : Entity, IAggregateRoot
+{
+    public AgentRunId Id { get; private set; }
+
+    public GroupId GroupId { get; private set; }
+
+    // the message with the prompt never changes, so its text is not copied
+    public GroupMessageId MessageId { get; private set; }
+
+    public MemberId AuthorId { get; private set; }
+
+    public string AuthorName { get; private set; }
+
+    public AgentConfigurationSnapshot Configuration { get; private set; }
+
+    public GroupSnapshot Group { get; private set; }
+
+    public AgentRunStatus Status { get; private set; }
+
+    public string? FailureReason { get; private set; }
+
+    // null until the model made a plan, and for good when it answered with text
+    public ExecutionPlan? Plan { get; private set; }
+
+    public TokenUsage TokenUsage { get; private set; }
+
+    public DateTime StartedAt { get; private set; }
+
+    public DateTime? PlanCreatedAt { get; private set; }
+
+    public DateTime? DecidedAt { get; private set; }
+
+    public DateTime? EndedAt { get; private set; }
+
+    // members whose tools the run could use, each once
+    public IReadOnlyList<MemberId> ParticipantIds => Group.Members.Select(m => m.MemberId).ToList();
+
+    // ef core fills the properties
+#pragma warning disable CS8618
+    private AgentRun() { }
+#pragma warning restore CS8618
+
+    private AgentRun(GroupId groupId, GroupMessageId messageId, Member author, AgentConfigurationSnapshot configuration, GroupSnapshot group)
+    {
+        Id = new AgentRunId(Guid.NewGuid());
+        GroupId = groupId;
+        MessageId = messageId;
+        AuthorId = author.Id;
+        AuthorName = author.Name;
+        Configuration = configuration;
+        Group = group;
+        Status = AgentRunStatus.PlanGenerating;
+        TokenUsage = TokenUsage.None;
+        StartedAt = DateTime.UtcNow;
+
+        AddDomainEvent(new AgentRunStartedDomainEvent(Id, GroupId, MessageId, AuthorId, ParticipantIds));
+        AddDomainEvent(new PlanGenerationRequestedDomainEvent(Id));
+    }
+
+    // only a group starts runs, it has checked the author and the agent
+    internal static AgentRun Start(GroupId groupId, GroupMessageId messageId, Member author, AgentConfigurationSnapshot configuration,
+        GroupSnapshot group)
+    {
+        return new AgentRun(groupId, messageId, author, configuration, group);
+    }
+
+    // a run that left plan generation was cancelled or handled by an earlier notification
+    public bool IsGeneratingPlan()
+    {
+        return Status == AgentRunStatus.PlanGenerating;
+    }
+
+    // the calls the model left after its last round, each checked again against the calls before it
+    public void CreatePlan(IReadOnlyList<ToolCall> calls, TokenUsage usage)
+    {
+        CheckRule(new AgentRunMustBeInStatusRule(Status, "create the plan", AgentRunStatus.PlanGenerating));
+        CheckRule(new ExecutionPlanMustHaveCallsRule(calls));
+
+        // the same rules the model got answers from, the run does not trust infrastructure
+        var tools = Group.GetTools();
+        for (var i = 0; i < calls.Count; i++)
+            CheckRule(new ToolCallMustFollowRulesRule(tools, calls[i], calls.Take(i).ToList()));
+
+        Plan = ExecutionPlan.Create(calls);
+        Status = AgentRunStatus.AwaitingApproval;
+        TokenUsage = TokenUsage.Add(usage);
+        PlanCreatedAt = DateTime.UtcNow;
+
+        AddDomainEvent(new ExecutionPlanCreatedDomainEvent(Id, GroupId, AuthorId, Plan.Id));
+    }
+
+    // the model needed no tools, the text becomes a message of the group and is not kept here
+    public void Answer(string text, TokenUsage usage)
+    {
+        CheckRule(new AgentRunMustBeInStatusRule(Status, "answer the prompt", AgentRunStatus.PlanGenerating));
+
+        TokenUsage = TokenUsage.Add(usage);
+        Complete(text);
+    }
+
+    // a failure is a state, not an exception, so the queue does not call the model again
+    public void FailPlanGeneration(string reason, TokenUsage? usage)
+    {
+        CheckRule(new AgentRunMustBeInStatusRule(Status, "fail the plan generation", AgentRunStatus.PlanGenerating));
+
+        Status = AgentRunStatus.PlanGenerationFailed;
+        FailureReason = reason;
+        TokenUsage = TokenUsage.Add(usage ?? TokenUsage.None);
+        EndedAt = DateTime.UtcNow;
+
+        AddDomainEvent(new PlanGenerationFailedDomainEvent(Id, GroupId, AuthorId, reason));
+    }
+
+    public void ApprovePlan(MemberId deciderId)
+    {
+        CheckRule(new OnlyAuthorCanDecideAboutPlanRule(AuthorId, deciderId));
+        CheckRule(new AgentRunMustBeInStatusRule(Status, "approve the plan", AgentRunStatus.AwaitingApproval));
+
+        Status = AgentRunStatus.Executing;
+        DecidedAt = DateTime.UtcNow;
+
+        AddDomainEvent(new ExecutionPlanApprovedDomainEvent(Id, GroupId, AuthorId, ParticipantIds));
+        // a plan has at least one step, so there is a first one
+        AddDomainEvent(new PlanStepReadyDomainEvent(Id, Plan!.NextStep!.ToolCallId));
+    }
+
+    public void RejectPlan(MemberId deciderId)
+    {
+        CheckRule(new OnlyAuthorCanDecideAboutPlanRule(AuthorId, deciderId));
+        CheckRule(new AgentRunMustBeInStatusRule(Status, "reject the plan", AgentRunStatus.AwaitingApproval));
+
+        Status = AgentRunStatus.Rejected;
+        DecidedAt = DateTime.UtcNow;
+        EndedAt = DecidedAt;
+
+        AddDomainEvent(new AgentRunRejectedDomainEvent(Id, GroupId, AuthorId, ParticipantIds));
+    }
+
+    // a step the run can request now, a repeated or late command finds false and does nothing
+    public bool CanRequestStep(MemberToolCallId toolCallId)
+    {
+        return Status == AgentRunStatus.Executing && Plan?.NextStep?.ToolCallId == toolCallId && Plan.StepInProgress is null;
+    }
+
+    // results are the ones of the completed calls of this run; the handler saves the returned call together with the run, null
+    // when a value filled from results does not fit and the run stopped without a call
+    public MemberToolCall? RequestStep(MemberToolCallId toolCallId, IReadOnlyDictionary<MemberToolCallId, string> results)
+    {
+        CheckRule(new AgentRunMustBeInStatusRule(Status, "request a step", AgentRunStatus.Executing));
+
+        var step = FindStep(toolCallId);
+        var executor = Group.GetExecutor(step.Call.ToolId);
+        var tool = executor.Tools.Single(t => t.ToolId == step.Call.ToolId);
+
+        var arguments = Plan!.Request(step, tool, results, out var problem);
+        StepChanged(step);
+
+        if (arguments is null)
+        {
+            Fail(step, PlanStepStatus.Failed.ToString(), problem);
+            return null;
+        }
+
+        return MemberToolCall.Request(step.ToolCallId, GroupId, executor.MemberId, Id,
+            new CalledTool(tool.ToolId.InstallationId, tool.ToolId.MethodKey, tool.Returns), arguments);
+    }
+
+    // the call of the step ended; also after a cancel, then only the step changes
+    public void EndStep(MemberToolCallId toolCallId, MemberToolCallStatus status, string? reason)
+    {
+        var step = FindStep(toolCallId);
+
+        // a repeated command finds the step already ended
+        if (!step.IsInProgress)
+            return;
+
+        step.End(status);
+        StepChanged(step);
+
+        if (Status != AgentRunStatus.Executing)
+            return;
+
+        // the first failure stops the plan, later steps may depend on its side effects
+        if (step.Status != PlanStepStatus.Completed)
+            Fail(step, status.ToString(), reason);
+        else if (Plan!.NextStep is { } next)
+            AddDomainEvent(new PlanStepReadyDomainEvent(Id, next.ToolCallId));
+        else
+            Complete(answer: null);
+    }
+
+    // the author stops the run at any moment before its end
+    public void Cancel(MemberId deciderId)
+    {
+        CheckRule(new OnlyAuthorCanDecideAboutPlanRule(AuthorId, deciderId));
+        CheckRule(new AgentRunMustBeInStatusRule(Status, "cancel the run", AgentRunStatus.PlanGenerating, AgentRunStatus.AwaitingApproval,
+            AgentRunStatus.Executing));
+
+        Stop(reason: null);
+    }
+
+    // the server stops the run, for example with its group; a run that already ended stays as it is
+    public void Abort(string reason)
+    {
+        if (EndedAt is null)
+            Stop(reason);
+    }
+
+    private PlanStep FindStep(MemberToolCallId toolCallId)
+    {
+        var step = Plan?.Steps.FirstOrDefault(s => s.ToolCallId == toolCallId);
+        CheckRule(new PlanStepMustExistRule(step, toolCallId));
+        return step!;
+    }
+
+    private void Complete(string? answer)
+    {
+        Status = AgentRunStatus.Completed;
+        EndedAt = DateTime.UtcNow;
+
+        AddDomainEvent(new AgentRunCompletedDomainEvent(Id, GroupId, AuthorId, ParticipantIds, answer));
+    }
+
+    private void Fail(PlanStep step, string outcome, string? reason)
+    {
+        CancelPendingSteps();
+
+        Status = AgentRunStatus.Failed;
+        FailureReason = $"step {step.Number} ({step.Call.ToolId.MethodKey}) {outcome}: {reason ?? "no reason given"}";
+        EndedAt = DateTime.UtcNow;
+
+        AddDomainEvent(new AgentRunFailedDomainEvent(Id, GroupId, AuthorId, ParticipantIds, FailureReason));
+    }
+
+    // the step in progress ends with its call, which the event tells to cancel
+    private void Stop(string? reason)
+    {
+        CancelPendingSteps();
+
+        Status = AgentRunStatus.Cancelled;
+        FailureReason = reason;
+        EndedAt = DateTime.UtcNow;
+
+        AddDomainEvent(new AgentRunCancelledDomainEvent(Id, GroupId, AuthorId, ParticipantIds, reason, Plan?.StepInProgress?.ToolCallId));
+    }
+
+    private void CancelPendingSteps()
+    {
+        foreach (var step in Plan?.CancelPending() ?? [])
+            StepChanged(step);
+    }
+
+    private void StepChanged(PlanStep step)
+    {
+        AddDomainEvent(new PlanStepChangedDomainEvent(Id, GroupId, AuthorId, step.ToolCallId, step.Number, step.Status));
+    }
+}

@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Dara.Modules.Groups.Domain.AgentOwners;
+using Dara.Modules.Groups.Domain.AgentRuns;
 using Dara.Modules.Groups.Domain.AgentRuns.Rules;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.GroupMessages.Authors;
@@ -156,6 +157,30 @@ public class Group : Entity, IAggregateRoot
     public GroupMessage RecordMessage(GroupMessageId messageId, MessageChannel channel, MessageAuthor author, MessageContent content)
     {
         return GroupMessage.Create(messageId, Id, channel, author, content, MemberIds);
+    }
+
+    // in the command that sent the prompt; the configuration comes from the agent owner behind the owner of the group, members
+    // are the ones connected now with their tools; without any the agent still answers with text
+    public AgentRun StartAgentRun(GroupMessage message, Member author, AgentConfigurationSnapshot? configuration,
+        IReadOnlyList<MemberSnapshot> members)
+    {
+        if (message.GroupId != Id || message.Channel != MessageChannel.Agent || message.Author != new MemberAuthor(author.Id))
+            throw new ArgumentException($"Message {message.Id.Value} is not a prompt of the author in this group", nameof(message));
+
+        CheckRule(new AuthorMustBeGroupMemberRule(MemberIds, author.Id));
+        CheckRule(new AuthorMustNotBeRevokedRule(author));
+        CheckRule(new AgentMustBeConfiguredRule(configuration?.ConfigurationId));
+
+        if (configuration!.ConfigurationId != AgentConfigurationId)
+            throw new ArgumentException("The configuration is not the one the group uses", nameof(configuration));
+
+        // only members of the group can get steps of the plan, each is a participant once
+        var participants = members
+            .Where(m => MemberIds.Contains(m.MemberId) && m.Tools.Count > 0)
+            .DistinctBy(m => m.MemberId)
+            .ToList();
+
+        return AgentRun.Start(Id, message.Id, author, configuration, new GroupSnapshot(Name, participants));
     }
 
     private void SetAgent(AgentConfigurationId? configurationId)
