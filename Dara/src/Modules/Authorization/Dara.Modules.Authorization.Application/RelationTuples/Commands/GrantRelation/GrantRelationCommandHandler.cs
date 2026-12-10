@@ -20,18 +20,18 @@ public class GrantRelationCommandHandler : ICommandHandler<GrantRelationCommand>
 
     public async Task HandleAsync(GrantRelationCommand command)
     {
-        var isDeclared = _graph.IsRelationAllowed(command.ObjectType, command.Relation, command.SubjectType, null);
-        var isGrantable = _graph.FindGrantPermission(command.ObjectType, command.Relation) is not null;
+        var objectType = command.ObjectType.Value;
+        var relation = command.Relation.Value;
+        var subject = new SubjectReference(command.SubjectType.Type.Value, command.SubjectId, command.SubjectType.UsersetRelation?.Value);
 
         // what the graph refuses is refused for every object, so the access of the caller does not matter then
-        var managesAccess = isDeclared && isGrantable && await new AccessEvaluator(_graph, _tupleReader).ManagesAccessAsync(
-            command.CallerId, command.ObjectType, command.ObjectId, command.Relation);
+        var managesAccess = _graph.IsRelationAllowed(objectType, relation, subject.Type, subject.Relation)
+            && _graph.FindGrantPermission(objectType, relation) is not null
+            && await new AccessEvaluator(_graph, _tupleReader).ManagesAccessAsync(command.CallerId, objectType, command.ObjectId, relation);
 
-        var tuple = RelationTuple.Grant(command.ObjectType, command.ObjectId.ToString(), command.Relation, command.SubjectType,
-            command.SubjectId.ToString(), isDeclared, isGrantable, managesAccess);
+        var tuple = RelationTuple.Grant(_graph, objectType, command.ObjectId, relation, subject, managesAccess);
 
-        var existing = await _tuples.FindAsync(tuple.ObjectType, tuple.ObjectId, tuple.Relation, tuple.SubjectType, tuple.SubjectId);
-        if (existing is null)
+        if (await _tuples.FindAsync(objectType, command.ObjectId, relation, subject) is null)
             await _tuples.AddAsync(tuple);
     }
 }

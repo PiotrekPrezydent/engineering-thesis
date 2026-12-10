@@ -1,9 +1,8 @@
 namespace Dara.Modules.Authorization.Domain.RelationTuples;
 
-// sees its own changes before they are saved, because one command may add and remove the same tuple
 public interface IRelationTupleRepository : IRepository
 {
-    public Task<RelationTuple?> FindAsync(string objectType, string objectId, string relation, string subjectType, string subjectId);
+    public Task<RelationTuple?> FindAsync(string objectType, Guid objectId, string relation, SubjectReference subject);
 
     public Task AddAsync(RelationTuple tuple);
 

@@ -13,11 +13,13 @@ public class RelationTupleRepository : IRelationTupleRepository
         _context = context;
     }
 
-    // unlike a query, find returns a tuple added in this save; a removed one stays tracked until the save
-    public async Task<RelationTuple?> FindAsync(string objectType, string objectId, string relation, string subjectType, string subjectId)
+    public async Task<RelationTuple?> FindAsync(string objectType, Guid objectId, string relation, SubjectReference subject)
     {
-        var tuple = await _context.RelationTuples.FindAsync(objectType, objectId, relation, subjectType, subjectId);
-        return tuple is null || _context.Entry(tuple).State == EntityState.Deleted ? null : tuple;
+        var objectKey = objectId.ToString();
+        var subjectKey = subject.Id.ToString();
+        return await _context.RelationTuples.SingleOrDefaultAsync(t =>
+            t.ObjectType == objectType && t.ObjectId == objectKey && t.Relation == relation
+            && t.SubjectType == subject.Type && t.SubjectId == subjectKey && t.SubjectRelation == subject.Relation);
     }
 
     public async Task AddAsync(RelationTuple tuple)

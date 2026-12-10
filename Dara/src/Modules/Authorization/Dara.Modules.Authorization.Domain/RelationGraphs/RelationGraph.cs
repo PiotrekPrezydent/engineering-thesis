@@ -22,6 +22,10 @@ public sealed class RelationGraph
 
     public bool IsRelationAllowed(string objectType, string relation, string subjectType, string? subjectRelation)
     {
+        // the relation of a subject set comes only in its own argument, never inside the type
+        if (subjectType.Contains('#'))
+            return false;
+
         var subject = subjectRelation is null ? subjectType : $"{subjectType}#{subjectRelation}";
         return FindResource(objectType)?.Relations.GetValueOrDefault(relation)?.Contains(subject) ?? false;
     }

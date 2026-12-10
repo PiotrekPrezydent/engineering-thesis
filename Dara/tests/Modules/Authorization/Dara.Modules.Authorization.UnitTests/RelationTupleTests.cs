@@ -10,7 +10,7 @@ namespace Dara.Modules.Authorization.UnitTests;
 public class RelationTupleTests
 {
     private static readonly RelationGraph Graph = Create();
-    private static readonly string ObjectId = Guid.NewGuid().ToString(), SubjectId = Guid.NewGuid().ToString();
+    private static readonly Guid ObjectId = Guid.NewGuid(), SubjectId = Guid.NewGuid();
 
     [Fact]
     public void ATupleHasOnlyARelationTheGraphDeclaresWithItsSubjectType()
@@ -19,7 +19,8 @@ public class RelationTupleTests
         var wrongSubject = Assert.Throws<BusinessRuleValidationException>(() => Grant(Folder, Viewer, User));
         var unknown = Assert.Throws<BusinessRuleValidationException>(() => Grant(Folder, Member, Client));
 
-        Assert.Equal(("folder", ObjectId, "viewer", "client", SubjectId), (tuple.ObjectType, tuple.ObjectId, tuple.Relation, tuple.SubjectType, tuple.SubjectId));
+        Assert.Equal(("folder", ObjectId.ToString(), "viewer"), (tuple.ObjectType, tuple.ObjectId, tuple.Relation));
+        Assert.Equal(("client", SubjectId.ToString(), null), (tuple.SubjectType, tuple.SubjectId, tuple.SubjectRelation));
         Assert.IsType<RelationMustBeDeclaredRule>(wrongSubject.BrokenRule);
         Assert.IsType<RelationMustBeDeclaredRule>(unknown.BrokenRule);
     }
@@ -43,19 +44,15 @@ public class RelationTupleTests
     [Fact]
     public void ARevokeHasTheTermsOfAGrant()
     {
-        var owner = RelationTuple.Create(Folder.Value, ObjectId, Owner.Value, Client.Value, SubjectId);
+        var owner = RelationTuple.Create(Graph, Folder.Value, ObjectId, Owner.Value, new SubjectReference(Client.Value, SubjectId));
 
-        var error = Assert.Throws<BusinessRuleValidationException>(() => owner.Revoke(IsGrantable(Folder, Owner), managesAccess: true));
+        var error = Assert.Throws<BusinessRuleValidationException>(() => owner.Revoke(Graph, managesAccess: true));
 
         Assert.IsType<RelationMustBeGrantableRule>(error.BrokenRule);
     }
 
-    // what the graph says comes from the caller, like in the command handler
     private static RelationTuple Grant(ResourceType resource, RelationName relation, ResourceType subject, bool managesAccess = true)
     {
-        var isDeclared = Graph.IsRelationAllowed(resource.Value, relation.Value, subject.Value, null);
-        return RelationTuple.Grant(resource.Value, ObjectId, relation.Value, subject.Value, SubjectId, isDeclared, IsGrantable(resource, relation), managesAccess);
+        return RelationTuple.Grant(Graph, resource.Value, ObjectId, relation.Value, new SubjectReference(subject.Value, SubjectId), managesAccess);
     }
-
-    private static bool IsGrantable(ResourceType resource, RelationName relation) => Graph.FindGrantPermission(resource.Value, relation.Value) is not null;
 }

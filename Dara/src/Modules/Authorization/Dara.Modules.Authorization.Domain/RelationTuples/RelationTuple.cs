@@ -1,54 +1,59 @@
+using Dara.Modules.Authorization.Domain.RelationGraphs;
 using Dara.Modules.Authorization.Domain.RelationTuples.Events;
 using Dara.Modules.Authorization.Domain.RelationTuples.Rules;
 
 namespace Dara.Modules.Authorization.Domain.RelationTuples;
 
-// an edge of the graph: object#relation@subject, e.g. group:g1#member@member:c7; the five texts are the key, an id is
-// a guid in its "D" form. A subject type is a resource (user) or everybody in a relation with one (group#member).
-// What the schema says about the relation comes from the caller, the schema is not a part of the domain
+// an edge between two objects: object#relation@subject, e.g. group:g1#member@member:c7; the ids are guids in their "D"
+// form. With SubjectRelation the subject is everybody in that relation with it: group:g1#member
 public class RelationTuple : Entity, IAggregateRoot
 {
+    public RelationTupleId Id { get; private set; }
     public string ObjectType { get; private set; }
     public string ObjectId { get; private set; }
     public string Relation { get; private set; }
     public string SubjectType { get; private set; }
     public string SubjectId { get; private set; }
+    public string? SubjectRelation { get; private set; }
 
     private RelationTuple() { }
 
-    public static RelationTuple Create(string objectType, string objectId, string relation, string subjectType, string subjectId)
+    public static RelationTuple Create(RelationGraph graph, string objectType, Guid objectId, string relation, SubjectReference subject)
     {
-        return new RelationTuple
+        var tuple = new RelationTuple
         {
+            Id = new RelationTupleId(Guid.NewGuid()),
             ObjectType = objectType,
-            ObjectId = objectId,
+            ObjectId = objectId.ToString(),
             Relation = relation,
-            SubjectType = subjectType,
-            SubjectId = subjectId
+            SubjectType = subject.Type,
+            SubjectId = subject.Id.ToString(),
+            SubjectRelation = subject.Relation
         };
+        tuple.CheckRule(new RelationMustBeDeclaredRule(graph, objectType, relation, subject));
+        return tuple;
     }
 
     // by a caller through the api
-    public static RelationTuple Grant(string objectType, string objectId, string relation, string subjectType, string subjectId,
-        bool isDeclared, bool isGrantable, bool managesAccess)
+    public static RelationTuple Grant(RelationGraph graph, string objectType, Guid objectId, string relation, SubjectReference subject, bool managesAccess)
     {
-        var tuple = Create(objectType, objectId, relation, subjectType, subjectId);
-        tuple.CheckRule(new RelationMustBeDeclaredRule(isDeclared, objectType, relation, subjectType));
-        tuple.CheckGranter(isGrantable, managesAccess);
-        tuple.AddDomainEvent(new RelationGrantedDomainEvent(objectType, objectId, relation, subjectType, subjectId));
+        var tuple = Create(graph, objectType, objectId, relation, subject);
+        tuple.CheckGranter(graph, managesAccess);
+        tuple.AddDomainEvent(new RelationGrantedDomainEvent(
+            tuple.ObjectType, tuple.ObjectId, tuple.Relation, tuple.SubjectType, tuple.SubjectId, tuple.SubjectRelation));
         return tuple;
     }
 
     // by a caller through the api, on the same terms as a grant; the repository removes the tuple afterwards
-    public void Revoke(bool isGrantable, bool managesAccess)
+    public void Revoke(RelationGraph graph, bool managesAccess)
     {
-        CheckGranter(isGrantable, managesAccess);
-        AddDomainEvent(new RelationRevokedDomainEvent(ObjectType, ObjectId, Relation, SubjectType, SubjectId));
+        CheckGranter(graph, managesAccess);
+        AddDomainEvent(new RelationRevokedDomainEvent(ObjectType, ObjectId, Relation, SubjectType, SubjectId, SubjectRelation));
     }
 
-    private void CheckGranter(bool isGrantable, bool managesAccess)
+    private void CheckGranter(RelationGraph graph, bool managesAccess)
     {
-        CheckRule(new RelationMustBeGrantableRule(isGrantable, ObjectType, Relation));
+        CheckRule(new RelationMustBeGrantableRule(graph, ObjectType, Relation));
         CheckRule(new GranterMustManageAccessRule(managesAccess));
     }
 }

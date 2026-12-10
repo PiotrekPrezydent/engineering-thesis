@@ -24,21 +24,20 @@ public class RevokeRelationCommandHandler : ICommandHandler<RevokeRelationComman
 
     public async Task HandleAsync(RevokeRelationCommand command)
     {
-        var isDeclared = _graph.IsRelationAllowed(command.ObjectType, command.Relation, command.SubjectType, null);
-        Check(new RelationMustBeDeclaredRule(isDeclared, command.ObjectType, command.Relation, command.SubjectType));
+        var objectType = command.ObjectType.Value;
+        var relation = command.Relation.Value;
+        var subject = new SubjectReference(command.SubjectType.Type.Value, command.SubjectId, command.SubjectType.UsersetRelation?.Value);
 
-        var isGrantable = _graph.FindGrantPermission(command.ObjectType, command.Relation) is not null;
-        Check(new RelationMustBeGrantableRule(isGrantable, command.ObjectType, command.Relation));
+        Check(new RelationMustBeDeclaredRule(_graph, objectType, relation, subject));
+        Check(new RelationMustBeGrantableRule(_graph, objectType, relation));
 
-        var managesAccess = await new AccessEvaluator(_graph, _tupleReader).ManagesAccessAsync(
-            command.CallerId, command.ObjectType, command.ObjectId, command.Relation);
+        var managesAccess = await new AccessEvaluator(_graph, _tupleReader).ManagesAccessAsync(command.CallerId, objectType, command.ObjectId, relation);
         Check(new GranterMustManageAccessRule(managesAccess));
 
-        var tuple = await _tuples.FindAsync(command.ObjectType, command.ObjectId.ToString(), command.Relation, command.SubjectType,
-            command.SubjectId.ToString());
+        var tuple = await _tuples.FindAsync(objectType, command.ObjectId, relation, subject);
         Check(new RelationMustBeEstablishedRule(tuple));
 
-        tuple!.Revoke(isGrantable, managesAccess);
+        tuple!.Revoke(_graph, managesAccess);
         _tuples.Remove(tuple);
     }
 

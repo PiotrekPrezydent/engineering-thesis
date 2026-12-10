@@ -1,25 +1,27 @@
+using Dara.Modules.Authorization.Domain.RelationGraphs;
+
 namespace Dara.Modules.Authorization.Domain.RelationTuples.Rules;
 
-// a tuple only of a relation the schema has on the object, with a subject the relation allows
+// a tuple only of a relation the graph has on the object, with a subject the relation allows
 public class RelationMustBeDeclaredRule : IBusinessRule
 {
-    private readonly bool _isDeclared;
+    private readonly RelationGraph _graph;
     private readonly string _objectType;
     private readonly string _relation;
-    private readonly string _subjectType;
+    private readonly SubjectReference _subject;
 
-    public RelationMustBeDeclaredRule(bool isDeclared, string objectType, string relation, string subjectType)
+    public RelationMustBeDeclaredRule(RelationGraph graph, string objectType, string relation, SubjectReference subject)
     {
-        _isDeclared = isDeclared;
+        _graph = graph;
         _objectType = objectType;
         _relation = relation;
-        _subjectType = subjectType;
+        _subject = subject;
     }
 
-    public string Message => $"No module declares relation {_objectType}#{_relation} with subjects of type {_subjectType}";
+    public string Message => $"No module declares relation {_objectType}#{_relation} with a subject like {_subject}";
 
     public bool IsBroken()
     {
-        return !_isDeclared;
+        return !_graph.IsRelationAllowed(_objectType, _relation, _subject.Type, _subject.Relation);
     }
 }

@@ -25,14 +25,15 @@ public class GetResourceRelationsQueryHandler : IQueryHandler<GetResourceRelatio
 
     public async Task<List<RelationTupleDto>> HandleAsync(GetResourceRelationsQuery query)
     {
+        var resourceType = query.ResourceType.Value;
         var rule = new GranterMustManageAccessRule(
-            await new AccessEvaluator(_graph, _tupleReader).ManagesAccessAsync(query.CallerId, query.ResourceType, query.ResourceId));
+            await new AccessEvaluator(_graph, _tupleReader).ManagesAccessAsync(query.CallerId, resourceType, query.ResourceId));
         if (rule.IsBroken())
             throw new BusinessRuleValidationException(rule);
 
         var resourceId = query.ResourceId.ToString();
         var tuples = await _readModel.Query<RelationTuple>()
-            .Where(t => t.ObjectType == query.ResourceType && t.ObjectId == resourceId)
+            .Where(t => t.ObjectType == resourceType && t.ObjectId == resourceId)
             .OrderBy(t => t.Relation).ThenBy(t => t.SubjectType).ThenBy(t => t.SubjectId)
             .ToListAsync();
 

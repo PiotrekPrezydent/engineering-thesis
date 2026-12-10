@@ -11,16 +11,19 @@ public record RelationsChangedIntegrationEvent : IntegrationEventBase
     public string Relation { get; }
     public string SubjectType { get; }
     public Guid SubjectId { get; }
+    // set when the subject is everybody in this relation with it
+    public string? SubjectRelation { get; }
     public bool IsGranted { get; }
 
     public RelationsChangedIntegrationEvent(Guid eventId, DateTime occurredOn, string objectType, Guid objectId, string relation,
-        string subjectType, Guid subjectId, bool isGranted) : base(eventId, occurredOn)
+        string subjectType, Guid subjectId, string? subjectRelation, bool isGranted) : base(eventId, occurredOn)
     {
         ObjectType = objectType;
         ObjectId = objectId;
         Relation = relation;
         SubjectType = subjectType;
         SubjectId = subjectId;
+        SubjectRelation = subjectRelation;
         IsGranted = isGranted;
     }
 }
