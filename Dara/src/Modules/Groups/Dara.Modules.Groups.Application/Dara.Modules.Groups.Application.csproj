@@ -21,11 +21,11 @@
 
   <!-- not yet reworked, the next steps of the module bring them back -->
   <ItemGroup>
-    <Compile Remove="Groups/**" />
-    <Compile Remove="Messages/**" />
-    <Compile Remove="GroupMessages/**" />
     <Compile Remove="Ports/IExecutionPlanGenerator.cs" />
-    <Compile Remove="AgentOwners/Events/AgentConfigurationRemoved/ClearGroupAgentsNotificationHandler.cs" />
+    <Compile Remove="GroupMessages/Events/ExecutionPlanCreated/**" />
+    <Compile Remove="GroupMessages/Events/MemberToolCallEnded/**" />
+    <Compile Remove="GroupMessages/Events/AgentRunCompleted/**" />
+    <Compile Remove="GroupMessages/Events/AgentRunEnded/**" />
   </ItemGroup>
 
 </Project>
