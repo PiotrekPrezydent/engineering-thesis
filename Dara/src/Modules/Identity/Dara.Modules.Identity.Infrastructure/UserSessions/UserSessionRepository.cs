@@ -1,5 +1,7 @@
 using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.UserSessions;
+using Dara.Modules.Identity.Domain.UserSessions.PanelSignIns;
+using Dara.Modules.Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Identity.Infrastructure.UserSessions;

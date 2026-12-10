@@ -2,7 +2,7 @@ using Dara.BuildingBlocks.Infrastructure;
 using Dara.BuildingBlocks.Infrastructure.Mediation.HandlerResolving;
 using Dara.BuildingBlocks.Infrastructure.Processing.Commands;
 using Dara.Modules.Identity.Application;
-using Dara.Modules.Identity.Application.AuthenticatePanelSignIn;
+using Dara.Modules.Identity.Application.UserSessions.Authentication;
 
 namespace Dara.Modules.Identity.Infrastructure;
 

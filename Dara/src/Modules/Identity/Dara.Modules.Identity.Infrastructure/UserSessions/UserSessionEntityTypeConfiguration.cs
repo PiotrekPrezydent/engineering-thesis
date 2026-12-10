@@ -21,10 +21,11 @@ public class UserSessionEntityTypeConfiguration : IEntityTypeConfiguration<UserS
         builder.Property(s => s.UserId).IsRequired();
         builder.HasIndex(s => s.UserId);
 
-        builder.Property(s => s.Kind).HasConversion<string>();
+        builder.Property(s => s.Mode).HasConversion<string>();
 
-        // the domain raises it on every change of the refresh tokens, a save with an older value fails
-        builder.Property(s => s.Version).IsConcurrencyToken();
+        // concurrency token: every change of the refresh tokens changes this row too, so of two parallel refreshes one
+        // fails to save
+        builder.Property<byte[]>("RowVersion").IsRowVersion();
 
         builder.OwnsMany(s => s.Tokens, tokens =>
         {
@@ -38,7 +39,7 @@ public class UserSessionEntityTypeConfiguration : IEntityTypeConfiguration<UserS
         });
         builder.Navigation(s => s.Tokens).UsePropertyAccessMode(PropertyAccessMode.Field);
 
-        // no concurrency token of their own: parallel requests of the panel only move LastUsedAt, and ef saves only
+        // a change of a sign-in leaves the row of the session as it is, so it never conflicts: parallel requests of the panel only move LastUsedAt, and ef saves only
         // changed columns, so a sign-out is never lost
         builder.OwnsMany(s => s.PanelSignIns, signIns =>
         {

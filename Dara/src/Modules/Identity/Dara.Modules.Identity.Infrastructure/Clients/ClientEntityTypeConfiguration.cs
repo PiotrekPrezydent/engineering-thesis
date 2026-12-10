@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Dara.Modules.Identity.Infrastructure.Clients;
 
-// the part of the hub and its open login code are kept in the row of the client
+// the open login code is kept in the row of the client
 public class ClientEntityTypeConfiguration : IEntityTypeConfiguration<Client>
 {
     public void Configure(EntityTypeBuilder<Client> builder)
@@ -19,23 +19,23 @@ public class ClientEntityTypeConfiguration : IEntityTypeConfiguration<Client>
 
         builder.Property(c => c.UserId).IsRequired();
         builder.HasIndex(c => c.UserId);
+        // one main client per account; the in-memory provider does not check it
+        builder.HasIndex(c => c.UserId, "IX_Clients_UserId_IsMain").IsUnique().HasFilter("[IsMain] = 1");
         builder.Property(c => c.Kind).HasConversion<string>();
+        builder.Property(c => c.Name).HasMaxLength(ClientNameMustBeValidRule.MaxLength).IsRequired();
+        builder.Property(c => c.Type).HasConversion<string>();
+        // concurrency token, the domain does not know it
+        builder.Property<byte[]>("RowVersion").IsRowVersion();
         builder.Ignore(c => c.IsRevoked);
 
-        builder.OwnsOne(c => c.Hub, hub =>
+        // at most one open code
+        builder.OwnsOne(c => c.LoginCode, code =>
         {
-            hub.Property(h => h.Name).HasColumnName("Name").HasMaxLength(ClientNameMustBeValidRule.MaxLength).IsRequired();
-            hub.Property(h => h.Type).HasColumnName("Type").HasConversion<string>();
-
-            // at most one open code
-            hub.OwnsOne(h => h.LoginCode, code =>
-            {
-                code.Property(c => c.Id).HasColumnName("LoginCodeId");
-                code.Property(c => c.Hash).HasColumnName("LoginCodeHash").IsRequired();
-                code.Property(c => c.IssuedAt).HasColumnName("LoginCodeIssuedAt");
-                code.Property(c => c.ExpiresAt).HasColumnName("LoginCodeExpiresAt");
-                code.HasIndex(c => c.Hash);
-            });
+            code.Property(c => c.Id).HasColumnName("LoginCodeId");
+            code.Property(c => c.Hash).HasColumnName("LoginCodeHash").IsRequired();
+            code.Property(c => c.IssuedAt).HasColumnName("LoginCodeIssuedAt");
+            code.Property(c => c.ExpiresAt).HasColumnName("LoginCodeExpiresAt");
+            code.HasIndex(c => c.Hash);
         });
     }
 }

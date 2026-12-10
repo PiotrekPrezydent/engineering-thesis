@@ -1,7 +1,7 @@
 using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
-using Dara.Modules.Identity.Application;
+using Dara.Modules.Identity.Application.Ports;
 
 namespace Dara.Modules.Identity.Infrastructure.UserSessions;
 

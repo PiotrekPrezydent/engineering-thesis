@@ -1,9 +1,9 @@
 using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
-using Dara.Modules.Identity.Application;
+using Dara.Modules.Identity.Application.Ports;
 
-namespace Dara.Modules.Identity.Infrastructure.Users;
+namespace Dara.Modules.Identity.Infrastructure.Codes;
 
 // 8 characters without the ones easy to mix up (0 and O, 1, I and L), about 40 bits; a code lives 10 minutes, is
 // used once and the endpoints that take it have a rate limit, so SHA-256 is enough to keep it out of the database

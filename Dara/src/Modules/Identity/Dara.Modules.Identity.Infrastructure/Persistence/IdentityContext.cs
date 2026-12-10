@@ -4,7 +4,7 @@ using Dara.Modules.Identity.Domain.UserSessions;
 using Dara.Modules.Identity.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 
-namespace Dara.Modules.Identity.Infrastructure;
+namespace Dara.Modules.Identity.Infrastructure.Persistence;
 
 public class IdentityContext : ModuleContextBase
 {

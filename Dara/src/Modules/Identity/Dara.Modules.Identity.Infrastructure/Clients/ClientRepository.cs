@@ -1,5 +1,7 @@
 using Dara.Modules.Identity.Domain.Clients;
+using Dara.Modules.Identity.Domain.Clients.Kinds;
 using Dara.Modules.Identity.Domain.Users;
+using Dara.Modules.Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Identity.Infrastructure.Clients;
@@ -25,16 +27,16 @@ public class ClientRepository : IClientRepository
 
     public async Task<Client?> FindByLoginCodeHashAsync(string codeHash)
     {
-        return await _context.Clients.FirstOrDefaultAsync(c => c.Hub != null && c.Hub.LoginCode != null && c.Hub.LoginCode.Hash == codeHash);
+        return await _context.Clients.FirstOrDefaultAsync(c => c.LoginCode != null && c.LoginCode.Hash == codeHash);
     }
 
-    public async Task<Client> GetPanelAsync(UserId userId)
+    public async Task<Client> GetMainAsync(UserId userId)
     {
-        return await _context.Clients.FirstAsync(c => c.UserId == userId && c.Kind == ClientKind.Panel);
+        return await _context.Clients.FirstAsync(c => c.UserId == userId && c.IsMain);
     }
 
-    public async Task<int> CountHubClientsAsync(UserId userId, ClientType type)
+    public async Task<int> CountClientsAsync(UserId userId, ClientType type)
     {
-        return await _context.Clients.CountAsync(c => c.UserId == userId && c.Kind == ClientKind.Hub && c.Hub != null && c.Hub.Type == type);
+        return await _context.Clients.CountAsync(c => c.UserId == userId && c.Type == type);
     }
 }

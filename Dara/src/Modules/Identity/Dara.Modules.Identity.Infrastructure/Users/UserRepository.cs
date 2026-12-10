@@ -1,4 +1,5 @@
 using Dara.Modules.Identity.Domain.Users;
+using Dara.Modules.Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Identity.Infrastructure.Users;
