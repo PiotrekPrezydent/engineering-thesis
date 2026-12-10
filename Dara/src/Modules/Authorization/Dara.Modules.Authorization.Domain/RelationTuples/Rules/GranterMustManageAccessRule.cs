@@ -1,20 +1,19 @@
 namespace Dara.Modules.Authorization.Domain.RelationTuples.Rules;
 
-// only a caller with the permission manage_access on the object, or the administrator of the server, grants and
-// revokes its relations
+// only a caller with the grant permission of the relation on the object gives it and takes it back
 public class GranterMustManageAccessRule : IBusinessRule
 {
-    private readonly GranterAccess _granter;
+    private readonly bool _managesAccess;
 
-    public GranterMustManageAccessRule(GranterAccess granter)
+    public GranterMustManageAccessRule(bool managesAccess)
     {
-        _granter = granter;
+        _managesAccess = managesAccess;
     }
 
     public string Message => "The caller does not manage access to this entity";
 
     public bool IsBroken()
     {
-        return !_granter.ManagesAccess;
+        return !_managesAccess;
     }
 }

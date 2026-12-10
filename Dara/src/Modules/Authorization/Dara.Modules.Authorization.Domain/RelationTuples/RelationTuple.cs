@@ -1,11 +1,11 @@
-using Dara.Modules.Authorization.Domain.Access;
+using Dara.Modules.Authorization.Domain.RelationTuples.Events;
 using Dara.Modules.Authorization.Domain.RelationTuples.Rules;
 
 namespace Dara.Modules.Authorization.Domain.RelationTuples;
 
-// a fact of the graph: object#relation@subject, e.g. groups.group:g1#member@identity.client:c7; the five values are the
-// key, ids are text (a guid in its "D" form); kept from RelationEstablished, RelationRemoved and EntityRemoved of the
-// modules and, for a relation marked Grantable, from a grant or a revoke of a caller with manage_access on the object
+// a fact of the graph: object#relation@subject, e.g. group:g1#member@member:c7; the five texts are the key, an id is
+// a guid in its "D" form. A subject type is a resource (user) or everybody in a relation with one (group#member).
+// What the schema says about the relation comes from the caller, the schema is not a part of the domain
 public class RelationTuple : Entity, IAggregateRoot
 {
     public string ObjectType { get; private set; }
@@ -16,11 +16,10 @@ public class RelationTuple : Entity, IAggregateRoot
 
     private RelationTuple() { }
 
-    // only a relation the schema declares, with its subject type
-    public static RelationTuple Establish(AccessSchema schema, string objectType, string objectId, string relation, string subjectType,
-        string subjectId)
+    // from a fact of a module, which is the truth about its own entities
+    public static RelationTuple Create(string objectType, string objectId, string relation, string subjectType, string subjectId)
     {
-        var tuple = new RelationTuple
+        return new RelationTuple
         {
             ObjectType = objectType,
             ObjectId = objectId,
@@ -28,37 +27,29 @@ public class RelationTuple : Entity, IAggregateRoot
             SubjectType = subjectType,
             SubjectId = subjectId
         };
-        tuple.CheckRule(new RelationMustBeDeclaredRule(schema.FindRelation(objectType, relation), objectType, relation, subjectType));
+    }
+
+    // by a caller through the api
+    public static RelationTuple Grant(string objectType, string objectId, string relation, string subjectType, string subjectId,
+        bool isDeclared, bool isGrantable, bool managesAccess)
+    {
+        var tuple = Create(objectType, objectId, relation, subjectType, subjectId);
+        tuple.CheckRule(new RelationMustBeDeclaredRule(isDeclared, objectType, relation, subjectType));
+        tuple.CheckGranter(isGrantable, managesAccess);
+        tuple.AddDomainEvent(new RelationGrantedDomainEvent(objectType, objectId, relation, subjectType, subjectId));
         return tuple;
     }
 
-    // by a caller through the api: a grantable relation, a granter with manage_access on the object (or the
-    // administrator of the server), not twice
-    public static RelationTuple Grant(AccessSchema schema, string objectType, string objectId, string relation, string subjectType,
-        string subjectId, GranterAccess granter, bool isEstablished)
+    // by a caller through the api, on the same terms as a grant; the repository removes the tuple afterwards
+    public void Revoke(bool isGrantable, bool managesAccess)
     {
-        var tuple = Establish(schema, objectType, objectId, relation, subjectType, subjectId);
-        tuple.CheckGranter(schema, granter);
-        tuple.CheckRule(new RelationCannotBeEstablishedTwiceRule(isEstablished));
-        return tuple;
+        CheckGranter(isGrantable, managesAccess);
+        AddDomainEvent(new RelationRevokedDomainEvent(ObjectType, ObjectId, Relation, SubjectType, SubjectId));
     }
 
-    // by a caller through the api, on the same terms as a grant; the repository removes it afterwards
-    public void Revoke(AccessSchema schema, GranterAccess granter)
+    private void CheckGranter(bool isGrantable, bool managesAccess)
     {
-        CheckGranter(schema, granter);
+        CheckRule(new RelationMustBeGrantableRule(isGrantable, ObjectType, Relation));
+        CheckRule(new GranterMustManageAccessRule(managesAccess));
     }
-
-    private void CheckGranter(AccessSchema schema, GranterAccess granter)
-    {
-        CheckRule(new RelationMustBeGrantableRule(schema.FindRelation(ObjectType, Relation), ObjectType, Relation));
-        CheckRule(new GranterMustManageAccessRule(granter));
-    }
-}
-
-// what the caller that grants or revokes a relation holds, as the evaluator found it: the permission manage_access of
-// the object, or authorization.server:administer on the server
-public sealed record GranterAccess(bool HasManageAccess, bool IsServerAdmin) : IValueObject
-{
-    public bool ManagesAccess => IsServerAdmin || HasManageAccess;
 }
