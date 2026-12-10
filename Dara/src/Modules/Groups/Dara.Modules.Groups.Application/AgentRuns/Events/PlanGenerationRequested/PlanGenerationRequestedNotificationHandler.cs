@@ -1,0 +1,21 @@
+using Dara.BuildingBlocks.Application.Commands;
+using Dara.BuildingBlocks.Application.Events;
+using Dara.Modules.Groups.Application.AgentRuns.Commands.GenerateExecutionPlan;
+
+namespace Dara.Modules.Groups.Application.AgentRuns.Events.PlanGenerationRequested;
+
+// runs in the outbox loop after the run is saved, so the command that sends the prompt never waits for the model
+public class PlanGenerationRequestedNotificationHandler : IDomainEventNotificationHandler<PlanGenerationRequestedNotification>
+{
+    private readonly IInternalCommandScheduler _commandScheduler;
+
+    public PlanGenerationRequestedNotificationHandler(IInternalCommandScheduler commandScheduler)
+    {
+        _commandScheduler = commandScheduler;
+    }
+
+    public async Task HandleAsync(PlanGenerationRequestedNotification notification)
+    {
+        await _commandScheduler.EnqueueAsync(new GenerateExecutionPlanCommand(notification.DomainEvent.AgentRunId.Value));
+    }
+}

@@ -1,0 +1,16 @@
+using System.Text.Json.Serialization;
+using Dara.BuildingBlocks.Application.Commands;
+
+namespace Dara.Modules.Groups.Application.AgentRuns.Commands.GenerateExecutionPlan;
+
+// internal, queued when the run started
+public record GenerateExecutionPlanCommand(Guid AgentRunId) : IOrderedInternalCommand, IConcurrencyLimitedInternalCommand
+{
+    // queued commands of one run run in order
+    [JsonIgnore]
+    public string OrderingKey => $"run:{AgentRunId}";
+
+    // calls of models share one limit of the module
+    [JsonIgnore]
+    public string ConcurrencyGroup => "model-calls";
+}

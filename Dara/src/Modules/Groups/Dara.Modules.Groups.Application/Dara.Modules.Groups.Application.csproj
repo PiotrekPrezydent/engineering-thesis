@@ -21,11 +21,9 @@
 
   <!-- not yet reworked, the next steps of the module bring them back -->
   <ItemGroup>
-    <Compile Remove="Ports/IExecutionPlanGenerator.cs" />
-    <Compile Remove="GroupMessages/Events/ExecutionPlanCreated/**" />
     <Compile Remove="GroupMessages/Events/MemberToolCallEnded/**" />
-    <Compile Remove="GroupMessages/Events/AgentRunCompleted/**" />
-    <Compile Remove="GroupMessages/Events/AgentRunEnded/**" />
+    <Compile Remove="AgentRuns/Events/PlanStepReady/PlanStepReadyNotificationHandler.cs" />
+    <Compile Remove="AgentRuns/Events/AgentRunEnded/CancelToolCallOfCancelledRunNotificationHandler.cs" />
   </ItemGroup>
 
 </Project>
