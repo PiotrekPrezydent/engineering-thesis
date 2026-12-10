@@ -14,15 +14,6 @@ public record AttributeClassSpecification(
         new(AttributeTargets.Class)
     );
 
-    public static AttributeClassSpecification BuilderMethodNameAttributeSpecification { get; } = new(
-        AttributeNames.AttributesNamespace, 
-        AttributeNames.BuilderMethodNameAttributeName, 
-        new(AttributeTargets.Property), 
-        [
-            new(typeof(string), "MethodName")
-        ]
-    );
-    
     public static AttributeClassSpecification ObsoleteMethodOnRepeatedTypeAttributeClassSpecification { get; } = new(
         AttributeNames.AttributesNamespace, 
         AttributeNames.ObsoleteMethodOnRepeatedTypeAttributeName, 

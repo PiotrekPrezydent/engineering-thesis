@@ -2,9 +2,9 @@ using System.Collections.Generic;
 
 namespace Dara.Analyzers.Common;
 
-public static class Types
+public static class CollectionTypes
 {
-    public static readonly string[] CollectionTypes = new[]
+    public static readonly string[] FullNames = new[]
     {
         typeof(List<>).FullName,
         typeof(IReadOnlyList<>).FullName,

@@ -1,4 +1,3 @@
-﻿
 using System;
 using System.Text;
 using Dara.Analyzers.Attributes;
@@ -8,7 +7,7 @@ using Dara.Analyzers.Common;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 
-namespace Dara.Analyzers;
+namespace Dara.Analyzers.Generators;
 
 [Generator]
 public class BuilderSourceGenerator : IIncrementalGenerator
@@ -18,7 +17,6 @@ public class BuilderSourceGenerator : IIncrementalGenerator
         FileDeclaration[] attributesFiles =
         [
             AttributeClassFileFactory.CreateAttributeFileDeclaration(AttributeClassSpecification.GenerateBuilderAttributeSpecification),
-            AttributeClassFileFactory.CreateAttributeFileDeclaration(AttributeClassSpecification.BuilderMethodNameAttributeSpecification),
             AttributeClassFileFactory.CreateAttributeFileDeclaration(AttributeClassSpecification.ObsoleteMethodOnRepeatedTypeAttributeClassSpecification)
         ];
 
@@ -62,5 +60,3 @@ public class BuilderSourceGenerator : IIncrementalGenerator
         });
     }
 }
-
-

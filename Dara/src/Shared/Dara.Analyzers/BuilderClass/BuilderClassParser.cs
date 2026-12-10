@@ -51,17 +51,6 @@ public static class BuilderClassParser
             if (attr.AttributeClass is null)
                 continue;
 
-            if (attr.AttributeClass.Name == AttributeNames.BuilderMethodNameAttributeName)
-            {
-                if(attr.ConstructorArguments.Length != 1)
-                    continue;
-                
-                if(attr.ConstructorArguments[0].Value is not string name)
-                    continue;
-                
-                collectedAttributes.Add(new CustomMethodNameAttributeData(name));
-            }
-
             if (attr.AttributeClass.Name == AttributeNames.ObsoleteMethodOnRepeatedTypeAttributeName)
             {
                 if(attr.ConstructorArguments.Length != 1)
@@ -87,10 +76,10 @@ public static class BuilderClassParser
         
         string typeName = typeSymbol.Name;
         string typeNamespace = typeSymbol.ContainingNamespace.ToDisplayString();
-        GenericConstraints mettedGenericConstraints = GetMettedGenericConstraintsForSymbol(namedTypeSymbol);
+        GenericConstraints satisfiedGenericConstraints = GetSatisfiedGenericConstraintsForSymbol(namedTypeSymbol);
         
         if(!namedTypeSymbol.IsGenericType)
-            return new SimpleTypeData(typeName, typeNamespace, mettedGenericConstraints);
+            return new SimpleTypeData(typeName, typeNamespace, satisfiedGenericConstraints);
         
         var args = namedTypeSymbol.TypeArguments;
         var pars = namedTypeSymbol.TypeParameters;
@@ -107,10 +96,10 @@ public static class BuilderClassParser
             parsData.Add(ParseTypeParameterData(pars[i]));
         }
         
-        return new GenericTypeData(typeName, typeNamespace, mettedGenericConstraints,argsData.ToArray(),parsData.ToArray());
+        return new GenericTypeData(typeName, typeNamespace, satisfiedGenericConstraints,argsData.ToArray(),parsData.ToArray());
     }
 
-    static GenericConstraints GetMettedGenericConstraintsForSymbol(ITypeSymbol symbol)
+    static GenericConstraints GetSatisfiedGenericConstraintsForSymbol(ITypeSymbol symbol)
     {
         var constraints = GenericConstraints.None;
         

@@ -14,16 +14,11 @@ public record GenericTypeData(
 {
     public int Arity => Arguments.Count;
 
-    public bool IsCollection => Types.CollectionTypes.Any(e => e == base.FullName + "`" + Arity);
+    public bool IsCollection => CollectionTypes.FullNames.Any(e => e == base.FullName + "`" + Arity);
 
     public override string FullName => base.FullName + "<" + string.Join(", ", Arguments.Select(e => e.FullName)) + ">";
 
     public string FullNameParametless => base.FullName;
-
-    public string TypeArgumentsString => "<" + string.Join(", ", Arguments.Select(e => e.FullName)) + ">";
-
-    public string TypeArgumentsFormattableString =>
-        "<" + string.Join(", ", Enumerable.Range(0, Arguments.Count).Select(i => "{" + i + "}")) + ">";
 
 
     public string FullNameWithArgumentName(string newArgumentName, int replacedArgumentIndex)
@@ -45,9 +40,9 @@ public record GenericTypeData(
         return returned;
     }
 
-    public string GetWhereStatemtForArgument(string typeParameterName, int argumentIndex)
+    public string GetWhereStatementForArgument(string typeParameterName, int argumentIndex)
     {
-        var statemet = $"where {typeParameterName} : ";
+        var statement = $"where {typeParameterName} : ";
         var parts = new List<string>();
 
         var arg = Arguments[argumentIndex];
@@ -76,8 +71,8 @@ public record GenericTypeData(
         if (missingConstraints.HasFlag(GenericConstraints.New))
             parts.Add(GenericConstraints.New.ConstraintAsString());
 
-        statemet += string.Join(", ", parts);
+        statement += string.Join(", ", parts);
 
-        return statemet;
+        return statement;
     }
 }

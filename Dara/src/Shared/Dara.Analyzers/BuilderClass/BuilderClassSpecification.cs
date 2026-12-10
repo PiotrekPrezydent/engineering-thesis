@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Linq;
 using Dara.Analyzers.BuilderClass.Models;
 using Dara.Analyzers.Common;
@@ -20,8 +19,6 @@ public record BuilderClassSpecification(
         return ClassName == other.ClassName &&
                Namespace == other.Namespace &&
                Properties.SequenceEqual(other.Properties);
-
-        ICollection<int> a;
     }
     
     public override int GetHashCode()

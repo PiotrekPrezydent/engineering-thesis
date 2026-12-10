@@ -1,6 +1,6 @@
 namespace Dara.Analyzers.BuilderCollections;
 
-public class BuilderCollectionNames
+public static class BuilderCollectionNames
 {
     public const string Usings = $"using System;\n" +
                                  $"using System.Collections.Generic;";
@@ -11,5 +11,4 @@ public class BuilderCollectionNames
     public const string TypeIgnoringClassName = "TypeIgnoringBuilderCollection";
 
     public static string GetFormatableText(string name) => Namespace + "." + name + "<{0}>";
-
 }

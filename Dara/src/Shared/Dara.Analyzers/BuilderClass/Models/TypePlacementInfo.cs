@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-
 namespace Dara.Analyzers.BuilderClass.Models;
 
 public record TypePlacementInfo(
@@ -8,20 +6,6 @@ public record TypePlacementInfo(
     int GenericParameterIndex = -1
 )
 {
-    public bool IsGeneric => Data is GenericTypeData;
     public bool IsGenericParameter => GenericParameterIndex != -1;
     public bool IsRoot => ParentInfo is null;
-    
-    public IEnumerable<TypePlacementInfo> Ancestors
-    {
-        get
-        {
-            var current = ParentInfo;
-            while (current != null)
-            {
-                yield return current;
-                current = current.ParentInfo;
-            }
-        }
-    }
 }

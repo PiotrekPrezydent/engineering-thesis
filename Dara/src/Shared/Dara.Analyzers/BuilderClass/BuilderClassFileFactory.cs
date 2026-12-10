@@ -34,7 +34,7 @@ public static class BuilderClassFileFactory
                         public {{specification.BuilderClassName}}()
                         {
                             {{specification.ClassInstanceFieldName}} = new();
-                            {{CreateCollectionPropertiesInitializationCode(specification.Properties.ToArray(),specification.ClassInstanceFieldName).AppendIntendOnNewLine(4).RemoveLastNewLine()}}
+                            {{CreateCollectionPropertiesInitializationCode(specification.Properties.ToArray(),specification.ClassInstanceFieldName).AppendIndentOnNewLine(4).RemoveLastNewLine()}}
                         }
                         
                         public {{specification.ClassName}} Build()
@@ -42,7 +42,7 @@ public static class BuilderClassFileFactory
                             return {{specification.ClassInstanceFieldName}};
                         }
                         
-                        {{CreateBuilderClassMethodsCode(specification.Properties.ToArray(), factory).AppendIntendOnNewLine(3)}}
+                        {{CreateBuilderClassMethodsCode(specification.Properties.ToArray(), factory).AppendIndentOnNewLine(3)}}
                     }
                 }
             }
@@ -89,23 +89,14 @@ public static class BuilderClassFileFactory
     {
         var result = new List<IBuilderMethodData>();
 
-        CustomMethodNameAttributeData customMethodName = null;
         ObsoleteMethodOnRepeatedTypeAttributeData obsoleteMethod = null;
         foreach (var attr in property.Attributes)
         {
-            if (attr is CustomMethodNameAttributeData specialName)
-                customMethodName = specialName;
-            
             if(attr is ObsoleteMethodOnRepeatedTypeAttributeData obsolete)
                 obsoleteMethod = obsolete;
         }
 
-        string methodName = "";
-        
-        if (customMethodName != null)
-            methodName = customMethodName.MethodName;
-        else
-            methodName = $"With{property.Name}";
+        string methodName = $"With{property.Name}";
 
         if (property.Type is GenericTypeData generic && generic.IsCollection)
         {

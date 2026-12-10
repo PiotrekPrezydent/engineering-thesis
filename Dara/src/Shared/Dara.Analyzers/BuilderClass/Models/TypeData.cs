@@ -27,7 +27,7 @@ public abstract record TypeData(string Name, string Namespace, GenericConstraint
             var currentPlacement = placement;
             var index = currentPlacement.GenericParameterIndex;
             if (currentPlacement.ParentInfo?.Data is GenericTypeData parent)
-                whereStatement = parent.GetWhereStatemtForArgument(parameterName, index);
+                whereStatement = parent.GetWhereStatementForArgument(parameterName, index);
             
             while (currentPlacement.ParentInfo != null)
             {

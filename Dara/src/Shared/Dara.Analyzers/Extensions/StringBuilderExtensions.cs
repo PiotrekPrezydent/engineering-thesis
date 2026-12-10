@@ -5,30 +5,20 @@ namespace Dara.Analyzers.Extensions;
 
 public static class StringBuilderExtensions
 {
-    public static StringBuilder AppendIntendOnNewLine(this StringBuilder builder, int intend, bool ignoreLastNewLine = true)
+    public static StringBuilder AppendIndentOnNewLine(this StringBuilder builder, int indent, bool ignoreLastNewLine = true)
     {
         if(builder.Length < 1)
             return builder;
         
         builder.Replace(
             "\n",
-            "\n"+new string(' ', intend*4),
+            "\n"+new string(' ', indent*4),
             0,
             ignoreLastNewLine ? builder.Length-1 : builder.Length
             );
         return builder;
     }
     
-    //debug
-    public static StringBuilder NewLineAsComment(this StringBuilder builder)
-    {
-        builder.Replace(
-            "\n",
-            "\n// "
-            );
-        return builder;
-    }
-
     public static StringBuilder RemoveLastNewLine(this StringBuilder builder)
     {
         if(builder.Length < 1)
