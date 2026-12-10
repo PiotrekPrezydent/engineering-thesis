@@ -1,5 +1,6 @@
 using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Plugins.Domain.FileStorageServers;
+using Dara.Modules.Plugins.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Plugins.Infrastructure.FileStorageServers;

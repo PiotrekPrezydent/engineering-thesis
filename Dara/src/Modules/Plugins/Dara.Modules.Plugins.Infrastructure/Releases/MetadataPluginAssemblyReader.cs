@@ -2,7 +2,8 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using Dara.Modules.Plugins.Application.Releases;
-using Dara.Modules.Plugins.Domain.Plugins;
+using Dara.Modules.Plugins.Domain.Plugins.Releases;
+using Dara.Modules.Plugins.Domain.Plugins.Signatures;
 using Dara.Modules.Plugins.Domain.Types;
 using static Dara.Modules.Plugins.Infrastructure.Releases.CustomAttributeDataExtensions;
 
@@ -46,10 +47,10 @@ public sealed class MetadataPluginAssemblyReader : IPluginAssemblyReader
             return Rejected($"the file is not a .NET assembly: {exception.Message}");
         }
 
-        var name = assembly.GetName();
-        if (frameworkNames.Contains(name.Name!))
+        var name = assembly.GetName().Name!;
+        if (frameworkNames.Contains(name))
         {
-            return Rejected($"assembly name {name.Name} is a name of .NET");
+            return Rejected($"assembly name {name} is a name of .NET");
         }
 
         // a signature with a type of such an assembly throws only when its parameters are read, so this goes first
@@ -63,44 +64,44 @@ public sealed class MetadataPluginAssemblyReader : IPluginAssemblyReader
         }
 
         var problems = new List<string>();
-        var functions = new List<FunctionSignature>();
-        var hints = new List<FunctionHint>();
-        var names = new List<string>();
+        var methods = new List<MethodSignature>();
+        var keys = new List<string>();
 
-        foreach (var type in assembly.GetTypes().Where(IsFunctionClass))
+        foreach (var type in assembly.GetTypes().Where(IsPluginClass))
         {
-            foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance).Where(m => IsFunctionMethod(m, assembly)))
+            foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance).Where(m => IsPluginMethod(m, assembly)))
             {
-                names.Add($"{type.Name}.{method.Name}");
-                ReadMethod(type, method, assembly, functions, hints, problems);
+                keys.Add($"{type.Name}.{method.Name}");
+                ReadMethod(type, method, assembly, methods, problems);
             }
         }
 
-        foreach (var repeated in names.GroupBy(n => n, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+        foreach (var repeated in keys.GroupBy(k => k, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
         {
             problems.Add($"{repeated.Key}: overloads and names differing only in letter case are not supported");
         }
 
-        if (names.Count == 0)
+        if (keys.Count == 0)
         {
-            problems.Add("the file has no functions: public methods of public classes with a public parameterless constructor");
+            problems.Add("the file has no methods: public methods of public classes with a public parameterless constructor");
         }
 
         return problems.Count > 0
             ? new AssemblyRejected(problems)
-            : new AssemblyRead(new AssemblyContents(hash, Version(assembly, name), functions, hints));
+            : new AssemblyRead(new AssemblyContents(hash, methods));
     }
 
-    // 3a: public, non-abstract, non-generic classes with a public parameterless constructor; static classes are abstract
-    private static bool IsFunctionClass(Type type)
+    // public, non-abstract, non-generic classes with a public parameterless constructor, other classes are helpers of the
+    // plugin; static classes are abstract
+    private static bool IsPluginClass(Type type)
     {
         return type is { IsClass: true, IsPublic: true, IsAbstract: false, ContainsGenericParameters: false }
             && type.GetConstructor(BindingFlags.Public | BindingFlags.Instance, Type.EmptyTypes) is not null;
     }
 
-    // 3a: methods of the plugin itself, no accessors, no record members, no overridden object methods; GetBaseDefinition
+    // methods of the plugin itself, no accessors, no record members, no overridden object methods; GetBaseDefinition
     // is not supported, so object methods are found by signature
-    private static bool IsFunctionMethod(MethodInfo method, Assembly plugin)
+    private static bool IsPluginMethod(MethodInfo method, Assembly plugin)
     {
         if (method.IsSpecialName || method.DeclaringType?.Assembly != plugin
             || method.GetCustomAttributesData().Has(CompilerServices + "CompilerGeneratedAttribute"))
@@ -117,54 +118,34 @@ public sealed class MetadataPluginAssemblyReader : IPluginAssemblyReader
         };
     }
 
-    // a method with any problem gives only problems, the author fixes them and uploads again
-    private static void ReadMethod(Type type, MethodInfo method, Assembly plugin, List<FunctionSignature> functions,
-        List<FunctionHint> hints, List<string> problems)
+    // a method with any problem gives only problems, the author fixes them and uploads again; descriptions come from the
+    // documentation, never from attributes
+    private static void ReadMethod(Type type, MethodInfo method, Assembly plugin, List<MethodSignature> methods, List<string> problems)
     {
-        var functionName = $"{type.Name}.{method.Name}";
+        var methodKey = $"{type.Name}.{method.Name}";
         var problemsBefore = problems.Count;
 
         if (method.IsGenericMethodDefinition)
         {
-            problems.Add($"{functionName}: generic methods are not supported");
+            problems.Add($"{methodKey}: generic methods are not supported");
         }
 
-        var parameters = new List<ParameterSignature>();
-        var parameterHints = new List<ParameterHint>();
-        foreach (var parameter in method.GetParameters())
+        var parameters = method.GetParameters()
+            .Select(p => ReadParameter(p, methodKey, plugin, problems))
+            .OfType<ParameterSignature>()
+            .ToList();
+        var returnType = ReadResult(method.ReturnParameter, methodKey, plugin, problems);
+
+        if (problems.Count == problemsBefore)
         {
-            var read = ReadParameter(parameter, functionName, plugin, problems);
-            if (read is null)
-            {
-                continue;
-            }
-
-            parameters.Add(read);
-            if (parameter.GetCustomAttributesData().StringArgument(Description) is { Length: > 0 } description)
-            {
-                parameterHints.Add(new ParameterHint(read.Name, description));
-            }
-        }
-
-        var returns = ReadResult(method.ReturnParameter, functionName, plugin, problems);
-        if (problems.Count > problemsBefore)
-        {
-            return;
-        }
-
-        functions.Add(new FunctionSignature(type.FullName!, method.Name, parameters, returns));
-
-        var methodDescription = method.GetCustomAttributesData().StringArgument(Description);
-        if (!string.IsNullOrWhiteSpace(methodDescription) || parameterHints.Count > 0)
-        {
-            hints.Add(new FunctionHint(functionName, methodDescription, parameterHints));
+            methods.Add(new MethodSignature(type.FullName!, method.Name, parameters, returnType));
         }
     }
 
     // null when the parameter is left out (a cancellation token) or has a problem
-    private static ParameterSignature? ReadParameter(ParameterInfo parameter, string functionName, Assembly plugin, List<string> problems)
+    private static ParameterSignature? ReadParameter(ParameterInfo parameter, string methodKey, Assembly plugin, List<string> problems)
     {
-        var where = $"{functionName}({parameter.Name})";
+        var where = $"{methodKey}({parameter.Name})";
         var type = parameter.ParameterType;
 
         if (type.IsByRef)
@@ -203,7 +184,7 @@ public sealed class MetadataPluginAssemblyReader : IPluginAssemblyReader
     }
 
     // Task, ValueTask and void have no result, Task<T> and ValueTask<T> give T
-    private static TypeDescription? ReadResult(ParameterInfo returnParameter, string functionName, Assembly plugin, List<string> problems)
+    private static TypeDescriptor? ReadResult(ParameterInfo returnParameter, string methodKey, Assembly plugin, List<string> problems)
     {
         var type = returnParameter.ParameterType;
         if (type.FullName is "System.Void" or "System.Threading.Tasks.Task" or "System.Threading.Tasks.ValueTask")
@@ -211,7 +192,7 @@ public sealed class MetadataPluginAssemblyReader : IPluginAssemblyReader
             return null;
         }
 
-        var where = $"{functionName} result";
+        var where = $"{methodKey} result";
         var attributes = returnParameter.GetCustomAttributesData();
         if (type.IsGenericType && type.GetGenericTypeDefinition().FullName is "System.Threading.Tasks.Task`1" or "System.Threading.Tasks.ValueTask`1")
         {
@@ -219,14 +200,6 @@ public sealed class MetadataPluginAssemblyReader : IPluginAssemblyReader
         }
 
         return ParameterTypeReader.Read(type, plugin, () => NullabilityReader.Read(returnParameter, 0), attributes, where, problems);
-    }
-
-    // the informational version keeps labels like -beta, the commit after + is dropped
-    private static string Version(Assembly assembly, AssemblyName name)
-    {
-        var informational = assembly.GetCustomAttributesData().StringArgument("System.Reflection.AssemblyInformationalVersionAttribute");
-
-        return !string.IsNullOrWhiteSpace(informational) ? informational.Split('+')[0] : name.Version?.ToString() ?? "0.0.0";
     }
 
     private static AssemblyRejected Rejected(string problem)

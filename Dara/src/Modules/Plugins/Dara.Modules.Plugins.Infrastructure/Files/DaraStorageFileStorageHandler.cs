@@ -4,13 +4,20 @@ using Dara.Modules.Plugins.Application.Files;
 
 namespace Dara.Modules.Plugins.Infrastructure.Files;
 
-// Dara.Storage.Api: the url of the server is its bucket (http://localhost:5290/dara-plugins), a file is
-// <url>/<container path>/<remote file name>, the api key of the auth config goes in the X-Api-Key header
+// Dara.Storage.Api: the url of the server is its bucket (http://localhost:5290/dara-plugins), a file is <url>/<file key> and
+// the url itself lists the files; the api key of the auth config goes in the X-Api-Key header
 public sealed class DaraStorageFileStorageHandler : IFileStorageHandler
 {
-    public const string Type = "dara-storage";
+    public const string TypeName = "dara-storage";
 
     private const string ApiKeyHeader = "X-Api-Key";
+
+    // an answer without a key or a hash is not a list of files
+    private static readonly JsonSerializerOptions ListOptions = new(JsonSerializerDefaults.Web)
+    {
+        RespectNullableAnnotations = true,
+        RespectRequiredConstructorParameters = true
+    };
 
     private readonly HttpClient _http;
 
@@ -20,20 +27,40 @@ public sealed class DaraStorageFileStorageHandler : IFileStorageHandler
         _http = http;
     }
 
-    public string TypeName => Type;
+    public string ServerTypeName => TypeName;
 
-    public async Task UploadAsync(FileStorageServerInfo server, StoredFileLocation location, Stream content, CancellationToken cancellationToken = default)
+    // [{"fileKey":"...","hash":"..."}], keys are relative to the url
+    public async Task<IReadOnlyList<StoredFile>> ListAsync(FileStorageServerInfo server, CancellationToken cancellationToken = default)
     {
-        using var request = Request(HttpMethod.Put, server, location);
+        using var request = Request(HttpMethod.Get, server);
+
+        using var response = await SendAsync(server, request, cancellationToken);
+        EnsureSuccess(server, response, "list");
+
+        try
+        {
+            var content = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+            return JsonSerializer.Deserialize<List<StoredFile>>(content, ListOptions) ?? [];
+        }
+        catch (JsonException exception)
+        {
+            // something else answers at the url
+            throw new FileStorageUnavailableException(server.Name, "list answered with something else than files", exception);
+        }
+    }
+
+    public async Task UploadAsync(FileStorageServerInfo server, string fileKey, Stream content, CancellationToken cancellationToken = default)
+    {
+        using var request = Request(HttpMethod.Put, server, fileKey);
         request.Content = new StreamContent(content);
 
         using var response = await SendAsync(server, request, cancellationToken);
         EnsureSuccess(server, response, "upload");
     }
 
-    public async Task<Stream?> OpenAsync(FileStorageServerInfo server, StoredFileLocation location, CancellationToken cancellationToken = default)
+    public async Task<Stream?> OpenAsync(FileStorageServerInfo server, string fileKey, CancellationToken cancellationToken = default)
     {
-        using var request = Request(HttpMethod.Get, server, location);
+        using var request = Request(HttpMethod.Get, server, fileKey);
 
         using var response = await SendAsync(server, request, cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotFound)
@@ -43,7 +70,7 @@ public sealed class DaraStorageFileStorageHandler : IFileStorageHandler
 
         EnsureSuccess(server, response, "download");
 
-        // files are small (Plugins:MaxUploadBytes), so the bytes are read before the response goes
+        // plugin files are small, so the bytes are read before the response goes
         var buffer = new MemoryStream();
         await response.Content.CopyToAsync(buffer, cancellationToken);
         buffer.Position = 0;
@@ -51,9 +78,9 @@ public sealed class DaraStorageFileStorageHandler : IFileStorageHandler
         return buffer;
     }
 
-    public async Task DeleteAsync(FileStorageServerInfo server, StoredFileLocation location, CancellationToken cancellationToken = default)
+    public async Task DeleteAsync(FileStorageServerInfo server, string fileKey, CancellationToken cancellationToken = default)
     {
-        using var request = Request(HttpMethod.Delete, server, location);
+        using var request = Request(HttpMethod.Delete, server, fileKey);
 
         using var response = await SendAsync(server, request, cancellationToken);
         if (response.StatusCode != HttpStatusCode.NotFound)
@@ -62,11 +89,16 @@ public sealed class DaraStorageFileStorageHandler : IFileStorageHandler
         }
     }
 
-    private static HttpRequestMessage Request(HttpMethod method, FileStorageServerInfo server, StoredFileLocation location)
+    // without a key the request is about the server itself
+    private static HttpRequestMessage Request(HttpMethod method, FileStorageServerInfo server, string? fileKey = null)
     {
-        var key = string.Join('/', location.Key.Split('/').Select(Uri.EscapeDataString));
-        var request = new HttpRequestMessage(method, new Uri($"{server.Url.TrimEnd('/')}/{key}"));
+        var url = server.Url.TrimEnd('/');
+        if (fileKey is not null)
+        {
+            url = $"{url}/{string.Join('/', fileKey.Split('/').Select(Uri.EscapeDataString))}";
+        }
 
+        var request = new HttpRequestMessage(method, new Uri(url));
         if (ApiKeyOf(server) is { } apiKey)
         {
             request.Headers.Add(ApiKeyHeader, apiKey);
@@ -102,12 +134,8 @@ public sealed class DaraStorageFileStorageHandler : IFileStorageHandler
     // {"apiKey":"..."}; no key sends no header
     private static string? ApiKeyOf(FileStorageServerInfo server)
     {
-        using var config = JsonDocument.Parse(string.IsNullOrWhiteSpace(server.AuthConfig) ? "{}" : server.AuthConfig);
+        using var config = JsonDocument.Parse(server.AuthConfig);
 
-        return config.RootElement.ValueKind == JsonValueKind.Object
-               && config.RootElement.TryGetProperty("apiKey", out var key)
-               && key.ValueKind == JsonValueKind.String
-            ? key.GetString()
-            : null;
+        return config.RootElement.TryGetProperty("apiKey", out var key) && key.ValueKind == JsonValueKind.String ? key.GetString() : null;
     }
 }

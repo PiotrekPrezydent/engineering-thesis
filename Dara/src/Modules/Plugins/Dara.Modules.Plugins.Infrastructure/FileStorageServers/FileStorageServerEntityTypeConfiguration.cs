@@ -12,8 +12,15 @@ public class FileStorageServerEntityTypeConfiguration : IEntityTypeConfiguration
         builder.ToTable(FileStorageServer.DbTableName);
 
         builder.HasKey(s => s.Id);
+        builder.Property(s => s.Id).ValueGeneratedNever();
 
-        // at most one default server
+        builder.Property(s => s.OwnerId).IsRequired();
+        builder.HasIndex(s => s.OwnerId);
+        // at most one default server; the in-memory provider does not check it
         builder.HasIndex(s => s.IsDefault).IsUnique().HasFilter("[IsDefault] = 1");
+        builder.Ignore(s => s.HasAuthConfig);
+
+        // concurrency token, the domain does not know it
+        builder.Property<byte[]>("RowVersion").IsRowVersion();
     }
 }

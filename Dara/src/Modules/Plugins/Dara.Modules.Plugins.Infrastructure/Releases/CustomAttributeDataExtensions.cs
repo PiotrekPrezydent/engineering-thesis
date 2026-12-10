@@ -7,7 +7,6 @@ internal static class CustomAttributeDataExtensions
 {
     public const string CompilerServices = "System.Runtime.CompilerServices.";
     public const string DataAnnotations = "System.ComponentModel.DataAnnotations.";
-    public const string Description = "System.ComponentModel.DescriptionAttribute";
 
     public static CustomAttributeData? Find(this IList<CustomAttributeData> attributes, string fullName)
     {
@@ -17,11 +16,6 @@ internal static class CustomAttributeDataExtensions
     public static bool Has(this IList<CustomAttributeData> attributes, string fullName)
     {
         return attributes.Find(fullName) is not null;
-    }
-
-    public static string? StringArgument(this IList<CustomAttributeData> attributes, string fullName)
-    {
-        return attributes.Find(fullName)?.ConstructorArguments.FirstOrDefault().Value as string;
     }
 
     public static object? Named(this CustomAttributeData attribute, string name)

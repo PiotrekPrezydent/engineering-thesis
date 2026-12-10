@@ -1,35 +1,34 @@
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
+using Dara.BuildingBlocks.Infrastructure.DataAccess.Json;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Dara.Modules.Plugins.Infrastructure.PluginInstallations;
 
-// the version is the concurrency token, so two changes of one installation never publish the same version
 public class PluginInstallationEntityTypeConfiguration : IEntityTypeConfiguration<PluginInstallation>
 {
+    // two parallel installs of one plugin break it, the http host knows it by this name
+    public const string OnePluginPerSubscriberIndex = "IX_PluginInstallations_SubscriberId_PluginId";
+
     public void Configure(EntityTypeBuilder<PluginInstallation> builder)
     {
         builder.ToTable(PluginInstallation.DbTableName);
 
         builder.HasKey(i => i.Id);
-        builder.HasIndex(i => new { i.ClientId, i.PluginId }).IsUnique();
+        builder.Property(i => i.Id).ValueGeneratedNever();
+
+        builder.Property(i => i.PluginId).IsRequired();
+        builder.Property(i => i.SubscriberId).IsRequired();
+        builder.Property(i => i.TargetReleaseId).IsRequired();
+        builder.HasIndex(i => new { i.SubscriberId, i.PluginId }).IsUnique().HasDatabaseName(OnePluginPerSubscriberIndex);
         builder.HasIndex(i => i.PluginId);
         builder.Ignore(i => i.Status);
 
-        builder.Property(i => i.Version).IsConcurrencyToken();
+        // the attributes of the setting give the kinds
+        builder.Property(i => i.Settings).HasJsonConversion();
 
-        builder.HasMany(i => i.Functions)
-            .WithOne()
-            .HasForeignKey("PluginInstallationId")
-            .OnDelete(DeleteBehavior.Cascade);
-        builder.Navigation(i => i.Functions)
-            .HasField("_functions")
-            .UsePropertyAccessMode(PropertyAccessMode.Field);
-
-        builder.Property(i => i.VariableValues)
-            .HasField("_variableValues")
-            .UsePropertyAccessMode(PropertyAccessMode.Field)
-            .HasJsonConversion();
+        // concurrency token, the domain does not know it
+        builder.Property<byte[]>("RowVersion").IsRowVersion();
     }
 }

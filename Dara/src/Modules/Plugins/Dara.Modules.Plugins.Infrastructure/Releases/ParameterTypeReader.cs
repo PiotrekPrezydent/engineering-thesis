@@ -12,7 +12,7 @@ namespace Dara.Modules.Plugins.Infrastructure.Releases;
 internal static class ParameterTypeReader
 {
     // null with a problem when the server cannot map the type
-    public static TypeDescription? Read(Type type, Assembly plugin, Func<byte> nullableByte, IList<CustomAttributeData> attributes,
+    public static TypeDescriptor? Read(Type type, Assembly plugin, Func<byte> nullableByte, IList<CustomAttributeData> attributes,
         string where, List<string> problems)
     {
         if (type.IsGenericParameter)
@@ -45,7 +45,7 @@ internal static class ParameterTypeReader
         return problems.Count == problemsBefore ? constrained : null;
     }
 
-    private static TypeDescription? Map(Type type, Assembly plugin, string where, List<string> problems)
+    private static TypeDescriptor? Map(Type type, Assembly plugin, string where, List<string> problems)
     {
         if (type.IsEnum)
         {
@@ -59,7 +59,7 @@ internal static class ParameterTypeReader
             return new StringType { Enum = type.GetEnumNames() };
         }
 
-        TypeDescription? mapped = type.Assembly == plugin ? null : type.FullName switch
+        TypeDescriptor? mapped = type.Assembly == plugin ? null : type.FullName switch
         {
             "System.String" => new StringType(),
             "System.Char" => new StringType { MinLength = 1, MaxLength = 1 },
@@ -83,7 +83,7 @@ internal static class ParameterTypeReader
     }
 
     // one DataAnnotations attribute; other attributes change nothing
-    private static TypeDescription Constrain(TypeDescription type, CustomAttributeData attribute, string where, List<string> problems)
+    private static TypeDescriptor Constrain(TypeDescriptor type, CustomAttributeData attribute, string where, List<string> problems)
     {
         var fullName = attribute.AttributeType.FullName ?? "";
         if (!fullName.StartsWith(DataAnnotations, StringComparison.Ordinal))
@@ -124,7 +124,7 @@ internal static class ParameterTypeReader
     }
 
     // exclusive limits of an integer move by one, a number keeps them inclusive because the model has no exclusive limit
-    private static TypeDescription Range(TypeDescription type, CustomAttributeData attribute, string where, List<string> problems)
+    private static TypeDescriptor Range(TypeDescriptor type, CustomAttributeData attribute, string where, List<string> problems)
     {
         var arguments = attribute.ConstructorArguments;
         var textLimits = arguments[0].ArgumentType.FullName == "System.Type";

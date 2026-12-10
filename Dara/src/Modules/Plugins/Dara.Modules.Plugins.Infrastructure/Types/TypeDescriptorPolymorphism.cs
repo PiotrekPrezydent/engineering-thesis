@@ -1,18 +1,27 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using Dara.BuildingBlocks.Infrastructure.DataAccess.Json;
 using Dara.Modules.Plugins.Domain.Types;
 
 namespace Dara.Modules.Plugins.Infrastructure.Types;
 
-// the domain has no json attributes, so the subtypes of a type description are declared here; the discriminator is the
-// json type the subtype describes
-internal static class TypeDescriptionPolymorphism
+// the domain has no json attributes on types, so the subtypes of a type descriptor are declared here; the discriminator is
+// the json type the subtype describes
+internal static class TypeDescriptorPolymorphism
 {
-    public const string DiscriminatorName = "kind";
+    private const string DiscriminatorName = "kind";
 
-    public static void Apply(JsonTypeInfo typeInfo)
+    // for columns with signatures; the key of a method is computed, so it is not stored
+    public static readonly JsonSerializerOptions JsonOptions = new(JsonColumnExtensions.DefaultOptions)
     {
-        if (typeInfo.Type != typeof(TypeDescription))
+        IgnoreReadOnlyProperties = true,
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { Apply } }
+    };
+
+    private static void Apply(JsonTypeInfo typeInfo)
+    {
+        if (typeInfo.Type != typeof(TypeDescriptor))
         {
             return;
         }

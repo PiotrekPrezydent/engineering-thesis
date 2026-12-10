@@ -1,6 +1,8 @@
 using Dara.BuildingBlocks.Domain.Exceptions;
-using Dara.Modules.Plugins.Domain.PluginCollections;
+using Dara.Modules.Plugins.Domain.Common;
+using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Domain.Plugins;
+using Dara.Modules.Plugins.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Plugins.Infrastructure.Plugins;
@@ -21,16 +23,22 @@ public class PluginRepository : IPluginRepository
 
     public async Task<Plugin> GetByIdAsync(PluginId id)
     {
-        return await Plugins().FirstOrDefaultAsync(p => p.Id == id) ?? throw new EntityNotFoundException("Plugin", id);
+        return await Plugins().SingleOrDefaultAsync(p => p.Id == id) ?? throw new EntityNotFoundException("Plugin", id);
     }
 
-    public async Task<IReadOnlyList<Plugin>> GetByCollectionAsync(PluginCollectionId collectionId)
+    public async Task<IReadOnlyList<Plugin>> GetByOwnerOnServerAsync(FileStorageServerId serverId, UserId ownerId)
     {
-        return await Plugins().Where(p => p.CollectionId == collectionId).ToListAsync();
+        return await Plugins().Where(p => p.ServerId == serverId && p.OwnerId == ownerId).ToListAsync();
     }
 
+    public async Task<int> CountLiveOnServerAsync(FileStorageServerId serverId)
+    {
+        return await _context.Plugins.CountAsync(p => p.ServerId == serverId && !p.IsRemoved);
+    }
+
+    // the whole aggregate, in separate queries because a single one returns every pair of a release and a documentation
     private IQueryable<Plugin> Plugins()
     {
-        return _context.Plugins.Include(p => p.Releases).Include(p => p.Variables);
+        return _context.Plugins.Include(p => p.Releases).Include(p => p.Documentations).AsSplitQuery();
     }
 }

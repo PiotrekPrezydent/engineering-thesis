@@ -2,6 +2,7 @@ using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Plugins.Domain.Common;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
 using Dara.Modules.Plugins.Domain.Plugins;
+using Dara.Modules.Plugins.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Plugins.Infrastructure.PluginInstallations;
@@ -27,31 +28,26 @@ public class PluginInstallationRepository : IPluginInstallationRepository
 
     public async Task<PluginInstallation?> FindByIdAsync(PluginInstallationId id)
     {
-        return await Installations().FirstOrDefaultAsync(i => i.Id == id);
+        return await _context.PluginInstallations.FirstOrDefaultAsync(i => i.Id == id);
     }
 
-    public async Task<PluginInstallation?> GetByClientAndPluginAsync(ClientId clientId, PluginId pluginId)
+    public async Task<bool> ExistsAsync(ClientId subscriberId, PluginId pluginId)
     {
-        return await Installations().FirstOrDefaultAsync(i => i.ClientId == clientId && i.PluginId == pluginId);
+        return await _context.PluginInstallations.AnyAsync(i => i.SubscriberId == subscriberId && i.PluginId == pluginId);
     }
 
-    public async Task<IReadOnlyList<PluginInstallation>> GetByClientAsync(ClientId clientId)
+    public async Task<IReadOnlyList<PluginInstallation>> GetBySubscriberAsync(ClientId subscriberId)
     {
-        return await Installations().Where(i => i.ClientId == clientId).ToListAsync();
+        return await _context.PluginInstallations.Where(i => i.SubscriberId == subscriberId).ToListAsync();
     }
 
     public async Task<IReadOnlyList<PluginInstallation>> GetByPluginAsync(PluginId pluginId)
     {
-        return await Installations().Where(i => i.PluginId == pluginId).ToListAsync();
+        return await _context.PluginInstallations.Where(i => i.PluginId == pluginId).ToListAsync();
     }
 
     public void Remove(PluginInstallation installation)
     {
         _context.PluginInstallations.Remove(installation);
-    }
-
-    private IQueryable<PluginInstallation> Installations()
-    {
-        return _context.PluginInstallations.Include(i => i.Functions);
     }
 }
