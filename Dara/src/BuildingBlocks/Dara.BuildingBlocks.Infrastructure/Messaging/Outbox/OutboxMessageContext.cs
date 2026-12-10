@@ -6,7 +6,6 @@ public class OutboxMessageContext
     OutboxMessage? _message;
 
     public long Sequence => Message.Sequence;
-    public DateTime OccurredOn => Message.OccurredOn;
 
     OutboxMessage Message => _message ?? throw new InvalidOperationException("No outbox message is processed in this scope");
 

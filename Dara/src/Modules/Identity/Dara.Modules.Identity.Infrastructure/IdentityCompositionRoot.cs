@@ -1,4 +1,3 @@
-using Dara.BuildingBlocks.Infrastructure.AccessControl;
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Configuration.DataAccess;
@@ -6,15 +5,12 @@ using Dara.BuildingBlocks.Infrastructure.Configuration.Mediation;
 using Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
 using Dara.BuildingBlocks.Infrastructure.Configuration.Processing;
 using Dara.BuildingBlocks.Infrastructure.Configuration.References;
-using Dara.BuildingBlocks.Infrastructure.Configuration.RelationFacts;
 using Dara.Modules.Identity.Application;
 using Dara.Modules.Identity.Application.Options;
 using Dara.Modules.Identity.Application.Ports;
 using Dara.Modules.Identity.Application.UserSessions.Authentication;
-using Dara.Modules.Identity.Domain.Clients.Events;
 using Dara.Modules.Identity.Domain.Users;
 using Dara.Modules.Identity.Domain.Users.Passwords;
-using Dara.Modules.Identity.Infrastructure.AccessControl;
 using Dara.Modules.Identity.Infrastructure.Codes;
 using Dara.Modules.Identity.Infrastructure.Persistence;
 using Dara.Modules.Identity.Infrastructure.UserSessions;
@@ -67,23 +63,6 @@ public class IdentityCompositionRoot : ModuleCompositionRootBase
     protected override void ConfigureMessaging(ModuleMessagingConfiguration.ModuleMessagingConfigurationBuilder builder)
     {
         AddStandardMessaging<IdentityContext>(builder);
-    }
-
-    // the domain events know nothing about relations, only this map does; a revoked client loses every relation it is in
-    protected override void ConfigureRelationFacts(RelationFactsConfigurationBuilder builder)
-    {
-        builder.On<ClientRegisteredDomainEvent>(e => e.IsMain
-            ? [
-                RelationFact.Add(IdentityResources.Client.Ref(e.ClientId), IdentityRelations.Account, IdentityResources.User.Ref(e.UserId)),
-                RelationFact.Add(IdentityResources.User.Ref(e.UserId), IdentityRelations.MainPanel, IdentityResources.Client.Ref(e.ClientId))
-            ]
-            : [
-                RelationFact.Add(IdentityResources.Client.Ref(e.ClientId), IdentityRelations.Account, IdentityResources.User.Ref(e.UserId)),
-                RelationFact.Add(IdentityResources.User.Ref(e.UserId), IdentityRelations.AuthorizedClient, IdentityResources.Client.Ref(e.ClientId)),
-                RelationFact.Add(IdentityResources.Client.Ref(e.ClientId), IdentityRelations.ControlledBy, IdentityResources.User.Ref(e.UserId))
-            ]);
-
-        builder.On<ClientRevokedDomainEvent>(e => [RelationFact.RemoveObject(IdentityResources.Client.Ref(e.ClientId))]);
     }
 
     protected override void ConfigureServices(IServiceCollection services)

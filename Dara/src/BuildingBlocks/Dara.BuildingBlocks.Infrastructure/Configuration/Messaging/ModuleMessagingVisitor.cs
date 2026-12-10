@@ -56,9 +56,6 @@ public class ModuleMessagingVisitor : IVisitor<ModuleMessagingConfiguration>
             notificationsMap.Add(domainEventType, notification.Implementation);
         }
 
-        // written to the outbox by the dispatcher of domain events, not declared by the module
-        outboxMap.Add(typeof(RelationFactsNotification), nameof(RelationFactsNotification));
-
         _services.AddSingleton<IOutboxMessagesTypeMapper>(new OutboxMessagesTypeMapper(outboxMap));
         _services.AddSingleton<IDomainEventNotificationMapper>(new DomainEventNotificationMapper(notificationsMap));
 

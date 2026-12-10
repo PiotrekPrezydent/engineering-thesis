@@ -8,7 +8,6 @@ using Dara.BuildingBlocks.Infrastructure.Configuration.References;
 using Dara.Modules.Authorization.Application;
 using Dara.Modules.Authorization.Application.Access;
 using Dara.Modules.Authorization.Application.Access.Schema;
-using Dara.Modules.Authorization.Application.RelationTuples.Commands.ApplyRelationFacts;
 using Dara.Modules.Authorization.Infrastructure.Persistence;
 using Dara.Modules.Authorization.Infrastructure.Persistence.Schema;
 using Dara.Modules.Authorization.Infrastructure.RelationTuples;
@@ -61,7 +60,6 @@ public class AuthorizationCompositionRoot : ModuleCompositionRootBase
         services.AddSingleton<AccessSchemaStore>();
         services.AddSingleton<IHostedService>(sp => ActivatorUtilities.CreateInstance<AccessSchemaStartup>(sp, _expectedSchemaFingerprint));
         services.AddScoped<IAccessSchemaRepository, AccessSchemaRepository>();
-        services.AddScoped<IAppliedFactSequences, AppliedFactSequences>();
         services.AddScoped<IRelationGraph, RelationGraph>();
     }
 }

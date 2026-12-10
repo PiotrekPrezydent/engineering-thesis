@@ -3,7 +3,7 @@ using Dara.Modules.Authorization.Domain.RelationTuples.Rules;
 
 namespace Dara.Modules.Authorization.Domain.RelationTuples;
 
-// a fact of the graph: object#relation@subject, e.g. group:g1#member@member:c7; the five texts are the key, an id is
+// an edge of the graph: object#relation@subject, e.g. group:g1#member@member:c7; the five texts are the key, an id is
 // a guid in its "D" form. A subject type is a resource (user) or everybody in a relation with one (group#member).
 // What the schema says about the relation comes from the caller, the schema is not a part of the domain
 public class RelationTuple : Entity, IAggregateRoot
@@ -16,7 +16,6 @@ public class RelationTuple : Entity, IAggregateRoot
 
     private RelationTuple() { }
 
-    // from a fact of a module, which is the truth about its own entities
     public static RelationTuple Create(string objectType, string objectId, string relation, string subjectType, string subjectId)
     {
         return new RelationTuple

@@ -22,8 +22,8 @@ public class RelationTupleEntityTypeConfiguration : IEntityTypeConfiguration<Rel
         builder.Property(t => t.SubjectType).HasMaxLength(TypeLength).IsUnicode(false);
         builder.Property(t => t.SubjectId).HasMaxLength(IdLength).IsUnicode(false);
 
-        // the key serves the checks (object, relation -> subjects); the reverse index serves the removal of
-        // an entity as a subject and the lists of the relations of a caller
+        // the key serves the checks (object, relation -> subjects); the reverse index serves the lists
+        // of the relations of a caller
         builder.HasIndex(t => new { t.SubjectType, t.SubjectId, t.Relation, t.ObjectType });
     }
 }

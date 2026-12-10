@@ -1,7 +1,7 @@
 namespace Dara.Modules.Authorization.Domain.RelationTuples.Rules;
 
 // a caller gives only a relation whose resource has the permission grant_{resource}_{relation} (the reader of a
-// plugin); every other relation comes only from the facts of its module
+// plugin)
 public class RelationMustBeGrantableRule : IBusinessRule
 {
     private readonly bool _isGrantable;
@@ -15,7 +15,7 @@ public class RelationMustBeGrantableRule : IBusinessRule
         _relation = relation;
     }
 
-    public string Message => $"Relation {_objectType}#{_relation} is not granted through the api, only its module publishes it";
+    public string Message => $"Relation {_objectType}#{_relation} is not granted through the api";
 
     public bool IsBroken()
     {

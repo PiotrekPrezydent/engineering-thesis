@@ -39,7 +39,7 @@ public class AccessSchemaStore
         return _subjectTypes.TryGetValue((resource, relation), out var allowed) && allowed.Contains(subjectType);
     }
 
-    // who has it gives the relation through the api; a relation without it comes only from the facts of its module
+    // who has it gives the relation through the api
     public Permission? FindGrantPermission(string resource, string relation) => FindOn(resource, $"grant_{resource}_{relation}");
 
     public IReadOnlyList<Permission> GetGrantPermissions(string resource)

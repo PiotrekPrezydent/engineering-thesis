@@ -1,7 +1,6 @@
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.Modules.Authorization.Domain.RelationTuples;
 using Dara.Modules.Authorization.Infrastructure.Persistence.Schema;
-using Dara.Modules.Authorization.Infrastructure.RelationTuples;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Authorization.Infrastructure.Persistence;
@@ -10,7 +9,6 @@ namespace Dara.Modules.Authorization.Infrastructure.Persistence;
 public class AuthorizationContext : ModuleContextBase
 {
     public DbSet<RelationTuple> RelationTuples { get; set; }
-    public DbSet<AppliedFact> AppliedFacts { get; set; }
     public DbSet<AccessResourceRow> AccessResources { get; set; }
     public DbSet<AccessRelationRow> AccessRelations { get; set; }
     public DbSet<AccessPermissionRow> AccessPermissions { get; set; }

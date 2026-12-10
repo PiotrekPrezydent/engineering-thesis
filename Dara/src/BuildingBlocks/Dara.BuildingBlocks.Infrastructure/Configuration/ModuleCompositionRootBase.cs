@@ -10,7 +10,6 @@ using Dara.BuildingBlocks.Infrastructure.Configuration.Mediation;
 using Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
 using Dara.BuildingBlocks.Infrastructure.Configuration.Processing;
 using Dara.BuildingBlocks.Infrastructure.Configuration.References;
-using Dara.BuildingBlocks.Infrastructure.Configuration.RelationFacts;
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.BuildingBlocks.Infrastructure.Mediation.Decorators;
 using Dara.BuildingBlocks.Infrastructure.Mediation.HandlerResolving;
@@ -85,14 +84,12 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot, IDispo
         ModuleMediationConfiguration.ModuleMediationConfigurationBuilder mediationBuilder = new();
         ModuleProcessingConfiguration.ModuleProcessingConfigurationBuilder processingBuilder = new();
         ModuleMessagingConfiguration.ModuleMessagingConfigurationBuilder messagingBuilder = new();
-        RelationFactsConfigurationBuilder relationFactsBuilder = new();
 
         ConfigureReferences(referencesBuilder);
         ConfigureDataAccess(dataAccessBuilder);
         ConfigureMediation(mediationBuilder);
         ConfigureProcessing(processingBuilder);
         ConfigureMessaging(messagingBuilder);
-        ConfigureRelationFacts(relationFactsBuilder);
         ReadMessagingSettings(messagingBuilder);
 
         var references = referencesBuilder.Build();
@@ -100,7 +97,6 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot, IDispo
         var mediation = mediationBuilder.Build();
         var processing = processingBuilder.Build();
         var messaging = messagingBuilder.Build();
-        var relationFacts = relationFactsBuilder.Build();
 
         // the database of the module, none keeps its state in memory
         var connectionString = ModuleConnectionStrings.Of(configuration, this.GetModuleName());
@@ -109,13 +105,11 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot, IDispo
         ModuleDataAccessVisitor dataAccessVisitor = new(references,services, connectionString);
         ModuleProcessingVisitor processingVisitor = new(references,services);
         ModuleMessagingVisitor messagingVisitor = new(references,services);
-        ModuleRelationFactsVisitor relationFactsVisitor = new(services);
 
         dataAccess.Accept(dataAccessVisitor);
         mediation.Accept(mediationVisitor);
         processing.Accept(processingVisitor);
         messaging.Accept(messagingVisitor);
-        relationFacts.Accept(relationFactsVisitor);
 
         ConfigureServices(services);
 
@@ -190,11 +184,6 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot, IDispo
     }
 
     protected virtual void OnServiceProviderCreated(IServiceProvider serviceProvider)
-    {
-    }
-
-    // which domain events add or remove relations of the module; a module without relations leaves it empty
-    protected virtual void ConfigureRelationFacts(RelationFactsConfigurationBuilder builder)
     {
     }
 
