@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace Dara.Modules.Plugins.Domain.Types;
 
 // text; char, guid, dates, uri and c# enums are text too
-public sealed record StringType : TypeDescription
+public sealed record StringType : TypeDescriptor
 {
     // a pattern comes from the plugin author, so it never runs longer than this
     public static readonly TimeSpan PatternTimeout = TimeSpan.FromMilliseconds(200);
@@ -25,7 +25,7 @@ public sealed record StringType : TypeDescription
 
     // a type with allowed values fits when each of them is valid here, otherwise every constraint must be as strict;
     // patterns are compared literally because two regular expressions cannot be compared in general
-    public override bool Accepts(TypeDescription other)
+    public override bool Accepts(TypeDescriptor other)
     {
         return other is StringType s
             && NullFits(other)

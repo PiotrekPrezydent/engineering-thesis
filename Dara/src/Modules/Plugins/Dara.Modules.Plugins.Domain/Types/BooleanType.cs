@@ -3,9 +3,9 @@ using System.Text.Json;
 namespace Dara.Modules.Plugins.Domain.Types;
 
 // true or false
-public sealed record BooleanType : TypeDescription
+public sealed record BooleanType : TypeDescriptor
 {
-    public override bool Accepts(TypeDescription other)
+    public override bool Accepts(TypeDescriptor other)
     {
         return other is BooleanType && NullFits(other);
     }

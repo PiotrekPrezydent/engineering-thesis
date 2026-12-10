@@ -1,4 +1,4 @@
-using Dara.Modules.Plugins.Domain.Plugins;
+using Dara.Modules.Plugins.Domain.Plugins.Releases;
 
 namespace Dara.Modules.Plugins.Domain.PluginInstallations.Rules;
 

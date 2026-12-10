@@ -4,13 +4,13 @@ using System.Text.Json;
 namespace Dara.Modules.Plugins.Domain.Types;
 
 // any number; float, double and decimal
-public sealed record NumberType : TypeDescription
+public sealed record NumberType : TypeDescriptor
 {
     public decimal? Minimum { get; init; }
     public decimal? Maximum { get; init; }
 
     // an integer fits a number when its range fits
-    public override bool Accepts(TypeDescription other)
+    public override bool Accepts(TypeDescriptor other)
     {
         return other switch
         {

@@ -11,13 +11,13 @@ public interface IPluginInstallationRepository : IRepository
 
     Task<PluginInstallation?> FindByIdAsync(PluginInstallationId id);
 
-    Task<PluginInstallation?> GetByClientAndPluginAsync(ClientId clientId, PluginId pluginId);
+    Task<bool> ExistsAsync(ClientId subscriberId, PluginId pluginId);
 
-    Task<IReadOnlyList<PluginInstallation>> GetByClientAsync(ClientId clientId);
+    Task<IReadOnlyList<PluginInstallation>> GetBySubscriberAsync(ClientId subscriberId);
 
-    // every client with the plugin, for auto update and a changed description
+    // of every subscriber, for a new release, a changed documentation and a removed plugin
     Task<IReadOnlyList<PluginInstallation>> GetByPluginAsync(PluginId pluginId);
 
-    // after the registry removed it, in the same save
+    // after PluginInstallation.Remove, in the same save
     void Remove(PluginInstallation installation);
 }

@@ -1,0 +1,44 @@
+using Dara.Modules.Plugins.Domain.Common;
+using Dara.Modules.Plugins.Domain.Plugins.Signatures;
+
+namespace Dara.Modules.Plugins.Domain.Plugins.Releases;
+
+// one uploaded file, the hash identifies it and nothing in it ever changes
+public class PluginRelease : Entity
+{
+    public PluginReleaseId Id { get; private set; }
+
+    // sha-256 in lowercase hex of the stored file
+    public string Hash { get; private set; }
+
+    // the path of the file on the server of the plugin, users/<owner id>/<plugin id>/<hash>.dll
+    public string FileKey { get; private set; }
+
+    public DateTime UploadedAt { get; private set; }
+
+    public IReadOnlyList<MethodSignature> Methods { get; private set; }
+
+    // ef core fills the properties
+#pragma warning disable CS8618
+    private PluginRelease() { }
+#pragma warning restore CS8618
+
+    private PluginRelease(AssemblyContents contents, UserId ownerId, PluginId pluginId)
+    {
+        Id = new PluginReleaseId(Guid.NewGuid());
+        Hash = contents.Hash.ToLowerInvariant();
+        FileKey = $"users/{ownerId.Value}/{pluginId.Value}/{Hash}.dll";
+        UploadedAt = DateTime.UtcNow;
+        Methods = contents.Methods.ToList();
+    }
+
+    internal static PluginRelease Create(AssemblyContents contents, UserId ownerId, PluginId pluginId)
+    {
+        return new PluginRelease(contents, ownerId, pluginId);
+    }
+
+    public MethodSignature? FindMethod(string key)
+    {
+        return Methods.FirstOrDefault(m => m.Key == key);
+    }
+}

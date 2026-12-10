@@ -10,10 +10,13 @@ public class FileStorageServer : Entity, IAggregateRoot
 {
     public FileStorageServerId Id { get; private set; }
 
+    // the default server belongs to the server administrator
+    public UserId OwnerId { get; private set; }
+
     public string Name { get; private set; }
 
     // "dara-storage" for Dara.Storage.Api, other types are other handlers
-    public string TypeName { get; private set; }
+    public string ServerTypeName { get; private set; }
 
     // the root of the server, for dara-storage with its bucket (http://localhost:5290/dara-plugins)
     public string Url { get; private set; }
@@ -21,44 +24,96 @@ public class FileStorageServer : Entity, IAggregateRoot
     // a json object only the handler of the type reads, for example the api key
     public string AuthConfig { get; private set; }
 
-    // new collections store their releases here
+    // plugins added without a server go here
     public bool IsDefault { get; private set; }
 
-    // the account that owns the server; none for the default server of the system, which only the server administrator
-    // and the moderators granted through the api manage
-    public UserId? OwnerId { get; private set; }
+    // soft delete, removed plugins still point at the server
+    public bool IsRemoved { get; private set; }
+
+    // the last time the server was asked for its own plugin files, null before the first scan
+    public DateTime? LastScannedAt { get; private set; }
 
     // ef core fills the properties
 #pragma warning disable CS8618
     private FileStorageServer() { }
 #pragma warning restore CS8618
 
-    private FileStorageServer(FileStorageServerId id, string name, string typeName, string url, string? authConfig, bool isDefault, UserId? ownerId)
+    private FileStorageServer(FileStorageServerId id, UserId ownerId, string name, string serverTypeName, string url, string? authConfig,
+        bool isDefault)
     {
-        CheckRule(new StorageServerNameMustBeProvidedRule(name));
-        CheckRule(new StorageServerTypeMustBeProvidedRule(typeName));
+        CheckRule(new StorageServerTypeMustBeProvidedRule(serverTypeName));
 
         Id = id;
-        Name = name.Trim();
-        TypeName = typeName.Trim();
-        IsDefault = isDefault;
         OwnerId = ownerId;
+        ServerTypeName = serverTypeName.Trim();
+        IsDefault = isDefault;
+        SetName(name);
         SetConnection(url, authConfig);
 
-        AddDomainEvent(new StorageServerCreatedDomainEvent(Id, OwnerId));
+        AddDomainEvent(new StorageServerRegisteredDomainEvent(Id, OwnerId));
     }
 
-    // a fixed id lets the migration fill the rows of older collections and releases
-    public static FileStorageServer Create(string name, string typeName, string url, string? authConfig, bool isDefault,
-        FileStorageServerId? id = null, UserId? ownerId = null)
+    public static FileStorageServer Register(UserId ownerId, string name, string serverTypeName, string url, string? authConfig)
     {
-        return new FileStorageServer(id ?? new FileStorageServerId(Guid.NewGuid()), name, typeName, url, authConfig, isDefault, ownerId);
+        return new FileStorageServer(new FileStorageServerId(Guid.NewGuid()), ownerId, name, serverTypeName, url, authConfig, isDefault: false);
+    }
+
+    // only the seed, one per database
+    public static FileStorageServer CreateDefault(FileStorageServerId id, UserId ownerId, string name, string serverTypeName, string url,
+        string? authConfig)
+    {
+        return new FileStorageServer(id, ownerId, name, serverTypeName, url, authConfig, isDefault: true);
+    }
+
+    public void Rename(string name)
+    {
+        CheckRule(new StorageServerMustNotBeRemovedRule(IsRemoved));
+
+        SetName(name);
     }
 
     // the files stay where they are, so only the address and the credentials of the same server change
     public void ChangeConnection(string url, string? authConfig)
     {
+        CheckRule(new StorageServerMustNotBeRemovedRule(IsRemoved));
+
         SetConnection(url, authConfig);
+
+        // the last scan may have failed because of the old connection
+        LastScannedAt = null;
+    }
+
+    // live plugins are counted by the handler, they are other aggregates
+    public void Remove(int livePluginCount)
+    {
+        CheckRule(new StorageServerMustNotBeRemovedRule(IsRemoved));
+        CheckRule(new DefaultServerCannotBeRemovedRule(IsDefault));
+        CheckRule(new ServerWithPluginsCannotBeRemovedRule(livePluginCount));
+
+        IsRemoved = true;
+
+        AddDomainEvent(new StorageServerRemovedDomainEvent(Id));
+    }
+
+    public bool IsScanDue(DateTime now, TimeSpan interval)
+    {
+        return !IsRemoved && (LastScannedAt is null || now - LastScannedAt >= interval);
+    }
+
+    // a failed scan counts too, so a server that is down is not asked on every request
+    public void MarkScanned(DateTime now)
+    {
+        CheckRule(new StorageServerMustNotBeRemovedRule(IsRemoved));
+
+        LastScannedAt = now;
+    }
+
+    [MemberNotNull(nameof(Name))]
+    private void SetName(string name)
+    {
+        CheckRule(new StorageServerNameMustBeProvidedRule(name));
+
+        Name = name.Trim();
     }
 
     [MemberNotNull(nameof(Url), nameof(AuthConfig))]

@@ -3,14 +3,14 @@ using System.Text.Json;
 namespace Dara.Modules.Plugins.Domain.Types;
 
 // a class or record, a dictionary when it has only additional properties; the reader does not give objects yet
-public sealed record ObjectType(IReadOnlyList<PropertyDescription> Properties) : TypeDescription
+public sealed record ObjectType(IReadOnlyList<PropertyDescription> Properties) : TypeDescriptor
 {
     // type of values under any other key, keys are always text; without it other keys are not checked
-    public TypeDescription? AdditionalProperties { get; init; }
+    public TypeDescriptor? AdditionalProperties { get; init; }
 
     // every property here fits the same property there or, when it is missing, is optional; values of a type without
     // additional properties carry only its properties, so keys known only there must fit additional properties here
-    public override bool Accepts(TypeDescription other)
+    public override bool Accepts(TypeDescriptor other)
     {
         return other is ObjectType o
             && NullFits(other)
@@ -65,7 +65,7 @@ public sealed record ObjectType(IReadOnlyList<PropertyDescription> Properties) :
               && (other.AdditionalProperties is null || property.Type.Accepts(other.AdditionalProperties));
     }
 
-    private bool AcceptsOtherKey(TypeDescription type)
+    private bool AcceptsOtherKey(TypeDescriptor type)
     {
         return AdditionalProperties is null || AdditionalProperties.Accepts(type);
     }

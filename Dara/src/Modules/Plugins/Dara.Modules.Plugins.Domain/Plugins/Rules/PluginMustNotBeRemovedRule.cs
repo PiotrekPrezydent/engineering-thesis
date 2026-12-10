@@ -9,7 +9,7 @@ public class PluginMustNotBeRemovedRule : IBusinessRule
         _isRemoved = isRemoved;
     }
 
-    public string Message => "Plugin was removed from its collection";
+    public string Message => "Plugin was removed";
 
     public bool IsBroken()
     {

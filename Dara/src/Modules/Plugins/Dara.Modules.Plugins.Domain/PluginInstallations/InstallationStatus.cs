@@ -9,7 +9,7 @@ public enum InstallationStatus
     // the confirmed release is the target
     Installed,
 
-    // the target changed, functions of the confirmed release keep working
+    // the target changed, methods of the confirmed release keep working
     Updating,
 
     // the client reported a failure of the target

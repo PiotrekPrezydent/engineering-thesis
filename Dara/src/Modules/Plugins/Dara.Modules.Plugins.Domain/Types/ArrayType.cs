@@ -3,12 +3,12 @@ using System.Text.Json;
 namespace Dara.Modules.Plugins.Domain.Types;
 
 // a list, every item of one type; the reader does not give lists yet
-public sealed record ArrayType(TypeDescription Items) : TypeDescription
+public sealed record ArrayType(TypeDescriptor Items) : TypeDescriptor
 {
     public int? MinItems { get; init; }
     public int? MaxItems { get; init; }
 
-    public override bool Accepts(TypeDescription other)
+    public override bool Accepts(TypeDescriptor other)
     {
         return other is ArrayType a
             && NullFits(other)

@@ -4,5 +4,5 @@ using Dara.Modules.Plugins.Domain.Plugins;
 
 namespace Dara.Modules.Plugins.Domain.PluginInstallations.Events;
 
-// a client installs a plugin: the client owns the installation, the installation subscribes the plugin
-public record PluginInstallationCreatedDomainEvent(PluginInstallationId InstallationId, ClientId ClientId, PluginId PluginId) : DomainEventBase;
+// the subscriber manages the installation from now on
+public record PluginInstallationCreatedDomainEvent(PluginInstallationId InstallationId, ClientId SubscriberId, PluginId PluginId) : DomainEventBase;

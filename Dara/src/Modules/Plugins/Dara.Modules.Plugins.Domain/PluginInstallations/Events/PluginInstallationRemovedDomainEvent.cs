@@ -4,5 +4,5 @@ using Dara.Modules.Plugins.Domain.Plugins;
 
 namespace Dara.Modules.Plugins.Domain.PluginInstallations.Events;
 
-// the installation is gone (uninstalled, or the plugin left the client): it leaves the graph of relations
-public record PluginInstallationRemovedDomainEvent(PluginInstallationId InstallationId, ClientId ClientId, PluginId PluginId) : DomainEventBase;
+// uninstalled, the plugin was removed or the client revoked; every relation of the installation goes
+public record PluginInstallationRemovedDomainEvent(PluginInstallationId InstallationId, ClientId SubscriberId, PluginId PluginId) : DomainEventBase;

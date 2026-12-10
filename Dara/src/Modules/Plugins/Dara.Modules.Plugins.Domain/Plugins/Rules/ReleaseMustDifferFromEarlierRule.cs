@@ -1,3 +1,5 @@
+using Dara.Modules.Plugins.Domain.Plugins.Releases;
+
 namespace Dara.Modules.Plugins.Domain.Plugins.Rules;
 
 // the hash identifies a release, the same file twice would be two releases with one file

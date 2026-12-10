@@ -1,0 +1,51 @@
+using Dara.Modules.Plugins.Domain.Plugins.Releases;
+using Dara.Modules.Plugins.Domain.Plugins.Signatures;
+
+namespace Dara.Modules.Plugins.Domain.Plugins.Documentation;
+
+// what people wrote about the methods of one release; it never changes, an edit is a new documentation of the release
+public class PluginDocumentation : Entity
+{
+    public PluginDocumentationId Id { get; private set; }
+
+    public PluginReleaseId ReleaseId { get; private set; }
+
+    public DateTime CreatedAt { get; private set; }
+
+    // a method nobody described has no entry
+    public IReadOnlyList<MethodDocumentation> Methods { get; private set; }
+
+    // ef core fills the properties
+#pragma warning disable CS8618
+    private PluginDocumentation() { }
+#pragma warning restore CS8618
+
+    private PluginDocumentation(PluginReleaseId releaseId, IReadOnlyList<MethodDocumentation> methods)
+    {
+        Id = new PluginDocumentationId(Guid.NewGuid());
+        ReleaseId = releaseId;
+        CreatedAt = DateTime.UtcNow;
+        Methods = methods.ToList();
+    }
+
+    internal static PluginDocumentation Create(PluginReleaseId releaseId, IReadOnlyList<MethodDocumentation> methods)
+    {
+        return new PluginDocumentation(releaseId, methods);
+    }
+
+    public MethodDocumentation? FindMethod(string methodKey)
+    {
+        return Methods.FirstOrDefault(m => m.MethodKey == methodKey);
+    }
+
+    // without the methods and parameters the new file does not have
+    internal IReadOnlyList<MethodDocumentation> CopyFor(IReadOnlyList<MethodSignature> signatures)
+    {
+        return Methods
+            .Join(signatures, m => m.MethodKey, s => s.Key, (method, signature) => method with
+            {
+                Parameters = method.Parameters.Where(p => signature.FindParameter(p.ParameterName) is not null).ToList()
+            })
+            .ToList();
+    }
+}

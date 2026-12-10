@@ -6,6 +6,6 @@ public interface IFileStorageServerRepository : IRepository
 
     Task<FileStorageServer> GetByIdAsync(FileStorageServerId id);
 
-    // where new collections store their releases; Dara.MigrationService inserts it
+    // where plugins added without a server go; Dara.MigrationService inserts it
     Task<FileStorageServer> GetDefaultAsync();
 }

@@ -3,13 +3,13 @@ using System.Text.Json;
 namespace Dara.Modules.Plugins.Domain.Types;
 
 // a whole number; int, long, short and byte
-public sealed record IntegerType : TypeDescription
+public sealed record IntegerType : TypeDescriptor
 {
     public long? Minimum { get; init; }
     public long? Maximum { get; init; }
 
     // a bound here needs the same or a stricter bound there
-    public override bool Accepts(TypeDescription other)
+    public override bool Accepts(TypeDescriptor other)
     {
         return other is IntegerType i
             && NullFits(other)

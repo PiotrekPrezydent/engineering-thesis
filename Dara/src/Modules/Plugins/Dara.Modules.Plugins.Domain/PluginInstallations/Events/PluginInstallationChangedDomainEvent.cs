@@ -3,5 +3,5 @@ using Dara.Modules.Plugins.Domain.Common;
 
 namespace Dara.Modules.Plugins.Domain.PluginInstallations.Events;
 
-// one change, one event; after the save the handler publishes the state of the installation with this version
-public record PluginInstallationChangedDomainEvent(PluginInstallationId InstallationId, ClientId ClientId, int Version) : DomainEventBase;
+// one change, one event; after the save the handler publishes the whole state of the installation
+public record PluginInstallationChangedDomainEvent(PluginInstallationId InstallationId, ClientId SubscriberId) : DomainEventBase;
