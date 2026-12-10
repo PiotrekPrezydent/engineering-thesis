@@ -4,13 +4,13 @@
     <ProjectReference Include="..\..\..\BuildingBlocks\Dara.BuildingBlocks.Application\Dara.BuildingBlocks.Application.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\Dara.BuildingBlocks.Infrastructure\Dara.BuildingBlocks.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Identity\Dara.Modules.Identity.Integration\Dara.Modules.Identity.Integration.csproj" />
+    <ProjectReference Include="..\..\Plugins\Dara.Modules.Plugins.Integration\Dara.Modules.Plugins.Integration.csproj" />
     <ProjectReference Include="..\Dara.Modules.Groups.Domain\Dara.Modules.Groups.Domain.csproj" />
     <ProjectReference Include="..\Dara.Modules.Groups.Integration\Dara.Modules.Groups.Integration.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Groups\" />
-    <Folder Include="Messages\" />
+    <InternalsVisibleTo Include="Dara.Modules.Groups.IntegrationTests" />
   </ItemGroup>
 
   <PropertyGroup>
@@ -18,5 +18,14 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+
+  <!-- not yet reworked, the next steps of the module bring them back -->
+  <ItemGroup>
+    <Compile Remove="Groups/**" />
+    <Compile Remove="Messages/**" />
+    <Compile Remove="GroupMessages/**" />
+    <Compile Remove="Ports/IExecutionPlanGenerator.cs" />
+    <Compile Remove="AgentOwners/Events/AgentConfigurationRemoved/ClearGroupAgentsNotificationHandler.cs" />
+  </ItemGroup>
 
 </Project>

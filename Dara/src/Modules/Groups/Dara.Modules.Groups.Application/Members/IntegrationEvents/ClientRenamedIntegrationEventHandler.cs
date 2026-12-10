@@ -1,0 +1,21 @@
+using Dara.BuildingBlocks.Application.Commands;
+using Dara.BuildingBlocks.Integration;
+using Dara.Modules.Groups.Application.Members.Commands.RenameMember;
+using Dara.Modules.Identity.Integration.Clients;
+
+namespace Dara.Modules.Groups.Application.Members.IntegrationEvents;
+
+public class ClientRenamedIntegrationEventHandler : IIntegrationEventHandler<ClientRenamedIntegrationEvent>
+{
+    private readonly IInternalCommandScheduler _commandScheduler;
+
+    public ClientRenamedIntegrationEventHandler(IInternalCommandScheduler commandScheduler)
+    {
+        _commandScheduler = commandScheduler;
+    }
+
+    public async Task HandleAsync(ClientRenamedIntegrationEvent integrationEvent)
+    {
+        await _commandScheduler.EnqueueAsync(new RenameMemberCommand(integrationEvent.ClientId, integrationEvent.Name));
+    }
+}

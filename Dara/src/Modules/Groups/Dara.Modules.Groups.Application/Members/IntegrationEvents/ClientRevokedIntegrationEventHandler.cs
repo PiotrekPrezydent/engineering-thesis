@@ -1,0 +1,21 @@
+using Dara.BuildingBlocks.Application.Commands;
+using Dara.BuildingBlocks.Integration;
+using Dara.Modules.Groups.Application.Members.Commands.MarkMemberRevoked;
+using Dara.Modules.Identity.Integration.Clients;
+
+namespace Dara.Modules.Groups.Application.Members.IntegrationEvents;
+
+public class ClientRevokedIntegrationEventHandler : IIntegrationEventHandler<ClientRevokedIntegrationEvent>
+{
+    private readonly IInternalCommandScheduler _commandScheduler;
+
+    public ClientRevokedIntegrationEventHandler(IInternalCommandScheduler commandScheduler)
+    {
+        _commandScheduler = commandScheduler;
+    }
+
+    public async Task HandleAsync(ClientRevokedIntegrationEvent integrationEvent)
+    {
+        await _commandScheduler.EnqueueAsync(new MarkMemberRevokedCommand(integrationEvent.ClientId));
+    }
+}
