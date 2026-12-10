@@ -8,6 +8,8 @@ namespace Dara.Modules.Plugins.Domain.FileStorageServers;
 // a place where the files of releases physically lie, the type name picks the handler that talks to it
 public class FileStorageServer : Entity, IAggregateRoot
 {
+    private const string EmptyAuthConfig = "{}";
+
     public FileStorageServerId Id { get; private set; }
 
     // the default server belongs to the server administrator
@@ -23,6 +25,8 @@ public class FileStorageServer : Entity, IAggregateRoot
 
     // a json object only the handler of the type reads, for example the api key
     public string AuthConfig { get; private set; }
+
+    public bool HasAuthConfig => AuthConfig != EmptyAuthConfig;
 
     // plugins added without a server go here
     public bool IsDefault { get; private set; }
@@ -123,6 +127,6 @@ public class FileStorageServer : Entity, IAggregateRoot
         CheckRule(new StorageServerAuthConfigMustBeJsonObjectRule(authConfig));
 
         Url = url.Trim().TrimEnd('/');
-        AuthConfig = string.IsNullOrWhiteSpace(authConfig) ? "{}" : authConfig.Trim();
+        AuthConfig = string.IsNullOrWhiteSpace(authConfig) ? EmptyAuthConfig : authConfig.Trim();
     }
 }

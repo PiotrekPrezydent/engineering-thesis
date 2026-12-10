@@ -1,12 +1,12 @@
 using Dara.Modules.Plugins.Domain.Types;
-using Dara.Modules.Plugins.Integration;
+using Dara.Modules.Plugins.Integration.Types;
 
 namespace Dara.Modules.Plugins.Application.Types;
 
 // the domain type to the flat transport type of the published language
 public static class TypeDtoMapper
 {
-    public static TypeDto ToDto(TypeDescription type)
+    public static TypeDto ToDto(TypeDescriptor type)
     {
         return type switch
         {

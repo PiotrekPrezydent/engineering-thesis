@@ -1,0 +1,43 @@
+using Dara.BuildingBlocks.Application.Commands;
+using Dara.Modules.Plugins.Application.Files;
+using Dara.Modules.Plugins.Application.Releases;
+using Dara.Modules.Plugins.Domain.Common;
+using Dara.Modules.Plugins.Domain.FileStorageServers;
+using Dara.Modules.Plugins.Domain.Plugins;
+
+namespace Dara.Modules.Plugins.Application.Plugins.Commands.AddPlugin;
+
+public class AddPluginCommandHandler : ICommandHandler<AddPluginCommand, Guid>
+{
+    private readonly IFileStorageServerRepository _servers;
+    private readonly IPluginRepository _plugins;
+    private readonly IPluginAssemblyReader _reader;
+    private readonly ReleaseFileStorage _files;
+
+    public AddPluginCommandHandler(IFileStorageServerRepository servers, IPluginRepository plugins, IPluginAssemblyReader reader, ReleaseFileStorage files)
+    {
+        _servers = servers;
+        _plugins = plugins;
+        _reader = reader;
+        _files = files;
+    }
+
+    public async Task<Guid> HandleAsync(AddPluginCommand command)
+    {
+        var server = command.ServerId is { } serverId
+            ? await _servers.GetByIdAsync(new FileStorageServerId(serverId))
+            : await _servers.GetDefaultAsync();
+        var ownerId = new UserId(command.OwnerId);
+        var contents = _reader.ReadOrThrow(command.Assembly);
+
+        var plugin = Plugin.Create(server, ownerId, await _plugins.GetByOwnerOnServerAsync(server.Id, ownerId), command.Name,
+            command.Description, contents, command.Documentation);
+
+        // the file goes to the server before the release is saved, a file without a release is harmless
+        await _files.UploadAsync(plugin, plugin.CurrentRelease, command.Assembly);
+
+        await _plugins.AddAsync(plugin);
+
+        return plugin.Id.Value;
+    }
+}

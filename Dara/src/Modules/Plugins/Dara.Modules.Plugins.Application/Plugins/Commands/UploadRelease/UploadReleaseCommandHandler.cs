@@ -1,0 +1,37 @@
+using Dara.BuildingBlocks.Application.Commands;
+using Dara.Modules.Plugins.Application.Files;
+using Dara.Modules.Plugins.Application.Releases;
+using Dara.Modules.Plugins.Domain.FileStorageServers;
+using Dara.Modules.Plugins.Domain.Plugins;
+
+namespace Dara.Modules.Plugins.Application.Plugins.Commands.UploadRelease;
+
+public class UploadReleaseCommandHandler : ICommandHandler<UploadReleaseCommand, Guid>
+{
+    private readonly IPluginRepository _plugins;
+    private readonly IFileStorageServerRepository _servers;
+    private readonly IPluginAssemblyReader _reader;
+    private readonly ReleaseFileStorage _files;
+
+    public UploadReleaseCommandHandler(IPluginRepository plugins, IFileStorageServerRepository servers, IPluginAssemblyReader reader, ReleaseFileStorage files)
+    {
+        _plugins = plugins;
+        _servers = servers;
+        _reader = reader;
+        _files = files;
+    }
+
+    public async Task<Guid> HandleAsync(UploadReleaseCommand command)
+    {
+        var plugin = await _plugins.GetByIdAsync(new PluginId(command.PluginId));
+        var server = await _servers.GetByIdAsync(plugin.ServerId);
+        var contents = _reader.ReadOrThrow(command.Assembly);
+
+        plugin.UploadRelease(server, contents, command.Documentation);
+
+        // the release is saved after the handler, so a failed upload leaves no release without a file
+        await _files.UploadAsync(plugin, plugin.CurrentRelease, command.Assembly);
+
+        return plugin.CurrentReleaseId.Value;
+    }
+}

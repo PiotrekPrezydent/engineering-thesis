@@ -6,6 +6,9 @@ namespace Dara.Modules.Plugins.Domain.Plugins.Releases;
 // one uploaded file, the hash identifies it and nothing in it ever changes
 public class PluginRelease : Entity
 {
+    // the folder of uploaded files on every server, other folders are the server's own
+    public const string UploadsFolder = "users/";
+
     public PluginReleaseId Id { get; private set; }
 
     // sha-256 in lowercase hex of the stored file
@@ -27,7 +30,7 @@ public class PluginRelease : Entity
     {
         Id = new PluginReleaseId(Guid.NewGuid());
         Hash = contents.Hash.ToLowerInvariant();
-        FileKey = $"users/{ownerId.Value}/{pluginId.Value}/{Hash}.dll";
+        FileKey = $"{UploadsFolder}{ownerId.Value}/{pluginId.Value}/{Hash}.dll";
         UploadedAt = DateTime.UtcNow;
         Methods = contents.Methods.ToList();
     }
