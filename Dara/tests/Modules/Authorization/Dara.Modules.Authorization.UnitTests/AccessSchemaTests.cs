@@ -33,7 +33,7 @@ public class AccessSchemaTests
     [Fact]
     public void APermissionUsesOnlyARelationOfItsResource()
     {
-        var errors = AccessSchemaValidator.Validate(Create(folder => folder.HasPermission(Extra, p => p.Relation(Member))));
+        var errors = AccessSchemaValidator.Validate(Create(folder => folder.Permissions[Extra] = Member));
 
         Assert.Contains("permission extra_folder uses a relation member folder does not have", errors);
     }
@@ -41,7 +41,7 @@ public class AccessSchemaTests
     [Fact]
     public void AnArrowPointsAtAPermissionOfTheSubjectType()
     {
-        var errors = AccessSchemaValidator.Validate(Create(folder => folder.HasPermission(Extra, p => p.Through(Parent, GetGroup))));
+        var errors = AccessSchemaValidator.Validate(Create(folder => folder.Permissions[Extra] = Parent.To(GetGroup)));
 
         Assert.Contains("permission extra_folder goes through parent to folder, which has no permission get_group", errors);
     }
@@ -49,7 +49,7 @@ public class AccessSchemaTests
     [Fact]
     public void ARelationNeedsASubjectTypeOfSomeModule()
     {
-        var errors = AccessSchemaValidator.Validate(Create(folder => folder.HasRelation(new Relation("bot"), r => r.AllowsSubject(new Resource("bot")))));
+        var errors = AccessSchemaValidator.Validate(Create(folder => folder.Relations[new Relation("bot")] = new Resource("bot")));
 
         Assert.Contains("relation folder#bot allows an unknown resource bot", errors);
     }

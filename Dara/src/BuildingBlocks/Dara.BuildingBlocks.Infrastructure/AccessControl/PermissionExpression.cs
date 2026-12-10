@@ -5,54 +5,20 @@ namespace Dara.BuildingBlocks.Infrastructure.AccessControl;
 // who has a permission on an object, as a tree
 public abstract record PermissionExpression
 {
-    // terms of one level are joined with or, Except takes away from the whole level
-    public sealed class Builder
-    {
-        readonly List<PermissionExpression> _operands = [];
-        readonly List<PermissionExpression> _excluded = [];
+    // the object itself
+    public static PermissionExpression Self => new SelfTerm();
 
-        public Builder Relation(Relation relation) => Add(new RelationTerm(relation));
-        public Builder Permission(Permission permission) => Add(new PermissionTerm(permission));
-        public Builder Through(Relation via, Relation relation) => Add(new ThroughRelationTerm(via, relation));
-        public Builder Through(Relation via, Permission permission) => Add(new ThroughPermissionTerm(via, permission));
-        public Builder Self() => Add(new SelfTerm());
+    public static implicit operator PermissionExpression(Relation relation) => new RelationTerm(relation);
+    public static implicit operator PermissionExpression(Permission permission) => new PermissionTerm(permission);
 
-        public Builder AnyOf(Action<Builder> configure) => Add(Nested(configure).Build());
-        public Builder AllOf(Action<Builder> configure) => Add(Nested(configure).Build(operands => new Intersection(operands)));
+    // or, and, except; without brackets - binds first, then &, then |
+    public static PermissionExpression operator |(PermissionExpression left, PermissionExpression right) =>
+        new Union([.. left is Union l ? l.Operands : [left], .. right is Union r ? r.Operands : [right]]);
 
-        public Builder Except(Action<Builder> configure)
-        {
-            _excluded.Add(Nested(configure).Build());
-            return this;
-        }
+    public static PermissionExpression operator &(PermissionExpression left, PermissionExpression right) =>
+        new Intersection([.. left is Intersection l ? l.Operands : [left], .. right is Intersection r ? r.Operands : [right]]);
 
-        public PermissionExpression Build() => Build(operands => new Union(operands));
-
-        PermissionExpression Build(Func<IReadOnlyList<PermissionExpression>, PermissionExpression> combine)
-        {
-            if (_operands.Count == 0)
-                throw new InvalidOperationException("Permission expression has no terms");
-
-            var expression = _operands.Count == 1 ? _operands[0] : combine([.. _operands]);
-            if (_excluded.Count == 0)
-                return expression;
-
-            return new Exclusion(expression, _excluded.Count == 1 ? _excluded[0] : new Union([.. _excluded]));
-        }
-
-        Builder Add(PermissionExpression expression)
-        {
-            _operands.Add(expression);
-            return this;
-        }
-
-        static Builder Nested(Action<Builder> configure)
-        {
-            var builder = new Builder();
-            configure(builder);
-            return builder;
-        }
-    }
+    public static PermissionExpression operator -(PermissionExpression left, PermissionExpression right) => new Exclusion(left, right);
 }
 
 // who is in the relation with the object

@@ -2,6 +2,7 @@ using Dara.BuildingBlocks.Application.AccessControl;
 using Dara.BuildingBlocks.Infrastructure.AccessControl;
 using Dara.Modules.Authorization.Application.Access;
 using Dara.Modules.Authorization.Application.Access.Schema;
+using static Dara.BuildingBlocks.Infrastructure.AccessControl.PermissionExpression;
 
 namespace Dara.Modules.Authorization.UnitTests;
 
@@ -20,7 +21,7 @@ internal static class TestSchema
         GetFolder = new("get_folder"), EditFolder = new("edit_folder"), GrantFolderViewer = new("grant_folder_viewer");
 
     // extra adds to the folders what a test needs
-    public static AccessSchema Create(Action<ResourceSchema.Builder>? extra = null) => AccessSchema.Merge([Identity(), Groups(), Docs(extra)]);
+    public static AccessSchema Create(Action<ResourceDefinition>? extra = null) => AccessSchema.Merge([Identity(), Groups(), Docs(extra)]);
 
     public static AccessSchemaStore CreateStore()
     {
@@ -29,43 +30,72 @@ internal static class TestSchema
         return store;
     }
 
-    private static AccessSchema Identity() => new AccessSchema.Builder()
-        .HasResource(Client, client => client
-            .HasRelation(Account, r => r.AllowsSubject(User))
-            .HasPermission(ActAsClient, p => p.Self().Through(Account, ManageUser))
-            .HasPermission(GetClient, p => p.Self().Through(Account, GetUser)))
-        .HasResource(User, user => user
-            .HasRelation(MainPanel, r => r.AllowsSubject(Client))
-            .HasRelation(AuthorizedClient, r => r.AllowsSubject(Client))
-            .HasPermission(GetUser, p => p.Relation(MainPanel).Relation(AuthorizedClient))
-            .HasPermission(ManageUser, p => p.Relation(MainPanel)))
-        .Build();
+    private static AccessSchema Identity() => AccessSchema.Of(
+        new ResourceDefinition(Client)
+        {
+            Relations =
+            {
+                [Account] = User
+            },
+            Permissions =
+            {
+                [ActAsClient] = Self | Account.To(ManageUser),
+                [GetClient] = Self | Account.To(GetUser)
+            }
+        },
+        new ResourceDefinition(User)
+        {
+            Relations =
+            {
+                [MainPanel] = Client,
+                [AuthorizedClient] = Client
+            },
+            Permissions =
+            {
+                [GetUser] = MainPanel | AuthorizedClient,
+                [ManageUser] = MainPanel
+            }
+        });
 
-    private static AccessSchema Groups() => new AccessSchema.Builder()
-        .HasResource(Client)
-        .HasResource(Group, group => group
-            .HasRelation(Owner, r => r.AllowsSubject(Client))
-            .HasRelation(Member, r => r.AllowsSubject(Client))
-            .HasPermission(GetGroup, p => p.Relation(Owner).Relation(Member))
-            .HasPermission(SendGroupMessage, p => p.Relation(Owner).Relation(Member))
-            .HasPermission(ManageGroup, p => p.Relation(Owner)))
-        .Build();
+    private static AccessSchema Groups() => AccessSchema.Of(
+        new ResourceDefinition(Client),
+        new ResourceDefinition(Group)
+        {
+            Relations =
+            {
+                [Owner] = Client,
+                [Member] = Client
+            },
+            Permissions =
+            {
+                [GetGroup] = Owner | Member,
+                [SendGroupMessage] = Owner | Member,
+                [ManageGroup] = Owner
+            }
+        });
 
     // a folder in a folder makes its permissions depend on themselves: the evaluator walks it, the validator reports it
-    private static AccessSchema Docs(Action<ResourceSchema.Builder>? extra) => new AccessSchema.Builder()
-        .HasResource(Client)
-        .HasResource(Folder, folder =>
+    private static AccessSchema Docs(Action<ResourceDefinition>? extra)
+    {
+        var folder = new ResourceDefinition(Folder)
         {
-            folder
-                .HasRelation(Owner, r => r.AllowsSubject(Client))
-                .HasRelation(Viewer, r => r.AllowsSubject(Client))
-                .HasRelation(Parent, r => r.AllowsSubject(Folder))
-                .HasPermission(GetFolder, p => p.Relation(Owner).Relation(Viewer).Through(Parent, GetFolder))
-                .HasPermission(EditFolder, p => p.Relation(Owner).Through(Parent, EditFolder))
-                .HasPermission(GrantFolderViewer, p => p.Relation(Owner));
-            extra?.Invoke(folder);
-        })
-        .Build();
+            Relations =
+            {
+                [Owner] = Client,
+                [Viewer] = Client,
+                [Parent] = Folder
+            },
+            Permissions =
+            {
+                [GetFolder] = Owner | Viewer | Parent.To(GetFolder),
+                [EditFolder] = Owner | Parent.To(EditFolder),
+                [GrantFolderViewer] = Owner
+            }
+        };
+        extra?.Invoke(folder);
+
+        return AccessSchema.Of(new ResourceDefinition(Client), folder);
+    }
 }
 
 // the relation tuples of a test in memory

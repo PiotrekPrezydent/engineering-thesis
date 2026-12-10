@@ -2,7 +2,7 @@ using Dara.BuildingBlocks.Application.AccessControl;
 
 namespace Dara.BuildingBlocks.Infrastructure.AccessControl;
 
-// finds mistakes the builders do not see; works on the merged schema of all modules and on the schema of one module
+// finds mistakes the definitions do not see; works on the merged schema of all modules and on the schema of one module
 public static class AccessSchemaValidator
 {
     public static void EnsureValid(AccessSchema schema)

@@ -1,43 +1,8 @@
 using Dara.BuildingBlocks.Infrastructure.AccessControl;
-using Dara.Modules.Identity.Application.AccessControl;
 
 namespace Dara.Modules.Identity.Infrastructure.AccessControl;
 
 public sealed class IdentityAccessSchema : IModuleAccessSchema
 {
-    public AccessSchema Schema { get; } = new AccessSchema.Builder()
-        .HasResource(IdentityResources.User, user => user
-            .HasRelation(IdentityRelations.MainPanel, mainPanel => mainPanel
-                .AllowsSubject(IdentityResources.Client))
-            .HasRelation(IdentityRelations.AuthorizedClient, authorizedClient => authorizedClient
-                .AllowsSubject(IdentityResources.Client))
-            .HasPermission(IdentityPermissions.GetUser, p => p
-                .Relation(IdentityRelations.MainPanel)
-                .Relation(IdentityRelations.AuthorizedClient))
-            .HasPermission(IdentityPermissions.ManageUser, p => p
-                .Relation(IdentityRelations.MainPanel))
-            .HasPermission(IdentityPermissions.ChangeUserEmail, p => p
-                .Permission(IdentityPermissions.ManageUser))
-            .HasPermission(IdentityPermissions.ChangeUserPassword, p => p
-                .Permission(IdentityPermissions.ManageUser))
-            .HasPermission(IdentityPermissions.CreateClientRegistrationCode, p => p
-                .Permission(IdentityPermissions.ManageUser)))
-        .HasResource(IdentityResources.Client, client => client
-            .HasRelation(IdentityRelations.Account, account => account
-                .AllowsSubject(IdentityResources.User))
-            .HasRelation(IdentityRelations.ControlledBy, controlledBy => controlledBy
-                .AllowsSubject(IdentityResources.User))
-            .HasPermission(IdentityPermissions.ActAsClient, p => p
-                .Self()
-                .Through(IdentityRelations.ControlledBy, IdentityPermissions.ManageUser))
-            .HasPermission(IdentityPermissions.GetClient, p => p
-                .Self()
-                .Through(IdentityRelations.Account, IdentityPermissions.GetUser))
-            .HasPermission(IdentityPermissions.RenameClient, p => p
-                .Permission(IdentityPermissions.ActAsClient))
-            .HasPermission(IdentityPermissions.RevokeClient, p => p
-                .Permission(IdentityPermissions.ActAsClient))
-            .HasPermission(IdentityPermissions.CreateClientLoginCode, p => p
-                .Permission(IdentityPermissions.ActAsClient)))
-        .Build();
+    public AccessSchema Schema => AccessSchema.Of(UserAccess.Definition, ClientAccess.Definition);
 }
