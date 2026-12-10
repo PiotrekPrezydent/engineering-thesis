@@ -1,87 +1,97 @@
 using Dara.BuildingBlocks.Domain.Exceptions;
-using Dara.Modules.Orchestration.Application.AgentRuns.ApproveExecutionPlan;
-using Dara.Modules.Orchestration.Application.AgentRuns.GetAgentRun;
-using Dara.Modules.Orchestration.Application.AgentRuns.RejectExecutionPlan;
-using Dara.Modules.Orchestration.Application.AgentRuns.StartAgentRun;
-using Dara.Modules.Orchestration.Domain.AgentRuns.Rules;
-using Dara.Modules.Orchestration.Integration;
-using static Dara.Modules.Orchestration.IntegrationTests.Fakes.ScriptedPlanningChatClient;
+using Dara.Modules.Groups.Application.AgentRuns.Commands.ApproveExecutionPlan;
+using Dara.Modules.Groups.Application.AgentRuns.Commands.CancelAgentRun;
+using Dara.Modules.Groups.Application.AgentRuns.Commands.RejectExecutionPlan;
+using Dara.Modules.Groups.Application.AgentRuns.Queries.Dtos;
+using Dara.Modules.Groups.Application.AgentRuns.Queries.GetAgentRun;
+using Dara.Modules.Groups.Domain.AgentRuns.Rules;
+using Dara.Modules.Groups.Integration.AgentRuns;
+using static Dara.Modules.Groups.IntegrationTests.Fakes.ScriptedPlanningChatClient;
 
-namespace Dara.Modules.Orchestration.IntegrationTests;
+namespace Dara.Modules.Groups.IntegrationTests;
 
 public class PlanDecisionTests
 {
     [Fact]
     public async Task AuthorApprovesTheWholePlan()
     {
-        await using var host = await OrchestrationModuleHost.StartAsync(TestContext.Current.CancellationToken, Calls(("BobLaptop_Camera_TakePhoto", "{}")));
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, Calls(("BobLaptop_Camera_TakePhoto", "{}")));
         var scenario = await PlanningScenario.CreateAsync(host);
         var runId = await CreatedPlanAsync(host, scenario);
 
         await host.ExecuteAsync(new ApproveExecutionPlanCommand(runId, scenario.PhoneId));
 
-        var approved = await host.WaitForPublishedAsync<ExecutionPlanApprovedIntegrationEvent>(e => e.AgentRunId == runId, "approved plan");
-        Assert.Equal(scenario.PhoneId, approved.AuthorId);
-        Assert.Equal(scenario.GroupId, approved.GroupId);
-        Assert.Equal("Executing", (await GetRunAsync(host, runId, scenario.PhoneId)).Status);
+        var approved = await host.WaitForPublishedAsync<AgentRunStatusChangedIntegrationEvent>(e => e.AgentRunId == runId, "approved plan");
+        Assert.Equal((scenario.PhoneId, scenario.GroupId, "Executing"), (approved.AuthorId, approved.GroupId, approved.Status));
+        Assert.Equal("Executing", (await GetRunAsync(host, runId)).Status);
     }
 
     [Fact]
     public async Task AuthorRejectsTheWholePlan()
     {
-        await using var host = await OrchestrationModuleHost.StartAsync(TestContext.Current.CancellationToken, Calls(("BobLaptop_Camera_TakePhoto", "{}")));
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, Calls(("BobLaptop_Camera_TakePhoto", "{}")));
         var scenario = await PlanningScenario.CreateAsync(host);
         var runId = await CreatedPlanAsync(host, scenario);
 
         await host.ExecuteAsync(new RejectExecutionPlanCommand(runId, scenario.PhoneId));
 
-        await host.WaitForPublishedAsync<AgentRunRejectedIntegrationEvent>(e => e.AgentRunId == runId, "rejected plan");
-        Assert.Equal("Rejected", (await GetRunAsync(host, runId, scenario.PhoneId)).Status);
+        var rejected = await host.WaitForPublishedAsync<AgentRunStatusChangedIntegrationEvent>(e => e.AgentRunId == runId, "rejected plan");
+        Assert.Equal("Rejected", rejected.Status);
+        Assert.Equal("Rejected", (await GetRunAsync(host, runId)).Status);
+    }
+
+    [Fact]
+    public async Task AuthorCancelsBeforeTheDecision()
+    {
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, Calls(("BobLaptop_Camera_TakePhoto", "{}")));
+        var scenario = await PlanningScenario.CreateAsync(host);
+        var runId = await CreatedPlanAsync(host, scenario);
+
+        await host.ExecuteAsync(new CancelAgentRunCommand(runId, scenario.PhoneId));
+
+        var ended = await host.WaitForPublishedAsync<AgentRunEndedIntegrationEvent>(e => e.AgentRunId == runId, "cancelled run");
+        Assert.Equal("Cancelled", ended.Status);
+        Assert.Equal("Cancelled", (await GetRunAsync(host, runId)).Status);
     }
 
     [Fact]
     public async Task OnlyTheAuthorDecidesAndOnlyOnce()
     {
-        await using var host = await OrchestrationModuleHost.StartAsync(TestContext.Current.CancellationToken, Calls(("BobLaptop_Camera_TakePhoto", "{}")));
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, Calls(("BobLaptop_Camera_TakePhoto", "{}")));
         var scenario = await PlanningScenario.CreateAsync(host);
         var runId = await CreatedPlanAsync(host, scenario);
 
         await AssertBrokenAsync<OnlyAuthorCanDecideAboutPlanRule>(() => host.ExecuteAsync(new ApproveExecutionPlanCommand(runId, scenario.LaptopId)));
         await AssertBrokenAsync<OnlyAuthorCanDecideAboutPlanRule>(() => host.ExecuteAsync(new RejectExecutionPlanCommand(runId, scenario.StrangerId)));
-        Assert.Equal("AwaitingApproval", (await GetRunAsync(host, runId, scenario.PhoneId)).Status);
+        Assert.Equal("AwaitingApproval", (await GetRunAsync(host, runId)).Status);
 
         await host.ExecuteAsync(new ApproveExecutionPlanCommand(runId, scenario.PhoneId));
 
         await AssertBrokenAsync<AgentRunMustBeInStatusRule>(() => host.ExecuteAsync(new RejectExecutionPlanCommand(runId, scenario.PhoneId)));
-        Assert.Equal("Executing", (await GetRunAsync(host, runId, scenario.PhoneId)).Status);
+        Assert.Equal("Executing", (await GetRunAsync(host, runId)).Status);
     }
 
     [Fact]
     public async Task FailedGenerationHasNoPlanToApprove()
     {
-        await using var host = await OrchestrationModuleHost.StartAsync(TestContext.Current.CancellationToken, Text("no plan"));
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, Throws(new InvalidOperationException("down")));
         var scenario = await PlanningScenario.CreateAsync(host);
-        var messageId = Guid.NewGuid();
-        await host.ExecuteAsync(new StartAgentRunCommand(messageId, scenario.GroupId, scenario.PhoneId, "/prompt take a photo"));
-        var started = await host.WaitForPublishedAsync<AgentRunStartedIntegrationEvent>(e => e.MessageId == messageId, "started run");
-        await host.WaitForPublishedAsync<ExecutionPlanGenerationFailedIntegrationEvent>(e => e.AgentRunId == started.AgentRunId, "failed plan");
+        var runId = await GenerateExecutionPlanTests.StartAsync(host, scenario, "take a photo");
+        await host.WaitForPublishedAsync<ExecutionPlanGenerationFailedIntegrationEvent>(e => e.AgentRunId == runId, "failed plan");
 
-        await AssertBrokenAsync<AgentRunMustBeInStatusRule>(() => host.ExecuteAsync(new ApproveExecutionPlanCommand(started.AgentRunId, scenario.PhoneId)));
+        await AssertBrokenAsync<AgentRunMustBeInStatusRule>(() => host.ExecuteAsync(new ApproveExecutionPlanCommand(runId, scenario.PhoneId)));
     }
 
-    private static async Task<Guid> CreatedPlanAsync(OrchestrationModuleHost host, PlanningScenario scenario)
+    private static async Task<Guid> CreatedPlanAsync(GroupsModuleHost host, PlanningScenario scenario)
     {
-        var messageId = Guid.NewGuid();
-        await host.ExecuteAsync(new StartAgentRunCommand(messageId, scenario.GroupId, scenario.PhoneId, "/prompt take a photo on my laptop"));
-        var started = await host.WaitForPublishedAsync<AgentRunStartedIntegrationEvent>(e => e.MessageId == messageId, "started run");
-        await host.WaitForPublishedAsync<ExecutionPlanCreatedIntegrationEvent>(e => e.AgentRunId == started.AgentRunId, "created plan");
-
-        return started.AgentRunId;
+        var runId = await GenerateExecutionPlanTests.StartAsync(host, scenario, "take a photo on my laptop");
+        await host.WaitForPublishedAsync<ExecutionPlanCreatedIntegrationEvent>(e => e.AgentRunId == runId, "created plan");
+        return runId;
     }
 
-    private static async Task<AgentRunDto> GetRunAsync(OrchestrationModuleHost host, Guid runId, Guid authorId)
+    private static async Task<AgentRunDto> GetRunAsync(GroupsModuleHost host, Guid runId)
     {
-        return (await host.QueryAsync<GetAgentRunQuery, AgentRunDto?>(new GetAgentRunQuery(runId, authorId)))!;
+        return (await host.QueryAsync<GetAgentRunQuery, AgentRunDto?>(new GetAgentRunQuery(runId)))!;
     }
 
     private static async Task AssertBrokenAsync<TRule>(Func<Task> action)

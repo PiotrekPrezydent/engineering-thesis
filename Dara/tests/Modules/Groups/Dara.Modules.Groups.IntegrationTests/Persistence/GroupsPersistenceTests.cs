@@ -1,27 +1,37 @@
-using Dara.Modules.Orchestration.Domain.AgentRuns;
-using Dara.Modules.Orchestration.Domain.AgentRuns.ExecutionPlans;
-using Dara.Modules.Orchestration.Domain.AgentRuns.ToolCalls;
-using Dara.Modules.Orchestration.Domain.Groups;
-using Dara.Modules.Orchestration.Domain.Participants;
-using Dara.Modules.Orchestration.Domain.Types;
-using Dara.Modules.Orchestration.Infrastructure;
-using Dara.Modules.Orchestration.Infrastructure.AgentRuns;
-using Dara.Modules.Orchestration.Infrastructure.Groups;
-using Dara.Modules.Orchestration.Infrastructure.Participants;
+using System.Security.Cryptography;
+using System.Text.Json;
+using Dara.Modules.Groups.Domain.AgentOwners;
+using Dara.Modules.Groups.Domain.AgentRuns;
+using Dara.Modules.Groups.Domain.AgentRuns.ToolCalls;
+using Dara.Modules.Groups.Domain.GroupMessages;
+using Dara.Modules.Groups.Domain.Groups;
+using Dara.Modules.Groups.Domain.Members;
+using Dara.Modules.Groups.Domain.Members.Tools;
+using Dara.Modules.Groups.Domain.MemberToolCalls;
+using Dara.Modules.Groups.Domain.Types;
+using Dara.Modules.Groups.Infrastructure.AgentOwners;
+using Dara.Modules.Groups.Infrastructure.AgentOwners.ApiKeys;
+using Dara.Modules.Groups.Infrastructure.AgentRuns;
+using Dara.Modules.Groups.Infrastructure.Groups;
+using Dara.Modules.Groups.Infrastructure.Members;
+using Dara.Modules.Groups.Infrastructure.MemberToolCalls;
+using Dara.Modules.Groups.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace Dara.Modules.Orchestration.IntegrationTests.Persistence;
+namespace Dara.Modules.Groups.IntegrationTests.Persistence;
 
-// every aggregate is saved in one context and read in a fresh one, like two commands in two scopes
-public class OrchestrationPersistenceTests
+// every aggregate is saved in one context and read in a fresh one, like two commands in two scopes; the in-memory provider gives
+// no row version, so conflicts of parallel saves are not checked here
+public class GroupsPersistenceTests
 {
     private readonly string _database = Guid.NewGuid().ToString();
 
     private static readonly InstallationId Files = new(Guid.NewGuid());
+    private static readonly UserId Bob = new(Guid.NewGuid());
 
     private static readonly ObjectType Address = new([
         new PropertyDescription("street", new StringType { MaxLength = 50 }, true),
-        new PropertyDescription("zip", new StringType { Pattern = "[0-9]{2}-[0-9]{3}" } , false)
+        new PropertyDescription("zip", new StringType { Pattern = "[0-9]{2}-[0-9]{3}" }, false)
     ]);
 
     private static readonly IReadOnlyList<ToolParameter> SaveFileParameters =
@@ -32,210 +42,202 @@ public class OrchestrationPersistenceTests
         new("address", "postal", Address with { IsNullable = true }, false, null)
     ];
 
-    private OrchestrationContext NewContext()
+    private static readonly MemberTool SaveFile = new("FileTools.SaveFile", "Saves a file", SaveFileParameters, new BooleanType());
+    private static readonly MemberTool GetLevel = new("Battery.GetLevel", "", [], new IntegerType { Minimum = 0, Maximum = 100 });
+
+    private GroupsContext NewContext()
     {
-        return new OrchestrationContext(new DbContextOptionsBuilder<OrchestrationContext>().UseInMemoryDatabase(_database).Options);
+        return new GroupsContext(new DbContextOptionsBuilder<GroupsContext>().UseInMemoryDatabase(_database).Options);
     }
 
-    private static Participant PhoneWithTools(ToolId saveFileId, ToolId levelId)
+    private static Member Phone(MemberId id)
     {
-        var phone = Participant.Create(new ParticipantId(Guid.NewGuid()), "Bob's phone");
-        phone.ReplaceInstallationTools(Files, 3,
-        [
-            ParticipantTool.Create(saveFileId, Files, "FileTools.SaveFile", "Saves a file", SaveFileParameters, new BooleanType()),
-            ParticipantTool.Create(levelId, Files, "Battery.GetLevel", "Battery level", [],
-                new IntegerType { Minimum = 0, Maximum = 100 })
-        ]);
+        var phone = Member.Create(id, Bob, ClientKind.PluginHost, "Bob's phone");
+        phone.ReplaceInstallationTools(Files, 1, [SaveFile, GetLevel]);
         return phone;
     }
 
     [Fact]
-    public async Task ParticipantKeepsItsToolsWithTheirTypesAndAppliedVersions()
+    public async Task MemberKeepsTheToolsOfItsInstallationsWithTheirTypes()
     {
-        var saveFileId = new ToolId(Guid.NewGuid());
-        var levelId = new ToolId(Guid.NewGuid());
-        var phone = PhoneWithTools(saveFileId, levelId);
-
+        var phoneId = new MemberId(Guid.NewGuid());
         await using (var context = NewContext())
         {
-            await new ParticipantRepository(context).AddAsync(phone);
-            await context.SaveChangesAsync();
+            await new MemberRepository(context).AddAsync(Phone(phoneId));
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using (var context = NewContext())
         {
-            var loaded = await new ParticipantRepository(context).GetByIdAsync(phone.Id);
+            var phone = await new MemberRepository(context).GetByIdAsync(phoneId);
+            var installation = Assert.Single(phone.Installations);
+            Assert.Equal((Files, 1L), (installation.Id, installation.Sequence));
+            Assert.Equal(Json(new[] { SaveFile, GetLevel }), Json(installation.Tools));
 
-            Assert.Equal("Bob's phone", loaded.Name);
-            Assert.Equal(phone.ToToolSnapshots().OrderBy(t => t.Name).Select(Describe),
-                loaded.ToToolSnapshots().OrderBy(t => t.Name).Select(Describe));
-            Assert.Equal(Json(SaveFileParameters), Json(loaded.Tools.Single(t => t.Id == saveFileId).Parameters));
-            Assert.Equal(new IntegerType { Minimum = 0, Maximum = 100 }, loaded.Tools.Single(t => t.Id == levelId).Returns);
-            Assert.Equal([new AppliedVersion(Files, 3)], loaded.AppliedVersions);
-
-            // the tool that stays keeps its row, the other one is removed
-            loaded.ReplaceInstallationTools(Files, 4,
-                [ParticipantTool.Create(saveFileId, Files, "FileTools.SaveFile", "Saves a file, v4", SaveFileParameters, null)]);
-            await context.SaveChangesAsync();
+            // a newer state replaces the list, an older one changes nothing
+            Assert.True(phone.ReplaceInstallationTools(Files, 2, [GetLevel]));
+            Assert.False(phone.ReplaceInstallationTools(Files, 1, [SaveFile]));
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using (var context = NewContext())
         {
-            var loaded = await new ParticipantRepository(context).GetByIdAsync(phone.Id);
+            var phone = await new MemberRepository(context).GetByIdAsync(phoneId);
+            Assert.Equal(["Battery.GetLevel"], phone.Installations.Single().Tools.Select(t => t.MethodKey));
 
-            var tool = Assert.Single(loaded.Tools);
-            Assert.Equal("Saves a file, v4", tool.Description);
-            Assert.Null(tool.Returns);
-            Assert.Equal(4, Assert.Single(loaded.AppliedVersions).Version);
-
-            // a function switched on again comes back with the same id, so the removed row must be gone
-            loaded.ReplaceInstallationTools(Files, 5,
-            [
-                ParticipantTool.Create(saveFileId, Files, "FileTools.SaveFile", "Saves a file, v4", SaveFileParameters, null),
-                ParticipantTool.Create(levelId, Files, "Battery.GetLevel", "Battery level", [], new IntegerType { Minimum = 0, Maximum = 100 })
-            ]);
-            await context.SaveChangesAsync();
+            // a revoked client keeps no tools
+            phone.MarkRevoked();
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using (var context = NewContext())
         {
-            var loaded = await new ParticipantRepository(context).GetByIdAsync(phone.Id);
-
-            Assert.Equal(new[] { levelId, saveFileId }.OrderBy(id => id.Value), loaded.Tools.Select(t => t.Id).OrderBy(id => id.Value));
-            Assert.Equal(2, await context.Set<ParticipantTool>().CountAsync());
+            Assert.Empty((await new MemberRepository(context).GetByIdAsync(phoneId)).Installations);
+            Assert.Equal(0, await context.Set<MemberInstallation>().CountAsync(TestContext.Current.CancellationToken));
         }
     }
 
     [Fact]
-    public async Task GroupKeepsItsNameEndpointAndKeyApart()
+    public async Task AccountKeepsOnlyTheEncryptedKeyAndItsConfiguration()
     {
-        var owner = new ParticipantId(Guid.NewGuid());
-        var group = Group.CreateDefault(new GroupId(Guid.NewGuid()), "Home", owner);
-        group.EditEndpoint(owner, new Uri("http://localhost:11434"));
-        group.EditApiKey(owner, "secret");
+        var protector = new AesGcmApiKeyProtector(new ApiKeyProtectionOptions { Key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)) });
+        AgentConfigurationId configurationId;
+        await using (var context = NewContext())
+        {
+            var owner = AgentOwner.Create(Bob);
+            var key = owner.AddApiKey("main", "google", protector.Protect("secret-key"));
+            configurationId = owner.AddConfiguration("default", "google", "gemini", key.Id, new Uri("http://localhost:11434"), "be short").Id;
+            await new AgentOwnerRepository(context).AddAsync(owner);
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
 
         await using (var context = NewContext())
         {
+            var owner = (await new AgentOwnerRepository(context).FindByIdAsync(Bob))!;
+            var key = Assert.Single(owner.ApiKeys);
+            Assert.DoesNotContain("secret-key", key.EncryptedKey.CipherText);
+            Assert.Equal("secret-key", protector.Unprotect(key.EncryptedKey));
+            Assert.Equal(new AgentConfigurationSnapshot(Bob, configurationId, key.Id, "google", "gemini", new Uri("http://localhost:11434"), "be short"),
+                owner.TakeSnapshot(configurationId));
+        }
+    }
+
+    [Fact]
+    public async Task GroupKeepsItsMembersCodeAndAgentAndIsFoundByMember()
+    {
+        var phoneId = new MemberId(Guid.NewGuid());
+        var laptopId = new MemberId(Guid.NewGuid());
+        GroupId groupId;
+        await using (var context = NewContext())
+        {
+            var laptop = Member.Create(laptopId, Bob, ClientKind.Basic, "laptop");
+            var group = Group.Create(phoneId, "Home");
+            group.Join(laptop, group.JoinCode.Value);
+            group.RegenerateJoinCode(new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+            groupId = group.Id;
             await new GroupRepository(context).AddAsync(group);
-            await context.SaveChangesAsync();
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using (var context = NewContext())
         {
-            var loaded = await new GroupRepository(context).GetByIdAsync(group.Id);
+            var group = await new GroupRepository(context).GetByIdAsync(groupId);
+            Assert.Equal([phoneId, laptopId], group.MemberIds);
+            Assert.Equal(new DateTime(2030, 1, 1), group.JoinCode.ExpiresAt);
+            Assert.Equal(1, await context.Groups.CountAsync(g => g.MemberIds.Contains(laptopId), TestContext.Current.CancellationToken));
 
-            Assert.Equal("Home", loaded.Name);
-            Assert.Equal(new Uri("http://localhost:11434"), loaded.AgentSettings.Endpoint);
-            Assert.Equal("secret", loaded.ApiKey);
-            Assert.Equal([owner], loaded.Participants);
+            group.Leave(laptopId);
+            group.Leave(phoneId);
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        // the last member was the owner, the group is deleted softly
+        await using (var context = NewContext())
+        {
+            await Assert.ThrowsAsync<Dara.BuildingBlocks.Domain.Exceptions.EntityNotFoundException>(() => new GroupRepository(context).GetByIdAsync(groupId));
+            Assert.NotNull((await context.Groups.SingleAsync(TestContext.Current.CancellationToken)).DeletedAt);
         }
     }
 
     [Fact]
-    public async Task RunKeepsItsFrozenToolsAndThePlanWithStepsAndSources()
+    public async Task RunKeepsItsSnapshotsAndThePlanWithStepsAndSourcesAndItsCallIsSavedApart()
     {
-        var saveFileId = new ToolId(Guid.NewGuid());
-        var levelId = new ToolId(Guid.NewGuid());
-        var phone = PhoneWithTools(saveFileId, levelId);
-        var group = Group.CreateDefault(new GroupId(Guid.NewGuid()), "Home", phone.Id);
-        var run = AgentRun.Start(group.ToSnapshot(), [phone.ToSnapshot()], phone.ToToolSnapshots(), phone.Id, Guid.NewGuid(), "save it");
-        ToolCall[] calls =
-        [
-            new(levelId, []),
-            new(saveFileId,
+        var phoneId = new MemberId(Guid.NewGuid());
+        var owner = AgentOwner.Create(Bob);
+        var configurationId = owner.AddConfiguration("dev", "dev", "dev", null, null, null).Id;
+        AgentRunId runId;
+        await using (var context = NewContext())
+        {
+            var phone = Phone(phoneId);
+            var group = Group.Create(phoneId, "Home");
+            group.ChooseAgent(phoneId, owner, configurationId);
+            var prompt = group.SendMessage(phone, MessageChannel.Agent, "save my battery level");
+            var tools = phone.Installations.SelectMany(i => i.Tools.Select(t => RunTool.From(i.Id, t))).ToList();
+            var run = group.StartAgentRun(prompt, phone, owner.TakeSnapshot(configurationId), [new MemberSnapshot(phoneId, Bob, phone.Name, tools)]);
+            runId = run.Id;
+            await context.GroupMessages.AddAsync(prompt, TestContext.Current.CancellationToken);
+            await new AgentRunRepository(context).AddAsync(run);
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using (var context = NewContext())
+        {
+            var run = await new AgentRunRepository(context).GetByIdAsync(runId);
+            Assert.Equal(Json(SaveFileParameters), Json(run.Group.GetTools().Single(t => t.ToolId.MethodKey == SaveFile.MethodKey).Parameters));
+            run.CreatePlan(
             [
-                new ToolCallArgument("path", ArgumentSourceParser.Parse("\"/battery.txt\"")),
-                new ToolCallArgument("content", ArgumentSourceParser.Parse("\"level {{result:1}}\"")),
-                new ToolCallArgument("tags", ArgumentSourceParser.Parse("[\"a\", null]"))
-            ])
-        ];
-        run.CreatePlan(calls);
-        run.ApprovePlan(phone.Id);
-        var first = run.Plan!.NextStep!.Id;
-        run.SendStep(first);
-        run.CompleteStep(first, phone.Id, "87");
-        var second = run.Plan.NextStep!.Id;
-        run.SendStep(second);
+                new ToolCall(new ToolId(Files, GetLevel.MethodKey), []),
+                new ToolCall(new ToolId(Files, SaveFile.MethodKey),
+                [
+                    new ToolCallArgument("path", new LiteralSource("\"/battery.txt\"")),
+                    new ToolCallArgument("content", new TemplateSource("level {{result:1}}", [1]))
+                ])
+            ], new TokenUsage(120, 30));
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
 
+        MemberToolCallId callId;
         await using (var context = NewContext())
         {
-            await new AgentRunRepository(context).AddAsync(run);
-            await context.SaveChangesAsync();
+            var run = await new AgentRunRepository(context).GetByIdAsync(runId);
+            Assert.Equal((2, new TokenUsage(120, 30)), (run.Plan!.Steps.Count, run.TokenUsage));
+            Assert.Equal(new TemplateSource("level {{result:1}}", [1]).Text,
+                Assert.IsType<TemplateSource>(run.Plan.Steps.Single(s => s.Number == 2).Call.Arguments[1].Source).Text);
+
+            // the step goes on after the reload, its call is an aggregate of its own
+            run.ApprovePlan(phoneId);
+            var call = run.RequestStep(run.Plan.NextStep!.ToolCallId, new Dictionary<MemberToolCallId, string>())!;
+            callId = call.Id;
+            await new MemberToolCallRepository(context).AddAsync(call);
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using (var context = NewContext())
         {
-            var repository = new AgentRunRepository(context);
-            var loaded = await repository.GetByIdAsync(run.Id);
-
-            Assert.Equal(AgentRunStatus.Executing, loaded.Status);
-            Assert.Equal(run.Settings, loaded.Settings);
-            Assert.Equal(run.Tools.Select(Describe), loaded.Tools.Select(Describe));
-            Assert.Equal(Json(SaveFileParameters), Json(loaded.Tools.Single(t => t.ToolId == saveFileId).Parameters));
-            Assert.Equal(run.Version, loaded.Version);
-
-            var steps = loaded.Plan!.Steps.OrderBy(s => s.Number).ToList();
-            Assert.Equal([PlanStepStatus.Completed, PlanStepStatus.Sent], steps.Select(s => s.Status));
-            Assert.Equal("87", steps[0].ResultJson);
-            Assert.Equal(first, steps[0].Id);
-            var sources = steps[1].Call.Arguments.Select(a => a.Source).ToList();
-            Assert.Equal(new LiteralSource("\"/battery.txt\""), sources[0]);
-            var template = Assert.IsType<TemplateSource>(sources[1]);
-            Assert.Equal("level {{result:1}}", template.Text);
-            Assert.Equal([1], template.Numbers);
-            Assert.Equal(new LiteralSource("[\"a\", null]"), sources[2]);
-            Assert.Equal(["\"/battery.txt\"", "\"level 87\"", "[\"a\", null]"], steps[1].SentArguments!.Select(a => a.Json));
-
-            Assert.Equal(run.Id, (await repository.FindByStepIdAsync(second))?.Id);
-            Assert.Null(await repository.FindByStepIdAsync(new PlanStepId(Guid.NewGuid())));
-            Assert.Equal([run.Id], (await repository.GetWithStepInProgressOfAsync(phone.Id)).Select(r => r.Id));
-            Assert.Empty(await repository.GetWithStepInProgressOfAsync(new ParticipantId(Guid.NewGuid())));
-
-            // the step goes on after the reload
-            loaded.CompleteStep(second, phone.Id, "true");
-            await context.SaveChangesAsync();
+            var call = await new MemberToolCallRepository(context).GetByIdAsync(callId);
+            Assert.True(call.IsWaiting);
+            Assert.Equal(new CalledTool(Files, GetLevel.MethodKey, GetLevel.Returns), call.Tool);
+            call.Complete(phoneId, true, "87", null);
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using (var context = NewContext())
         {
-            var loaded = await new AgentRunRepository(context).GetByIdAsync(run.Id);
-
-            Assert.Equal(AgentRunStatus.Completed, loaded.Status);
-            Assert.All(loaded.Plan!.Steps, s => Assert.Equal(PlanStepStatus.Completed, s.Status));
+            var call = await new MemberToolCallRepository(context).GetByIdAsync(callId);
+            Assert.Equal((MemberToolCallStatus.Completed, "87"), (call.Status, call.ResultJson));
+            var run = await new AgentRunRepository(context).GetByIdAsync(runId);
+            Assert.Equal(PlanStepStatusOf(run, callId), Domain.AgentRuns.ExecutionPlans.PlanStepStatus.Requested);
         }
     }
 
-    [Fact]
-    public async Task OlderVersionOfARunCannotBeSaved()
+    private static Domain.AgentRuns.ExecutionPlans.PlanStepStatus PlanStepStatusOf(AgentRun run, MemberToolCallId callId)
     {
-        var levelId = new ToolId(Guid.NewGuid());
-        var phone = PhoneWithTools(new ToolId(Guid.NewGuid()), levelId);
-        var group = Group.CreateDefault(new GroupId(Guid.NewGuid()), "Home", phone.Id);
-        var run = AgentRun.Start(group.ToSnapshot(), [phone.ToSnapshot()], phone.ToToolSnapshots(), phone.Id, Guid.NewGuid(), "level");
-        run.CreatePlan([new ToolCall(levelId, [])]);
-
-        await using (var context = NewContext())
-        {
-            await new AgentRunRepository(context).AddAsync(run);
-            await context.SaveChangesAsync();
-        }
-
-        await using var approving = NewContext();
-        await using var rejecting = NewContext();
-        var first = await new AgentRunRepository(approving).GetByIdAsync(run.Id);
-        var second = await new AgentRunRepository(rejecting).GetByIdAsync(run.Id);
-
-        first.ApprovePlan(phone.Id);
-        await approving.SaveChangesAsync();
-        second.RejectPlan(phone.Id);
-
-        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => rejecting.SaveChangesAsync());
+        return run.Plan!.Steps.Single(s => s.ToolCallId == callId).Status;
     }
 
     // records with lists compare lists by reference, so the tests compare json
-    private static string Describe(ParticipantToolSnapshot tool) => JsonColumnExtensions.ToJson(tool);
-
-    private static string Describe(RunTool tool) => JsonColumnExtensions.ToJson(tool);
-
-    private static string Json<T>(T value) => JsonColumnExtensions.ToJson(value);
+    private static string Json<T>(T value)
+    {
+        return JsonSerializer.Serialize(value, new JsonSerializerOptions { WriteIndented = false });
+    }
 }

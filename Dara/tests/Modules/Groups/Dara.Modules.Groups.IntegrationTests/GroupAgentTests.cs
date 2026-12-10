@@ -1,77 +1,69 @@
 using Dara.BuildingBlocks.Domain.Exceptions;
-using Dara.Modules.Orchestration.Application.Groups.EditApiKey;
-using Dara.Modules.Orchestration.Application.Groups.EditChatClientProviderName;
-using Dara.Modules.Orchestration.Application.Groups.EditClientModelName;
-using Dara.Modules.Orchestration.Application.Groups.EditEndpoint;
-using Dara.Modules.Orchestration.Application.Groups.EditPromptMessagePrefix;
-using Dara.Modules.Orchestration.Application.Groups.GetGroupAgentSettings;
-using Dara.Modules.Orchestration.Domain.Groups.Rules;
+using Dara.Modules.Groups.Application.AgentOwners.Commands.AddAgentConfiguration;
+using Dara.Modules.Groups.Application.AgentOwners.Commands.RemoveAgentConfiguration;
+using Dara.Modules.Groups.Application.AgentOwners.Queries.Dtos;
+using Dara.Modules.Groups.Application.AgentOwners.Queries.GetApiKeys;
+using Dara.Modules.Groups.Application.Groups.Commands.ChooseGroupAgent;
+using Dara.Modules.Groups.Application.Groups.Queries.Dtos;
+using Dara.Modules.Groups.Application.Groups.Queries.GetGroupAgent;
+using Dara.Modules.Groups.Domain.Groups.Rules;
 
-namespace Dara.Modules.Orchestration.IntegrationTests;
+namespace Dara.Modules.Groups.IntegrationTests;
 
-public class GroupAgentSettingsTests
+// the group points at a configuration of its owner's account; who may read it is a permission of the host
+public class GroupAgentTests
 {
     [Fact]
-    public async Task OwnerEditsTheSettingsAndReadsTheKey()
+    public async Task GroupShowsTheChosenConfigurationAndTheAccountNeverShowsTheKey()
     {
-        await using var host = await OrchestrationModuleHost.StartAsync(TestContext.Current.CancellationToken);
-        var scenario = await PlanningScenario.CreateAsync(host, withSettings: false);
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken);
+        var scenario = await PlanningScenario.CreateAsync(host);
 
-        await host.ExecuteAsync(new EditPromptMessagePrefixCommand(scenario.GroupId, scenario.PhoneId, "/ai"));
-        await host.ExecuteAsync(new EditChatClientProviderNameCommand(scenario.GroupId, scenario.PhoneId, "google"));
-        await host.ExecuteAsync(new EditClientModelNameCommand(scenario.GroupId, scenario.PhoneId, PlanningScenario.ModelName));
-        await host.ExecuteAsync(new EditApiKeyCommand(scenario.GroupId, scenario.PhoneId, PlanningScenario.ApiKey));
-        await host.ExecuteAsync(new EditEndpointCommand(scenario.GroupId, scenario.PhoneId, " http://localhost:11434/ "));
+        var agent = await GetAsync(host, scenario.GroupId);
 
-        var settings = await GetAsync(host, scenario.GroupId, scenario.PhoneId);
-
-        Assert.Equal(new GroupAgentSettingsDto(scenario.GroupId, scenario.PhoneId, "/ai", "google", PlanningScenario.ModelName,
-            "http://localhost:11434/", PlanningScenario.ApiKey), settings);
-
-        // an empty address removes it, a cloud provider needs none
-        await host.ExecuteAsync(new EditEndpointCommand(scenario.GroupId, scenario.PhoneId, ""));
-        Assert.Null((await GetAsync(host, scenario.GroupId, scenario.PhoneId))!.Endpoint);
+        Assert.Equal(new GroupAgentDto(scenario.GroupId, scenario.ConfigurationId, "default", "google", PlanningScenario.ModelName), agent);
+        Assert.Equal([new ApiKeyDto(scenario.ApiKeyId, "main", "google")],
+            await host.QueryAsync<GetApiKeysQuery, List<ApiKeyDto>>(new GetApiKeysQuery(scenario.BobId)));
+        Assert.Null(await GetAsync(host, Guid.NewGuid()));
     }
 
     [Fact]
-    public async Task MemberReadsTheSettingsWithoutTheKeyAndStrangerReadsNothing()
+    public async Task OnlyTheOwnerChoosesAndOnlyAConfigurationOfItsAccount()
     {
-        await using var host = await OrchestrationModuleHost.StartAsync(TestContext.Current.CancellationToken);
-        var scenario = await PlanningScenario.CreateAsync(host);
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken);
+        var scenario = await PlanningScenario.CreateAsync(host, withAgent: false);
+        var eves = await host.ExecuteAsync<AddAgentConfigurationCommand, Guid>(
+            new AddAgentConfigurationCommand(scenario.EveId, "eve", "dev", "dev", null, null, ""));
 
-        var member = await GetAsync(host, scenario.GroupId, scenario.LaptopId);
+        await AssertBrokenAsync<OnlyGroupOwnerCanChooseAgentRule>(() =>
+            host.ExecuteAsync(new ChooseGroupAgentCommand(scenario.GroupId, scenario.LaptopId, scenario.ConfigurationId)));
+        await AssertBrokenAsync<AgentConfigurationMustBelongToGroupOwnerRule>(() =>
+            host.ExecuteAsync(new ChooseGroupAgentCommand(scenario.GroupId, scenario.PhoneId, eves)));
+        Assert.Null((await GetAsync(host, scenario.GroupId))!.AgentConfigurationId);
 
-        Assert.NotNull(member);
-        Assert.Equal("/prompt", member.PromptMessagePrefix);
-        Assert.Equal(PlanningScenario.ModelName, member.ClientModelName);
-        Assert.Null(member.ApiKey);
-        Assert.Null(await GetAsync(host, scenario.GroupId, scenario.StrangerId));
-        Assert.Null(await GetAsync(host, Guid.NewGuid(), scenario.PhoneId));
+        await host.ExecuteAsync(new ChooseGroupAgentCommand(scenario.GroupId, scenario.PhoneId, scenario.ConfigurationId));
+        Assert.Equal(scenario.ConfigurationId, (await GetAsync(host, scenario.GroupId))!.AgentConfigurationId);
+
+        // without a configuration the group has no agent
+        await host.ExecuteAsync(new ChooseGroupAgentCommand(scenario.GroupId, scenario.PhoneId, null));
+        Assert.Equal(new GroupAgentDto(scenario.GroupId, null, null, null, null), await GetAsync(host, scenario.GroupId));
     }
 
     [Fact]
-    public async Task OnlyTheOwnerChangesTheSettings()
+    public async Task RemovedConfigurationLeavesItsGroupsWithoutAnAgent()
     {
-        await using var host = await OrchestrationModuleHost.StartAsync(TestContext.Current.CancellationToken);
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken);
         var scenario = await PlanningScenario.CreateAsync(host);
 
-        await AssertBrokenAsync<OnlyGroupOwnerCanChangeAgentSettingsRule>(() => host.ExecuteAsync(new EditApiKeyCommand(scenario.GroupId, scenario.LaptopId, "other-key")));
-        await AssertBrokenAsync<OnlyGroupOwnerCanChangeAgentSettingsRule>(() => host.ExecuteAsync(new EditClientModelNameCommand(scenario.GroupId, scenario.LaptopId, "other-model")));
-        await AssertBrokenAsync<OnlyGroupOwnerCanChangeAgentSettingsRule>(() => host.ExecuteAsync(new EditChatClientProviderNameCommand(scenario.GroupId, scenario.StrangerId, "openai")));
-        await AssertBrokenAsync<OnlyGroupOwnerCanChangeAgentSettingsRule>(() => host.ExecuteAsync(new EditPromptMessagePrefixCommand(scenario.GroupId, scenario.LaptopId, "/x")));
-        await AssertBrokenAsync<OnlyGroupOwnerCanChangeAgentSettingsRule>(() => host.ExecuteAsync(new EditEndpointCommand(scenario.GroupId, scenario.LaptopId, "http://localhost:1")));
-        await AssertBrokenAsync<EndpointMustBeAbsoluteHttpUriRule>(() => host.ExecuteAsync(new EditEndpointCommand(scenario.GroupId, scenario.PhoneId, "ftp://models.local")));
-        await AssertBrokenAsync<EndpointMustBeAbsoluteHttpUriRule>(() => host.ExecuteAsync(new EditEndpointCommand(scenario.GroupId, scenario.PhoneId, "models.local")));
-        await AssertBrokenAsync<PromptMessagePrefixMustBeProvidedRule>(() => host.ExecuteAsync(new EditPromptMessagePrefixCommand(scenario.GroupId, scenario.PhoneId, "/ my")));
+        await host.ExecuteAsync(new RemoveAgentConfigurationCommand(scenario.BobId, scenario.ConfigurationId));
 
-        var settings = await GetAsync(host, scenario.GroupId, scenario.PhoneId);
-        Assert.Equal(new GroupAgentSettingsDto(scenario.GroupId, scenario.PhoneId, "/prompt", "google", PlanningScenario.ModelName, null,
-            PlanningScenario.ApiKey), settings);
+        await GroupsModuleHost.WaitUntilAsync(async () => (await GetAsync(host, scenario.GroupId))!.AgentConfigurationId is null,
+            "the group lost its agent");
     }
 
-    private static async Task<GroupAgentSettingsDto?> GetAsync(OrchestrationModuleHost host, Guid groupId, Guid requesterId)
+    private static Task<GroupAgentDto?> GetAsync(GroupsModuleHost host, Guid groupId)
     {
-        return await host.QueryAsync<GetGroupAgentSettingsQuery, GroupAgentSettingsDto?>(new GetGroupAgentSettingsQuery(groupId, requesterId));
+        return host.QueryAsync<GetGroupAgentQuery, GroupAgentDto?>(new GetGroupAgentQuery(groupId));
     }
 
     private static async Task AssertBrokenAsync<TRule>(Func<Task> action)

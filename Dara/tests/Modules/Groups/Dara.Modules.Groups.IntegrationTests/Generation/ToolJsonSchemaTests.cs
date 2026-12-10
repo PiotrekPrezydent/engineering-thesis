@@ -1,10 +1,11 @@
 using System.Text.Json.Nodes;
-using Dara.Modules.Orchestration.Domain.Participants;
-using Dara.Modules.Orchestration.Domain.Types;
-using Dara.Modules.Orchestration.Infrastructure.AgentRuns.Generation;
-using static Dara.Modules.Orchestration.IntegrationTests.Generation.GenerationSamples;
+using Dara.Modules.Groups.Domain.Members.Tools;
+using Dara.Modules.Groups.Domain.Types;
+using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
+using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
+using static Dara.Modules.Groups.IntegrationTests.Generation.GenerationSamples;
 
-namespace Dara.Modules.Orchestration.IntegrationTests.Generation;
+namespace Dara.Modules.Groups.IntegrationTests.Generation;
 
 public class ToolJsonSchemaTests
 {
@@ -13,7 +14,7 @@ public class ToolJsonSchemaTests
         return ToolJsonSchema.Build(Tool(PhoneId, "Phone", "Tools.Run", parameters)).GetRawText();
     }
 
-    private static string Node(TypeDescription type) => ToolJsonSchema.Node(type).ToJsonString();
+    private static string Node(TypeDescriptor type) => ToolJsonSchema.Node(type).ToJsonString();
 
     [Fact]
     public void ToolWithoutParametersHasAnEmptyObjectSchema()

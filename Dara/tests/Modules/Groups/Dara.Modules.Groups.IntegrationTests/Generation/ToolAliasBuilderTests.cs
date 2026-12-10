@@ -1,21 +1,23 @@
 using System.Text.RegularExpressions;
-using Dara.Modules.Orchestration.Domain.AgentRuns;
-using Dara.Modules.Orchestration.Domain.Participants;
-using Dara.Modules.Orchestration.Infrastructure.AgentRuns.Generation;
-using static Dara.Modules.Orchestration.IntegrationTests.Generation.GenerationSamples;
+using Dara.Modules.Groups.Domain.AgentRuns;
+using Dara.Modules.Groups.Domain.Members;
+using Dara.Modules.Groups.Domain.Members.Tools;
+using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
+using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
+using static Dara.Modules.Groups.IntegrationTests.Generation.GenerationSamples;
 
-namespace Dara.Modules.Orchestration.IntegrationTests.Generation;
+namespace Dara.Modules.Groups.IntegrationTests.Generation;
 
 public class ToolAliasBuilderTests
 {
     private static readonly Regex ProviderLimits = new("^[A-Za-z][A-Za-z0-9_]{0,63}$");
 
-    private static RunTool On(ParticipantId participant, string participantName, string functionName)
+    private static SampleTool On(MemberId participant, string participantName, string functionName)
         => Tool(participant, participantName, functionName, []);
 
-    private static IReadOnlyList<string> AliasesOf(IReadOnlyList<RunTool> tools)
+    private static IReadOnlyList<string> AliasesOf(IReadOnlyList<SampleTool> tools)
     {
-        var aliases = ToolAliasBuilder.Build(tools);
+        var aliases = ToolAliasBuilder.Build(GroupOf(tools));
         return tools.Select(t => aliases[t.ToolId]).ToList();
     }
 
@@ -30,7 +32,7 @@ public class ToolAliasBuilderTests
     [InlineData("!!!", "P")]
     public void ParticipantNameIsCleanedForTheProviders(string participantName, string participantPart)
     {
-        var alias = Assert.Single(AliasesOf([On(new ParticipantId(Guid.NewGuid()), participantName, "Network.Ping")]));
+        var alias = Assert.Single(AliasesOf([On(new MemberId(Guid.NewGuid()), participantName, "Network.Ping")]));
 
         Assert.Equal($"{participantPart}_Network_Ping", alias);
         Assert.Matches(ProviderLimits, alias);
@@ -39,7 +41,7 @@ public class ToolAliasBuilderTests
     [Fact]
     public void DotOfClassAndMethodBecomesAnUnderscoreAndValidNamesDoNotChange()
     {
-        var bob = new ParticipantId(Guid.NewGuid());
+        var bob = new MemberId(Guid.NewGuid());
 
         var aliases = AliasesOf([On(bob, "Bob's phone", "FileTools.SaveFile"), On(bob, "Bob's phone", "_get_battery_level2")]);
 
@@ -49,9 +51,9 @@ public class ToolAliasBuilderTests
     [Fact]
     public void ParticipantNamesSameIgnoringCaseGetANumberAfterTheParticipant()
     {
-        var first = new ParticipantId(Guid.NewGuid());
-        var second = new ParticipantId(Guid.NewGuid());
-        var third = new ParticipantId(Guid.NewGuid());
+        var first = new MemberId(Guid.NewGuid());
+        var second = new MemberId(Guid.NewGuid());
+        var third = new MemberId(Guid.NewGuid());
 
         var aliases = AliasesOf([
             On(first, "Bob", "Files.Save"),
@@ -67,7 +69,7 @@ public class ToolAliasBuilderTests
     [Fact]
     public void SameFunctionFromTwoPluginsOfOneParticipantGetsANumberAfterTheFunction()
     {
-        var bob = new ParticipantId(Guid.NewGuid());
+        var bob = new MemberId(Guid.NewGuid());
 
         var aliases = AliasesOf([On(bob, "Bob", "FileTools.SaveFile"), On(bob, "Bob", "FileTools.SaveFile")]);
 
@@ -79,8 +81,8 @@ public class ToolAliasBuilderTests
     {
         var longName = new string('a', 70);
         var longFunction = "F" + new string('x', 63);
-        var first = new ParticipantId(Guid.NewGuid());
-        var second = new ParticipantId(Guid.NewGuid());
+        var first = new MemberId(Guid.NewGuid());
+        var second = new MemberId(Guid.NewGuid());
 
         var aliases = AliasesOf([On(first, longName, longFunction), On(first, longName, "Save"), On(second, longName, "Save")]);
 
@@ -95,7 +97,7 @@ public class ToolAliasBuilderTests
     public void CutNamesThatRepeatGetACounterAtTheEnd()
     {
         var prefix = "F" + new string('x', 62);
-        var bob = new ParticipantId(Guid.NewGuid());
+        var bob = new MemberId(Guid.NewGuid());
 
         var aliases = AliasesOf([On(bob, "Bob", prefix + "a"), On(bob, "Bob", prefix + "b")]);
 
@@ -106,7 +108,7 @@ public class ToolAliasBuilderTests
     [Fact]
     public void EveryToolOfTheRunGetsItsOwnAlias()
     {
-        var aliases = ToolAliasBuilder.Build(Tools);
+        var aliases = ToolAliasBuilder.Build(SampleGroup);
 
         Assert.Equal("BobsPhone_FileTools_SaveFile", aliases[SaveFile.ToolId]);
         Assert.Equal("BobsPhone_Battery_GetLevel", aliases[GetLevel.ToolId]);

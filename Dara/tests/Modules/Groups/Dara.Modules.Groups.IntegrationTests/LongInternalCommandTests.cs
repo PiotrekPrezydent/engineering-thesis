@@ -1,10 +1,9 @@
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands;
-using Dara.Modules.Orchestration.Application.AgentRuns.StartAgentRun;
-using Dara.Modules.Orchestration.Integration;
+using Dara.Modules.Groups.Integration.AgentRuns;
 using Microsoft.EntityFrameworkCore;
-using static Dara.Modules.Orchestration.IntegrationTests.Fakes.ScriptedPlanningChatClient;
+using static Dara.Modules.Groups.IntegrationTests.Fakes.ScriptedPlanningChatClient;
 
-namespace Dara.Modules.Orchestration.IntegrationTests;
+namespace Dara.Modules.Groups.IntegrationTests;
 
 public class LongInternalCommandTests
 {
@@ -12,7 +11,7 @@ public class LongInternalCommandTests
     public async Task HeldPlanGenerationDoesNotHoldBackTheOutboxOfTheModule()
     {
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var host = await OrchestrationModuleHost.StartAsync(TestContext.Current.CancellationToken,
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken,
             WaitsFor(gate.Task, Calls(("BobLaptop_Camera_TakePhoto", "{}"))));
         var first = await PlanningScenario.CreateAsync(host);
         var second = await PlanningScenario.CreateAsync(host);
@@ -21,9 +20,9 @@ public class LongInternalCommandTests
         try
         {
             firstRunId = await StartRunAsync(host, first);
-            await OrchestrationModuleHost.WaitUntilAsync(() => Task.FromResult(host.Model.Client.Requests.Count == 1), "first generation waits for the model");
+            await GroupsModuleHost.WaitUntilAsync(() => Task.FromResult(host.Model.Client.Requests.Count == 1), "first generation waits for the model");
 
-            // the outbox publishes the start of another run while the first generation is still running
+            // another generation runs while the first one is still waiting for the model, the limit of model calls is two
             var secondRunId = await StartRunAsync(host, second);
             Assert.NotEqual(firstRunId, secondRunId);
             Assert.False(await IsGenerationProcessedAsync(host, firstRunId));
@@ -37,16 +36,14 @@ public class LongInternalCommandTests
         await host.WaitForPublishedAsync<ExecutionPlanCreatedIntegrationEvent>(e => e.AgentRunId == firstRunId, "plan of the first run after the model answers");
     }
 
-    private static async Task<Guid> StartRunAsync(OrchestrationModuleHost host, PlanningScenario scenario)
+    private static async Task<Guid> StartRunAsync(GroupsModuleHost host, PlanningScenario scenario)
     {
-        var messageId = Guid.NewGuid();
-        await host.ExecuteAsync(new StartAgentRunCommand(messageId, scenario.GroupId, scenario.PhoneId, "/prompt take a photo on my laptop"));
-
-        var started = await host.WaitForPublishedAsync<AgentRunStartedIntegrationEvent>(e => e.MessageId == messageId, "started run");
-        return started.AgentRunId;
+        var runId = await GenerateExecutionPlanTests.StartAsync(host, scenario, "take a photo on my laptop");
+        await host.WaitForPublishedAsync<AgentRunStartedIntegrationEvent>(e => e.AgentRunId == runId, "started run");
+        return runId;
     }
 
-    private static Task<bool> IsGenerationProcessedAsync(OrchestrationModuleHost host, Guid runId) =>
+    private static Task<bool> IsGenerationProcessedAsync(GroupsModuleHost host, Guid runId) =>
         host.ReadAsync(read => read.Query<InternalCommand>()
             .AnyAsync(c => c.Type == "GenerateExecutionPlanCommand" && c.Data.Contains(runId.ToString()) && c.ProcessedDate != null));
 }

@@ -2,11 +2,14 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Microsoft.Extensions.AI;
 
-namespace Dara.Modules.Orchestration.IntegrationTests.Fakes;
+namespace Dara.Modules.Groups.IntegrationTests.Fakes;
 
 // offline stand-in for a model: answers with the scripted rounds in order and keeps what it was sent
 public class ScriptedPlanningChatClient : IChatClient
 {
+    public const long RoundInputTokens = 100;
+    public const long RoundOutputTokens = 10;
+
     private readonly Queue<ScriptedRound> _rounds;
     private readonly List<ScriptedRequest> _requests = new();
     private readonly Lock _lock = new();
@@ -71,6 +74,8 @@ public class ScriptedPlanningChatClient : IChatClient
         return new ChatResponse(message)
         {
             ModelId = "scripted",
+            // every round costs the same, so a test can count the rounds in the usage of a run
+            Usage = new UsageDetails { InputTokenCount = RoundInputTokens, OutputTokenCount = RoundOutputTokens },
             FinishReason = round.Text is null ? ChatFinishReason.ToolCalls : ChatFinishReason.Stop
         };
     }
@@ -100,7 +105,3 @@ public class ScriptedPlanningChatClient : IChatClient
         return new FunctionCallContent($"call_{Interlocked.Increment(ref _callCounter)}", tool, arguments);
     }
 }
-
-public record ScriptedRound(IReadOnlyList<(string Tool, string ArgumentsJson)> Calls, string? Text, Exception? Exception, Task? Gate = null);
-
-public record ScriptedRequest(IReadOnlyList<ChatMessage> Messages, IReadOnlyList<AITool> Tools);

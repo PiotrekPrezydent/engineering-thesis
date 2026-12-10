@@ -1,73 +1,77 @@
-using Dara.Modules.Orchestration.Application.Participants.GetParticipantTools;
-using Dara.Modules.Orchestration.Application.Participants.ReplaceInstallationTools;
-using Dara.Modules.Orchestration.Domain.Participants;
-using Dara.Modules.Orchestration.Domain.Types;
-using Dara.Modules.Plugins.Integration;
+using Dara.Modules.Groups.Application.Members.Commands.ReplaceMemberTools;
+using Dara.Modules.Groups.Domain.Members;
+using Dara.Modules.Groups.Domain.Members.Tools;
+using Dara.Modules.Groups.Domain.Types;
+using Dara.Modules.Plugins.Integration.Installations;
+using Dara.Modules.Plugins.Integration.Tools;
+using Dara.Modules.Plugins.Integration.Types;
 using Microsoft.EntityFrameworkCore;
 
-namespace Dara.Modules.Orchestration.IntegrationTests;
+namespace Dara.Modules.Groups.IntegrationTests;
 
-// the state of one installation published by plugins becomes the tools of the client participant
+// the state of one installation published by plugins becomes the tools of the member of that client
 public class InstallationToolsTests
 {
-    private static InstalledPluginFunctionsChangedIntegrationEvent State(Guid clientId, Guid installationId, int version, params ToolDto[] tools)
-        => new(Guid.NewGuid(), DateTime.UtcNow, clientId, installationId, version, tools);
+    private static InstalledPluginFunctionsChangedIntegrationEvent State(Guid clientId, Guid installationId, long sequence, params ToolDto[] tools)
+        => new(Guid.NewGuid(), DateTime.UtcNow, clientId, installationId, sequence, tools);
 
-    private static ToolDto Tool(string name) => new(Guid.NewGuid(), name, $"{name} description", [], null);
+    private static ToolDto Tool(string methodKey) => new(methodKey, $"{methodKey} description", [], null);
 
-    private static async Task<Participant?> ReadAsync(OrchestrationModuleHost host, Guid clientId)
+    private static async Task<Member?> ReadAsync(GroupsModuleHost host, Guid clientId)
     {
-        return await host.ReadAsync(async readModel => await readModel.Query<Participant>()
-            .Include(p => p.Tools)
-            .FirstOrDefaultAsync(p => p.Id.Match(clientId)));
+        var memberId = new MemberId(clientId);
+        return await host.ReadAsync(async readModel => await readModel.Query<Member>()
+            .Include(m => m.Installations)
+            .FirstOrDefaultAsync(m => m.Id == memberId));
     }
 
-    private static async Task<List<ParticipantToolDto>> ToolsAsync(OrchestrationModuleHost host, Guid clientId)
-        => await host.QueryAsync<GetParticipantToolsQuery, List<ParticipantToolDto>>(new GetParticipantToolsQuery(clientId));
+    // what the member offers now, from every installation
+    private static async Task<List<string>> ToolsAsync(GroupsModuleHost host, Guid clientId)
+        => (await ReadAsync(host, clientId))?.Installations.SelectMany(i => i.Tools).Select(t => t.MethodKey).Order(StringComparer.Ordinal).ToList() ?? [];
 
     [Fact]
-    public async Task PublishedStateGivesTheClientParticipantItsTools()
+    public async Task PublishedStateGivesTheMemberOfTheClientItsTools()
     {
-        await using var host = await OrchestrationModuleHost.StartAsync(TestContext.Current.CancellationToken);
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken);
         var clientId = Guid.NewGuid();
         var installationId = Guid.NewGuid();
-        var quality = new ToolParameterDto("quality", "Jpeg quality", new TypeDto("integer", false, Minimum: 1, Maximum: 100), false, "80");
-        var tool = new ToolDto(Guid.NewGuid(), "Camera.TakePhoto", "Takes a photo", [quality], new TypeDto("string", true));
+        var quality = new ToolParameterDto("quality", "Jpeg quality", new TypeDto("integer", false, Minimum: 1, Maximum: 100), false, null);
+        var tool = new ToolDto("Camera.TakePhoto", "Takes a photo", [quality], new TypeDto("string", true));
 
         await host.EventBus.PublishAsync(State(clientId, installationId, 1, tool));
-        await OrchestrationModuleHost.WaitUntilAsync(async () => (await ToolsAsync(host, clientId)).Count == 1, "the tool reaches the participant");
+        await GroupsModuleHost.WaitUntilAsync(async () => (await ToolsAsync(host, clientId)).Count == 1, "the tool reaches the member");
 
-        Assert.Equal([new ParticipantToolDto(tool.FunctionId, installationId, "Camera.TakePhoto", "Takes a photo")], await ToolsAsync(host, clientId));
-
-        // the client was not registered here yet, so the participant waits for its name
-        var participant = (await ReadAsync(host, clientId))!;
-        Assert.Equal("DEFAULT-NAME", participant.Name);
-        var parameter = Assert.Single(Assert.Single(participant.Tools).Parameters);
-        Assert.Equal(new ToolParameter("quality", "Jpeg quality", new IntegerType { Minimum = 1, Maximum = 100 }, false, "80"), parameter);
-        Assert.Equal(new StringType { IsNullable = true }, participant.Tools[0].Returns);
-        Assert.Equal([new AppliedVersion(new InstallationId(installationId), 1)], participant.AppliedVersions);
+        // the client was not registered here yet, so the member waits for its name
+        var member = (await ReadAsync(host, clientId))!;
+        Assert.False(member.IsRegistered);
+        Assert.Equal("", member.Name);
+        var installation = Assert.Single(member.Installations);
+        Assert.Equal((new InstallationId(installationId), 1L), (installation.Id, installation.Sequence));
+        var parameter = Assert.Single(Assert.Single(installation.Tools).Parameters);
+        Assert.Equal(new ToolParameter("quality", "Jpeg quality", new IntegerType { Minimum = 1, Maximum = 100 }, false, null), parameter);
+        Assert.Equal(new StringType { IsNullable = true }, installation.Tools[0].Returns);
     }
 
     [Fact]
     public async Task OlderStateChangesNothingAndAnEmptyStateRemovesOnlyItsInstallation()
     {
-        await using var host = await OrchestrationModuleHost.StartAsync(TestContext.Current.CancellationToken);
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken);
         var clientId = Guid.NewGuid();
         var camera = Guid.NewGuid();
         var files = Guid.NewGuid();
 
-        await host.ExecuteAsync(new ReplaceInstallationToolsCommand(clientId, camera, 3, [Tool("Camera.TakePhoto")]));
-        await host.ExecuteAsync(new ReplaceInstallationToolsCommand(clientId, files, 1, [Tool("FileTools.SaveFile")]));
+        await host.ExecuteAsync(new ReplaceMemberToolsCommand(clientId, camera, 3, [Tool("Camera.TakePhoto")]));
+        await host.ExecuteAsync(new ReplaceMemberToolsCommand(clientId, files, 1, [Tool("FileTools.SaveFile")]));
 
-        await host.ExecuteAsync(new ReplaceInstallationToolsCommand(clientId, camera, 2, [Tool("Camera.Old")]));
-        Assert.Equal(["Camera.TakePhoto", "FileTools.SaveFile"], (await ToolsAsync(host, clientId)).Select(t => t.Name));
+        await host.ExecuteAsync(new ReplaceMemberToolsCommand(clientId, camera, 2, [Tool("Camera.Old")]));
+        Assert.Equal(["Camera.TakePhoto", "FileTools.SaveFile"], await ToolsAsync(host, clientId));
 
-        await host.ExecuteAsync(new ReplaceInstallationToolsCommand(clientId, camera, 4, []));
-        Assert.Equal(["FileTools.SaveFile"], (await ToolsAsync(host, clientId)).Select(t => t.Name));
+        await host.ExecuteAsync(new ReplaceMemberToolsCommand(clientId, camera, 4, []));
+        Assert.Equal(["FileTools.SaveFile"], await ToolsAsync(host, clientId));
 
-        // the version stays after the tools are gone, so a late older state does not bring them back
-        await host.ExecuteAsync(new ReplaceInstallationToolsCommand(clientId, camera, 3, [Tool("Camera.TakePhoto")]));
-        Assert.Equal(["FileTools.SaveFile"], (await ToolsAsync(host, clientId)).Select(t => t.Name));
+        // the sequence stays after the tools are gone, so a late older state does not bring them back
+        await host.ExecuteAsync(new ReplaceMemberToolsCommand(clientId, camera, 3, [Tool("Camera.TakePhoto")]));
+        Assert.Equal(["FileTools.SaveFile"], await ToolsAsync(host, clientId));
     }
 
     [Fact]

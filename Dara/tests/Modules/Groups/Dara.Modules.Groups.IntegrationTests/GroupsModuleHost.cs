@@ -1,22 +1,28 @@
-using Dara.BuildingBlocks.Infrastructure.Configuration;
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.Queries;
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 using Dara.BuildingBlocks.Integration;
-using Dara.Modules.Orchestration.Application;
-using Dara.Modules.Orchestration.Infrastructure;
-using Dara.Modules.Orchestration.Infrastructure.AgentRuns.Generation;
-using Dara.Modules.Orchestration.Integration;
-using Dara.Modules.Orchestration.IntegrationTests.Fakes;
+using Dara.Modules.Authorization.Infrastructure;
+using Dara.Modules.Groups.Application;
+using Dara.Modules.Groups.Application.Ports;
+using Dara.Modules.Groups.Infrastructure;
+using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
+using Dara.Modules.Groups.Integration.AgentRuns;
+using Dara.Modules.Groups.Integration.GroupMessages;
+using Dara.Modules.Groups.Integration.MemberToolCalls;
+using Dara.Modules.Groups.IntegrationTests.Fakes;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
-namespace Dara.Modules.Orchestration.IntegrationTests;
+namespace Dara.Modules.Groups.IntegrationTests;
 
-// the orchestration module alone with its outbox and inbox loops and a scripted model, it keeps every event it publishes
-public class OrchestrationModuleHost : IAsyncDisposable
+// the groups module alone with its outbox, inbox and timeout loops and a scripted model, it keeps every event of a run it
+// publishes; the graph builder is the one of authorization, but nothing builds it, so the relations are not checked here
+public class GroupsModuleHost : IAsyncDisposable
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(25);
@@ -24,44 +30,47 @@ public class OrchestrationModuleHost : IAsyncDisposable
     private readonly IReadOnlyList<IHostedService> _workers;
     private readonly PublishedEvents _published = new();
 
-    // no connection string keeps the module in memory; retries in milliseconds, so a test with a failing handler does
-    // not wait seconds
-    private static readonly IConfiguration Configuration = new ConfigurationBuilder()
+    // no connection string keeps the module in memory; retries in milliseconds, so a test with a failing handler does not
+    // wait seconds; a random key for the api keys of the accounts
+    private static IConfiguration CreateConfiguration() => new ConfigurationBuilder()
         .AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Messaging:Retry:BaseDelay"] = "00:00:00.010",
-            ["Messaging:Retry:MaxDelay"] = "00:00:00.200"
+            ["Messaging:Retry:MaxDelay"] = "00:00:00.200",
+            ["Modules:Groups:ApiKeyProtection:Key"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
         })
         .Build();
 
     public InMemoryEventBus EventBus { get; } = new();
-    public OrchestrationCompositionRoot Root { get; }
+    public GroupsCompositionRoot Root { get; }
     public ScriptedChatClientProvider Model { get; }
+    public FakeClientConnections Connections { get; } = new();
 
     public IReadOnlyList<IIntegrationEvent> Published => _published.Snapshot();
 
-    private OrchestrationModuleHost(ScriptedChatClientProvider model)
+    private GroupsModuleHost(ScriptedChatClientProvider model)
     {
         Model = model;
-        Root = new OrchestrationCompositionRoot([model], new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5));
+        Root = new GroupsCompositionRoot(Connections, [model], new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5));
 
-        Root.Initialize(Configuration, EventBus);
+        Root.Initialize(CreateConfiguration(), EventBus, AuthorizationCompositionRoot.GetBuilder());
         EventBus.Subscribe<AgentRunStartedIntegrationEvent>(_published);
         EventBus.Subscribe<ExecutionPlanCreatedIntegrationEvent>(_published);
         EventBus.Subscribe<ExecutionPlanGenerationFailedIntegrationEvent>(_published);
-        EventBus.Subscribe<ExecutionPlanApprovedIntegrationEvent>(_published);
-        EventBus.Subscribe<AgentRunRejectedIntegrationEvent>(_published);
+        EventBus.Subscribe<AgentRunStatusChangedIntegrationEvent>(_published);
         EventBus.Subscribe<PlanStepStatusChangedIntegrationEvent>(_published);
         EventBus.Subscribe<AgentRunEndedIntegrationEvent>(_published);
+        EventBus.Subscribe<ToolCallAssignedIntegrationEvent>(_published);
+        EventBus.Subscribe<GroupMessageSentIntegrationEvent>(_published);
 
-        // the outbox, inbox and internal commands workers of the module, started and stopped by this host
+        // the outbox, inbox, internal commands and timeout workers of the module, started and stopped by this host
         using (var scope = Root.CreateScope())
             _workers = scope.ServiceProvider.GetServices<IHostedService>().ToList();
     }
 
-    public static async Task<OrchestrationModuleHost> StartAsync(CancellationToken cancellationToken, params ScriptedRound[] rounds)
+    public static async Task<GroupsModuleHost> StartAsync(CancellationToken cancellationToken, params ScriptedRound[] rounds)
     {
-        var host = new OrchestrationModuleHost(new ScriptedChatClientProvider(rounds));
+        var host = new GroupsModuleHost(new ScriptedChatClientProvider(rounds));
         foreach (var worker in host._workers)
             await worker.StartAsync(cancellationToken);
 
@@ -72,13 +81,19 @@ public class OrchestrationModuleHost : IAsyncDisposable
     public async Task ExecuteAsync<TCommand>(TCommand command) where TCommand : ICommand
     {
         await using var scope = Root.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<IOrchestrationModule>().ExecuteCommandAsync(command);
+        await scope.ServiceProvider.GetRequiredService<IGroupsModule>().ExecuteCommandAsync(command);
+    }
+
+    public async Task<TResult> ExecuteAsync<TCommand, TResult>(TCommand command) where TCommand : ICommand<TResult>
+    {
+        await using var scope = Root.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<IGroupsModule>().ExecuteCommandAsync<TCommand, TResult>(command);
     }
 
     public async Task<TResult> QueryAsync<TQuery, TResult>(TQuery query) where TQuery : IQuery<TResult>
     {
         await using var scope = Root.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<IOrchestrationModule>().ExecuteQueryAsync<TQuery, TResult>(query);
+        return await scope.ServiceProvider.GetRequiredService<IGroupsModule>().ExecuteQueryAsync<TQuery, TResult>(query);
     }
 
     // reads module state that the module api has no query for
@@ -126,15 +141,32 @@ public class OrchestrationModuleHost : IAsyncDisposable
         await Root.DisposeAsync();
     }
 
+    // the hub of the host in the tests: a test says which clients are connected
+    public class FakeClientConnections : IClientConnections
+    {
+        private readonly ConcurrentDictionary<Guid, bool> _connected = new();
+
+        public void Connect(params Guid[] clientIds)
+        {
+            foreach (var clientId in clientIds)
+                _connected[clientId] = true;
+        }
+
+        public void Disconnect(Guid clientId) => _connected.TryRemove(clientId, out _);
+
+        public bool IsConnected(Guid clientId) => _connected.ContainsKey(clientId);
+    }
+
     // the outbox loop publishes on its own thread
     private class PublishedEvents :
         IIntegrationEventHandler<AgentRunStartedIntegrationEvent>,
         IIntegrationEventHandler<ExecutionPlanCreatedIntegrationEvent>,
         IIntegrationEventHandler<ExecutionPlanGenerationFailedIntegrationEvent>,
-        IIntegrationEventHandler<ExecutionPlanApprovedIntegrationEvent>,
-        IIntegrationEventHandler<AgentRunRejectedIntegrationEvent>,
+        IIntegrationEventHandler<AgentRunStatusChangedIntegrationEvent>,
         IIntegrationEventHandler<PlanStepStatusChangedIntegrationEvent>,
-        IIntegrationEventHandler<AgentRunEndedIntegrationEvent>
+        IIntegrationEventHandler<AgentRunEndedIntegrationEvent>,
+        IIntegrationEventHandler<ToolCallAssignedIntegrationEvent>,
+        IIntegrationEventHandler<GroupMessageSentIntegrationEvent>
     {
         private readonly List<IIntegrationEvent> _events = new();
         private readonly Lock _lock = new();
@@ -142,10 +174,11 @@ public class OrchestrationModuleHost : IAsyncDisposable
         public Task HandleAsync(AgentRunStartedIntegrationEvent integrationEvent) => Add(integrationEvent);
         public Task HandleAsync(ExecutionPlanCreatedIntegrationEvent integrationEvent) => Add(integrationEvent);
         public Task HandleAsync(ExecutionPlanGenerationFailedIntegrationEvent integrationEvent) => Add(integrationEvent);
-        public Task HandleAsync(ExecutionPlanApprovedIntegrationEvent integrationEvent) => Add(integrationEvent);
-        public Task HandleAsync(AgentRunRejectedIntegrationEvent integrationEvent) => Add(integrationEvent);
+        public Task HandleAsync(AgentRunStatusChangedIntegrationEvent integrationEvent) => Add(integrationEvent);
         public Task HandleAsync(PlanStepStatusChangedIntegrationEvent integrationEvent) => Add(integrationEvent);
         public Task HandleAsync(AgentRunEndedIntegrationEvent integrationEvent) => Add(integrationEvent);
+        public Task HandleAsync(ToolCallAssignedIntegrationEvent integrationEvent) => Add(integrationEvent);
+        public Task HandleAsync(GroupMessageSentIntegrationEvent integrationEvent) => Add(integrationEvent);
 
         public IReadOnlyList<IIntegrationEvent> Snapshot()
         {

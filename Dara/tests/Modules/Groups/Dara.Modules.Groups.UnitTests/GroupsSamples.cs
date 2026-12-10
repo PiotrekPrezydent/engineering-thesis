@@ -8,21 +8,6 @@ using Dara.Modules.Groups.Domain.Types;
 
 namespace Dara.Modules.Groups.UnitTests;
 
-// a method of a plugin before an installation offers it
-internal record SampleFunction(string Name, string Description, IReadOnlyList<ToolParameter> Parameters, TypeDescriptor? Returns);
-
-// a client with the tools of one installation
-internal record SampleClient(Member Member)
-{
-    public MemberId Id => Member.Id;
-
-    // as an agent run takes it
-    public MemberSnapshot Snapshot => new(Member.Id, Member.UserId, Member.Name,
-        Member.Installations.SelectMany(i => i.Tools.Select(t => RunTool.From(i.Id, t))).ToList());
-
-    public RunTool Tool(string functionName) => Snapshot.Tools.Single(t => t.ToolId.MethodKey == functionName);
-}
-
 // two clients with a few functions and a group around them; each test breaks one thing
 internal static class GroupsSamples
 {

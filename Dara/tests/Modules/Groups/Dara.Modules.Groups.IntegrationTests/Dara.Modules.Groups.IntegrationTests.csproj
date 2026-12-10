@@ -5,7 +5,7 @@
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
-        <RootNamespace>Dara.Modules.Orchestration.IntegrationTests</RootNamespace>
+        <RootNamespace>Dara.Modules.Groups.IntegrationTests</RootNamespace>
         <IsPackable>false</IsPackable>
     </PropertyGroup>
 
@@ -18,8 +18,8 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\..\..\src\Modules\Orchestration\Dara.Modules.Orchestration.Infrastructure\Dara.Modules.Orchestration.Infrastructure.csproj" />
-        <ProjectReference Include="..\..\..\..\src\Shared\Dara.Contracts\Dara.Contracts.csproj" />
+        <ProjectReference Include="..\..\..\..\src\Modules\Authorization\Dara.Modules.Authorization.Infrastructure\Dara.Modules.Authorization.Infrastructure.csproj" />
+        <ProjectReference Include="..\..\..\..\src\Modules\Groups\Dara.Modules.Groups.Infrastructure\Dara.Modules.Groups.Infrastructure.csproj" />
     </ItemGroup>
 
 </Project>

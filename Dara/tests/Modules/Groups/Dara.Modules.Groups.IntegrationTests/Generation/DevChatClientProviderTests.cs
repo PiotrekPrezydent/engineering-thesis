@@ -1,11 +1,12 @@
 using System.Text.Json;
-using Dara.Modules.Orchestration.Application.AgentRuns.GenerateExecutionPlan;
-using Dara.Modules.Orchestration.Infrastructure.AgentRuns.Generation;
+using Dara.Modules.Groups.Application.AgentRuns.Planning;
+using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
+using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
-using static Dara.Modules.Orchestration.IntegrationTests.Generation.GenerationSamples;
+using static Dara.Modules.Groups.IntegrationTests.Generation.GenerationSamples;
 
-namespace Dara.Modules.Orchestration.IntegrationTests.Generation;
+namespace Dara.Modules.Groups.IntegrationTests.Generation;
 
 // the offline dev model on a fake tool list, no network and no api key
 public class DevChatClientProviderTests
@@ -87,7 +88,7 @@ public class DevChatClientProviderTests
     {
         var generator = new ExecutionPlanGenerator([new DevChatClientProvider()], new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5),
             NullLogger<ExecutionPlanGenerator>.Instance);
-        var request = Request(apiKey: "", provider: DevChatClientProvider.Name, model: "") with { Prompt = "BobsPhone_Battery_GetLevel {}" };
+        var request = Request(apiKey: "", provider: DevChatClientProvider.Name, model: "") with { PromptText = "BobsPhone_Battery_GetLevel {}" };
 
         var generated = await generator.GenerateAsync(request, TestContext.Current.CancellationToken);
 
@@ -95,16 +96,16 @@ public class DevChatClientProviderTests
     }
 
     [Fact]
-    public async Task TheGeneratorFailsReadablyForAPromptOfAnotherForm()
+    public async Task TheGeneratorAnswersAPromptOfAnotherFormWithTheExpectedForm()
     {
         var generator = new ExecutionPlanGenerator([new DevChatClientProvider()], new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5),
             NullLogger<ExecutionPlanGenerator>.Instance);
-        var request = Request(apiKey: "", provider: DevChatClientProvider.Name, model: "") with { Prompt = "make me a coffee" };
+        var request = Request(apiKey: "", provider: DevChatClientProvider.Name, model: "") with { PromptText = "make me a coffee" };
 
         var generated = await generator.GenerateAsync(request, TestContext.Current.CancellationToken);
 
-        var failed = Assert.IsType<PlanGenerationFailed>(generated);
-        Assert.Contains("<tool> <json arguments>", failed.Reason);
-        Assert.Contains("BobsPhone_Battery_GetLevel", failed.Reason);
+        var answered = Assert.IsType<TextAnswered>(generated);
+        Assert.Contains("<tool> <json arguments>", answered.Text);
+        Assert.Contains("BobsPhone_Battery_GetLevel", answered.Text);
     }
 }

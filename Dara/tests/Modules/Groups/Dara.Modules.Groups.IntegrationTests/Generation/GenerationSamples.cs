@@ -1,43 +1,66 @@
-using Dara.Modules.Orchestration.Application.AgentRuns.GenerateExecutionPlan;
-using Dara.Modules.Orchestration.Domain.AgentRuns;
-using Dara.Modules.Orchestration.Domain.Participants;
-using Dara.Modules.Orchestration.Domain.Types;
-using Dara.Modules.Orchestration.Infrastructure.AgentRuns.Generation;
+using Dara.Modules.Groups.Application.AgentRuns.Planning;
+using Dara.Modules.Groups.Domain.AgentOwners;
+using Dara.Modules.Groups.Domain.AgentRuns;
+using Dara.Modules.Groups.Domain.Members;
+using Dara.Modules.Groups.Domain.Members.Tools;
+using Dara.Modules.Groups.Domain.Types;
+using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
 
-namespace Dara.Modules.Orchestration.IntegrationTests.Generation;
+namespace Dara.Modules.Groups.IntegrationTests.Generation;
 
 // tools of two devices as a run freezes them
 internal static class GenerationSamples
 {
-    public static readonly ParticipantId PhoneId = new(Guid.NewGuid());
-    public static readonly ParticipantId LaptopId = new(Guid.NewGuid());
+    public static readonly MemberId PhoneId = new(Guid.NewGuid());
+    public static readonly MemberId LaptopId = new(Guid.NewGuid());
+    private static readonly UserId OwnerId = new(Guid.NewGuid());
 
-    public static RunTool Tool(ParticipantId participantId, string participantName, string name, IReadOnlyList<ToolParameter> parameters,
-        TypeDescription? returns = null, string? description = null)
+    // a tool with the member that runs it; every tool comes from an installation of its own
+    public sealed record SampleTool(MemberId MemberId, string MemberName, RunTool Tool)
     {
-        return new RunTool(new ToolId(Guid.NewGuid()), participantId, participantName, name, description ?? $"{name} description",
-            parameters, returns);
+        public ToolId ToolId => Tool.ToolId;
+
+        public static implicit operator RunTool(SampleTool tool) => tool.Tool;
     }
 
-    public static ToolParameter Required(string name, TypeDescription type) => new(name, $"{name} description", type, true, null);
+    public static SampleTool Tool(MemberId memberId, string memberName, string methodKey, IReadOnlyList<ToolParameter> parameters,
+        TypeDescriptor? returns = null, string? description = null)
+    {
+        return new SampleTool(memberId, memberName,
+            new RunTool(new ToolId(new InstallationId(Guid.NewGuid()), methodKey), description ?? $"{methodKey} description", parameters, returns));
+    }
 
-    public static ToolParameter Optional(string name, TypeDescription type, string? defaultJson) => new(name, $"{name} description", type, false, defaultJson);
+    // members in the order of their first tool
+    public static GroupSnapshot GroupOf(IEnumerable<SampleTool> tools, string name = "Home")
+    {
+        return new GroupSnapshot(name, tools
+            .GroupBy(t => t.MemberId)
+            .Select(g => new MemberSnapshot(g.Key, OwnerId, g.First().MemberName, g.Select(t => t.Tool).ToList()))
+            .ToList());
+    }
 
-    public static RunTool SaveFile { get; } = Tool(PhoneId, "Bob's phone", "FileTools.SaveFile",
+    public static ToolParameter Required(string name, TypeDescriptor type) => new(name, $"{name} description", type, true, null);
+
+    public static ToolParameter Optional(string name, TypeDescriptor type, string? defaultJson) => new(name, $"{name} description", type, false, defaultJson);
+
+    public static SampleTool SaveFile { get; } = Tool(PhoneId, "Bob's phone", "FileTools.SaveFile",
         [Required("path", new StringType { Pattern = "/.*" }), Required("content", new StringType())], new BooleanType());
 
-    public static RunTool GetLevel { get; } = Tool(PhoneId, "Bob's phone", "Battery.GetLevel", [],
+    public static SampleTool GetLevel { get; } = Tool(PhoneId, "Bob's phone", "Battery.GetLevel", [],
         new IntegerType { Minimum = 0, Maximum = 100 });
 
-    public static RunTool Notify { get; } = Tool(LaptopId, "Alice laptop", "Notifications.Notify",
+    public static SampleTool Notify { get; } = Tool(LaptopId, "Alice laptop", "Notifications.Notify",
         [Required("message", new StringType { MaxLength = 200 }), Optional("level", new IntegerType { Minimum = 1, Maximum = 3 }, "1")]);
 
-    public static IReadOnlyList<RunTool> Tools { get; } = [SaveFile, GetLevel, Notify];
+    public static IReadOnlyList<SampleTool> Tools { get; } = [SaveFile, GetLevel, Notify];
 
-    public static PlanGenerationRequest Request(string apiKey = "test-key", string provider = GoogleChatClientProvider.Name,
-        string model = "gemini-test", IReadOnlyList<RunTool>? tools = null)
+    public static GroupSnapshot SampleGroup { get; } = GroupOf(Tools);
+
+    public static PlanGenerationRequest Request(string? apiKey = "test-key", string provider = GoogleChatClientProvider.Name,
+        string model = "gemini-test", GroupSnapshot? group = null, string prompt = "save my battery level")
     {
-        return new PlanGenerationRequest("save my battery level", "Bob's phone",
-            new RunSettings("Home", provider, model, new Uri("http://localhost:11434")), apiKey, tools ?? Tools);
+        var configuration = new AgentConfigurationSnapshot(OwnerId, new AgentConfigurationId(Guid.NewGuid()), null, provider, model,
+            new Uri("http://localhost:11434"), "");
+        return new PlanGenerationRequest(prompt, "Bob's phone", configuration, apiKey, group ?? SampleGroup);
     }
 }

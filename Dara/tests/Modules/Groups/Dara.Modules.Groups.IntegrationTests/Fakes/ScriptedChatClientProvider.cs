@@ -1,13 +1,13 @@
-using Dara.Modules.Orchestration.Infrastructure.AgentRuns.Generation;
+using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
 using Microsoft.Extensions.AI;
 
-namespace Dara.Modules.Orchestration.IntegrationTests.Fakes;
+namespace Dara.Modules.Groups.IntegrationTests.Fakes;
 
 // stands in for the google provider, every plan generation gets the scripted client of the test
 public class ScriptedChatClientProvider : IChatClientProvider
 {
     private readonly Lock _lock = new();
-    private readonly List<(string ApiKey, string ModelName, Uri? Endpoint)> _clients = new();
+    private readonly List<(string? ApiKey, string ModelName, Uri? Endpoint)> _clients = new();
 
     public ScriptedChatClientProvider(params ScriptedRound[] rounds)
     {
@@ -18,7 +18,7 @@ public class ScriptedChatClientProvider : IChatClientProvider
 
     public ScriptedPlanningChatClient Client { get; private set; }
 
-    public IReadOnlyList<(string ApiKey, string ModelName, Uri? Endpoint)> CreatedClients
+    public IReadOnlyList<(string? ApiKey, string ModelName, Uri? Endpoint)> CreatedClients
     {
         get
         {
@@ -33,7 +33,7 @@ public class ScriptedChatClientProvider : IChatClientProvider
         Client = new ScriptedPlanningChatClient(rounds);
     }
 
-    public IChatClient Create(string apiKey, string modelName, Uri? endpoint)
+    public IChatClient Create(string? apiKey, string modelName, Uri? endpoint)
     {
         lock (_lock)
             _clients.Add((apiKey, modelName, endpoint));

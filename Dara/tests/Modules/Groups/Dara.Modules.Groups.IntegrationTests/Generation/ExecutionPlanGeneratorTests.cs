@@ -1,13 +1,14 @@
-using Dara.Modules.Orchestration.Application.AgentRuns.GenerateExecutionPlan;
-using Dara.Modules.Orchestration.Domain.AgentRuns.ToolCalls;
-using Dara.Modules.Orchestration.Infrastructure.AgentRuns.Generation;
-using Dara.Modules.Orchestration.IntegrationTests.Fakes;
+using Dara.Modules.Groups.Application.AgentRuns.Planning;
+using Dara.Modules.Groups.Domain.AgentRuns.ToolCalls;
+using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
+using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
+using Dara.Modules.Groups.IntegrationTests.Fakes;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
-using static Dara.Modules.Orchestration.IntegrationTests.Fakes.ScriptedPlanningChatClient;
-using static Dara.Modules.Orchestration.IntegrationTests.Generation.GenerationSamples;
+using static Dara.Modules.Groups.IntegrationTests.Fakes.ScriptedPlanningChatClient;
+using static Dara.Modules.Groups.IntegrationTests.Generation.GenerationSamples;
 
-namespace Dara.Modules.Orchestration.IntegrationTests.Generation;
+namespace Dara.Modules.Groups.IntegrationTests.Generation;
 
 // the generator on a scripted model, no test calls the api of a model provider
 public class ExecutionPlanGeneratorTests
@@ -108,6 +109,8 @@ public class ExecutionPlanGeneratorTests
         var failed = Assert.IsType<PlanGenerationFailed>(await GenerateAsync(generator));
 
         Assert.Equal("the model left a call with an error: Error: level must be at most 3", failed.Reason);
+        // both rounds reached the model
+        Assert.Equal(2 * RoundInputTokens, failed.Usage?.InputTokens);
     }
 
     [Fact]
@@ -122,13 +125,14 @@ public class ExecutionPlanGeneratorTests
     }
 
     [Fact]
-    public async Task TextAnswerWithoutCallsIsAFailure()
+    public async Task TextAnswerWithoutCallsIsATextAnswerWithItsTokens()
     {
         var (generator, _) = Create(Text("I need to know which file."));
 
-        var failed = Assert.IsType<PlanGenerationFailed>(await GenerateAsync(generator));
+        var answered = Assert.IsType<TextAnswered>(await GenerateAsync(generator));
 
-        Assert.Equal("the model proposed no calls: I need to know which file.", failed.Reason);
+        Assert.Equal("I need to know which file.", answered.Text);
+        Assert.Equal((RoundInputTokens, RoundOutputTokens), (answered.Usage.InputTokens, answered.Usage.OutputTokens));
     }
 
     [Fact]
@@ -155,9 +159,9 @@ public class ExecutionPlanGeneratorTests
     }
 
     [Theory]
-    [InlineData("", "google", "gemini", "the group has no api key")]
-    [InlineData("key", "openai", "gpt", "unknown chat client provider 'openai'")]
-    [InlineData("key", "google", " ", "the group has no model name")]
+    [InlineData("", "google", "gemini", "the agent configuration has no api key")]
+    [InlineData("key", "openai", "gpt", "unknown model provider 'openai'")]
+    [InlineData("key", "google", " ", "the agent configuration has no model name")]
     public async Task MissingSettingsFailWithoutCallingTheModel(string apiKey, string provider, string modelName, string reason)
     {
         var (generator, model) = Create(Calls((GetLevelAlias, "{}")));
@@ -168,14 +172,15 @@ public class ExecutionPlanGeneratorTests
         Assert.Empty(model.CreatedClients);
     }
 
+    // no device is connected, the agent still answers
     [Fact]
-    public async Task RunWithoutToolsFailsWithoutCallingTheModel()
+    public async Task RunWithoutToolsGetsATextAnswer()
     {
-        var (generator, model) = Create(Calls((GetLevelAlias, "{}")));
+        var (generator, model) = Create(Text("Nothing can run now."));
 
-        var failed = Assert.IsType<PlanGenerationFailed>(await GenerateAsync(generator, Request(tools: [])));
+        var answered = Assert.IsType<TextAnswered>(await GenerateAsync(generator, Request(group: GroupOf([]))));
 
-        Assert.Equal("no participant of the group has tools", failed.Reason);
-        Assert.Empty(model.CreatedClients);
+        Assert.Equal("Nothing can run now.", answered.Text);
+        Assert.Empty(model.Client.Requests.Single().Tools);
     }
 }
