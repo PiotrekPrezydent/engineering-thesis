@@ -7,7 +7,7 @@ public class TypeDescriptionAcceptsTests
     private static readonly StringType Text = new();
     private static readonly IntegerType Integer = new();
 
-    public static TheoryData<TypeDescription> Samples =>
+    public static TheoryData<TypeDescriptor> Samples =>
     [
         new StringType { Format = "uuid", IsNullable = true },
         new StringType { Pattern = "^[a-z]+$", MinLength = 1, MaxLength = 5 },
@@ -22,7 +22,7 @@ public class TypeDescriptionAcceptsTests
 
     [Theory]
     [MemberData(nameof(Samples))]
-    public void TypeAcceptsItself(TypeDescription type)
+    public void TypeAcceptsItself(TypeDescriptor type)
     {
         Assert.True(type.Accepts(type));
     }

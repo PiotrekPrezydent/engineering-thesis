@@ -10,32 +10,36 @@ public class FileStorageServerTests
     public void CreatedServerKeepsTrimmedValues()
     {
         var id = new FileStorageServerId(Guid.NewGuid());
+        var owner = User();
 
-        var server = FileStorageServer.Create(" Dara storage ", " dara-storage ", " http://localhost:5290/dara-plugins/ ",
-            """{"apiKey":"key"}""", isDefault: true, id);
+        var server = FileStorageServer.CreateDefault(id, owner, " Dara storage ", " dara-storage ", " http://localhost:5290/dara-plugins/ ",
+            """{"apiKey":"key"}""");
 
         Assert.Equal(id, server.Id);
+        Assert.Equal(owner, server.OwnerId);
         Assert.Equal("Dara storage", server.Name);
-        Assert.Equal("dara-storage", server.TypeName);
+        Assert.Equal("dara-storage", server.ServerTypeName);
         Assert.Equal("http://localhost:5290/dara-plugins", server.Url);
         Assert.Equal("""{"apiKey":"key"}""", server.AuthConfig);
         Assert.True(server.IsDefault);
+        Assert.False(server.IsRemoved);
     }
 
     [Fact]
     public void EmptyAuthConfigIsAnEmptyObject()
     {
-        var server = FileStorageServer.Create("Local", "memory", "http://localhost", null, isDefault: false);
+        var server = FileStorageServer.Register(User(), "Local", "memory", "http://localhost", null);
 
         Assert.Equal("{}", server.AuthConfig);
         Assert.NotEqual(Guid.Empty, server.Id.Value);
+        Assert.False(server.IsDefault);
     }
 
     [Fact]
     public void NameAndTypeMustBeProvided()
     {
-        AssertBroken<StorageServerNameMustBeProvidedRule>(() => FileStorageServer.Create(" ", "dara-storage", "http://localhost", null, false));
-        AssertBroken<StorageServerTypeMustBeProvidedRule>(() => FileStorageServer.Create("Local", "", "http://localhost", null, false));
+        AssertBroken<StorageServerNameMustBeProvidedRule>(() => FileStorageServer.Register(User(), " ", "dara-storage", "http://localhost", null));
+        AssertBroken<StorageServerTypeMustBeProvidedRule>(() => FileStorageServer.Register(User(), "Local", "", "http://localhost", null));
     }
 
     [Theory]
@@ -45,7 +49,7 @@ public class FileStorageServerTests
     [InlineData("ftp://localhost/dara-plugins")]
     public void UrlMustBeAbsoluteHttp(string url)
     {
-        AssertBroken<StorageServerUrlMustBeAbsoluteRule>(() => FileStorageServer.Create("Local", "dara-storage", url, null, false));
+        AssertBroken<StorageServerUrlMustBeAbsoluteRule>(() => FileStorageServer.Register(User(), "Local", "dara-storage", url, null));
     }
 
     [Theory]
@@ -55,7 +59,7 @@ public class FileStorageServerTests
     public void AuthConfigMustBeJsonObject(string authConfig)
     {
         AssertBroken<StorageServerAuthConfigMustBeJsonObjectRule>(
-            () => FileStorageServer.Create("Local", "dara-storage", "http://localhost", authConfig, false));
+            () => FileStorageServer.Register(User(), "Local", "dara-storage", "http://localhost", authConfig));
     }
 
     [Fact]

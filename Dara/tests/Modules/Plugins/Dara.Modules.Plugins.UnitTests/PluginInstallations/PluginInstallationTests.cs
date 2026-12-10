@@ -1,29 +1,32 @@
-using Dara.Modules.Plugins.Domain.ClientPluginRegistries;
-using Dara.Modules.Plugins.Domain.CollectionSubscribers;
 using Dara.Modules.Plugins.Domain.Common;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
 using Dara.Modules.Plugins.Domain.PluginInstallations.Events;
 using Dara.Modules.Plugins.Domain.PluginInstallations.Rules;
+using Dara.Modules.Plugins.Domain.PluginInstallations.Settings;
 using Dara.Modules.Plugins.Domain.Plugins;
+using Dara.Modules.Plugins.Domain.Plugins.Releases;
 using Dara.Modules.Plugins.Domain.Plugins.Rules;
+using Dara.Modules.Plugins.Domain.Plugins.Signatures;
+using Dara.Modules.Plugins.Domain.Subscribers;
 using static Dara.Modules.Plugins.UnitTests.PluginSamples;
 
 namespace Dara.Modules.Plugins.UnitTests.PluginInstallations;
 
 public class PluginInstallationTests
 {
-    private static readonly FunctionSignature Delete = Function("Files", "Delete", Parameter("path"));
-    private static readonly FunctionSignature Copy = Function("Files", "Copy", Parameter("from"), Parameter("to"));
+    private static readonly MethodSignature Delete = Method("Files", "Delete", Parameter("path"), Parameter("count", Integer with { Minimum = 1 }));
 
     private readonly Plugin _plugin;
     private readonly PluginInstallation _installation;
 
     public PluginInstallationTests()
     {
-        var collection = Collection();
-        _plugin = collection.AddSample(contents: Contents('a', [SaveFile, Delete]));
-        var owner = CollectionSubscriber.Create(User(), [collection.Id]);
-        _installation = ClientPluginRegistry.Create(new ClientId(Guid.NewGuid()), owner.Id).AddPlugin(_plugin, owner);
+        _plugin = Sample(Contents('a', [SaveFile, Delete]),
+        [
+            Describe("Files.Save", "Saves a file", DescribeParameter("path", isConfigurable: true, isHidden: true)),
+            Describe("Files.Delete", "Deletes files", DescribeParameter("count", isConfigurable: true))
+        ]);
+        _installation = PluginInstallation.Create(PluginSubscriber.Register(new ClientId(Guid.NewGuid()), User()), _plugin);
     }
 
     private void Confirm()
@@ -31,22 +34,16 @@ public class PluginInstallationTests
         _installation.ConfirmInstalled(_plugin, _installation.TargetReleaseId, _plugin.FindRelease(_installation.TargetReleaseId)!.Hash);
     }
 
-    private void ConfirmAndEnable()
-    {
-        Confirm();
-        _installation.Enable();
-    }
-
     [Fact]
-    public void ConfirmationInstallsTheTargetWithDisabledFunctions()
+    public void ConfirmationInstallsTheTarget()
     {
+        Assert.Equal(InstallationStatus.Pending, _installation.Status);
+
         Confirm();
 
         Assert.Equal(InstallationStatus.Installed, _installation.Status);
         Assert.Equal(_installation.TargetReleaseId, _installation.InstalledReleaseId);
-        Assert.Equal(["Files.Save", "Files.Delete"], _installation.Functions.Select(f => f.FunctionName));
-        Assert.All(_installation.Functions, f => Assert.False(f.IsEnabled));
-        Assert.Equal(2, _installation.Version);
+        Assert.Empty(_installation.Settings);
     }
 
     [Fact]
@@ -67,7 +64,6 @@ public class PluginInstallationTests
 
         Confirm();
 
-        Assert.Equal(2, _installation.Version);
         Assert.Empty(_installation.DomainEvents);
     }
 
@@ -80,127 +76,67 @@ public class PluginInstallationTests
     }
 
     [Fact]
-    public void EnablingNeedsConfirmedRelease()
-    {
-        AssertBroken<PluginMustBeInstalledToEnableRule>(() => _installation.Enable());
-
-        ConfirmAndEnable();
-
-        Assert.True(_installation.IsEnabled);
-    }
-
-    [Fact]
-    public void FunctionsChangeOnlyOnEnabledPlugin()
+    public void EveryChangeIsOneEvent()
     {
         Confirm();
+        _installation.ChangeSettings(_plugin, [new DisableMethod("Files.Save")]);
 
-        AssertBroken<PluginMustBeEnabledToChangeFunctionsRule>(() => _installation.EnableFunction("Files.Save"));
-
-        _installation.Enable();
-        _installation.EnableFunction("Files.Save");
-
-        Assert.True(_installation.Functions.Single(f => f.FunctionName == "Files.Save").IsEnabled);
-        AssertBroken<FunctionMustBelongToInstallationRule>(() => _installation.EnableFunction("Files.Load"));
+        Assert.Equal(3, _installation.DomainEvents.OfType<PluginInstallationChangedDomainEvent>().Count());
     }
 
     [Fact]
-    public void AvailableFunctionsNeedEnabledPluginAndFunction()
+    public void UpdateKeepsTheInstalledReleaseUntilConfirmed()
     {
-        Assert.Empty(_installation.GetAvailableFunctions());
-        ConfirmAndEnable();
-        Assert.Empty(_installation.GetAvailableFunctions());
+        Confirm();
+        var first = _installation.InstalledReleaseId;
+        _plugin.Upload(Contents('b'));
 
-        _installation.EnableFunction("Files.Save");
-
-        Assert.Equal(["Files.Save"], _installation.GetAvailableFunctions().Select(f => f.FunctionName));
-    }
-
-    [Fact]
-    public void DisablingPluginKeepsFunctionFlags()
-    {
-        ConfirmAndEnable();
-        _installation.EnableFunction("Files.Delete");
-
-        _installation.Disable();
-        Assert.Empty(_installation.GetAvailableFunctions());
-
-        _installation.Enable();
-        Assert.Equal(["Files.Delete"], _installation.GetAvailableFunctions().Select(f => f.FunctionName));
-    }
-
-    [Fact]
-    public void EveryChangeIsOneEventWithTheNextVersion()
-    {
-        ConfirmAndEnable();
-        _installation.EnableFunction("Files.Save");
-        _installation.EnableFunction("Files.Save");
-        _installation.Enable();
-
-        var versions = _installation.DomainEvents.OfType<PluginInstallationChangedDomainEvent>().Select(e => e.Version);
-        Assert.Equal([1, 2, 3, 4], versions);
-        Assert.Equal(4, _installation.Version);
-    }
-
-    [Fact]
-    public void UpdateKeepsOldFunctionsUntilConfirmed()
-    {
-        ConfirmAndEnable();
-        _installation.EnableFunction("Files.Save");
-        _plugin.Upload(Contents('b', [SaveFile, Copy]));
-
-        _installation.UpdateToRelease(_plugin, _plugin.CurrentReleaseId);
+        _installation.ChangeTarget(_plugin, _plugin.CurrentReleaseId);
 
         Assert.Equal(InstallationStatus.Updating, _installation.Status);
-        Assert.Equal(["Files.Save", "Files.Delete"], _installation.Functions.Select(f => f.FunctionName));
-        Assert.Equal(["Files.Save"], _installation.GetAvailableFunctions().Select(f => f.FunctionName));
+        Assert.Equal(first, _installation.InstalledReleaseId);
     }
 
     [Fact]
-    public void ConfirmedUpdateKeepsIdsAndFlagsByName()
+    public void ConfirmedUpdateKeepsSettings()
     {
-        ConfirmAndEnable();
-        _installation.EnableFunction("Files.Save");
-        var saveId = _installation.Functions.Single(f => f.FunctionName == "Files.Save").Id;
-        _plugin.Upload(Contents('b', [SaveFile, Copy]));
-        _installation.UpdateToRelease(_plugin, _plugin.CurrentReleaseId);
+        Confirm();
+        _installation.ChangeSettings(_plugin, [new DisableMethod("Files.Save"), new DisableMethod("Files.Delete")]);
+        _plugin.Upload(Contents('b', [SaveFile]));
+        _installation.ChangeTarget(_plugin, _plugin.CurrentReleaseId);
 
         Confirm();
 
         Assert.Equal(InstallationStatus.Installed, _installation.Status);
-        Assert.Equal(["Files.Save", "Files.Copy"], _installation.Functions.Select(f => f.FunctionName));
-        var save = _installation.Functions.Single(f => f.FunctionName == "Files.Save");
-        Assert.Equal(saveId, save.Id);
-        Assert.True(save.IsEnabled);
-        Assert.False(_installation.Functions.Single(f => f.FunctionName == "Files.Copy").IsEnabled);
+        Assert.Equal(["Files.Save", "Files.Delete"], _installation.Settings.Select(s => s.MethodKey));
     }
 
     [Fact]
     public void UpdateRules()
     {
-        AssertBroken<ReleaseMustDifferFromTargetRule>(() => _installation.UpdateToRelease(_plugin, _installation.TargetReleaseId));
-        AssertBroken<ReleaseMustBelongToPluginRule>(() => _installation.UpdateToRelease(_plugin, new PluginReleaseId(Guid.NewGuid())));
+        AssertBroken<ReleaseMustDifferFromTargetRule>(() => _installation.ChangeTarget(_plugin, _installation.TargetReleaseId));
+        AssertBroken<ReleaseMustBelongToPluginRule>(() => _installation.ChangeTarget(_plugin, new PluginReleaseId(Guid.NewGuid())));
 
         _plugin.Upload(Contents('b'));
         _plugin.Remove();
 
-        AssertBroken<PluginMustNotBeRemovedRule>(() => _installation.UpdateToRelease(_plugin, _plugin.CurrentReleaseId));
+        AssertBroken<PluginMustNotBeRemovedRule>(() => _installation.ChangeTarget(_plugin, _plugin.CurrentReleaseId));
     }
 
     [Fact]
-    public void FailureOfTargetKeepsOldFunctions()
+    public void FailureOfTargetKeepsTheInstalledRelease()
     {
-        ConfirmAndEnable();
-        _installation.EnableFunction("Files.Save");
+        Confirm();
         var first = _installation.TargetReleaseId;
         _plugin.Upload(Contents('b'));
-        _installation.UpdateToRelease(_plugin, _plugin.CurrentReleaseId);
+        _installation.ChangeTarget(_plugin, _plugin.CurrentReleaseId);
 
         AssertBroken<FailureMustConcernTargetRule>(() => _installation.ReportFailure(first, "late"));
         _installation.ReportFailure(_installation.TargetReleaseId, "missing dependency");
 
         Assert.Equal(InstallationStatus.Failed, _installation.Status);
         Assert.Equal("missing dependency", _installation.FailureReason);
-        Assert.Equal(["Files.Save"], _installation.GetAvailableFunctions().Select(f => f.FunctionName));
+        Assert.Equal(first, _installation.InstalledReleaseId);
 
         Confirm();
         Assert.Equal(InstallationStatus.Installed, _installation.Status);
@@ -208,51 +144,28 @@ public class PluginInstallationTests
     }
 
     [Fact]
-    public void VariableValueMustMatchItsType()
+    public void SettingsMustFitTheTargetReleaseAndItsDocumentation()
     {
-        var count = _plugin.DefineVariable("count", Integer with { Minimum = 1 }, "12");
+        _installation.ChangeSettings(_plugin, [new DefaultParameterValue("Files.Delete", "count", "5"), new FixedParameterValue("Files.Save", "path", "\"C:/docs\"")]);
 
-        _installation.SetVariable(_plugin, count, "5");
-
-        Assert.Equal("5", _installation.GetVariableValue(_plugin.FindVariable(count)!));
-        AssertBroken<ValueMustMatchTypeRule>(() => _installation.SetVariable(_plugin, count, "0"));
-        AssertBroken<VariableMustExistRule>(() => _installation.SetVariable(_plugin, new PluginVariableId(Guid.NewGuid()), "5"));
+        Assert.Equal(2, _installation.Settings.Count);
+        AssertBroken<ValueMustMatchTypeRule>(() => _installation.ChangeSettings(_plugin, [new DefaultParameterValue("Files.Delete", "count", "0")]));
+        AssertBroken<SettingMustMatchReleaseRule>(() => _installation.ChangeSettings(_plugin, [new DisableMethod("Files.Load")]));
+        AssertBroken<SettingMustMatchReleaseRule>(() => _installation.ChangeSettings(_plugin, [new FixedParameterValue("Files.Save", "size", "5")]));
+        AssertBroken<ParameterMustBeConfigurableRule>(() => _installation.ChangeSettings(_plugin, [new FixedParameterValue("Files.Save", "content", "\"x\"")]));
+        AssertBroken<ParameterMustBeConfigurableRule>(() => _installation.ChangeSettings(_plugin, [new DefaultParameterValue("Files.Save", "path", "\"x\"")]));
+        AssertBroken<OneSettingPerTargetRule>(() => _installation.ChangeSettings(_plugin,
+            [new DefaultParameterValue("Files.Delete", "count", "5"), new FixedParameterValue("Files.Delete", "count", "6")]));
+        Assert.Equal(2, _installation.Settings.Count);
     }
 
     [Fact]
-    public void ResetVariableBringsDefaultBack()
+    public void RepublishRaisesTheChange()
     {
-        var count = _plugin.DefineVariable("count", Integer, "12");
-        _installation.SetVariable(_plugin, count, "5");
-        _installation.SetVariable(_plugin, count, "6");
+        _installation.ClearDomainEvents();
 
-        Assert.Equal("6", Assert.Single(_installation.VariableValues).ValueJson);
-
-        _installation.ResetVariable(count);
-
-        Assert.Empty(_installation.VariableValues);
-        Assert.Equal("12", _installation.GetVariableValue(_plugin.FindVariable(count)!));
-    }
-
-    [Fact]
-    public void AutoUpdateNeedsPluginThatAllowsIt()
-    {
-        AssertBroken<PluginMustAllowAutoUpdateRule>(() => _installation.SetAutoUpdate(true, _plugin));
-
-        _plugin.SetAutoUpdatePolicy(true);
-        _installation.SetAutoUpdate(true, _plugin);
-        Assert.True(_installation.AutoUpdate);
-
-        _plugin.SetAutoUpdatePolicy(false);
-        _installation.SetAutoUpdate(false, _plugin);
-        Assert.False(_installation.AutoUpdate);
-    }
-
-    [Fact]
-    public void RepublishRaisesVersion()
-    {
         _installation.Republish();
 
-        Assert.Equal(2, _installation.Version);
+        Assert.IsType<PluginInstallationChangedDomainEvent>(Assert.Single(_installation.DomainEvents));
     }
 }
