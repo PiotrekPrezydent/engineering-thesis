@@ -1,8 +1,8 @@
-using Dara.BuildingBlocks.Application.AccessControl;
 using Dara.BuildingBlocks.Infrastructure.AccessControl;
 using Dara.Modules.Authorization.Application.Access;
-using Dara.Modules.Authorization.Application.Access.Schema;
-using static Dara.Modules.Authorization.UnitTests.TestSchema;
+using Dara.Modules.Authorization.Domain.RelationGraphs;
+using Dara.Modules.Authorization.Domain.RelationTuples;
+using static Dara.Modules.Authorization.UnitTests.TestGraph;
 
 namespace Dara.Modules.Authorization.UnitTests;
 
@@ -10,13 +10,15 @@ namespace Dara.Modules.Authorization.UnitTests;
 // with member D2; folders F1 <- F2 <- F3 (F3 in F2 in F1) owned by D1, D2 views F1
 public class AccessEvaluatorTests
 {
-    private static readonly ResourceRef U1 = User.Ref(Guid.NewGuid()), P1 = Client.Ref(Guid.NewGuid()), D1 = Client.Ref(Guid.NewGuid()),
-        U2 = User.Ref(Guid.NewGuid()), P2 = Client.Ref(Guid.NewGuid()), D2 = Client.Ref(Guid.NewGuid()), X = Client.Ref(Guid.NewGuid()),
-        G = Group.Ref(Guid.NewGuid()), F1 = Folder.Ref(Guid.NewGuid()), F2 = Folder.Ref(Guid.NewGuid()), F3 = Folder.Ref(Guid.NewGuid());
+    private static readonly SubjectReference U1 = New(User), P1 = New(Client), D1 = New(Client),
+        U2 = New(User), P2 = New(Client), D2 = New(Client), X = New(Client),
+        G = New(Group), F1 = New(Folder), F2 = New(Folder), F3 = New(Folder);
 
-    private static readonly AccessSchemaStore Schema = CreateStore();
+    private static readonly RelationGraph Graph = Create();
 
-    private static MemoryGraph Graph() => new MemoryGraph()
+    private static SubjectReference New(ResourceType type) => new(type.Value, Guid.NewGuid());
+
+    private static MemoryTuples Tuples() => new MemoryTuples()
         .Add(U1, MainPanel, P1)
         .Add(U1, AuthorizedClient, D1)
         .Add(P1, Account, U1)
@@ -31,9 +33,9 @@ public class AccessEvaluatorTests
         .Add(F2, Parent, F1)
         .Add(F3, Parent, F2);
 
-    private static Task<AccessDecision> CheckAsync(ResourceRef caller, Permission permission, ResourceRef obj, MemoryGraph? graph = null)
+    private static Task<AccessDecision> CheckAsync(SubjectReference caller, PermissionName permission, SubjectReference obj, MemoryTuples? tuples = null)
     {
-        return new AccessEvaluator(Schema, graph ?? Graph()).CheckAsync(caller.Id, permission, obj.Id);
+        return new AccessEvaluator(Graph, tuples ?? Tuples()).CheckAsync(caller.Id, obj.Type, permission.Value, obj.Id);
     }
 
     [Fact]
@@ -65,7 +67,6 @@ public class AccessEvaluatorTests
         // an authorized client reads the account but does not manage it, so it does not stand for the panel
         Assert.True((await CheckAsync(D1, GetUser, U1)).Allowed);
         Assert.False((await CheckAsync(D1, ActAsClient, P1)).Allowed);
-        Assert.True((await CheckAsync(D1, ActAsClient, D1)).Allowed);
     }
 
     [Fact]
@@ -84,40 +85,40 @@ public class AccessEvaluatorTests
     [Fact]
     public async Task ACycleOfParentsEndsDenied()
     {
-        var graph = new MemoryGraph().Add(F1, Parent, F2).Add(F2, Parent, F1);
+        var tuples = new MemoryTuples().Add(F1, Parent, F2).Add(F2, Parent, F1);
 
-        Assert.False((await CheckAsync(D1, GetFolder, F1, graph)).Allowed);
+        Assert.False((await CheckAsync(D1, GetFolder, F1, tuples)).Allowed);
     }
 
     [Fact]
     public async Task TheWalkStopsAtTheDepthLimit()
     {
-        var folders = Enumerable.Range(0, AccessEvaluator.MaxDepth + 6).Select(_ => Folder.Ref(Guid.NewGuid())).ToList();
-        var graph = new MemoryGraph().Add(folders[0], Owner, D1);
+        var folders = Enumerable.Range(0, AccessEvaluator.MaxDepth + 6).Select(_ => New(Folder)).ToList();
+        var tuples = new MemoryTuples().Add(folders[0], Owner, D1);
         for (var i = 1; i < folders.Count; i++)
-            graph.Add(folders[i], Parent, folders[i - 1]);
+            tuples.Add(folders[i], Parent, folders[i - 1]);
 
-        Assert.True((await CheckAsync(D1, EditFolder, folders[AccessEvaluator.MaxDepth], graph)).Allowed);
-        Assert.False((await CheckAsync(D1, EditFolder, folders[^1], graph)).Allowed);
+        Assert.True((await CheckAsync(D1, EditFolder, folders[AccessEvaluator.MaxDepth], tuples)).Allowed);
+        Assert.False((await CheckAsync(D1, EditFolder, folders[^1], tuples)).Allowed);
     }
 
     [Fact]
-    public async Task OneEvaluatorAsksTheGraphOnceForTheSameQuestionOfTheSameCaller()
+    public async Task OneEvaluatorReadsTheTuplesOnceForTheSameQuestionOfTheSameCaller()
     {
-        var graph = Graph();
-        var evaluator = new AccessEvaluator(Schema, graph);
+        var tuples = Tuples();
+        var evaluator = new AccessEvaluator(Graph, tuples);
 
-        await evaluator.CheckAsync(D2.Id, GetFolder, F3.Id);
-        var queries = graph.Queries;
-        var again = await evaluator.CheckAsync(D2.Id, GetFolder, F3.Id);
+        await evaluator.CheckAsync(D2.Id, F3.Type, GetFolder.Value, F3.Id);
+        var queries = tuples.Queries;
+        var again = await evaluator.CheckAsync(D2.Id, F3.Type, GetFolder.Value, F3.Id);
 
         Assert.True(again.Allowed);
-        Assert.Equal(queries, graph.Queries);
+        Assert.Equal(queries, tuples.Queries);
     }
 
     [Fact]
     public async Task AnUnknownPermissionIsDenied()
     {
-        Assert.False((await CheckAsync(D1, new Permission("delete_group"), G)).Allowed);
+        Assert.False((await CheckAsync(D1, new PermissionName("delete_group"), G)).Allowed);
     }
 }

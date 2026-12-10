@@ -1,3 +1,4 @@
+using Dara.BuildingBlocks.Infrastructure.AccessControl;
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Configuration.DataAccess;
@@ -7,24 +8,20 @@ using Dara.BuildingBlocks.Infrastructure.Configuration.Processing;
 using Dara.BuildingBlocks.Infrastructure.Configuration.References;
 using Dara.Modules.Authorization.Application;
 using Dara.Modules.Authorization.Application.Access;
-using Dara.Modules.Authorization.Application.Access.Schema;
+using Dara.Modules.Authorization.Domain.RelationGraphs;
 using Dara.Modules.Authorization.Infrastructure.Persistence;
-using Dara.Modules.Authorization.Infrastructure.Persistence.Schema;
+using Dara.Modules.Authorization.Infrastructure.RelationGraphs;
 using Dara.Modules.Authorization.Infrastructure.RelationTuples;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 
 namespace Dara.Modules.Authorization.Infrastructure;
 
 public class AuthorizationCompositionRoot : ModuleCompositionRootBase
 {
-    private readonly string _expectedSchemaFingerprint;
+    private RelationGraph _relationGraph = null!;
 
-    // the fingerprint of the merged access schema of the modules of this host; the schema itself comes from the database
-    public AuthorizationCompositionRoot(string expectedSchemaFingerprint)
-    {
-        _expectedSchemaFingerprint = expectedSchemaFingerprint;
-    }
+    // the host gives one builder to every module and initializes this module last, when the others have filled it
+    public static IRelationGraphBuilder GetBuilder() => new RelationGraphBuilder();
 
     protected override void ConfigureReferences(ModuleReferencesConfiguration.ModuleReferencesConfigurationBuilder builder)
     {
@@ -55,11 +52,15 @@ public class AuthorizationCompositionRoot : ModuleCompositionRootBase
         AddStandardMessaging<AuthorizationContext>(builder);
     }
 
+    // defines nothing, only builds what the other modules defined; a wrong graph stops the host here
+    protected override void ConfigureRelations(IRelationGraphBuilder graphBuilder)
+    {
+        _relationGraph = ((RelationGraphBuilder)graphBuilder).Build();
+    }
+
     protected override void ConfigureServices(IServiceCollection services)
     {
-        services.AddSingleton<AccessSchemaStore>();
-        services.AddSingleton<IHostedService>(sp => ActivatorUtilities.CreateInstance<AccessSchemaStartup>(sp, _expectedSchemaFingerprint));
-        services.AddScoped<IAccessSchemaRepository, AccessSchemaRepository>();
-        services.AddScoped<IRelationGraph, RelationGraph>();
+        services.AddSingleton(_relationGraph);
+        services.AddScoped<IRelationTupleReader, RelationTupleReader>();
     }
 }

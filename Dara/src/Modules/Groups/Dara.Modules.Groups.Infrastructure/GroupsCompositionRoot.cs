@@ -1,4 +1,5 @@
 using Dara.Modules.Identity.Integration;
+using Dara.BuildingBlocks.Infrastructure.AccessControl;
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.Modules.Groups.Domain.Groups.Events;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
@@ -42,5 +43,9 @@ public class GroupsCompositionRoot : ModuleCompositionRootBase
     protected override void ConfigureMessaging(ModuleMessagingConfiguration.ModuleMessagingConfigurationBuilder builder)
     {
         AddStandardMessaging<GroupsContext>(builder);
+    }
+
+    protected override void ConfigureRelations(IRelationGraphBuilder graphBuilder)
+    {
     }
 }

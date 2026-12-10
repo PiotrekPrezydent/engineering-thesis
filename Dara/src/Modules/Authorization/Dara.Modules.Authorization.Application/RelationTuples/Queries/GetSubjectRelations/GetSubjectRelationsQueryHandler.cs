@@ -8,7 +8,7 @@ namespace Dara.Modules.Authorization.Application.RelationTuples.Queries.GetSubje
 
 public class GetSubjectRelationsQueryHandler : IQueryHandler<GetSubjectRelationsQuery, List<RelationTupleDto>>
 {
-    // names from the schema of Identity; this module knows the other modules only by the names in the schema
+    // names from identity; this module knows the other modules only by the names in the graph
     private const string ClientType = "client";
     private const string UserType = "user";
 

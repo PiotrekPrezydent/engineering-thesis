@@ -1,33 +1,34 @@
-using Dara.BuildingBlocks.Application.AccessControl;
 using Dara.BuildingBlocks.Application.Queries;
-using Dara.Modules.Authorization.Application.Access.Schema;
+using Dara.Modules.Authorization.Domain.RelationGraphs;
 using Microsoft.Extensions.Logging;
 
 namespace Dara.Modules.Authorization.Application.Access.Queries.CheckPermission;
 
 public class CheckPermissionQueryHandler : IQueryHandler<CheckPermissionQuery, bool>
 {
-    private readonly AccessSchemaStore _schema;
-    private readonly IRelationGraph _graph;
+    private readonly RelationGraph _graph;
+    private readonly IRelationTupleReader _tuples;
     private readonly ILogger<CheckPermissionQueryHandler> _logger;
 
-    public CheckPermissionQueryHandler(AccessSchemaStore schema, IRelationGraph graph, ILogger<CheckPermissionQueryHandler> logger)
+    public CheckPermissionQueryHandler(RelationGraph graph, IRelationTupleReader tuples, ILogger<CheckPermissionQueryHandler> logger)
     {
-        _schema = schema;
         _graph = graph;
+        _tuples = tuples;
         _logger = logger;
     }
 
     public async Task<bool> HandleAsync(CheckPermissionQuery query)
     {
-        var permission = new Permission(query.Permission);
+        var resourceType = query.ResourceType.Value;
+        var permission = query.Permission.Value;
 
         // a mistake in the code of the host, a denial would hide it
-        if (_schema.FindPermission(permission) is null)
-            throw new InvalidOperationException($"No module declares permission {query.Permission}");
+        if (_graph.FindPermission(resourceType, permission) is null)
+            throw new InvalidOperationException($"No module declares permission {permission} on {resourceType}");
 
-        var decision = await new AccessEvaluator(_schema, _graph).CheckAsync(query.CallerId, permission, query.ObjectId);
-        _logger.LogDebug("{Permission} ON {ObjectId} FOR {CallerId}: {Via}", query.Permission, query.ObjectId, query.CallerId, decision.Via ?? "denied");
+        var decision = await new AccessEvaluator(_graph, _tuples).CheckAsync(query.CallerId, resourceType, permission, query.ObjectId);
+        _logger.LogDebug("{Permission} ON {ResourceType}:{ObjectId} FOR {CallerId}: {Via}",
+            permission, resourceType, query.ObjectId, query.CallerId, decision.Via ?? "denied");
         return decision.Allowed;
     }
 }

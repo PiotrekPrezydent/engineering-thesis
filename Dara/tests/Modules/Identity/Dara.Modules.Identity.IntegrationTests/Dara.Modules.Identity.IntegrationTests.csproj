@@ -18,6 +18,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\..\..\..\src\Modules\Authorization\Dara.Modules.Authorization.Infrastructure\Dara.Modules.Authorization.Infrastructure.csproj" />
         <ProjectReference Include="..\..\..\..\src\Modules\Identity\Dara.Modules.Identity.Infrastructure\Dara.Modules.Identity.Infrastructure.csproj" />
     </ItemGroup>
 

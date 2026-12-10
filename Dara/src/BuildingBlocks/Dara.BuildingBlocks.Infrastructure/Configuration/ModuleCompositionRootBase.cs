@@ -1,6 +1,7 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.Events;
 using Dara.BuildingBlocks.Application.Queries;
+using Dara.BuildingBlocks.Infrastructure.AccessControl;
 using Dara.BuildingBlocks.Infrastructure.Common;
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.BuildingBlocks.Infrastructure.Common.Types;
@@ -74,7 +75,7 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot, IDispo
             services.Dispose();
     }
 
-    public void Initialize(IConfiguration configuration, IEventBus eventBus)
+    public void Initialize(IConfiguration configuration, IEventBus eventBus, IRelationGraphBuilder graphBuilder)
     {
         Configuration = configuration;
         IServiceCollection services = new ServiceCollection();
@@ -111,6 +112,7 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot, IDispo
         processing.Accept(processingVisitor);
         messaging.Accept(messagingVisitor);
 
+        ConfigureRelations(graphBuilder);
         ConfigureServices(services);
 
         var moduleDeclaration = references.InfrastructureAssembly.GetFirstImplementationOfType(references.DeclaredModuleInterface.Value);
@@ -186,6 +188,9 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot, IDispo
     protected virtual void OnServiceProviderCreated(IServiceProvider serviceProvider)
     {
     }
+
+    // the resources of the module with their relations and permissions; runs before ConfigureServices
+    protected abstract void ConfigureRelations(IRelationGraphBuilder graphBuilder);
 
     // services of the module that the standard configuration does not register
     protected virtual void ConfigureServices(IServiceCollection services)

@@ -2,6 +2,7 @@ using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.Queries;
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
+using Dara.Modules.Authorization.Infrastructure;
 using Dara.Modules.Identity.Application;
 using Dara.Modules.Identity.Application.Clients.Commands.IssueClientLoginCode;
 using Dara.Modules.Identity.Application.Clients.Commands.RegisterClient;
@@ -36,7 +37,7 @@ public class IdentityModuleHost : IAsyncDisposable
     {
         Root = new IdentityCompositionRoot(options);
 
-        Root.Initialize(Configuration, EventBus);
+        Root.Initialize(Configuration, EventBus, AuthorizationCompositionRoot.GetBuilder());
 
         // the outbox, inbox and internal commands workers of the module, started and stopped by this host
         using (var scope = Root.CreateScope())

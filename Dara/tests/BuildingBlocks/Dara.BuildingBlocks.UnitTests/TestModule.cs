@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.Events;
 using Dara.BuildingBlocks.Domain.Events;
+using Dara.BuildingBlocks.Infrastructure.AccessControl;
 using Dara.BuildingBlocks.Infrastructure.Common;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
@@ -101,7 +102,7 @@ public sealed class TestModule : IModuleCompositionRoot, IAsyncDisposable
 
     public AsyncServiceScope CreateAsyncScope() => _provider.CreateAsyncScope();
 
-    public void Initialize(IConfiguration configuration, IEventBus eventBus) => throw new NotSupportedException();
+    public void Initialize(IConfiguration configuration, IEventBus eventBus, IRelationGraphBuilder graphBuilder) => throw new NotSupportedException();
 
     public T GetRequiredService<T>() where T : notnull => _provider.GetRequiredService<T>();
 

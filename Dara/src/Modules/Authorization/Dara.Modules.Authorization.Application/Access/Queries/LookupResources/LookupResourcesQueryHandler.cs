@@ -1,6 +1,5 @@
-using Dara.BuildingBlocks.Application.AccessControl;
 using Dara.BuildingBlocks.Application.Queries;
-using Dara.Modules.Authorization.Application.Access.Schema;
+using Dara.Modules.Authorization.Domain.RelationGraphs;
 
 namespace Dara.Modules.Authorization.Application.Access.Queries.LookupResources;
 
@@ -8,24 +7,25 @@ namespace Dara.Modules.Authorization.Application.Access.Queries.LookupResources;
 // does not
 public class LookupResourcesQueryHandler : IQueryHandler<LookupResourcesQuery, IReadOnlyList<Guid>>
 {
-    private readonly AccessSchemaStore _schema;
-    private readonly IRelationGraph _graph;
+    private readonly RelationGraph _graph;
+    private readonly IRelationTupleReader _tuples;
 
-    public LookupResourcesQueryHandler(AccessSchemaStore schema, IRelationGraph graph)
+    public LookupResourcesQueryHandler(RelationGraph graph, IRelationTupleReader tuples)
     {
-        _schema = schema;
         _graph = graph;
+        _tuples = tuples;
     }
 
     public async Task<IReadOnlyList<Guid>> HandleAsync(LookupResourcesQuery query)
     {
-        var permission = new Permission(query.Permission);
+        var resourceType = query.ResourceType.Value;
+        var permission = query.Permission.Value;
 
         // a mistake in the code of the host, an empty list would hide it
-        if (_schema.FindPermission(permission) is not { } declared || declared.Resource.Name != query.ResourceType)
-            throw new InvalidOperationException($"No module declares permission {query.Permission} on {query.ResourceType}");
+        if (_graph.FindPermission(resourceType, permission) is null)
+            throw new InvalidOperationException($"No module declares permission {permission} on {resourceType}");
 
-        var candidates = await _graph.GetObjectIdsAsync(declared.Resource);
-        return await new AccessEvaluator(_schema, _graph).FilterAsync(query.CallerId, permission, candidates);
+        var candidates = await _tuples.GetObjectIdsAsync(resourceType);
+        return await new AccessEvaluator(_graph, _tuples).FilterAsync(query.CallerId, resourceType, permission, candidates);
     }
 }

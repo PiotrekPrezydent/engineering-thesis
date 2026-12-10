@@ -1,8 +1,7 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Domain.Exceptions;
-using Dara.BuildingBlocks.Infrastructure.AccessControl;
 using Dara.Modules.Authorization.Application.Access;
-using Dara.Modules.Authorization.Application.Access.Schema;
+using Dara.Modules.Authorization.Domain.RelationGraphs;
 using Dara.Modules.Authorization.Domain.RelationTuples;
 using Dara.Modules.Authorization.Domain.RelationTuples.Rules;
 
@@ -13,26 +12,26 @@ namespace Dara.Modules.Authorization.Application.RelationTuples.Commands.RevokeR
 public class RevokeRelationCommandHandler : ICommandHandler<RevokeRelationCommand>
 {
     private readonly IRelationTupleRepository _tuples;
-    private readonly IRelationGraph _graph;
-    private readonly AccessSchemaStore _schema;
+    private readonly IRelationTupleReader _tupleReader;
+    private readonly RelationGraph _graph;
 
-    public RevokeRelationCommandHandler(IRelationTupleRepository tuples, IRelationGraph graph, AccessSchemaStore schema)
+    public RevokeRelationCommandHandler(IRelationTupleRepository tuples, IRelationTupleReader tupleReader, RelationGraph graph)
     {
         _tuples = tuples;
+        _tupleReader = tupleReader;
         _graph = graph;
-        _schema = schema;
     }
 
     public async Task HandleAsync(RevokeRelationCommand command)
     {
-        var isDeclared = _schema.IsRelationDeclared(command.ObjectType, command.Relation, command.SubjectType);
+        var isDeclared = _graph.IsRelationAllowed(command.ObjectType, command.Relation, command.SubjectType, null);
         Check(new RelationMustBeDeclaredRule(isDeclared, command.ObjectType, command.Relation, command.SubjectType));
 
-        var isGrantable = _schema.FindGrantPermission(command.ObjectType, command.Relation) is not null;
+        var isGrantable = _graph.FindGrantPermission(command.ObjectType, command.Relation) is not null;
         Check(new RelationMustBeGrantableRule(isGrantable, command.ObjectType, command.Relation));
 
-        var managesAccess = await new AccessEvaluator(_schema, _graph).ManagesAccessAsync(
-            command.CallerId, new Resource(command.ObjectType).Ref(command.ObjectId), new Relation(command.Relation));
+        var managesAccess = await new AccessEvaluator(_graph, _tupleReader).ManagesAccessAsync(
+            command.CallerId, command.ObjectType, command.ObjectId, command.Relation);
         Check(new GranterMustManageAccessRule(managesAccess));
 
         var tuple = await _tuples.FindAsync(command.ObjectType, command.ObjectId.ToString(), command.Relation, command.SubjectType,

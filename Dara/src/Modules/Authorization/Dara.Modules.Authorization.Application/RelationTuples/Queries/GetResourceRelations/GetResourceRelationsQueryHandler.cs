@@ -1,10 +1,9 @@
 using Dara.BuildingBlocks.Application.Queries;
 using Dara.BuildingBlocks.Domain.Exceptions;
-using Dara.BuildingBlocks.Infrastructure.AccessControl;
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.Modules.Authorization.Application.Access;
-using Dara.Modules.Authorization.Application.Access.Schema;
 using Dara.Modules.Authorization.Application.RelationTuples.Dtos;
+using Dara.Modules.Authorization.Domain.RelationGraphs;
 using Dara.Modules.Authorization.Domain.RelationTuples;
 using Dara.Modules.Authorization.Domain.RelationTuples.Rules;
 using Microsoft.EntityFrameworkCore;
@@ -14,20 +13,20 @@ namespace Dara.Modules.Authorization.Application.RelationTuples.Queries.GetResou
 public class GetResourceRelationsQueryHandler : IQueryHandler<GetResourceRelationsQuery, List<RelationTupleDto>>
 {
     private readonly IReadModel _readModel;
-    private readonly IRelationGraph _graph;
-    private readonly AccessSchemaStore _schema;
+    private readonly IRelationTupleReader _tupleReader;
+    private readonly RelationGraph _graph;
 
-    public GetResourceRelationsQueryHandler(IReadModel readModel, IRelationGraph graph, AccessSchemaStore schema)
+    public GetResourceRelationsQueryHandler(IReadModel readModel, IRelationTupleReader tupleReader, RelationGraph graph)
     {
         _readModel = readModel;
+        _tupleReader = tupleReader;
         _graph = graph;
-        _schema = schema;
     }
 
     public async Task<List<RelationTupleDto>> HandleAsync(GetResourceRelationsQuery query)
     {
-        var resource = new Resource(query.ResourceType).Ref(query.ResourceId);
-        var rule = new GranterMustManageAccessRule(await new AccessEvaluator(_schema, _graph).ManagesAccessAsync(query.CallerId, resource));
+        var rule = new GranterMustManageAccessRule(
+            await new AccessEvaluator(_graph, _tupleReader).ManagesAccessAsync(query.CallerId, query.ResourceType, query.ResourceId));
         if (rule.IsBroken())
             throw new BusinessRuleValidationException(rule);
 

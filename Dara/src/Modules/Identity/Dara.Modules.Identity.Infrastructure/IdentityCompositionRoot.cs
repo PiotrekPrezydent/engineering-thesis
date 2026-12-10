@@ -1,3 +1,4 @@
+using Dara.BuildingBlocks.Infrastructure.AccessControl;
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Configuration.DataAccess;
@@ -6,6 +7,7 @@ using Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
 using Dara.BuildingBlocks.Infrastructure.Configuration.Processing;
 using Dara.BuildingBlocks.Infrastructure.Configuration.References;
 using Dara.Modules.Identity.Application;
+using Dara.Modules.Identity.Application.AccessControl;
 using Dara.Modules.Identity.Application.Options;
 using Dara.Modules.Identity.Application.Ports;
 using Dara.Modules.Identity.Application.UserSessions.Authentication;
@@ -18,6 +20,8 @@ using Dara.Modules.Identity.Infrastructure.Users;
 using Dara.Modules.Identity.Infrastructure.Users.Passwords;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using static Dara.Modules.Identity.Application.AccessControl.IdentityAuth.Permissions;
+using static Dara.Modules.Identity.Application.AccessControl.IdentityAuth.Relations;
 
 namespace Dara.Modules.Identity.Infrastructure;
 
@@ -63,6 +67,24 @@ public class IdentityCompositionRoot : ModuleCompositionRootBase
     protected override void ConfigureMessaging(ModuleMessagingConfiguration.ModuleMessagingConfigurationBuilder builder)
     {
         AddStandardMessaging<IdentityContext>(builder);
+    }
+
+    protected override void ConfigureRelations(IRelationGraphBuilder graphBuilder)
+    {
+        graphBuilder.DefineResource(IdentityAuth.User)
+            .AddRelation(MainPanel, IdentityAuth.Client)
+            .AddRelation(AuthorizedClient, IdentityAuth.Client)
+            .AddPermission(GetUser, p => p.AnyOf(p.Relation(MainPanel), p.Relation(AuthorizedClient)))
+            .AddPermission(ManageUser, p => p.Relation(MainPanel))
+            .AddPermission(ChangeUserEmail, p => p.Permission(ManageUser))
+            .AddPermission(ChangeUserPassword, p => p.Permission(ManageUser))
+            .AddPermission(CreateClientRegistrationCode, p => p.Permission(ManageUser));
+
+        graphBuilder.DefineResource(IdentityAuth.Client)
+            .AddRelation(ControlledBy, IdentityAuth.User)
+            .AddPermission(RenameClient, p => p.Traverse(ControlledBy, ManageUser))
+            .AddPermission(RevokeClient, p => p.Traverse(ControlledBy, ManageUser))
+            .AddPermission(CreateClientLoginCode, p => p.Traverse(ControlledBy, ManageUser));
     }
 
     protected override void ConfigureServices(IServiceCollection services)

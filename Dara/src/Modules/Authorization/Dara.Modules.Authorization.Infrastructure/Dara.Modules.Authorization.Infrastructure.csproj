@@ -11,4 +11,8 @@
     <ProjectReference Include="..\Dara.Modules.Authorization.Application\Dara.Modules.Authorization.Application.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Dara.Modules.Authorization.UnitTests" />
+  </ItemGroup>
+
 </Project>

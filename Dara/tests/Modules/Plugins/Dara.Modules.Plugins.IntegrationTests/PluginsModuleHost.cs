@@ -8,6 +8,7 @@ using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands;
 using Dara.BuildingBlocks.Integration;
 using Microsoft.EntityFrameworkCore;
+using Dara.Modules.Authorization.Infrastructure;
 using Dara.Modules.Plugins.Application;
 using Dara.Modules.Plugins.Domain.Common;
 using Dara.Modules.Plugins.Domain.FileStorageServers;
@@ -57,7 +58,7 @@ public class PluginsModuleHost : IAsyncDisposable
     private PluginsModuleHost()
     {
         Root = new() { StorageHandlers = [Files] };
-        Root.Initialize(Configuration, EventBus);
+        Root.Initialize(Configuration, EventBus, AuthorizationCompositionRoot.GetBuilder());
         EventBus.Subscribe<InstalledPluginFunctionsChangedIntegrationEvent>(_published);
         EventBus.Subscribe<ClientPluginsChangedIntegrationEvent>(_published);
 
