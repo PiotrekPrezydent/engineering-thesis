@@ -1,4 +1,3 @@
-using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands;
 namespace Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Persistence;
 
 public interface IInternalCommandRepository
@@ -9,5 +8,3 @@ public interface IInternalCommandRepository
 
     Task<InternalCommand?> GetAsync(Guid id, CancellationToken ct);
 }
-
-public sealed record PendingInternalCommand(Guid Id, DateTime NextAttemptAt, string? OrderingKey, string? ConcurrencyGroup);

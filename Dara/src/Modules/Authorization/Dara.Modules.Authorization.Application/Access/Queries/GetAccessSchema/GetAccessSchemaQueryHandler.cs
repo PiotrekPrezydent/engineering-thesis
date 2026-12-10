@@ -1,4 +1,5 @@
 using Dara.BuildingBlocks.Application.Queries;
+using Dara.Modules.Authorization.Application.Access.Queries.Dtos;
 using Dara.Modules.Authorization.Domain.RelationGraphs;
 
 namespace Dara.Modules.Authorization.Application.Access.Queries.GetAccessSchema;

@@ -1,6 +1,7 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Services;
+using Dara.BuildingBlocks.UnitTests.Messages;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 

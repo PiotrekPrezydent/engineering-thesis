@@ -1,6 +1,7 @@
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Persistence;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
+using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Selection;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;

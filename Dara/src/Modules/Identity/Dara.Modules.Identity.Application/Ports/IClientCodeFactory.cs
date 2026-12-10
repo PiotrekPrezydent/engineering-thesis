@@ -8,6 +8,3 @@ public interface IClientCodeFactory
     // the same hash for the code typed with small letters, spaces or dashes
     string Hash(string code);
 }
-
-// the code goes to the panel once
-public record NewClientCode(string Code, string Hash);

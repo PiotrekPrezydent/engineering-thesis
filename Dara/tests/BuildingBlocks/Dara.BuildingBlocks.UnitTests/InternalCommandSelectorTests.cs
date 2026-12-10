@@ -1,5 +1,5 @@
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Persistence;
-using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Services;
+using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Selection;
 
 namespace Dara.BuildingBlocks.UnitTests;
 

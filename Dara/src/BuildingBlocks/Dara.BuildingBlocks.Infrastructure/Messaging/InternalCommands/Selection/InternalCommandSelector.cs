@@ -1,9 +1,6 @@
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Persistence;
-namespace Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Services;
 
-public sealed record RunningInternalCommand(Guid Id, string? OrderingKey, string? ConcurrencyGroup);
-
-public sealed record InternalCommandSelection(IReadOnlyList<PendingInternalCommand> Ready, DateTime? NextAttemptAt);
+namespace Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Selection;
 
 // picks the commands the worker starts now; pure, so the rules of order and concurrency are tested without a worker
 public static class InternalCommandSelector

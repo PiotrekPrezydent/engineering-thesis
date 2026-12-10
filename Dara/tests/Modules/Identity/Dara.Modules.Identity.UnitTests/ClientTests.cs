@@ -4,6 +4,7 @@ using Dara.Modules.Identity.Domain.Clients.Events;
 using Dara.Modules.Identity.Domain.Clients.Kinds;
 using Dara.Modules.Identity.Domain.Clients.Rules;
 using Dara.Modules.Identity.Domain.Users;
+using Dara.Modules.Identity.UnitTests.Fakes;
 
 namespace Dara.Modules.Identity.UnitTests;
 

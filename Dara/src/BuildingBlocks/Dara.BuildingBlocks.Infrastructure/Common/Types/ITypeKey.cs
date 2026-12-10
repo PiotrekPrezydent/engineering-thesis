@@ -13,7 +13,3 @@ public interface ITypeKey<out T> where T : class
         keyAction.Execute<T>(this);
     }
 }
-public class TypeKey<T> : ITypeKey<T> where T : class;
-
-
-

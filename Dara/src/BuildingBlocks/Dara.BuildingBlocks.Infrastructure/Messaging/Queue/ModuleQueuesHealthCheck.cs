@@ -3,12 +3,6 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 
-public sealed class ModuleQueuesHealthOptions
-{
-    // a pending message older than this means the queue does not keep up or keeps failing
-    public TimeSpan MaxPendingAge { get; set; } = TimeSpan.FromMinutes(10);
-}
-
 // degraded, not unhealthy: the module still answers, only its background work needs a look
 public sealed class ModuleQueuesHealthCheck : IHealthCheck
 {
