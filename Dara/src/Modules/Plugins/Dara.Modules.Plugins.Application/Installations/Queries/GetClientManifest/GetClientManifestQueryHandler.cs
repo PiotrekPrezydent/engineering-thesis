@@ -1,0 +1,46 @@
+using Dara.BuildingBlocks.Application.Queries;
+using Dara.BuildingBlocks.Infrastructure.DataAccess;
+using Dara.Modules.Plugins.Domain.Common;
+using Dara.Modules.Plugins.Domain.PluginInstallations;
+using Dara.Modules.Plugins.Domain.Plugins;
+using Microsoft.EntityFrameworkCore;
+
+namespace Dara.Modules.Plugins.Application.Installations.Queries.GetClientManifest;
+
+public class GetClientManifestQueryHandler : IQueryHandler<GetClientManifestQuery, List<ManifestEntryDto>>
+{
+    private readonly IReadModel _readModel;
+
+    public GetClientManifestQueryHandler(IReadModel readModel)
+    {
+        _readModel = readModel;
+    }
+
+    public async Task<List<ManifestEntryDto>> HandleAsync(GetClientManifestQuery query)
+    {
+        var clientId = new ClientId(query.ClientId);
+        var installations = await _readModel.Query<PluginInstallation>().Where(i => i.SubscriberId == clientId).ToListAsync();
+        var plugins = await _readModel.GetPluginsOfAsync(installations);
+
+        return installations
+            .Select(i => ToDto(i, plugins[i.PluginId]))
+            .OrderBy(i => i.PluginName)
+            .ThenBy(i => i.PluginInstallationId)
+            .ToList();
+    }
+
+    private static ManifestEntryDto ToDto(PluginInstallation installation, Plugin plugin)
+    {
+        var target = plugin.FindRelease(installation.TargetReleaseId)!;
+        var installed = installation.InstalledReleaseId is { } installedReleaseId ? plugin.FindRelease(installedReleaseId) : null;
+
+        return new ManifestEntryDto(
+            installation.Id.Value,
+            plugin.Name,
+            target.Id.Value,
+            target.Hash,
+            installed?.Id.Value,
+            installed?.Hash,
+            InstallationSettingsResolver.GetManifestMethods(installation, plugin));
+    }
+}

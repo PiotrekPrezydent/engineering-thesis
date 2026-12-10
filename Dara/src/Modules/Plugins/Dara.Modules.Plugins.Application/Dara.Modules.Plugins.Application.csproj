@@ -14,10 +14,4 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
-  <!-- not rewritten yet, only the commands the events of plugins queue -->
-  <ItemGroup>
-    <Compile Remove="Installations/**;Subscribers/**" />
-    <Compile Include="Installations/InternalCommands/*/*Command.cs" />
-  </ItemGroup>
-
 </Project>

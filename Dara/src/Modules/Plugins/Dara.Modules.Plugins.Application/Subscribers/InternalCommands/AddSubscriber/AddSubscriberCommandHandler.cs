@@ -1,26 +1,27 @@
 using Dara.BuildingBlocks.Application.Commands;
-using Dara.Modules.Plugins.Domain.ClientPluginRegistries;
 using Dara.Modules.Plugins.Domain.Common;
+using Dara.Modules.Plugins.Domain.Subscribers;
 
-namespace Dara.Modules.Plugins.Application.Cascades.CreateClientPluginRegistry;
+namespace Dara.Modules.Plugins.Application.Subscribers.InternalCommands.AddSubscriber;
 
-public class CreateClientPluginRegistryCommandHandler : ICommandHandler<CreateClientPluginRegistryCommand>
+public class AddSubscriberCommandHandler : ICommandHandler<AddSubscriberCommand>
 {
-    private readonly IClientPluginRegistryRepository _registries;
+    private readonly IPluginSubscriberRepository _subscribers;
 
-    public CreateClientPluginRegistryCommandHandler(IClientPluginRegistryRepository registries)
+    public AddSubscriberCommandHandler(IPluginSubscriberRepository subscribers)
     {
-        _registries = registries;
+        _subscribers = subscribers;
     }
 
-    public async Task HandleAsync(CreateClientPluginRegistryCommand command)
+    public async Task HandleAsync(AddSubscriberCommand command)
     {
+        // a repeat changes nothing
         var clientId = new ClientId(command.ClientId);
-        if (await _registries.FindByIdAsync(clientId) is not null)
+        if (await _subscribers.FindByIdAsync(clientId) is not null)
         {
             return;
         }
 
-        await _registries.AddAsync(ClientPluginRegistry.Create(clientId, new UserId(command.OwnerId)));
+        await _subscribers.AddAsync(PluginSubscriber.Register(clientId, new UserId(command.UserId)));
     }
 }

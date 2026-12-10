@@ -1,10 +1,10 @@
 using System.Text.Json.Serialization;
 using Dara.BuildingBlocks.Application.Commands;
 
-namespace Dara.Modules.Plugins.Application.Cascades.CreateClientPluginRegistry;
+namespace Dara.Modules.Plugins.Application.Subscribers.InternalCommands.AddSubscriber;
 
-// queued when a client registers; tolerant, it is retried until it succeeds
-public record CreateClientPluginRegistryCommand(Guid ClientId, Guid OwnerId) : IOrderedInternalCommand
+// queued when a plugin host registers
+public record AddSubscriberCommand(Guid ClientId, Guid UserId) : IOrderedInternalCommand
 {
     // queued commands of one client run in order
     [JsonIgnore]

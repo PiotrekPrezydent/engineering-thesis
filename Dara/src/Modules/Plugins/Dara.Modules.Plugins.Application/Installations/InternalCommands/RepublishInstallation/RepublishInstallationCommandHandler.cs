@@ -1,7 +1,7 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
 
-namespace Dara.Modules.Plugins.Application.Cascades.RepublishInstallation;
+namespace Dara.Modules.Plugins.Application.Installations.InternalCommands.RepublishInstallation;
 
 public class RepublishInstallationCommandHandler : ICommandHandler<RepublishInstallationCommand>
 {

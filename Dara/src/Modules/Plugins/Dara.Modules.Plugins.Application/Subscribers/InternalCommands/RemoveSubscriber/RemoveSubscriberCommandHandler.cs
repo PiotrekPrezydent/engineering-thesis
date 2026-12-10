@@ -1,34 +1,36 @@
 using Dara.BuildingBlocks.Application.Commands;
-using Dara.Modules.Plugins.Domain.ClientPluginRegistries;
 using Dara.Modules.Plugins.Domain.Common;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
+using Dara.Modules.Plugins.Domain.Subscribers;
 
-namespace Dara.Modules.Plugins.Application.Cascades.RemoveAllPluginsFromClient;
+namespace Dara.Modules.Plugins.Application.Subscribers.InternalCommands.RemoveSubscriber;
 
-public class RemoveAllPluginsFromClientCommandHandler : ICommandHandler<RemoveAllPluginsFromClientCommand>
+public class RemoveSubscriberCommandHandler : ICommandHandler<RemoveSubscriberCommand>
 {
-    private readonly IClientPluginRegistryRepository _registries;
+    private readonly IPluginSubscriberRepository _subscribers;
     private readonly IPluginInstallationRepository _installations;
 
-    public RemoveAllPluginsFromClientCommandHandler(IClientPluginRegistryRepository registries, IPluginInstallationRepository installations)
+    public RemoveSubscriberCommandHandler(IPluginSubscriberRepository subscribers, IPluginInstallationRepository installations)
     {
-        _registries = registries;
+        _subscribers = subscribers;
         _installations = installations;
     }
 
-    public async Task HandleAsync(RemoveAllPluginsFromClientCommand command)
+    // the few installations of one client go with it in one save, so none is left without its subscriber
+    public async Task HandleAsync(RemoveSubscriberCommand command)
     {
-        var clientId = new ClientId(command.ClientId);
-        var registry = await _registries.FindByIdAsync(clientId);
-        if (registry is null)
+        var subscriber = await _subscribers.FindByIdAsync(new ClientId(command.ClientId));
+        if (subscriber is null)
         {
             return;
         }
 
-        var removed = registry.RemoveAll(await _installations.GetByClientAsync(clientId));
-        foreach (var installation in removed)
+        foreach (var installation in await _installations.GetBySubscriberAsync(subscriber.Id))
         {
+            installation.Remove();
             _installations.Remove(installation);
         }
+
+        _subscribers.Remove(subscriber);
     }
 }

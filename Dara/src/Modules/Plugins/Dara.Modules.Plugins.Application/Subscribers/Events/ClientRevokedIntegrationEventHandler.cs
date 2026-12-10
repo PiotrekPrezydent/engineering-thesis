@@ -1,21 +1,25 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Integration;
-using Dara.Modules.Identity.Integration;
+using Dara.Modules.Identity.Integration.Clients;
+using Dara.Modules.Plugins.Application.Subscribers.InternalCommands.RemoveSubscriber;
 
-namespace Dara.Modules.Plugins.Application.Cascades.RemoveAllPluginsFromClient;
+namespace Dara.Modules.Plugins.Application.Subscribers.Events;
 
-// one handler of an event per module: every installation of the revoked client goes
-public class UserClientRevokedIntegrationEventHandler : IIntegrationEventHandler<UserClientRevokedIntegrationEvent>
+// the subscriber and every installation of the revoked client go
+public class ClientRevokedIntegrationEventHandler : IIntegrationEventHandler<ClientRevokedIntegrationEvent>
 {
     private readonly IInternalCommandScheduler _commandScheduler;
 
-    public UserClientRevokedIntegrationEventHandler(IInternalCommandScheduler commandScheduler)
+    public ClientRevokedIntegrationEventHandler(IInternalCommandScheduler commandScheduler)
     {
         _commandScheduler = commandScheduler;
     }
 
-    public async Task HandleAsync(UserClientRevokedIntegrationEvent integrationEvent)
+    public async Task HandleAsync(ClientRevokedIntegrationEvent integrationEvent)
     {
-        await _commandScheduler.EnqueueAsync(new RemoveAllPluginsFromClientCommand(integrationEvent.ClientId));
+        if (integrationEvent.Kind == ClientKinds.PluginHost)
+        {
+            await _commandScheduler.EnqueueAsync(new RemoveSubscriberCommand(integrationEvent.ClientId));
+        }
     }
 }
