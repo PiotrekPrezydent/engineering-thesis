@@ -1,13 +1,9 @@
-using Dara.Modules.Groups.Domain.Groups;
-
 namespace Dara.Modules.Groups.Domain.GroupMessages;
 
 public interface IGroupMessageRepository : IRepository
 {
-    public Task AddAsync(GroupMessage groupMessage);
-    
-    public Task<GroupMessage> GetByIdAsync(GroupMessageId groupMessageId);
+    Task AddAsync(GroupMessage groupMessage);
 
-    // the newest messages of a group, the oldest of them first
-    public Task<IReadOnlyList<GroupMessage>> GetLatestAsync(GroupId groupId, int count);
+    // a repeated command finds the message it already recorded
+    Task<bool> ExistsAsync(GroupMessageId groupMessageId);
 }

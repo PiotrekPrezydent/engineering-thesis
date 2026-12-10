@@ -1,66 +1,178 @@
+using System.Diagnostics.CodeAnalysis;
+using Dara.Modules.Groups.Domain.AgentOwners;
+using Dara.Modules.Groups.Domain.AgentRuns.Rules;
 using Dara.Modules.Groups.Domain.GroupMessages;
+using Dara.Modules.Groups.Domain.GroupMessages.Authors;
+using Dara.Modules.Groups.Domain.GroupMessages.Contents;
 using Dara.Modules.Groups.Domain.Groups.Events;
 using Dara.Modules.Groups.Domain.Groups.Rules;
 using Dara.Modules.Groups.Domain.Members;
 
 namespace Dara.Modules.Groups.Domain.Groups;
 
+// clients that talk to each other and to the agent the owner chose; messages and runs are aggregates of their own, the group
+// only lets them start
 public class Group : Entity, IAggregateRoot
 {
     public GroupId Id { get; private set; }
-    public IReadOnlyList<GroupMember> Members => _members.AsReadOnly();
-    
-    private List<GroupMember> _members;
-
-    public GroupMember Creator { get; private set; }
-    public MemberId CreatorId { get; private set; }
 
     public string Name { get; private set; }
 
-    public string JoinCode { get; private set; }
+    // always one of the members
+    public MemberId OwnerId { get; private set; }
 
+    // a new list after every change, so events can keep the one they got
+    public IReadOnlyList<MemberId> MemberIds { get; private set; }
+
+    public JoinCode JoinCode { get; private set; }
+
+    // a configuration of the owner, null for a group without an agent
+    public AgentConfigurationId? AgentConfigurationId { get; private set; }
+
+    public DateTime CreatedAt { get; private set; }
+
+    // soft delete, messages and runs still point at the group
+    public DateTime? DeletedAt { get; private set; }
+
+    // ef core fills the properties
+#pragma warning disable CS8618
     private Group() { }
+#pragma warning restore CS8618
 
-    private Group(MemberId creatorId, string groupName, string joinCode)
+    private Group(MemberId ownerId, string name)
     {
         Id = new GroupId(Guid.NewGuid());
-        Name = groupName;
-        JoinCode = joinCode;
-        CreatorId = creatorId;
-        _members = new List<GroupMember> { GroupMember.Create(creatorId, Id) };
-        
-        AddDomainEvent(new NewGroupCreatedDomainEvent(Id, CreatorId, Name));
+        OwnerId = ownerId;
+        MemberIds = [ownerId];
+        JoinCode = JoinCode.New();
+        CreatedAt = DateTime.UtcNow;
+        SetName(name);
+
+        AddDomainEvent(new GroupCreatedDomainEvent(Id, OwnerId, Name));
     }
 
-    public static Group CreateNewGroup(MemberId creatorId, string name, string joinCode)
+    public static Group Create(MemberId ownerId, string name)
     {
-        return new Group(creatorId, name, joinCode);
+        return new Group(ownerId, name);
     }
 
-    public void JoinMemberToGroup(MemberId memberId, string providedCode)
+    public void Join(Member member, string providedCode)
     {
-        CheckRule(new ProvidedGroupJoiningCodeMustBeValidRule(providedCode, JoinCode));
-        CheckRule(new GroupMemberCannotBeAddedTwiceRule(Members, memberId));
-        
-        _members.Add(GroupMember.Create(memberId, Id));
-        
-        AddDomainEvent(new MemberJoinedGroupDomainEvent(Id, memberId));
+        // the code goes first, without it the answer tells nothing about the group
+        CheckRule(new ProvidedGroupJoiningCodeMustBeValidRule(JoinCode, providedCode, DateTime.UtcNow));
+        CheckRule(new RevokedMemberCannotJoinRule(member));
+        CheckRule(new GroupMemberCannotBeAddedTwiceRule(MemberIds, member.Id));
+
+        MemberIds = [.. MemberIds, member.Id];
+
+        AddDomainEvent(new MemberJoinedGroupDomainEvent(Id, member.Id, MemberIds));
     }
 
-    public void LeaveGroup(MemberId memberId)
+    // the owner leaves only as the last member, the group goes with it
+    public void Leave(MemberId memberId)
     {
-        CheckRule(new NonActualMemberCannotLeaveGroupRule(Members, memberId));
-        var member = Members.Single(member => member.MemberId == memberId);
-        
-        _members.Remove(member);
-        AddDomainEvent(new MemberLeftGroupDomainEvent(Id, memberId));
+        CheckRule(new NonActualMemberCannotLeaveGroupRule(MemberIds, memberId));
+        CheckRule(new OwnerCannotLeaveNonEmptyGroupRule(OwnerId, MemberIds, memberId));
+
+        if (memberId == OwnerId)
+        {
+            Delete();
+            return;
+        }
+
+        MemberIds = MemberIds.Where(id => id != memberId).ToList();
+
+        AddDomainEvent(new MemberLeftGroupDomainEvent(Id, memberId, MemberIds));
     }
 
-    public GroupMessage SendMessageToGroup(MemberId authorId, string message)
+    // who may do it is a permission checked before the command
+    public void RemoveMember(MemberId memberId)
     {
-        CheckRule(new OnlyActualGroupMemberCanSendMessageRule(_members,authorId));
-        
-        return GroupMessage.Create(Id, authorId, message);
+        CheckRule(new OwnerCannotBeRemovedRule(OwnerId, memberId));
+        CheckRule(new NonActualMemberCannotLeaveGroupRule(MemberIds, memberId));
+
+        MemberIds = MemberIds.Where(id => id != memberId).ToList();
+
+        AddDomainEvent(new MemberRemovedFromGroupDomainEvent(Id, memberId, MemberIds));
     }
-    
+
+    // the old code stops working at once
+    public void RegenerateJoinCode(DateTime? expiresAt)
+    {
+        JoinCode = JoinCode.New(expiresAt);
+    }
+
+    public void Rename(string name)
+    {
+        SetName(name);
+    }
+
+    // the handler gives the agent owner behind the owner of the group, null when the account has no configuration at all;
+    // without a configuration id the group has no agent
+    public void ChooseAgent(MemberId editorId, AgentOwner? groupOwner, AgentConfigurationId? configurationId)
+    {
+        CheckRule(new OnlyGroupOwnerCanChooseAgentRule(OwnerId, editorId));
+        CheckRule(new AgentConfigurationMustBelongToGroupOwnerRule(groupOwner, configurationId));
+
+        SetAgent(configurationId);
+    }
+
+    // the configuration was removed; a group that already chose another one stays as it is
+    public void ClearAgent(AgentConfigurationId configurationId)
+    {
+        if (AgentConfigurationId == configurationId)
+            SetAgent(null);
+    }
+
+    // runs in progress are stopped by their own commands
+    public void Delete()
+    {
+        if (DeletedAt is not null)
+            return;
+
+        DeletedAt = DateTime.UtcNow;
+
+        AddDomainEvent(new GroupDeletedDomainEvent(Id, MemberIds));
+    }
+
+    // a text in the agent channel is a prompt, the same command starts its run
+    public GroupMessage SendMessage(Member author, MessageChannel channel, string text)
+    {
+        CheckRule(new OnlyActualGroupMemberCanSendMessageRule(MemberIds, author.Id));
+        CheckRule(new AuthorMustNotBeRevokedRule(author));
+
+        if (channel == MessageChannel.Agent)
+        {
+            CheckRule(new PromptMustBeProvidedRule(text));
+            CheckRule(new AgentMustBeConfiguredRule(AgentConfigurationId));
+        }
+
+        return GroupMessage.Create(new GroupMessageId(Guid.NewGuid()), Id, channel, new MemberAuthor(author.Id), new TextContent(text),
+            MemberIds);
+    }
+
+    // a trace of something that already happened, its id is the id of the event, so a repeated command finds it; the author
+    // may have left the group since then
+    public GroupMessage RecordMessage(GroupMessageId messageId, MessageChannel channel, MessageAuthor author, MessageContent content)
+    {
+        return GroupMessage.Create(messageId, Id, channel, author, content, MemberIds);
+    }
+
+    private void SetAgent(AgentConfigurationId? configurationId)
+    {
+        if (AgentConfigurationId == configurationId)
+            return;
+
+        AgentConfigurationId = configurationId;
+
+        AddDomainEvent(new GroupAgentChangedDomainEvent(Id, MemberIds));
+    }
+
+    [MemberNotNull(nameof(Name))]
+    private void SetName(string name)
+    {
+        CheckRule(new GroupNameMustBeValidRule(name));
+
+        Name = name.Trim();
+    }
 }

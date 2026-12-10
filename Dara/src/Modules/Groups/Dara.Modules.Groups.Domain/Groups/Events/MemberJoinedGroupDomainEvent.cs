@@ -3,4 +3,5 @@ using Dara.Modules.Groups.Domain.Members;
 
 namespace Dara.Modules.Groups.Domain.Groups.Events;
 
-public record MemberJoinedGroupDomainEvent(GroupId GroupId, MemberId MemberId) : DomainEventBase;
+// member ids already have the new member
+public record MemberJoinedGroupDomainEvent(GroupId GroupId, MemberId MemberId, IReadOnlyList<MemberId> MemberIds) : DomainEventBase;

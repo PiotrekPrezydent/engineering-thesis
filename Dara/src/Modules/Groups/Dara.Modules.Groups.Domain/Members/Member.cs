@@ -1,42 +1,93 @@
-using Dara.Modules.Groups.Domain.Groups;
-using Dara.Modules.Groups.Domain.Members.Events;
+using Dara.Modules.Groups.Domain.AgentOwners;
+using Dara.Modules.Groups.Domain.Members.Rules;
+using Dara.Modules.Groups.Domain.Members.Tools;
 
 namespace Dara.Modules.Groups.Domain.Members;
 
-// a client of an account projected from identity: the id is the id of the client
+// a client as a member of groups, with the tools its installations offer now, projected from identity and plugins; the id is
+// the id of the client
 public class Member : Entity, IAggregateRoot
 {
     public MemberId Id { get; private set; }
 
-    public Guid UserId { get; private set; }
+    // leads from the owner of a group to the agent configurations of the account; empty for a pending member
+    public UserId UserId { get; private set; }
+
+    public ClientKind Kind { get; private set; }
 
     public string Name { get; private set; }
 
+    // a revoked client stays in its groups as history, but it does nothing there
     public bool IsRevoked { get; private set; }
 
-    private Member() { }
+    public IReadOnlyList<MemberInstallation> Installations => _installations.AsReadOnly();
 
-    private Member(MemberId id, Guid userId, string name)
+    private List<MemberInstallation> _installations;
+
+    // false until the client itself comes from identity, such a member is not ready for groups
+    public bool IsRegistered => UserId.Value != Guid.Empty;
+
+    // ef core fills the properties
+#pragma warning disable CS8618
+    private Member() { }
+#pragma warning restore CS8618
+
+    private Member(MemberId id, UserId userId, ClientKind kind, string name)
     {
         Id = id;
         UserId = userId;
+        Kind = kind;
         Name = name;
-        AddDomainEvent(new MemberCreatedDomainEvent(Id));
+        _installations = [];
     }
 
-    public static Member Create(MemberId memberId, Guid userId, string name)
+    public static Member Create(MemberId id, UserId userId, ClientKind kind, string name)
     {
-        return new Member(memberId, userId, name);
+        return new Member(id, userId, kind, name);
     }
 
-    public void UpdateName(string newName)
+    // an event about the client came before the client; only plugin hosts get tools, so it counts as one until it registers
+    public static Member CreatePending(MemberId id)
     {
-        Name = newName;
-        AddDomainEvent(new MemberNameUpdatedDomainEvent(Id, newName));
+        return new Member(id, new UserId(Guid.Empty), ClientKind.PluginHost, "");
     }
 
+    // a repeated event changes nothing, and a name that came earlier is newer than the one from the registration
+    public void Register(UserId userId, ClientKind kind, string name)
+    {
+        if (IsRegistered)
+            return;
+
+        UserId = userId;
+        Kind = kind;
+        Name = Name.Length > 0 ? Name : name;
+    }
+
+    public void Rename(string name)
+    {
+        Name = name;
+    }
+
+    // runs already started keep the tools they froze
     public void MarkRevoked()
     {
         IsRevoked = true;
+        _installations.Clear();
+    }
+
+    // the whole state of one installation; false when it is not newer than the applied one or the client is revoked
+    public bool ReplaceInstallationTools(InstallationId installationId, long sequence, IReadOnlyList<MemberTool> tools)
+    {
+        if (IsRevoked)
+            return false;
+
+        CheckRule(new ToolsRequirePluginHostRule(Kind, tools));
+
+        var installation = _installations.FirstOrDefault(i => i.Id == installationId);
+        if (installation is not null)
+            return installation.Apply(sequence, tools);
+
+        _installations.Add(MemberInstallation.Create(installationId, sequence, tools));
+        return true;
     }
 }

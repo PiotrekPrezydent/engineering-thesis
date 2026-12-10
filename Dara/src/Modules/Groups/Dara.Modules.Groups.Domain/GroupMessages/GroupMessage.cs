@@ -1,33 +1,48 @@
+using Dara.Modules.Groups.Domain.GroupMessages.Authors;
+using Dara.Modules.Groups.Domain.GroupMessages.Contents;
 using Dara.Modules.Groups.Domain.GroupMessages.Events;
 using Dara.Modules.Groups.Domain.Groups;
 using Dara.Modules.Groups.Domain.Members;
 
 namespace Dara.Modules.Groups.Domain.GroupMessages;
 
+// a trace of what was said or happened in a group, it never changes; only a group makes messages
 public class GroupMessage : Entity, IAggregateRoot
 {
     public GroupMessageId Id { get; private set; }
+
     public GroupId GroupId { get; private set; }
-    public MemberId AuthorId { get; private set; }
-    
-    public string Content { get; init; }
+
+    public MessageChannel Channel { get; private set; }
+
+    public MessageAuthor Author { get; private set; }
+
+    public MessageContent Content { get; private set; }
 
     public DateTime SentAt { get; private set; }
 
-    private GroupMessage(GroupId groupId, MemberId authorId, string content)
+    // ef core fills the properties
+#pragma warning disable CS8618
+    private GroupMessage() { }
+#pragma warning restore CS8618
+
+    private GroupMessage(GroupMessageId id, GroupId groupId, MessageChannel channel, MessageAuthor author, MessageContent content,
+        IReadOnlyList<MemberId> memberIds)
     {
-        Id = new GroupMessageId(Guid.NewGuid());
-        
+        Id = id;
         GroupId = groupId;
-        AuthorId = authorId;
+        Channel = channel;
+        Author = author;
         Content = content;
         SentAt = DateTime.UtcNow;
-        
-        AddDomainEvent(new GroupMessageAddedDomainEvent(Id, GroupId, AuthorId, Content));
+
+        AddDomainEvent(new GroupMessageSentDomainEvent(Id, GroupId, Channel, Author, Content, memberIds));
     }
 
-    internal static GroupMessage Create(GroupId groupId, MemberId authorId, string content)
+    // member ids are the members now, they are told about the message
+    internal static GroupMessage Create(GroupMessageId id, GroupId groupId, MessageChannel channel, MessageAuthor author,
+        MessageContent content, IReadOnlyList<MemberId> memberIds)
     {
-        return new GroupMessage(groupId, authorId, content);
+        return new GroupMessage(id, groupId, channel, author, content, memberIds);
     }
 }
