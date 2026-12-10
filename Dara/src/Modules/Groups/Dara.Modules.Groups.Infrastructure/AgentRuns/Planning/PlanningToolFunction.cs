@@ -1,12 +1,12 @@
 using System.Text.Json;
-using Dara.Modules.Orchestration.Domain.AgentRuns;
-using Dara.Modules.Orchestration.Domain.AgentRuns.ToolCalls;
+using Dara.Modules.Groups.Domain.AgentRuns;
+using Dara.Modules.Groups.Domain.AgentRuns.ToolCalls;
 using Microsoft.Extensions.AI;
 
-namespace Dara.Modules.Orchestration.Infrastructure.AgentRuns.Generation;
+namespace Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
 
-// one tool of the run as the model sees it; a call is checked by the domain rules and recorded instead of running,
-// and the model gets {{result:N}} or the problems to fix
+// one tool of the run as the model sees it; a call is checked by the domain rules and recorded instead of running, and the
+// model gets {{result:N}} or the problems to fix
 internal sealed class PlanningToolFunction : AIFunction
 {
     public const string ResultPrefix = "{{result:";
@@ -18,15 +18,15 @@ internal sealed class PlanningToolFunction : AIFunction
     // shared by all tools of one generation, the order is the numbering
     private readonly List<ToolCall> _calls;
 
-    public PlanningToolFunction(RunTool tool, string alias, IReadOnlyList<RunTool> tools, List<ToolCall> calls)
+    public PlanningToolFunction(RunTool tool, MemberSnapshot executor, string alias, IReadOnlyList<RunTool> tools, List<ToolCall> calls)
     {
         _tool = tool;
         _tools = tools;
         _calls = calls;
         Name = alias;
         Description = string.IsNullOrWhiteSpace(tool.Description)
-            ? $"{tool.Name} (device: {tool.ParticipantName})"
-            : $"{tool.Description} (device: {tool.ParticipantName})";
+            ? $"{tool.ToolId.MethodKey} (device: {executor.Name})"
+            : $"{tool.Description} (device: {executor.Name})";
         JsonSchema = ToolJsonSchema.Build(tool);
         ReturnJsonSchema = ToolJsonSchema.BuildReturns(tool);
     }

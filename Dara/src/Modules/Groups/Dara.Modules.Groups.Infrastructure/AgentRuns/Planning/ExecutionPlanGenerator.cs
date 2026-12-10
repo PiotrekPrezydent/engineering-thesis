@@ -1,11 +1,15 @@
-using Dara.Modules.Orchestration.Application.AgentRuns.GenerateExecutionPlan;
-using Dara.Modules.Orchestration.Domain.AgentRuns.ToolCalls;
+using Dara.Modules.Groups.Application.AgentRuns.Planning;
+using Dara.Modules.Groups.Application.Ports;
+using Dara.Modules.Groups.Domain.AgentRuns;
+using Dara.Modules.Groups.Domain.AgentRuns.ToolCalls;
+using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 
-namespace Dara.Modules.Orchestration.Infrastructure.AgentRuns.Generation;
+namespace Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
 
-// one prompt to the function invocation loop of microsoft.extensions.ai over the provider client, tools only record calls
+// one prompt to the function invocation loop of microsoft.extensions.ai over the provider client, tools only record calls;
+// no calls is a text answer, results of devices never go to the model
 internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
 {
     private const int MaxAnswerLength = 300;
@@ -24,35 +28,39 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
 
     public async Task<PlanGenerationResult> GenerateAsync(PlanGenerationRequest request, CancellationToken cancellationToken)
     {
-        var settings = request.Settings;
-        var provider = _providers.FirstOrDefault(p => string.Equals(p.ProviderName, settings.ProviderName, StringComparison.OrdinalIgnoreCase));
+        var configuration = request.Configuration;
+
+        // names of providers come from people, so letter case does not matter
+        var provider = _providers.FirstOrDefault(p => string.Equals(p.ProviderName, configuration.ProviderName, StringComparison.OrdinalIgnoreCase));
         if (provider is null)
-            return Failed($"unknown chat client provider '{settings.ProviderName}'");
+            return Failed($"unknown model provider '{configuration.ProviderName}'");
 
         if (provider.RequiresCredentials && string.IsNullOrWhiteSpace(request.ApiKey))
-            return Failed("the group has no api key");
+            return Failed("the agent configuration has no api key");
 
-        if (provider.RequiresCredentials && string.IsNullOrWhiteSpace(settings.ModelName))
-            return Failed("the group has no model name");
+        if (provider.RequiresCredentials && string.IsNullOrWhiteSpace(configuration.ModelName))
+            return Failed("the agent configuration has no model name");
 
-        if (request.Tools.Count == 0)
-            return Failed("no participant of the group has tools");
-
-        // aliases are built on the fly and every function keeps its own tool id, so nothing is stored
+        // aliases are built on the fly and every function keeps its own tool id, so nothing is stored; without tools the model
+        // can only answer with text
         var calls = new List<ToolCall>();
-        var aliases = ToolAliasBuilder.Build(request.Tools);
-        var options = new ChatOptions
+        var tools = request.Group.GetTools();
+        var aliases = ToolAliasBuilder.Build(request.Group);
+        var options = new ChatOptions();
+        if (tools.Count > 0)
         {
-            ToolMode = ChatToolMode.Auto,
-            Tools = request.Tools.Select(t => (AITool)new PlanningToolFunction(t, aliases[t.ToolId], request.Tools, calls)).ToList()
-        };
+            options.ToolMode = ChatToolMode.Auto;
+            options.Tools = tools
+                .Select(t => (AITool)new PlanningToolFunction(t, request.Group.GetExecutor(t.ToolId), aliases[t.ToolId], tools, calls))
+                .ToList();
+        }
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(_options.TimeoutSeconds));
         try
         {
             // calls run one by one in the order of the answer, so the order of the list is the numbering the model sees
-            using var client = provider.Create(request.ApiKey, settings.ModelName, settings.Endpoint)
+            using var client = provider.Create(request.ApiKey, configuration.ModelName, configuration.Endpoint)
                 .AsBuilder()
                 .UseFunctionInvocation(configure: loop =>
                 {
@@ -78,26 +86,29 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
         }
     }
 
-    // results of the last round tell whether the model left a call with an error
+    // results of the last round tell whether the model left a call with an error; the loop sums the tokens of every round
     private static PlanGenerationResult Evaluate(ChatResponse response, List<ToolCall> calls)
     {
+        var usage = new TokenUsage(response.Usage?.InputTokenCount ?? 0, response.Usage?.OutputTokenCount ?? 0);
+
         var lastRound = response.Messages
             .Select(m => m.Contents.OfType<FunctionResultContent>().Select(r => r.Result?.ToString() ?? "").ToList())
             .LastOrDefault(results => results.Count > 0);
 
         var error = lastRound?.FirstOrDefault(r => !r.StartsWith(PlanningToolFunction.ResultPrefix, StringComparison.Ordinal));
         if (error is not null)
-            return Failed($"the model left a call with an error: {Shorten(error)}");
+            return new PlanGenerationFailed($"the model left a call with an error: {Shorten(error)}", usage);
 
+        // the handler decides about an empty text
         if (calls.Count == 0)
-            return Failed($"the model proposed no calls: {Shorten(response.Text)}");
+            return new TextAnswered(response.Text, usage);
 
-        return new PlanGenerated(calls.ToList());
+        return new PlanGenerated(calls.ToList(), usage);
     }
 
     private static PlanGenerationFailed Failed(string reason)
     {
-        return new PlanGenerationFailed(reason);
+        return new PlanGenerationFailed(reason, Usage: null);
     }
 
     private static string Shorten(string text)
@@ -106,7 +117,7 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
         return trimmed.Length <= MaxAnswerLength ? trimmed : trimmed[..MaxAnswerLength] + "...";
     }
 
-    private static string Redact(string text, string apiKey)
+    private static string Redact(string text, string? apiKey)
     {
         return string.IsNullOrEmpty(apiKey) ? text : text.Replace(apiKey, "***", StringComparison.Ordinal);
     }

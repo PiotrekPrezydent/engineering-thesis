@@ -1,10 +1,11 @@
-using Dara.Modules.Orchestration.Application.AgentRuns.GenerateExecutionPlan;
-using Dara.Modules.Orchestration.Domain.Participants;
+using Dara.Modules.Groups.Application.AgentRuns.Planning;
+using Dara.Modules.Groups.Domain.Members.Tools;
 using Microsoft.Extensions.AI;
 
-namespace Dara.Modules.Orchestration.Infrastructure.AgentRuns.Generation;
+namespace Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
 
-// the system prompt of the owner's planning test with result placeholders of the plan
+// the fixed system prompt of the server with result placeholders of the plan; the system prompt of the configuration goes after
+// it, never instead of it
 internal static class PlanningPrompt
 {
     public const string SystemPromptFormat =
@@ -36,24 +37,29 @@ internal static class PlanningPrompt
             - or the result of a previous tool call.
         9. If a required argument cannot be obtained from these sources, do not call the tool and pass a message indicating the missing data.
 
+        When the request needs no tool, make no tool calls and answer it with a short text.
         When the plan is complete, stop making tool calls and provide a concise summary of the planned actions.
         """;
 
     public static List<ChatMessage> CreateMessages(PlanGenerationRequest request, IReadOnlyDictionary<ToolId, string> aliases)
     {
-        // clients in the order of their first tool, each with the aliases of its tools
-        var clients = request.Tools
-            .GroupBy(t => t.ParticipantId)
-            .Select(g => $"- {g.First().ParticipantName}: {string.Join(", ", g.Select(t => aliases[t.ToolId]))}");
+        // members in the order of the snapshot, each with the aliases of its tools
+        var clients = request.Group.Members
+            .Where(m => m.Tools.Count > 0)
+            .Select(m => $"- {m.Name}: {string.Join(", ", m.Tools.Select(t => aliases[t.ToolId]))}")
+            .ToList();
 
         var systemPrompt = SystemPromptFormat
-            .Replace("{group}", request.Settings.GroupName)
-            .Replace("{clients}", string.Join("\n", clients));
+            .Replace("{group}", request.Group.Name)
+            .Replace("{clients}", clients.Count == 0 ? "- none" : string.Join("\n", clients));
+
+        if (!string.IsNullOrWhiteSpace(request.Configuration.SystemPrompt))
+            systemPrompt += "\n\n" + request.Configuration.SystemPrompt;
 
         return
         [
             new ChatMessage(ChatRole.System, systemPrompt),
-            new ChatMessage(ChatRole.User, $"{request.AuthorName} : {request.Prompt}")
+            new ChatMessage(ChatRole.User, $"{request.AuthorName} : {request.PromptText}")
         ];
     }
 }

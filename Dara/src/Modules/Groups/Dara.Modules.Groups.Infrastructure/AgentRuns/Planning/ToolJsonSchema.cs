@@ -1,9 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Dara.Modules.Orchestration.Domain.AgentRuns;
-using Dara.Modules.Orchestration.Domain.Types;
+using Dara.Modules.Groups.Domain.AgentRuns;
+using Dara.Modules.Groups.Domain.Types;
 
-namespace Dara.Modules.Orchestration.Infrastructure.AgentRuns.Generation;
+namespace Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
 
 // the only place that knows json schema: the type of a tool in the shape microsoft.extensions.ai gives from reflection
 internal static class ToolJsonSchema
@@ -41,7 +41,7 @@ internal static class ToolJsonSchema
         return tool.Returns is null ? null : JsonSerializer.SerializeToElement(Node(tool.Returns));
     }
 
-    public static JsonObject Node(TypeDescription type)
+    public static JsonObject Node(TypeDescriptor type)
     {
         var node = type switch
         {
