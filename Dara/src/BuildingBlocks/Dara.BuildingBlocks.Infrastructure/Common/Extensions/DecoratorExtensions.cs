@@ -19,7 +19,7 @@ public static class DecoratorExtensions
         }
         else
         {
-            descriptorsToChange = services.Where(e => e.ServiceType == decoratorType);
+            descriptorsToChange = services.Where(e => e.ServiceType == decoratorInterface);
         }
         
         
