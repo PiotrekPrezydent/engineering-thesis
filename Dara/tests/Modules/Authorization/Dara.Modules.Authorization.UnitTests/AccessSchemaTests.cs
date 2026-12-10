@@ -1,68 +1,56 @@
-using Dara.Modules.Authorization.Domain.Access;
+using Dara.BuildingBlocks.Application.AccessControl;
+using Dara.BuildingBlocks.Infrastructure.AccessControl;
 using static Dara.Modules.Authorization.UnitTests.TestSchema;
 
 namespace Dara.Modules.Authorization.UnitTests;
 
 public class AccessSchemaTests
 {
-    [Fact]
-    public void TheSchemaOfTheModulesTogetherKnowsTheCallerAndItsRelationsAndPermissions()
-    {
-        var schema = Create();
+    private static readonly Permission Extra = new("extra_folder");
 
-        Assert.Equal(Client, schema.CallerType);
-        Assert.Equal($"{Client}:act_as", schema.ActAsPermission);
-        Assert.True(schema.FindRelation(Folder, "viewer")!.Grantable);
-        Assert.Equal($"owner + viewer + parent->{Folder}:read", schema.FindPermission($"{Folder}:read")!.Expression);
-        Assert.Equal($"self + account->{User}:manage", schema.FindPermission($"{Client}:act_as")!.Expression);
+    [Fact]
+    public void TheSchemaOfTheModulesTogetherKnowsItsRelationsAndPermissions()
+    {
+        var store = CreateStore();
+
+        Assert.Equal([Client, User, Group, Folder], store.Schema.Resources.Select(r => r.Resource));
+        Assert.Equal(Folder, store.FindPermission(GetFolder)!.Value.Resource);
+        Assert.True(store.IsRelationDeclared(Folder.Name, Viewer.Name, Client.Name));
+        Assert.False(store.IsRelationDeclared(Folder.Name, Viewer.Name, User.Name));
+        Assert.Equal(GetFolder, store.FindReadPermission(Folder.Name));
     }
 
     [Fact]
-    public void ExactlyOneTypeIsTheCaller()
+    public void ARelationIsGrantableWhenItsResourceHasTheGrantPermission()
     {
-        var none = Resources().Select(r => r with { ActAsPermission = null });
+        var store = CreateStore();
 
-        var error = Assert.Throws<InvalidOperationException>(() => AccessSchema.Create(none));
-
-        Assert.Contains("exactly one resource type is the caller type", error.Message);
+        Assert.Equal(GrantFolderViewer, store.FindGrantPermission(Folder.Name, Viewer.Name));
+        Assert.Null(store.FindGrantPermission(Folder.Name, Owner.Name));
+        Assert.Equal([GrantFolderViewer], store.GetGrantPermissions(Folder.Name));
     }
 
     [Fact]
-    public void ARelationAloneNeedsCallersAsSubjectsOtherwiseAnArrow()
+    public void APermissionUsesOnlyARelationOfItsResource()
     {
-        var error = Assert.Throws<InvalidOperationException>(() => AccessSchema.Create(WithFolderPermission([Of("parent")])));
+        var errors = AccessSchemaValidator.Validate(Create(folder => folder.HasPermission(Extra, p => p.Relation(Member))));
 
-        Assert.Contains("point at a permission of them with an arrow", error.Message);
+        Assert.Contains("permission extra_folder uses a relation member folder does not have", errors);
     }
 
     [Fact]
     public void AnArrowPointsAtAPermissionOfTheSubjectType()
     {
-        var error = Assert.Throws<InvalidOperationException>(() => AccessSchema.Create(WithFolderPermission([Arrow("parent", $"{Group}:read")])));
+        var errors = AccessSchemaValidator.Validate(Create(folder => folder.HasPermission(Extra, p => p.Through(Parent, GetGroup))));
 
-        Assert.Contains("no permission of the subject type", error.Message);
+        Assert.Contains("permission extra_folder goes through parent to folder, which has no permission get_group", errors);
     }
 
     [Fact]
-    public void SelfIsOnlyForTheCallerType()
+    public void ARelationNeedsASubjectTypeOfSomeModule()
     {
-        var error = Assert.Throws<InvalidOperationException>(() => AccessSchema.Create(WithFolderPermission([Self])));
+        var errors = AccessSchemaValidator.Validate(Create(folder => folder.HasRelation(new Relation("bot"), r => r.AllowsSubject(new Resource("bot")))));
 
-        Assert.Contains("which only a permission of the caller type has", error.Message);
+        Assert.Contains("relation folder#bot allows an unknown resource bot", errors);
     }
-
-    [Fact]
-    public void AGrantableRelationNeedsManageAccessAndASubjectTypeOfSomeModule()
-    {
-        var noManage = Resources().Select(r => r.Type != Folder ? r
-            : r with { Permissions = r.Permissions.Where(p => p.Code != $"{Folder}:manage_access").ToList() });
-        var unknownSubject = Resources().Select(r => r.Type != Group ? r
-            : r with { Relations = [.. r.Relations, new SchemaRelation(Group, "bot", "bots.bot", false)] });
-
-        Assert.Contains("no docs.folder:manage_access", Assert.Throws<InvalidOperationException>(() => AccessSchema.Create(noManage)).Message);
-        Assert.Contains("no module declares", Assert.Throws<InvalidOperationException>(() => AccessSchema.Create(unknownSubject)).Message);
-    }
-
-    private static IEnumerable<SchemaResource> WithFolderPermission(IReadOnlyList<SchemaTerm> terms) =>
-        Resources().Select(r => r.Type != Folder ? r : r with { Permissions = [.. r.Permissions, new SchemaPermission($"{Folder}:extra", terms)] });
 }

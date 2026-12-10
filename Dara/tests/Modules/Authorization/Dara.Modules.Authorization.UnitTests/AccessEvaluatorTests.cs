@@ -1,4 +1,7 @@
-using Dara.Modules.Authorization.Domain.Access;
+using Dara.BuildingBlocks.Application.AccessControl;
+using Dara.BuildingBlocks.Infrastructure.AccessControl;
+using Dara.Modules.Authorization.Application.Access;
+using Dara.Modules.Authorization.Application.Access.Schema;
 using static Dara.Modules.Authorization.UnitTests.TestSchema;
 
 namespace Dara.Modules.Authorization.UnitTests;
@@ -7,92 +10,95 @@ namespace Dara.Modules.Authorization.UnitTests;
 // with member D2; folders F1 <- F2 <- F3 (F3 in F2 in F1) owned by D1, D2 views F1
 public class AccessEvaluatorTests
 {
-    private const string U1 = "u1", P1 = "p1", D1 = "d1", U2 = "u2", P2 = "p2", D2 = "d2", X = "x", G = "g", F1 = "f1", F2 = "f2", F3 = "f3";
+    private static readonly ResourceRef U1 = User.Ref(Guid.NewGuid()), P1 = Client.Ref(Guid.NewGuid()), D1 = Client.Ref(Guid.NewGuid()),
+        U2 = User.Ref(Guid.NewGuid()), P2 = Client.Ref(Guid.NewGuid()), D2 = Client.Ref(Guid.NewGuid()), X = Client.Ref(Guid.NewGuid()),
+        G = Group.Ref(Guid.NewGuid()), F1 = Folder.Ref(Guid.NewGuid()), F2 = Folder.Ref(Guid.NewGuid()), F3 = Folder.Ref(Guid.NewGuid());
 
-    private static readonly AccessSchema Schema = Create();
+    private static readonly AccessSchemaStore Schema = CreateStore();
 
     private static MemoryGraph Graph() => new MemoryGraph()
-        .Add(User, U1, "main_panel", Client, P1)
-        .Add(User, U1, "authorized_client", Client, P1)
-        .Add(User, U1, "authorized_client", Client, D1)
-        .Add(Client, P1, "account", User, U1)
-        .Add(Client, D1, "account", User, U1)
-        .Add(User, U2, "main_panel", Client, P2)
-        .Add(Client, P2, "account", User, U2)
-        .Add(Client, D2, "account", User, U2)
-        .Add(Group, G, "owner", Client, D1)
-        .Add(Group, G, "member", Client, D2)
-        .Add(Folder, F1, "owner", Client, D1)
-        .Add(Folder, F1, "viewer", Client, D2)
-        .Add(Folder, F2, "parent", Folder, F1)
-        .Add(Folder, F3, "parent", Folder, F2);
+        .Add(U1, MainPanel, P1)
+        .Add(U1, AuthorizedClient, D1)
+        .Add(P1, Account, U1)
+        .Add(D1, Account, U1)
+        .Add(U2, MainPanel, P2)
+        .Add(P2, Account, U2)
+        .Add(D2, Account, U2)
+        .Add(G, Owner, D1)
+        .Add(G, Member, D2)
+        .Add(F1, Owner, D1)
+        .Add(F1, Viewer, D2)
+        .Add(F2, Parent, F1)
+        .Add(F3, Parent, F2);
 
-    private static Task<AccessDecision> CheckAsync(string caller, string permission, string objectId, MemoryGraph? graph = null)
+    private static Task<AccessDecision> CheckAsync(ResourceRef caller, Permission permission, ResourceRef obj, MemoryGraph? graph = null)
     {
-        return new AccessEvaluator(Schema, graph ?? Graph()).CheckAsync(caller, permission, objectId);
+        return new AccessEvaluator(Schema, graph ?? Graph()).CheckAsync(caller.Id, permission, obj.Id);
     }
 
     [Fact]
-    public async Task TheOwnerDeviceAndThePanelOfItsAccountManageTheGroup()
+    public async Task TheOwnerDeviceManagesTheGroupAndThePanelOfItsAccountActsAsTheDevice()
     {
-        var device = await CheckAsync(D1, $"{Group}:manage_access", G);
-        var panel = await CheckAsync(P1, $"{Group}:manage_access", G);
+        var device = await CheckAsync(D1, ManageGroup, G);
+        var panel = await CheckAsync(P1, ActAsClient, D1);
 
         Assert.True(device.Allowed);
-        Assert.Equal($"{Group}:{G}#owner@{Client}:{D1}", device.Via);
+        Assert.Equal($"{G}#owner@{D1}", device.Via);
         Assert.True(panel.Allowed);
-        Assert.Contains($"{Client}:act_as", panel.Via);
-        Assert.Contains($"{User}:{U1}#main_panel@{Client}:{P1}", panel.Via);
+        Assert.Equal($"{D1}#account@{U1} > {U1}#main_panel@{P1}", panel.Via);
+
+        // the host puts the device in the place of the panel, the panel itself is not in the group
+        Assert.False((await CheckAsync(P1, ManageGroup, G)).Allowed);
     }
 
     [Fact]
     public async Task AMemberSendsMessagesButDoesNotManageAndAStrangerDoesNothing()
     {
-        Assert.True((await CheckAsync(D2, $"{Group}:send_message", G)).Allowed);
-        Assert.True((await CheckAsync(P2, $"{Group}:send_message", G)).Allowed);
-        Assert.False((await CheckAsync(D2, $"{Group}:manage_access", G)).Allowed);
-        Assert.False((await CheckAsync(X, $"{Group}:read", G)).Allowed);
+        Assert.True((await CheckAsync(D2, SendGroupMessage, G)).Allowed);
+        Assert.False((await CheckAsync(D2, ManageGroup, G)).Allowed);
+        Assert.False((await CheckAsync(X, GetGroup, G)).Allowed);
     }
 
     [Fact]
     public async Task ADeviceDoesNotActForTheOtherClientsOfItsAccount()
     {
         // an authorized client reads the account but does not manage it, so it does not stand for the panel
-        Assert.True((await CheckAsync(D1, $"{User}:read", U1)).Allowed);
-        Assert.False((await CheckAsync(D1, $"{Client}:act_as", P1)).Allowed);
-        Assert.True((await CheckAsync(P1, $"{Client}:act_as", D1)).Allowed);
+        Assert.True((await CheckAsync(D1, GetUser, U1)).Allowed);
+        Assert.False((await CheckAsync(D1, ActAsClient, P1)).Allowed);
+        Assert.True((await CheckAsync(D1, ActAsClient, D1)).Allowed);
     }
 
     [Fact]
     public async Task RightsOfAParentFlowToItsChildren()
     {
-        var edit = await CheckAsync(D1, $"{Folder}:edit", F3);
-        var read = await CheckAsync(D2, $"{Folder}:read", F3);
+        var edit = await CheckAsync(D1, EditFolder, F3);
+        var read = await CheckAsync(D2, GetFolder, F3);
 
         Assert.True(edit.Allowed);
-        Assert.Equal($"{Folder}:{F3}#parent@{Folder}:{F2} > {Folder}:{F2}#parent@{Folder}:{F1} > {Folder}:{F1}#owner@{Client}:{D1}", edit.Via);
+        Assert.Equal($"{F3}#parent@{F2} > {F2}#parent@{F1} > {F1}#owner@{D1}", edit.Via);
         Assert.True(read.Allowed);
-        Assert.False((await CheckAsync(D2, $"{Folder}:edit", F3)).Allowed);
-        Assert.False((await CheckAsync(D2, $"{Folder}:manage_access", F1)).Allowed);
+        Assert.False((await CheckAsync(D2, EditFolder, F3)).Allowed);
+        Assert.False((await CheckAsync(D2, GrantFolderViewer, F1)).Allowed);
     }
 
     [Fact]
     public async Task ACycleOfParentsEndsDenied()
     {
-        var graph = new MemoryGraph().Add(Folder, "a", "parent", Folder, "b").Add(Folder, "b", "parent", Folder, "a");
+        var graph = new MemoryGraph().Add(F1, Parent, F2).Add(F2, Parent, F1);
 
-        Assert.False((await CheckAsync(D1, $"{Folder}:read", "a", graph)).Allowed);
+        Assert.False((await CheckAsync(D1, GetFolder, F1, graph)).Allowed);
     }
 
     [Fact]
     public async Task TheWalkStopsAtTheDepthLimit()
     {
-        var graph = new MemoryGraph().Add(Folder, "0", "owner", Client, D1);
-        for (var i = 1; i <= AccessEvaluator.MaxDepth + 5; i++)
-            graph.Add(Folder, $"{i}", "parent", Folder, $"{i - 1}");
+        var folders = Enumerable.Range(0, AccessEvaluator.MaxDepth + 6).Select(_ => Folder.Ref(Guid.NewGuid())).ToList();
+        var graph = new MemoryGraph().Add(folders[0], Owner, D1);
+        for (var i = 1; i < folders.Count; i++)
+            graph.Add(folders[i], Parent, folders[i - 1]);
 
-        Assert.True((await CheckAsync(D1, $"{Folder}:edit", $"{AccessEvaluator.MaxDepth}", graph)).Allowed);
-        Assert.False((await CheckAsync(D1, $"{Folder}:edit", $"{AccessEvaluator.MaxDepth + 5}", graph)).Allowed);
+        Assert.True((await CheckAsync(D1, EditFolder, folders[AccessEvaluator.MaxDepth], graph)).Allowed);
+        Assert.False((await CheckAsync(D1, EditFolder, folders[^1], graph)).Allowed);
     }
 
     [Fact]
@@ -101,9 +107,9 @@ public class AccessEvaluatorTests
         var graph = Graph();
         var evaluator = new AccessEvaluator(Schema, graph);
 
-        await evaluator.CheckAsync(D2, $"{Folder}:read", F3);
+        await evaluator.CheckAsync(D2.Id, GetFolder, F3.Id);
         var queries = graph.Queries;
-        var again = await evaluator.CheckAsync(D2, $"{Folder}:read", F3);
+        var again = await evaluator.CheckAsync(D2.Id, GetFolder, F3.Id);
 
         Assert.True(again.Allowed);
         Assert.Equal(queries, graph.Queries);
@@ -112,6 +118,6 @@ public class AccessEvaluatorTests
     [Fact]
     public async Task AnUnknownPermissionIsDenied()
     {
-        Assert.False((await CheckAsync(D1, $"{Group}:delete", G)).Allowed);
+        Assert.False((await CheckAsync(D1, new Permission("delete_group"), G)).Allowed);
     }
 }

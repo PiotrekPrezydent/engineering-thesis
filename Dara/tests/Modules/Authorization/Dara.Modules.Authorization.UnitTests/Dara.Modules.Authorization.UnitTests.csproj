@@ -18,7 +18,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\..\..\src\Modules\Authorization\Dara.Modules.Authorization.Domain\Dara.Modules.Authorization.Domain.csproj" />
+        <ProjectReference Include="..\..\..\..\src\Modules\Authorization\Dara.Modules.Authorization.Application\Dara.Modules.Authorization.Application.csproj" />
     </ItemGroup>
 
 </Project>
