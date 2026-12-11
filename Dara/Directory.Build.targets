@@ -1,6 +1,6 @@
 <Project>
   <!-- a project with DaraCopyPlugins=true builds every plugin of plugins/ with itself and copies the build of each one
-       to Plugins/<plugin>/ of its output (the host seeds them from there, the system tests too) -->
+       to Plugins/<plugin>/ of its output (Dara.Storage.Api lists them, the default file server scans them from there) -->
   <ItemGroup Condition="'$(DaraCopyPlugins)' == 'true'">
     <ProjectReference Include="$(MSBuildThisFileDirectory)plugins\*\*.csproj" ReferenceOutputAssembly="false" Private="false" DaraPlugin="true" />
   </ItemGroup>
