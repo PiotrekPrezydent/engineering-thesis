@@ -1,15 +1,14 @@
 using System.Security.Claims;
 using Dara.Modules.Identity.Application;
-using Dara.Modules.Identity.Application.AuthenticatePanelSignIn;
-using Dara.Contracts.Auth;
+using Dara.Modules.Identity.Application.UserSessions.Authentication;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 
 namespace Dara.Api.Authentication;
 
 // the session of the account panel: the cookie holds the id of a sign-in of the panel (PanelSignIn of the identity
-// module), which the server checks on every request, so a sign-out ends it at once, and the id of the panel client of
-// the account, its subject in Authorization; the panel is served by this host (same site)
+// module), which the server checks on every request, so a sign-out ends it at once, and the id of the main client of
+// the account, so the panel is an ordinary client for the rest of the system; the panel is served by this host (same site)
 public static class AccountCookie
 {
     public const string Scheme = "AccountCookie";
@@ -44,12 +43,12 @@ public static class AccountCookie
         };
     }
 
-    public static ClaimsPrincipal CreatePrincipal(Guid userId, Guid panelClientId, Guid panelSignInId)
+    public static ClaimsPrincipal CreatePrincipal(Guid userId, Guid mainClientId, Guid panelSignInId)
     {
         var identity = new ClaimsIdentity(
         [
             new Claim(AuthClaims.Subject, userId.ToString()),
-            new Claim(AuthClaims.Client, panelClientId.ToString()),
+            new Claim(AuthClaims.Client, mainClientId.ToString()),
             new Claim(AuthClaims.Session, panelSignInId.ToString()),
             new Claim(AuthClaims.Scope, AuthClaims.ScopeAccount)
         ], Scheme, AuthClaims.Subject, null);
@@ -57,12 +56,12 @@ public static class AccountCookie
         return new ClaimsPrincipal(identity);
     }
 
-    // an ended, idle or unknown sign-in (or one of another user or panel client) drops the cookie
+    // an ended, idle or unknown sign-in (or one of another account or main client) drops the cookie
     private static async Task ValidateAsync(CookieValidatePrincipalContext context)
     {
         var principal = context.Principal;
         var userId = principal?.FindFirst(AuthClaims.Subject)?.Value;
-        var panelClientId = principal?.FindFirst(AuthClaims.Client)?.Value;
+        var mainClientId = principal?.FindFirst(AuthClaims.Client)?.Value;
         PanelSignInResult? valid = null;
 
         if (Guid.TryParse(principal?.FindFirst(AuthClaims.Session)?.Value, out var signInId))
@@ -71,7 +70,7 @@ public static class AccountCookie
             valid = await identity.AuthenticatePanelSignInAsync(signInId);
         }
 
-        if (valid == null || valid.UserId.ToString() != userId || valid.PanelClientId.ToString() != panelClientId)
+        if (valid == null || valid.UserId.ToString() != userId || valid.MainClientId.ToString() != mainClientId)
         {
             context.RejectPrincipal();
             await context.HttpContext.SignOutAsync(Scheme);

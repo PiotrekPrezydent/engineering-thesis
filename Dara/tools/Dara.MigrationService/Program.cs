@@ -1,4 +1,4 @@
-using Dara.Api.Common;
+using Dara.Api.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Configuration.DataAccess;
 using Dara.MigrationService;
 using Dara.MigrationService.Seeding;

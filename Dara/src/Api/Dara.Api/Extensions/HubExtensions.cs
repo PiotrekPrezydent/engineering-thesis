@@ -1,15 +1,19 @@
 using Dara.Api.Authentication;
 using Dara.Api.Hubs;
-using Dara.Contracts;
+using Dara.Api.Hubs.Connections;
+using Dara.Api.Hubs.Delivery;
+using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
+using Dara.Contracts.Hub;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Options;
 
 namespace Dara.Api.Extensions;
 
-// the signalr hub of the host: its timing from the section SignalR of appsettings.json, checked at the start
+// the signalr hub of the host: its timing from the section SignalR of appsettings.json (checked at the start), the
+// connections, and the way from an integration event to a signal (handlers, queue, worker)
 public static class HubExtensions
 {
-    public static WebApplicationBuilder AddDaraHub(this WebApplicationBuilder builder)
+    public static WebApplicationBuilder AddDaraHub(this WebApplicationBuilder builder, IEventBus eventBus, ClientConnections connections)
     {
         builder.Services.AddOptions<SignalRTimingOptions>()
             .Bind(builder.Configuration.GetSection(SignalRTimingOptions.Section))
@@ -25,15 +29,23 @@ public static class HubExtensions
                 hub.ClientTimeoutInterval = timing.Value.ClientTimeoutInterval;
             });
 
+        var queue = new HubDeliveryQueue();
+        builder.Services.AddSingleton(connections);
+        builder.Services.AddSingleton(queue);
+        builder.Services.AddHostedService<HubDeliveryWorker>();
+
+        // while the host is built, so before the outbox workers of the modules start
+        HubEventSubscriptions.Subscribe(eventBus, queue);
+
         return builder;
     }
 
-    // only a client token connects; the server closes the connection when the token expires, the client refreshes the
-    // token over http and connects again
+    // every client connects (AnySession); the server closes a connection when its token expires, the client refreshes
+    // the token over http and connects again
     public static WebApplication MapDaraHub(this WebApplication app)
     {
-        app.MapHub<AppHub>(Connections.HubName, options => options.CloseOnAuthenticationExpiration = true)
-            .RequireAuthorization(AuthPolicies.Client);
+        app.MapHub<AppHub>("/" + HubSettings.Name, options => options.CloseOnAuthenticationExpiration = true)
+            .RequireAuthorization(AuthPolicies.AnySession);
 
         return app;
     }

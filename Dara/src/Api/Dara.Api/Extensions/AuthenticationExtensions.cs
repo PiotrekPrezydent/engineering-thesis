@@ -1,21 +1,21 @@
 using Dara.Api.Authentication;
-using Dara.Contracts;
-using Dara.Contracts.Auth;
+using Dara.Contracts.Hub;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Dara.Api.Extensions;
 
-// two schemes: the client token (jwt, the default) for clients and the hub, the cookie for the account panel
-public static class AuthenticationSetup
+// two ways of signing in under one policy (AuthPolicies.AnySession): the client token (jwt) and the cookie of the panel
+public static class AuthenticationExtensions
 {
-    public static void AddDaraAuthentication(this WebApplicationBuilder builder)
+    public static WebApplicationBuilder AddDaraAuthentication(this WebApplicationBuilder builder)
     {
         var jwt = JwtOptions.FromConfiguration(builder.Configuration);
         builder.Services.AddSingleton(jwt);
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<AccessTokenIssuer>();
         builder.Services.AddSingleton<RevokedClientsRegistry>();
+        builder.Services.AddHostedService<RevokedClientsWarmup>();
 
         builder.Services
             .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -39,16 +39,17 @@ public static class AuthenticationSetup
                 };
                 options.Events = new JwtBearerEvents
                 {
-                    // a browser cannot set headers on a websocket, so the hub also takes the token from the query
+                    // a browser without the cookie cannot set headers on a websocket, so the hub also takes the token from the query
                     OnMessageReceived = context =>
                     {
-                        var token = context.Request.Query["access_token"];
-                        if (!string.IsNullOrEmpty(token) && context.HttpContext.Request.Path.StartsWithSegments("/" + Connections.HubName))
+                        var token = context.Request.Query[HubSettings.AccessTokenQuery];
+                        if (!string.IsNullOrEmpty(token) && context.HttpContext.Request.Path.StartsWithSegments("/" + HubSettings.Name))
                             context.Token = token;
 
                         return Task.CompletedTask;
                     },
-                    // a revoked client is refused at once, not only when its access token expires; the panel cookie is not a jwt
+                    // a revoked client is refused at once, not only when its access token expires; the panel cookie
+                    // belongs to the main client, which cannot be revoked
                     OnTokenValidated = context =>
                     {
                         var registry = context.HttpContext.RequestServices.GetRequiredService<RevokedClientsRegistry>();
@@ -63,5 +64,14 @@ public static class AuthenticationSetup
             .AddCookie(AccountCookie.Scheme, AccountCookie.Configure);
 
         builder.Services.AddAuthorization(AuthPolicies.Configure);
+
+        return builder;
+    }
+
+    // after UseAuthorization: changes sent with the panel cookie must come from the panel
+    public static WebApplication UsePanelOrigin(this WebApplication app)
+    {
+        app.UseMiddleware<PanelOriginMiddleware>();
+        return app;
     }
 }

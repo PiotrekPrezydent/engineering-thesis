@@ -1,13 +1,10 @@
-using Dara.Api.Modules.Groups;
-
 namespace Dara.Api.Extensions;
 
-// the http endpoints of the groups module
+// the http endpoints of the groups module: groups, agent runs, tool calls, api keys and configurations of the agent
 public static class GroupsApi
 {
     public static WebApplication MapGroupsApi(this WebApplication app)
     {
-        app.MapGroupsEndpoints();
         return app;
     }
 }

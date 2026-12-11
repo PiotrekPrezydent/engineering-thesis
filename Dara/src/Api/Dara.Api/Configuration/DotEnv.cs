@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Configuration.EnvironmentVariables;
 using Microsoft.Extensions.Configuration.Memory;
 
-namespace Dara.Api.Common;
+namespace Dara.Api.Configuration;
 
 // KEY=VALUE lines of a .env file as a source of the configuration, Section__Key becomes Section:Key. The file
 // overrides appsettings.json; a variable of the process and the command line still win over it. A missing file and

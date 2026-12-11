@@ -1,0 +1,87 @@
+using Dara.BuildingBlocks.Application.Exceptions;
+using Dara.BuildingBlocks.Domain.Exceptions;
+using Dara.Contracts.Errors;
+using Dara.Contracts.Http;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Dara.Api.Problems;
+
+// the one way from a refusal of a module to an answer: a broken rule and an exception of a module by ProblemMap, a
+// missing entity 404, a lost race for a unique key 409 (the code of the module's index or already_exists), a changed
+// aggregate 409 concurrency_conflict, a bad request of asp.net core with its own status (UseExceptionHandler would
+// make it 500). Any other exception is left to the default handling: 500 without details
+public sealed class DomainExceptionHandler : IExceptionHandler
+{
+    private readonly ProblemMap _map;
+    private readonly IProblemDetailsService _problemDetails;
+
+    public DomainExceptionHandler(ProblemMap map, IProblemDetailsService problemDetails)
+    {
+        _map = map;
+        _problemDetails = problemDetails;
+    }
+
+    public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
+    {
+        var problem = ToProblem(exception);
+        if (problem is null)
+            return false;
+
+        httpContext.Response.StatusCode = problem.Status!.Value;
+        return await _problemDetails.TryWriteAsync(new ProblemDetailsContext
+        {
+            HttpContext = httpContext,
+            ProblemDetails = problem,
+            Exception = exception
+        });
+    }
+
+    private ProblemDetails? ToProblem(Exception exception)
+    {
+        switch (exception)
+        {
+            case BusinessRuleValidationException broken:
+            {
+                var rule = broken.BrokenRule;
+                var entry = _map.FindRule(rule);
+                return entry is null
+                    ? Create(StatusCodes.Status400BadRequest, CommonErrorCodes.RuleBroken, rule.Message,
+                        new Dictionary<string, object?> { [ProblemFields.Rule] = rule.GetType().Name })
+                    : Create(entry.Status, entry.Code, rule.Message);
+            }
+            case EntityNotFoundException:
+                return Create(StatusCodes.Status404NotFound, CommonErrorCodes.NotFound, null);
+            case UniqueConstraintViolationException unique:
+                return Create(StatusCodes.Status409Conflict, _map.FindUniqueIndexCode(unique.IndexName) ?? CommonErrorCodes.AlreadyExists, null);
+            case ConcurrencyConflictException:
+                return Create(StatusCodes.Status409Conflict, CommonErrorCodes.ConcurrencyConflict, "the resource changed in the meantime, try again");
+            case BadHttpRequestException badRequest:
+                return new ProblemDetails { Status = badRequest.StatusCode };
+        }
+
+        if (_map.FindException(exception) is { } mapped)
+            return Create(mapped.Problem.Status, mapped.Problem.Code, exception.Message, mapped.Extensions);
+
+        return null;
+    }
+
+    private static ProblemDetails Create(int status, string code, string? detail, IDictionary<string, object?>? extensions = null)
+    {
+        var problem = new ProblemDetails
+        {
+            Status = status,
+            Type = ApiProblems.TypeOf(code),
+            Detail = detail
+        };
+
+        if (extensions is not null)
+        {
+            foreach (var (key, value) in extensions)
+                problem.Extensions[key] = value;
+        }
+
+        problem.Extensions[ProblemFields.Code] = code;
+        return problem;
+    }
+}

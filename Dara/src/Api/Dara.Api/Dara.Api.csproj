@@ -6,12 +6,23 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
     </PropertyGroup>
-    
-    <!-- Dara/.env (secrets of a local run, template Dara/.env.example), loaded at startup by DotEnv -->
+
+    <!-- Dara/src/.env (secrets of a local run of both servers, template Dara/src/.env.example), loaded at startup by DotEnv -->
     <ItemGroup>
-        <None Include="..\..\..\.env" Link=".env" Condition="Exists('..\..\..\.env')">
+        <None Include="..\..\.env" Link=".env" Condition="Exists('..\..\.env')">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
+    </ItemGroup>
+
+    <!-- manual checks of the routes (Rider, Visual Studio, VS Code REST Client), not part of the build -->
+    <ItemGroup>
+        <None Include="RequestExamples\**\*.http" />
+    </ItemGroup>
+
+    <!-- the endpoints, mappings and hub handlers of the modules not rewritten yet -->
+    <ItemGroup>
+        <Compile Remove="Modules\**" />
+        <Compile Remove="Common\**" />
     </ItemGroup>
 
     <ItemGroup>
@@ -21,16 +32,17 @@
     <ItemGroup>
       <ProjectReference Include="..\..\Shared\Dara.Contracts\Dara.Contracts.csproj" />
       <ProjectReference Include="..\..\BuildingBlocks\Dara.BuildingBlocks.Infrastructure\Dara.BuildingBlocks.Infrastructure.csproj" />
-      <ProjectReference Include="..\..\Modules\Groups\Dara.Modules.Groups.Infrastructure\Dara.Modules.Groups.Infrastructure.csproj" />
-      <ProjectReference Include="..\..\Modules\Groups\Dara.Modules.Groups.Integration\Dara.Modules.Groups.Integration.csproj" />
       <ProjectReference Include="..\..\Modules\Identity\Dara.Modules.Identity.Application\Dara.Modules.Identity.Application.csproj" />
       <ProjectReference Include="..\..\Modules\Identity\Dara.Modules.Identity.Infrastructure\Dara.Modules.Identity.Infrastructure.csproj" />
-      <ProjectReference Include="..\..\Modules\Orchestration\Dara.Modules.Orchestration.Infrastructure\Dara.Modules.Orchestration.Infrastructure.csproj" />
-      <ProjectReference Include="..\..\Modules\Orchestration\Dara.Modules.Orchestration.Integration\Dara.Modules.Orchestration.Integration.csproj" />
-      <ProjectReference Include="..\..\Modules\Plugins\Dara.Modules.Plugins.Infrastructure\Dara.Modules.Plugins.Infrastructure.csproj" />
-      <ProjectReference Include="..\..\Modules\Plugins\Dara.Modules.Plugins.Integration\Dara.Modules.Plugins.Integration.csproj" />
       <ProjectReference Include="..\..\Modules\Identity\Dara.Modules.Identity.Integration\Dara.Modules.Identity.Integration.csproj" />
       <ProjectReference Include="..\..\Modules\Authorization\Dara.Modules.Authorization.Infrastructure\Dara.Modules.Authorization.Infrastructure.csproj" />
+      <ProjectReference Include="..\..\Modules\Authorization\Dara.Modules.Authorization.Integration\Dara.Modules.Authorization.Integration.csproj" />
+      <ProjectReference Include="..\..\Modules\Groups\Dara.Modules.Groups.Application\Dara.Modules.Groups.Application.csproj" />
+      <ProjectReference Include="..\..\Modules\Groups\Dara.Modules.Groups.Infrastructure\Dara.Modules.Groups.Infrastructure.csproj" />
+      <ProjectReference Include="..\..\Modules\Groups\Dara.Modules.Groups.Integration\Dara.Modules.Groups.Integration.csproj" />
+      <ProjectReference Include="..\..\Modules\Plugins\Dara.Modules.Plugins.Application\Dara.Modules.Plugins.Application.csproj" />
+      <ProjectReference Include="..\..\Modules\Plugins\Dara.Modules.Plugins.Infrastructure\Dara.Modules.Plugins.Infrastructure.csproj" />
+      <ProjectReference Include="..\..\Modules\Plugins\Dara.Modules.Plugins.Integration\Dara.Modules.Plugins.Integration.csproj" />
     </ItemGroup>
 
     <!-- only the static web assets of the panel, not its webassembly assemblies -->
@@ -38,10 +50,4 @@
       <ProjectReference Include="..\..\Clients\Dara.Clients.Web\Dara.Clients.Web.csproj" ReferenceOutputAssembly="false" />
     </ItemGroup>
 
-    <!-- every plugin of plugins/ is built with the host and copied to Plugins/<plugin>/ of its output (Directory.Build.targets),
-         the seeder reads them as files and never runs them -->
-    <PropertyGroup>
-      <DaraCopyPlugins>true</DaraCopyPlugins>
-    </PropertyGroup>
-    
 </Project>

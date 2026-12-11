@@ -1,4 +1,3 @@
-using Dara.Contracts.Auth;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
@@ -19,7 +18,7 @@ public class AccessTokenIssuer
         _credentials = new SigningCredentials(options.CreateSigningKey(), SecurityAlgorithms.HmacSha256);
     }
 
-    // only clients get access tokens; the account panel keeps its session in a cookie
+    // every client with a token gets one (PluginHost and Basic); the main client of the panel keeps its session in a cookie
     public AccessToken IssueClient(Guid userId, Guid clientId)
     {
         var now = _timeProvider.GetUtcNow().UtcDateTime;
@@ -47,5 +46,3 @@ public class AccessTokenIssuer
         return new AccessToken(token, expiresAt);
     }
 }
-
-public record AccessToken(string Token, DateTime ExpiresAt);

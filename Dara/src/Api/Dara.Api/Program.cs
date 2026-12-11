@@ -1,5 +1,6 @@
-using Dara.Api.Common;
+using Dara.Api.Configuration;
 using Dara.Api.Extensions;
+using Dara.Api.Hubs.Connections;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 using Dara.Modules.Authorization.Application;
 using Dara.Modules.Authorization.Infrastructure;
@@ -7,14 +8,13 @@ using Dara.Modules.Groups.Application;
 using Dara.Modules.Groups.Infrastructure;
 using Dara.Modules.Identity.Application;
 using Dara.Modules.Identity.Infrastructure;
-using Dara.Modules.Orchestration.Application;
-using Dara.Modules.Orchestration.Infrastructure;
 using Dara.Modules.Plugins.Application;
 using Dara.Modules.Plugins.Infrastructure;
 
 namespace Dara.Api;
 
-// the host only composes: what each part adds is in Extensions/, the endpoints of the modules in Modules/
+// the host only composes: what each part adds is in Extensions/, the endpoints of the modules in Modules/; it seeds
+// nothing (Dara.MigrationService does)
 public class Program
 {
     public static async Task Main(string[] args)
@@ -33,38 +33,47 @@ public class Program
             ApplicationName = typeof(Program).Assembly.GetName().Name
         });
 
-        // Dara/.env overrides appsettings.json; first, because the modules read the configuration in AddModule
+        // Dara/src/.env overrides appsettings.json; first, because the modules read the configuration in AddModule
         builder.Configuration.AddDotEnv(Path.Combine(AppContext.BaseDirectory, ".env"));
+        RequireSetting(builder.Configuration, "ConnectionStrings:Dara");
 
         builder.AddPanel();
         builder.AddDaraAuthentication();
         builder.AddDaraAuthorization();
-        builder.AddDaraHub();
-        // minimal api checks the token only on endpoints that bind a form (the panel)
+        builder.AddDaraProblems();
+        // minimal api checks the token only on endpoints that bind a form; the routes with a file check it themselves
         builder.Services.AddAntiforgery();
-        builder.Services.AddProblemDetails();
 
         // one bus per host, so several hosts in one process (tests) do not share events
         var eventBus = new InMemoryEventBus();
         builder.Services.AddSingleton<IEventBus>(eventBus);
+        // the connections of the hub, also the port IClientConnections of Groups
+        var connections = new ClientConnections();
+        builder.AddDaraHub(eventBus, connections);
 
+        // one relation graph builder for every module; Authorization last, it builds the graph from what the others
+        // defined, and a wrong graph stops the host here
+        var graphBuilder = AuthorizationCompositionRoot.GetBuilder();
         builder.Services
-            .AddModule<IIdentityModule>(builder.Configuration, new IdentityCompositionRoot(), eventBus)
-            .AddModule<IAuthorizationModule>(builder.Configuration, new AuthorizationCompositionRoot(), eventBus)
-            .AddModule<IGroupsModule>(builder.Configuration, new GroupsCompositionRoot(), eventBus)
-            .AddModule<IPluginsModule>(builder.Configuration, new PluginsCompositionRoot(), eventBus)
-            .AddModule<IOrchestrationModule>(builder.Configuration, new OrchestrationCompositionRoot(), eventBus);
+            .AddModule<IIdentityModule>(builder.Configuration, new IdentityCompositionRoot(), eventBus, graphBuilder)
+            .AddModule<IGroupsModule>(builder.Configuration, new GroupsCompositionRoot(connections), eventBus, graphBuilder)
+            .AddModule<IPluginsModule>(builder.Configuration, new PluginsCompositionRoot(), eventBus, graphBuilder)
+            .AddModule<IAuthorizationModule>(builder.Configuration, new AuthorizationCompositionRoot(), eventBus, graphBuilder);
 
         builder.AddIdentityApi();
+        builder.AddPluginsApi();
 
         return builder;
     }
 
     public static WebApplication ConfigureApplication(WebApplication app)
     {
-        app.UsePanelRedirect();
+        app.UseExceptionHandler();
+        app.UseStatusCodePages();
         app.UseAuthentication();
         app.UseAuthorization();
+        app.UsePanelOrigin();
+        app.UseActingClient();
         app.UseAntiforgery();
         app.UseRateLimiter();
 
@@ -73,10 +82,18 @@ public class Program
         app.MapAuthorizationApi();
         app.MapGroupsApi();
         app.MapPluginsApi();
-        app.MapOrchestrationApi();
-        app.MapAccountAntiforgeryEndpoints();
         app.MapDaraHub();
+        // the state of the queues of the modules: Healthy, Degraded or Unhealthy only, the numbers stay in the logs
+        app.MapHealthChecks("/health").AllowAnonymous();
 
         return app;
+    }
+
+    // a secret of Dara/src/.env the host cannot start without; the message names the variable, never a value
+    private static void RequireSetting(IConfiguration configuration, string key)
+    {
+        if (string.IsNullOrWhiteSpace(configuration[key]))
+            throw new InvalidOperationException(
+                $"{key.Replace(":", "__")} is missing: run Dara/scripts/setup-dev.ps1, it fills it in Dara/src/.env (see Dara/src/.env.example)");
     }
 }

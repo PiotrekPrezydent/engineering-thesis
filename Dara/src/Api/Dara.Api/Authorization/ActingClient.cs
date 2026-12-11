@@ -1,39 +1,16 @@
-using System.Security.Claims;
-using Dara.Api.Authentication;
-using Dara.Modules.Identity.Application;
-using Dara.Modules.Identity.Application.Clients;
-using Dara.Modules.Identity.Application.GetClients;
-
 namespace Dara.Api.Authorization;
 
-// the hub client a request acts for: a client token acts for itself, the panel of an account for a hub client of
-// that account (ViaPanel); modules get only ClientId and never learn which way the request came
-public sealed record ActingClient(Guid ClientId, Guid UserId, bool ViaPanel);
-
-// the same check as a change of a client in the panel, made by the host before a command of another module, so
-// groups, plugins and orchestration need not know which client belongs to which account
-public class ActingClientResolver
+// the client a request acts for and its account; ActingClientMiddleware sets it from the claims, an endpoint takes it
+// as a parameter. Modules get only ClientId (and UserId where a command is about the account) and never learn which
+// way the request came
+public sealed record ActingClient(Guid ClientId, Guid UserId)
 {
-    private readonly IIdentityModule _identity;
-
-    public ActingClientResolver(IIdentityModule identity)
+    // a route with a session always has it, so a missing one is a bug of the host (500), not a refused request
+    public static ValueTask<ActingClient?> BindAsync(HttpContext context)
     {
-        _identity = identity;
-    }
+        var acting = context.Features.Get<ActingClient>()
+            ?? throw new InvalidOperationException("the request has no acting client: the route needs a session and ActingClientMiddleware");
 
-    // a revoked client is refused by the jwt check already
-    public static ActingClient FromToken(ClaimsPrincipal user)
-    {
-        return new ActingClient(user.ClientId(), user.UserId(), false);
-    }
-
-    // null for a missing client, a client of another account, the panel client and a revoked client
-    public async Task<ActingClient?> FromPanelAsync(ClaimsPrincipal user, Guid clientId)
-    {
-        var client = await _identity.ExecuteQueryAsync<GetAccountClientQuery, UserClientDto?>(new GetAccountClientQuery(user.UserId(), clientId));
-        if (client is null || client.IsRevoked)
-            return null;
-
-        return new ActingClient(client.ClientId, client.UserId, true);
+        return ValueTask.FromResult<ActingClient?>(acting);
     }
 }
