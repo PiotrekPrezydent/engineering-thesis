@@ -676,5 +676,8 @@ fabric.properties
 
 .env
 
+# data of a local run (Dara.Storage.Api keeps its files in .data/storage)
+.data/
+
 # compiled projects and plugins (Directory.Build.props)
 artifacts/

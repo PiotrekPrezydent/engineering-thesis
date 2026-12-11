@@ -4,6 +4,15 @@
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
+        <!-- the plugins of Dara/plugins land in Plugins/ of the build (Directory.Build.targets); the server lists them -->
+        <DaraCopyPlugins>true</DaraCopyPlugins>
     </PropertyGroup>
+
+    <!-- Dara/src/.env (Storage__ApiKeys__0, template Dara/src/.env.example), loaded at startup by Program -->
+    <ItemGroup>
+        <None Include="..\..\.env" Link=".env" Condition="Exists('..\..\.env')">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
+    </ItemGroup>
 
 </Project>
