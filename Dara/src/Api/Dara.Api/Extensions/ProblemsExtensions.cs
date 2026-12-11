@@ -1,6 +1,7 @@
 using Dara.Api.Modules.Authorization;
 using Dara.Api.Modules.Groups;
 using Dara.Api.Modules.Identity;
+using Dara.Api.Modules.Plugins;
 using Dara.Api.Problems;
 
 namespace Dara.Api.Extensions;
@@ -17,6 +18,7 @@ public static class ProblemsExtensions
         IdentityProblems.Add(map);
         AuthorizationProblems.Add(map);
         GroupsProblems.Add(map);
+        PluginsProblems.Add(map);
         builder.Services.AddSingleton(map);
         builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 

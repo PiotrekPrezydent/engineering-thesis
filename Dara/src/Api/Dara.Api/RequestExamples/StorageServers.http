@@ -1,0 +1,57 @@
+# manual checks of the file storage servers; sign in the panel first (Auth.http, the cookie dara.account) or use the
+# access token of a client of the account; the https profile of the api. The owner of a new server is the account of the
+# caller; ids come from the answers. Never commit a real api key of a storage server here
+@host = https://localhost:7105
+@accessToken = paste-an-access-token
+@serverId = paste-the-id-of-a-storage-server
+@otherUserId = paste-the-user-id-of-another-account
+@storageApiKey = paste-the-api-key-of-the-storage-server
+
+### the servers the caller sees: the default one and those its account owns or reads
+GET {{host}}/storage-servers
+Authorization: Bearer {{accessToken}}
+
+### a new server of the account; 201 with { id } and Location; a type no handler knows: 400 unknown_storage_type
+POST {{host}}/storage-servers
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Home storage",
+  "serverTypeName": "dara-storage",
+  "url": "http://localhost:5290/home-plugins",
+  "authConfig": "{ \"apiKey\": \"{{storageApiKey}}\" }"
+}
+
+### one server, without the credentials (hasAuthConfig instead); looking at it queues a scan of its files when the last
+### one is old enough; a server the caller does not see: 404
+GET {{host}}/storage-servers/{{serverId}}
+Authorization: Bearer {{accessToken}}
+
+### a new name (null leaves a field as it is); only the owner, a reader gets 403
+PATCH {{host}}/storage-servers/{{serverId}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "name": "Home storage, attic", "url": null, "authConfig": null }
+
+### the owner lets another account read the server and install its plugins; again: 204 without a change
+POST {{host}}/authorization/relations
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "resourceType": "storage_server",
+  "resourceId": "{{serverId}}",
+  "relation": "reader",
+  "subjectType": "user",
+  "subjectId": "{{otherUserId}}"
+}
+
+### the reader again without access
+DELETE {{host}}/authorization/relations?resourceType=storage_server&resourceId={{serverId}}&relation=reader&subjectType=user&subjectId={{otherUserId}}
+Authorization: Bearer {{accessToken}}
+
+### removed; a server with live plugins: 409 storage_server_in_use, the default one: 409 default_storage_server
+DELETE {{host}}/storage-servers/{{serverId}}
+Authorization: Bearer {{accessToken}}

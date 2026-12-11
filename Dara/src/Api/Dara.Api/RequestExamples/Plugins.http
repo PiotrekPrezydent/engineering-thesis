@@ -1,0 +1,158 @@
+# manual checks of the plugins; the access token of a client of the account (a jwt passes the routes with a file without
+# an antiforgery token) or the panel cookie with the token of GET /account/antiforgery; the https profile of the api.
+# The .dll is the build output of the sample plugin (dotnet build plugins/Dara.Plugins.Lights from Dara/); ids and the
+# hash come from the answers
+@host = https://localhost:7105
+@accessToken = paste-an-access-token
+@serverId = paste-the-id-of-a-storage-server-of-the-account
+@pluginId = paste-a-plugin-id
+@hash = paste-the-sha-256-of-a-release
+@otherUserId = paste-the-user-id-of-another-account
+@antiforgeryToken = paste-the-request-token-of-get-account-antiforgery
+
+### the plugins the caller sees; looking at them queues a scan of the default server (with serverId of that server)
+GET {{host}}/plugins
+Authorization: Bearer {{accessToken}}
+
+### the plugins of one server
+GET {{host}}/plugins?serverId={{serverId}}
+Authorization: Bearer {{accessToken}}
+
+### the plugins the acting client may install, each with isInstalled; a client that is not a plugin host gets none
+GET {{host}}/plugins?installable=true
+Authorization: Bearer {{accessToken}}
+
+### a new plugin on the default server (no serverId) with its documentation; 201 with { id } and Location; a file the
+### server cannot read: 400 plugin_rejected with the problems, a name taken on the server: 409 plugin_name_taken, above
+### Plugins:MaxUploadBytes: 413 file_too_large
+POST {{host}}/plugins
+Authorization: Bearer {{accessToken}}
+Content-Type: multipart/form-data; boundary=dara
+
+--dara
+Content-Disposition: form-data; name="name"
+
+Lights
+--dara
+Content-Disposition: form-data; name="description"
+
+The lights of the rooms
+--dara
+Content-Disposition: form-data; name="documentation"
+Content-Type: application/json
+
+{
+  "methods": [
+    {
+      "methodKey": "Lights.SetBrightness",
+      "description": "Sets the brightness of the light in a room",
+      "parameters": [
+        { "parameterName": "room", "description": "Room of the light", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "percent", "description": "Brightness in percent", "isConfigurable": true, "isHidden": false }
+      ]
+    }
+  ]
+}
+--dara
+Content-Disposition: form-data; name="file"; filename="Dara.Plugins.Lights.dll"
+Content-Type: application/octet-stream
+
+< ../../../../artifacts/plugins/Dara.Plugins.Lights/Debug/net10.0/Dara.Plugins.Lights.dll
+--dara--
+
+### a new plugin on a server of the account (store_plugin, only the owner); a server the caller does not see: 404
+POST {{host}}/plugins
+Authorization: Bearer {{accessToken}}
+Content-Type: multipart/form-data; boundary=dara
+
+--dara
+Content-Disposition: form-data; name="serverId"
+
+{{serverId}}
+--dara
+Content-Disposition: form-data; name="name"
+
+Lights at home
+--dara
+Content-Disposition: form-data; name="file"; filename="Dara.Plugins.Lights.dll"
+Content-Type: application/octet-stream
+
+< ../../../../artifacts/plugins/Dara.Plugins.Lights/Debug/net10.0/Dara.Plugins.Lights.dll
+--dara--
+
+### check N26: the same form with the panel cookie and without the antiforgery token: 400 antiforgery_invalid; with the
+### header of GET /account/antiforgery (RequestVerificationToken) it passes
+POST {{host}}/plugins
+Content-Type: multipart/form-data; boundary=dara
+RequestVerificationToken: {{antiforgeryToken}}
+
+--dara
+Content-Disposition: form-data; name="name"
+
+Lights from the panel
+--dara
+Content-Disposition: form-data; name="file"; filename="Dara.Plugins.Lights.dll"
+Content-Type: application/octet-stream
+
+< ../../../../artifacts/plugins/Dara.Plugins.Lights/Debug/net10.0/Dara.Plugins.Lights.dll
+--dara--
+
+### one plugin: releases (date, hash) and the methods of the current release with its documentation
+GET {{host}}/plugins/{{pluginId}}
+Authorization: Bearer {{accessToken}}
+
+### a new name and description (null leaves a field as it is, an empty description removes it)
+PATCH {{host}}/plugins/{{pluginId}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "name": "Lights of the house", "description": null }
+
+### a new release (rebuild the plugin first); without documentation it gets a copy of the previous one; the same file
+### again: 409 release_exists
+POST {{host}}/plugins/{{pluginId}}/releases
+Authorization: Bearer {{accessToken}}
+Content-Type: multipart/form-data; boundary=dara
+
+--dara
+Content-Disposition: form-data; name="file"; filename="Dara.Plugins.Lights.dll"
+Content-Type: application/octet-stream
+
+< ../../../../artifacts/plugins/Dara.Plugins.Lights/Debug/net10.0/Dara.Plugins.Lights.dll
+--dara--
+
+### the whole documentation of the current release: a hidden parameter is never shown to the model, a configurable one
+### takes a value of an installation; a method that is not here loses its description
+PUT {{host}}/plugins/{{pluginId}}/documentation
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "methods": [
+    {
+      "methodKey": "Lights.Switch",
+      "description": "Turns the light in a room on or off",
+      "parameters": [
+        { "parameterName": "room", "description": "Room of the light", "isConfigurable": true, "isHidden": false },
+        { "parameterName": "on", "description": "True turns the light on", "isConfigurable": false, "isHidden": false }
+      ]
+    }
+  ]
+}
+
+### the owner lets another account see and install the plugin
+POST {{host}}/authorization/relations
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "resourceType": "plugin", "resourceId": "{{pluginId}}", "relation": "reader", "subjectType": "user", "subjectId": "{{otherUserId}}" }
+
+### the file of a release for the device (the access token of a PluginHost client with an installation of it): ETag is
+### the hash; any other hash: 404, a text that is not 64 hex characters is no route (404); a file on the server that
+### differs from the release: 502, a server that does not answer: 503
+GET {{host}}/plugin-files/{{hash}}
+Authorization: Bearer {{accessToken}}
+
+### removed softly: the installations go with it
+DELETE {{host}}/plugins/{{pluginId}}
+Authorization: Bearer {{accessToken}}

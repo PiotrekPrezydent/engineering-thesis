@@ -19,11 +19,6 @@
         <None Include="RequestExamples\**\*.http" />
     </ItemGroup>
 
-    <!-- the endpoints, mappings and hub handlers of the modules not rewritten yet -->
-    <ItemGroup>
-        <Compile Remove="Modules\Plugins\**" />
-    </ItemGroup>
-
     <ItemGroup>
         <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.10" />
     </ItemGroup>

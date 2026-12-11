@@ -1,6 +1,7 @@
 using Dara.Api.Modules.Authorization.Notifications;
 using Dara.Api.Modules.Groups.Notifications;
 using Dara.Api.Modules.Identity.Notifications;
+using Dara.Api.Modules.Plugins.Notifications;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 
 namespace Dara.Api.Hubs.Delivery;
@@ -29,5 +30,6 @@ public static class HubEventSubscriptions
         eventBus.Subscribe(new ToolCallAssignedHubHandler(queue));
         eventBus.Subscribe(new PlanStepStatusChangedHubHandler(queue));
         eventBus.Subscribe(new AgentRunEndedHubHandler(queue));
+        eventBus.Subscribe(new ClientPluginsChangedHubHandler(queue));
     }
 }

@@ -1,0 +1,68 @@
+# manual checks of the plugin installations; the access token of a PluginHost client (the device), or the panel cookie
+# with X-Act-As for a client of the account; the https profile of the api. Ids and hashes come from the answers
+@host = https://localhost:7105
+@accessToken = paste-the-access-token-of-a-plugin-host-client
+@pluginId = paste-a-plugin-id
+@installationId = paste-an-installation-id
+@releaseId = paste-the-id-of-the-target-release
+@hash = paste-the-sha-256-of-the-target-release
+
+### the view of the panel: every installation of the acting client with its settings
+GET {{host}}/plugin-installations
+Authorization: Bearer {{accessToken}}
+
+### the view of the device: target and installed release with their hashes and the methods with the merged values
+GET {{host}}/plugin-installations/manifest
+Authorization: Bearer {{accessToken}}
+
+### a new installation; 201 with { id } and Location; a client that is not a plugin host: 409
+### client_cannot_host_plugins, the same plugin again: 409 plugin_already_installed
+POST {{host}}/plugin-installations
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "pluginId": "{{pluginId}}" }
+
+### one installation: the settings with the outdated ones marked, isUpdateAvailable
+GET {{host}}/plugin-installations/{{installationId}}
+Authorization: Bearer {{accessToken}}
+
+### the device downloaded the target release (Plugins.http, /plugin-files/{hash}) and checked its sha-256; a repeat
+### changes nothing
+POST {{host}}/plugin-installations/{{installationId}}/confirm
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "releaseId": "{{releaseId}}", "hash": "{{hash}}" }
+
+### the device could not install the target release
+POST {{host}}/plugin-installations/{{installationId}}/failure
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "releaseId": "{{releaseId}}", "reason": "the assembly could not be loaded" }
+
+### the consent to an update: the target becomes another release of the same plugin; the current target: 409 conflict
+PATCH {{host}}/plugin-installations/{{installationId}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "targetReleaseId": "{{releaseId}}" }
+
+### the whole list of settings: a method off, a default the model may leave out, a fixed value the model never sees;
+### a value of the wrong type, a parameter that is not configurable or an unknown kind: 400
+PUT {{host}}/plugin-installations/{{installationId}}/settings
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "settings": [
+    { "kind": "disable_method", "methodKey": "Lights.SetColor", "parameterName": null, "valueJson": null },
+    { "kind": "default_parameter_value", "methodKey": "Lights.Switch", "parameterName": "room", "valueJson": "\"kitchen\"" },
+    { "kind": "fixed_parameter_value", "methodKey": "Lights.SetBrightness", "parameterName": "percent", "valueJson": "50" }
+  ]
+}
+
+### removed
+DELETE {{host}}/plugin-installations/{{installationId}}
+Authorization: Bearer {{accessToken}}
