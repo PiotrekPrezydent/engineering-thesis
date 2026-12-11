@@ -1,4 +1,5 @@
 using Dara.Api.Modules.Authorization.Notifications;
+using Dara.Api.Modules.Groups.Notifications;
 using Dara.Api.Modules.Identity.Notifications;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 
@@ -14,5 +15,19 @@ public static class HubEventSubscriptions
         eventBus.Subscribe(new ClientRenamedHubHandler(queue));
         eventBus.Subscribe(new ClientRevokedHubHandler(queue));
         eventBus.Subscribe(new RelationsChangedHubHandler(queue));
+        eventBus.Subscribe(new GroupCreatedHubHandler(queue));
+        eventBus.Subscribe(new MemberJoinedGroupHubHandler(queue));
+        eventBus.Subscribe(new MemberLeftGroupHubHandler(queue));
+        eventBus.Subscribe(new MemberRemovedFromGroupHubHandler(queue));
+        eventBus.Subscribe(new GroupDeletedHubHandler(queue));
+        eventBus.Subscribe(new GroupAgentChangedHubHandler(queue));
+        eventBus.Subscribe(new GroupMessageSentHubHandler(queue));
+        eventBus.Subscribe(new AgentRunStartedHubHandler(queue));
+        eventBus.Subscribe(new ExecutionPlanCreatedHubHandler(queue));
+        eventBus.Subscribe(new ExecutionPlanGenerationFailedHubHandler(queue));
+        eventBus.Subscribe(new AgentRunStatusChangedHubHandler(queue));
+        eventBus.Subscribe(new ToolCallAssignedHubHandler(queue));
+        eventBus.Subscribe(new PlanStepStatusChangedHubHandler(queue));
+        eventBus.Subscribe(new AgentRunEndedHubHandler(queue));
     }
 }

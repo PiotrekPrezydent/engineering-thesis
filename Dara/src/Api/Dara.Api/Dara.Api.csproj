@@ -21,7 +21,6 @@
 
     <!-- the endpoints, mappings and hub handlers of the modules not rewritten yet -->
     <ItemGroup>
-        <Compile Remove="Modules\Orchestration\**" />
         <Compile Remove="Modules\Plugins\**" />
     </ItemGroup>
 

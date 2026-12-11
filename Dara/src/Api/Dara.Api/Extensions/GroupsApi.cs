@@ -8,6 +8,9 @@ public static class GroupsApi
     public static WebApplication MapGroupsApi(this WebApplication app)
     {
         app.MapGroupEndpoints();
+        app.MapAgentRunEndpoints();
+        app.MapToolCallEndpoints();
+        app.MapAgentOwnerEndpoints();
         return app;
     }
 }

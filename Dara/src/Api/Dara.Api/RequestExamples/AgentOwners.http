@@ -1,0 +1,67 @@
+# manual checks of the api keys, agent configurations and token usage of an account; sign in the panel first
+# (Auth.http, the cookie dara.account) or use the access token of a client of the account; the https profile of the
+# api; userId is the account (GET /account), ids come from the answers. Never commit a real key of a provider here
+@host = https://localhost:7105
+@userId = paste-a-user-id
+@apiKeyId = paste-an-api-key-id
+@configurationId = paste-an-agent-configuration-id
+@providerKey = paste-a-key-of-the-provider
+
+### the keys of the account: name and provider, never the key
+GET {{host}}/users/{{userId}}/agent-api-keys
+
+### a new key; 201 with { apiKeyId }
+POST {{host}}/users/{{userId}}/agent-api-keys
+Content-Type: application/json
+
+{ "name": "My Gemini key", "providerName": "google", "key": "{{providerKey}}" }
+
+### a new name, the key stays (null leaves a field as it is; the provider does not change)
+PATCH {{host}}/users/{{userId}}/agent-api-keys/{{apiKeyId}}
+Content-Type: application/json
+
+{ "name": "Gemini, home", "key": null }
+
+### the configurations of the account
+GET {{host}}/users/{{userId}}/agent-configurations
+
+### a new configuration with a key; 201 with { agentConfigurationId }; a key of another provider 400
+POST {{host}}/users/{{userId}}/agent-configurations
+Content-Type: application/json
+
+{
+  "name": "Home assistant",
+  "providerName": "google",
+  "modelName": "gemini-2.5-flash",
+  "apiKeyId": "{{apiKeyId}}",
+  "endpoint": null,
+  "systemPrompt": "You control the devices of a home."
+}
+
+### a configuration of the dev provider, without a key, for checks without a model
+POST {{host}}/users/{{userId}}/agent-configurations
+Content-Type: application/json
+
+{ "name": "Dev", "providerName": "dev", "modelName": "dev", "apiKeyId": null, "endpoint": null, "systemPrompt": "" }
+
+### the whole configuration at once
+PUT {{host}}/users/{{userId}}/agent-configurations/{{configurationId}}
+Content-Type: application/json
+
+{
+  "name": "Home assistant",
+  "providerName": "google",
+  "modelName": "gemini-2.5-pro",
+  "apiKeyId": "{{apiKeyId}}",
+  "endpoint": null,
+  "systemPrompt": "You control the devices of a home."
+}
+
+### a key a configuration still uses 409 agent_api_key_in_use
+DELETE {{host}}/users/{{userId}}/agent-api-keys/{{apiKeyId}}
+
+### remove the configuration; the groups with it lose their agent
+DELETE {{host}}/users/{{userId}}/agent-configurations/{{configurationId}}
+
+### input and output tokens per key, configuration and model
+GET {{host}}/users/{{userId}}/agent-usage

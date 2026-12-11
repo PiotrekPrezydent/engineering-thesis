@@ -1,0 +1,70 @@
+# manual checks of agent runs and tool calls; the https profile of the api; a run starts with a prompt in the channel
+# Agent (Groups.http), which returns its agentRunId; the author decides about the plan, and the tool calls go to the
+# devices, so take the access token of the author and of a PluginHost client (Auth.http, /auth/client/login)
+@host = https://localhost:7105
+@accessToken = paste-an-access-token-of-the-author
+@pluginHostAccessToken = paste-an-access-token-of-a-plugin-host-client
+@groupId = paste-a-group-id
+@agentRunId = paste-an-agent-run-id
+@toolCallId = paste-a-tool-call-id
+
+### the runs the client may read (author, participant, owner of the group), newest first; nextCursor goes to the next page
+GET {{host}}/agent-runs?limit=20
+Authorization: Bearer {{accessToken}}
+
+### the runs of one group
+GET {{host}}/agent-runs?groupId={{groupId}}
+Authorization: Bearer {{accessToken}}
+
+### one run: status, plan with its steps, tokens, provider and model, the tools and participants frozen at the start
+GET {{host}}/agent-runs/{{agentRunId}}
+Authorization: Bearer {{accessToken}}
+
+### approve the plan; only the author and only in AwaitingApproval, otherwise 409 conflict
+POST {{host}}/agent-runs/{{agentRunId}}/approve
+Authorization: Bearer {{accessToken}}
+
+### reject the plan; the same rules
+POST {{host}}/agent-runs/{{agentRunId}}/reject
+Authorization: Bearer {{accessToken}}
+
+### cancel in PlanGenerating, AwaitingApproval or Executing; a tool call still waiting ends as Cancelled
+POST {{host}}/agent-runs/{{agentRunId}}/cancel
+Authorization: Bearer {{accessToken}}
+
+### the inbox of the device: every waiting call from the oldest; changes nothing, ask after each OnToolCallAssigned
+### and after each connection; a Basic client gets an empty list
+GET {{host}}/tool-calls/assigned
+Authorization: Bearer {{pluginHostAccessToken}}
+
+### one call with its result and error; the executor and the participants of the run read it
+GET {{host}}/tool-calls/{{toolCallId}}
+Authorization: Bearer {{pluginHostAccessToken}}
+
+### the result of a call; a call of another client 404, one that no longer waits 409 tool_call_not_awaiting
+POST {{host}}/tool-calls/{{toolCallId}}/result
+Authorization: Bearer {{pluginHostAccessToken}}
+Content-Type: application/json
+
+{ "succeeded": true, "resultJson": "{\"isOn\":true}", "error": null }
+
+### a failed call
+POST {{host}}/tool-calls/{{toolCallId}}/result
+Authorization: Bearer {{pluginHostAccessToken}}
+Content-Type: application/json
+
+{ "succeeded": false, "resultJson": null, "error": "the lamp does not answer" }
+
+### a result that is not json is 400 invalid_tool_call_result (also above 256 KB of utf-8)
+POST {{host}}/tool-calls/{{toolCallId}}/result
+Authorization: Bearer {{pluginHostAccessToken}}
+Content-Type: application/json
+
+{ "succeeded": true, "resultJson": "not json", "error": null }
+
+### the device refuses the call and runs nothing
+POST {{host}}/tool-calls/{{toolCallId}}/reject
+Authorization: Bearer {{pluginHostAccessToken}}
+Content-Type: application/json
+
+{ "reason": "the user refused on the device" }
