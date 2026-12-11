@@ -50,7 +50,8 @@ Content-Type: application/json
 { "targetReleaseId": "{{releaseId}}" }
 
 ### the whole list of settings: a method off, a default the model may leave out, a fixed value the model never sees;
-### a value of the wrong type, a parameter that is not configurable or an unknown kind: 400
+### a value of the wrong type or a parameter that is not configurable: 400 rule_broken, an unknown kind: 400
+### invalid_setting_kind
 PUT {{host}}/plugin-installations/{{installationId}}/settings
 Authorization: Bearer {{accessToken}}
 Content-Type: application/json

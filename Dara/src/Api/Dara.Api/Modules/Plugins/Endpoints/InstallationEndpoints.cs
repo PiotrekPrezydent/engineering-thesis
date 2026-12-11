@@ -29,6 +29,14 @@ namespace Dara.Api.Modules.Plugins.Endpoints;
 // installation to its client; confirm and failure have no filter for that reason
 public static class InstallationEndpoints
 {
+    // the exact texts of the contract
+    private static readonly HashSet<string> SettingKinds =
+    [
+        InstallationSettingKinds.DisableMethod,
+        InstallationSettingKinds.DefaultParameterValue,
+        InstallationSettingKinds.FixedParameterValue
+    ];
+
     public static IEndpointRouteBuilder MapInstallationEndpoints(this IEndpointRouteBuilder app)
     {
         var installations = app.MapGroup(InstallationRoutes.Prefix);
@@ -103,9 +111,12 @@ public static class InstallationEndpoints
         var settings = new List<InstallationSetting>();
         foreach (var setting in request.Settings ?? [])
         {
+            if (!SettingKinds.Contains(setting.Kind))
+                return ApiProblems.BadRequest(PluginsErrorCodes.InvalidSettingKind, $"'{setting.Kind}' is not a kind of an installation setting");
+
             if (ToSetting(setting) is not { } mapped)
                 return ApiProblems.BadRequest(CommonErrorCodes.RuleBroken,
-                    $"a setting of the kind '{setting.Kind}' of the method '{setting.MethodKey}' is not complete or its kind is unknown");
+                    $"the setting '{setting.Kind}' of the method '{setting.MethodKey}' needs the method, and a value setting its parameter and value");
 
             settings.Add(mapped);
         }
@@ -135,8 +146,7 @@ public static class InstallationEndpoints
         return TypedResults.NoContent();
     }
 
-    // the texts of InstallationSettingKinds; null for an unknown kind, a missing method, or a value setting without its
-    // parameter or value
+    // the texts of InstallationSettingKinds; null for a missing method, or a value setting without its parameter or value
     private static InstallationSetting? ToSetting(InstallationSettingRequest setting)
     {
         if (string.IsNullOrWhiteSpace(setting.MethodKey))

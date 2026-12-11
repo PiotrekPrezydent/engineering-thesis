@@ -28,4 +28,7 @@ public static class PluginsErrorCodes
     public const string ClientCannotHostPlugins = "client_cannot_host_plugins";
     // 409, the client already has this plugin
     public const string PluginAlreadyInstalled = "plugin_already_installed";
+
+    // 400, the kind of an installation setting is not one of InstallationSettingKinds
+    public const string InvalidSettingKind = "invalid_setting_kind";
 }
