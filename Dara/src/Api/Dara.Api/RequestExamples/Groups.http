@@ -1,0 +1,114 @@
+# manual checks of the groups of a client: members, join codes, messages in both channels and the agent of a group;
+# the https profile of the api; every request runs as one client, so take the access token of a client (Auth.http,
+# /auth/client/login) or the panel cookie for the main client; ids come from the answers
+@host = https://localhost:7105
+@accessToken = paste-an-access-token
+@otherAccessToken = paste-an-access-token-of-another-client
+@groupId = paste-a-group-id
+@memberId = paste-a-member-id
+@joinCode = paste-a-join-code
+@agentConfigurationId = paste-an-agent-configuration-id
+
+### the groups of the client, with the member count and whether it owns them
+GET {{host}}/groups
+Authorization: Bearer {{accessToken}}
+
+### a new group; the client is its owner and first member, the first join code does not expire; 201 with Location
+POST {{host}}/groups
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "name": "Home" }
+
+### the group with its members (kind, tool count, isConnected, isRevoked); the join code only for the owner
+GET {{host}}/groups/{{groupId}}
+Authorization: Bearer {{accessToken}}
+
+### rename
+PATCH {{host}}/groups/{{groupId}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "name": "Home and garden" }
+
+### another client joins with the code; a wrong or expired code 403 invalid_join_code, already a member 409
+### already_member, a client right after its registration 409 member_not_ready (try again shortly)
+POST {{host}}/groups/{{groupId}}/join
+Authorization: Bearer {{otherAccessToken}}
+Content-Type: application/json
+
+{ "joinCode": "{{joinCode}}" }
+
+### a new code without a date, it does not expire; the old one stops working at once
+POST {{host}}/groups/{{groupId}}/join-code
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ }
+
+### a new code that expires
+POST {{host}}/groups/{{groupId}}/join-code
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "expiresAt": "2030-01-01T00:00:00Z" }
+
+### a message in the channel Chat; agentRunId is null
+POST {{host}}/groups/{{groupId}}/messages
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "channel": "Chat", "text": "hello" }
+
+### a prompt in the channel Agent starts a run and returns its agentRunId (AgentRuns.http); without a chosen agent
+### 409 agent_not_configured and the message is not saved
+POST {{host}}/groups/{{groupId}}/messages
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "channel": "Agent", "text": "turn on the lights in the kitchen" }
+
+### an unknown channel is 400 invalid_channel
+POST {{host}}/groups/{{groupId}}/messages
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "channel": "agent", "text": "hello" }
+
+### the messages of one channel from the newest; nextCursor goes to the next page
+GET {{host}}/groups/{{groupId}}/messages?channel=Chat&limit=20
+Authorization: Bearer {{accessToken}}
+
+### the channel Agent: prompts with their agentRunId, plans, ended tool calls and runs
+GET {{host}}/groups/{{groupId}}/messages?channel=Agent
+Authorization: Bearer {{accessToken}}
+
+### the agent of the group: name of the configuration, provider and model, never the key nor the system prompt
+GET {{host}}/groups/{{groupId}}/agent
+Authorization: Bearer {{accessToken}}
+
+### the owner chooses a configuration of its own account (AgentOwners.http); one of another account 404
+PUT {{host}}/groups/{{groupId}}/agent
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "agentConfigurationId": "{{agentConfigurationId}}" }
+
+### the group without an agent
+PUT {{host}}/groups/{{groupId}}/agent
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "agentConfigurationId": null }
+
+### the owner removes a member; the owner itself 409 owner_cannot_be_removed
+DELETE {{host}}/groups/{{groupId}}/members/{{memberId}}
+Authorization: Bearer {{accessToken}}
+
+### a member leaves; the owner of a group with other members 409 owner_cannot_leave, of an empty one deletes it
+POST {{host}}/groups/{{groupId}}/leave
+Authorization: Bearer {{otherAccessToken}}
+
+### delete the group; runs in progress end as Cancelled shortly after
+DELETE {{host}}/groups/{{groupId}}
+Authorization: Bearer {{accessToken}}

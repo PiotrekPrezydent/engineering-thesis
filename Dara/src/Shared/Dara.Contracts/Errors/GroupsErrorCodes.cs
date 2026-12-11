@@ -13,6 +13,8 @@ public static class GroupsErrorCodes
     public const string OwnerCannotBeRemoved = "owner_cannot_be_removed";
     // 409, the client registered a moment ago and groups do not know it yet, it tries again shortly
     public const string MemberNotReady = "member_not_ready";
+    // 400, the channel of a message is not one of MessageChannels
+    public const string InvalidChannel = "invalid_channel";
 
     // 409, a prompt in a group without a chosen agent configuration, the message is not saved
     public const string AgentNotConfigured = "agent_not_configured";
