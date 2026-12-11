@@ -1,0 +1,38 @@
+# manual checks of Authorization with a client token (Auth.http: /auth/client/register or /auth/client/login) or the
+# panel cookie; the caller is the acting client (the client of the token, the main client of the cookie). Names are
+# snake_case without a module prefix: user, client, storage_server, plugin, group, member
+@host = https://localhost:7105
+@accessToken = paste-an-access-token
+@serverId = paste-the-id-of-a-storage-server-of-the-account
+@otherUserId = paste-the-user-id-of-another-account
+
+### every resource type of the graph: its relations with the allowed subjects and its permissions with the expression;
+### a relation is grantable when the resource has grant_<resource>_<relation>
+GET {{host}}/authorization/schema
+Authorization: Bearer {{accessToken}}
+
+### the tuples whose subject is the caller or its account
+GET {{host}}/authorization/me/relations
+Authorization: Bearer {{accessToken}}
+
+### may the caller read the storage server; a pair of resource and permission outside the graph: 400
+### permission_not_declared
+GET {{host}}/authorization/check?resourceType=storage_server&permission=get_storage_server&resourceId={{serverId}}
+Authorization: Bearer {{accessToken}}
+
+### who has which relation to the storage server (the owner sees it; without reading it 404, with reading only 403)
+GET {{host}}/authorization/relations?resourceType=storage_server&resourceId={{serverId}}
+Authorization: Bearer {{accessToken}}
+
+### the owner of a storage server lets another account read it (and use its plugins); a relation that is not grantable
+### (owner): 400 relation_not_grantable, an unknown one: 400 relation_not_declared; granting again: 204
+POST {{host}}/authorization/relations
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "resourceType": "storage_server", "resourceId": "{{serverId}}", "relation": "reader", "subjectType": "user", "subjectId": "{{otherUserId}}" }
+
+### and takes it back: the whole key of the tuple in the query (subjectRelation only for a set like group#member);
+### no such tuple: 404 relation_not_found
+DELETE {{host}}/authorization/relations?resourceType=storage_server&resourceId={{serverId}}&relation=reader&subjectType=user&subjectId={{otherUserId}}
+Authorization: Bearer {{accessToken}}

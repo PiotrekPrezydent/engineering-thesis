@@ -1,3 +1,4 @@
+using Dara.Api.Modules.Authorization.Notifications;
 using Dara.Api.Modules.Identity.Notifications;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 
@@ -12,5 +13,6 @@ public static class HubEventSubscriptions
         eventBus.Subscribe(new ClientRegisteredHubHandler(queue));
         eventBus.Subscribe(new ClientRenamedHubHandler(queue));
         eventBus.Subscribe(new ClientRevokedHubHandler(queue));
+        eventBus.Subscribe(new RelationsChangedHubHandler(queue));
     }
 }

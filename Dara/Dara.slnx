@@ -3,9 +3,6 @@
     <Project Path="src/Api/Dara.Api/Dara.Api.csproj" />
     <Project Path="src/Api/Dara.Storage.Api/Dara.Storage.Api.csproj" />
   </Folder>
-  <Folder Name="/Api/RequestExamples/">
-    <File Path="src/Api/RequestExamples/Authorization.http" />
-  </Folder>
   <Folder Name="/BuildingBlocks/">
     <Project Path="src/BuildingBlocks/Dara.BuildingBlocks.Application/Dara.BuildingBlocks.Application.csproj" />
     <Project Path="src/BuildingBlocks/Dara.BuildingBlocks.Domain/Dara.BuildingBlocks.Domain.csproj" />
