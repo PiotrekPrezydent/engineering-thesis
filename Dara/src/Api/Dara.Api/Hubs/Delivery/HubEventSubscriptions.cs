@@ -1,3 +1,4 @@
+using Dara.Api.Modules.Identity.Notifications;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 
 namespace Dara.Api.Hubs.Delivery;
@@ -8,5 +9,8 @@ public static class HubEventSubscriptions
 {
     public static void Subscribe(IEventBus eventBus, HubDeliveryQueue queue)
     {
+        eventBus.Subscribe(new ClientRegisteredHubHandler(queue));
+        eventBus.Subscribe(new ClientRenamedHubHandler(queue));
+        eventBus.Subscribe(new ClientRevokedHubHandler(queue));
     }
 }

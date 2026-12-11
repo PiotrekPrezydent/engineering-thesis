@@ -4,9 +4,7 @@
     <Project Path="src/Api/Dara.Storage.Api/Dara.Storage.Api.csproj" />
   </Folder>
   <Folder Name="/Api/RequestExamples/">
-    <File Path="src/Api/RequestExamples/Auth.http" />
     <File Path="src/Api/RequestExamples/Authorization.http" />
-    <File Path="src/Api/RequestExamples/Clients.http" />
   </Folder>
   <Folder Name="/BuildingBlocks/">
     <Project Path="src/BuildingBlocks/Dara.BuildingBlocks.Application/Dara.BuildingBlocks.Application.csproj" />

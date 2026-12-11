@@ -1,4 +1,5 @@
 using System.Threading.RateLimiting;
+using Dara.Api.Modules.Identity.Endpoints;
 
 namespace Dara.Api.Extensions;
 
@@ -16,6 +17,10 @@ public static class IdentityApi
 
     public static WebApplication MapIdentityApi(this WebApplication app)
     {
+        app.MapAuthEndpoints();
+        app.MapAccountEndpoints();
+        app.MapClientEndpoints();
+        app.MapUserEndpoints();
         return app;
     }
 

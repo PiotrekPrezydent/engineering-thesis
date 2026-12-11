@@ -1,0 +1,23 @@
+# manual checks of the account; sign in the panel first (Auth.http, the cookie dara.account), the https profile of
+# the api; a client with a token reads its account the same way with "Authorization: Bearer"
+@host = https://localhost:7105
+@password = paste-Seed__UserPassword
+
+### the account of the acting client: user id, login and e-mail
+GET {{host}}/account
+
+### change the e-mail: needs the current password (wrong: 403 invalid_password, taken or invalid: 400), 204 on success
+PUT {{host}}/account/email
+Content-Type: application/json
+
+{ "currentPassword": "{{password}}", "newEmail": "bob-new@example.com" }
+
+### change the password, only from the panel: the other browsers sign in again, this one and the clients stay
+### (wrong current: 403 invalid_password, too short: 400)
+PUT {{host}}/account/password
+Content-Type: application/json
+
+{ "currentPassword": "{{password}}", "newPassword": "change-me-2" }
+
+### a token for the forms of the panel with a file (the upload of a plugin), only from the panel
+GET {{host}}/account/antiforgery

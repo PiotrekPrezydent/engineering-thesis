@@ -1,0 +1,51 @@
+# manual checks of sign-in (Rider, Visual Studio or the VS Code REST Client); the accounts of the seed of
+# Dara.MigrationService have the password Seed__UserPassword of its .env (never write the value here); the panel cookie
+# is Secure, so use the https profile of the api. A device registers itself with a registration code of the panel and
+# gets tokens; the clientId of a client is in the answer of GET /clients (Clients.http)
+@host = https://localhost:7105
+@password = paste-Seed__UserPassword
+@clientId = paste-the-client-id
+@code = paste-a-code
+@refreshToken = paste-a-refresh-token
+@accessToken = paste-an-access-token
+
+### sign in the account panel: the answer sets the cookie dara.account (no token in the body), 204;
+### a wrong login or password: 401 invalid_credentials
+POST {{host}}/auth/account/login
+Content-Type: application/json
+
+{ "login": "bob", "password": "{{password}}" }
+
+### the panel creates a registration code for a new client (shown once)
+POST {{host}}/clients/registration-codes
+
+### the app of the new client registers itself with the code: tokens, the user id and the client id; kind is PluginHost
+### or Basic (else 400 invalid_client_kind), clientDeviceType is Pc, Phone, Tablet, Watch or Other; an empty name gets
+### "Phone 1", "PC 2"...
+POST {{host}}/auth/client/register
+Content-Type: application/json
+
+{ "code": "{{code}}", "kind": "PluginHost", "clientDeviceType": "Phone", "name": "Bob-Phone-2" }
+
+### the panel issues a login code for an existing client (a copy of the app on another computer); the main client gets
+### none (409 main_client)
+POST {{host}}/clients/{{clientId}}/login-codes
+
+### the existing client signs in with the login code; a wrong code: 401 invalid_login_code, a revoked client: 409
+POST {{host}}/auth/client/login
+Content-Type: application/json
+
+{ "code": "{{code}}" }
+
+### refresh the client tokens: the old refresh token is used up, a second use is 401 refresh_reused and ends the session
+POST {{host}}/auth/refresh
+Content-Type: application/json
+
+{ "refreshToken": "{{refreshToken}}" }
+
+### sign out the client: its whole session ends (every refresh token)
+POST {{host}}/auth/logout
+Authorization: Bearer {{accessToken}}
+
+### sign out the panel: the sign-in ends and the cookie is removed
+POST {{host}}/auth/logout

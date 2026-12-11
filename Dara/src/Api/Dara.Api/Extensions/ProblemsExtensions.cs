@@ -1,3 +1,4 @@
+using Dara.Api.Modules.Identity;
 using Dara.Api.Problems;
 
 namespace Dara.Api.Extensions;
@@ -11,6 +12,7 @@ public static class ProblemsExtensions
         builder.Services.AddProblemDetails();
 
         var map = new ProblemMap();
+        IdentityProblems.Add(map);
         builder.Services.AddSingleton(map);
         builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 
