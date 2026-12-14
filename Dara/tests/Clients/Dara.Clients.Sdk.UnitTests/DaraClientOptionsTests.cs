@@ -1,3 +1,5 @@
+using Dara.Clients.Sdk.Configuration;
+
 namespace Dara.Clients.Sdk.UnitTests;
 
 public class DaraClientOptionsTests

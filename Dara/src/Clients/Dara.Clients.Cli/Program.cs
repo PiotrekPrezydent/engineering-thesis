@@ -1,4 +1,4 @@
-using Dara.Clients.Sdk;
+using Dara.Clients.Sdk.Configuration;
 using Dara.Clients.Cli.Logging;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -36,7 +36,7 @@ class Program
         var name = builder.Configuration.GetValue<string>("name");
         var options = DaraClientOptions.ForInstance(instance, server is null ? null : new Uri(server)) with
         {
-            ClientName = string.IsNullOrWhiteSpace(name) ? null : name.Trim()
+            Name = string.IsNullOrWhiteSpace(name) ? null : name.Trim()
         };
         builder.Services.AddSingleton(options);
         builder.Services.AddTransient<CLIClient>();

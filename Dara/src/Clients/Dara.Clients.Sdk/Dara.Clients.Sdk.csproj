@@ -14,13 +14,6 @@
         <InternalsVisibleTo Include="Dara.Clients.Sdk.UnitTests" />
     </ItemGroup>
 
-    <!-- the tests are projects of their own inside this folder -->
-    <ItemGroup>
-        <Compile Remove="Tests\**" />
-        <EmbeddedResource Remove="Tests\**" />
-        <None Remove="Tests\**" />
-    </ItemGroup>
-
     <ItemGroup>
         <ProjectReference Include="..\..\Shared\Dara.Contracts\Dara.Contracts.csproj" />
     </ItemGroup>

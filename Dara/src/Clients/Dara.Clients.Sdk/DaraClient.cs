@@ -1,4 +1,5 @@
 using Dara.Clients.Sdk.Api;
+using Dara.Clients.Sdk.Configuration;
 using Dara.Clients.Sdk.Connection;
 using Dara.Clients.Sdk.Events;
 using Dara.Clients.Sdk.Plugins;
@@ -67,7 +68,7 @@ public sealed class DaraClient : IAsyncDisposable
     public async Task<SignInResult> RegisterAsync(string code, CancellationToken cancellationToken = default)
     {
         await _hub.DisconnectAsync(cancellationToken);
-        var result = await _session.RegisterAsync(code, Options.ClientKind, Options.ClientDeviceType, Options.ClientName, cancellationToken);
+        var result = await _session.RegisterAsync(code, Options.Kind, Options.AppType, Options.Name, cancellationToken);
         if (result.Succeeded)
             await ConnectOrKeepTryingAsync(cancellationToken);
 

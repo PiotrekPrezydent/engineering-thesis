@@ -1,18 +1,26 @@
 using Dara.Contracts.Identity.Values;
 
-namespace Dara.Clients.Sdk;
+namespace Dara.Clients.Sdk.Configuration;
 
-// where the client talks to and where its instance keeps its files (state.json, plugins/); tests give the address of a
-// host on a random port and a temporary folder
+// where the client talks to and where its instance keeps its files (state.json, plugins/, plugin-work/); tests give the
+// address of a host on a random port and a temporary folder
 public sealed record DaraClientOptions(Uri ServerUrl, string DataFolder)
 {
     public const string DefaultInstance = "default";
     public static readonly Uri DefaultServerUrl = new("http://127.0.0.1:5273");
 
-    // the kind, the device type and the name a new client registers with; the panel renames it
-    public string ClientKind { get; init; } = ClientKinds.PluginHost;
-    public string ClientDeviceType { get; init; } = "Pc";
-    public string? ClientName { get; init; }
+    // the kind (one of ClientKinds), the app type (Pc, Phone, Tablet, Watch or Other) and the name a new client
+    // registers with; the panel renames it
+    public string Kind { get; init; } = ClientKinds.PluginHost;
+    public string AppType { get; init; } = "Pc";
+    public string? Name { get; init; }
+
+    // where a PluginHost runs its plugins: in the process of the app or in one console process per installation
+    public PluginExecutionMode PluginExecution { get; init; } = PluginExecutionMode.InProcess;
+
+    // the executable and its first arguments that start the plugin process, for an app that does not start from its own
+    // executable; without it the SDK starts the executable of the app (with the .dll of the app under dotnet)
+    public IReadOnlyList<string>? PluginProcessCommand { get; init; }
 
     // %LOCALAPPDATA%/Dara/<instance>: one folder per instance, so two clients run on one computer
     public static DaraClientOptions ForInstance(string instance, Uri? serverUrl = null)

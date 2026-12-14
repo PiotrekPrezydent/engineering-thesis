@@ -1,4 +1,5 @@
 using Dara.Clients.Sdk;
+using Dara.Clients.Sdk.Configuration;
 using Dara.Clients.Sdk.Session;
 using Dara.Clients.Cli.Common.CLI;
 using Microsoft.Extensions.Configuration;
