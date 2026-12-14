@@ -1,3 +1,4 @@
+using Dara.BuildingBlocks.Application.Exceptions;
 using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.Modules.Identity.Application.Clients.Commands.RenameClient;
@@ -15,7 +16,7 @@ using Dara.Modules.Identity.Domain.Clients.Kinds;
 using Dara.Modules.Identity.Domain.Clients.Rules;
 using Dara.Modules.Identity.Domain.UserSessions;
 using Dara.Modules.Identity.Domain.Users;
-using Microsoft.EntityFrameworkCore;
+using Dara.Modules.Identity.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dara.Modules.Identity.IntegrationTests;
@@ -289,8 +290,11 @@ public class ClientCommandsTests
         Assert.Equal(RefreshOutcome.Refreshed, firstSession!.Refresh(hash, tokens.Create().Hash, now, TimeSpan.FromDays(1)));
         Assert.Equal(RefreshOutcome.Refreshed, secondSession!.Refresh(hash, tokens.Create().Hash, now, TimeSpan.FromDays(1)));
 
+        // SQL Server gives the row a new RowVersion on every save, the provider of the tests keeps null: the first save
+        // sets one by hand, so the second one meets another version than it read
+        first.ServiceProvider.GetRequiredService<IdentityContext>().Entry(firstSession).Property("RowVersion").CurrentValue = new byte[] { 1 };
         await first.ServiceProvider.GetRequiredService<IUnitOfWork>().CommitAsync();
-        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => second.ServiceProvider.GetRequiredService<IUnitOfWork>().CommitAsync());
+        await Assert.ThrowsAsync<ConcurrencyConflictException>(() => second.ServiceProvider.GetRequiredService<IUnitOfWork>().CommitAsync());
     }
 
     private static Task<ClientTokensResult> RefreshAsync(IdentityModuleHost host, string refreshToken)
