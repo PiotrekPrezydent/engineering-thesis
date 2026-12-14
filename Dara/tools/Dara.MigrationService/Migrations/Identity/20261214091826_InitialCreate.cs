@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -18,14 +18,16 @@ namespace Dara.MigrationService.Migrations.Identity
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     UserId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     Kind = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    RegisteredAt = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    RevokedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    Name = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
-                    Type = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    IsMain = table.Column<bool>(type: "bit", nullable: false),
+                    Name = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
+                    DeviceType = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     LoginCodeId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     LoginCodeHash = table.Column<string>(type: "nvarchar(450)", nullable: true),
                     LoginCodeIssuedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    LoginCodeExpiresAt = table.Column<DateTime>(type: "datetime2", nullable: true)
+                    LoginCodeExpiresAt = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    RegisteredAt = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    RevokedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: true)
                 },
                 constraints: table =>
                 {
@@ -43,7 +45,8 @@ namespace Dara.MigrationService.Migrations.Identity
                     ProcessedDate = table.Column<DateTime>(type: "datetime2", nullable: true),
                     Attempts = table.Column<int>(type: "int", nullable: false),
                     LastError = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
-                    NextAttemptAt = table.Column<DateTime>(type: "datetime2", nullable: false)
+                    NextAttemptAt = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    ParkedAt = table.Column<DateTime>(type: "datetime2", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -63,7 +66,8 @@ namespace Dara.MigrationService.Migrations.Identity
                     ProcessedDate = table.Column<DateTime>(type: "datetime2", nullable: true),
                     Attempts = table.Column<int>(type: "int", nullable: false),
                     LastError = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
-                    NextAttemptAt = table.Column<DateTime>(type: "datetime2", nullable: false)
+                    NextAttemptAt = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    ParkedAt = table.Column<DateTime>(type: "datetime2", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -76,12 +80,15 @@ namespace Dara.MigrationService.Migrations.Identity
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     OccurredOn = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    Sequence = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
                     Type = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     Content = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     ProcessedDate = table.Column<DateTime>(type: "datetime2", nullable: true),
                     Attempts = table.Column<int>(type: "int", nullable: false),
                     LastError = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
-                    NextAttemptAt = table.Column<DateTime>(type: "datetime2", nullable: false)
+                    NextAttemptAt = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    ParkedAt = table.Column<DateTime>(type: "datetime2", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -111,12 +118,12 @@ namespace Dara.MigrationService.Migrations.Identity
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     ClientId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     UserId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    Kind = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    Mode = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     LastRefreshedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     EndedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     RevokedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    Version = table.Column<int>(type: "int", nullable: false)
+                    RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: true)
                 },
                 constraints: table =>
                 {
@@ -209,9 +216,22 @@ namespace Dara.MigrationService.Migrations.Identity
                 column: "UserId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_Clients_UserId_IsMain",
+                table: "Clients",
+                column: "UserId",
+                unique: true,
+                filter: "[IsMain] = 1");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_InternalCommands_ProcessedDate_EnqueuedAt",
                 table: "InternalCommands",
                 columns: new[] { "ProcessedDate", "EnqueuedAt" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_OutboxMessages_Sequence",
+                table: "OutboxMessages",
+                column: "Sequence",
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_Users_Login",

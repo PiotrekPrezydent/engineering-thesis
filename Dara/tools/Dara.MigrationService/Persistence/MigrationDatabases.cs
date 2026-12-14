@@ -2,7 +2,7 @@ using Dara.BuildingBlocks.Infrastructure.Configuration.DataAccess;
 using Dara.BuildingBlocks.Infrastructure.DataAccess.Entities;
 using Microsoft.EntityFrameworkCore;
 
-namespace Dara.MigrationService;
+namespace Dara.MigrationService.Persistence;
 
 // the options of the module contexts on SQL Server with the migrations of this project; the api registers the same
 // contexts without the migrations (ModuleDataAccessVisitor), so only this program applies them
@@ -19,7 +19,7 @@ public static class MigrationDatabases
             .UseEntityIdMatchTranslation()
             .Options;
 
-    // options without a server for dotnet ef (DesignTimeContexts); nothing connects with them
+    // options without a server for dotnet ef (the factories of DesignTime/); nothing connects with them
     public static DbContextOptions DesignTimeOptions(string module) =>
         SqlServerOptions($"Server=localhost,1433;Database={ModuleConnectionStrings.DatabasePrefix}{module};Integrated Security=False;TrustServerCertificate=True");
 }

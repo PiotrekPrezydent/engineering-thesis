@@ -1,23 +1,21 @@
 using Dara.BuildingBlocks.Infrastructure.Configuration.DataAccess;
-using Dara.Modules.Authorization.Infrastructure;
-using Dara.Modules.Groups.Infrastructure;
-using Dara.Modules.Identity.Infrastructure;
-using Dara.Modules.Orchestration.Infrastructure;
-using Dara.Modules.Plugins.Infrastructure;
+using Dara.Modules.Authorization.Infrastructure.Persistence;
+using Dara.Modules.Groups.Infrastructure.Persistence;
+using Dara.Modules.Identity.Infrastructure.Persistence;
+using Dara.Modules.Plugins.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace Dara.MigrationService;
+namespace Dara.MigrationService.Persistence;
 
-// the five module contexts on SQL Server, each on its own database Dara_<Module> (ModuleConnectionStrings.Of)
+// the four module contexts on SQL Server, each on its own database Dara_<Module> (ModuleConnectionStrings.Of)
 public sealed class ModuleContexts : IAsyncDisposable
 {
     public IdentityContext Identity { get; }
     public AuthorizationContext Authorization { get; }
     public GroupsContext Groups { get; }
     public PluginsContext Plugins { get; }
-    public OrchestrationContext Orchestration { get; }
 
-    public IReadOnlyList<DbContext> All => [Identity, Authorization, Groups, Plugins, Orchestration];
+    public IReadOnlyList<DbContext> All => [Identity, Authorization, Groups, Plugins];
 
     public ModuleContexts(IConfiguration configuration)
     {
@@ -25,7 +23,6 @@ public sealed class ModuleContexts : IAsyncDisposable
         Authorization = new AuthorizationContext(Options(configuration, "Authorization"));
         Groups = new GroupsContext(Options(configuration, "Groups"));
         Plugins = new PluginsContext(Options(configuration, "Plugins"));
-        Orchestration = new OrchestrationContext(Options(configuration, "Orchestration"));
     }
 
     private static DbContextOptions Options(IConfiguration configuration, string module) =>

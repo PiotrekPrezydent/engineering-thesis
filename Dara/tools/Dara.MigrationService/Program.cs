@@ -1,15 +1,12 @@
 using Dara.Api.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Configuration.DataAccess;
-using Dara.MigrationService;
-using Dara.MigrationService.Seeding;
+using Dara.MigrationService.Persistence;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 // one run and exit: creates or updates the database Dara_<Module> of every module on the server of
-// ConnectionStrings:Dara with the migrations of the module, inserts or updates the default file storage server
-// (DefaultFileStorageServer), then inserts the development data (DevelopmentData) when the database of Identity has
-// no account. --reset drops the five databases first. Exit code 0 when done, 1 on any
-// problem. The api never migrates.
+// ConnectionStrings:Dara with the migrations of the module. --reset drops the four databases first. Exit code 0 when
+// done, 1 on any problem. The api never migrates.
 
 var reset = args.Contains("--reset");
 var builder = Host.CreateApplicationBuilder(args.Where(a => a != "--reset").ToArray());
@@ -44,25 +41,6 @@ try
             pending.Count == 0 ? "" : " (" + string.Join(", ", pending) + ")");
     }
 
-    var storage = await DefaultFileStorageServer.EnsureAsync(contexts.Plugins, builder.Configuration, builder.Environment.IsDevelopment(), cancellationToken);
-    logger.LogInformation("Default file storage server: {Result}", storage);
-
-    if (await contexts.Identity.Users.AnyAsync(cancellationToken))
-    {
-        logger.LogInformation("The database has accounts, no seed (--reset starts from empty databases)");
-        return 0;
-    }
-
-    var password = builder.Configuration["Seed:UserPassword"];
-    if (string.IsNullOrEmpty(password) || password.Length is < 8 or > 128)
-    {
-        Console.Error.WriteLine("Seed__UserPassword needs 8 to 128 characters: Dara/scripts/setup-dev.ps1 fills it in Dara/.env");
-        return 1;
-    }
-
-    await DevelopmentData.SeedAsync(contexts, password, cancellationToken);
-    logger.LogInformation("Seeded {Count} accounts with their projections in every module: {Logins}",
-        DevelopmentData.Accounts.Count, string.Join(", ", DevelopmentData.Accounts.Select(a => a.Login)));
     return 0;
 }
 catch (SqlException exception)
@@ -73,6 +51,6 @@ catch (SqlException exception)
 }
 catch (Exception exception) when (exception is not OperationCanceledException)
 {
-    logger.LogError(exception, "Migration or seed failed");
+    logger.LogError(exception, "Migration failed");
     return 1;
 }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -22,7 +22,8 @@ namespace Dara.MigrationService.Migrations.Authorization
                     ProcessedDate = table.Column<DateTime>(type: "datetime2", nullable: true),
                     Attempts = table.Column<int>(type: "int", nullable: false),
                     LastError = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
-                    NextAttemptAt = table.Column<DateTime>(type: "datetime2", nullable: false)
+                    NextAttemptAt = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    ParkedAt = table.Column<DateTime>(type: "datetime2", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -42,7 +43,8 @@ namespace Dara.MigrationService.Migrations.Authorization
                     ProcessedDate = table.Column<DateTime>(type: "datetime2", nullable: true),
                     Attempts = table.Column<int>(type: "int", nullable: false),
                     LastError = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
-                    NextAttemptAt = table.Column<DateTime>(type: "datetime2", nullable: false)
+                    NextAttemptAt = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    ParkedAt = table.Column<DateTime>(type: "datetime2", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -55,12 +57,15 @@ namespace Dara.MigrationService.Migrations.Authorization
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     OccurredOn = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    Sequence = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
                     Type = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     Content = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     ProcessedDate = table.Column<DateTime>(type: "datetime2", nullable: true),
                     Attempts = table.Column<int>(type: "int", nullable: false),
                     LastError = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
-                    NextAttemptAt = table.Column<DateTime>(type: "datetime2", nullable: false)
+                    NextAttemptAt = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    ParkedAt = table.Column<DateTime>(type: "datetime2", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -68,49 +73,20 @@ namespace Dara.MigrationService.Migrations.Authorization
                 });
 
             migrationBuilder.CreateTable(
-                name: "Permissions",
+                name: "RelationTuples",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    Code = table.Column<string>(type: "nvarchar(450)", nullable: false),
-                    ScopeCode = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    Module = table.Column<string>(type: "nvarchar(max)", nullable: false)
+                    ObjectType = table.Column<string>(type: "varchar(128)", unicode: false, maxLength: 128, nullable: false),
+                    ObjectId = table.Column<string>(type: "varchar(64)", unicode: false, maxLength: 64, nullable: false),
+                    Relation = table.Column<string>(type: "varchar(64)", unicode: false, maxLength: 64, nullable: false),
+                    SubjectType = table.Column<string>(type: "varchar(128)", unicode: false, maxLength: 128, nullable: false),
+                    SubjectId = table.Column<string>(type: "varchar(64)", unicode: false, maxLength: 64, nullable: false),
+                    SubjectRelation = table.Column<string>(type: "varchar(64)", unicode: false, maxLength: 64, nullable: true)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_Permissions", x => x.Id);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "RoleAssignments",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    SubjectId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    RoleCode = table.Column<string>(type: "nvarchar(450)", nullable: false),
-                    ScopeCode = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    ScopeId = table.Column<Guid>(type: "uniqueidentifier", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_RoleAssignments", x => x.Id);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "Roles",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    Code = table.Column<string>(type: "nvarchar(450)", nullable: false),
-                    ScopeCode = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    Module = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    PermissionCodes = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    ManageableRoleCodes = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    CompanionRoleCodes = table.Column<string>(type: "nvarchar(max)", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_Roles", x => x.Id);
+                    table.PrimaryKey("PK_RelationTuples", x => x.Id);
                 });
 
             migrationBuilder.CreateIndex(
@@ -119,27 +95,21 @@ namespace Dara.MigrationService.Migrations.Authorization
                 columns: new[] { "ProcessedDate", "EnqueuedAt" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_Permissions_Code",
-                table: "Permissions",
-                column: "Code",
+                name: "IX_OutboxMessages_Sequence",
+                table: "OutboxMessages",
+                column: "Sequence",
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_RoleAssignments_ScopeId",
-                table: "RoleAssignments",
-                column: "ScopeId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_RoleAssignments_SubjectId_RoleCode_ScopeId",
-                table: "RoleAssignments",
-                columns: new[] { "SubjectId", "RoleCode", "ScopeId" },
+                name: "IX_RelationTuples_ObjectType_ObjectId_Relation_SubjectType_SubjectId_SubjectRelation",
+                table: "RelationTuples",
+                columns: new[] { "ObjectType", "ObjectId", "Relation", "SubjectType", "SubjectId", "SubjectRelation" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_Roles_Code",
-                table: "Roles",
-                column: "Code",
-                unique: true);
+                name: "IX_RelationTuples_SubjectType_SubjectId_Relation_ObjectType",
+                table: "RelationTuples",
+                columns: new[] { "SubjectType", "SubjectId", "Relation", "ObjectType" });
         }
 
         /// <inheritdoc />
@@ -155,13 +125,7 @@ namespace Dara.MigrationService.Migrations.Authorization
                 name: "OutboxMessages");
 
             migrationBuilder.DropTable(
-                name: "Permissions");
-
-            migrationBuilder.DropTable(
-                name: "RoleAssignments");
-
-            migrationBuilder.DropTable(
-                name: "Roles");
+                name: "RelationTuples");
         }
     }
 }
