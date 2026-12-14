@@ -3,15 +3,24 @@ using Dara.BuildingBlocks.Integration.AccessControl;
 using Dara.MigrationService.Persistence;
 using Dara.Modules.Authorization.Domain.RelationGraphs;
 using Dara.Modules.Authorization.Domain.RelationTuples;
+using Dara.Modules.Groups.Application.AccessControl;
+using Dara.Modules.Groups.Application.Ports;
+using Dara.Modules.Groups.Domain.AgentOwners;
+using Dara.Modules.Groups.Domain.Groups;
 using Dara.Modules.Groups.Domain.Members;
 using Dara.Modules.Identity.Application.AccessControl;
 using Dara.Modules.Identity.Domain.Clients;
+using Dara.Modules.Identity.Domain.Clients.Kinds;
 using Dara.Modules.Identity.Domain.Users;
 using Dara.Modules.Identity.Domain.Users.Passwords;
 using Dara.Modules.Identity.Domain.UserSessions;
 using Dara.Modules.Identity.Infrastructure.Users.Passwords;
 using Dara.Modules.Plugins.Application.AccessControl;
 using Dara.Modules.Plugins.Domain.FileStorageServers;
+using Dara.Modules.Plugins.Domain.PluginInstallations;
+using Dara.Modules.Plugins.Domain.Plugins;
+using Dara.Modules.Plugins.Domain.Plugins.Documentation;
+using Dara.Modules.Plugins.Domain.Plugins.Releases;
 using Dara.Modules.Plugins.Domain.Subscribers;
 using GroupsClientKind = Dara.Modules.Groups.Domain.Members.ClientKind;
 using GroupsUserId = Dara.Modules.Groups.Domain.AgentOwners.UserId;
@@ -29,13 +38,23 @@ public sealed class SeedDatabase
 {
     private readonly ModuleContexts _contexts;
     private readonly RelationGraph _graph;
+    private readonly IApiKeyProtector? _protector;
     private readonly IPasswordHasher _hasher = new AspNetPasswordHasher();
     private readonly DateTime _now;
 
-    public SeedDatabase(ModuleContexts contexts, RelationGraph graph, DateTime now)
+    // what the seed made so far, for the methods that need it; keyed by the guid of the client or the account
+    private readonly Dictionary<Guid, Client> _mainClients = [];
+    private readonly Dictionary<Guid, Member> _members = [];
+    private readonly Dictionary<Guid, PluginSubscriber> _subscribers = [];
+    private readonly Dictionary<Guid, AgentOwner> _agentOwners = [];
+    private readonly List<Plugin> _plugins = [];
+
+    // protector: the one of Groups with Modules:Groups:ApiKeyProtection; without it the seed has no keys of model providers
+    public SeedDatabase(ModuleContexts contexts, RelationGraph graph, IApiKeyProtector? protector, DateTime now)
     {
         _contexts = contexts;
         _graph = graph;
+        _protector = protector;
         _now = now;
     }
 
@@ -47,9 +66,24 @@ public sealed class SeedDatabase
         var user = User.Register(login, email, password, mainClientId, _now, _hasher, NoUsersYet.Instance);
         _contexts.Identity.Users.Add(user);
 
-        AddClient(Client.CreateMain(mainClientId, user.Id, user.Login, _now));
+        var mainClient = Client.CreateMain(mainClientId, user.Id, user.Login, _now);
+        _mainClients.Add(user.Id.Value, mainClient);
+        AddClient(mainClient);
         _contexts.Identity.UserSessions.Add(UserSession.StartPanel(mainClientId, user.Id, _now));
         return user;
+    }
+
+    // the client of the panel of an account, the member that stands for the account in groups
+    public Client MainClientOf(User user) => _mainClients[user.Id.Value];
+
+    // another client of an account, like RegisterClientCommandHandler after the registration code; without a name it
+    // gets the label of its device type with a number. Its app signs in later with a login code from the panel
+    public Client SeedClient(User user, IdentityClientKind kind, ClientDeviceType deviceType, string? name = null)
+    {
+        var sameTypeCount = _contexts.Identity.Clients.Local.Count(c => c.UserId == user.Id && c.DeviceType == deviceType);
+        var client = Client.Register(user.Id, kind, deviceType, name, sameTypeCount, _now);
+        AddClient(client);
+        return client;
     }
 
     // a file storage server of an account; the default one takes the plugins added without a server
@@ -68,18 +102,99 @@ public sealed class SeedDatabase
         return server;
     }
 
+    // a plugin like AddPluginCommandHandler, without the upload: the file of the release must already be on the server
+    // (e.g. a plugin of the build of Dara.Storage.Api); contents as the reader of Plugins reads them from the .dll
+    public Plugin SeedPlugin(FileStorageServer server, User owner, string name, string? description, AssemblyContents contents,
+        IReadOnlyList<MethodDocumentation>? documentation = null)
+    {
+        var ownerId = new PluginsUserId(owner.Id.Value);
+        var ownerPlugins = _plugins.Where(p => p.ServerId == server.Id && p.OwnerId == ownerId).ToList();
+        var plugin = Plugin.Create(server, ownerId, ownerPlugins, name, description, contents, documentation);
+        _plugins.Add(plugin);
+        _contexts.Plugins.Plugins.Add(plugin);
+
+        // PublishPluginCreatedRelationsHandler
+        AddTuples(
+            RelationChanges.Add(PluginsAuth.Plugin, plugin.Id.Value, PluginsAuth.Relations.Owner, PluginsAuth.User, owner.Id.Value),
+            RelationChanges.Add(PluginsAuth.Plugin, plugin.Id.Value, PluginsAuth.Relations.Parent, PluginsAuth.StorageServer, server.Id.Value));
+        return plugin;
+    }
+
+    // an installation like InstallPluginCommandHandler, only on a plugin host; its app installs the target release and
+    // confirms it, and only then Groups learns its tools
+    public PluginInstallation SeedInstallation(Client client, Plugin plugin)
+    {
+        var subscriber = _subscribers.GetValueOrDefault(client.Id.Value)
+            ?? throw new InvalidOperationException($"The client {client.Name} is not a plugin host of the seed");
+        var installation = PluginInstallation.Create(subscriber, plugin);
+        _contexts.Plugins.PluginInstallations.Add(installation);
+
+        // PublishPluginInstallationCreatedRelationsHandler
+        AddTuples(RelationChanges.Add(PluginsAuth.PluginInstallation, installation.Id.Value, PluginsAuth.Relations.Subscriber,
+            PluginsAuth.Subscriber, client.Id.Value));
+        return installation;
+    }
+
+    // a key of a model provider like AddApiKeyCommandHandler, encrypted by the protector of Groups
+    public ApiKey SeedApiKey(User owner, string name, string providerName, string key)
+    {
+        var protector = _protector
+            ?? throw new InvalidOperationException("No Modules__Groups__ApiKeyProtection__Key: the seed cannot encrypt a key of a model provider");
+        return AgentOwnerOf(owner).AddApiKey(name, providerName, protector.Protect(key));
+    }
+
+    // an agent configuration like AddAgentConfigurationCommandHandler; without a key for a local server or the dev provider
+    public AgentConfiguration SeedAgentConfiguration(User owner, string name, string providerName, string modelName,
+        ApiKey? apiKey = null, Uri? endpoint = null, string? systemPrompt = null)
+    {
+        return AgentOwnerOf(owner).AddConfiguration(name, providerName, modelName, apiKey?.Id, endpoint, systemPrompt);
+    }
+
+    // a group like CreateGroupCommandHandler, owned by a client, and ChooseGroupAgentCommandHandler by its owner: the
+    // agent is a configuration of the account of the owner
+    public Group SeedGroup(Client owner, string name, AgentConfiguration? agent = null)
+    {
+        var group = Group.Create(new MemberId(owner.Id.Value), name);
+        _contexts.Groups.Groups.Add(group);
+
+        // PublishGroupCreatedRelationsHandler
+        AddTuples(
+            RelationChanges.Add(GroupsAuth.Group, group.Id.Value, GroupsAuth.Relations.Owner, GroupsAuth.Member, owner.Id.Value),
+            RelationChanges.Add(GroupsAuth.Group, group.Id.Value, GroupsAuth.Relations.Member, GroupsAuth.Member, owner.Id.Value));
+
+        if (agent is not null)
+            group.ChooseAgent(group.OwnerId, _agentOwners.GetValueOrDefault(owner.UserId.Value), agent.Id);
+
+        return group;
+    }
+
+    // a client joins a group with its join code, like JoinGroupCommandHandler
+    public void SeedGroupMember(Group group, Client client)
+    {
+        group.Join(_members[client.Id.Value], group.JoinCode.Value);
+
+        // PublishMemberJoinedGroupRelationsHandler
+        AddTuples(RelationChanges.Add(GroupsAuth.Group, group.Id.Value, GroupsAuth.Relations.Member, GroupsAuth.Member, client.Id.Value));
+    }
+
     // a client of Identity with what its ClientRegistered gives the other modules
     private void AddClient(Client client)
     {
         _contexts.Identity.Clients.Add(client);
 
         // CreateMemberCommandHandler: every client is a member of Groups, the kind by the name of the enum of Identity
-        _contexts.Groups.Members.Add(Member.Create(new MemberId(client.Id.Value), new GroupsUserId(client.UserId.Value),
-            Enum.Parse<GroupsClientKind>(client.Kind.ToString()), client.Name));
+        var member = Member.Create(new MemberId(client.Id.Value), new GroupsUserId(client.UserId.Value),
+            Enum.Parse<GroupsClientKind>(client.Kind.ToString()), client.Name);
+        _members.Add(client.Id.Value, member);
+        _contexts.Groups.Members.Add(member);
 
         // AddSubscriberCommandHandler: only a plugin host subscribes to plugins
         if (client.Kind == IdentityClientKind.PluginHost)
-            _contexts.Plugins.PluginSubscribers.Add(PluginSubscriber.Register(new PluginsClientId(client.Id.Value), new PluginsUserId(client.UserId.Value)));
+        {
+            var subscriber = PluginSubscriber.Register(new PluginsClientId(client.Id.Value), new PluginsUserId(client.UserId.Value));
+            _subscribers.Add(client.Id.Value, subscriber);
+            _contexts.Plugins.PluginSubscribers.Add(subscriber);
+        }
 
         // PublishClientRegisteredRelationsHandler: the main client manages the account, every other one is managed by it
         var userId = client.UserId.Value;
@@ -94,6 +209,19 @@ public sealed class SeedDatabase
                 RelationChanges.Add(IdentityAuth.User, userId, IdentityAuth.Relations.AuthorizedClient, IdentityAuth.Client, clientId),
                 RelationChanges.Add(IdentityAuth.Client, clientId, IdentityAuth.Relations.ControlledBy, IdentityAuth.User, userId));
         }
+    }
+
+    // the agent owner appears with the first key or configuration of an account, like in the handlers of Groups
+    private AgentOwner AgentOwnerOf(User user)
+    {
+        if (!_agentOwners.TryGetValue(user.Id.Value, out var owner))
+        {
+            owner = AgentOwner.Create(new GroupsUserId(user.Id.Value));
+            _agentOwners.Add(user.Id.Value, owner);
+            _contexts.Groups.AgentOwners.Add(owner);
+        }
+
+        return owner;
     }
 
     // like RelationTuplesChangedIntegrationEventHandler of Authorization: RelationTuple.Create checks the relation in the graph

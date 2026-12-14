@@ -2,17 +2,28 @@ using Dara.Api.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Configuration.DataAccess;
 using Dara.MigrationService.Persistence;
 using Dara.MigrationService.Seeding;
+using Dara.Modules.Groups.Application.Ports;
+using Dara.Modules.Groups.Infrastructure.AgentOwners.ApiKeys;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 // one run and exit: creates or updates the database Dara_<Module> of every module on the server of
 // ConnectionStrings:Dara with the migrations of the module, then seeds an empty database with the account ServerAdmin
-// and the default file storage server (DefaultSeed); a database with accounts only gets the address and the key of
-// that server updated. --reset drops the four databases first. Exit code 0 when done, 1 on any problem. The api never
-// migrates.
+// and the default file storage server (DefaultSeed) and, with --seed <name>, the seed data of that name (Seeders); a
+// database with accounts only gets the address and the key of that server updated. --reset drops the four databases
+// first. Exit code 0 when done, 1 on any problem. The api never migrates.
 
 var reset = args.Contains("--reset");
-var builder = Host.CreateApplicationBuilder(args.Where(a => a != "--reset").ToArray());
+var seedAt = Array.IndexOf(args, "--seed");
+var seedName = seedAt >= 0 && seedAt + 1 < args.Length ? args[seedAt + 1] : null;
+if (seedAt >= 0 && seedName is null)
+{
+    Console.Error.WriteLine($"--seed needs a name: {string.Join(", ", Seeders.All.Select(s => s.Name))}");
+    return 1;
+}
+
+var hostArgs = args.Where((arg, i) => arg != "--reset" && (seedAt < 0 || (i != seedAt && i != seedAt + 1))).ToArray();
+var builder = Host.CreateApplicationBuilder(hostArgs);
 
 // Dara/.env (connection string, seed password), copied next to this program, overrides appsettings.json
 builder.Configuration.AddDotEnv(Path.Combine(AppContext.BaseDirectory, ".env"));
@@ -23,17 +34,30 @@ if (string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(ModuleCo
     return 1;
 }
 
-// before anything is written
-var defaultSeed = DefaultSeedSettings.Read(builder.Configuration, out var seedProblems);
-if (defaultSeed is null)
+using var host = builder.Build();
+var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Dara.MigrationService");
+
+// the whole configuration of the seed is checked before anything is written
+var seeder = seedName is null ? null : Seeders.Find(seedName);
+if (seedName is not null && seeder is null)
 {
-    foreach (var problem in seedProblems)
+    Console.Error.WriteLine($"No seed data {seedName}: {string.Join(", ", Seeders.All.Select(s => s.Name))}");
+    return 1;
+}
+
+var defaultSeed = DefaultSeedSettings.Read(builder.Configuration, out var defaultProblems);
+var problems = defaultProblems.ToList();
+if (seeder is not null)
+    problems.AddRange(seeder.ReadSettings(builder.Configuration, logger));
+
+var protector = ApiKeyProtectorOf(builder.Configuration, problems);
+if (defaultSeed is null || problems.Count > 0)
+{
+    foreach (var problem in problems)
         Console.Error.WriteLine(problem);
     return 1;
 }
 
-using var host = builder.Build();
-var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Dara.MigrationService");
 using var stopping = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; stopping.Cancel(); };
 var cancellationToken = stopping.Token;
@@ -60,10 +84,14 @@ try
         return 0;
     }
 
-    var seed = new SeedDatabase(contexts, SeedRelationGraph.Build(), DateTime.UtcNow);
+    var seed = new SeedDatabase(contexts, SeedRelationGraph.Build(), protector, DateTime.UtcNow);
     var serverAdmin = DefaultSeed.Seed(seed, defaultSeed);
+    if (seeder is not null)
+        Seeders.Run(seeder, seed);
+
     await seed.SaveAsync(cancellationToken);
-    logger.LogInformation("Seeded the account {Login} and the default file storage server it owns", serverAdmin.Login);
+    logger.LogInformation("Seeded the account {Login} with the default file storage server{Data}", serverAdmin.Login,
+        seeder is null ? "" : $" and the seed data {seeder.Name}");
     return 0;
 }
 catch (SqlException exception)
@@ -76,4 +104,23 @@ catch (Exception exception) when (exception is not OperationCanceledException)
 {
     logger.LogError(exception, "Migration or seed failed");
     return 1;
+}
+
+// the protector of Groups with the key of the api (Modules:Groups:ApiKeyProtection), so the api opens the keys of model
+// providers the seed encrypts; none without a key
+static IApiKeyProtector? ApiKeyProtectorOf(IConfiguration configuration, List<string> problems)
+{
+    var options = configuration.GetSection("Modules:Groups:ApiKeyProtection").Get<ApiKeyProtectionOptions>();
+    if (string.IsNullOrWhiteSpace(options?.Key))
+        return null;
+
+    try
+    {
+        return new AesGcmApiKeyProtector(options);
+    }
+    catch (Exception)
+    {
+        problems.Add("Modules__Groups__ApiKeyProtection__Key is not a key of 32 bytes in base64");
+        return null;
+    }
 }
