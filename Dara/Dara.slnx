@@ -67,6 +67,7 @@
     <File Path="Directory.Build.targets" />
     <File Path="docker-compose.yml" />
     <File Path="global.json" />
+    <File Path="src/.env.example" />
   </Folder>
   <Folder Name="/Tests/" />
   <Folder Name="/Tests/Api/">
