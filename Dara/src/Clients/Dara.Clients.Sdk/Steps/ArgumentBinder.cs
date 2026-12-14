@@ -1,44 +1,37 @@
 using System.Reflection;
 using System.Text.Json;
-using Dara.Contracts.Plugins;
 
 namespace Dara.Clients.Sdk.Steps;
 
-// the value of every parameter of a function: a Fixed binding always takes its variable (a value of
-// the step is ignored), then the value of the step, then a Preset variable, then the default of C#; a parameter of type
-// CancellationToken gets the token of the client. A missing required value fails the step
+// the value of every parameter of a method: a fixed value of the manifest always wins (an argument of the model is
+// ignored), then the argument of the call, then a default value of the manifest, then the default of C#; a parameter of
+// type CancellationToken gets the token of the client. A missing required value fails the call
 internal static class ArgumentBinder
 {
-    public const string Fixed = "Fixed";
-    public const string Preset = "Preset";
-
-    public static object?[] Bind(MethodInfo method, IReadOnlyDictionary<string, JsonElement> arguments, IReadOnlyList<ClientBindingDto> bindings,
-        IReadOnlyDictionary<string, string> variables, CancellationToken cancellationToken)
+    public static object?[] Bind(MethodInfo method, IReadOnlyDictionary<string, JsonElement> arguments, IReadOnlyDictionary<string, string> defaultValues,
+        IReadOnlyDictionary<string, string> fixedValues, CancellationToken cancellationToken)
     {
         var parameters = method.GetParameters();
         var values = new object?[parameters.Length];
         for (var i = 0; i < parameters.Length; i++)
-            values[i] = BindParameter(parameters[i], arguments, bindings, variables, cancellationToken);
+            values[i] = BindParameter(parameters[i], arguments, defaultValues, fixedValues, cancellationToken);
 
         return values;
     }
 
     private static object? BindParameter(ParameterInfo parameter, IReadOnlyDictionary<string, JsonElement> arguments,
-        IReadOnlyList<ClientBindingDto> bindings, IReadOnlyDictionary<string, string> variables, CancellationToken cancellationToken)
+        IReadOnlyDictionary<string, string> defaultValues, IReadOnlyDictionary<string, string> fixedValues, CancellationToken cancellationToken)
     {
         if (parameter.ParameterType == typeof(CancellationToken))
             return cancellationToken;
 
         var name = parameter.Name!;
-        var binding = bindings.FirstOrDefault(b => b.ParameterName == name);
-        var variable = binding is not null && variables.TryGetValue(binding.VariableKey, out var json) ? json : null;
-
-        if (binding?.Mode == Fixed && variable is not null)
-            return Convert(parameter, JsonDocument.Parse(variable).RootElement, $"the variable {binding.VariableKey}");
+        if (fixedValues.TryGetValue(name, out var fixedJson))
+            return Convert(parameter, JsonDocument.Parse(fixedJson).RootElement, "the fixed value of the installation");
         if (arguments.TryGetValue(name, out var argument))
-            return Convert(parameter, argument, "the value of the step");
-        if (binding?.Mode == Preset && variable is not null)
-            return Convert(parameter, JsonDocument.Parse(variable).RootElement, $"the variable {binding.VariableKey}");
+            return Convert(parameter, argument, "the argument of the call");
+        if (defaultValues.TryGetValue(name, out var defaultJson))
+            return Convert(parameter, JsonDocument.Parse(defaultJson).RootElement, "the default value of the installation");
         if (parameter.HasDefaultValue)
             return DefaultOf(parameter);
 

@@ -1,8 +1,9 @@
 using Dara.Clients.Sdk.Events;
 using Dara.Clients.Sdk.Plugins;
+using Dara.Contracts.Groups.Responses;
+using Dara.Contracts.Groups.Values;
 using Dara.Contracts.Notifications;
-using Dara.Contracts.Plugins;
-using Dara.Contracts.StateSnapshots;
+using Dara.Contracts.Plugins.Responses;
 
 namespace Dara.Clients.Cli;
 
@@ -16,8 +17,7 @@ public static class ConsoleEvents
         switch (clientEvent)
         {
             case HubNotificationReceived { Payload: ExecutionPlanCreatedNotification plan }:
-                Console.WriteLine($"plan of agent run {plan.AgentRunId} in group {plan.GroupId}:");
-                PrintPlan(plan.AgentRunId, plan.Steps);
+                Console.WriteLine($"agent run {plan.AgentRunId} has a plan: ar {plan.AgentRunId} shows it");
                 break;
             case HubNotificationReceived { Payload: PlanStepStatusChangedNotification step }:
                 Console.WriteLine($"agent run {step.AgentRunId}: step {step.Number} {step.Status}");
@@ -55,19 +55,19 @@ public static class ConsoleEvents
                 Console.WriteLine($"plugins not synchronized: {syncFailed.Reason}");
                 break;
             case StepStarted started:
-                Console.WriteLine($"step {started.StepId}: {started.FunctionName} started");
+                Console.WriteLine($"tool call {started.StepId}: {started.FunctionName} started");
                 break;
             case StepEnded { Succeeded: true } done:
-                Console.WriteLine($"step {done.StepId}: {done.FunctionName} done {done.ResultJson}");
+                Console.WriteLine($"tool call {done.StepId}: {done.FunctionName} done {done.ResultJson}");
                 break;
             case StepEnded failedStep:
-                Console.WriteLine($"step {failedStep.StepId}: {failedStep.FunctionName} failed: {failedStep.Error}");
+                Console.WriteLine($"tool call {failedStep.StepId}: {failedStep.FunctionName} failed: {failedStep.Error}");
                 break;
             case StepRejected rejected:
-                Console.WriteLine($"step {rejected.StepId}: {rejected.FunctionName} rejected: {rejected.Reason}");
+                Console.WriteLine($"tool call {rejected.StepId}: {rejected.FunctionName} rejected: {rejected.Reason}");
                 break;
             case StepResultNotDelivered notDelivered:
-                Console.WriteLine($"step {notDelivered.StepId}: result not delivered: {notDelivered.Reason}");
+                Console.WriteLine($"tool call {notDelivered.StepId}: answer not delivered: {notDelivered.Reason}");
                 break;
             case SessionEnded ended:
                 Console.WriteLine($"the session ended: {ended.Reason}");
@@ -79,8 +79,8 @@ public static class ConsoleEvents
         }
     }
 
-    // the installations as this client loaded them, with the ids of the functions the server sends in steps
-    public static void PrintPlugins(IReadOnlyList<InstallationView> installations, IReadOnlyList<ClientPluginDto> plugins)
+    // the installations as this client loaded them, with the methods the manifest lets it run
+    public static void PrintPlugins(IReadOnlyList<InstallationView> installations, IReadOnlyList<ManifestEntryResponse> manifest)
     {
         if (installations.Count == 0)
             Console.WriteLine("no plugins on this client");
@@ -90,31 +90,23 @@ public static class ConsoleEvents
             var release = installation.InstalledReleaseId == installation.TargetReleaseId
                 ? $"release {installation.TargetReleaseId}"
                 : $"release {installation.InstalledReleaseId?.ToString() ?? "none"}, target {installation.TargetReleaseId}";
-            Console.WriteLine($"plugin {installation.InstallationId} {installation.PluginName} {installation.State} ({release}) enabled: {installation.IsEnabled} {installation.Error}");
+            Console.WriteLine($"plugin {installation.InstallationId} {installation.PluginName} {installation.State} ({release}) {installation.Error}");
 
-            var functions = plugins.FirstOrDefault(p => p.PluginInstallationId == installation.InstallationId)?.Functions ?? [];
-            foreach (var function in functions)
-                Console.WriteLine($"  function {function.FunctionId} {function.TypeName}.{function.MethodName}");
+            var methods = manifest.FirstOrDefault(p => p.PluginInstallationId == installation.InstallationId)?.Methods ?? [];
+            foreach (var method in methods)
+                Console.WriteLine($"  method {method.MethodKey} ({method.TypeFullName}.{method.MethodName})");
         }
     }
 
-    public static void PrintPlan(Guid agentRunId, IReadOnlyList<PlanStepSnapshot> steps)
-    {
-        foreach (var step in steps)
-            Console.WriteLine($"  {step.Number}. {step.ParticipantName}.{step.FunctionName} {step.ArgumentsJson}");
-
-        Console.WriteLine($"approve: ap {agentRunId}, reject: rj {agentRunId}");
-    }
-
     // every step with its state, the values that went to the client and its result or reason
-    public static void PrintRun(AgentRunSnapshot agentRun)
+    public static void PrintRun(AgentRunResponse agentRun)
     {
         foreach (var step in agentRun.Steps)
-            Console.WriteLine($"  {step.Number}. {step.ParticipantName}.{step.FunctionName} {step.SentArgumentsJson ?? step.ArgumentsJson} {step.Status} {step.ResultJson ?? step.FailureReason}");
+            Console.WriteLine($"  {step.Number}. {step.ExecutorName}.{step.MethodKey} {step.SentArgumentsJson ?? step.ArgumentsJson} {step.Status} {step.ResultJson ?? step.FailureReason}");
 
-        if (agentRun.Status == "AwaitingApproval")
+        if (agentRun.Status == AgentRunStatuses.AwaitingApproval)
             Console.WriteLine($"approve: ap {agentRun.AgentRunId}, reject: rj {agentRun.AgentRunId}");
-        else if (agentRun.Status == "Executing")
+        else if (agentRun.Status == AgentRunStatuses.Executing)
             Console.WriteLine($"cancel: cr {agentRun.AgentRunId}");
     }
 }

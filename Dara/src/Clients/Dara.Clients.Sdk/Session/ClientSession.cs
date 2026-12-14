@@ -1,7 +1,9 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using Dara.Clients.Sdk.State;
-using Dara.Contracts.Auth;
+using Dara.Contracts.Identity.Requests;
+using Dara.Contracts.Identity.Responses;
+using Dara.Contracts.Identity.Routes;
 using Microsoft.Extensions.Logging;
 
 namespace Dara.Clients.Sdk.Session;
@@ -54,15 +56,15 @@ public sealed class ClientSession
     }
 
     // a registration code makes this device a new client of the account
-    public Task<SignInResult> RegisterAsync(string code, string? type, string? name, CancellationToken cancellationToken = default)
+    public Task<SignInResult> RegisterAsync(string code, string kind, string? deviceType, string? name, CancellationToken cancellationToken = default)
     {
-        return SignInAsync(AuthRoutes.RegisterClient, new RegisterClientRequest(code, type, name), cancellationToken);
+        return SignInAsync(AuthRoutes.ClientRegister, new RegisterClientRequest(code, kind, deviceType, name), cancellationToken);
     }
 
     // a login code for a client registered before (the same client on another computer or after a sign-out)
     public Task<SignInResult> LoginAsync(string code, CancellationToken cancellationToken = default)
     {
-        return SignInAsync(AuthRoutes.ClientLogin, new ClientLoginRequest(code), cancellationToken);
+        return SignInAsync(AuthRoutes.ClientLogin, new SignInClientRequest(code), cancellationToken);
     }
 
     // used by the hub connection on every (re)connect and by every http request; null without a session
@@ -151,7 +153,7 @@ public sealed class ClientSession
     // cannot be reached or fails (5xx) throws and keeps the session for the next try
     private async Task<string?> RefreshCoreAsync()
     {
-        using var response = await _http.PostAsJsonAsync(AuthRoutes.Refresh, new RefreshRequest(_tokens!.RefreshToken));
+        using var response = await _http.PostAsJsonAsync(AuthRoutes.Refresh, new RefreshSessionRequest(_tokens!.RefreshToken));
         if ((int)response.StatusCode >= 500)
             throw new HttpRequestException($"the refresh answered {(int)response.StatusCode}", null, response.StatusCode);
 

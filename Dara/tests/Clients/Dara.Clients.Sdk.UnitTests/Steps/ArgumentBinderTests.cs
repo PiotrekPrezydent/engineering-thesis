@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Dara.Clients.Sdk.Steps;
-using Dara.Contracts.Plugins;
 
 namespace Dara.Clients.Sdk.UnitTests.Steps;
 
@@ -24,16 +23,15 @@ public class Sample
 
 public class ArgumentBinderTests
 {
-    private static readonly IReadOnlyList<ClientBindingDto> NoBindings = [];
-    private static readonly IReadOnlyDictionary<string, string> NoVariables = new Dictionary<string, string>();
+    private static readonly IReadOnlyDictionary<string, string> NoValues = new Dictionary<string, string>();
 
     [Fact]
-    public void FixedVariableWinsOverTheStepAndPresetOnlyFillsAGap()
+    public void FixedValueWinsOverTheArgumentAndADefaultOnlyFillsAGap()
     {
-        var bindings = new List<ClientBindingDto> { new("level", "brightness", "Fixed"), new("room", "room", "Preset"), new("fade", "fade", "Preset") };
-        var variables = new Dictionary<string, string> { ["brightness"] = "70", ["room"] = "\"kitchen\"", ["fade"] = "9" };
+        var fixedValues = new Dictionary<string, string> { ["level"] = "70" };
+        var defaultValues = new Dictionary<string, string> { ["room"] = "\"kitchen\"", ["fade"] = "9" };
 
-        var values = Bind(nameof(Sample.Dim), """{ "level": 10, "fade": 1 }""", bindings, variables);
+        var values = Bind(nameof(Sample.Dim), """{ "level": 10, "fade": 1 }""", defaultValues, fixedValues);
 
         Assert.Equal<object?>([70, "kitchen", 1, Shade.Cold], values);
     }
@@ -97,16 +95,16 @@ public class ArgumentBinderTests
         Assert.Equal<object?>([1, null], Bind(nameof(Sample.Required), """{ "value": 1, "maybe": null }"""));
     }
 
-    private static object?[] Bind(string method, string argumentsJson, IReadOnlyList<ClientBindingDto>? bindings = null,
-        IReadOnlyDictionary<string, string>? variables = null)
+    private static object?[] Bind(string method, string argumentsJson, IReadOnlyDictionary<string, string>? defaultValues = null,
+        IReadOnlyDictionary<string, string>? fixedValues = null)
     {
         var arguments = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(argumentsJson)!;
-        return ArgumentBinder.Bind(typeof(Sample).GetMethod(method)!, arguments, bindings ?? NoBindings, variables ?? NoVariables, CancellationToken.None);
+        return ArgumentBinder.Bind(typeof(Sample).GetMethod(method)!, arguments, defaultValues ?? NoValues, fixedValues ?? NoValues, CancellationToken.None);
     }
 
     private static object?[] BindWithToken(string method, string argumentsJson, CancellationToken token)
     {
         var arguments = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(argumentsJson)!;
-        return ArgumentBinder.Bind(typeof(Sample).GetMethod(method)!, arguments, NoBindings, NoVariables, token);
+        return ArgumentBinder.Bind(typeof(Sample).GetMethod(method)!, arguments, NoValues, NoValues, token);
     }
 }

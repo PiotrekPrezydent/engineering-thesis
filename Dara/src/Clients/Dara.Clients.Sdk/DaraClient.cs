@@ -5,8 +5,7 @@ using Dara.Clients.Sdk.Plugins;
 using Dara.Clients.Sdk.Session;
 using Dara.Clients.Sdk.State;
 using Dara.Clients.Sdk.Steps;
-using Dara.Contracts;
-using Dara.Contracts.Orchestration;
+using Dara.Contracts.Hub;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -35,8 +34,8 @@ public sealed class DaraClient : IAsyncDisposable
         Api = new DaraApiClient(_http, _session.GetAccessTokenAsync);
         _plugins = new PluginRuntime(Api, new PluginFileStore(options.DataFolder), Raise, loggers.CreateLogger<PluginRuntime>());
         _steps = new StepExecutor(_plugins, Api, Raise, loggers.CreateLogger<StepExecutor>());
-        _hub = new HubConnector(new Uri(options.ServerUrl, Connections.HubName), _session, new HubNotifications(Raise, OnPluginsChanged),
-            ExecuteStep, Raise, OnConnected, loggers.CreateLogger<HubConnector>());
+        _hub = new HubConnector(new Uri(options.ServerUrl, HubSettings.Name), _session,
+            new HubNotifications(Raise, OnPluginsChanged, OnToolCallAssigned), Raise, OnConnected, loggers.CreateLogger<HubConnector>());
     }
 
     public DaraClientOptions Options { get; }
@@ -68,7 +67,7 @@ public sealed class DaraClient : IAsyncDisposable
     public async Task<SignInResult> RegisterAsync(string code, CancellationToken cancellationToken = default)
     {
         await _hub.DisconnectAsync(cancellationToken);
-        var result = await _session.RegisterAsync(code, Options.ClientType, Options.ClientName, cancellationToken);
+        var result = await _session.RegisterAsync(code, Options.ClientKind, Options.ClientDeviceType, Options.ClientName, cancellationToken);
         if (result.Succeeded)
             await ConnectOrKeepTryingAsync(cancellationToken);
 
@@ -140,9 +139,11 @@ public sealed class DaraClient : IAsyncDisposable
         }
     }
 
+    // calls that waited while the client was away are read after the plugins
     private void OnConnected()
     {
         _plugins.RequestSync();
+        _steps.RequestFetch();
     }
 
     private void OnPluginsChanged()
@@ -150,15 +151,15 @@ public sealed class DaraClient : IAsyncDisposable
         _plugins.RequestSync();
     }
 
-    // waits until the functions of accepted steps ended and their results were sent
+    private void OnToolCallAssigned()
+    {
+        _steps.RequestFetch();
+    }
+
+    // waits until the tool calls read so far ended and their results were sent
     public Task WhenStepsDoneAsync(CancellationToken cancellationToken = default)
     {
         return _steps.WhenIdleAsync(cancellationToken);
-    }
-
-    private ExecuteStepAck ExecuteStep(ExecuteStepRequest request)
-    {
-        return _steps.Accept(request);
     }
 
     private void Raise(DaraClientEvent clientEvent)

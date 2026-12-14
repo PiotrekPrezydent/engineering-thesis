@@ -2,7 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using Dara.Clients.Sdk.Session;
 using Dara.Clients.Sdk.State;
-using Dara.Contracts.Auth;
+using Dara.Contracts.Errors;
+using Dara.Contracts.Identity.Responses;
+using Dara.Contracts.Identity.Routes;
+using Dara.Contracts.Identity.Values;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Dara.Clients.Sdk.UnitTests.Session;
@@ -53,7 +56,7 @@ public class ClientSessionTests
         var store = new MemoryStateStore { State = new ClientState(UserId, ClientId, "refresh-1") };
         var server = new StubServer
         {
-            [AuthRoutes.Refresh] = _ => Problem(HttpStatusCode.Unauthorized, AuthErrorCodes.RefreshReused, "used twice")
+            [AuthRoutes.Refresh] = _ => Problem(HttpStatusCode.Unauthorized, IdentityErrorCodes.RefreshReused, "used twice")
         };
         var session = Session(server, store);
         string? ended = null;
@@ -64,7 +67,7 @@ public class ClientSessionTests
 
         Assert.False(session.IsSignedIn);
         Assert.Null(store.State);
-        Assert.Equal($"401 {AuthErrorCodes.RefreshReused} used twice", ended);
+        Assert.Equal($"401 {IdentityErrorCodes.RefreshReused} used twice", ended);
     }
 
     [Fact]
@@ -87,13 +90,13 @@ public class ClientSessionTests
         var store = new MemoryStateStore();
         var server = new StubServer
         {
-            [AuthRoutes.RegisterClient] = _ => Problem(HttpStatusCode.Unauthorized, AuthErrorCodes.InvalidRegistrationCode, "expired")
+            [AuthRoutes.ClientRegister] = _ => Problem(HttpStatusCode.Unauthorized, IdentityErrorCodes.InvalidRegistrationCode, "expired")
         };
         var session = Session(server, store);
 
-        var result = await session.RegisterAsync("code", "Pc", null, Token);
+        var result = await session.RegisterAsync("code", ClientKinds.PluginHost, "Pc", null, Token);
 
-        Assert.Equal(SignInResult.Failure($"401 {AuthErrorCodes.InvalidRegistrationCode} expired"), result);
+        Assert.Equal(SignInResult.Failure($"401 {IdentityErrorCodes.InvalidRegistrationCode} expired"), result);
         Assert.False(session.IsSignedIn);
         Assert.Null(store.State);
     }

@@ -1,6 +1,6 @@
 using Dara.Clients.Sdk.Plugins;
 using Dara.Modules.Plugins.IntegrationTests;
-using Dara.Contracts.Plugins;
+using Dara.Contracts.Plugins.Responses;
 
 namespace Dara.Clients.Sdk.UnitTests.Plugins;
 
@@ -102,17 +102,8 @@ public class PluginLoadingTests
         }
     }
 
-    [Theory]
-    [InlineData("Sample.Plugin.Tools", "Echo", "Tools.Echo")]
-    [InlineData("Tools", "Echo", "Tools.Echo")]
-    [InlineData("Sample.Plugin.Outer+Inner", "Run", "Inner.Run")]
-    public void FunctionNameIsTheShortTypeNameAndTheMethod(string typeName, string methodName, string expected)
+    private static ManifestMethodResponse Function(string typeName, string methodName)
     {
-        Assert.Equal(expected, FunctionResolver.FunctionName(Function(typeName, methodName)));
-    }
-
-    private static ClientFunctionDto Function(string typeName, string methodName)
-    {
-        return new ClientFunctionDto(Guid.NewGuid(), typeName, methodName, []);
+        return new ManifestMethodResponse($"{typeName[(typeName.LastIndexOfAny(['.', '+']) + 1)..]}.{methodName}", typeName, methodName, [], []);
     }
 }

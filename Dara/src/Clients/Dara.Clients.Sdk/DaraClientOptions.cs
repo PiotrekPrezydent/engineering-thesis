@@ -1,3 +1,5 @@
+using Dara.Contracts.Identity.Values;
+
 namespace Dara.Clients.Sdk;
 
 // where the client talks to and where its instance keeps its files (state.json, plugins/); tests give the address of a
@@ -7,8 +9,9 @@ public sealed record DaraClientOptions(Uri ServerUrl, string DataFolder)
     public const string DefaultInstance = "default";
     public static readonly Uri DefaultServerUrl = new("http://127.0.0.1:5273");
 
-    // the type and the name a new client registers with; the panel renames it
-    public string ClientType { get; init; } = "Pc";
+    // the kind, the device type and the name a new client registers with; the panel renames it
+    public string ClientKind { get; init; } = ClientKinds.PluginHost;
+    public string ClientDeviceType { get; init; } = "Pc";
     public string? ClientName { get; init; }
 
     // %LOCALAPPDATA%/Dara/<instance>: one folder per instance, so two clients run on one computer

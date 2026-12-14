@@ -2,16 +2,17 @@ using System.Collections.Frozen;
 using System.Net;
 using Dara.Clients.Sdk.Api;
 using Dara.Clients.Sdk.Events;
-using Dara.Contracts.Plugins;
+using Dara.Contracts.Plugins.Requests;
+using Dara.Contracts.Plugins.Responses;
 using Microsoft.Extensions.Logging;
 
 namespace Dara.Clients.Sdk.Plugins;
 
 // the plugins of this client: a signal of the hub or a new connection starts a synchronization
-// that reads the state over http, downloads a missing file by its hash, checks it, loads the target release and
+// that reads the manifest over http, downloads a missing file by its hash, checks it, loads the target release and
 // confirms it (or reports the failure) and loads the confirmed release whose functions run. The server says which
 // release is confirmed, so a synchronization is safe to repeat: nothing is confirmed twice. One runs
-// at a time; a signal during one asks for exactly one more. The map of functions is replaced as a whole, so a step
+// at a time; a signal during one asks for exactly one more. The map of methods is replaced as a whole, so a tool call
 // reads it without a lock; a release nobody uses any more is unloaded and its file removed
 internal sealed class PluginRuntime : IAsyncDisposable
 {
@@ -27,7 +28,8 @@ internal sealed class PluginRuntime : IAsyncDisposable
     private readonly Dictionary<string, PluginLoadContext> _contexts = new(StringComparer.Ordinal);
     private readonly HashSet<(Guid InstallationId, Guid ReleaseId)> _failedTargets = [];
 
-    private volatile FrozenDictionary<Guid, LoadedFunction> _functions = FrozenDictionary<Guid, LoadedFunction>.Empty;
+    private volatile FrozenDictionary<(Guid InstallationId, string MethodKey), LoadedFunction> _functions =
+        FrozenDictionary<(Guid InstallationId, string MethodKey), LoadedFunction>.Empty;
     private volatile IReadOnlyList<InstallationView> _installations = [];
     // 0 idle, 1 running, 2 running and one more asked for
     private int _state;
@@ -43,9 +45,10 @@ internal sealed class PluginRuntime : IAsyncDisposable
 
     public IReadOnlyList<InstallationView> Installations => _installations;
 
-    public LoadedFunction? FindFunction(Guid functionId)
+    // null for a method the manifest does not give (unknown, disabled, removed) or a release that is not loaded
+    public LoadedFunction? FindFunction(Guid installationId, string methodKey)
     {
-        return _functions.GetValueOrDefault(functionId);
+        return _functions.GetValueOrDefault((installationId, methodKey));
     }
 
     public void RequestSync()
@@ -79,7 +82,7 @@ internal sealed class PluginRuntime : IAsyncDisposable
     public async Task ClearAsync()
     {
         await WhenIdleAsync();
-        _functions = FrozenDictionary<Guid, LoadedFunction>.Empty;
+        _functions = FrozenDictionary<(Guid InstallationId, string MethodKey), LoadedFunction>.Empty;
         _installations = [];
         foreach (var context in _contexts.Values)
             context.Unload();
@@ -132,9 +135,9 @@ internal sealed class PluginRuntime : IAsyncDisposable
 
     private async Task SyncAsync(CancellationToken cancellationToken)
     {
-        var plugins = await _api.GetCurrentClientPluginsAsync(cancellationToken);
+        var plugins = await _api.GetManifestAsync(cancellationToken);
         var before = _installations.ToDictionary(i => i.InstallationId);
-        var functions = new Dictionary<Guid, LoadedFunction>();
+        var functions = new Dictionary<(Guid InstallationId, string MethodKey), LoadedFunction>();
         var views = new List<InstallationView>();
         var assigned = new HashSet<string>(StringComparer.Ordinal);
 
@@ -177,7 +180,8 @@ internal sealed class PluginRuntime : IAsyncDisposable
 
     // the target first (confirm or report), then the confirmed release with its functions; a failure of one
     // installation does not stop the others
-    private async Task<InstallationView> SyncInstallationAsync(ClientPluginDto plugin, Dictionary<Guid, LoadedFunction> functions,
+    private async Task<InstallationView> SyncInstallationAsync(ManifestEntryResponse plugin,
+        Dictionary<(Guid InstallationId, string MethodKey), LoadedFunction> functions,
         CancellationToken cancellationToken)
     {
         string? error = null;
@@ -204,7 +208,7 @@ internal sealed class PluginRuntime : IAsyncDisposable
             else
             {
                 var problems = new List<string>();
-                foreach (var function in plugin.Functions)
+                foreach (var function in plugin.Methods)
                 {
                     var resolved = FunctionResolver.Resolve(context.Assembly, function, out var problem);
                     if (resolved is null)
@@ -213,11 +217,11 @@ internal sealed class PluginRuntime : IAsyncDisposable
                         continue;
                     }
 
-                    var name = FunctionResolver.FunctionName(function);
-                    names.Add(name);
-                    functions[function.FunctionId] = new LoadedFunction(function.FunctionId, plugin.PluginInstallationId, plugin.PluginName, name,
-                        resolved.Value.Type, resolved.Value.Method, function.Bindings,
-                        plugin.Variables.ToDictionary(v => v.Key, v => v.ValueJson, StringComparer.Ordinal));
+                    names.Add(function.MethodKey);
+                    functions[(plugin.PluginInstallationId, function.MethodKey)] = new LoadedFunction(plugin.PluginInstallationId, plugin.PluginName,
+                        function.MethodKey, resolved.Value.Type, resolved.Value.Method,
+                        function.DefaultValues.ToDictionary(v => v.ParameterName, v => v.ValueJson, StringComparer.Ordinal),
+                        function.FixedValues.ToDictionary(v => v.ParameterName, v => v.ValueJson, StringComparer.Ordinal));
                 }
 
                 if (problems.Count > 0)
@@ -233,12 +237,12 @@ internal sealed class PluginRuntime : IAsyncDisposable
             }
         }
 
-        return new InstallationView(plugin.PluginInstallationId, plugin.PluginName, plugin.ReleaseId, plugin.InstalledReleaseId, plugin.IsEnabled,
-            state, error, names);
+        return new InstallationView(plugin.PluginInstallationId, plugin.PluginName, plugin.ReleaseId, plugin.InstalledReleaseId, state, error,
+            names);
     }
 
     // returns the reason of a failure, null when the target is confirmed
-    private async Task<string?> InstallTargetAsync(ClientPluginDto plugin, CancellationToken cancellationToken)
+    private async Task<string?> InstallTargetAsync(ManifestEntryResponse plugin, CancellationToken cancellationToken)
     {
         var (context, error) = await LoadReleaseAsync(plugin.ReleaseHash, cancellationToken);
         try
@@ -248,11 +252,12 @@ internal sealed class PluginRuntime : IAsyncDisposable
                 _failedTargets.Add((plugin.PluginInstallationId, plugin.ReleaseId));
                 _raise(new PluginFailed(plugin.PluginInstallationId, plugin.PluginName, plugin.ReleaseId, error!));
                 await _api.ReportInstallationFailureAsync(plugin.PluginInstallationId,
-                    new ReportFailureRequest(plugin.ReleaseId, error!.Length > MaxReasonLength ? error[..MaxReasonLength] : error), cancellationToken);
+                    new ReportInstallationFailureRequest(plugin.ReleaseId, error!.Length > MaxReasonLength ? error[..MaxReasonLength] : error), cancellationToken);
                 return error;
             }
 
-            await _api.ConfirmInstalledAsync(plugin.PluginInstallationId, new ConfirmInstalledRequest(plugin.ReleaseId, plugin.ReleaseHash), cancellationToken);
+            await _api.ConfirmInstallationAsync(plugin.PluginInstallationId, new ConfirmInstallationRequest(plugin.ReleaseId, plugin.ReleaseHash),
+                cancellationToken);
             _logger.LogInformation("Confirmed release {ReleaseId} of {Plugin}", plugin.ReleaseId, plugin.PluginName);
             return null;
         }

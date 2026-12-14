@@ -1,23 +1,21 @@
 using System.Reflection;
-using Dara.Contracts.Plugins;
 
 namespace Dara.Clients.Sdk.Plugins;
 
-// a function this client runs now: the method of the confirmed release, its bindings and the merged values of the
-// variables of its installation (key to json)
+// a method this client runs now: the method of the confirmed release and the values of the settings of its installation
+// (parameter name to json): a fixed value always replaces the argument of the model, a default one fills a missing one
 internal sealed record LoadedFunction(
-    Guid FunctionId,
     Guid InstallationId,
     string PluginName,
-    string FunctionName,
+    string MethodKey,
     Type Type,
     MethodInfo Method,
-    IReadOnlyList<ClientBindingDto> Bindings,
-    IReadOnlyDictionary<string, string> Variables);
+    IReadOnlyDictionary<string, string> DefaultValues,
+    IReadOnlyDictionary<string, string> FixedValues);
 
 public enum InstallationLoadState
 {
-    // the confirmed release is loaded and its functions run
+    // the confirmed release is loaded and its methods run
     Loaded,
     // no release is confirmed yet, or the target waits for its confirmation
     Installing,
@@ -25,13 +23,13 @@ public enum InstallationLoadState
     Failed
 }
 
-// an installation as the client sees it, for a console or a UI; functions are Class.Method of the confirmed release
+// an installation as the client sees it, for a console or a UI; functions are the method keys (Class.Method) of the
+// confirmed release that the manifest lets it run
 public sealed record InstallationView(
     Guid InstallationId,
     string PluginName,
     Guid TargetReleaseId,
     Guid? InstalledReleaseId,
-    bool IsEnabled,
     InstallationLoadState State,
     string? Error,
     IReadOnlyList<string> Functions);

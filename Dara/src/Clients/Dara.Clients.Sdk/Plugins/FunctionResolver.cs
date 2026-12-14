@@ -1,31 +1,24 @@
 using System.Reflection;
-using Dara.Contracts.Plugins;
+using Dara.Contracts.Plugins.Responses;
 
 namespace Dara.Clients.Sdk.Plugins;
 
-// a light check: a function of the server is exactly one public instance method of a public,
-// concrete, non-generic type with a public constructor without parameters, as the reader of the server found it
+// a light check: a method of the manifest is exactly one public instance method of a public, concrete, non-generic type
+// with a public constructor without parameters, as the reader of the server found it
 internal static class FunctionResolver
 {
-    // the name of the function on the server: the short name of the type and the method (ToolDto.Name, the step)
-    public static string FunctionName(ClientFunctionDto function)
+    public static (Type Type, MethodInfo Method)? Resolve(Assembly assembly, ManifestMethodResponse function, out string? problem)
     {
-        var typeName = function.TypeName;
-        return $"{typeName[(typeName.LastIndexOfAny(['.', '+']) + 1)..]}.{function.MethodName}";
-    }
-
-    public static (Type Type, MethodInfo Method)? Resolve(Assembly assembly, ClientFunctionDto function, out string? problem)
-    {
-        var type = assembly.GetType(function.TypeName, throwOnError: false);
+        var type = assembly.GetType(function.TypeFullName, throwOnError: false);
         if (type is null)
         {
-            problem = $"{function.TypeName} is not in the release";
+            problem = $"{function.TypeFullName} is not in the release";
             return null;
         }
 
         if (!type.IsPublic || type.IsAbstract || type.IsGenericTypeDefinition || type.GetConstructor(Type.EmptyTypes) is null)
         {
-            problem = $"{function.TypeName} is not a public concrete class with a public constructor without parameters";
+            problem = $"{function.TypeFullName} is not a public concrete class with a public constructor without parameters";
             return null;
         }
 
@@ -34,7 +27,7 @@ internal static class FunctionResolver
             .ToList();
         if (methods.Count != 1)
         {
-            problem = $"{FunctionName(function)} has {methods.Count} public methods of that name, not one";
+            problem = $"{function.MethodKey} has {methods.Count} public methods of that name, not one";
             return null;
         }
 

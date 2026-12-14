@@ -2,17 +2,21 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Dara.Contracts.Clients;
-using Dara.Contracts.Groups;
-using Dara.Contracts.Orchestration;
-using Dara.Contracts.Plugins;
-using Dara.Contracts.StateSnapshots;
+using Dara.Contracts.Groups.Requests;
+using Dara.Contracts.Groups.Responses;
+using Dara.Contracts.Groups.Routes;
+using Dara.Contracts.Groups.Values;
+using Dara.Contracts.Http;
+using Dara.Contracts.Identity.Responses;
+using Dara.Contracts.Identity.Routes;
+using Dara.Contracts.Plugins.Requests;
+using Dara.Contracts.Plugins.Responses;
+using Dara.Contracts.Plugins.Routes;
 
 namespace Dara.Clients.Sdk.Api;
 
 // the http api of a client (client token): every command and query of the client, one method per endpoint; the hub
-// only brings notifications and steps of plans. The token provider refreshes the token when it expires (the session
-// of the app)
+// only brings signals. The token provider refreshes the token when it expires (the session of the app)
 public class DaraApiClient
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -27,15 +31,16 @@ public class DaraApiClient
         _accessTokenProvider = accessTokenProvider;
     }
 
-    public Task SendGroupMessageAsync(Guid groupId, string content, CancellationToken cancellationToken = default)
+    // a text in the channel Agent is a prompt
+    public Task SendGroupMessageAsync(Guid groupId, string text, string channel = MessageChannels.Chat, CancellationToken cancellationToken = default)
     {
-        return SendAsync(HttpMethod.Post, GroupRoutes.Messages(groupId), new SendGroupMessageRequest(content), cancellationToken);
+        return SendAsync(HttpMethod.Post, GroupRoutes.Messages(groupId), new SendGroupMessageRequest(channel, text), cancellationToken);
     }
 
-    // null for a missing run and for a run of another author
-    public Task<AgentRunSnapshot?> GetAgentRunAsync(Guid agentRunId, CancellationToken cancellationToken = default)
+    // null for a missing run and for a run the caller may not read
+    public Task<AgentRunResponse?> GetAgentRunAsync(Guid agentRunId, CancellationToken cancellationToken = default)
     {
-        return GetOrNullAsync<AgentRunSnapshot>(AgentRunRoutes.AgentRun(agentRunId), cancellationToken);
+        return GetOrNullAsync<AgentRunResponse>(AgentRunRoutes.AgentRun(agentRunId), cancellationToken);
     }
 
     public Task ApproveExecutionPlanAsync(Guid agentRunId, CancellationToken cancellationToken = default)
@@ -54,20 +59,21 @@ public class DaraApiClient
         return SendAsync(HttpMethod.Post, AgentRunRoutes.Cancel(agentRunId), null, cancellationToken);
     }
 
-    public async Task<AccountClientSnapshot> GetCurrentClientAsync(CancellationToken cancellationToken = default)
+    public async Task<ClientResponse> GetCurrentClientAsync(CancellationToken cancellationToken = default)
     {
-        return (await GetOrNullAsync<AccountClientSnapshot>(ClientRoutes.Current, cancellationToken))!;
+        return (await GetOrNullAsync<ClientResponse>(ClientRoutes.Me, cancellationToken))!;
     }
 
-    public async Task<IReadOnlyList<ClientPluginDto>> GetCurrentClientPluginsAsync(CancellationToken cancellationToken = default)
+    // the installations of this client with the target and the installed release and the methods it may run
+    public async Task<IReadOnlyList<ManifestEntryResponse>> GetManifestAsync(CancellationToken cancellationToken = default)
     {
-        return (await GetOrNullAsync<List<ClientPluginDto>>(PluginRoutes.CurrentClientPlugins, cancellationToken))!;
+        return (await GetOrNullAsync<ListResponse<ManifestEntryResponse>>(InstallationRoutes.Manifest, cancellationToken))!.Items;
     }
 
     // the file of a release of this client by its hash (the target or the confirmed one); null when the server gives none
     public async Task<byte[]?> DownloadPluginFileAsync(string hash, CancellationToken cancellationToken = default)
     {
-        using var response = await SendRawAsync(HttpMethod.Get, PluginRoutes.ClientFile(hash), null, cancellationToken);
+        using var response = await SendRawAsync(HttpMethod.Get, PluginFileRoutes.File(hash), null, cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotFound)
             return null;
 
@@ -76,21 +82,34 @@ public class DaraApiClient
     }
 
     // the client loaded the target release with this hash
-    public Task ConfirmInstalledAsync(Guid installationId, ConfirmInstalledRequest request, CancellationToken cancellationToken = default)
+    public Task ConfirmInstallationAsync(Guid installationId, ConfirmInstallationRequest request, CancellationToken cancellationToken = default)
     {
-        return SendAsync(HttpMethod.Post, PluginRoutes.ConfirmInstalled(installationId), request, cancellationToken);
+        return SendAsync(HttpMethod.Post, InstallationRoutes.Confirm(installationId), request, cancellationToken);
     }
 
     // the target release could not be downloaded, checked or loaded
-    public Task ReportInstallationFailureAsync(Guid installationId, ReportFailureRequest request, CancellationToken cancellationToken = default)
+    public Task ReportInstallationFailureAsync(Guid installationId, ReportInstallationFailureRequest request,
+        CancellationToken cancellationToken = default)
     {
-        return SendAsync(HttpMethod.Post, PluginRoutes.ReportFailure(installationId), request, cancellationToken);
+        return SendAsync(HttpMethod.Post, InstallationRoutes.Failure(installationId), request, cancellationToken);
     }
 
-    // the end of a step of a plan (ClientMethods.ExecuteStep), from the client the step went to
-    public Task SubmitStepResultAsync(Guid stepId, StepResultRequest result, CancellationToken cancellationToken = default)
+    // the tool calls that wait for this client, the oldest first
+    public async Task<IReadOnlyList<AssignedToolCallResponse>> GetAssignedToolCallsAsync(CancellationToken cancellationToken = default)
     {
-        return SendAsync(HttpMethod.Post, AgentRunRoutes.StepResult(stepId), result, cancellationToken);
+        return (await GetOrNullAsync<ListResponse<AssignedToolCallResponse>>(ToolCallRoutes.Assigned, cancellationToken))!.Items;
+    }
+
+    // the end of a tool call this client ran
+    public Task ReportToolCallResultAsync(Guid toolCallId, ReportToolCallResultRequest result, CancellationToken cancellationToken = default)
+    {
+        return SendAsync(HttpMethod.Post, ToolCallRoutes.Result(toolCallId), result, cancellationToken);
+    }
+
+    // the client ran nothing (an unknown or disabled method)
+    public Task RejectToolCallAsync(Guid toolCallId, RejectToolCallRequest request, CancellationToken cancellationToken = default)
+    {
+        return SendAsync(HttpMethod.Post, ToolCallRoutes.Reject(toolCallId), request, cancellationToken);
     }
 
     protected async Task SendAsync(HttpMethod method, string path, object? body, CancellationToken cancellationToken)
@@ -130,8 +149,8 @@ public class DaraApiClient
             try
             {
                 using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
-                code = Text(problem.RootElement, "code");
-                rule = Text(problem.RootElement, "rule");
+                code = Text(problem.RootElement, ProblemFields.Code);
+                rule = Text(problem.RootElement, ProblemFields.Rule);
                 detail = Text(problem.RootElement, "detail");
             }
             catch (JsonException)

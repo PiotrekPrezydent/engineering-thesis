@@ -2,6 +2,7 @@ using System.Text.Json;
 using Dara.Clients.Sdk;
 using Dara.Clients.Sdk.Api;
 using Dara.Clients.Cli.Common.CLI;
+using Dara.Contracts.Groups.Values;
 
 namespace Dara.Clients.Cli;
 
@@ -19,11 +20,18 @@ public class ApiCommands
         _api = client.Api;
     }
 
-    // a message with spaces in double quotes, a prompt starts with the prefix of the group, e.g. "/prompt take a photo"
+    // a message with spaces in double quotes, in the chat of the group
     [CLICommand("sm")]
     public async Task SendGroupMessage(string groupId, string message)
     {
-        await CallAsync(() => _api.SendGroupMessageAsync(Guid.Parse(groupId), message));
+        await CallAsync(() => _api.SendGroupMessageAsync(Guid.Parse(groupId), message, MessageChannels.Chat));
+    }
+
+    // a prompt for the agent of the group, e.g. prompt <groupId> "take a photo"
+    [CLICommand("prompt")]
+    public async Task SendPrompt(string groupId, string prompt)
+    {
+        await CallAsync(() => _api.SendGroupMessageAsync(Guid.Parse(groupId), prompt, MessageChannels.Agent));
     }
 
     [CLICommand("mp")]
@@ -33,7 +41,7 @@ public class ApiCommands
         {
             _client.SyncPlugins();
             await _client.WhenPluginsSyncedAsync();
-            ConsoleEvents.PrintPlugins(_client.Plugins, await _api.GetCurrentClientPluginsAsync());
+            ConsoleEvents.PrintPlugins(_client.Plugins, await _api.GetManifestAsync());
         });
     }
 
@@ -45,7 +53,7 @@ public class ApiCommands
             var agentRun = await _api.GetAgentRunAsync(Guid.Parse(agentRunId));
             if (agentRun is null)
             {
-                Console.WriteLine("no agent run: only the author of the prompt sees it");
+                Console.WriteLine("no agent run: only the author and the participants see it");
                 return;
             }
 

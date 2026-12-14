@@ -1,17 +1,15 @@
 using Dara.Clients.Sdk.Events;
 using Dara.Clients.Sdk.Session;
-using Dara.Contracts;
-using Dara.Contracts.Orchestration;
+using Dara.Contracts.Hub;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.Logging;
 
 namespace Dara.Clients.Sdk.Connection;
 
-// the hub connection of the client: the notifications of IAppHubClient, a step of a plan (a method with a result,
-// ClientMethods.ExecuteStep) and a token of the session on every (re)connect. Every method is registered by hand: the
-// source generator of TypedSignalR.Client would flow into every project that uses this library and clash with its own
-// copy there (CS0436), and it cannot register a method with a result anyway. When the server closes the connection (an expired token) or the automatic reconnect gives up, it starts
-// again with growing pauses until it is stopped or the session ends
+// the hub connection of the client: the signals of IAppHubClient and a token of the session on every (re)connect. Every
+// method is registered by hand: the source generator of TypedSignalR.Client would flow into every project that uses this
+// library and clash with its own copy there (CS0436). When the server closes the connection (an expired token) or the
+// automatic reconnect gives up, it starts again with growing pauses until it is stopped or the session ends
 internal sealed class HubConnector : IAsyncDisposable
 {
     private static readonly TimeSpan[] RestartDelays =
@@ -27,8 +25,8 @@ internal sealed class HubConnector : IAsyncDisposable
     private CancellationTokenSource _stop = new();
     private Task? _restartLoop;
 
-    public HubConnector(Uri hubUrl, ClientSession session, IAppHubClient notifications, Func<ExecuteStepRequest, ExecuteStepAck> executeStep,
-        Action<DaraClientEvent> raise, Action connected, ILogger<HubConnector> logger)
+    public HubConnector(Uri hubUrl, ClientSession session, IAppHubClient notifications, Action<DaraClientEvent> raise, Action connected,
+        ILogger<HubConnector> logger)
     {
         _session = session;
         _raise = raise;
@@ -37,13 +35,11 @@ internal sealed class HubConnector : IAsyncDisposable
 
         _connection = new HubConnectionBuilder()
             .WithUrl(hubUrl, options => options.AccessTokenProvider = session.GetAccessTokenAsync)
-            .WithKeepAliveInterval(Connections.ClientKeepAliveInterval)
-            .WithServerTimeout(Connections.ClientServerTimeout)
+            .WithKeepAliveInterval(HubSettings.ClientKeepAliveInterval)
+            .WithServerTimeout(HubSettings.ClientServerTimeout)
             .WithAutomaticReconnect()
             .Build();
         RegisterNotifications(notifications);
-        // the answer goes at once, the function runs later: a slow handler would hold the next messages
-        _connection.On<ExecuteStepRequest, ExecuteStepAck>(ClientMethods.ExecuteStep, executeStep);
         _connection.Reconnecting += error =>
         {
             _raise(new ConnectionChanged(DaraConnectionState.Reconnecting, error?.Message));
