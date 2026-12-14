@@ -1,7 +1,7 @@
 # manual checks of the account; sign in the panel first (Auth.http, the cookie dara.account), the https profile of
 # the api; a client with a token reads its account the same way with "Authorization: Bearer"
 @host = https://localhost:7105
-@password = paste-Seed__UserPassword
+@password = paste-Seed__Accounts__Password
 
 ### the account of the acting client: user id, login and e-mail
 GET {{host}}/account

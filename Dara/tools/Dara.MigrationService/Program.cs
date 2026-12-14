@@ -25,12 +25,15 @@ if (seedAt >= 0 && seedName is null)
 var hostArgs = args.Where((arg, i) => arg != "--reset" && (seedAt < 0 || (i != seedAt && i != seedAt + 1))).ToArray();
 var builder = Host.CreateApplicationBuilder(hostArgs);
 
-// Dara/.env (connection string, seed password), copied next to this program, overrides appsettings.json
+// both copied next to this program, both override appsettings.json: Dara/src/.env of the servers (connection string,
+// key of the keys of model providers, key of the file storage server) as src.env, then the own .env of the seed
+// (ServerAdmin, passwords and keys of the seed data), which wins
+builder.Configuration.AddDotEnv(Path.Combine(AppContext.BaseDirectory, "src.env"));
 builder.Configuration.AddDotEnv(Path.Combine(AppContext.BaseDirectory, ".env"));
 
 if (string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(ModuleConnectionStrings.ServerName)))
 {
-    Console.Error.WriteLine("No ConnectionStrings:Dara: run Dara/scripts/setup-dev.ps1, it writes the server of Dara/docker-compose.yml to Dara/.env");
+    Console.Error.WriteLine("No ConnectionStrings:Dara: run Dara/scripts/setup-dev.ps1, it writes the server of Dara/docker-compose.yml to Dara/src/.env");
     return 1;
 }
 

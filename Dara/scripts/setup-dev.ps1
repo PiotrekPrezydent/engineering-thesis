@@ -1,7 +1,15 @@
-# prepares Dara/.env for a local run, the one writer of that file: creates it from Dara/.env.example (or moves the old
-# Dara/src/Api/Dara.Api/.env there once), adds keys of the template missing in it and fills the empty secrets
-# (Jwt__SigningKey, MSSQL_SA_PASSWORD, ConnectionStrings__Dara built from it, Seed__UserPassword); a value that is set
-# is never changed and a key outside the template is never removed, only listed; prints no secret.
+# prepares the three .env files of a local run, the one writer of them: each one is created from the template next to
+# it (.env.example), gets the keys of its template it lacks and has its empty secrets filled; a value that is set is
+# never changed and a key outside the template is never removed, only named. Prints no secret.
+#   Dara/.env                              docker compose: MSSQL_SA_PASSWORD
+#   Dara/src/.env                          Dara.Api and Dara.Storage.Api: Jwt__SigningKey, ConnectionStrings__Dara
+#                                          (built from MSSQL_SA_PASSWORD), Modules__Groups__ApiKeyProtection__Key,
+#                                          Storage__ApiKeys__0; Dara.MigrationService reads it too
+#   Dara/tools/Dara.MigrationService/.env  the seed: ServerAdmin*, Seed__Accounts__Password; the keys of model
+#                                          providers stay as written by hand
+# An older Dara/.env keeps its MSSQL_SA_PASSWORD (SQL Server in Docker knows it); its other keys are only named.
+# Nothing is started: Dara.Storage.Api listens on Urls of its appsettings.json (http://localhost:5290), the default file
+# storage server of Dara.MigrationService points there.
 # -DryRun prints what it would do and writes nothing.
 param(
     [switch]$DryRun
@@ -9,14 +17,12 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $dara = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$examplePath = Join-Path $dara '.env.example'
-$envPath = Join-Path $dara '.env'
-# the old place of .env, next to the api
-$oldEnvPath = Join-Path $dara 'src\Api\Dara.Api\.env'
-# keys nothing reads any more (the old seed of the api, the old disk file store)
-$retiredKeys = @('Seed__Enabled', 'Seed__WaitTimeout', 'Seed__AgentProvider', 'Seed__AgentModel', 'Seed__AgentApiKey', 'Plugins__FilesFolder')
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $prefix = if ($DryRun) { 'would have ' } else { '' }
+# keys nothing reads any more (the old seed and the old default file storage server, the old seed of the api, the old
+# disk file store)
+$retiredKeys = @('Seed__UserPassword', 'Storage__DefaultServer__ApiKey', 'Storage__DefaultServer__OwnerLogin',
+    'Seed__Enabled', 'Seed__WaitTimeout', 'Seed__AgentProvider', 'Seed__AgentModel', 'Seed__AgentApiKey', 'Plugins__FilesFolder')
 
 function Say([string]$text) { Write-Host "$prefix$text" }
 
@@ -38,8 +44,8 @@ function New-SqlPassword {
     return $text
 }
 
-function New-SigningKey {
-    $bytes = New-Object byte[] 48
+function New-Base64Key([int]$size) {
+    $bytes = New-Object byte[] $size
     $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
     $rng.GetBytes($bytes)
     $rng.Dispose()
@@ -51,52 +57,62 @@ function Get-Key([string]$line) {
     return $null
 }
 
-if (-not (Test-Path $examplePath)) { throw ".env.example not found: $examplePath" }
-$exampleLines = [IO.File]::ReadAllLines($examplePath, $utf8)
+# one .env file with the lines of its template; Name is the path from the folder above Dara for the messages
+function Open-EnvFile([string]$relative) {
+    $path = Join-Path $dara $relative
+    $examplePath = "$path.example"
+    if (-not (Test-Path $examplePath)) { throw "template not found: $examplePath" }
 
-# the old .env moves once; with both files only Dara/.env counts
-$source = $envPath
-$moved = $false
-if (-not (Test-Path $envPath) -and (Test-Path $oldEnvPath)) {
-    Say "moved src/Api/Dara.Api/.env to Dara/.env (its values stay)"
-    $moved = $true
-    if ($DryRun) { $source = $oldEnvPath } else { Move-Item -LiteralPath $oldEnvPath -Destination $envPath }
-} elseif (Test-Path $oldEnvPath) {
-    Write-Host "src/Api/Dara.Api/.env is not read any more (Dara/.env is), delete it"
+    $lines = New-Object System.Collections.Generic.List[string]
+    if (Test-Path $path) {
+        foreach ($l in [IO.File]::ReadAllLines($path, $utf8)) { $lines.Add($l) }
+    }
+    $example = [IO.File]::ReadAllLines($examplePath, $utf8)
+    return @{
+        Name = 'Dara/' + $relative.Replace('\', '/')
+        Path = $path
+        Example = $example
+        Keys = @($example | ForEach-Object { Get-Key $_ } | Where-Object { $_ })
+        Lines = $lines
+        Changed = $false
+    }
 }
 
-$lines = New-Object System.Collections.Generic.List[string]
-if (Test-Path $source) {
-    foreach ($l in [IO.File]::ReadAllLines($source, $utf8)) { $lines.Add($l) }
-}
-$created = $lines.Count -eq 0
-$changed = $false
-
-function Find-Key([string]$key) {
-    for ($i = 0; $i -lt $lines.Count; $i++) {
-        if ((Get-Key $lines[$i]) -eq $key) { return $i }
+function Find-Key($file, [string]$key) {
+    for ($i = 0; $i -lt $file.Lines.Count; $i++) {
+        if ((Get-Key $file.Lines[$i]) -eq $key) { return $i }
     }
     return -1
 }
 
-# keys of the template missing in .env, each with the comment above it (commented optional keys stay in the template)
-if ($created) {
-    foreach ($l in $exampleLines) { $lines.Add($l) }
-    Say "created Dara/.env from .env.example"
-    $changed = $true
-} else {
+function Get-Value($file, [string]$key) {
+    $index = Find-Key $file $key
+    if ($index -lt 0) { return '' }
+    return $file.Lines[$index].Substring($file.Lines[$index].IndexOf('=') + 1).Trim()
+}
+
+# a new file is the template; an existing one gets the keys of the template it lacks, each with the comment above it
+# (commented optional keys stay in the template)
+function Add-TemplateKeys($file) {
+    if ($file.Lines.Count -eq 0) {
+        foreach ($l in $file.Example) { $file.Lines.Add($l) }
+        Say "created $($file.Name) from its template"
+        $file.Changed = $true
+        return
+    }
+
     $pendingComments = New-Object System.Collections.Generic.List[string]
-    foreach ($l in $exampleLines) {
+    foreach ($l in $file.Example) {
         $key = Get-Key $l
         if ($key) {
-            if ((Find-Key $key) -lt 0) {
+            if ((Find-Key $file $key) -lt 0) {
                 if ($pendingComments.Count -gt 0) {
-                    $lines.Add('')
-                    foreach ($c in $pendingComments) { $lines.Add($c) }
+                    $file.Lines.Add('')
+                    foreach ($c in $pendingComments) { $file.Lines.Add($c) }
                 }
-                $lines.Add($l)
-                Say "added missing key $key"
-                $changed = $true
+                $file.Lines.Add($l)
+                Say "added missing key $key to $($file.Name)"
+                $file.Changed = $true
             }
             $pendingComments.Clear()
         } elseif ($l.Trim().StartsWith('#')) {
@@ -107,41 +123,70 @@ if ($created) {
     }
 }
 
-function Set-IfEmpty([string]$key, [string]$value) {
-    $index = Find-Key $key
-    if ($index -lt 0) {
-        $lines.Add("$key=$value")
-        return $true
-    }
-    $current = $lines[$index].Substring($lines[$index].IndexOf('=') + 1).Trim()
-    if ($current.Length -eq 0) {
-        $lines[$index] = "$key=$value"
-        return $true
-    }
-    return $false
+function Set-IfEmpty($file, [string]$key, [string]$value) {
+    $index = Find-Key $file $key
+    if ($index -ge 0 -and (Get-Value $file $key).Length -gt 0) { return }
+
+    if ($index -lt 0) { $file.Lines.Add("$key=$value") } else { $file.Lines[$index] = "$key=$value" }
+    Say "filled $key in $($file.Name)"
+    $file.Changed = $true
 }
 
-if (Set-IfEmpty 'Jwt__SigningKey' (New-SigningKey)) { Say "filled Jwt__SigningKey"; $changed = $true }
-if (Set-IfEmpty 'Seed__UserPassword' (New-RandomText 16)) { Say "filled Seed__UserPassword"; $changed = $true }
-if (Set-IfEmpty 'MSSQL_SA_PASSWORD' (New-SqlPassword)) { Say "filled MSSQL_SA_PASSWORD"; $changed = $true }
+# keys outside the template of a file: retired ones, ones of another file (not read here), the rest overrides of
+# appsettings.json (docker compose reads none of them from Dara/.env)
+function Show-OtherKeys($file, $files) {
+    $other = @($file.Lines | ForEach-Object { Get-Key $_ } | Where-Object { $_ -and $file.Keys -notcontains $_ })
+    $retired = @($other | Where-Object { $retiredKeys -contains $_ })
+    if ($retired.Count -gt 0) { Write-Host "keys nothing reads any more, remove them from $($file.Name): $($retired -join ', ')" }
 
-# the server of Dara/docker-compose.yml with the sa password of this file
-$saIndex = Find-Key 'MSSQL_SA_PASSWORD'
-$saPassword = $lines[$saIndex].Substring($lines[$saIndex].IndexOf('=') + 1).Trim()
-if (Set-IfEmpty 'ConnectionStrings__Dara' "Server=localhost,1433;User Id=sa;Password=$saPassword;TrustServerCertificate=True") { Say "filled ConnectionStrings__Dara"; $changed = $true }
+    $rest = @($other | Where-Object { $retiredKeys -notcontains $_ })
+    foreach ($f in $files) {
+        if ($f.Name -eq $file.Name) { continue }
+        $moved = @($rest | Where-Object { $f.Keys -contains $_ })
+        if ($moved.Count -gt 0) { Write-Host "keys of $($f.Name) found in $($file.Name), not read there: $($moved -join ', ')" }
+        $rest = @($rest | Where-Object { $f.Keys -notcontains $_ })
+    }
 
-# keys outside the template stay; old ones are named, the rest are overrides of appsettings.json
-$templateKeys = @($exampleLines | ForEach-Object { Get-Key $_ } | Where-Object { $_ })
-$extraKeys = @($lines | ForEach-Object { Get-Key $_ } | Where-Object { $_ -and $templateKeys -notcontains $_ })
-$retired = @($extraKeys | Where-Object { $retiredKeys -contains $_ })
-$overrides = @($extraKeys | Where-Object { $retiredKeys -notcontains $_ })
-if ($retired.Count -gt 0) { Write-Host "keys nothing reads any more, remove them from Dara/.env: $($retired -join ', ')" }
-if ($overrides.Count -gt 0) { Write-Host "keys outside .env.example (they override appsettings.json): $($overrides -join ', ')" }
+    if ($rest.Count -eq 0) { return }
+    if ($file.Name -eq 'Dara/.env') {
+        Write-Host "keys docker compose does not read in Dara/.env: $($rest -join ', ')"
+    } else {
+        Write-Host "keys outside the template of $($file.Name) (they override appsettings.json): $($rest -join ', ')"
+    }
+}
 
-if ($DryRun) {
-    if (-not $changed -and -not $moved) { Write-Host "Dara/.env is ready, nothing would change" }
-} elseif ($changed) {
-    [IO.File]::WriteAllText($envPath, (($lines -join "`n") + "`n"), $utf8)
-} elseif (-not $moved) {
-    Write-Host "Dara/.env is ready, nothing changed"
+function Save-EnvFile($file) {
+    if ($file.Changed -and -not $DryRun) {
+        [IO.File]::WriteAllText($file.Path, (($file.Lines -join "`n") + "`n"), $utf8)
+    }
+}
+
+$compose = Open-EnvFile '.env'
+$servers = Open-EnvFile 'src\.env'
+$seed = Open-EnvFile 'tools\Dara.MigrationService\.env'
+$files = @($compose, $servers, $seed)
+
+foreach ($f in $files) { Add-TemplateKeys $f }
+
+Set-IfEmpty $compose 'MSSQL_SA_PASSWORD' (New-SqlPassword)
+
+# the server of Dara/docker-compose.yml with the sa password of Dara/.env
+$saPassword = Get-Value $compose 'MSSQL_SA_PASSWORD'
+Set-IfEmpty $servers 'Jwt__SigningKey' (New-Base64Key 48)
+Set-IfEmpty $servers 'ConnectionStrings__Dara' "Server=localhost,1433;User Id=sa;Password=$saPassword;TrustServerCertificate=True"
+Set-IfEmpty $servers 'Modules__Groups__ApiKeyProtection__Key' (New-Base64Key 32)
+Set-IfEmpty $servers 'Storage__ApiKeys__0' (New-RandomText 32)
+
+Set-IfEmpty $seed 'ServerAdminLogin' 'admin'
+Set-IfEmpty $seed 'ServerAdminEmail' 'admin@dara.local'
+Set-IfEmpty $seed 'ServerAdminPassword' (New-RandomText 16)
+Set-IfEmpty $seed 'Seed__Accounts__Password' (New-RandomText 16)
+
+foreach ($f in $files) {
+    Show-OtherKeys $f $files
+    Save-EnvFile $f
+}
+
+if (@($files | Where-Object { $_.Changed }).Count -eq 0) {
+    if ($DryRun) { Write-Host "the .env files are ready, nothing would change" } else { Write-Host "the .env files are ready, nothing changed" }
 }

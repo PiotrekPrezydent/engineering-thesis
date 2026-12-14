@@ -1,6 +1,8 @@
-# starts the API for a local run (profile http, http://localhost:5273): prepares Dara/.env (setup-dev.ps1), starts SQL
-# Server in Docker (Dara/docker-compose.yml, which reads Dara/.env), runs Dara.MigrationService (migrations of every
-# module, the development data on empty databases: five accounts), then the API. -Reset drops the databases first
+# starts the API for a local run (profile http, http://localhost:5273): prepares the three .env files (setup-dev.ps1),
+# starts SQL Server in Docker (Dara/docker-compose.yml, which reads Dara/.env), runs Dara.MigrationService with
+# --seed dev (migrations of every module; on empty databases ServerAdmin, the default file storage server and the
+# development data: five accounts, a group of alice), then the API. -Reset drops the databases first. The file storage
+# server Dara.Storage.Api runs on its own (http://localhost:5290), the command is printed at the end
 param(
     [switch]$Reset
 )
@@ -29,16 +31,17 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-$migrationArguments = @('run', '--project', (Join-Path $dara 'tools\Dara.MigrationService'))
-if ($Reset) { $migrationArguments += @('--', '--reset') }
+$migrationArguments = @('run', '--project', (Join-Path $dara 'tools\Dara.MigrationService'), '--', '--seed', 'dev')
+if ($Reset) { $migrationArguments += '--reset' }
 & dotnet @migrationArguments
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Dara.MigrationService failed, the API does not start"
     exit $LASTEXITCODE
 }
-Write-Host "accounts: bob, room-101, alice, carol, dave; password: Dara/.env, key Seed__UserPassword"
+Write-Host "accounts: bob, room-101, alice, carol, dave; password: Dara/tools/Dara.MigrationService/.env, key Seed__Accounts__Password"
 
 Write-Host ""
+Write-Host "file storage server (plugins), in another terminal: dotnet run --project $(Join-Path $dara 'src\Api\Dara.Storage.Api')"
 Write-Host "panel: http://localhost:5273/"
 Write-Host ""
 & dotnet @arguments

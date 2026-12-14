@@ -1,9 +1,9 @@
 # manual checks of sign-in (Rider, Visual Studio or the VS Code REST Client); the accounts of the seed of
-# Dara.MigrationService have the password Seed__UserPassword of its .env (never write the value here); the panel cookie
-# is Secure, so use the https profile of the api. A device registers itself with a registration code of the panel and
-# gets tokens; the clientId of a client is in the answer of GET /clients (Clients.http)
+# Dara.MigrationService have the password Seed__Accounts__Password of its .env (never write the value here); the panel
+# cookie is Secure, so use the https profile of the api. A device registers itself with a registration code of the panel
+# and gets tokens; the clientId of a client is in the answer of GET /clients (Clients.http)
 @host = https://localhost:7105
-@password = paste-Seed__UserPassword
+@password = paste-Seed__Accounts__Password
 @clientId = paste-the-client-id
 @code = paste-a-code
 @refreshToken = paste-a-refresh-token

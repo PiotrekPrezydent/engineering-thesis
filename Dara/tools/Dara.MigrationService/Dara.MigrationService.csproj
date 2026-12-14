@@ -22,10 +22,16 @@
     <ProjectReference Include="..\..\src\Modules\Plugins\Dara.Modules.Plugins.Infrastructure\Dara.Modules.Plugins.Infrastructure.csproj" />
   </ItemGroup>
 
-  <!-- Dara/.env like the api (connection string, seed password), loaded the same way -->
+  <!-- Dara/src/.env of the servers (connection string, key of the keys of model providers, key of the file storage
+       server, template Dara/src/.env.example) as src.env and the own .env of the seed (template .env.example), copied
+       next to the program and loaded at startup in that order, the way the api loads its .env -->
   <ItemGroup>
     <Compile Include="..\..\src\Api\Dara.Api\Configuration\DotEnv.cs" Link="Configuration\DotEnv.cs" />
-    <None Include="..\..\.env" Link=".env" Condition="Exists('..\..\.env')">
+    <None Include="..\..\src\.env" Link="src.env" Condition="Exists('..\..\src\.env')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Remove=".env" />
+    <None Include=".env" Condition="Exists('.env')">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
