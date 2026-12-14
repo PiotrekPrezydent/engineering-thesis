@@ -13,6 +13,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Dara.Modules.Authorization.UnitTests" />
+    <!-- the seed builds the relation graph like the host, so its tuples pass the same check -->
+    <InternalsVisibleTo Include="Dara.MigrationService" />
   </ItemGroup>
 
 </Project>

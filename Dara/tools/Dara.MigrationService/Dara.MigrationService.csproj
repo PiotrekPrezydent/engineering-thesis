@@ -22,9 +22,9 @@
     <ProjectReference Include="..\..\src\Modules\Plugins\Dara.Modules.Plugins.Infrastructure\Dara.Modules.Plugins.Infrastructure.csproj" />
   </ItemGroup>
 
-  <!-- the seed is rewritten for the new modules in the next steps -->
+  <!-- the development data is rewritten for the new modules in the next step -->
   <ItemGroup>
-    <Compile Remove="Seeding/**" />
+    <Compile Remove="Seeding/DevelopmentData.cs" />
   </ItemGroup>
 
   <!-- Dara/.env like the api (connection string, seed password), loaded the same way -->
