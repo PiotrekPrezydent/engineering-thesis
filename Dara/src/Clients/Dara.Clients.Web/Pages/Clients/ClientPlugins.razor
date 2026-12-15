@@ -1,69 +1,82 @@
 @page "/my/clients/{ClientId:guid}/plugins"
-@inject PanelHttp Api
+@implements IDisposable
 @inject ClientsApi Clients
+@inject InstallationsApi Installations
+@inject PluginsApi Plugins
+@inject AccountSession Account
+@inject PanelHubEvents Events
+@inject PanelHub Hub
 @inject ToastService Toasts
-@inject NavigationManager Navigation
 
-<PageHeader Title="Plugins of this client" Subtitle="Install the plugins you may use and set them up for this client.">
-    <a class="btn btn-secondary btn-small" href="/my/clients/@ClientId">Back to the client</a>
-</PageHeader>
-
-<ActingClientPicker Value="ClientId" ValueChanged="ClientChosen" Label="Client" />
-
+@* the installations of one client, always with X-Act-As of this client (no change of the acting client); read again
+   after an own action, after every connection of the panel and on OnClientPluginsChanged of this client, which comes
+   only while the hub is connected as it *@
 @if (loading)
 {
     <Loading />
 }
+else if (client is null)
+{
+    <PageHeader Title="Plugins of a client" />
+    <ProblemView Problem="problem" />
+    <p><a class="btn btn-secondary" href="/my/clients">Back to the clients</a></p>
+}
 else
 {
-    @if (client?.IsRevoked == true)
-    {
-        <div class="problem">This client was revoked. The page is read only.</div>
-    }
-    <ProblemView Problem="problem" />
+    <PageHeader Title="@($"Plugins of {client.Name}")" Subtitle="Install the plugins you may use and set them up for this client.">
+        <button type="button" class="btn btn-ghost btn-small" @onclick="ReloadAsync">Refresh</button>
+        <a class="btn btn-secondary btn-small" href="/my/clients/@ClientId">Back to the client</a>
+    </PageHeader>
 
-    @if (installations.Count == 0 && problem is null)
+    @if (client.Kind != ClientKinds.PluginHost)
     {
-        <EmptyState Title="No plugins installed" Text="Install one from the list below." />
+        <EmptyState Title="This client runs no plugins" Text="@($"A {client.Kind} client only uses the api. Plugins run on a PluginHost client: add one under Clients and register its app.")">
+            <a class="btn btn-secondary btn-small" href="/my/clients">Open the clients</a>
+        </EmptyState>
     }
-    @foreach (var installation in installations)
+    else
     {
-        <InstallationCard @key="installation.Id" ClientId="ClientId" Installation="installation" ReadOnly="@revoked" OnChanged="ReloadAsync" />
-    }
-
-    <Section @ref="availableSection" Title="Available" Description="Plugins of the storage servers you may use.">
-        @{
-            var notInstalled = available.Where(a => a.IsInstalled != true).ToList();
-        }
-        @if (notInstalled.Count == 0)
+        @if (client.IsRevoked)
         {
-            <p class="muted">Nothing to install.</p>
+            <div class="problem">This client was revoked. The page is read only.</div>
         }
-        else
-        {
-            <table>
-                <thead><tr><th>Plugin</th><th>Server</th><th>Release</th><th></th></tr></thead>
-                <tbody>
-                    @foreach (var item in notInstalled)
-                    {
-                        <tr>
-                            <td><a href="/my/plugins/@item.Id">@item.Name</a><div class="muted small">@item.Description</div></td>
-                            <td>@item.ServerName</td>
-                            <td>@item.CurrentReleaseUploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
-                            <td>
-                                <button type="button" class="btn btn-primary btn-small" disabled="@revoked"
-                                        @onclick="() => InstallAsync(item.Id, item.Name)">Install</button>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        }
-    </Section>
+        <ProblemView Problem="problem" />
 
-    @if (AnyWaiting)
-    {
-        <Poller OnTick="PollAsync" />
+        @if (installations.Count == 0 && problem is null)
+        {
+            <EmptyState Title="No plugins installed" Text="Install one from the list below." />
+        }
+        @foreach (var installation in installations)
+        {
+            <InstallationCard @key="installation.Id" Installation="installation" ActAs="ActAsThis" ReadOnly="client.IsRevoked" OnChanged="ReloadAsync" />
+        }
+
+        <Section @ref="availableSection" Title="Available" Description="Plugins of the storage servers you may use.">
+            @if (NotInstalled.Count == 0)
+            {
+                <p class="muted">Nothing else to install.</p>
+            }
+            else
+            {
+                <table>
+                    <thead><tr><th>Plugin</th><th>Server</th><th>Release</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var item in NotInstalled)
+                        {
+                            <tr @key="item.Id">
+                                <td><a href="/my/plugins/@item.Id">@item.Name</a><div class="muted small">@item.Description</div></td>
+                                <td>@item.ServerName</td>
+                                <td class="tabular">@item.CurrentReleaseUploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                                <td class="actions">
+                                    <button type="button" class="btn btn-primary btn-small" disabled="@client.IsRevoked"
+                                            @onclick="() => InstallAsync(item)">Install</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </Section>
     }
 }
 
@@ -76,64 +89,85 @@ else
     private ApiProblem? problem;
     private bool loading = true;
     private Section? availableSection;
+    private Guid loadedId;
+    // a later read wins over an earlier one that answers late
+    private int reads;
 
-    private bool revoked => client?.IsRevoked ?? false;
+    // the own client of the session goes without the header, any other with its id
+    private Guid ActAsThis => ClientId == Account.MainClient?.ClientId ? PanelHttp.MainClient : ClientId;
+    private List<PluginSummaryResponse> NotInstalled => available.Where(a => a.IsInstalled != true).ToList();
 
-    // a confirmation of the device is awaited: poll until nothing is Pending or Updating
-    private bool AnyWaiting => installations.Any(i => i.Status is "Pending" or "Updating");
+    protected override void OnInitialized()
+    {
+        Events.ClientPluginsChanged += OnClientPluginsChanged;
+        Hub.Resynced += OnResynced;
+    }
 
     protected override async Task OnParametersSetAsync()
     {
+        if (loadedId == ClientId && client is not null)
+            return;
+
+        loadedId = ClientId;
         loading = true;
         var clientResult = await Clients.FindAsync(ClientId);
         client = clientResult.Value;
         problem = clientResult.Problem;
-        if (clientResult.Ok)
+        if (client?.Kind == ClientKinds.PluginHost)
             await LoadAsync();
         loading = false;
     }
 
-    private void ClientChosen(Guid? id)
-    {
-        if (id is { } chosen && chosen != ClientId)
-            Navigation.NavigateTo($"/my/clients/{chosen}/plugins");
-    }
-
     private async Task LoadAsync()
     {
-        var list = await Api.GetListAsync<InstallationResponse>(InstallationRoutes.Installations, actAs: ClientId);
-        problem = list.Problem;
-        if (list.Ok)
-            installations = list.Value ?? [];
+        var read = ++reads;
+        var list = await Installations.GetListAsync(ActAsThis);
+        if (read != reads)
+            return;
 
-        var more = await Api.GetListAsync<PluginSummaryResponse>(PluginRoutes.Plugins(installable: true), actAs: ClientId);
+        problem = list.Problem;
+        if (!list.Ok)
+            return;
+        installations = (list.Value ?? []).OrderBy(i => i.PluginName, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+        var more = await Plugins.GetListAsync(installable: true, actAs: ActAsThis);
+        if (read != reads)
+            return;
         if (more.Ok)
-            available = more.Value ?? [];
+            available = (more.Value ?? []).OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         else
-            problem ??= more.Problem;
+            problem = more.Problem;
     }
 
     private async Task ReloadAsync()
     {
+        if (client?.Kind != ClientKinds.PluginHost)
+            return;
+
         await LoadAsync();
         StateHasChanged();
     }
 
-    private async Task<bool> PollAsync()
+    private void OnClientPluginsChanged(ClientPluginsChangedNotification signal)
     {
-        await LoadAsync();
-        await InvokeAsync(StateHasChanged);
-        return AnyWaiting;
+        if (signal.ClientId == ClientId)
+            _ = InvokeAsync(ReloadAsync);
     }
 
-    private string DoneText(string name) => $"{name} is being installed.";
+    private void OnResynced() => _ = InvokeAsync(ReloadAsync);
 
-    private Task InstallAsync(Guid pluginId, string pluginName) => availableSection!.RunAsync(async () =>
+    private Task InstallAsync(PluginSummaryResponse plugin) => availableSection!.RunAsync(async () =>
     {
-        var result = await Api.PostAsync(InstallationRoutes.Installations, new InstallPluginRequest(pluginId), actAs: ClientId);
+        var result = await Installations.InstallAsync(plugin.Id, ActAsThis);
         if (result.Ok)
-            Toasts.Success(DoneText(pluginName));
+            Toasts.Success($"{plugin.Name} is being installed.");
         await LoadAsync();
         return result;
     });
+
+    public void Dispose()
+    {
+        Events.ClientPluginsChanged -= OnClientPluginsChanged;
+        Hub.Resynced -= OnResynced;
+    }
 }

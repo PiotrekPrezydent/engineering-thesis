@@ -9,13 +9,14 @@ namespace Dara.Clients.Web.Api.Groups;
 // tokens, and the decisions on it
 public sealed class AgentRunsApi(PanelHttp http)
 {
-    // one page; NextCursor of the answer reads the older ones
+    // one page; NextCursor of the answer reads the older ones; actAs reads the runs of one client (its tool calls in the
+    // control of a client), else of the acting client
     public Task<ApiResult<ListResponse<AgentRunSummaryResponse>>> GetPageAsync(Guid? groupId = null, string? cursor = null,
-        int? limit = null, CancellationToken cancellation = default)
-        => http.GetAsync<ListResponse<AgentRunSummaryResponse>>(AgentRunRoutes.AgentRuns(groupId, cursor, limit), cancellation);
+        int? limit = null, Guid? actAs = null, CancellationToken cancellation = default)
+        => http.GetAsync<ListResponse<AgentRunSummaryResponse>>(AgentRunRoutes.AgentRuns(groupId, cursor, limit), cancellation, actAs);
 
-    public Task<ApiResult<AgentRunResponse>> GetAsync(Guid agentRunId, CancellationToken cancellation = default)
-        => http.GetAsync<AgentRunResponse>(AgentRunRoutes.AgentRun(agentRunId), cancellation);
+    public Task<ApiResult<AgentRunResponse>> GetAsync(Guid agentRunId, Guid? actAs = null, CancellationToken cancellation = default)
+        => http.GetAsync<AgentRunResponse>(AgentRunRoutes.AgentRun(agentRunId), cancellation, actAs);
 
     public Task<ApiResult> ApproveAsync(Guid agentRunId, CancellationToken cancellation = default)
         => http.PostAsync(AgentRunRoutes.Approve(agentRunId), null, cancellation);

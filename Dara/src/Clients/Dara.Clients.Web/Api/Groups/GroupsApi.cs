@@ -8,8 +8,9 @@ namespace Dara.Clients.Web.Api.Groups;
 // the groups of the client the panel acts for: list, create, read, rename, delete, join, leave, members, join code
 public sealed class GroupsApi(PanelHttp http)
 {
-    public Task<ApiResult<List<GroupSummaryResponse>>> GetListAsync(CancellationToken cancellation = default)
-        => http.GetListAsync<GroupSummaryResponse>(GroupRoutes.Groups, cancellation);
+    // actAs reads the groups of one client (the control of a client), else of the acting client
+    public Task<ApiResult<List<GroupSummaryResponse>>> GetListAsync(Guid? actAs = null, CancellationToken cancellation = default)
+        => http.GetListAsync<GroupSummaryResponse>(GroupRoutes.Groups, cancellation, actAs);
 
     public Task<ApiResult<CreateGroupResponse>> CreateAsync(string name, CancellationToken cancellation = default)
         => http.PostAsync<CreateGroupResponse>(GroupRoutes.Groups, new CreateGroupRequest(name), cancellation);

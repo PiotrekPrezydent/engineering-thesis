@@ -3,7 +3,8 @@ using Dara.Contracts.Types;
 
 namespace Dara.Clients.Web.Components.Plugins;
 
-// a compact text of a type read from the plugin file: kind, nullable, constraints, fields, item type (read only)
+// a compact text of a type read from the plugin file (kind, nullable, constraints, fields, item type) and the value of a
+// setting of an installation between the text of a field and its json
 public static class TypeText
 {
     public static string Describe(TypeDescription type)
@@ -66,5 +67,35 @@ public static class TypeText
             TypeKind.Boolean => text.Trim().ToLowerInvariant(),
             _ => text.Trim()
         };
+    }
+
+    // the json of a field, or the sentence why the text is no value of the type; the server checks the rest
+    public static string? TryToJson(string text, TypeDescription type, out string json)
+    {
+        json = ToJson(text, type);
+        if (json == "null")
+            return null;
+
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            var kind = document.RootElement.ValueKind;
+            var fits = type.Kind switch
+            {
+                TypeKind.Integer => kind == JsonValueKind.Number && document.RootElement.TryGetInt64(out _),
+                TypeKind.Number => kind == JsonValueKind.Number,
+                TypeKind.Boolean => kind is JsonValueKind.True or JsonValueKind.False,
+                TypeKind.Object => kind == JsonValueKind.Object,
+                TypeKind.Array => kind == JsonValueKind.Array,
+                _ => true
+            };
+            return fits ? null : $"Enter a value of the type {Describe(type)}.";
+        }
+        catch (JsonException)
+        {
+            return type.Kind is TypeKind.Object or TypeKind.Array or TypeKind.Any
+                ? "Enter the value as json."
+                : $"Enter a value of the type {Describe(type)}.";
+        }
     }
 }

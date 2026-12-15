@@ -1,68 +1,91 @@
+@implements IDisposable
 @inject ClientsApi Clients
+@inject UsersApi Users
+@inject ActingClientState Acting
 
+@* the choice of the client the whole panel acts as (ActingClientState): the main client of the session, or a client of
+   my account (or of the account UserId); nothing is chosen by itself, and a refusal of the server keeps the main client *@
 <div class="field">
     @if (!string.IsNullOrWhiteSpace(Label))
     {
-        <label>@Label</label>
+        <label for="acting-client">@Label</label>
     }
     @if (loading)
     {
         <Loading Inline="true" Text="Loading clients..." />
     }
-    else if (problem is not null)
-    {
-        <ProblemView Problem="problem" />
-    }
-    else if (clients.Count == 0)
-    {
-        <p class="muted">This account has no clients yet.</p>
-    }
     else
     {
-        <select class="input" disabled="@Disabled" @onchange="ChosenAsync">
-            <option value="" selected="@(Value is null)">Choose a client...</option>
+        <select @key="drawn" id="acting-client" class="input" disabled="@(Disabled || busy)" @onchange="ChosenAsync">
+            <option value="" selected="@(Acting.ActingClientId is null)">The main client of this panel</option>
             @foreach (var client in clients)
             {
-                <option value="@client.ClientId" disabled="@client.IsRevoked" selected="@(Value == client.ClientId)">
-                    @client.Name (@client.ClientDeviceType)@(client.IsRevoked ? " - revoked" : "")
+                <option value="@client.ClientId" selected="@(Acting.ActingClientId == client.ClientId)">
+                    @client.Name (@client.Kind, @client.ClientDeviceType)
                 </option>
             }
         </select>
+        <ProblemView Problem="problem" />
     }
 </div>
 
 @code {
+    [Parameter] public string? Label { get; set; } = "Act as";
+    // the clients of another account (a user I manage), else of my account
+    [Parameter] public Guid? UserId { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    // the clients that may be chosen: not revoked and not the main client of their account
     private List<ClientResponse> clients = [];
     private ApiProblem? problem;
     private bool loading = true;
+    private bool busy;
+    // a refused choice draws the list again, so it shows the client the panel still acts as
+    private int drawn;
 
-    [Parameter] public Guid? Value { get; set; }
-    // raised with the chosen client id (null when the choice is cleared)
-    [Parameter] public EventCallback<Guid?> ValueChanged { get; set; }
-    [Parameter] public string? Label { get; set; } = "Client";
-    [Parameter] public bool Disabled { get; set; }
-    // choose the first live client at once when nothing is chosen
-    [Parameter] public bool AutoSelectFirst { get; set; }
-
-    protected override Task OnInitializedAsync() => RefreshAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        Acting.Changed += OnActingChanged;
+        await RefreshAsync();
+    }
 
     public async Task RefreshAsync()
     {
-        var result = await Clients.GetListAsync();
-        problem = result.Problem;
-        clients = result.Value ?? [];
-        loading = false;
-
-        if (AutoSelectFirst && Value is null && clients.FirstOrDefault(c => !c.IsRevoked) is { } first)
+        List<ClientResponse> list;
+        if (UserId is { } userId)
         {
-            Value = first.ClientId;
-            await ValueChanged.InvokeAsync(Value);
+            var result = await Users.GetAsync(userId);
+            problem = result.Problem;
+            list = result.Value?.Clients.ToList() ?? [];
         }
+        else
+        {
+            var result = await Clients.GetListAsync(includeRevoked: false);
+            problem = result.Problem;
+            list = result.Value ?? [];
+        }
+
+        clients = list.Where(c => !c.IsRevoked && !c.IsMain).OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        loading = false;
     }
 
-    private Task ChosenAsync(ChangeEventArgs args)
+    private async Task ChosenAsync(ChangeEventArgs args)
     {
-        Value = Guid.TryParse(args.Value?.ToString(), out var id) ? id : null;
-        return ValueChanged.InvokeAsync(Value);
+        problem = null;
+        if (!Guid.TryParse(args.Value?.ToString(), out var clientId))
+        {
+            Acting.Reset();
+            return;
+        }
+
+        busy = true;
+        problem = await Acting.ActAsAsync(clientId);
+        busy = false;
+        if (problem is not null)
+            drawn++;
     }
+
+    private void OnActingChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Acting.Changed -= OnActingChanged;
 }

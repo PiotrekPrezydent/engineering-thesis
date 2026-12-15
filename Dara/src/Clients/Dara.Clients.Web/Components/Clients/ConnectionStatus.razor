@@ -1,0 +1,88 @@
+@implements IDisposable
+@inject ClientsApi Clients
+@inject PanelHubEvents Events
+@inject PanelHub Hub
+
+@* whether the client has a connection to the hub now (IsConnected of the client); no signal says that a client
+   connected, so the state is read on entry, after every connection of the panel, on a change of members and on a
+   revocation, and by Refresh *@
+<div class="connection-status">
+    @if (client is not null)
+    {
+        <StatusBadge Connected="client.IsConnected" Revoked="client.IsRevoked" />
+        <span class="muted small">@Explanation, checked @checkedAt.ToString("HH:mm:ss")</span>
+    }
+    else if (problem is not null)
+    {
+        <ProblemView Problem="problem" />
+    }
+    <button type="button" class="btn btn-ghost btn-small @(reading ? "is-busy" : "")" disabled="@reading" @onclick="ReadAsync">Refresh</button>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Guid ClientId { get; set; }
+
+    private ClientResponse? client;
+    private ApiProblem? problem;
+    private DateTime checkedAt;
+    private bool reading;
+    private Guid readId;
+
+    private string Explanation => client switch
+    {
+        { IsRevoked: true } => "the client cannot sign in any more",
+        { IsConnected: true } => "the app of the client is connected",
+        _ => "the app of the client is not connected"
+    };
+
+    protected override void OnInitialized()
+    {
+        Events.GroupMembersChanged += OnMembersChanged;
+        Events.ClientRevoked += OnClientRevoked;
+        Hub.Resynced += OnResynced;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (readId == ClientId && client is not null)
+            return;
+
+        readId = ClientId;
+        client = null;
+        await ReadAsync();
+    }
+
+    private async Task ReadAsync()
+    {
+        reading = true;
+        var result = await Clients.FindAsync(ClientId);
+        reading = false;
+        problem = result.Problem;
+        if (result.Ok)
+            client = result.Value;
+        checkedAt = DateTime.Now;
+    }
+
+    private void Reload() => _ = InvokeAsync(async () =>
+    {
+        await ReadAsync();
+        StateHasChanged();
+    });
+
+    private void OnMembersChanged(GroupMembersChangedNotification signal) => Reload();
+
+    private void OnClientRevoked(ClientRevokedNotification signal)
+    {
+        if (signal.ClientId == ClientId)
+            Reload();
+    }
+
+    private void OnResynced() => Reload();
+
+    public void Dispose()
+    {
+        Events.GroupMembersChanged -= OnMembersChanged;
+        Events.ClientRevoked -= OnClientRevoked;
+        Hub.Resynced -= OnResynced;
+    }
+}

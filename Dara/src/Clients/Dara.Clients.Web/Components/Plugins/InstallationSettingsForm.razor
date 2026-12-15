@@ -1,0 +1,286 @@
+@inject InstallationsApi Installations
+@inject ToastService Toasts
+
+@* the settings of one installation: methods switched off, and default or fixed values of configurable parameters; one
+   field sets a parameter of the same name and type in every method that has it; the whole list is saved at once *@
+<form class="settings-form" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+    <div>
+        <h3>Settings</h3>
+        <p class="muted small">What the agent may use of this plugin on this client. Saving replaces the whole list.</p>
+    </div>
+    @if (methods.Count == 0)
+    {
+        <p class="muted">The release has no methods.</p>
+    }
+    else
+    {
+        <div>
+            <span class="label">methods</span>
+            <div class="toggle-list">
+                @foreach (var method in methods)
+                {
+                    <div @key="method.Key" title="@method.Description">
+                        <Toggle Value="method.Enabled" ValueChanged="@(on => method.Enabled = on)" Label="@method.Key" Disabled="ReadOnly"
+                                DisabledReason="This client is revoked." />
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    @if (parameters.Count > 0)
+    {
+        <div>
+            <span class="label">parameters</span>
+            <table class="compact settings-table">
+                <thead><tr><th>Parameter</th><th>Value</th></tr></thead>
+                <tbody>
+                    @foreach (var row in parameters)
+                    {
+                        <tr @key="row.Key">
+                            <td>
+                                <strong>@row.Name</strong>
+                                @if (row.Hidden)
+                                {
+                                    <span class="badge badge-neutral">hidden</span>
+                                }
+                                <div class="muted small"><code>@TypeText.Describe(row.Type)</code></div>
+                                <div class="muted small">in @string.Join(", ", row.MethodKeys)</div>
+                                @if (row.CodeDefault is not null)
+                                {
+                                    <div class="muted small">default in the code <code>@row.CodeDefault</code></div>
+                                }
+                            </td>
+                            <td>
+                                <div class="setting-value">
+                                    <select class="input" @bind="row.Mode" disabled="@ReadOnly" aria-label="@($"How {row.Name} is set")">
+                                        <option value="">@(row.Hidden ? "Default in the code" : "The model decides")</option>
+                                        @if (!row.Hidden)
+                                        {
+                                            <option value="@InstallationSettingKinds.DefaultParameterValue">Default, the model may change it</option>
+                                        }
+                                        <option value="@InstallationSettingKinds.FixedParameterValue">Fixed, the model does not see it</option>
+                                    </select>
+                                    @if (row.Mode.Length > 0)
+                                    {
+                                        @if (row.Type.Kind == TypeKind.Boolean)
+                                        {
+                                            <select class="input @(row.Error is null ? null : "invalid")" @bind="row.Text" disabled="@ReadOnly" aria-label="@row.Name">
+                                                <option value="">Choose...</option>
+                                                <option value="true">true</option>
+                                                <option value="false">false</option>
+                                            </select>
+                                        }
+                                        else if (row.Type.Enum is { Count: > 0 } values)
+                                        {
+                                            <select class="input @(row.Error is null ? null : "invalid")" @bind="row.Text" disabled="@ReadOnly" aria-label="@row.Name">
+                                                <option value="">Choose...</option>
+                                                @foreach (var value in values)
+                                                {
+                                                    <option value="@value">@value</option>
+                                                }
+                                            </select>
+                                        }
+                                        else if (row.Type.Kind is TypeKind.Object or TypeKind.Array or TypeKind.Any)
+                                        {
+                                            <textarea class="input mono @(row.Error is null ? null : "invalid")" rows="3" @bind="row.Text" disabled="@ReadOnly"
+                                                      aria-label="@row.Name" placeholder="json"></textarea>
+                                        }
+                                        else
+                                        {
+                                            <input class="input @(row.Error is null ? null : "invalid")" @bind="row.Text" disabled="@ReadOnly" aria-label="@row.Name" />
+                                        }
+                                    }
+                                    @if (row.Error is not null)
+                                    {
+                                        <p class="help help-error">@row.Error</p>
+                                    }
+                                    @if (row.Mixed)
+                                    {
+                                        <p class="help">The methods had different values; saving gives all of them this one.</p>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else if (methods.Count > 0)
+    {
+        <p class="muted small">No parameter of this release can be set: the owner of the plugin marks them in its documentation.</p>
+    }
+
+    @if (outdated.Count > 0)
+    {
+        <div class="notice">
+            <p>These settings do not fit the target release and are not used. Saving drops them; set a value above again if it is still needed.</p>
+            <ul class="outdated-list">
+                @foreach (var setting in outdated)
+                {
+                    <li>
+                        <code>@setting.Kind</code> <code>@setting.MethodKey</code>
+                        @if (setting.ParameterName is not null)
+                        {
+                            <text> parameter </text><code>@setting.ParameterName</code>
+                        }
+                        @if (setting.ValueJson is not null)
+                        {
+                            <text> = </text><code>@setting.ValueJson</code>
+                        }
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+
+    <ProblemView Problem="problem" />
+    @if (!ReadOnly && methods.Count > 0)
+    {
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary @(busy ? "is-busy" : "")" disabled="@busy">Save settings</button>
+        </div>
+    }
+</form>
+
+@code {
+    [Parameter, EditorRequired] public InstallationResponse Installation { get; set; } = default!;
+    // the X-Act-As of the save: the client of the installation
+    [Parameter] public Guid? ActAs { get; set; }
+    [Parameter] public bool ReadOnly { get; set; }
+    // after a save: the parent reads the installations again
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    private sealed class MethodRow(string key, string? description)
+    {
+        public string Key { get; } = key;
+        public string? Description { get; } = description;
+        public bool Enabled { get; set; } = true;
+    }
+
+    // one field for the parameters of one name, type and visibility in all methods of the release
+    private sealed class ParameterRow(string key, string name, TypeDescription type, bool hidden, string? codeDefault)
+    {
+        public string Key { get; } = key;
+        public string Name { get; } = name;
+        public TypeDescription Type { get; } = type;
+        public bool Hidden { get; } = hidden;
+        public string? CodeDefault { get; } = codeDefault;
+        public List<string> MethodKeys { get; } = [];
+        // empty, or one of InstallationSettingKinds for a value
+        public string Mode { get; set; } = "";
+        public string Text { get; set; } = "";
+        public string? Error { get; set; }
+        public bool Mixed { get; set; }
+    }
+
+    private InstallationResponse? built;
+    private ApiProblem? problem;
+    private bool busy;
+    private List<MethodRow> methods = [];
+    private List<ParameterRow> parameters = [];
+    private List<InstallationSettingResponse> outdated = [];
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(built, Installation))
+            return;
+
+        built = Installation;
+        Build();
+    }
+
+    // the rows from the methods of the release, then the current settings into them
+    private void Build()
+    {
+        methods = Installation.Methods.Select(m => new MethodRow(m.Key, m.Description)).ToList();
+
+        var rows = new Dictionary<string, ParameterRow>();
+        foreach (var method in Installation.Methods)
+        {
+            foreach (var parameter in method.Parameters.Where(p => p.IsConfigurable || p.IsHidden))
+            {
+                var type = TypeText.Describe(parameter.Type);
+                var key = $"{parameter.Name}|{type}|{parameter.IsHidden}";
+                if (!rows.TryGetValue(key, out var row))
+                    rows[key] = row = new ParameterRow(key, parameter.Name, parameter.Type, parameter.IsHidden, parameter.DefaultJson);
+                row.MethodKeys.Add(method.Key);
+            }
+        }
+        parameters = rows.Values.OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToList();
+
+        outdated = Installation.Settings.Where(s => s.IsOutdated).ToList();
+        foreach (var setting in Installation.Settings.Where(s => !s.IsOutdated))
+        {
+            if (setting.Kind == InstallationSettingKinds.DisableMethod)
+            {
+                if (methods.FirstOrDefault(m => m.Key == setting.MethodKey) is { } method)
+                    method.Enabled = false;
+                continue;
+            }
+
+            var row = parameters.FirstOrDefault(r => r.Name == setting.ParameterName && r.MethodKeys.Contains(setting.MethodKey));
+            if (row is null)
+                continue;
+
+            var text = TypeText.ToEditText(setting.ValueJson);
+            if (row.Mode.Length == 0)
+            {
+                row.Mode = setting.Kind;
+                row.Text = text;
+            }
+            else if (row.Mode != setting.Kind || row.Text != text)
+            {
+                row.Mixed = true;
+            }
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (busy || ReadOnly)
+            return;
+
+        busy = true;
+        problem = null;
+        var result = await SaveAsync();
+        problem = result.Problem;
+        busy = false;
+    }
+
+    private async Task<ApiResult> SaveAsync()
+    {
+        var settings = methods
+            .Where(m => !m.Enabled)
+            .Select(m => new InstallationSettingRequest(InstallationSettingKinds.DisableMethod, m.Key, null, null))
+            .ToList();
+
+        var valid = true;
+        foreach (var row in parameters)
+        {
+            row.Error = null;
+            if (row.Mode.Length == 0)
+                continue;
+
+            row.Error = TypeText.TryToJson(row.Text, row.Type, out var json);
+            if (row.Error is not null)
+            {
+                valid = false;
+                continue;
+            }
+            settings.AddRange(row.MethodKeys.Select(methodKey => new InstallationSettingRequest(row.Mode, methodKey, row.Name, json)));
+        }
+
+        if (!valid)
+            return ApiResult.Fail(ApiProblem.Local("Some values do not fit their type, see the marked fields."));
+
+        var result = await Installations.ChangeSettingsAsync(Installation.Id, settings, ActAs);
+        if (result.Ok)
+        {
+            Toasts.Success("Settings saved.");
+            await OnSaved.InvokeAsync();
+        }
+        return result;
+    }
+}
