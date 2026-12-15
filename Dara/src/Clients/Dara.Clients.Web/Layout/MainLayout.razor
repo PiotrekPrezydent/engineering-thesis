@@ -1,6 +1,7 @@
 @inherits LayoutComponentBase
 @implements IDisposable
 @inject AccountSession Account
+@inject ActingClientState Acting
 @inject NavigationManager Navigation
 
 @if (!Account.Loaded)
@@ -62,6 +63,8 @@ else
         Account.Changed += OnChanged;
         Navigation.LocationChanged += OnLocationChanged;
         await Account.EnsureLoadedAsync();
+        if (Account.Current is not null)
+            await Acting.RestoreAsync();
         Guard();
     }
 
