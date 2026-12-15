@@ -1,6 +1,6 @@
 using Dara.Clients.Web.Api.Http;
+using Dara.Clients.Web.Api.Identity;
 using Dara.Contracts.Identity.Responses;
-using Dara.Contracts.Identity.Routes;
 using Microsoft.JSInterop;
 
 namespace Dara.Clients.Web.Session;
@@ -8,7 +8,7 @@ namespace Dara.Clients.Web.Session;
 // the one place that says for whom the panel acts: null is the main client of the session, else a client the server
 // accepted in X-Act-As; PanelHttp puts it into every call and Changed tells the rest; the choice is kept in
 // sessionStorage of the tab (panel.js), so a reload of the page keeps it
-public sealed class ActingClientState(PanelHttp http, IJSRuntime js)
+public sealed class ActingClientState(ClientsApi clients, IJSRuntime js)
 {
     public ClientResponse? ActingClient { get; private set; }
     public Guid? ActingClientId => ActingClient?.ClientId;
@@ -18,7 +18,7 @@ public sealed class ActingClientState(PanelHttp http, IJSRuntime js)
     // takes no client but the own one of the session: 400 invalid_act_as) changes nothing and comes back as the problem
     public async Task<ApiProblem?> ActAsAsync(Guid clientId, CancellationToken cancellation = default)
     {
-        var result = await http.GetAsync<ClientResponse>(ClientRoutes.Me, cancellation, actAs: clientId);
+        var result = await clients.GetMeAsync(clientId, cancellation);
         if (!result.Ok || result.Value is null)
             return result.Problem ?? ApiProblem.Local("The server did not return the client.");
 

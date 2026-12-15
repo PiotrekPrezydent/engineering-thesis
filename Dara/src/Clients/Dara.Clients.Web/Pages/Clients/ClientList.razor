@@ -1,5 +1,6 @@
 @page "/my/clients"
 @inject PanelHttp Api
+@inject ClientsApi Clients
 @inject NavigationManager Navigation
 
 <PageHeader Title="Clients" Subtitle="Devices that run the Dara app.">
@@ -69,7 +70,7 @@ else
 
     private async Task LoadAsync()
     {
-        var result = await Api.GetClientsAsync();
+        var result = await Clients.GetListAsync();
         problem = result.Problem;
         clients = result.Value ?? [];
         loading = false;

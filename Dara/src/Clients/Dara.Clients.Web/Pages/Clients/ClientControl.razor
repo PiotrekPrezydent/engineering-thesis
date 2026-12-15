@@ -1,5 +1,6 @@
 @page "/my/clients/{ClientId:guid}"
 @inject PanelHttp Api
+@inject ClientsApi Clients
 @inject ToastService Toasts
 @inject NavigationManager Navigation
 
@@ -80,7 +81,7 @@ else
 
     private async Task LoadAsync()
     {
-        var result = await Api.GetClientAsync(ClientId);
+        var result = await Clients.FindAsync(ClientId);
         problem = result.Problem;
         client = result.Value;
         name = client?.Name ?? "";

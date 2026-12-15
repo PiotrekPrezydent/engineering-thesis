@@ -1,6 +1,6 @@
 @page "/"
 @inject AccountSession Account
-@inject PanelHttp Api
+@inject ClientsApi Clients
 
 <PageHeader Title="Overview" Subtitle="Your Dara account at a glance" />
 
@@ -57,7 +57,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        var clients = await Api.GetClientsAsync();
+        var clients = await Clients.GetListAsync();
         if (clients.Ok && clients.Value is { } list)
         {
             var live = list.Count(c => !c.IsRevoked);

@@ -1,6 +1,7 @@
 @page "/my/clients/{ClientId:guid}/runs/{AgentRunId:guid}"
 @using System.Text.Json
 @inject PanelHttp Api
+@inject ClientsApi Clients
 @inject ToastService Toasts
 
 @if (loading)
@@ -99,7 +100,7 @@ else
     protected override async Task OnParametersSetAsync()
     {
         loading = true;
-        var clientResult = await Api.GetClientAsync(ClientId);
+        var clientResult = await Clients.FindAsync(ClientId);
         client = clientResult.Value;
         problem = clientResult.Problem;
         if (clientResult.Ok)

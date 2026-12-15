@@ -1,8 +1,6 @@
 using System.Net.Http.Json;
 using Dara.Clients.Web.Session;
 using Dara.Contracts.Http;
-using Dara.Contracts.Identity.Requests;
-using Dara.Contracts.Identity.Responses;
 using Dara.Contracts.Identity.Routes;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -56,30 +54,6 @@ public sealed class PanelHttp(HttpClient http, NavigationManager navigation, ISe
     // sends a request built by the caller (a form upload with the antiforgery header); request is called again for a retry
     public Task<ApiResult<T>> SendAsync<T>(Func<HttpRequestMessage> request, CancellationToken cancellation = default, Guid? actAs = null)
         => SendCoreAsync<T>(request, actAs, readBody: true, cancellation);
-
-    // typed calls of the account and the clients, until they move to the classes of their areas
-    public Task<ApiResult<AccountResponse>> GetAccountAsync(CancellationToken cancellation = default)
-        => GetAsync<AccountResponse>(AccountRoutes.Account, cancellation);
-
-    public Task<ApiResult> ChangeEmailAsync(string currentPassword, string newEmail)
-        => PutAsync(AccountRoutes.Email, new ChangeAccountEmailRequest(currentPassword, newEmail));
-
-    public Task<ApiResult> ChangePasswordAsync(string currentPassword, string newPassword)
-        => PutAsync(AccountRoutes.Password, new ChangeAccountPasswordRequest(currentPassword, newPassword));
-
-    public Task<ApiResult<List<ClientResponse>>> GetClientsAsync(CancellationToken cancellation = default)
-        => GetListAsync<ClientResponse>(ClientRoutes.Clients(includeRevoked: true), cancellation);
-
-    // the api has no read of one client, so the panel finds it in the list of the account
-    public async Task<ApiResult<ClientResponse>> GetClientAsync(Guid clientId, CancellationToken cancellation = default)
-    {
-        var result = await GetClientsAsync(cancellation);
-        if (!result.Ok)
-            return ApiResult<ClientResponse>.Fail(result.Problem!);
-        return result.Value?.FirstOrDefault(c => c.ClientId == clientId) is { } client
-            ? ApiResult<ClientResponse>.Success(client, result.Status)
-            : ApiResult<ClientResponse>.Fail(ApiProblem.Local("This client does not exist."));
-    }
 
     private static HttpRequestMessage Build(HttpMethod method, string url, object? body)
     {

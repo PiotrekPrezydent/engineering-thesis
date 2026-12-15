@@ -1,5 +1,6 @@
 @page "/my/clients/{ClientId:guid}/plugins"
 @inject PanelHttp Api
+@inject ClientsApi Clients
 @inject ToastService Toasts
 @inject NavigationManager Navigation
 
@@ -84,7 +85,7 @@ else
     protected override async Task OnParametersSetAsync()
     {
         loading = true;
-        var clientResult = await Api.GetClientAsync(ClientId);
+        var clientResult = await Clients.FindAsync(ClientId);
         client = clientResult.Value;
         problem = clientResult.Problem;
         if (clientResult.Ok)

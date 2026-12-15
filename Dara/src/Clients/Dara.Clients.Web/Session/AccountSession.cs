@@ -1,13 +1,13 @@
 using Dara.Clients.Web.Api.Http;
-using Dara.Contracts.Identity.Requests;
+using Dara.Clients.Web.Api.Identity;
 using Dara.Contracts.Identity.Responses;
-using Dara.Contracts.Identity.Routes;
 
 namespace Dara.Clients.Web.Session;
 
 // the account of the panel cookie and its main client (the panel itself); Current is null when signed out;
-// every call goes through PanelHttp, the session has no HttpClient of its own
-public sealed class AccountSession(PanelHttp http, AntiforgeryTokenStore antiforgery, ActingClientState acting)
+// every call goes through the api classes, the session has no HttpClient of its own
+public sealed class AccountSession(AuthApi auth, AccountApi accounts, ClientsApi clients, AntiforgeryTokenStore antiforgery,
+    ActingClientState acting)
 {
     private Task? loading;
 
@@ -28,8 +28,8 @@ public sealed class AccountSession(PanelHttp http, AntiforgeryTokenStore antifor
 
     private async Task LoadAsync()
     {
-        var account = await http.GetAsync<AccountResponse>(AccountRoutes.Account);
-        var main = account.Ok ? await http.GetAsync<ClientResponse>(ClientRoutes.Me, actAs: PanelHttp.MainClient) : null;
+        var account = await accounts.GetAsync();
+        var main = account.Ok ? await clients.GetMeAsync(PanelHttp.MainClient) : null;
 
         Current = account.Ok ? account.Value : null;
         MainClient = main?.Value;
@@ -40,7 +40,7 @@ public sealed class AccountSession(PanelHttp http, AntiforgeryTokenStore antifor
     // null when signed in, else the sentence for the login form
     public async Task<string?> SignInAsync(string login, string password)
     {
-        var result = await http.PostAsync(AuthRoutes.AccountLogin, new SignInAccountRequest(login, password));
+        var result = await auth.SignInAsync(login, password);
         if (!result.Ok)
             return result.Problem!.Message;
 
@@ -53,7 +53,7 @@ public sealed class AccountSession(PanelHttp http, AntiforgeryTokenStore antifor
     public async Task SignOutAsync()
     {
         // when the server cannot be reached the cookie may stay; the next call shows the login page
-        await http.PostAsync(AuthRoutes.Logout);
+        await auth.SignOutAsync();
         SignOutLocal();
     }
 

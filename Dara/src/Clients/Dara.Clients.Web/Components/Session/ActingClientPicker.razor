@@ -1,4 +1,4 @@
-@inject PanelHttp Api
+@inject ClientsApi Clients
 
 <div class="field">
     @if (!string.IsNullOrWhiteSpace(Label))
@@ -48,7 +48,7 @@
 
     public async Task RefreshAsync()
     {
-        var result = await Api.GetClientsAsync();
+        var result = await Clients.GetListAsync();
         problem = result.Problem;
         clients = result.Value ?? [];
         loading = false;
