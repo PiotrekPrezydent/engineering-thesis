@@ -5,6 +5,7 @@ using Dara.Clients.Web.Api.Http;
 using Dara.Clients.Web.Api.Identity;
 using Dara.Clients.Web.Api.Plugins;
 using Dara.Clients.Web.Components.Feedback;
+using Dara.Clients.Web.Live;
 using Dara.Clients.Web.Session;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
@@ -37,5 +38,9 @@ builder.Services.AddScoped<InstallationsApi>();
 builder.Services.AddScoped<AccountSession>();
 builder.Services.AddScoped<ActingClientState>();
 builder.Services.AddScoped<ToastService>();
+
+// the hub /app: MainLayout starts it after the sign-in, AccountSession stops it on the sign-out
+builder.Services.AddScoped<PanelHubEvents>();
+builder.Services.AddScoped<PanelHub>();
 
 await builder.Build().RunAsync();

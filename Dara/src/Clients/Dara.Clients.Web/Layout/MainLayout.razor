@@ -2,6 +2,7 @@
 @implements IDisposable
 @inject AccountSession Account
 @inject ActingClientState Acting
+@inject PanelHub Hub
 @inject NavigationManager Navigation
 
 @if (!Account.Loaded)
@@ -39,7 +40,7 @@ else
                                 </span>
                             }
                         </nav>
-                        <div class="topbar-end"></div>
+                        <div class="topbar-end"><HubStatusIndicator /></div>
                     </div>
                     <ActingClientBar />
                 </header>
@@ -52,6 +53,8 @@ else
 
 @code {
     private bool wide;
+    // the account is loaded and the acting client of the tab restored
+    private bool started;
 
     private sealed record Crumb(string Text, string? Href, bool IsId, bool Last);
 
@@ -71,15 +74,27 @@ else
         Account.Changed += OnChanged;
         Navigation.LocationChanged += OnLocationChanged;
         await Account.EnsureLoadedAsync();
+        // the acting client of this tab first, so the first connection of the hub already carries its actAs
         if (Account.Current is not null)
             await Acting.RestoreAsync();
+        started = true;
+        StartHub();
         Guard();
     }
 
     private void OnChanged()
     {
+        StartHub();
         Guard();
         _ = InvokeAsync(StateHasChanged);
+    }
+
+    // the hub runs while signed in (after the restore of the acting client); AccountSession stops it on the sign-out,
+    // a second start does nothing
+    private void StartHub()
+    {
+        if (started && Account.Current is not null)
+            Hub.Start();
     }
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)

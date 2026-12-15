@@ -1,0 +1,25 @@
+@implements IDisposable
+@inject PanelHub Hub
+
+@* a word in the top bar, no pulsing dot: Live, Connecting, Reconnecting or Offline with the time of the last connection *@
+<span class="hub-status hub-status-@Hub.State.ToString().ToLowerInvariant()" role="status" title="@Detail">@Text</span>
+
+@code {
+    private string Text => Hub.State switch
+    {
+        HubState.Connected => "Live",
+        HubState.Connecting => "Connecting",
+        HubState.Reconnecting => "Reconnecting",
+        _ => Hub.LastConnectedAt is { } at ? $"Offline, last live {at:HH:mm}" : "Offline"
+    };
+
+    private string Detail => Hub.LastConnectedAt is { } at
+        ? $"Updates from the server. Last connected at {at:HH:mm:ss}."
+        : "Updates from the server. Not connected yet.";
+
+    protected override void OnInitialized() => Hub.StateChanged += OnChanged;
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Hub.StateChanged -= OnChanged;
+}

@@ -1,13 +1,14 @@
 using Dara.Clients.Web.Api.Http;
 using Dara.Clients.Web.Api.Identity;
+using Dara.Clients.Web.Live;
 using Dara.Contracts.Identity.Responses;
 
 namespace Dara.Clients.Web.Session;
 
 // the account of the panel cookie and its main client (the panel itself); Current is null when signed out;
-// every call goes through the api classes, the session has no HttpClient of its own
+// every call goes through the api classes, the session has no HttpClient of its own; signing out stops the hub
 public sealed class AccountSession(AuthApi auth, AccountApi accounts, ClientsApi clients, AntiforgeryTokenStore antiforgery,
-    ActingClientState acting)
+    ActingClientState acting, PanelHub hub)
 {
     private Task? loading;
 
@@ -52,7 +53,9 @@ public sealed class AccountSession(AuthApi auth, AccountApi accounts, ClientsApi
 
     public async Task SignOutAsync()
     {
-        // when the server cannot be reached the cookie may stay; the next call shows the login page
+        // the hub first, so it does not try again while the cookie goes; when the server cannot be reached the cookie
+        // may stay and the next call shows the login page
+        await hub.StopAsync();
         await auth.SignOutAsync();
         SignOutLocal();
     }
@@ -60,6 +63,7 @@ public sealed class AccountSession(AuthApi auth, AccountApi accounts, ClientsApi
     // forgets the session in the browser only (a 401 or a logout)
     public void SignOutLocal()
     {
+        _ = hub.StopAsync();
         Current = null;
         MainClient = null;
         Loaded = true;

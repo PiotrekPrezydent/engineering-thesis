@@ -122,6 +122,11 @@ code, kbd, samp, .mono { font-family: var(--font-mono); font-size: 0.9em; }
 .crumb a:hover { color: var(--color-accent); }
 .crumb-current { color: var(--color-text); font-weight: 600; }
 .crumb-id { font-family: var(--font-mono); font-size: 0.95em; }
+/* the state of the hub: a word in the colour of its state, no dot */
+.hub-status { font-size: var(--font-size-small); font-weight: 600; white-space: nowrap; }
+.hub-status-connected { color: var(--color-success-text); }
+.hub-status-connecting, .hub-status-reconnecting { color: var(--color-warning-text); }
+.hub-status-disconnected { color: var(--color-danger-text); }
 
 /* the panel acts for another client: always visible under the top bar */
 .acting-bar {
