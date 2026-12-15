@@ -4,6 +4,7 @@ using System.Text.Json;
 using Dara.Clients.Sdk.Api;
 using Dara.Clients.Sdk.Api.Http;
 using Dara.Clients.Sdk.Events;
+using Dara.Clients.Sdk.Events.ToolCalls;
 using Dara.Clients.Sdk.Plugins;
 using Dara.Contracts.Groups.Requests;
 using Dara.Contracts.Groups.Responses;
@@ -149,7 +150,7 @@ internal sealed class StepExecutor : IAsyncDisposable
         if (function is null)
         {
             var reason = $"{call.MethodKey} is not available on this client (disabled, removed or unknown)";
-            _raise(new StepRejected(call.ToolCallId, call.MethodKey, reason));
+            _raise(new ToolCallRejected(call.ToolCallId, call.MethodKey, reason));
             await SendAsync(call.ToolCallId, () => _api.ToolCalls.RejectAsync(call.ToolCallId, reason, cancellationToken));
             return;
         }
@@ -166,7 +167,7 @@ internal sealed class StepExecutor : IAsyncDisposable
 
     private async Task RunAsync(AssignedToolCallResponse call, LoadedFunction function)
     {
-        _raise(new StepStarted(call.ToolCallId, function.MethodKey));
+        _raise(new ToolCallStarted(call.ToolCallId, call.AgentRunId, function.MethodKey));
         _logger.LogInformation("Tool call {ToolCallId}: {Method} starts", call.ToolCallId, function.MethodKey);
 
         FunctionOutcome outcome;
@@ -182,7 +183,7 @@ internal sealed class StepExecutor : IAsyncDisposable
         }
 
         var result = Limit(outcome);
-        _raise(new StepEnded(call.ToolCallId, function.MethodKey, result.Succeeded, result.ResultJson, result.Error));
+        _raise(new ToolCallEnded(call.ToolCallId, function.MethodKey, result.Succeeded, result.ResultJson, result.Error));
         await SendAsync(call.ToolCallId, () => _api.ToolCalls.ReportResultAsync(call.ToolCallId, result, _stop.Token));
     }
 
@@ -234,7 +235,7 @@ internal sealed class StepExecutor : IAsyncDisposable
             {
                 // 404 a call of another client or unknown, 409 a call that ended (a timeout, a cancel, a second answer)
                 _logger.LogWarning("The answer to tool call {ToolCallId} was refused: {Message}", toolCallId, e.Message);
-                _raise(new StepResultNotDelivered(toolCallId,
+                _raise(new ToolCallResultNotDelivered(toolCallId,
                     e.StatusCode == HttpStatusCode.Conflict ? $"the call takes no answer any more: {e.Message}" : e.Message));
                 return;
             }
@@ -257,6 +258,6 @@ internal sealed class StepExecutor : IAsyncDisposable
             }
         }
 
-        _raise(new StepResultNotDelivered(toolCallId, $"the server did not take the answer in {MaxAttempts} attempts"));
+        _raise(new ToolCallResultNotDelivered(toolCallId, $"the server did not take the answer in {MaxAttempts} attempts"));
     }
 }

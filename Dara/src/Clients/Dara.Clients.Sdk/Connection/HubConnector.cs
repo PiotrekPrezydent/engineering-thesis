@@ -1,4 +1,5 @@
 using Dara.Clients.Sdk.Events;
+using Dara.Clients.Sdk.Events.Connection;
 using Dara.Clients.Sdk.Session;
 using Dara.Contracts.Hub;
 using Microsoft.AspNetCore.SignalR.Client;

@@ -1,4 +1,5 @@
 using Dara.Clients.Sdk.Events;
+using Dara.Clients.Sdk.Events.Hub;
 using Dara.Contracts.Hub;
 using Dara.Contracts.Notifications;
 

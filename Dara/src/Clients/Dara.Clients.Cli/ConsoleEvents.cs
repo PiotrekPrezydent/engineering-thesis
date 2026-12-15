@@ -1,4 +1,9 @@
 using Dara.Clients.Sdk.Events;
+using Dara.Clients.Sdk.Events.Connection;
+using Dara.Clients.Sdk.Events.Hub;
+using Dara.Clients.Sdk.Events.Plugins;
+using Dara.Clients.Sdk.Events.Session;
+using Dara.Clients.Sdk.Events.ToolCalls;
 using Dara.Clients.Sdk.Plugins;
 using Dara.Contracts.Groups.Responses;
 using Dara.Contracts.Groups.Values;
@@ -54,20 +59,20 @@ public static class ConsoleEvents
             case PluginSyncFailed syncFailed:
                 Console.WriteLine($"plugins not synchronized: {syncFailed.Reason}");
                 break;
-            case StepStarted started:
-                Console.WriteLine($"tool call {started.StepId}: {started.FunctionName} started");
+            case ToolCallStarted started:
+                Console.WriteLine($"tool call {started.ToolCallId}: {started.FunctionName} started");
                 break;
-            case StepEnded { Succeeded: true } done:
-                Console.WriteLine($"tool call {done.StepId}: {done.FunctionName} done {done.ResultJson}");
+            case ToolCallEnded { Succeeded: true } done:
+                Console.WriteLine($"tool call {done.ToolCallId}: {done.FunctionName} done {done.ResultJson}");
                 break;
-            case StepEnded failedStep:
-                Console.WriteLine($"tool call {failedStep.StepId}: {failedStep.FunctionName} failed: {failedStep.Error}");
+            case ToolCallEnded failedStep:
+                Console.WriteLine($"tool call {failedStep.ToolCallId}: {failedStep.FunctionName} failed: {failedStep.Error}");
                 break;
-            case StepRejected rejected:
-                Console.WriteLine($"tool call {rejected.StepId}: {rejected.FunctionName} rejected: {rejected.Reason}");
+            case ToolCallRejected rejected:
+                Console.WriteLine($"tool call {rejected.ToolCallId}: {rejected.FunctionName} rejected: {rejected.Reason}");
                 break;
-            case StepResultNotDelivered notDelivered:
-                Console.WriteLine($"tool call {notDelivered.StepId}: answer not delivered: {notDelivered.Reason}");
+            case ToolCallResultNotDelivered notDelivered:
+                Console.WriteLine($"tool call {notDelivered.ToolCallId}: answer not delivered: {notDelivered.Reason}");
                 break;
             case SessionEnded ended:
                 Console.WriteLine($"the session ended: {ended.Reason}");

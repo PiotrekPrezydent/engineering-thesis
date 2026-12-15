@@ -3,6 +3,8 @@ using Dara.Clients.Sdk.Api.Http;
 using Dara.Clients.Sdk.Configuration;
 using Dara.Clients.Sdk.Connection;
 using Dara.Clients.Sdk.Events;
+using Dara.Clients.Sdk.Events.Connection;
+using Dara.Clients.Sdk.Events.Session;
 using Dara.Clients.Sdk.Plugins;
 using Dara.Clients.Sdk.Session;
 using Dara.Clients.Sdk.State;
@@ -32,7 +34,7 @@ public sealed class DaraClient : IAsyncDisposable
         _logger = loggers.CreateLogger<DaraClient>();
         _http = new HttpClient { BaseAddress = options.ServerUrl };
         _session = new ClientSession(_http, stateStore ?? new FileClientStateStore(options.DataFolder), loggers.CreateLogger<ClientSession>());
-        _session.Ended += reason => Raise(new SessionEnded(reason));
+        _session.Ended += (code, reason) => Raise(new SessionEnded(code, reason));
         Api = new DaraApi(new DaraHttpClient(_http, _session));
         _plugins = new PluginRuntime(Api, new PluginFileStore(options.DataFolder), Raise, loggers.CreateLogger<PluginRuntime>());
         _steps = new StepExecutor(_plugins, Api, Raise, loggers.CreateLogger<StepExecutor>());
@@ -92,6 +94,7 @@ public sealed class DaraClient : IAsyncDisposable
         await _hub.DisconnectAsync(cancellationToken);
         await _session.LogoutAsync(cancellationToken);
         await _plugins.ClearAsync();
+        Raise(new SessionEnded(null, "signed out"));
     }
 
     // asks for a synchronization of the plugins (it also runs on every connection and on every signal of the hub)

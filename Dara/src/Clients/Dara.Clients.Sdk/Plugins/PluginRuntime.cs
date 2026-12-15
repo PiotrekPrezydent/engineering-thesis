@@ -2,7 +2,9 @@ using System.Collections.Frozen;
 using System.Net;
 using Dara.Clients.Sdk.Api;
 using Dara.Clients.Sdk.Api.Http;
+using Dara.Clients.Sdk.Configuration;
 using Dara.Clients.Sdk.Events;
+using Dara.Clients.Sdk.Events.Plugins;
 using Dara.Contracts.Plugins.Responses;
 using Microsoft.Extensions.Logging;
 
@@ -170,7 +172,8 @@ internal sealed class PluginRuntime : IAsyncDisposable
                 && (old is null || old.State != InstallationLoadState.Loaded || old.InstalledReleaseId != view.InstalledReleaseId
                     || !old.Functions.SequenceEqual(view.Functions)))
             {
-                _raise(new PluginLoaded(view.InstallationId, view.PluginName, view.InstalledReleaseId!.Value, view.Functions));
+                _raise(new PluginLoaded(view.InstallationId, view.PluginName, view.InstalledReleaseId!.Value, view.Functions,
+                    PluginExecutionMode.InProcess));
             }
         }
 

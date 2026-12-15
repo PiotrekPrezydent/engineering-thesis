@@ -59,15 +59,17 @@ public class ClientSessionTests
             [AuthRoutes.Refresh] = _ => Problem(HttpStatusCode.Unauthorized, IdentityErrorCodes.RefreshReused, "used twice")
         };
         var session = Session(server, store);
+        string? endedCode = null;
         string? ended = null;
-        session.Ended += reason => ended = reason;
+        session.Ended += (code, reason) => (endedCode, ended) = (code, reason);
         await session.ResumeAsync(Token);
 
         Assert.Null(await session.GetAccessTokenAsync());
 
         Assert.False(session.IsSignedIn);
         Assert.Null(store.State);
-        Assert.Equal($"401 {IdentityErrorCodes.RefreshReused} used twice", ended);
+        Assert.Equal(IdentityErrorCodes.RefreshReused, endedCode);
+        Assert.Equal($"401 {IdentityErrorCodes.RefreshReused}: used twice", ended);
     }
 
     [Fact]
@@ -96,7 +98,8 @@ public class ClientSessionTests
 
         var result = await session.RegisterAsync("code", ClientKinds.PluginHost, "Pc", null, Token);
 
-        Assert.Equal(SignInResult.Failure($"401 {IdentityErrorCodes.InvalidRegistrationCode} expired"), result);
+        Assert.Equal(SignInResult.Failure(IdentityErrorCodes.InvalidRegistrationCode,
+            $"401 {IdentityErrorCodes.InvalidRegistrationCode}: expired"), result);
         Assert.False(session.IsSignedIn);
         Assert.Null(store.State);
     }
