@@ -1,11 +1,12 @@
 using System.Reflection;
 using System.Runtime.Loader;
 
-namespace Dara.Clients.Sdk.Plugins;
+namespace Dara.Clients.Sdk.Plugins.Loading;
 
-// one collectible context per release (by hash), shared by the installations of that release. A plugin is one .dll that
-// references only .NET, so every other assembly comes from the default context; the bytes are loaded from memory, so the
-// file stays free to be removed
+// one collectible context per release (by hash): in the process of the app shared by the installations of that release,
+// in the process of a plugin the one release of its installation. A plugin is one .dll that references only .NET, so
+// every other assembly comes from the default context; the bytes are loaded from memory, so the file stays free to be
+// removed
 internal sealed class PluginLoadContext : AssemblyLoadContext
 {
     private PluginLoadContext(string hash) : base($"plugin-{hash[..12]}", isCollectible: true)
@@ -17,7 +18,7 @@ internal sealed class PluginLoadContext : AssemblyLoadContext
 
     public Assembly Assembly { get; private set; } = null!;
 
-    // loads the release and reads all its types once, so a broken image fails here and not in a step
+    // loads the release and reads all its types once, so a broken image fails here and not in a call
     public static PluginLoadContext LoadRelease(string hash, byte[] bytes)
     {
         var context = new PluginLoadContext(hash);

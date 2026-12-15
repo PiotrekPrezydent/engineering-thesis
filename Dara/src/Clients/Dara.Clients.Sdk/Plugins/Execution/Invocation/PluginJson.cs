@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Dara.Clients.Sdk.Steps;
+namespace Dara.Clients.Sdk.Plugins.Execution.Invocation;
 
 // json of the values of plugin functions as the server reads its types (ParameterTypeReader): an enum is text with its
 // name both ways (a number would not pass the check of the result), TimeOnly also as HH:mm

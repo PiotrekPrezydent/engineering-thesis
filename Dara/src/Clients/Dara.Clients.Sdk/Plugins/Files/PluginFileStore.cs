@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 
-namespace Dara.Clients.Sdk.Plugins;
+namespace Dara.Clients.Sdk.Plugins.Files;
 
 // the files of plugin releases in plugins/<sha256>.dll of the instance folder: the name is the
 // hash, the content is checked against it on every read, so a changed or broken file is removed and downloaded again
@@ -89,7 +89,8 @@ internal sealed class PluginFileStore
         return removed;
     }
 
-    private string PathOf(string hash)
+    // the process of a plugin reads the file by its path
+    public string PathOf(string hash)
     {
         if (!IsValidHash(hash))
             throw new ArgumentException($"{hash} is not a sha-256 in lower hex", nameof(hash));

@@ -1,11 +1,11 @@
 using System.Net;
 using System.Text;
-using System.Text.Json;
 using Dara.Clients.Sdk.Api;
 using Dara.Clients.Sdk.Api.Http;
 using Dara.Clients.Sdk.Events;
 using Dara.Clients.Sdk.Events.ToolCalls;
-using Dara.Clients.Sdk.Plugins;
+using Dara.Clients.Sdk.Plugins.Execution;
+using Dara.Clients.Sdk.Plugins.Runtime;
 using Dara.Contracts.Groups.Requests;
 using Dara.Contracts.Groups.Responses;
 using Dara.Contracts.Groups.Values;
@@ -170,38 +170,12 @@ internal sealed class StepExecutor : IAsyncDisposable
         _raise(new ToolCallStarted(call.ToolCallId, call.AgentRunId, function.MethodKey));
         _logger.LogInformation("Tool call {ToolCallId}: {Method} starts", call.ToolCallId, function.MethodKey);
 
-        FunctionOutcome outcome;
-        try
-        {
-            var arguments = ReadArguments(call.ArgumentsJson);
-            var values = ArgumentBinder.Bind(function.Method, arguments, function.DefaultValues, function.FixedValues, _stop.Token);
-            outcome = await FunctionInvoker.InvokeAsync(function.Type, function.Method, values);
-        }
-        catch (ArgumentBindingException e)
-        {
-            outcome = new FunctionOutcome(false, null, e.Message);
-        }
+        var outcome = await function.Executor.InvokeAsync(new FunctionInvocation(call.ToolCallId, call.InstallationId, function.MethodKey,
+            function.TypeFullName, function.MethodName, call.ArgumentsJson), _stop.Token);
 
         var result = Limit(outcome);
         _raise(new ToolCallEnded(call.ToolCallId, function.MethodKey, result.Succeeded, result.ResultJson, result.Error));
         await SendAsync(call.ToolCallId, () => _api.ToolCalls.ReportResultAsync(call.ToolCallId, result, _stop.Token));
-    }
-
-    // the arguments of the model are one json object, a parameter per property
-    private static IReadOnlyDictionary<string, JsonElement> ReadArguments(string argumentsJson)
-    {
-        try
-        {
-            using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson);
-            if (document.RootElement.ValueKind != JsonValueKind.Object)
-                throw new ArgumentBindingException("the arguments are not a json object");
-
-            return document.RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone(), StringComparer.Ordinal);
-        }
-        catch (JsonException e)
-        {
-            throw new ArgumentBindingException($"the arguments are not json: {e.Message}");
-        }
     }
 
     // the server takes at most ToolCallResultLimits: a longer error is cut, a longer result is a failure
@@ -209,7 +183,7 @@ internal sealed class StepExecutor : IAsyncDisposable
     {
         if (outcome.Succeeded)
         {
-            var json = outcome.Result?.GetRawText();
+            var json = outcome.ResultJson;
             var length = json is null ? 0 : Encoding.UTF8.GetByteCount(json);
             return length <= ToolCallResultLimits.MaxResultJsonLength
                 ? new ReportToolCallResultRequest(true, json, null)

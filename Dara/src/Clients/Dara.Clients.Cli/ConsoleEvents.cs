@@ -4,7 +4,7 @@ using Dara.Clients.Sdk.Events.Hub;
 using Dara.Clients.Sdk.Events.Plugins;
 using Dara.Clients.Sdk.Events.Session;
 using Dara.Clients.Sdk.Events.ToolCalls;
-using Dara.Clients.Sdk.Plugins;
+using Dara.Clients.Sdk.Plugins.Runtime;
 using Dara.Contracts.Groups.Responses;
 using Dara.Contracts.Groups.Values;
 using Dara.Contracts.Notifications;

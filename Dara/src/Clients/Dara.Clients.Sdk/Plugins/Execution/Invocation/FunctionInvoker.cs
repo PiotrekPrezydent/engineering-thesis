@@ -1,14 +1,31 @@
 using System.Reflection;
 using System.Text.Json;
 
-namespace Dara.Clients.Sdk.Steps;
+namespace Dara.Clients.Sdk.Plugins.Execution.Invocation;
 
-public sealed record FunctionOutcome(bool Succeeded, JsonElement? Result, string? Error);
-
-// runs a function on a new instance of its class: Task and ValueTask are awaited, void gives no
-// result, the result goes to json the way the server checks it; an exception of the function is the error of the step
+// runs a function on a new instance of its class (its empty constructor) for every call, in the process of the app and
+// in the process of a plugin alike: Task and ValueTask are awaited, void gives no result, the result goes to json the
+// way the server checks it; an exception of the function or of its constructor is the error of the call
 internal static class FunctionInvoker
 {
+    // the arguments of the model with the values of the settings of the installation; a value that does not bind fails
+    // the call before the class is created
+    public static Task<FunctionOutcome> InvokeAsync(Type type, MethodInfo method, string argumentsJson,
+        IReadOnlyDictionary<string, string> defaultValues, IReadOnlyDictionary<string, string> fixedValues, CancellationToken cancellationToken)
+    {
+        object?[] arguments;
+        try
+        {
+            arguments = ArgumentBinder.Bind(method, ArgumentBinder.ReadArguments(argumentsJson), defaultValues, fixedValues, cancellationToken);
+        }
+        catch (ArgumentBindingException e)
+        {
+            return Task.FromResult(new FunctionOutcome(false, null, e.Message));
+        }
+
+        return InvokeAsync(type, method, arguments);
+    }
+
     public static async Task<FunctionOutcome> InvokeAsync(Type type, MethodInfo method, object?[] arguments)
     {
         object? instance = null;
@@ -17,7 +34,7 @@ internal static class FunctionInvoker
             instance = Activator.CreateInstance(type);
             var returned = method.Invoke(instance, arguments);
             var (value, valueType) = await UnwrapAsync(method.ReturnType, returned);
-            return new FunctionOutcome(true, valueType is null || value is null ? null : JsonSerializer.SerializeToElement(value, valueType, PluginJson.Options), null);
+            return new FunctionOutcome(true, valueType is null || value is null ? null : JsonSerializer.Serialize(value, valueType, PluginJson.Options), null);
         }
         catch (Exception e)
         {

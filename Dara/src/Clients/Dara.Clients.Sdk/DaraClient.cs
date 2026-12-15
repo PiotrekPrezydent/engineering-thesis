@@ -4,7 +4,9 @@ using Dara.Clients.Sdk.Configuration;
 using Dara.Clients.Sdk.Connection;
 using Dara.Clients.Sdk.Events;
 using Dara.Clients.Sdk.Events.Session;
-using Dara.Clients.Sdk.Plugins;
+using Dara.Clients.Sdk.Plugins.Execution.InProcess;
+using Dara.Clients.Sdk.Plugins.Files;
+using Dara.Clients.Sdk.Plugins.Runtime;
 using Dara.Clients.Sdk.Session;
 using Dara.Clients.Sdk.State;
 using Dara.Clients.Sdk.Steps;
@@ -35,7 +37,9 @@ public sealed class DaraClient : IAsyncDisposable
         _session = new ClientSession(_http, stateStore ?? new FileClientStateStore(options.DataFolder), loggers.CreateLogger<ClientSession>());
         _session.Ended += (code, reason) => Raise(new SessionEnded(code, reason));
         Api = new DaraApi(new DaraHttpClient(_http, _session));
-        _plugins = new PluginRuntime(Api, new PluginFileStore(options.DataFolder), Raise, loggers.CreateLogger<PluginRuntime>());
+        var contexts = new InProcessPluginExecutor.SharedContexts();
+        _plugins = new PluginRuntime(Api, new PluginFileStore(options.DataFolder), PluginExecutionMode.InProcess,
+            (_, _) => new InProcessPluginExecutor(contexts), Raise, loggers.CreateLogger<PluginRuntime>());
         _steps = new StepExecutor(_plugins, Api, Raise, loggers.CreateLogger<StepExecutor>());
         _hub = new HubConnector(new Uri(options.ServerUrl, HubSettings.Name), _session,
             new HubNotifications(Raise, OnPluginsChanged, OnToolCallAssigned), Raise, OnConnected, loggers.CreateLogger<HubConnector>());

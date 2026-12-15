@@ -1,4 +1,4 @@
-using Dara.Clients.Sdk.Plugins;
+using Dara.Clients.Sdk.Plugins.Files;
 
 namespace Dara.Clients.Sdk.UnitTests.Plugins;
 

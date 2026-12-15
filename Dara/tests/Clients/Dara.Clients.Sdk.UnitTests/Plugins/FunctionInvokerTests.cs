@@ -1,6 +1,7 @@
-using Dara.Clients.Sdk.Steps;
+using Dara.Clients.Sdk.Plugins.Execution;
+using Dara.Clients.Sdk.Plugins.Execution.Invocation;
 
-namespace Dara.Clients.Sdk.UnitTests.Steps;
+namespace Dara.Clients.Sdk.UnitTests.Plugins;
 
 public class Functions : IDisposable
 {
@@ -37,6 +38,8 @@ public class Functions : IDisposable
 
 public class FunctionInvokerTests
 {
+    private static readonly IReadOnlyDictionary<string, string> NoValues = new Dictionary<string, string>();
+
     [Theory]
     [InlineData(nameof(Functions.Color), "\"Blue\"")]
     [InlineData(nameof(Functions.Number), "42")]
@@ -46,7 +49,7 @@ public class FunctionInvokerTests
         var outcome = await Invoke(method);
 
         Assert.True(outcome.Succeeded);
-        Assert.Equal(json, outcome.Result!.Value.GetRawText());
+        Assert.Equal(json, outcome.ResultJson);
     }
 
     [Theory]
@@ -61,11 +64,14 @@ public class FunctionInvokerTests
     }
 
     [Fact]
-    public async Task TaskResultIsAwaited()
+    public async Task TaskResultIsAwaitedWithTheDefaultValueOfTheManifest()
     {
-        var outcome = await FunctionInvoker.InvokeAsync(typeof(Functions), typeof(Functions).GetMethod(nameof(Functions.Text))!, ["hello"]);
+        var defaultValues = new Dictionary<string, string> { ["value"] = "\"hello\"" };
 
-        Assert.Equal("\"hello\"", outcome.Result!.Value.GetRawText());
+        var outcome = await FunctionInvoker.InvokeAsync(typeof(Functions), typeof(Functions).GetMethod(nameof(Functions.Text))!, "{}",
+            defaultValues, NoValues, CancellationToken.None);
+
+        Assert.Equal("\"hello\"", outcome.ResultJson);
     }
 
     [Theory]
@@ -91,6 +97,7 @@ public class FunctionInvokerTests
 
     private static Task<FunctionOutcome> Invoke(string method)
     {
-        return FunctionInvoker.InvokeAsync(typeof(Functions), typeof(Functions).GetMethod(method)!, []);
+        return FunctionInvoker.InvokeAsync(typeof(Functions), typeof(Functions).GetMethod(method)!, "{}", NoValues, NoValues,
+            CancellationToken.None);
     }
 }
