@@ -5,15 +5,16 @@ using Dara.Contracts.Notifications;
 
 namespace Dara.Clients.Sdk.Connection;
 
-// every notification of the hub as an event of the client; a change of the plugins of this client also starts a
-// synchronization of the plugins, a tool call assigned to it a reading of its waiting calls
+// all 17 notifications of the hub as events of the client. Only a client that runs plugins (PluginHost) passes the two
+// signals: a change of its plugins starts a synchronization of the manifest, a tool call assigned to it a reading of its
+// waiting calls; a Basic client passes null and only shows them
 internal sealed class HubNotifications : IAppHubClient
 {
     private readonly Action<DaraClientEvent> _raise;
-    private readonly Action _pluginsChanged;
-    private readonly Action _toolCallAssigned;
+    private readonly Action? _pluginsChanged;
+    private readonly Action? _toolCallAssigned;
 
-    public HubNotifications(Action<DaraClientEvent> raise, Action pluginsChanged, Action toolCallAssigned)
+    public HubNotifications(Action<DaraClientEvent> raise, Action? pluginsChanged, Action? toolCallAssigned)
     {
         _raise = raise;
         _pluginsChanged = pluginsChanged;
@@ -22,13 +23,13 @@ internal sealed class HubNotifications : IAppHubClient
 
     public Task OnClientPluginsChanged(ClientPluginsChangedNotification notification)
     {
-        _pluginsChanged();
+        _pluginsChanged?.Invoke();
         return Raise(nameof(OnClientPluginsChanged), notification);
     }
 
     public Task OnToolCallAssigned(ToolCallAssignedNotification notification)
     {
-        _toolCallAssigned();
+        _toolCallAssigned?.Invoke();
         return Raise(nameof(OnToolCallAssigned), notification);
     }
 

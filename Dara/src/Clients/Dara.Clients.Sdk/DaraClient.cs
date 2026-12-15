@@ -3,7 +3,6 @@ using Dara.Clients.Sdk.Api.Http;
 using Dara.Clients.Sdk.Configuration;
 using Dara.Clients.Sdk.Connection;
 using Dara.Clients.Sdk.Events;
-using Dara.Clients.Sdk.Events.Connection;
 using Dara.Clients.Sdk.Events.Session;
 using Dara.Clients.Sdk.Plugins;
 using Dara.Clients.Sdk.Session;
@@ -130,6 +129,7 @@ public sealed class DaraClient : IAsyncDisposable
         _http.Dispose();
     }
 
+    // a failed first try is already an event, the connection loop goes on in the background
     private async Task ConnectOrKeepTryingAsync(CancellationToken cancellationToken)
     {
         try
@@ -138,9 +138,7 @@ public sealed class DaraClient : IAsyncDisposable
         }
         catch (Exception e) when (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            Raise(new ConnectionChanged(DaraConnectionState.Disconnected, e.Message));
-            if (IsSignedIn)
-                _hub.KeepConnectingInBackground();
+            _logger.LogDebug("The first try to connect failed: {Message}", e.Message);
         }
     }
 
