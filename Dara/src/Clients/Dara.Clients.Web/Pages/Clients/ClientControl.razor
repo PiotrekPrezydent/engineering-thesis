@@ -173,7 +173,7 @@ else
 
     // the own client of the session goes without the header, any other with its id
     private bool IsPanelClient => client is not null && client.ClientId == Account.MainClient?.ClientId;
-    private Guid ActAsThis => IsPanelClient ? PanelHttp.MainClient : ClientId;
+    private Guid ActAsThis => IsPanelClient ? ActingClientState.MainClient : ClientId;
     // the whole panel may act for a live client that is not the main one
     private bool CanControl => client is { IsMain: false, IsRevoked: false };
     // the chat of a group opens for the client the panel is now

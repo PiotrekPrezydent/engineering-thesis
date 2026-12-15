@@ -10,6 +10,9 @@ namespace Dara.Clients.Web.Session;
 // sessionStorage of the tab (panel.js), so a reload of the page keeps it
 public sealed class ActingClientState(ClientsApi clients, IJSRuntime js)
 {
+    // actAs of one call for the main client of the session: no header, whatever the panel acts as
+    public static readonly Guid MainClient = PanelHttp.MainClient;
+
     public ClientResponse? ActingClient { get; private set; }
     public Guid? ActingClientId => ActingClient?.ClientId;
     public event Action? Changed;

@@ -1,0 +1,67 @@
+@page "/my/users"
+@inject UsersApi Users
+@inject AccountSession Account
+
+@* the accounts the account may read (GET /users), its own marked *@
+<PageHeader Title="Users" Subtitle="The accounts you may see: your own and those you share something with.">
+    <button type="button" class="btn btn-ghost" @onclick="LoadAsync">Refresh</button>
+</PageHeader>
+
+@if (loading)
+{
+    <Loading />
+}
+else
+{
+    <ProblemView Problem="problem" />
+    @if (users.Count == 0 && problem is null)
+    {
+        <EmptyState Title="No accounts" Text="The server shows you no account." />
+    }
+    else if (users.Count > 0)
+    {
+        <Card>
+            <table>
+                <thead><tr><th>Login</th><th>Account id</th></tr></thead>
+                <tbody>
+                    @foreach (var user in users)
+                    {
+                        <tr>
+                            <td>
+                                <a href="/my/users/@user.UserId">@user.Login</a>
+                                @if (user.UserId == Account.Current?.UserId)
+                                {
+                                    <span class="badge badge-accent badge-gap">you</span>
+                                }
+                            </td>
+                            <td><code>@user.UserId</code></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </Card>
+    }
+}
+
+@code {
+    private List<UserSummaryResponse> users = [];
+    private ApiProblem? problem;
+    private bool loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        loading = false;
+    }
+
+    private async Task LoadAsync()
+    {
+        var result = await Users.GetListAsync();
+        problem = result.Problem;
+        if (result.Ok)
+            users = (result.Value ?? [])
+                .OrderByDescending(u => u.UserId == Account.Current?.UserId)
+                .ThenBy(u => u.Login, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+    }
+}

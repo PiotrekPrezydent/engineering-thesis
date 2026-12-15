@@ -1,6 +1,13 @@
-@page "/my/plugins/servers/{ServerId:guid}"
-@inject PanelHttp Api
+@page "/my/storage/{ServerId:guid}"
+@inject StorageServersApi Servers
+@inject PluginsApi Plugins
+@inject AccessApi Access
+@inject AccountSession Account
+@inject ToastService Toasts
+@inject NavigationManager Navigation
 
+@* one storage server: its data, the change of name, address and credentials (HasAuthConfig in place of the secret),
+   its plugins, sharing and removal (409 storage_server_in_use); every change shows only when the server allows it *@
 @if (loading)
 {
     <Loading />
@@ -9,36 +16,53 @@ else if (server is null)
 {
     <PageHeader Title="Storage server" />
     <ProblemView Problem="problem" />
-    <a class="btn btn-secondary" href="/my/plugins">Back to plugins</a>
+    <p><a class="btn btn-secondary" href="/my/storage">Back to storage</a></p>
 }
 else
 {
     <PageHeader Title="@server.Name" Subtitle="@server.Url">
         @if (server.IsDefault)
         {
-            <span class="badge badge-grey">Default</span>
+            <span class="badge badge-accent">default</span>
         }
-        <a class="btn btn-secondary btn-small" href="/my/plugins">Back</a>
+        @if (CanUpload)
+        {
+            <a class="btn btn-secondary" href="/my/plugins?server=@ServerId">Upload a plugin</a>
+        }
     </PageHeader>
 
     <ProblemView Problem="problem" />
 
+    <Card Title="Server">
+        <dl class="facts">
+            <dt>Type</dt><dd><code>@server.ServerTypeName</code></dd>
+            <dt>Address</dt><dd>@server.Url</dd>
+            <dt>Credentials</dt><dd>@(server.HasAuthConfig ? "set" : "none")</dd>
+            <dt>Owner</dt><dd>@(server.OwnerId == Account.Current?.UserId ? "your account" : server.IsDefault ? "the administrator of the server" : "another account")</dd>
+            <dt>Id</dt><dd><CopyText Text="@server.Id.ToString()" /></dd>
+        </dl>
+    </Card>
+
     <Card Title="Plugins">
-        @if (items.Count == 0)
+        @if (pluginsProblem is not null)
         {
-            <EmptyState Title="No plugins yet" Text="Upload the first plugin below." />
+            <ProblemView Problem="pluginsProblem" />
+        }
+        else if (plugins.Count == 0)
+        {
+            <p class="muted">No plugins you may read are on this server.</p>
         }
         else
         {
-            <table>
-                <thead><tr><th>Name</th><th>Release</th><th>Description</th></tr></thead>
+            <table class="compact">
+                <thead><tr><th>Name</th><th>Current release</th><th>Description</th></tr></thead>
                 <tbody>
-                    @foreach (var item in items)
+                    @foreach (var plugin in plugins)
                     {
                         <tr>
-                            <td><a href="/my/plugins/@item.Id">@item.Name</a></td>
-                            <td>@item.CurrentReleaseUploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
-                            <td class="muted">@item.Description</td>
+                            <td><a href="/my/plugins/@plugin.Id">@plugin.Name</a></td>
+                            <td class="tabular">@plugin.CurrentReleaseUploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                            <td class="muted">@plugin.Description</td>
                         </tr>
                     }
                 </tbody>
@@ -46,39 +70,166 @@ else
         }
     </Card>
 
-    <UploadBox Title="Upload plugin" Description="A new plugin from a .dll file. The server checks the file and shows what is wrong with it."
-               Url="@PluginRoutes.Plugins()" ServerId="ServerId" AskName="true" ButtonText="Upload plugin"
-               SuccessText="Plugin uploaded." OnUploaded="UploadedAsync" />
+    @if (Allowed(ChangeStorageServer))
+    {
+        <Section Title="Change server" Description="Empty fields keep what is there. New credentials replace the old ones."
+                 OnSave="ChangeAsync" OnReload="LoadServerAsync">
+            <div class="split">
+                <div class="field">
+                    <label for="server-name">Name</label>
+                    <input id="server-name" class="input" @bind="name" @bind:event="oninput" />
+                </div>
+                <div class="field">
+                    <label for="server-url">Address</label>
+                    <input id="server-url" class="input" type="url" @bind="url" @bind:event="oninput" />
+                </div>
+            </div>
+            <div class="field wide">
+                <label for="server-auth">New credentials</label>
+                <input id="server-auth" class="input" type="password" autocomplete="off" @bind="authConfig" @bind:event="oninput" />
+                <span class="help">Only written: the panel never shows them again.</span>
+            </div>
+        </Section>
+    }
+
+    <SharingPanel ResourceType="@StorageServerResource" ResourceId="ServerId"
+                  Description="Accounts with the reader relation may see this server and the plugins on it." />
+
+    @if (Allowed(RemoveStorageServer) && !server.IsDefault)
+    {
+        <Section @ref="removeSection" Title="Remove server" Description="A server with plugins on it cannot be removed. Remove its plugins first." OnReload="LoadServerAsync">
+            <div>
+                <ConfirmButton Text="Remove server" ConfirmText="Yes, remove" Question="Remove this server for good?" OnConfirm="RemoveAsync" />
+            </div>
+        </Section>
+    }
 }
 
 @code {
     [Parameter] public Guid ServerId { get; set; }
 
+    // the names of the module (PluginsAuth); the contracts carry no constants for them
+    private const string StorageServerResource = "storage_server";
+    private const string ChangeStorageServer = "change_storage_server";
+    private const string RemoveStorageServer = "remove_storage_server";
+    private const string StorePlugin = "store_plugin";
+
+    private static readonly string[] Checked = [ChangeStorageServer, RemoveStorageServer, StorePlugin];
+
     private StorageServerResponse? server;
-    private List<PluginSummaryResponse> items = [];
+    private List<PluginSummaryResponse> plugins = [];
+    private HashSet<string> allowed = [];
     private ApiProblem? problem;
+    private ApiProblem? pluginsProblem;
+    private Section? removeSection;
     private bool loading = true;
+    private string name = "";
+    private string url = "";
+    private string authConfig = "";
+    private Guid loadedId;
+    private bool removed;
+    private int reads;
+
+    private bool Allowed(string permission) => allowed.Contains(permission);
+    // a plugin without a server goes to the default one, so anybody may upload there
+    private bool CanUpload => server is not null && (server.IsDefault || Allowed(StorePlugin));
 
     protected override async Task OnParametersSetAsync()
     {
+        if (loadedId == ServerId && server is not null)
+            return;
+
+        loadedId = ServerId;
         loading = true;
+        server = null;
         await LoadAsync();
         loading = false;
     }
 
-    private Task UploadedAsync(Guid id) => LoadAsync();
-
+    // the server, its plugins and what the account may do with it
     private async Task LoadAsync()
     {
-        var found = await Api.GetAsync<StorageServerResponse>(StorageServerRoutes.StorageServer(ServerId));
-        problem = found.Problem;
-        server = found.Value;
-        if (server is null)
+        var read = ++reads;
+        var serverTask = Servers.GetAsync(ServerId);
+        var pluginsTask = Plugins.GetListAsync(ServerId);
+        var checkTasks = Checked.Select(permission => Access.CheckAsync(StorageServerResource, permission, ServerId)).ToArray();
+        var result = await serverTask;
+        var pluginList = await pluginsTask;
+        var checks = await Task.WhenAll(checkTasks);
+        if (read != reads)
             return;
 
-        var plugins = await Api.GetListAsync<PluginSummaryResponse>(PluginRoutes.Plugins(ServerId));
-        problem = plugins.Problem;
-        if (plugins.Ok)
-            items = plugins.Value ?? [];
+        problem = result.Problem ?? checks.FirstOrDefault(c => !c.Ok)?.Problem;
+        allowed = Checked.Where((_, i) => checks[i].Value?.Allowed == true).ToHashSet();
+        SetPlugins(pluginList);
+        SetServer(result.Value);
     }
+
+    private async Task LoadServerAsync()
+    {
+        // after the removal the page goes away, there is nothing to read
+        if (removed)
+            return;
+
+        var read = ++reads;
+        var result = await Servers.GetAsync(ServerId);
+        if (read != reads)
+            return;
+
+        problem = result.Problem;
+        SetServer(result.Value);
+    }
+
+    private void SetPlugins(ApiResult<List<PluginSummaryResponse>> result)
+    {
+        pluginsProblem = result.Problem;
+        plugins = (result.Value ?? []).OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    // the fields keep what is typed until the server changes
+    private void SetServer(StorageServerResponse? value)
+    {
+        if (value is not null && (value.Name != server?.Name || value.Url != server?.Url))
+        {
+            name = value.Name;
+            url = value.Url;
+        }
+        server = value;
+    }
+
+    private async Task<ApiResult> ChangeAsync()
+    {
+        var newName = name.Trim();
+        var newUrl = url.Trim();
+        if (newUrl.Length > 0 && (!Uri.TryCreate(newUrl, UriKind.Absolute, out var address)
+                                  || (address.Scheme != Uri.UriSchemeHttp && address.Scheme != Uri.UriSchemeHttps)))
+            return ApiResult.Fail(ApiProblem.Local("Enter an absolute http or https address."));
+
+        var request = new ChangeStorageServerRequest(
+            newName.Length == 0 || newName == server!.Name ? null : newName,
+            newUrl.Length == 0 || newUrl == server!.Url ? null : newUrl,
+            authConfig.Length == 0 ? null : authConfig);
+        if (request is { Name: null, Url: null, AuthConfig: null })
+            return ApiResult.Fail(ApiProblem.Local("Nothing changed."));
+
+        var result = await Servers.ChangeAsync(ServerId, request);
+        if (result.Ok)
+        {
+            authConfig = "";
+            Toasts.Success("Server changed.");
+        }
+        return result;
+    }
+
+    private Task RemoveAsync() => removeSection!.RunAsync(async () =>
+    {
+        var result = await Servers.RemoveAsync(ServerId);
+        if (result.Ok)
+        {
+            removed = true;
+            Toasts.Success("Server removed.");
+            Navigation.NavigateTo("/my/storage");
+        }
+        return result;
+    });
 }

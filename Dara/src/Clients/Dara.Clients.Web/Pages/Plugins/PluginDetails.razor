@@ -1,7 +1,11 @@
 @page "/my/plugins/{PluginId:guid}"
-@inject PanelHttp Api
+@inject PluginsApi Plugins
+@inject AccessApi Access
 @inject ToastService Toasts
 
+@* one plugin: name and description, releases and the upload of a new one, the methods of the current release with
+   their documentation, sharing and removal; every change shows only when the server allows it (GET
+   /authorization/check per permission), and only the documentation of the current release can be changed *@
 @if (loading)
 {
     <Loading />
@@ -10,92 +14,120 @@ else if (plugin is null)
 {
     <PageHeader Title="Plugin" />
     <ProblemView Problem="problem" />
-    <a class="btn btn-secondary" href="/my/plugins">Back to plugins</a>
+    <p><a class="btn btn-secondary" href="/my/plugins">Back to the plugins</a></p>
 }
 else
 {
-    <PageHeader Title="@plugin.Name" Subtitle="@($"Release of {CurrentRelease}")">
+    <PageHeader Title="@plugin.Name" Subtitle="@Subtitle">
         @if (plugin.IsRemoved)
         {
-            <span class="badge badge-red">Removed</span>
+            <span class="badge badge-danger">removed</span>
         }
-        <a class="btn btn-secondary btn-small" href="/my/plugins/servers/@plugin.ServerId">Back to the server</a>
+        <a class="btn btn-ghost" href="/my/storage/@plugin.ServerId">Storage server</a>
     </PageHeader>
 
+    <ProblemView Problem="problem" />
     @if (plugin.IsRemoved)
     {
-        <div class="problem">This plugin was removed. It is read only.</div>
+        <p class="notice">This plugin was removed. Clients uninstall it and it is read only.</p>
     }
 
-    <Section Title="Details" OnSave="@(readOnly ? null : SaveDetailsAsync)" OnReload="LoadAsync">
-        <div class="field">
-            <label for="plugin-name">Name</label>
-            <input id="plugin-name" class="input" @bind="name" @bind:event="oninput" disabled="@readOnly" />
-        </div>
-        <div class="field">
-            <label for="plugin-description">Description</label>
-            <input id="plugin-description" class="input" @bind="description" @bind:event="oninput" disabled="@readOnly" />
-        </div>
-    </Section>
+    @if (Can(ChangePlugin))
+    {
+        <Section Title="Details" Description="The name and the description people see; the model reads the documentation of the methods."
+                 OnSave="SaveDetailsAsync" OnReload="LoadPluginAsync">
+            <div class="field">
+                <label for="plugin-name">Name</label>
+                <input id="plugin-name" class="input" @bind="name" @bind:event="oninput" />
+            </div>
+            <div class="field wide">
+                <label for="plugin-description">Description</label>
+                <input id="plugin-description" class="input" @bind="description" @bind:event="oninput" />
+            </div>
+        </Section>
+    }
+    else if (!string.IsNullOrWhiteSpace(plugin.Description))
+    {
+        <Card Title="Details">
+            <p>@plugin.Description</p>
+        </Card>
+    }
 
     <Card Title="Releases">
-        <table>
+        <table class="compact">
             <thead><tr><th>Uploaded</th><th>Hash</th><th></th></tr></thead>
             <tbody>
                 @foreach (var release in plugin.Releases.OrderByDescending(r => r.UploadedAt))
                 {
                     <tr>
-                        <td>@release.UploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
-                        <td><code>@Short(release.Hash)</code></td>
-                        <td>@if (release.Id == plugin.CurrentReleaseId) { <span class="badge badge-green">Current</span> }</td>
+                        <td class="tabular">@release.UploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                        <td><code title="@release.Hash">@Short(release.Hash)</code></td>
+                        <td>
+                            @if (release.Id == plugin.CurrentReleaseId)
+                            {
+                                <span class="badge badge-accent">current</span>
+                            }
+                        </td>
                     </tr>
                 }
             </tbody>
         </table>
     </Card>
 
-    @if (!readOnly)
+    @if (Can(PublishPluginRelease))
     {
-        <UploadBox Title="Upload new release" Description="A new version of this plugin from a .dll file."
-                   Url="@PluginRoutes.Releases(PluginId)" ButtonText="Upload release"
-                   SuccessText="Release uploaded." OnUploaded="UploadedAsync" />
+        <UploadBox Title="Upload a release" PluginId="PluginId" ButtonText="Upload release" SuccessText="Release uploaded."
+                   Description="A new .dll of this plugin. It gets a copy of the current documentation without the methods it no longer has. Clients of your account update to it at once, others when they agree."
+                   OnUploaded="UploadedAsync" />
     }
 
-    <Section Title="Methods" Description="Descriptions are shown to the assistant. Types and defaults come from the file and are read only."
-             SaveLabel="Save documentation" OnSave="@(readOnly ? null : SaveDocumentationAsync)" OnReload="LoadAsync">
+    <Section Title="Methods" SaveLabel="Save documentation" OnSave="@(CanDocument ? SaveDocumentationAsync : null)" OnReload="LoadPluginAsync"
+             Description="@MethodsText">
         @if (plugin.Methods.Count == 0)
         {
-            <p class="muted">This plugin has no methods.</p>
+            <p class="muted">The current release has no methods.</p>
         }
         @foreach (var method in plugin.Methods)
         {
             <details class="fn-card">
-                <summary><strong>@method.Key</strong> <span class="muted">(@method.Parameters.Count @(method.Parameters.Count == 1 ? "parameter" : "parameters"))</span></summary>
+                <summary><code>@Signature(method)</code></summary>
                 <div class="fn-body">
-                    <div class="field wide">
-                        <label>Description</label>
-                        <input class="input" @bind="methodDescriptions[method.Key]" @bind:event="oninput" disabled="@readOnly" />
-                    </div>
-                    @if (method.Returns is not null)
+                    <p class="muted small">@method.TypeFullName, key <code>@method.Key</code></p>
+                    @if (CanDocument)
                     {
-                        <p class="small">Returns <code>@TypeText.Describe(method.Returns)</code></p>
+                        <div class="field wide">
+                            <label for="@($"method-{method.Key}")">Description</label>
+                            <input id="@($"method-{method.Key}")" class="input" @bind="methodDescriptions[method.Key]" @bind:event="oninput" />
+                        </div>
+                    }
+                    else
+                    {
+                        <p>@(string.IsNullOrWhiteSpace(method.Description) ? "No description." : method.Description)</p>
                     }
                     @if (method.Parameters.Count > 0)
                     {
                         <table class="compact">
-                            <thead><tr><th>Parameter</th><th>Type</th><th>Required</th><th>Default</th><th>Description</th><th>Configurable</th><th>Hidden</th></tr></thead>
+                            <thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>Description</th><th>Configurable</th><th>Hidden</th></tr></thead>
                             <tbody>
                                 @foreach (var parameter in method.Parameters)
                                 {
                                     var key = Key(method.Key, parameter.Name);
                                     <tr>
-                                        <td><code>@parameter.Name</code></td>
+                                        <td><code>@parameter.Name</code>@(parameter.IsRequired ? "" : "?")</td>
                                         <td class="small"><code>@TypeText.Describe(parameter.Type)</code></td>
-                                        <td>@(parameter.IsRequired ? "Yes" : "No")</td>
                                         <td><code>@parameter.DefaultJson</code></td>
-                                        <td><input class="input" @bind="parameterDescriptions[key]" @bind:event="oninput" disabled="@readOnly" /></td>
-                                        <td><input type="checkbox" @bind="configurable[key]" disabled="@readOnly" /></td>
-                                        <td><input type="checkbox" @bind="hidden[key]" disabled="@readOnly" /></td>
+                                        @if (CanDocument)
+                                        {
+                                            <td><input class="input" aria-label="@($"Description of {parameter.Name}")" @bind="parameterDescriptions[key]" @bind:event="oninput" /></td>
+                                            <td><input type="checkbox" aria-label="@($"{parameter.Name} is configurable")" @bind="configurable[key]" /></td>
+                                            <td><input type="checkbox" aria-label="@($"{parameter.Name} is hidden")" @bind="hidden[key]" /></td>
+                                        }
+                                        else
+                                        {
+                                            <td>@parameter.Description</td>
+                                            <td>@(parameter.IsConfigurable ? "yes" : "no")</td>
+                                            <td>@(parameter.IsHidden ? "yes" : "no")</td>
+                                        }
                                     </tr>
                                 }
                             </tbody>
@@ -106,11 +138,17 @@ else
         }
     </Section>
 
-    @if (!readOnly)
+    @if (!plugin.IsRemoved)
     {
-        <Section @ref="dangerSection" Title="Danger zone" Description="Removing a plugin uninstalls it from the clients that have it." OnReload="LoadAsync">
+        <SharingPanel ResourceType="@PluginResource" ResourceId="PluginId"
+                      Description="Accounts with the reader relation may see this plugin and install it on their clients." />
+    }
+
+    @if (Can(RemovePlugin))
+    {
+        <Section @ref="removeSection" Title="Remove plugin" Description="The clients that have it uninstall it. The plugin stays read only." OnReload="LoadPluginAsync">
             <div>
-                <ConfirmButton Text="Remove plugin" ConfirmText="Yes, remove" Question="Remove this plugin for good?" OnConfirm="RemovePluginAsync" />
+                <ConfirmButton Text="Remove plugin" ConfirmText="Yes, remove" Question="Remove this plugin for good?" OnConfirm="RemoveAsync" />
             </div>
         </Section>
     }
@@ -119,24 +157,55 @@ else
 @code {
     [Parameter] public Guid PluginId { get; set; }
 
+    // the names of the module (PluginsAuth); the contracts carry no constants for them
+    private const string PluginResource = "plugin";
+    private const string ChangePlugin = "change_plugin";
+    private const string ChangePluginDocumentation = "change_plugin_documentation";
+    private const string PublishPluginRelease = "publish_plugin_release";
+    private const string RemovePlugin = "remove_plugin";
+
+    private static readonly string[] Checked = [ChangePlugin, ChangePluginDocumentation, PublishPluginRelease, RemovePlugin];
+
     private PluginDetailsResponse? plugin;
+    private HashSet<string> allowed = [];
     private ApiProblem? problem;
     private bool loading = true;
     private string name = "";
     private string description = "";
-    private Section? dangerSection;
+    private Section? removeSection;
+    private Guid loadedId;
+    private int reads;
     private readonly Dictionary<string, string> methodDescriptions = [];
     private readonly Dictionary<string, string> parameterDescriptions = [];
     private readonly Dictionary<string, bool> configurable = [];
     private readonly Dictionary<string, bool> hidden = [];
 
-    private bool readOnly => plugin?.IsRemoved ?? true;
+    // a removed plugin is read only, whatever the relations say
+    private bool Can(string permission) => plugin is { IsRemoved: false } && allowed.Contains(permission);
+    private bool CanDocument => Can(ChangePluginDocumentation);
 
-    private string CurrentRelease => plugin?.Releases.FirstOrDefault(r => r.Id == plugin.CurrentReleaseId)?.UploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "-";
+    private string Subtitle
+    {
+        get
+        {
+            var current = plugin!.Releases.FirstOrDefault(r => r.Id == plugin.CurrentReleaseId);
+            var releases = plugin.Releases.Count == 1 ? "1 release" : $"{plugin.Releases.Count} releases";
+            return current is null ? releases : $"{releases}, current uploaded {current.UploadedAt.ToLocalTime():yyyy-MM-dd HH:mm}";
+        }
+    }
+
+    private string MethodsText => CanDocument
+        ? "The documentation of the current release: the model reads the descriptions. A configurable parameter can get a value in an installation; the model never sees a hidden one."
+        : "The methods of the current release and their documentation.";
 
     protected override async Task OnParametersSetAsync()
     {
+        if (loadedId == PluginId && plugin is not null)
+            return;
+
+        loadedId = PluginId;
         loading = true;
+        plugin = null;
         await LoadAsync();
         loading = false;
     }
@@ -145,21 +214,60 @@ else
 
     private static string Short(string hash) => hash.Length > 12 ? hash[..12] : hash;
 
+    private static string Signature(MethodResponse method)
+    {
+        var parameters = string.Join(", ", method.Parameters.Select(p => $"{TypeText.Describe(p.Type)} {p.Name}"));
+        var returns = method.Returns is null ? "void" : TypeText.Describe(method.Returns);
+        return $"{returns} {method.Name}({parameters})";
+    }
+
+    // the plugin and what the account may do with it
     private async Task LoadAsync()
     {
-        var result = await Api.GetAsync<PluginDetailsResponse>(PluginRoutes.Plugin(PluginId));
-        problem = result.Problem;
-        plugin = result.Value;
-        if (plugin is null)
+        var read = ++reads;
+        var pluginTask = Plugins.GetAsync(PluginId);
+        var checkTasks = Checked.Select(permission => Access.CheckAsync(PluginResource, permission, PluginId)).ToArray();
+        var result = await pluginTask;
+        var checks = await Task.WhenAll(checkTasks);
+        if (read != reads)
             return;
 
-        name = plugin.Name;
-        description = plugin.Description ?? "";
+        problem = result.Problem ?? checks.FirstOrDefault(c => !c.Ok)?.Problem;
+        allowed = Checked.Where((_, i) => checks[i].Value?.Allowed == true).ToHashSet();
+        SetPlugin(result.Value);
+    }
+
+    private async Task LoadPluginAsync()
+    {
+        var read = ++reads;
+        var result = await Plugins.GetAsync(PluginId);
+        if (read != reads)
+            return;
+
+        problem = result.Problem;
+        SetPlugin(result.Value);
+    }
+
+    // the fields keep what is typed until the plugin changes on the server
+    private void SetPlugin(PluginDetailsResponse? value)
+    {
+        if (value is null)
+        {
+            plugin = value;
+            return;
+        }
+
+        if (value.Name != plugin?.Name || value.Description != plugin?.Description)
+        {
+            name = value.Name;
+            description = value.Description ?? "";
+        }
+
         methodDescriptions.Clear();
         parameterDescriptions.Clear();
         configurable.Clear();
         hidden.Clear();
-        foreach (var method in plugin.Methods)
+        foreach (var method in value.Methods)
         {
             methodDescriptions[method.Key] = method.Description ?? "";
             foreach (var parameter in method.Parameters)
@@ -170,15 +278,26 @@ else
                 hidden[key] = parameter.IsHidden;
             }
         }
+
+        plugin = value;
     }
 
-    private Task UploadedAsync(Guid id) => LoadAsync();
+    private Task UploadedAsync(Guid releaseId) => LoadPluginAsync();
 
     private async Task<ApiResult> SaveDetailsAsync()
     {
-        if (string.IsNullOrWhiteSpace(name))
+        var newName = name.Trim();
+        if (newName.Length == 0)
             return ApiResult.Fail(ApiProblem.Local("Enter a name."));
-        var result = await Api.PatchAsync(PluginRoutes.Plugin(PluginId), new ChangePluginRequest(name.Trim(), description.Trim()));
+
+        var newDescription = description.Trim();
+        var request = new ChangePluginRequest(
+            newName == plugin!.Name ? null : newName,
+            newDescription == (plugin.Description ?? "") ? null : newDescription);
+        if (request is { Name: null, Description: null })
+            return ApiResult.Fail(ApiProblem.Local("Nothing changed."));
+
+        var result = await Plugins.ChangeAsync(PluginId, request);
         if (result.Ok)
             Toasts.Success("Details saved.");
         return result;
@@ -188,26 +307,23 @@ else
     private async Task<ApiResult> SaveDocumentationAsync()
     {
         var methods = plugin!.Methods
-            .Select(m => new MethodDocumentationRequest(m.Key, methodDescriptions[m.Key], m.Parameters
+            .Select(m => new MethodDocumentationRequest(m.Key, methodDescriptions[m.Key].Trim(), m.Parameters
                 .Select(p =>
                 {
                     var key = Key(m.Key, p.Name);
-                    return new ParameterDocumentationRequest(p.Name, parameterDescriptions[key], configurable[key], hidden[key]);
+                    return new ParameterDocumentationRequest(p.Name, parameterDescriptions[key].Trim(), configurable[key], hidden[key]);
                 })
                 .ToList()))
             .ToList();
-        var result = await Api.PutAsync(PluginRoutes.Documentation(PluginId), new ChangeDocumentationRequest(methods));
+        var result = await Plugins.ChangeDocumentationAsync(PluginId, new ChangeDocumentationRequest(methods));
         if (result.Ok)
-        {
             Toasts.Success("Documentation saved.");
-            await LoadAsync();
-        }
         return result;
     }
 
-    private Task RemovePluginAsync() => dangerSection!.RunAsync(async () =>
+    private Task RemoveAsync() => removeSection!.RunAsync(async () =>
     {
-        var result = await Api.DeleteAsync(PluginRoutes.Plugin(PluginId));
+        var result = await Plugins.RemoveAsync(PluginId);
         if (result.Ok)
             Toasts.Success("Plugin removed.");
         return result;

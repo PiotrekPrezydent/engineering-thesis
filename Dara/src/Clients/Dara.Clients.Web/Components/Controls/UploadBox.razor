@@ -1,7 +1,9 @@
-@inject PanelHttp Api
-@inject AntiforgeryTokenStore Antiforgery
+@inject PluginsApi Plugins
 @inject ToastService Toasts
 
+@* the upload of a .dll: a new plugin (name, description and the storage server; the default one sends no server) or,
+   with PluginId, a new release of that plugin; the server checks the file and its size (400 plugin_rejected with the
+   problems of the file, 413 file_too_large) *@
 <section class="card section">
     <header class="card-head">
         <div>
@@ -13,21 +15,36 @@
         </div>
     </header>
     <form class="card-body" @onsubmit="UploadAsync" @onsubmit:preventDefault>
-        @if (AskName)
+        @if (PluginId is null)
         {
-            <div class="field">
-                <label>Name</label>
-                <input class="input" @bind="name" @bind:event="oninput" disabled="@busy" />
+            <div class="split">
+                <div class="field">
+                    <label for="upload-name">Name</label>
+                    <input id="upload-name" class="input" @bind="name" @bind:event="oninput" disabled="@busy" />
+                </div>
+                @if (Servers is { Count: > 0 })
+                {
+                    <div class="field">
+                        <label for="upload-server">Storage server</label>
+                        <select id="upload-server" class="input" @bind="serverChoice" disabled="@busy">
+                            @foreach (var server in Servers)
+                            {
+                                <option value="@(server.IsDefault ? DefaultChoice : server.Id.ToString())">@server.Name@(server.IsDefault ? " (default)" : "")</option>
+                            }
+                        </select>
+                    </div>
+                }
+            </div>
+            <div class="field wide">
+                <label for="upload-description">Description (optional)</label>
+                <input id="upload-description" class="input" @bind="description" @bind:event="oninput" disabled="@busy" />
             </div>
         }
         <div class="field">
-            <label>File (.dll, up to @(MaxBytes / 1024 / 1024) MB)</label>
-            <InputFile @key="inputKey" class="input" accept=".dll" OnChange="Picked" disabled="@busy" />
+            <label for="upload-file">File (.dll)</label>
+            <InputFile @key="inputKey" id="upload-file" class="input" accept=".dll" OnChange="Picked" disabled="@busy" />
         </div>
-        @if (problem is not null)
-        {
-            <ProblemView Problem="problem" />
-        }
+        <ProblemView Problem="problem" />
         <div class="form-actions">
             <button type="submit" class="btn btn-primary @(busy ? "is-busy" : "")" disabled="@(busy || file is null)">@ButtonText</button>
         </div>
@@ -35,44 +52,61 @@
 </section>
 
 @code {
-    public const long MaxBytes = 10 * 1024 * 1024;
+    // the most the panel reads into memory; the server has its own, smaller limit (413 file_too_large)
+    private const long ReadLimit = 64 * 1024 * 1024;
+    private const string DefaultChoice = "";
 
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter] public string? Description { get; set; }
-    [Parameter, EditorRequired] public string Url { get; set; } = "";
-    [Parameter] public bool AskName { get; set; }
-    // the storage server of a new plugin, without it the default one
+    // set: a new release of this plugin; not set: a new plugin
+    [Parameter] public Guid? PluginId { get; set; }
+    // the storage servers a new plugin may go to (the default one first); none: the default one
+    [Parameter] public IReadOnlyList<StorageServerResponse>? Servers { get; set; }
+    // the server chosen at the start
     [Parameter] public Guid? ServerId { get; set; }
     [Parameter] public string ButtonText { get; set; } = "Upload";
     [Parameter] public string SuccessText { get; set; } = "Uploaded.";
-    // raised after every upload, ok or not, so the parent reads its data again (id of the created thing, empty on error)
+    // raised after an upload the server took, with the id of the created plugin or release
     [Parameter] public EventCallback<Guid> OnUploaded { get; set; }
 
     private IBrowserFile? file;
     private string name = "";
+    private string description = "";
+    private string serverChoice = DefaultChoice;
+    private (Guid? Id, int Count) chosenFrom = (null, -1);
     private bool busy;
     private ApiProblem? problem;
     private int inputKey;
 
+    // the server of the start, once the list of servers is there
+    protected override void OnParametersSet()
+    {
+        var from = (ServerId, Servers?.Count ?? 0);
+        if (chosenFrom == from)
+            return;
+
+        chosenFrom = from;
+        serverChoice = Servers?.FirstOrDefault(s => s.Id == ServerId && !s.IsDefault)?.Id.ToString() ?? DefaultChoice;
+    }
+
     private void Picked(InputFileChangeEventArgs args)
     {
         file = args.File;
-        problem = file.Size > MaxBytes ? TooLarge() : null;
+        problem = file.Size > ReadLimit ? TooLarge() : null;
     }
 
-    private static ApiProblem TooLarge() => new("file_too_large", null,
-        $"The plugin file is larger than the limit of {MaxBytes} bytes ({MaxBytes / 1024.0 / 1024.0:0.##} MB)", null, 413, []);
+    private static ApiProblem TooLarge() => ApiProblem.Local($"The file is larger than {ReadLimit / 1024 / 1024} MB, the most the panel sends.");
 
     private async Task UploadAsync()
     {
         if (busy || file is null)
             return;
-        if (file.Size > MaxBytes)
+        if (file.Size > ReadLimit)
         {
             problem = TooLarge();
             return;
         }
-        if (AskName && string.IsNullOrWhiteSpace(name))
+        if (PluginId is null && string.IsNullOrWhiteSpace(name))
         {
             problem = ApiProblem.Local("Enter a name.");
             return;
@@ -84,27 +118,17 @@
         try
         {
             byte[] bytes;
-            await using (var stream = file.OpenReadStream(MaxBytes + 1))
+            await using (var stream = file.OpenReadStream(ReadLimit))
             using (var buffer = new MemoryStream())
             {
                 await stream.CopyToAsync(buffer);
                 bytes = buffer.ToArray();
             }
 
-            var fileName = file.Name;
-            var nameValue = name.Trim();
-            var result = await Antiforgery.SendFormAsync<CreatedResponse>(() =>
-            {
-                var form = new MultipartFormDataContent();
-                if (AskName)
-                    form.Add(new StringContent(nameValue), PluginFormFields.Name);
-                if (ServerId is { } serverId)
-                    form.Add(new StringContent(serverId.ToString()), PluginFormFields.ServerId);
-                var content = new ByteArrayContent(bytes);
-                content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
-                form.Add(content, PluginFormFields.File, fileName);
-                return new HttpRequestMessage(HttpMethod.Post, Url) { Content = form };
-            });
+            var result = PluginId is { } pluginId
+                ? await Plugins.UploadReleaseAsync(pluginId, file.Name, bytes)
+                : await Plugins.AddAsync(file.Name, bytes, name.Trim(), NullIfEmpty(description),
+                    Guid.TryParse(serverChoice, out var serverId) ? serverId : null);
 
             problem = result.Problem;
             if (result.Ok)
@@ -112,9 +136,10 @@
                 Toasts.Success(SuccessText);
                 file = null;
                 name = "";
+                description = "";
                 inputKey++;
+                await OnUploaded.InvokeAsync(result.Value?.Id ?? Guid.Empty);
             }
-            await OnUploaded.InvokeAsync(result.Value?.Id ?? Guid.Empty);
         }
         catch (IOException)
         {
@@ -125,4 +150,6 @@
             busy = false;
         }
     }
+
+    private static string? NullIfEmpty(string text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 }

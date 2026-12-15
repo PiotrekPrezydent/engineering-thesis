@@ -1,0 +1,151 @@
+@page "/my/storage"
+@implements IDisposable
+@inject StorageServersApi Servers
+@inject AccountSession Account
+@inject PanelHubEvents Events
+@inject PanelHub Hub
+@inject ToastService Toasts
+@inject NavigationManager Navigation
+
+@* the storage servers of plugin files: the default one and those the account has a relation to, and the registration
+   of an own server (the credentials are only written, the answers say only whether there are some) *@
+<PageHeader Title="Storage" Subtitle="Servers that keep the files of plugins. Plugins without a server go to the default one.">
+    <button type="button" class="btn btn-ghost" @onclick="LoadAsync">Refresh</button>
+</PageHeader>
+
+@if (loading)
+{
+    <Loading />
+}
+else
+{
+    <ProblemView Problem="problem" />
+    @if (servers.Count > 0)
+    {
+        <Card>
+            <table>
+                <thead><tr><th>Name</th><th>Type</th><th>Address</th><th class="num">Plugins</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var server in servers)
+                    {
+                        <tr>
+                            <td><a href="/my/storage/@server.Id">@server.Name</a></td>
+                            <td><code>@server.ServerTypeName</code></td>
+                            <td class="small">@server.Url</td>
+                            <td class="num">@server.LivePluginCount</td>
+                            <td>
+                                @if (server.IsDefault)
+                                {
+                                    <span class="badge badge-accent badge-gap">default</span>
+                                }
+                                @if (server.OwnerId == Account.Current?.UserId)
+                                {
+                                    <span class="badge badge-neutral badge-gap">yours</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </Card>
+    }
+    else if (problem is null)
+    {
+        <EmptyState Title="No storage servers" Text="Register a server below to keep the files of your plugins on it." />
+    }
+
+    <Section Title="Register server" SaveLabel="Register server" OnSave="RegisterAsync" OnReload="LoadAsync"
+             Description="Your account owns the server. The server of Dara knows the type dara-storage; another type is refused.">
+        <div class="split">
+            <div class="field">
+                <label for="server-name">Name</label>
+                <input id="server-name" class="input" @bind="name" @bind:event="oninput" />
+            </div>
+            <div class="field">
+                <label for="server-type">Type</label>
+                <input id="server-type" class="input code" list="server-types" @bind="type" @bind:event="oninput" />
+                <datalist id="server-types">
+                    @foreach (var known in servers.Select(s => s.ServerTypeName).Distinct())
+                    {
+                        <option value="@known"></option>
+                    }
+                </datalist>
+            </div>
+        </div>
+        <div class="field wide">
+            <label for="server-url">Address</label>
+            <input id="server-url" class="input" type="url" @bind="url" @bind:event="oninput" placeholder="https://" />
+        </div>
+        <div class="field wide">
+            <label for="server-auth">Credentials (optional)</label>
+            <input id="server-auth" class="input" type="password" autocomplete="off" @bind="authConfig" @bind:event="oninput" />
+            <span class="help">Only written: the panel never shows them again.</span>
+        </div>
+    </Section>
+}
+
+@code {
+    private List<StorageServerResponse> servers = [];
+    private ApiProblem? problem;
+    private bool loading = true;
+    private string name = "";
+    private string type = "";
+    private string url = "";
+    private string authConfig = "";
+    private int reads;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Events.AccessChanged += OnAccessChanged;
+        Hub.Resynced += OnResynced;
+        await LoadAsync();
+        loading = false;
+    }
+
+    private async Task LoadAsync()
+    {
+        var read = ++reads;
+        var result = await Servers.GetListAsync();
+        if (read != reads)
+            return;
+
+        problem = result.Problem;
+        if (result.Ok)
+            servers = (result.Value ?? []).OrderByDescending(s => s.IsDefault).ThenBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    private async Task<ApiResult> RegisterAsync()
+    {
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(type))
+            return ApiResult.Fail(ApiProblem.Local("Enter a name and a type."));
+        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var address) || (address.Scheme != Uri.UriSchemeHttp && address.Scheme != Uri.UriSchemeHttps))
+            return ApiResult.Fail(ApiProblem.Local("Enter an absolute http or https address."));
+
+        var request = new RegisterStorageServerRequest(name.Trim(), type.Trim(), url.Trim(), string.IsNullOrEmpty(authConfig) ? null : authConfig);
+        var result = await Servers.RegisterAsync(request);
+        if (result.Ok)
+        {
+            Toasts.Success("Server registered.");
+            name = type = url = authConfig = "";
+            if (result.Value is { } created)
+                Navigation.NavigateTo($"/my/storage/{created.Id}");
+        }
+        return result;
+    }
+
+    private void Reload() => _ = InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private void OnAccessChanged(AccessChangedNotification notification) => Reload();
+
+    private void OnResynced() => Reload();
+
+    public void Dispose()
+    {
+        Events.AccessChanged -= OnAccessChanged;
+        Hub.Resynced -= OnResynced;
+    }
+}

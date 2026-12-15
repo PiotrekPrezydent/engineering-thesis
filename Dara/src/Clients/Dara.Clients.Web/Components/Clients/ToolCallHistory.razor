@@ -79,7 +79,7 @@ else
 
 @code {
     [Parameter, EditorRequired] public ClientResponse Client { get; set; } = default!;
-    // the X-Act-As of the calls: this client, or PanelHttp.MainClient for the own client of the session
+    // the X-Act-As of the calls: this client, or ActingClientState.MainClient for the own client of the session
     [Parameter] public Guid? ActAs { get; set; }
 
     // runs read for the history: the newest page, and the details only of those with tool calls

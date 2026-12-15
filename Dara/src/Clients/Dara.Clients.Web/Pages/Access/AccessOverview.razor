@@ -1,7 +1,16 @@
 @page "/my/access"
-@inject PanelHttp Api
+@implements IDisposable
+@inject AccessApi Access
+@inject AccountSession Account
+@inject PanelHubEvents Events
+@inject PanelHub Hub
 
-<PageHeader Title="Access" Subtitle="Your relations and the schema of the server (read only)." />
+@* the relations of the account and its main client (GET /authorization/me/relations) with a link to each resource,
+   and the schema of the server with the relations an owner may grant (those with the permission
+   grant_<resource>_<relation>); reads again when a relation of the account changes *@
+<PageHeader Title="Access" Subtitle="What you have access to, and how the server decides it.">
+    <button type="button" class="btn btn-ghost" @onclick="LoadAsync">Refresh</button>
+</PageHeader>
 
 @if (loading)
 {
@@ -9,7 +18,7 @@
 }
 else
 {
-    <p class="notice-info">Access comes from relations: a permission is a sum of relations and arrows through related objects (e.g. parent->read).</p>
+    <p class="notice-info">Access comes from relations. A permission is a sum of relations, also through related resources (parent->get_storage_server). Owners share plugins and storage servers on their pages.</p>
 
     <Card Title="My relations">
         @if (relationsProblem is not null)
@@ -18,20 +27,30 @@ else
         }
         else if (relations.Count == 0)
         {
-            <EmptyState Title="No relations" />
+            <p class="muted">You have no relations.</p>
         }
         else
         {
             <table class="compact">
-                <thead><tr><th>Object type</th><th>Object id</th><th>Relation</th><th>Subject</th></tr></thead>
+                <thead><tr><th>Resource</th><th>Relation</th><th>As</th></tr></thead>
                 <tbody>
-                    @foreach (var t in relations)
+                    @foreach (var relation in relations)
                     {
+                        var link = PageOf(relation.ResourceType, relation.ResourceId);
                         <tr>
-                            <td>@t.ResourceType</td>
-                            <td><code>@t.ResourceId</code></td>
-                            <td>@t.Relation</td>
-                            <td>@t.SubjectType:<code>@t.SubjectId</code></td>
+                            <td>
+                                <span class="muted">@relation.ResourceType</span>
+                                @if (link is not null)
+                                {
+                                    <a href="@link"><code>@relation.ResourceId</code></a>
+                                }
+                                else
+                                {
+                                    <code>@relation.ResourceId</code>
+                                }
+                            </td>
+                            <td>@relation.Relation</td>
+                            <td>@SubjectText(relation)</td>
                         </tr>
                     }
                 </tbody>
@@ -46,23 +65,42 @@ else
         }
         else if (schema.Count == 0)
         {
-            <EmptyState Title="No resources" />
+            <p class="muted">The server declares no resources.</p>
         }
         else
         {
             <table class="compact">
-                <thead><tr><th>Resource type</th><th>Relations</th><th>Permissions</th></tr></thead>
+                <thead><tr><th>Resource</th><th>Relations</th><th>Grantable</th><th>Permissions</th></tr></thead>
                 <tbody>
-                    @foreach (var r in schema)
+                    @foreach (var resource in schema)
                     {
+                        var grantable = Grantable(resource);
                         <tr>
-                            <td>@r.Type</td>
-                            <td>@Badges(r.Relations.Select(x => $"{x.Name}: {string.Join(" | ", x.AllowedSubjects)}").ToList())</td>
+                            <td><code>@resource.Type</code></td>
                             <td>
-                                @foreach (var p in r.Permissions)
+                                @foreach (var relation in resource.Relations)
                                 {
-                                    <div><code>@p.Name</code> = @p.Expression</div>
+                                    <div><code>@relation.Name</code> <span class="muted small">@string.Join(" | ", relation.AllowedSubjects)</span></div>
                                 }
+                            </td>
+                            <td>
+                                @foreach (var relation in grantable)
+                                {
+                                    <span class="badge badge-accent badge-gap">@relation</span>
+                                }
+                                @if (grantable.Count == 0)
+                                {
+                                    <span class="muted">-</span>
+                                }
+                            </td>
+                            <td>
+                                <details>
+                                    <summary class="small">@resource.Permissions.Count permissions</summary>
+                                    @foreach (var permission in resource.Permissions)
+                                    {
+                                        <div class="small"><code>@permission.Name</code> = @permission.Expression</div>
+                                    }
+                                </details>
                             </td>
                         </tr>
                     }
@@ -73,34 +111,83 @@ else
 }
 
 @code {
+    // the names of the modules for the pages of their resources and for the subjects; the contracts carry none
+    private const string UserType = "user";
+    private const string ClientType = "client";
+
+    private static readonly Dictionary<string, string> ResourcePages = new()
+    {
+        ["group"] = "/my/groups/",
+        ["agent_run"] = "/my/runs/",
+        ["plugin"] = "/my/plugins/",
+        ["storage_server"] = "/my/storage/",
+        [UserType] = "/my/users/",
+        [ClientType] = "/my/clients/"
+    };
+
     private List<AccessResourceResponse> schema = [];
     private List<RelationTupleResponse> relations = [];
     private ApiProblem? schemaProblem;
     private ApiProblem? relationsProblem;
     private bool loading = true;
+    private int reads;
 
     protected override async Task OnInitializedAsync()
     {
-        var mine = await Api.GetListAsync<RelationTupleResponse>(AuthorizationRoutes.MyRelations);
-        relationsProblem = mine.Problem;
-        relations = mine.Value ?? [];
-        var all = await Api.GetListAsync<AccessResourceResponse>(AuthorizationRoutes.Schema);
-        schemaProblem = all.Problem;
-        schema = all.Value ?? [];
+        Events.AccessChanged += OnAccessChanged;
+        Hub.Resynced += OnResynced;
+        await LoadAsync();
         loading = false;
     }
 
-    private static RenderFragment Badges(IReadOnlyList<string> items) => builder =>
+    private async Task LoadAsync()
     {
-        var i = 0;
-        foreach (var item in items)
-        {
-            builder.OpenElement(i++, "span");
-            builder.AddAttribute(i++, "class", "badge badge-grey badge-gap");
-            builder.AddContent(i++, item);
-            builder.CloseElement();
-        }
-        if (items.Count == 0)
-            builder.AddContent(i, "-");
-    };
+        var read = ++reads;
+        var mineTask = Access.GetMyRelationsAsync();
+        var schemaTask = Access.GetSchemaAsync();
+        var mine = await mineTask;
+        var all = await schemaTask;
+        if (read != reads)
+            return;
+
+        relationsProblem = mine.Problem;
+        relations = (mine.Value ?? []).OrderBy(r => r.ResourceType).ThenBy(r => r.Relation).ToList();
+        schemaProblem = all.Problem;
+        schema = (all.Value ?? []).OrderBy(r => r.Type).ToList();
+    }
+
+    private static string? PageOf(string resourceType, Guid resourceId) =>
+        ResourcePages.TryGetValue(resourceType, out var prefix) ? prefix + resourceId : null;
+
+    // the api grants a relation only when the resource has the permission grant_<resource>_<relation>
+    private static List<string> Grantable(AccessResourceResponse resource) => resource.Relations
+        .Where(r => resource.Permissions.Any(p => p.Name == $"grant_{resource.Type}_{r.Name}"))
+        .Select(r => r.Name)
+        .ToList();
+
+    private string SubjectText(RelationTupleResponse relation)
+    {
+        if (relation.SubjectType == UserType && relation.SubjectId == Account.Current?.UserId)
+            return "your account";
+        if (relation.SubjectType == ClientType && relation.SubjectId == Account.MainClient?.ClientId)
+            return "the main client";
+        var type = relation.SubjectRelation is null ? relation.SubjectType : $"{relation.SubjectType}#{relation.SubjectRelation}";
+        return $"{type} {relation.SubjectId}";
+    }
+
+    private void Reload() => _ = InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private void OnAccessChanged(AccessChangedNotification notification) => Reload();
+
+    private void OnResynced() => Reload();
+
+    public void Dispose()
+    {
+        Events.AccessChanged -= OnAccessChanged;
+        Hub.Resynced -= OnResynced;
+    }
 }

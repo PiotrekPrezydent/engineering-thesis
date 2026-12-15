@@ -1,7 +1,17 @@
 @page "/my/plugins"
-@inject PanelHttp Api
+@implements IDisposable
+@inject PluginsApi Plugins
+@inject StorageServersApi Servers
+@inject AccessApi Access
+@inject PanelHubEvents Events
+@inject PanelHub Hub
+@inject NavigationManager Navigation
 
-<PageHeader Title="Plugins" Subtitle="Storage servers of plugin files. Open a server to see and upload its plugins." />
+@* the plugins the account may read (its own, shared with it, or on a storage server it may read), a filter by server,
+   and the upload of a new plugin to the default server or to a server the account may store plugins on *@
+<PageHeader Title="Plugins" Subtitle="Your plugins, the ones shared with you and the ones on storage servers you may read.">
+    <button type="button" class="btn btn-ghost" @onclick="ReloadAsync">Refresh</button>
+</PageHeader>
 
 @if (loading)
 {
@@ -9,57 +19,128 @@
 }
 else
 {
-    <ProblemView Problem="problem" />
-
-    @if (servers.Count == 0 && problem is null)
+    @if (servers.Count > 1)
     {
-        <EmptyState Title="No storage servers" Text="The server has no storage server you may use." />
-    }
-    else
-    {
-        <div class="grid">
-            @foreach (var server in servers)
-            {
-                <div class="card">
-                    <div class="card-body">
-                        <div class="row-between">
-                            <h2><a href="@ServerUrl(server)">@server.Name</a></h2>
-                            <span>
-                                @if (server.IsDefault)
-                                {
-                                    <span class="badge badge-grey badge-gap">Default</span>
-                                }
-                            </span>
-                        </div>
-                        <p class="muted">@server.LivePluginCount plugins</p>
-                        <div class="form-actions">
-                            <a class="btn btn-secondary btn-small" href="@ServerUrl(server)">Open</a>
-                        </div>
-                    </div>
-                </div>
-            }
+        <div class="field">
+            <label for="server-filter">Storage server</label>
+            <select id="server-filter" class="input" value="@(Server?.ToString() ?? "")" @onchange="Filter">
+                <option value="">All servers</option>
+                @foreach (var server in servers)
+                {
+                    <option value="@server.Id">@server.Name@(server.IsDefault ? " (default)" : "")</option>
+                }
+            </select>
         </div>
     }
+
+    <ProblemView Problem="problem" />
+    @if (plugins.Count == 0 && problem is null)
+    {
+        <EmptyState Title="No plugins" Text="Upload a plugin below, or ask its owner to share one with you." />
+    }
+    else if (plugins.Count > 0)
+    {
+        <Card>
+            <table>
+                <thead><tr><th>Name</th><th>Storage server</th><th>Current release</th><th>Description</th></tr></thead>
+                <tbody>
+                    @foreach (var plugin in plugins)
+                    {
+                        <tr>
+                            <td><a href="/my/plugins/@plugin.Id">@plugin.Name</a></td>
+                            <td><a href="/my/storage/@plugin.ServerId">@plugin.ServerName</a></td>
+                            <td class="tabular">@plugin.CurrentReleaseUploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                            <td class="muted">@plugin.Description</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </Card>
+    }
+
+    <UploadBox Title="Upload plugin" Description="A new plugin from a .dll file. The server checks the file and lists what is wrong with it."
+               Servers="uploadServers" ServerId="Server" ButtonText="Upload plugin" SuccessText="Plugin uploaded." OnUploaded="Uploaded" />
 }
 
 @code {
+    // the filter of the list, also given by the page of a storage server
+    [SupplyParameterFromQuery(Name = "server")] public Guid? Server { get; set; }
+
+    // the name of the module; the contracts carry no constants for it
+    private const string StorageServerResource = "storage_server";
+    private const string StorePlugin = "store_plugin";
+
     private List<StorageServerResponse> servers = [];
+    // the default server (an upload without a server) and the servers the account may store plugins on
+    private List<StorageServerResponse> uploadServers = [];
+    private List<PluginSummaryResponse> plugins = [];
     private ApiProblem? problem;
     private bool loading = true;
+    private int reads;
 
     protected override async Task OnInitializedAsync()
     {
-        await LoadAsync();
+        Events.AccessChanged += OnAccessChanged;
+        Hub.Resynced += OnResynced;
+        await LoadServersAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadPluginsAsync();
         loading = false;
     }
 
-    private static string ServerUrl(StorageServerResponse server) => $"/my/plugins/servers/{server.Id}";
-
-    private async Task LoadAsync()
+    private async Task ReloadAsync()
     {
-        var result = await Api.GetListAsync<StorageServerResponse>(StorageServerRoutes.StorageServers);
+        await LoadServersAsync();
+        await LoadPluginsAsync();
+    }
+
+    private async Task LoadServersAsync()
+    {
+        var result = await Servers.GetListAsync();
+        servers = (result.Value ?? []).OrderByDescending(s => s.IsDefault).ThenBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var others = servers.Where(s => !s.IsDefault).ToList();
+        var checks = await Task.WhenAll(others.Select(s => Access.CheckAsync(StorageServerResource, StorePlugin, s.Id)));
+        var allowed = others.Where((_, i) => checks[i].Value?.Allowed == true).ToHashSet();
+        uploadServers = servers.Where(s => s.IsDefault || allowed.Contains(s)).ToList();
+    }
+
+    private async Task LoadPluginsAsync()
+    {
+        var read = ++reads;
+        var result = await Plugins.GetListAsync(Server);
+        if (read != reads)
+            return;
+
         problem = result.Problem;
         if (result.Ok)
-            servers = result.Value ?? [];
+            plugins = (result.Value ?? []).OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    // the filter lives in the address, so a link to the page of a server opens the list of that server
+    private void Filter(ChangeEventArgs args)
+    {
+        var server = Guid.TryParse(args.Value?.ToString(), out var id) ? id : (Guid?)null;
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("server", server));
+    }
+
+    private void Uploaded(Guid pluginId) => Navigation.NavigateTo($"/my/plugins/{pluginId}");
+
+    private void Reload() => _ = InvokeAsync(async () =>
+    {
+        await ReloadAsync();
+        StateHasChanged();
+    });
+
+    private void OnAccessChanged(AccessChangedNotification notification) => Reload();
+
+    private void OnResynced() => Reload();
+
+    public void Dispose()
+    {
+        Events.AccessChanged -= OnAccessChanged;
+        Hub.Resynced -= OnResynced;
     }
 }

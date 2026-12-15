@@ -1,0 +1,169 @@
+@page "/my/users/{UserId:guid}"
+@implements IDisposable
+@inject UsersApi Users
+@inject AccountSession Account
+@inject ActingClientState Acting
+@inject PanelHubEvents Events
+@inject PanelHub Hub
+@inject ToastService Toasts
+
+@* one account and the clients of it the account may see (UserResponse); every client but the main one has Control,
+   which asks the server to let the panel act as it (ActingClientState); the server decides who may *@
+@if (loading)
+{
+    <Loading />
+}
+else if (user is null)
+{
+    <PageHeader Title="User" />
+    <ProblemView Problem="problem" />
+    <p><a class="btn btn-secondary" href="/my/users">Back to the users</a></p>
+}
+else
+{
+    <PageHeader Title="@user.Login" Subtitle="@(Mine ? "Your account and its clients." : "An account and the clients of it you may see.")">
+        @if (Mine)
+        {
+            <span class="badge badge-accent">you</span>
+        }
+        <button type="button" class="btn btn-ghost" @onclick="LoadAsync">Refresh</button>
+    </PageHeader>
+
+    <ProblemView Problem="problem" />
+    <ProblemView Problem="controlProblem" />
+
+    <Card Title="Clients">
+        @if (user.Clients.Count == 0)
+        {
+            <p class="muted">You see no client of this account.</p>
+        }
+        else
+        {
+            <table>
+                <thead><tr><th>Name</th><th>Kind</th><th>Device</th><th>State</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var client in Ordered)
+                    {
+                        <tr>
+                            <td>
+                                @if (Mine)
+                                {
+                                    <a href="/my/clients/@client.ClientId">@client.Name</a>
+                                }
+                                else
+                                {
+                                    @client.Name
+                                }
+                                @if (client.ClientId == user.MainClientId)
+                                {
+                                    <span class="badge badge-accent badge-gap">main</span>
+                                }
+                            </td>
+                            <td>@client.Kind</td>
+                            <td>@client.ClientDeviceType</td>
+                            <td><StatusBadge Connected="client.IsConnected" Revoked="client.IsRevoked" /></td>
+                            <td class="num">
+                                @if (Acting.ActingClientId == client.ClientId)
+                                {
+                                    <button type="button" class="btn btn-secondary btn-small" @onclick="Acting.Reset">Stop</button>
+                                }
+                                else if (client.ClientId != user.MainClientId && !client.IsRevoked)
+                                {
+                                    <button type="button" class="btn btn-secondary btn-small @(controlling == client.ClientId ? "is-busy" : "")"
+                                            disabled="@(controlling is not null)" @onclick="() => ControlAsync(client)">Control</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </Card>
+}
+
+@code {
+    [Parameter] public Guid UserId { get; set; }
+
+    private UserResponse? user;
+    private ApiProblem? problem;
+    private ApiProblem? controlProblem;
+    private Guid? controlling;
+    private bool loading = true;
+    private Guid loadedId;
+    private int reads;
+
+    private bool Mine => user?.UserId == Account.Current?.UserId;
+
+    private IEnumerable<ClientResponse> Ordered => user!.Clients
+        .OrderByDescending(c => c.ClientId == user.MainClientId)
+        .ThenBy(c => c.IsRevoked)
+        .ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase);
+
+    protected override void OnInitialized()
+    {
+        Events.ClientRegistered += OnClientRegistered;
+        Events.ClientRenamed += OnClientRenamed;
+        Events.ClientRevoked += OnClientRevoked;
+        Hub.Resynced += OnResynced;
+        Acting.Changed += OnActingChanged;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedId == UserId && user is not null)
+            return;
+
+        loadedId = UserId;
+        loading = true;
+        user = null;
+        controlProblem = null;
+        await LoadAsync();
+        loading = false;
+    }
+
+    private async Task LoadAsync()
+    {
+        var read = ++reads;
+        var result = await Users.GetAsync(UserId);
+        if (read != reads)
+            return;
+
+        problem = result.Problem;
+        user = result.Value ?? user;
+    }
+
+    // the server answers with the client or refuses; the panel then stays with the client it acts as
+    private async Task ControlAsync(ClientResponse client)
+    {
+        controlling = client.ClientId;
+        controlProblem = await Acting.ActAsAsync(client.ClientId);
+        controlling = null;
+        if (controlProblem is null)
+            Toasts.Success($"The panel now acts as {client.Name}.");
+    }
+
+    private void Reload() => _ = InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private void OnClientRegistered(ClientRegisteredNotification notification) => Reload();
+
+    private void OnClientRenamed(ClientRenamedNotification notification) => Reload();
+
+    private void OnClientRevoked(ClientRevokedNotification notification) => Reload();
+
+    private void OnResynced() => Reload();
+
+    private void OnActingChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Events.ClientRegistered -= OnClientRegistered;
+        Events.ClientRenamed -= OnClientRenamed;
+        Events.ClientRevoked -= OnClientRevoked;
+        Hub.Resynced -= OnResynced;
+        Acting.Changed -= OnActingChanged;
+    }
+}

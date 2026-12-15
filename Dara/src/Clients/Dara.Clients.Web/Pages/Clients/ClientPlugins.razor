@@ -94,7 +94,7 @@ else
     private int reads;
 
     // the own client of the session goes without the header, any other with its id
-    private Guid ActAsThis => ClientId == Account.MainClient?.ClientId ? PanelHttp.MainClient : ClientId;
+    private Guid ActAsThis => ClientId == Account.MainClient?.ClientId ? ActingClientState.MainClient : ClientId;
     private List<PluginSummaryResponse> NotInstalled => available.Where(a => a.IsInstalled != true).ToList();
 
     protected override void OnInitialized()

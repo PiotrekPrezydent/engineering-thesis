@@ -1,0 +1,225 @@
+@inject AccessApi Access
+@inject UsersApi Users
+@inject AccountSession Account
+@inject ToastService Toasts
+
+@* sharing one resource by relations: who is in which relation (GET /authorization/relations), granting a relation the
+   schema marks grantable (the resource has the permission grant_<resource>_<relation>) to an account of GET /users or
+   to a pasted id, revoking with the key in the query; shows only when the server allows one of those grants *@
+@if (grantable.Count > 0)
+{
+    <Section @ref="section" Title="Sharing" Description="@Description" SaveLabel="Grant access" OnSave="GrantAsync" OnReload="LoadRelationsAsync">
+        @if (relations.Count == 0)
+        {
+            <p class="muted">Nobody is in a relation to it yet.</p>
+        }
+        else
+        {
+            <table class="compact">
+                <thead><tr><th>Relation</th><th>Who</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var relation in relations)
+                    {
+                        <tr>
+                            <td>@relation.Relation</td>
+                            <td>@SubjectText(relation)</td>
+                            <td class="num">
+                                @if (grantable.ContainsKey(relation.Relation))
+                                {
+                                    <ConfirmButton Text="Revoke" ConfirmText="Yes, revoke" Question="Take this access away?" Class="btn-small"
+                                                   OnConfirm="() => RevokeAsync(relation)" />
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+
+        <div class="split">
+            @if (grantable.Count > 1)
+            {
+                <div class="field">
+                    <label for="sharing-relation">Relation</label>
+                    <select id="sharing-relation" class="input" @bind="relationName" @bind:after="RelationChosen">
+                        @foreach (var name in grantable.Keys)
+                        {
+                            <option value="@name">@name</option>
+                        }
+                    </select>
+                </div>
+            }
+            @if (Subjects.Count > 1)
+            {
+                <div class="field">
+                    <label for="sharing-subject-type">Subject</label>
+                    <select id="sharing-subject-type" class="input" @bind="subject">
+                        @foreach (var allowed in Subjects)
+                        {
+                            <option value="@allowed">@allowed</option>
+                        }
+                    </select>
+                </div>
+            }
+            @if (subject == UserSubject)
+            {
+                <div class="field">
+                    <label for="sharing-user">Account</label>
+                    <select id="sharing-user" class="input" @bind="userChoice">
+                        <option value="">Choose an account</option>
+                        @foreach (var user in users.Where(u => u.UserId != Account.Current?.UserId))
+                        {
+                            <option value="@user.UserId">@user.Login</option>
+                        }
+                        <option value="@PasteChoice">Another account (paste its id)</option>
+                    </select>
+                </div>
+            }
+            @if (subject != UserSubject || userChoice == PasteChoice)
+            {
+                <div class="field">
+                    <label for="sharing-id">Id of the @SubjectLabel</label>
+                    <input id="sharing-id" class="input code" @bind="pastedId" @bind:event="oninput" placeholder="00000000-0000-0000-0000-000000000000" />
+                    <span class="help">The server answers the same for an id that does not exist and one you may not see.</span>
+                </div>
+            }
+        </div>
+    </Section>
+}
+else if (problem is not null)
+{
+    <ProblemView Problem="problem" />
+}
+
+@code {
+    // the resource type as the schema names it (plugin, storage_server) and the id of the resource
+    [Parameter, EditorRequired] public string ResourceType { get; set; } = "";
+    [Parameter, EditorRequired] public Guid ResourceId { get; set; }
+    [Parameter] public string? Description { get; set; } = "Accounts with a relation to it may see and use it.";
+
+    // the subject type of accounts in the schema of the server
+    private const string UserSubject = "user";
+    private const string PasteChoice = "paste";
+    // the api grants a relation only when the resource has this permission, e.g. grant_plugin_reader
+    private static string GrantPermission(string resourceType, string relation) => $"grant_{resourceType}_{relation}";
+
+    private Section? section;
+    // the grantable relations the caller may grant, with their allowed subjects (user, group#member, ...)
+    private Dictionary<string, IReadOnlyList<string>> grantable = [];
+    private List<RelationTupleResponse> relations = [];
+    private List<UserSummaryResponse> users = [];
+    private ApiProblem? problem;
+    private string relationName = "";
+    private string subject = "";
+    private string userChoice = "";
+    private string pastedId = "";
+    private (string Type, Guid Id) loaded;
+    // a later read wins over an earlier one that answers late
+    private int reads;
+
+    private IReadOnlyList<string> Subjects => grantable.GetValueOrDefault(relationName) ?? [];
+    private string SubjectLabel => subject.Split('#')[0];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loaded == (ResourceType, ResourceId))
+            return;
+
+        loaded = (ResourceType, ResourceId);
+        await LoadAsync();
+    }
+
+    // which relations of the schema the caller may grant on this resource, then who has them
+    private async Task LoadAsync()
+    {
+        var read = ++reads;
+        grantable = [];
+        var schema = await Access.GetSchemaAsync();
+        if (read != reads)
+            return;
+        problem = schema.Problem;
+        var resource = schema.Value?.FirstOrDefault(r => r.Type == ResourceType);
+        if (resource is null)
+            return;
+
+        var candidates = resource.Relations
+            .Where(r => resource.Permissions.Any(p => p.Name == GrantPermission(ResourceType, r.Name)))
+            .ToList();
+        var checks = await Task.WhenAll(candidates.Select(r => Access.CheckAsync(ResourceType, GrantPermission(ResourceType, r.Name), ResourceId)));
+        if (read != reads)
+            return;
+
+        grantable = candidates
+            .Where((_, i) => checks[i].Value?.Allowed == true)
+            .ToDictionary(r => r.Name, r => r.AllowedSubjects);
+        if (grantable.Count == 0)
+            return;
+
+        relationName = grantable.Keys.First();
+        RelationChosen();
+        var usersTask = Users.GetListAsync();
+        await LoadRelationsAsync();
+        var userList = await usersTask;
+        if (read == reads)
+            users = (userList.Value ?? []).OrderBy(u => u.Login, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    private async Task LoadRelationsAsync()
+    {
+        var result = await Access.GetRelationsAsync(ResourceType, ResourceId);
+        problem = result.Problem;
+        if (result.Ok)
+            relations = (result.Value ?? []).OrderBy(r => r.Relation).ThenBy(r => r.SubjectType).ToList();
+    }
+
+    private void RelationChosen()
+    {
+        var allowed = Subjects;
+        subject = allowed.Contains(UserSubject) ? UserSubject : allowed.FirstOrDefault() ?? "";
+    }
+
+    private string SubjectText(RelationTupleResponse relation)
+    {
+        var you = relation.SubjectType == UserSubject && relation.SubjectId == Account.Current?.UserId ? " (you)" : "";
+        if (relation.SubjectType == UserSubject && users.FirstOrDefault(u => u.UserId == relation.SubjectId) is { } user)
+            return user.Login + you;
+        var type = relation.SubjectRelation is null ? relation.SubjectType : $"{relation.SubjectType}#{relation.SubjectRelation}";
+        return $"{type} {relation.SubjectId}{you}";
+    }
+
+    private async Task<ApiResult> GrantAsync()
+    {
+        if (subject.Length == 0)
+            return ApiResult.Fail(ApiProblem.Local("The schema allows no subject for this relation."));
+
+        Guid subjectId;
+        if (subject == UserSubject && userChoice != PasteChoice)
+        {
+            if (!Guid.TryParse(userChoice, out subjectId))
+                return ApiResult.Fail(ApiProblem.Local("Choose an account."));
+        }
+        else if (!Guid.TryParse(pastedId.Trim(), out subjectId))
+        {
+            return ApiResult.Fail(ApiProblem.Local($"Paste the id of the {SubjectLabel}."));
+        }
+
+        var parts = subject.Split('#', 2);
+        var request = new GrantRelationRequest(ResourceType, ResourceId, relationName, parts[0], subjectId, parts.Length > 1 ? parts[1] : null);
+        var result = await Access.GrantAsync(request);
+        if (result.Ok)
+        {
+            userChoice = "";
+            pastedId = "";
+            Toasts.Success("Access granted.");
+        }
+        return result;
+    }
+
+    private Task RevokeAsync(RelationTupleResponse relation) => section!.RunAsync(async () =>
+    {
+        var result = await Access.RevokeAsync(relation);
+        if (result.Ok)
+            Toasts.Success("Access revoked.");
+        return result;
+    });
+}
