@@ -76,7 +76,7 @@ internal sealed class PluginWorker
                         await _pipe.WriteAsync(Load(load), _shutdown.Token);
                         break;
                     case InvokeMessage invoke:
-                        Track(Task.Run(() => InvokeAsync(invoke)));
+                        Start(invoke);
                         break;
                     case CancelMessage cancel:
                         Cancel(cancel.ToolCallId);
@@ -150,32 +150,35 @@ internal sealed class PluginWorker
         }
     }
 
-    // never throws: every call answers, a failure of the pipe only loses the answer
-    private async Task InvokeAsync(InvokeMessage invoke)
+    // the call is known before the next message is read, so a cancel right after it finds it; it runs on the thread pool
+    private void Start(InvokeMessage invoke)
     {
         Show(invoke.ToolCallId, $"{invoke.MethodKey} {Shorten(invoke.ArgumentsJson)}");
+        _methods.TryGetValue(invoke.MethodKey, out var method);
+        var call = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
+        _calls[invoke.ToolCallId] = call;
+        Track(Task.Run(() => InvokeAsync(invoke, method, call)));
+    }
+
+    // never throws: every call answers, a failure of the pipe only loses the answer
+    private async Task InvokeAsync(InvokeMessage invoke, Method? method, CancellationTokenSource call)
+    {
         FunctionOutcome outcome;
-        if (!_methods.TryGetValue(invoke.MethodKey, out var method))
+        try
         {
-            outcome = new FunctionOutcome(false, null, $"{invoke.MethodKey} is not loaded in the plugin process");
+            outcome = method is null
+                ? new FunctionOutcome(false, null, $"{invoke.MethodKey} is not loaded in the plugin process")
+                : await FunctionInvoker.InvokeAsync(method.Type, method.Info, invoke.ArgumentsJson, method.DefaultValues, method.FixedValues,
+                    call.Token);
         }
-        else
+        catch (Exception e)
         {
-            using var call = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
-            _calls[invoke.ToolCallId] = call;
-            try
-            {
-                outcome = await FunctionInvoker.InvokeAsync(method.Type, method.Info, invoke.ArgumentsJson, method.DefaultValues,
-                    method.FixedValues, call.Token);
-            }
-            catch (Exception e)
-            {
-                outcome = new FunctionOutcome(false, null, $"{e.GetType().Name}: {e.Message}");
-            }
-            finally
-            {
-                _calls.TryRemove(invoke.ToolCallId, out _);
-            }
+            outcome = new FunctionOutcome(false, null, $"{e.GetType().Name}: {e.Message}");
+        }
+        finally
+        {
+            _calls.TryRemove(invoke.ToolCallId, out _);
+            call.Dispose();
         }
 
         // the frame of the pipe holds a result the server takes, a longer one becomes the same failure as in the app
