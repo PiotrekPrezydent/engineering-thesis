@@ -2,6 +2,7 @@ using Dara.Clients.Cli.Commands.Authorization;
 using Dara.Clients.Cli.Commands.Core;
 using Dara.Clients.Cli.Commands.Groups;
 using Dara.Clients.Cli.Commands.Identity;
+using Dara.Clients.Cli.Commands.Plugins;
 using Dara.Clients.Cli.Commands.Session;
 using Dara.Clients.Cli.Input;
 using Dara.Clients.Cli.Output;
@@ -57,6 +58,7 @@ public static class Program
         var identity = new IdentityPrinter(output);
         var groups = new GroupPrinter(output);
         var runs = new AgentRunPrinter(output);
+        var plugins = new PluginPrinter(output);
         var registry = new CommandRegistry();
         registry
             .Add(new SessionCommands(client, acting, output, problems))
@@ -69,6 +71,10 @@ public static class Program
             .Add(new GroupAgentCommands(acting, groups, output))
             .Add(new AgentRunCommands(acting, runs, output))
             .Add(new ToolCallCommands(acting, runs))
+            .Add(new StorageServerCommands(acting, prompt, plugins, output))
+            .Add(new PluginCommands(acting, prompt, plugins, output))
+            .Add(new InstallationCommands(acting, plugins, output))
+            .Add(new LocalPluginCommands(client, plugins))
             .Add(new HelpCommands(registry, output, stop.Cancel));
 
         var shell = new ConsoleShell(client, launch, new StartupSignIn(client, output, problems), registry,
