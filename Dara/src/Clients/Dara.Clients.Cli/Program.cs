@@ -1,5 +1,8 @@
+using Dara.Clients.Cli.Commands.Authorization;
 using Dara.Clients.Cli.Commands.Core;
+using Dara.Clients.Cli.Commands.Identity;
 using Dara.Clients.Cli.Commands.Session;
+using Dara.Clients.Cli.Input;
 using Dara.Clients.Cli.Output;
 using Dara.Clients.Cli.Shell;
 using Dara.Clients.Cli.Startup;
@@ -49,9 +52,15 @@ public static class Program
         var output = new ConsoleOutput();
         var problems = new ProblemPrinter(output);
         var acting = new ActingContext(client);
+        var prompt = new ConsolePrompt(output);
+        var identity = new IdentityPrinter(output);
         var registry = new CommandRegistry();
         registry
             .Add(new SessionCommands(client, acting, output, problems))
+            .Add(new AccountCommands(acting, prompt, identity, output))
+            .Add(new ClientCommands(acting, prompt, identity, output))
+            .Add(new UserCommands(acting, identity))
+            .Add(new AuthorizationCommands(acting, new AuthorizationPrinter(output), output))
             .Add(new HelpCommands(registry, output, stop.Cancel));
 
         var shell = new ConsoleShell(client, launch, new StartupSignIn(client, output, problems), registry,

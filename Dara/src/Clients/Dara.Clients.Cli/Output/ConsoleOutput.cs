@@ -40,6 +40,12 @@ public sealed class ConsoleOutput
         Lines(table.Select(row => string.Join("  ", row.Select((value, column) => value.PadRight(widths[column]))).TrimEnd()));
     }
 
+    // a time of the server (UTC) in the local time of this computer
+    public static string Time(DateTime time)
+    {
+        return (time.Kind == DateTimeKind.Utc ? time.ToLocalTime() : time).ToString("yyyy-MM-dd HH:mm");
+    }
+
     // the shell or a question waits for input
     public void ShowPrompt(string prompt)
     {
