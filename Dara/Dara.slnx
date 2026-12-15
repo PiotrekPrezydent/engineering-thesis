@@ -86,6 +86,7 @@
     <Project Path="tests/Modules/Authorization/Dara.Modules.Authorization.UnitTests/Dara.Modules.Authorization.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Tests/Modules/Groups/">
+    <Project Path="tests/Modules/Groups/Dara.Modules.Groups.AgentRunTests/Dara.Modules.Groups.AgentRunTests.csproj" />
     <Project Path="tests/Modules/Groups/Dara.Modules.Groups.IntegrationTests/Dara.Modules.Groups.IntegrationTests.csproj" />
     <Project Path="tests/Modules/Groups/Dara.Modules.Groups.UnitTests/Dara.Modules.Groups.UnitTests.csproj" />
   </Folder>

@@ -73,6 +73,8 @@ function Open-EnvFile([string]$relative) {
         Path = $path
         Example = $example
         Keys = @($example | ForEach-Object { Get-Key $_ } | Where-Object { $_ })
+        # commented keys of the template: optional, written by hand, never added
+        OptionalKeys = @($example | Where-Object { $_ -match '^\s*#\s*([A-Za-z_][A-Za-z0-9_]*)\s*=' } | ForEach-Object { $Matches[1] })
         Lines = $lines
         Changed = $false
     }
@@ -135,7 +137,8 @@ function Set-IfEmpty($file, [string]$key, [string]$value) {
 # keys outside the template of a file: retired ones, ones of another file (not read here), the rest overrides of
 # appsettings.json (docker compose reads none of them from Dara/.env)
 function Show-OtherKeys($file, $files) {
-    $other = @($file.Lines | ForEach-Object { Get-Key $_ } | Where-Object { $_ -and $file.Keys -notcontains $_ })
+    $other = @($file.Lines | ForEach-Object { Get-Key $_ } |
+        Where-Object { $_ -and $file.Keys -notcontains $_ -and $file.OptionalKeys -notcontains $_ })
     $retired = @($other | Where-Object { $retiredKeys -contains $_ })
     if ($retired.Count -gt 0) { Write-Host "keys nothing reads any more, remove them from $($file.Name): $($retired -join ', ')" }
 
