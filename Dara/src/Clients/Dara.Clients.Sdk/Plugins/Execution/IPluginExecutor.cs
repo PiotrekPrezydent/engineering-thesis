@@ -14,7 +14,8 @@ internal interface IPluginExecutor : IAsyncDisposable
     // a method that is not loaded is a failed call
     Task<FunctionOutcome> InvokeAsync(FunctionInvocation invocation, CancellationToken cancellationToken);
 
-    // nothing stays loaded; calls that run go on to their end
+    // nothing stays loaded; in the process of the app calls that run go on to their end, a process of its own cancels them
+    // and gets 5 s before it is killed
     Task UnloadAsync();
 }
 

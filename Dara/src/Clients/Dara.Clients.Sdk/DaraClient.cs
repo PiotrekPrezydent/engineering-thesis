@@ -3,9 +3,11 @@ using Dara.Clients.Sdk.Api.Http;
 using Dara.Clients.Sdk.Configuration;
 using Dara.Clients.Sdk.Connection;
 using Dara.Clients.Sdk.Events;
+using Dara.Clients.Sdk.Events.Plugins;
 using Dara.Clients.Sdk.Events.Session;
 using Dara.Clients.Sdk.Plugins.Execution;
 using Dara.Clients.Sdk.Plugins.Execution.InProcess;
+using Dara.Clients.Sdk.Plugins.Execution.Isolated;
 using Dara.Clients.Sdk.Plugins.Files;
 using Dara.Clients.Sdk.Plugins.Runtime;
 using Dara.Clients.Sdk.Session;
@@ -30,6 +32,7 @@ public sealed class DaraClient : IAsyncDisposable
     private readonly HubConnector _hub;
     private readonly PluginRuntime? _plugins;
     private readonly ToolCallRunner? _toolCalls;
+    private readonly KillOnCloseJob? _pluginJob;
     private readonly ILogger _logger;
 
     public DaraClient(DaraClientOptions options, ILoggerFactory? loggerFactory = null, IClientStateStore? stateStore = null)
@@ -44,8 +47,9 @@ public sealed class DaraClient : IAsyncDisposable
 
         if (options.Kind == ClientKinds.PluginHost)
         {
+            _pluginJob = CreatePluginJob(options);
             _plugins = new PluginRuntime(Api, new PluginFileStore(options.DataFolder), options.PluginExecution,
-                CreateExecutorFactory(options), Raise, OnPluginsSynced, loggers.CreateLogger<PluginRuntime>());
+                CreateExecutorFactory(options, loggers), Raise, OnPluginsSynced, loggers.CreateLogger<PluginRuntime>());
             _toolCalls = new ToolCallRunner(_plugins, Api, Raise, loggers.CreateLogger<ToolCallRunner>());
         }
 
@@ -151,20 +155,47 @@ public sealed class DaraClient : IAsyncDisposable
             await _toolCalls.DisposeAsync();
         if (_plugins != null)
             await _plugins.DisposeAsync();
+        _pluginJob?.Dispose();
         _http.Dispose();
     }
 
-    // the executor of one installation in the mode of the options
-    private static Func<Guid, string, IPluginExecutor> CreateExecutorFactory(DaraClientOptions options)
+    // the job object that ends the plugin processes with the app; only on Windows, elsewhere a plugin process watches the app
+    private static KillOnCloseJob? CreatePluginJob(DaraClientOptions options)
+    {
+        if (!OperatingSystem.IsWindows())
+            return null;
+
+        return options.PluginExecution == PluginExecutionMode.IsolatedConsole ? KillOnCloseJob.Create() : null;
+    }
+
+    // the executor of one installation in the mode of the options; an isolated one works in
+    // <DataFolder>/plugin-work/<installationId>
+    private Func<Guid, string, IPluginExecutor> CreateExecutorFactory(DaraClientOptions options, ILoggerFactory loggers)
     {
         switch (options.PluginExecution)
         {
             case PluginExecutionMode.InProcess:
                 var contexts = new InProcessPluginExecutor.SharedContexts();
                 return (_, _) => new InProcessPluginExecutor(contexts);
+            case PluginExecutionMode.IsolatedConsole:
+                var command = options.PluginProcessCommand is { Count: > 0 } given ? given : PluginProcess.DefaultCommand();
+                var workFolder = Path.Combine(options.DataFolder, "plugin-work");
+                var job = _pluginJob;
+                var logger = loggers.CreateLogger<IsolatedPluginExecutor>();
+                return (installationId, pluginName) => new IsolatedPluginExecutor(installationId, pluginName, command,
+                    Path.Combine(workFolder, installationId.ToString()), job, OnPluginProcessExited, logger);
             default:
-                throw new NotSupportedException($"the plugin execution {options.PluginExecution} is not supported yet");
+                throw new ArgumentOutOfRangeException(nameof(options), options.PluginExecution, "an unknown plugin execution");
         }
+    }
+
+    // a process that ended too often leaves its installation Failed until the next synchronization
+    private void OnPluginProcessExited(PluginProcessExited exited)
+    {
+        if (!exited.WillRestart)
+            _plugins?.MarkFailed(exited.InstallationId, $"the plugin process ended too often (last exit code {exited.ExitCode})");
+
+        Raise(exited);
     }
 
     // a failed first try is already an event, the connection loop goes on in the background

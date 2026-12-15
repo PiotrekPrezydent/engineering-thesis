@@ -72,6 +72,15 @@ internal sealed class PluginRuntime : IAsyncDisposable
         _sync.Request();
     }
 
+    // the console process of an installation ended too often: the installation shows Failed until a synchronization loads
+    // it again
+    public void MarkFailed(Guid installationId, string reason)
+    {
+        _installations = _installations
+            .Select(v => v.InstallationId == installationId ? v with { State = InstallationLoadState.Failed, Error = reason } : v)
+            .ToList();
+    }
+
     // waits until no synchronization runs or is asked for (a tool call waits for it, a clean stop)
     public Task WhenIdleAsync(CancellationToken cancellationToken = default)
     {
