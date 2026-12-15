@@ -9,11 +9,12 @@
 @if (grantable.Count > 0)
 {
     <Section @ref="section" Title="Sharing" Description="@Description" SaveLabel="Grant access" OnSave="GrantAsync" OnReload="LoadRelationsAsync">
-        @if (relations.Count == 0)
+        <ProblemView Problem="problem" />
+        @if (relations.Count == 0 && problem is null)
         {
             <p class="muted">Nobody is in a relation to it yet.</p>
         }
-        else
+        else if (relations.Count > 0)
         {
             <table class="compact">
                 <thead><tr><th>Relation</th><th>Who</th><th></th></tr></thead>
@@ -79,7 +80,7 @@
             {
                 <div class="field">
                     <label for="sharing-id">Id of the @SubjectLabel</label>
-                    <input id="sharing-id" class="input code" @bind="pastedId" @bind:event="oninput" placeholder="00000000-0000-0000-0000-000000000000" />
+                    <input id="sharing-id" class="input mono" @bind="pastedId" @bind:event="oninput" placeholder="00000000-0000-0000-0000-000000000000" />
                     <span class="help">The server answers the same for an id that does not exist and one you may not see.</span>
                 </div>
             }

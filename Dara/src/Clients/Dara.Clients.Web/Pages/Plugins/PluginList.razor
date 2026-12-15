@@ -126,7 +126,15 @@ else
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("server", server));
     }
 
-    private void Uploaded(Guid pluginId) => Navigation.NavigateTo($"/my/plugins/{pluginId}");
+    // the new plugin opens on its page; without its id in the answer the list is read again
+    private Task Uploaded(Guid pluginId)
+    {
+        if (pluginId == Guid.Empty)
+            return LoadPluginsAsync();
+
+        Navigation.NavigateTo($"/my/plugins/{pluginId}");
+        return Task.CompletedTask;
+    }
 
     private void Reload() => _ = InvokeAsync(async () =>
     {
