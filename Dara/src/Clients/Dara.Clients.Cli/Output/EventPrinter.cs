@@ -63,7 +63,7 @@ public sealed class EventPrinter(ConsoleOutput output)
             GroupMembersChangedNotification n => $"group {n.GroupId}: member {n.MemberId} {n.Change.ToLowerInvariant()}: group show {n.GroupId}",
             GroupDeletedNotification n => $"group {n.GroupId} deleted",
             GroupMessageReceivedNotification { AgentRunId: { } run } n =>
-                $"group {n.GroupId}: a {n.Channel.ToLowerInvariant()} message starts agent run {run}: run show {run}",
+                $"group {n.GroupId}: a message of the {n.Channel.ToLowerInvariant()} channel starts agent run {run}: run show {run}",
             GroupMessageReceivedNotification n =>
                 $"group {n.GroupId}: a new {n.Channel.ToLowerInvariant()} message: group messages {n.GroupId}",
             GroupAgentChangedNotification n => $"the agent of group {n.GroupId} changed: group agent {n.GroupId}",
