@@ -1,5 +1,6 @@
 using Dara.Clients.Cli.Commands.Authorization;
 using Dara.Clients.Cli.Commands.Core;
+using Dara.Clients.Cli.Commands.Groups;
 using Dara.Clients.Cli.Commands.Identity;
 using Dara.Clients.Cli.Commands.Session;
 using Dara.Clients.Cli.Input;
@@ -54,6 +55,8 @@ public static class Program
         var acting = new ActingContext(client);
         var prompt = new ConsolePrompt(output);
         var identity = new IdentityPrinter(output);
+        var groups = new GroupPrinter(output);
+        var runs = new AgentRunPrinter(output);
         var registry = new CommandRegistry();
         registry
             .Add(new SessionCommands(client, acting, output, problems))
@@ -61,11 +64,16 @@ public static class Program
             .Add(new ClientCommands(acting, prompt, identity, output))
             .Add(new UserCommands(acting, identity))
             .Add(new AuthorizationCommands(acting, new AuthorizationPrinter(output), output))
+            .Add(new GroupCommands(acting, prompt, groups, output))
+            .Add(new MessageCommands(acting, groups, output))
+            .Add(new GroupAgentCommands(acting, groups, output))
+            .Add(new AgentRunCommands(acting, runs, output))
+            .Add(new ToolCallCommands(acting, runs))
             .Add(new HelpCommands(registry, output, stop.Cancel));
 
         var shell = new ConsoleShell(client, launch, new StartupSignIn(client, output, problems), registry,
             new CommandRunner(client, output, problems), acting, new EventPrinter(output),
-            new ExecutionPlanWatcher(client, new AgentRunPrinter(output), output), output);
+            new ExecutionPlanWatcher(client, runs, output), output);
         await shell.RunAsync(stop);
         return 0;
     }

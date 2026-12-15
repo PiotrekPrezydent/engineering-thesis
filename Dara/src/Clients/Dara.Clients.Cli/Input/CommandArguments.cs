@@ -67,6 +67,20 @@ public sealed class CommandArguments
         return value;
     }
 
+    // a local time of this computer, e.g. --expires-at "2026-12-31 18:00", given back in UTC
+    public DateTime? TimeOption(string name)
+    {
+        var text = Option(name);
+        if (text is null)
+            return null;
+
+        if (!DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal | DateTimeStyles.AdjustToUniversal,
+                out var time))
+            throw new CommandUsageException($"--{name} takes a time like \"2026-12-31 18:00\", not {text}");
+
+        return time;
+    }
+
     public string RequiredText(string what)
     {
         return NextPositional() ?? throw new CommandUsageException($"missing <{what}>");

@@ -3,10 +3,48 @@ using Dara.Contracts.Groups.Values;
 
 namespace Dara.Clients.Cli.Output;
 
-// agent runs: a run with the steps of its plan (number, executor, arguments, status, result or reason), its model and
-// tokens, and the next command its status allows
+// agent runs: the list, a run with the steps of its plan (number, executor, arguments, status, result or reason), its
+// model and tokens, and the next command its status allows; the tool calls that wait for this client and one call
 public sealed class AgentRunPrinter(ConsoleOutput output)
 {
+    // the newest first; the cursor reads the older page
+    public void PrintRuns(IReadOnlyList<AgentRunSummaryResponse> runs, string? nextCursor, Guid? groupId)
+    {
+        output.Table("no agent runs", ["agent run", "group", "status", "calls", "started", "prompt"], runs.Select(r =>
+            (IReadOnlyList<string?>)[r.AgentRunId.ToString(), r.GroupId.ToString(), r.Status, r.CallCount.ToString(),
+                ConsoleOutput.Time(r.StartedAt), r.Prompt]));
+        if (nextCursor != null)
+            output.Line($"older: runs{(groupId is { } id ? $" --group {id}" : "")} --cursor {nextCursor}");
+    }
+
+    public void PrintAssignedCalls(IReadOnlyList<AssignedToolCallResponse> calls)
+    {
+        output.Table("no tool calls wait for this client", ["tool call", "agent run", "installation", "method", "arguments"],
+            calls.Select(c =>
+                (IReadOnlyList<string?>)[c.ToolCallId.ToString(), c.AgentRunId?.ToString(), c.InstallationId.ToString(), c.MethodKey,
+                    c.ArgumentsJson]));
+    }
+
+    public void PrintToolCall(ToolCallResponse call)
+    {
+        var lines = new List<string>
+        {
+            $"tool call {call.ToolCallId}: {call.Status}",
+            $"  executor {call.MemberName} ({call.MemberId})",
+            $"  installation {call.InstallationId}, method {call.MethodKey}",
+            $"  arguments {call.ArgumentsJson}",
+            $"  created {ConsoleOutput.Time(call.CreatedAt)}{(call.EndedAt is { } endedAt ? $", ended {ConsoleOutput.Time(endedAt)}" : "")}"
+        };
+        if (call.AgentRunId is { } agentRunId)
+            lines.Add($"  agent run {agentRunId}: run show {agentRunId}");
+        if (call.ResultJson != null)
+            lines.Add($"  result {call.ResultJson}");
+        if (call.FailureReason != null)
+            lines.Add($"  reason {call.FailureReason}");
+
+        output.Lines(lines);
+    }
+
     public void PrintRun(AgentRunResponse run)
     {
         var failure = run.FailureReason is null ? "" : $" ({run.FailureReason})";

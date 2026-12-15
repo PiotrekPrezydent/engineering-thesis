@@ -1,0 +1,99 @@
+using Dara.Clients.Cli.Commands.Core;
+using Dara.Clients.Cli.Input;
+using Dara.Clients.Cli.Output;
+using Dara.Clients.Cli.Shell;
+
+namespace Dara.Clients.Cli.Commands.Groups;
+
+// the groups of the caller and their members: create, rename, delete, join with a code, leave, remove a member and a new
+// join code
+public sealed class GroupCommands(ActingContext acting, ConsolePrompt prompt, GroupPrinter printer, ConsoleOutput output)
+    : ICommandSet
+{
+    public IEnumerable<ConsoleCommand> Commands =>
+    [
+        new("groups", "groups", "the groups this client is a member of", ListAsync),
+        new("group create", "group create <name>", "a new group owned by this client; the name may have spaces", CreateAsync),
+        new("group show", "group show <groupId>", "one group with its members", ShowAsync),
+        new("group rename", "group rename <groupId> <name>", "renames a group; the name may have spaces", RenameAsync),
+        new("group delete", "group delete <groupId> [--yes]", "deletes a group with its messages and agent runs", DeleteAsync),
+        new("group join", "group join <groupId> <joinCode>", "joins a group with the code of its owner", JoinAsync),
+        new("group leave", "group leave <groupId>", "leaves a group", LeaveAsync),
+        new("group kick", "group kick <groupId> <memberId>", "removes a member from a group", KickAsync),
+        new("group join-code", "group join-code <groupId> [--expires-at \"yyyy-MM-dd HH:mm\"]",
+            "a new join code, which replaces the old one; without --expires-at it does not expire", JoinCodeAsync)
+    ];
+
+    private async Task ListAsync(CommandArguments arguments, CancellationToken cancellationToken)
+    {
+        arguments.End();
+        printer.PrintGroups((await acting.Api.Groups.ListAsync(cancellationToken)).Items);
+    }
+
+    private async Task CreateAsync(CommandArguments arguments, CancellationToken cancellationToken)
+    {
+        var name = arguments.Rest("name");
+        printer.PrintCreated(name, await acting.Api.Groups.CreateAsync(name, cancellationToken));
+    }
+
+    private async Task ShowAsync(CommandArguments arguments, CancellationToken cancellationToken)
+    {
+        var groupId = arguments.RequiredGuid("groupId");
+        arguments.End();
+        printer.PrintGroup(await acting.Api.Groups.GetAsync(groupId, cancellationToken));
+    }
+
+    private async Task RenameAsync(CommandArguments arguments, CancellationToken cancellationToken)
+    {
+        var groupId = arguments.RequiredGuid("groupId");
+        var name = arguments.Rest("name");
+        await acting.Api.Groups.RenameAsync(groupId, name, cancellationToken);
+        output.Line($"group {groupId} renamed to {name}");
+    }
+
+    private async Task DeleteAsync(CommandArguments arguments, CancellationToken cancellationToken)
+    {
+        var yes = arguments.Flag("yes");
+        var groupId = arguments.RequiredGuid("groupId");
+        arguments.End();
+        if (!await prompt.ConfirmAsync($"delete group {groupId}", yes, cancellationToken))
+            return;
+
+        await acting.Api.Groups.DeleteAsync(groupId, cancellationToken);
+        output.Line($"group {groupId} deleted");
+    }
+
+    private async Task JoinAsync(CommandArguments arguments, CancellationToken cancellationToken)
+    {
+        var groupId = arguments.RequiredGuid("groupId");
+        var joinCode = arguments.RequiredText("joinCode");
+        arguments.End();
+        await acting.Api.Groups.JoinAsync(groupId, joinCode, cancellationToken);
+        output.Line($"joined group {groupId}: group show {groupId}");
+    }
+
+    private async Task LeaveAsync(CommandArguments arguments, CancellationToken cancellationToken)
+    {
+        var groupId = arguments.RequiredGuid("groupId");
+        arguments.End();
+        await acting.Api.Groups.LeaveAsync(groupId, cancellationToken);
+        output.Line($"left group {groupId}");
+    }
+
+    private async Task KickAsync(CommandArguments arguments, CancellationToken cancellationToken)
+    {
+        var groupId = arguments.RequiredGuid("groupId");
+        var memberId = arguments.RequiredGuid("memberId");
+        arguments.End();
+        await acting.Api.Groups.RemoveMemberAsync(groupId, memberId, cancellationToken);
+        output.Line($"member {memberId} removed from group {groupId}");
+    }
+
+    private async Task JoinCodeAsync(CommandArguments arguments, CancellationToken cancellationToken)
+    {
+        var expiresAt = arguments.TimeOption("expires-at");
+        var groupId = arguments.RequiredGuid("groupId");
+        arguments.End();
+        printer.PrintJoinCode(groupId, await acting.Api.Groups.RegenerateJoinCodeAsync(groupId, expiresAt, cancellationToken));
+    }
+}
