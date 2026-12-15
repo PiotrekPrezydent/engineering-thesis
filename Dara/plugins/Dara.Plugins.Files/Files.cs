@@ -21,9 +21,6 @@ public class Files
         [Description("Whether an existing file with this name is replaced")] bool overwrite = false,
         [Description(FolderDescription)] string folder = "")
     {
-        ConsoleWindow.Show($"{nameof(Files)}.{nameof(CreateTextFile)}",
-            (nameof(name), name), (nameof(content), content), (nameof(overwrite), overwrite), (nameof(folder), folder));
-
         var path = FilePath(folder, name);
         if (!overwrite && File.Exists(path))
             throw new IOException($"{name} already exists");
@@ -40,8 +37,6 @@ public class Files
         string name,
         [Description(FolderDescription)] string folder = "")
     {
-        ConsoleWindow.Show($"{nameof(Files)}.{nameof(ReadTextFile)}", (nameof(name), name), (nameof(folder), folder));
-
         var path = FilePath(folder, name);
         if (!File.Exists(path))
             throw new FileNotFoundException($"{name} does not exist");
@@ -54,8 +49,6 @@ public class Files
         [Description("Search pattern, for example *.txt")] [RegularExpression(@"^[\w\*\?\.\- ]+$")] string pattern = "*",
         [Description(FolderDescription)] string folder = "")
     {
-        ConsoleWindow.Show($"{nameof(Files)}.{nameof(ListFiles)}", (nameof(pattern), pattern), (nameof(folder), folder));
-
         var names = Directory.EnumerateFiles(Folder(folder), pattern)
             .Select(Path.GetFileName)
             .Order(StringComparer.OrdinalIgnoreCase);
@@ -70,8 +63,6 @@ public class Files
         string name,
         [Description(FolderDescription)] string folder = "")
     {
-        ConsoleWindow.Show($"{nameof(Files)}.{nameof(DeleteFile)}", (nameof(name), name), (nameof(folder), folder));
-
         var path = FilePath(folder, name);
         if (!File.Exists(path))
             return false;

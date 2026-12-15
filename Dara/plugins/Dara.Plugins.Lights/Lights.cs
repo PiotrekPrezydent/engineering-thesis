@@ -11,7 +11,6 @@ public class Lights
         [Description("Room of the light")] [AllowedValues("kitchen", "living room", "bedroom", "hall")] string room,
         [Description("True turns the light on, false turns it off")] bool on)
     {
-        ConsoleWindow.Show($"{nameof(Lights)}.{nameof(Switch)}", (nameof(room), room), (nameof(on), on));
         return on;
     }
 
@@ -20,7 +19,6 @@ public class Lights
         [Description("Room of the light")] [AllowedValues("kitchen", "living room", "bedroom", "hall")] string room,
         [Description("Brightness in percent")] [Range(1, 100)] int percent)
     {
-        ConsoleWindow.Show($"{nameof(Lights)}.{nameof(SetBrightness)}", (nameof(room), room), (nameof(percent), percent));
         return percent;
     }
 
@@ -29,7 +27,6 @@ public class Lights
         [Description("Room of the light")] [AllowedValues("kitchen", "living room", "bedroom", "hall")] string room,
         [Description("Color of the light")] LightColor color = LightColor.Warm)
     {
-        ConsoleWindow.Show($"{nameof(Lights)}.{nameof(SetColor)}", (nameof(room), room), (nameof(color), color));
         return color;
     }
 }
