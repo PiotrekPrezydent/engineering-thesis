@@ -1,47 +1,63 @@
+using Dara.Clients.Cli.Commands.Core;
+using Dara.Clients.Cli.Commands.Session;
+using Dara.Clients.Cli.Output;
+using Dara.Clients.Cli.Shell;
+using Dara.Clients.Cli.Startup;
+using Dara.Clients.Sdk;
 using Dara.Clients.Sdk.Configuration;
-using Dara.Clients.Cli.Logging;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
+using Dara.Clients.Sdk.Plugins.Execution.Isolated;
+using Dara.Contracts.Identity.Values;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Console;
 
 namespace Dara.Clients.Cli;
 
-// --instance <name> picks the folder of the client (%LOCALAPPDATA%/Dara/<name>, "default" without it), so two clients
-// run on one computer; --server <url> another server than http://127.0.0.1:5273; --login-code <code> or
-// --register-code <code> sign in at start with that code (the saved session is replaced); --name <name> the name a new
-// client registers with (the server picks one without it)
-class Program
+// the console of one device and the host of its plugins; the same executable is also the process of one plugin
+// installation in the isolated console mode. The arguments are described in LaunchOptions
+public static class Program
 {
-    static async Task Main(string[] args)
+    public static async Task<int> Main(string[] args)
     {
-        var builder = Host.CreateApplicationBuilder(args);
+        if (DaraPluginProcess.TryRun(args) is { } exitCode)
+            return exitCode;
 
-        builder.Logging.ClearProviders();
-        builder.Logging.AddConsole(options =>
+        if (!LaunchOptions.TryParse(args, Console.In, out var launch, out var error))
         {
-            options.FormatterName = nameof(SharedLogFormatter);
-        });
-        builder.Logging.AddConsoleFormatter<SharedLogFormatter, ConsoleFormatterOptions>();
-
-        var instance = builder.Configuration.GetValue<string>("instance") ?? DaraClientOptions.DefaultInstance;
-        if (!DaraClientOptions.IsValidInstanceName(instance))
-        {
-            Console.WriteLine("--instance takes 1 to 64 letters, digits, - or _");
-            return;
+            Console.Error.WriteLine(error);
+            return 2;
         }
 
-        var server = builder.Configuration.GetValue<string>("server");
-        var name = builder.Configuration.GetValue<string>("name");
-        var options = DaraClientOptions.ForInstance(instance, server is null ? null : new Uri(server)) with
-        {
-            Name = string.IsNullOrWhiteSpace(name) ? null : name.Trim()
-        };
-        builder.Services.AddSingleton(options);
-        builder.Services.AddTransient<CLIClient>();
+        // the logs go to stderr, so they stay apart from the output of the commands
+        using var loggers = LoggerFactory.Create(logging => logging
+            .SetMinimumLevel(launch.LogLevel)
+            .AddSimpleConsole(console =>
+            {
+                console.SingleLine = true;
+                console.TimestampFormat = "HH:mm:ss ";
+            })
+            .AddConsole(console => console.LogToStandardErrorThreshold = LogLevel.Trace));
 
-        var host = builder.Build();
-        await host.Services.GetRequiredService<CLIClient>().RunAsync();
+        var options = DaraClientOptions.ForInstance(launch.Instance, launch.ServerUrl) with
+        {
+            Kind = ClientKinds.PluginHost,
+            AppType = "Pc",
+            Name = launch.Name,
+            PluginExecution = launch.PluginExecution
+        };
+        await using var client = new DaraClient(options, loggers);
+
+        using var stop = new CancellationTokenSource();
+        var output = new ConsoleOutput();
+        var problems = new ProblemPrinter(output);
+        var acting = new ActingContext(client);
+        var registry = new CommandRegistry();
+        registry
+            .Add(new SessionCommands(client, acting, output, problems))
+            .Add(new HelpCommands(registry, output, stop.Cancel));
+
+        var shell = new ConsoleShell(client, launch, new StartupSignIn(client, output, problems), registry,
+            new CommandRunner(client, output, problems), acting, new EventPrinter(output),
+            new ExecutionPlanWatcher(client, new AgentRunPrinter(output), output), output);
+        await shell.RunAsync(stop);
+        return 0;
     }
 }
