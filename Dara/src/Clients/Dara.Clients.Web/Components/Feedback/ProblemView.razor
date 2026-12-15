@@ -12,9 +12,33 @@
                 }
             </ul>
         }
+        @* small print for a report: the code (or the status without a code) and the trace of the request *@
+        @if (Reference is not null || Problem.TraceId is not null)
+        {
+            <p class="problem-meta">
+                @if (Reference is not null)
+                {
+                    <span>code <code>@Reference</code></span>
+                }
+                @if (Problem.TraceId is not null)
+                {
+                    <span>@(Reference is not null ? ", " : "")trace <code>@Problem.TraceId</code></span>
+                }
+            </p>
+        }
     </div>
 }
 
 @code {
     [Parameter] public ApiProblem? Problem { get; set; }
+
+    // a local problem (a check in the browser, no answer) has no code worth reporting
+    private string? Reference => Problem switch
+    {
+        null => null,
+        { Code: ApiProblem.LocalCode or ApiProblem.NetworkCode } => null,
+        { Code: { } code } => code,
+        { Status: > 0 } => Problem.Status.ToString(),
+        _ => null
+    };
 }

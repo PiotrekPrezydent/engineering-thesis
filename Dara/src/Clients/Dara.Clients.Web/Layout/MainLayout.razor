@@ -6,57 +6,65 @@
 
 @if (!Account.Loaded)
 {
-    <div class="auth-screen"><Loading Text="Starting Dara..." /></div>
+    <div class="auth-screen"><Loading Text="Starting Dara" /></div>
 }
 else if (Account.Current is null)
 {
     // signed out: the start page shows the login card in place, any other page was sent to /login
-    @if (Path == "/")
+    @if (AppNav.Segments(Navigation).Length == 0)
     {
         <div class="auth-screen"><LoginForm /></div>
     }
 }
 else
 {
-    <div class="shell @(menuOpen ? "menu-open" : "")">
-        <aside class="sidebar">
-            <div class="sidebar-top">
-                <a class="brand" href="/"><span class="brand-mark">D</span><span>Dara</span></a>
-                <button type="button" class="btn btn-ghost btn-small menu-toggle" @onclick="() => menuOpen = !menuOpen">Menu</button>
+    <CascadingValue Value="this" IsFixed="true">
+        <div class="shell @(wide ? "is-wide" : "")">
+            <AppNav />
+            <div class="main">
+                <header>
+                    <div class="topbar">
+                        <nav class="breadcrumb" aria-label="Breadcrumb">
+                            @foreach (var crumb in Crumbs())
+                            {
+                                <span class="@(crumb.Last ? "crumb-current" : "crumb")">
+                                    @if (crumb.Href is not null)
+                                    {
+                                        <a class="@(crumb.IsId ? "crumb-id" : null)" href="@crumb.Href">@crumb.Text</a>
+                                    }
+                                    else
+                                    {
+                                        <span class="@(crumb.IsId ? "crumb-id" : null)">@crumb.Text</span>
+                                    }
+                                </span>
+                            }
+                        </nav>
+                        <div class="topbar-end"></div>
+                    </div>
+                    <ActingClientBar />
+                </header>
+                <main class="content">@Body</main>
             </div>
-            <nav class="nav" @onclick="() => menuOpen = false">
-                <NavLink class="nav-link" href="/" Match="NavLinkMatch.All">Overview</NavLink>
-                <NavLink class="nav-link" href="/my/clients">Clients</NavLink>
-                <NavLink class="nav-link" href="/my/plugins">Plugins</NavLink>
-                <NavLink class="nav-link" href="/my/groups">Groups</NavLink>
-                <NavLink class="nav-link" href="/my/access">Access</NavLink>
-                <NavLink class="nav-link" href="/my/account">Account</NavLink>
-            </nav>
-            <div class="sidebar-bottom">
-                <span class="muted small">Signed in as</span>
-                <strong class="sidebar-login">@Account.Current.Login</strong>
-                <button type="button" class="btn btn-secondary btn-small" @onclick="LogoutAsync">Log out</button>
-            </div>
-        </aside>
-        <div class="main">
-            <header class="topbar">
-                <nav class="breadcrumb" aria-label="Breadcrumb">
-                    @foreach (var (crumb, last) in Crumbs())
-                    {
-                        <span class="@(last ? "crumb-current" : "crumb")">@crumb</span>
-                    }
-                </nav>
-            </header>
-            <main class="content">@Body</main>
         </div>
-    </div>
+    </CascadingValue>
 }
 <Toasts />
 
 @code {
-    private bool menuOpen;
+    private bool wide;
 
-    private string Path => "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/');
+    private sealed record Crumb(string Text, string? Href, bool IsId, bool Last);
+
+    // the chat asks for the whole area under the top bar (three columns) and gives it back when it closes:
+    // [CascadingParameter] MainLayout, SetWide(true) on start, SetWide(false) on dispose
+    public void SetWide(bool value)
+    {
+        if (wide == value)
+            return;
+
+        wide = value;
+        StateHasChanged();
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -86,33 +94,36 @@ else
         if (!Account.Loaded || Account.Current is not null)
             return;
 
-        var path = Path;
-        if (path == "/" || path == "/login")
+        var relative = "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
+        var path = relative.Split('?', '#')[0].TrimEnd('/');
+        if (path.Length == 0 || path == "/login")
             return;
 
-        var relative = "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
         Navigation.NavigateTo($"login?return={Uri.EscapeDataString(relative)}", replace: true);
     }
 
-    private async Task LogoutAsync()
+    // the area of the navigation, then one crumb per segment; an area and an id link to their page, other words
+    // (settings, plugins of a client) are the page itself or have no page of their own
+    private IEnumerable<Crumb> Crumbs()
     {
-        await Account.SignOutAsync();
-        Navigation.NavigateTo("login", forceLoad: true);
-    }
-
-    private IEnumerable<(string, bool)> Crumbs()
-    {
-        var segments = Path.Split('/', StringSplitOptions.RemoveEmptyEntries).Where(s => s != "my").ToList();
-        if (segments.Count == 0)
+        var segments = AppNav.Segments(Navigation);
+        var area = AppNav.AreaOf(segments);
+        if (segments.Length == 0)
         {
-            yield return ("Overview", true);
+            yield return new Crumb(area!.Label, null, false, true);
             yield break;
         }
 
-        for (var i = 0; i < segments.Count; i++)
+        var href = "/my";
+        for (var i = 0; i < segments.Length; i++)
         {
-            var text = Guid.TryParse(segments[i], out _) ? segments[i][..8] : char.ToUpperInvariant(segments[i][0]) + segments[i][1..];
-            yield return (text, i == segments.Count - 1);
+            var segment = segments[i];
+            href += "/" + segment;
+            var last = i == segments.Length - 1;
+            var isArea = i == 0 && area?.Segment == segment;
+            var isId = Guid.TryParse(segment, out _);
+            var text = isId ? segment[..8] : isArea ? area!.Label : char.ToUpperInvariant(segment[0]) + segment[1..];
+            yield return new Crumb(text, !last && (isArea || isId) ? href : null, isId, last);
         }
     }
 

@@ -1,13 +1,62 @@
-<span class="badge badge-@Tone">@Status</span>
+<span class="badge badge-@Tone">@Text</span>
 
 @code {
-    [Parameter, EditorRequired] public string Status { get; set; } = "";
+    // a status of a run, a plan step, a tool call or an installation, as the server sends it
+    [Parameter] public string? Status { get; set; }
+    // the connection of a client or a member (IsConnected); a revoked client shows Revoked instead
+    [Parameter] public bool? Connected { get; set; }
+    [Parameter] public bool Revoked { get; set; }
 
-    private string Tone => Status switch
+    private const string Success = "success";
+    private const string Warning = "warning";
+    private const string Danger = "danger";
+    private const string Neutral = "neutral";
+
+    // the installation statuses have no constants in the contracts (the server sends the names of its enum)
+    private const string InstallationInstalled = "Installed";
+    private const string InstallationUpdating = "Updating";
+
+    private static readonly HashSet<string> Done =
+    [
+        AgentRunStatuses.Completed, AgentRunStatuses.Executing, PlanStepStatuses.Completed, ToolCallStatuses.Completed,
+        InstallationInstalled
+    ];
+
+    private static readonly HashSet<string> Waiting =
+    [
+        AgentRunStatuses.PlanGenerating, AgentRunStatuses.AwaitingApproval, PlanStepStatuses.Pending, PlanStepStatuses.Requested,
+        ToolCallStatuses.Waiting, InstallationUpdating
+    ];
+
+    private static readonly HashSet<string> Broken =
+    [
+        AgentRunStatuses.PlanGenerationFailed, AgentRunStatuses.Rejected, AgentRunStatuses.Failed, PlanStepStatuses.Failed,
+        ToolCallStatuses.Rejected, ToolCallStatuses.Failed, ToolCallStatuses.TimedOut
+    ];
+
+    private string Text => Revoked ? "Revoked" : Connected switch
     {
-        "Installed" or "Completed" or "Executing" => "green",
-        "Pending" or "Updating" or "AwaitingApproval" or "PlanGenerating" => "amber",
-        "Failed" or "Rejected" or "PlanGenerationFailed" or "Cancelled" or "TimedOut" => "red",
-        _ => "grey"
+        true => "Connected",
+        false => "Offline",
+        null => Status ?? ""
     };
+
+    // moss for done, ochre for waiting, lingonberry for failed, birch for cancelled, offline and anything unknown
+    private string Tone
+    {
+        get
+        {
+            if (Revoked)
+                return Danger;
+            if (Connected is { } connected)
+                return connected ? Success : Neutral;
+            if (Status is null)
+                return Neutral;
+            if (Done.Contains(Status))
+                return Success;
+            if (Waiting.Contains(Status))
+                return Warning;
+            return Broken.Contains(Status) ? Danger : Neutral;
+        }
+    }
 }

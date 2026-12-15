@@ -1,0 +1,19 @@
+@implements IDisposable
+@inject ActingClientState Acting
+
+@* drawn only while the panel acts for another client: every list, call and the hub are that client's then *@
+@if (Acting.ActingClient is { } client)
+{
+    <div class="acting-bar" role="status">
+        <span>Acting as <strong>@client.Name</strong> <span class="acting-kind">(@client.Kind)</span></span>
+        <button type="button" class="btn btn-secondary btn-small" @onclick="Acting.Reset">Stop</button>
+    </div>
+}
+
+@code {
+    protected override void OnInitialized() => Acting.Changed += OnChanged;
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Acting.Changed -= OnChanged;
+}

@@ -1,0 +1,75 @@
+@implements IDisposable
+@inject AccountSession Account
+@inject NavigationManager Navigation
+
+<aside class="app-nav @(open ? "is-open" : "")">
+    <div class="app-nav-top">
+        <a class="brand" href="/">Dara</a>
+        <button type="button" class="btn btn-ghost btn-small app-nav-toggle" aria-expanded="@(open ? "true" : "false")"
+                @onclick="() => open = !open">Menu</button>
+    </div>
+    <nav class="app-nav-links" aria-label="Main">
+        @foreach (var item in Items)
+        {
+            var active = item == AreaOf(Segments(Navigation));
+            <a class="app-nav-link @(active ? "is-active" : "")" href="@item.Href" aria-current="@(active ? "page" : null)"
+               @onclick="() => open = false">@item.Label</a>
+        }
+    </nav>
+    <div class="app-nav-bottom">
+        <span class="label">signed in as</span>
+        <span class="app-nav-login">@Account.Current?.Login</span>
+        <button type="button" class="btn btn-secondary btn-small" @onclick="LogOutAsync">Log out</button>
+    </div>
+</aside>
+
+@code {
+    private bool open;
+
+    // one area of the panel: its page lives at /my/{Segment}; Related are other first segments that belong to it
+    public sealed record NavItem(string Label, string Segment, params string[] Related)
+    {
+        public string Href => "/my/" + Segment;
+    }
+
+    // the order of the owner's view: groups, then clients, then the rest
+    public static readonly IReadOnlyList<NavItem> Items =
+    [
+        new("Groups", "groups", "runs"),
+        new("Clients", "clients"),
+        new("Plugins", "plugins"),
+        new("Storage", "storage"),
+        new("Users", "users"),
+        new("Access", "access"),
+        new("Account", "account")
+    ];
+
+    // the segments of the current page without the /my prefix: /my/groups/{id} gives groups, {id}
+    public static string[] Segments(NavigationManager navigation)
+    {
+        var path = navigation.ToBaseRelativePath(navigation.Uri).Split('?', '#')[0];
+        var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return segments.Length > 0 && segments[0] == "my" ? segments[1..] : segments;
+    }
+
+    // the area of a page; the start page / is the list of groups
+    public static NavItem? AreaOf(string[] segments)
+    {
+        if (segments.Length == 0)
+            return Items[0];
+        return Items.FirstOrDefault(item => item.Segment == segments[0] || item.Related.Contains(segments[0]));
+    }
+
+    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) =>
+        _ = InvokeAsync(StateHasChanged);
+
+    private async Task LogOutAsync()
+    {
+        await Account.SignOutAsync();
+        Navigation.NavigateTo("login", forceLoad: true);
+    }
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+}
