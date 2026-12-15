@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Dara.Clients.Sdk;
 using Dara.Clients.Sdk.Api;
+using Dara.Clients.Sdk.Api.Http;
 using Dara.Clients.Cli.Common.CLI;
 using Dara.Contracts.Groups.Values;
 
@@ -12,7 +13,7 @@ namespace Dara.Clients.Cli;
 public class ApiCommands
 {
     private readonly DaraClient _client;
-    private readonly DaraApiClient _api;
+    private readonly DaraApi _api;
 
     public ApiCommands(DaraClient client)
     {
@@ -24,14 +25,14 @@ public class ApiCommands
     [CLICommand("sm")]
     public async Task SendGroupMessage(string groupId, string message)
     {
-        await CallAsync(() => _api.SendGroupMessageAsync(Guid.Parse(groupId), message, MessageChannels.Chat));
+        await CallAsync(() => _api.Groups.SendMessageAsync(Guid.Parse(groupId), MessageChannels.Chat, message));
     }
 
     // a prompt for the agent of the group, e.g. prompt <groupId> "take a photo"
     [CLICommand("prompt")]
     public async Task SendPrompt(string groupId, string prompt)
     {
-        await CallAsync(() => _api.SendGroupMessageAsync(Guid.Parse(groupId), prompt, MessageChannels.Agent));
+        await CallAsync(() => _api.Groups.SendMessageAsync(Guid.Parse(groupId), MessageChannels.Agent, prompt));
     }
 
     [CLICommand("mp")]
@@ -41,7 +42,7 @@ public class ApiCommands
         {
             _client.SyncPlugins();
             await _client.WhenPluginsSyncedAsync();
-            ConsoleEvents.PrintPlugins(_client.Plugins, await _api.GetManifestAsync());
+            ConsoleEvents.PrintPlugins(_client.Plugins, (await _api.Installations.GetManifestAsync()).Items);
         });
     }
 
@@ -50,7 +51,7 @@ public class ApiCommands
     {
         await CallAsync(async () =>
         {
-            var agentRun = await _api.GetAgentRunAsync(Guid.Parse(agentRunId));
+            var agentRun = await _api.AgentRuns.GetAsync(Guid.Parse(agentRunId));
             if (agentRun is null)
             {
                 Console.WriteLine("no agent run: only the author and the participants see it");
@@ -65,19 +66,19 @@ public class ApiCommands
     [CLICommand("ap")]
     public async Task ApproveExecutionPlan(string agentRunId)
     {
-        await CallAsync(() => _api.ApproveExecutionPlanAsync(Guid.Parse(agentRunId)));
+        await CallAsync(() => _api.AgentRuns.ApproveAsync(Guid.Parse(agentRunId)));
     }
 
     [CLICommand("rj")]
     public async Task RejectExecutionPlan(string agentRunId)
     {
-        await CallAsync(() => _api.RejectExecutionPlanAsync(Guid.Parse(agentRunId)));
+        await CallAsync(() => _api.AgentRuns.RejectAsync(Guid.Parse(agentRunId)));
     }
 
     [CLICommand("cr")]
     public async Task CancelAgentRun(string agentRunId)
     {
-        await CallAsync(() => _api.CancelAgentRunAsync(Guid.Parse(agentRunId)));
+        await CallAsync(() => _api.AgentRuns.CancelAsync(Guid.Parse(agentRunId)));
     }
 
     // a refused request shows its problem details, the console waits for the next command

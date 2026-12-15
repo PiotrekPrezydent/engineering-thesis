@@ -97,6 +97,36 @@ public sealed class ClientSession
         return _tokens?.AccessToken;
     }
 
+    // the server refused a token that is valid here (a revoked client): one refresh, unless another request refreshed in
+    // the meantime; null when the refresh was refused and the session is over
+    public async Task<string?> ForceRefreshAsync(string rejectedToken, CancellationToken cancellationToken = default)
+    {
+        string? endedReason;
+        await _lock.WaitAsync(cancellationToken);
+        try
+        {
+            if (_tokens is null)
+                return null;
+
+            if (_tokens.AccessToken is not null && _tokens.AccessToken != rejectedToken)
+                return _tokens.AccessToken;
+
+            endedReason = await RefreshCoreAsync();
+        }
+        finally
+        {
+            _lock.Release();
+        }
+
+        if (endedReason != null)
+        {
+            Ended?.Invoke(endedReason);
+            return null;
+        }
+
+        return _tokens?.AccessToken;
+    }
+
     // the server ends the session; the tokens and the state go even when the server cannot be reached
     public async Task LogoutAsync(CancellationToken cancellationToken = default)
     {

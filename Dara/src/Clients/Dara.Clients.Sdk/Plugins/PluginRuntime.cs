@@ -1,8 +1,8 @@
 using System.Collections.Frozen;
 using System.Net;
 using Dara.Clients.Sdk.Api;
+using Dara.Clients.Sdk.Api.Http;
 using Dara.Clients.Sdk.Events;
-using Dara.Contracts.Plugins.Requests;
 using Dara.Contracts.Plugins.Responses;
 using Microsoft.Extensions.Logging;
 
@@ -18,7 +18,7 @@ internal sealed class PluginRuntime : IAsyncDisposable
 {
     private const int MaxReasonLength = 500;
 
-    private readonly DaraApiClient _api;
+    private readonly DaraApi _api;
     private readonly PluginFileStore _files;
     private readonly Action<DaraClientEvent> _raise;
     private readonly ILogger _logger;
@@ -35,7 +35,7 @@ internal sealed class PluginRuntime : IAsyncDisposable
     private int _state;
     private Task _running = Task.CompletedTask;
 
-    public PluginRuntime(DaraApiClient api, PluginFileStore files, Action<DaraClientEvent> raise, ILogger<PluginRuntime> logger)
+    public PluginRuntime(DaraApi api, PluginFileStore files, Action<DaraClientEvent> raise, ILogger<PluginRuntime> logger)
     {
         _api = api;
         _files = files;
@@ -135,7 +135,7 @@ internal sealed class PluginRuntime : IAsyncDisposable
 
     private async Task SyncAsync(CancellationToken cancellationToken)
     {
-        var plugins = await _api.GetManifestAsync(cancellationToken);
+        var plugins = (await _api.Installations.GetManifestAsync(cancellationToken)).Items;
         var before = _installations.ToDictionary(i => i.InstallationId);
         var functions = new Dictionary<(Guid InstallationId, string MethodKey), LoadedFunction>();
         var views = new List<InstallationView>();
@@ -251,13 +251,12 @@ internal sealed class PluginRuntime : IAsyncDisposable
             {
                 _failedTargets.Add((plugin.PluginInstallationId, plugin.ReleaseId));
                 _raise(new PluginFailed(plugin.PluginInstallationId, plugin.PluginName, plugin.ReleaseId, error!));
-                await _api.ReportInstallationFailureAsync(plugin.PluginInstallationId,
-                    new ReportInstallationFailureRequest(plugin.ReleaseId, error!.Length > MaxReasonLength ? error[..MaxReasonLength] : error), cancellationToken);
+                await _api.Installations.ReportFailureAsync(plugin.PluginInstallationId, plugin.ReleaseId,
+                    error!.Length > MaxReasonLength ? error[..MaxReasonLength] : error, cancellationToken);
                 return error;
             }
 
-            await _api.ConfirmInstallationAsync(plugin.PluginInstallationId, new ConfirmInstallationRequest(plugin.ReleaseId, plugin.ReleaseHash),
-                cancellationToken);
+            await _api.Installations.ConfirmAsync(plugin.PluginInstallationId, plugin.ReleaseId, plugin.ReleaseHash, cancellationToken);
             _logger.LogInformation("Confirmed release {ReleaseId} of {Plugin}", plugin.ReleaseId, plugin.PluginName);
             return null;
         }
@@ -282,7 +281,7 @@ internal sealed class PluginRuntime : IAsyncDisposable
         var bytes = await _files.ReadVerifiedAsync(hash, cancellationToken);
         if (bytes is null)
         {
-            bytes = await _api.DownloadPluginFileAsync(hash, cancellationToken);
+            bytes = await _api.Plugins.DownloadFileAsync(hash, cancellationToken);
             if (bytes is null)
                 return (null, "the server has no file for this release");
 

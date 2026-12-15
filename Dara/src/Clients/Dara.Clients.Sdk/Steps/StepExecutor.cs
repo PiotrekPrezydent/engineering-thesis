@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using Dara.Clients.Sdk.Api;
+using Dara.Clients.Sdk.Api.Http;
 using Dara.Clients.Sdk.Events;
 using Dara.Clients.Sdk.Plugins;
 using Dara.Contracts.Groups.Requests;
@@ -24,7 +25,7 @@ internal sealed class StepExecutor : IAsyncDisposable
     private const int MaxAttempts = 20;
 
     private readonly PluginRuntime _plugins;
-    private readonly DaraApiClient _api;
+    private readonly DaraApi _api;
     private readonly Action<DaraClientEvent> _raise;
     private readonly ILogger _logger;
     private readonly CancellationTokenSource _stop = new();
@@ -35,7 +36,7 @@ internal sealed class StepExecutor : IAsyncDisposable
     private int _state;
     private Task _reading = Task.CompletedTask;
 
-    public StepExecutor(PluginRuntime plugins, DaraApiClient api, Action<DaraClientEvent> raise, ILogger<StepExecutor> logger)
+    public StepExecutor(PluginRuntime plugins, DaraApi api, Action<DaraClientEvent> raise, ILogger<StepExecutor> logger)
     {
         _plugins = plugins;
         _api = api;
@@ -122,7 +123,7 @@ internal sealed class StepExecutor : IAsyncDisposable
     {
         // a call of a plugin installed a moment ago needs its release loaded first
         await _plugins.WhenIdleAsync(cancellationToken);
-        var calls = await _api.GetAssignedToolCallsAsync(cancellationToken);
+        var calls = (await _api.ToolCalls.GetAssignedAsync(cancellationToken)).Items;
         foreach (var call in calls)
             await AcceptAsync(call, cancellationToken);
     }
@@ -149,7 +150,7 @@ internal sealed class StepExecutor : IAsyncDisposable
         {
             var reason = $"{call.MethodKey} is not available on this client (disabled, removed or unknown)";
             _raise(new StepRejected(call.ToolCallId, call.MethodKey, reason));
-            await SendAsync(call.ToolCallId, () => _api.RejectToolCallAsync(call.ToolCallId, new RejectToolCallRequest(reason), cancellationToken));
+            await SendAsync(call.ToolCallId, () => _api.ToolCalls.RejectAsync(call.ToolCallId, reason, cancellationToken));
             return;
         }
 
@@ -182,7 +183,7 @@ internal sealed class StepExecutor : IAsyncDisposable
 
         var result = Limit(outcome);
         _raise(new StepEnded(call.ToolCallId, function.MethodKey, result.Succeeded, result.ResultJson, result.Error));
-        await SendAsync(call.ToolCallId, () => _api.ReportToolCallResultAsync(call.ToolCallId, result, _stop.Token));
+        await SendAsync(call.ToolCallId, () => _api.ToolCalls.ReportResultAsync(call.ToolCallId, result, _stop.Token));
     }
 
     // the arguments of the model are one json object, a parameter per property

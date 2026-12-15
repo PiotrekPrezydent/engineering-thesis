@@ -1,4 +1,5 @@
 using Dara.Clients.Sdk.Api;
+using Dara.Clients.Sdk.Api.Http;
 using Dara.Clients.Sdk.Configuration;
 using Dara.Clients.Sdk.Connection;
 using Dara.Clients.Sdk.Events;
@@ -32,7 +33,7 @@ public sealed class DaraClient : IAsyncDisposable
         _http = new HttpClient { BaseAddress = options.ServerUrl };
         _session = new ClientSession(_http, stateStore ?? new FileClientStateStore(options.DataFolder), loggers.CreateLogger<ClientSession>());
         _session.Ended += reason => Raise(new SessionEnded(reason));
-        Api = new DaraApiClient(_http, _session.GetAccessTokenAsync);
+        Api = new DaraApi(new DaraHttpClient(_http, _session));
         _plugins = new PluginRuntime(Api, new PluginFileStore(options.DataFolder), Raise, loggers.CreateLogger<PluginRuntime>());
         _steps = new StepExecutor(_plugins, Api, Raise, loggers.CreateLogger<StepExecutor>());
         _hub = new HubConnector(new Uri(options.ServerUrl, HubSettings.Name), _session,
@@ -40,7 +41,7 @@ public sealed class DaraClient : IAsyncDisposable
     }
 
     public DaraClientOptions Options { get; }
-    public DaraApiClient Api { get; }
+    public DaraApi Api { get; }
     public bool IsSignedIn => _session.IsSignedIn;
     public Guid? UserId => _session.UserId;
     public Guid? ClientId => _session.ClientId;
