@@ -31,6 +31,7 @@ internal sealed class PluginRuntime : IAsyncDisposable
     private readonly PluginExecutionMode _execution;
     private readonly Func<Guid, string, IPluginExecutor> _createExecutor;
     private readonly Action<DaraClientEvent> _raise;
+    private readonly Action _synced;
     private readonly ILogger _logger;
     private readonly CancellationTokenSource _stop = new();
     private readonly CoalescingWork _sync;
@@ -43,15 +44,17 @@ internal sealed class PluginRuntime : IAsyncDisposable
         FrozenDictionary<(Guid InstallationId, string MethodKey), LoadedFunction>.Empty;
     private volatile IReadOnlyList<InstallationView> _installations = [];
 
-    // createExecutor gives the executor of one installation (its id and the name of its plugin) in the mode execution
+    // createExecutor gives the executor of one installation (its id and the name of its plugin) in the mode execution;
+    // synced runs after every synchronization that read the manifest
     public PluginRuntime(DaraApi api, PluginFileStore files, PluginExecutionMode execution, Func<Guid, string, IPluginExecutor> createExecutor,
-        Action<DaraClientEvent> raise, ILogger<PluginRuntime> logger)
+        Action<DaraClientEvent> raise, Action synced, ILogger<PluginRuntime> logger)
     {
         _api = api;
         _files = files;
         _execution = execution;
         _createExecutor = createExecutor;
         _raise = raise;
+        _synced = synced;
         _logger = logger;
         _sync = new CoalescingWork(SyncAsync, OnSyncFailed, _stop.Token);
     }
@@ -155,6 +158,8 @@ internal sealed class PluginRuntime : IAsyncDisposable
 
         foreach (var gone in before.Values.Where(old => views.All(v => v.InstallationId != old.InstallationId)))
             _raise(new PluginRemoved(gone.InstallationId, gone.PluginName));
+
+        _synced();
     }
 
     // the target first (confirm or report), then the confirmed release with its methods; a failure of one installation

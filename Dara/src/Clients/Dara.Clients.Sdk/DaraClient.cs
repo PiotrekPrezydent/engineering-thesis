@@ -4,28 +4,32 @@ using Dara.Clients.Sdk.Configuration;
 using Dara.Clients.Sdk.Connection;
 using Dara.Clients.Sdk.Events;
 using Dara.Clients.Sdk.Events.Session;
+using Dara.Clients.Sdk.Plugins.Execution;
 using Dara.Clients.Sdk.Plugins.Execution.InProcess;
 using Dara.Clients.Sdk.Plugins.Files;
 using Dara.Clients.Sdk.Plugins.Runtime;
 using Dara.Clients.Sdk.Session;
 using Dara.Clients.Sdk.State;
-using Dara.Clients.Sdk.Steps;
+using Dara.Clients.Sdk.ToolCalls;
 using Dara.Contracts.Hub;
+using Dara.Contracts.Identity.Values;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Dara.Clients.Sdk;
 
-// the client of one device for any app (the console now, a desktop or mobile app later): its session, its hub
-// connection, its http api and everything worth showing as one stream of events; the app only passes commands in and
-// shows the events
+// the client of one device for any app (the console now, a desktop or mobile app later) and the only door of the app:
+// its session, its hub connection, its http api and everything worth showing as one stream of events; the app only
+// passes commands in and shows the events. A PluginHost also synchronizes its plugins and runs its tool calls in the
+// executor its options choose; a Basic client has neither and only shows the signals of its tool calls. All state lives
+// in the instance, so two clients run side by side in one process
 public sealed class DaraClient : IAsyncDisposable
 {
     private readonly HttpClient _http;
     private readonly ClientSession _session;
     private readonly HubConnector _hub;
-    private readonly PluginRuntime _plugins;
-    private readonly StepExecutor _steps;
+    private readonly PluginRuntime? _plugins;
+    private readonly ToolCallRunner? _toolCalls;
     private readonly ILogger _logger;
 
     public DaraClient(DaraClientOptions options, ILoggerFactory? loggerFactory = null, IClientStateStore? stateStore = null)
@@ -35,14 +39,21 @@ public sealed class DaraClient : IAsyncDisposable
         _logger = loggers.CreateLogger<DaraClient>();
         _http = new HttpClient { BaseAddress = options.ServerUrl };
         _session = new ClientSession(_http, stateStore ?? new FileClientStateStore(options.DataFolder), loggers.CreateLogger<ClientSession>());
-        _session.Ended += (code, reason) => Raise(new SessionEnded(code, reason));
+        _session.Ended += OnSessionEnded;
         Api = new DaraApi(new DaraHttpClient(_http, _session));
-        var contexts = new InProcessPluginExecutor.SharedContexts();
-        _plugins = new PluginRuntime(Api, new PluginFileStore(options.DataFolder), PluginExecutionMode.InProcess,
-            (_, _) => new InProcessPluginExecutor(contexts), Raise, loggers.CreateLogger<PluginRuntime>());
-        _steps = new StepExecutor(_plugins, Api, Raise, loggers.CreateLogger<StepExecutor>());
-        _hub = new HubConnector(new Uri(options.ServerUrl, HubSettings.Name), _session,
-            new HubNotifications(Raise, OnPluginsChanged, OnToolCallAssigned), Raise, OnConnected, loggers.CreateLogger<HubConnector>());
+
+        if (options.Kind == ClientKinds.PluginHost)
+        {
+            _plugins = new PluginRuntime(Api, new PluginFileStore(options.DataFolder), options.PluginExecution,
+                CreateExecutorFactory(options), Raise, OnPluginsSynced, loggers.CreateLogger<PluginRuntime>());
+            _toolCalls = new ToolCallRunner(_plugins, Api, Raise, loggers.CreateLogger<ToolCallRunner>());
+        }
+
+        var notifications = _plugins is null
+            ? new HubNotifications(Raise, null, null)
+            : new HubNotifications(Raise, _plugins.RequestSync, _toolCalls!.RequestFetch);
+        _hub = new HubConnector(new Uri(options.ServerUrl, HubSettings.Name), _session, notifications, Raise, OnConnected,
+            loggers.CreateLogger<HubConnector>());
     }
 
     public DaraClientOptions Options { get; }
@@ -52,8 +63,8 @@ public sealed class DaraClient : IAsyncDisposable
     public Guid? ClientId => _session.ClientId;
     public bool IsConnected => _hub.IsConnected;
 
-    // the installations of this client after the last synchronization of the plugins
-    public IReadOnlyList<InstallationView> Plugins => _plugins.Installations;
+    // the installations of this client after the last synchronization of the plugins; none for a Basic client
+    public IReadOnlyList<InstallationView> Plugins => _plugins?.Installations ?? [];
 
     // raised on the thread that saw it; a handler that throws is logged and does not stop the client
     public event Action<DaraClientEvent>? EventRaised;
@@ -92,24 +103,14 @@ public sealed class DaraClient : IAsyncDisposable
         return result;
     }
 
+    // the plugins stop (their processes too) and nothing stays loaded; the files stay for the next session
     public async Task LogoutAsync(CancellationToken cancellationToken = default)
     {
         await _hub.DisconnectAsync(cancellationToken);
         await _session.LogoutAsync(cancellationToken);
-        await _plugins.ClearAsync();
+        if (_plugins != null)
+            await _plugins.ClearAsync();
         Raise(new SessionEnded(null, "signed out"));
-    }
-
-    // asks for a synchronization of the plugins (it also runs on every connection and on every signal of the hub)
-    public void SyncPlugins()
-    {
-        _plugins.RequestSync();
-    }
-
-    // waits until no synchronization of the plugins runs or is asked for
-    public Task WhenPluginsSyncedAsync(CancellationToken cancellationToken = default)
-    {
-        return _plugins.WhenIdleAsync(cancellationToken);
     }
 
     public async Task ConnectAsync(CancellationToken cancellationToken = default)
@@ -125,12 +126,45 @@ public sealed class DaraClient : IAsyncDisposable
         return _hub.DisconnectAsync(cancellationToken);
     }
 
+    // asks for a synchronization of the plugins (it also runs on every connection and on every signal of the hub)
+    public void SyncPlugins()
+    {
+        _plugins?.RequestSync();
+    }
+
+    // waits until no synchronization of the plugins runs or is asked for
+    public Task WhenPluginsSyncedAsync(CancellationToken cancellationToken = default)
+    {
+        return _plugins?.WhenIdleAsync(cancellationToken) ?? Task.CompletedTask;
+    }
+
+    // waits until the tool calls read so far ended and their answers were sent
+    public Task WhenToolCallsDoneAsync(CancellationToken cancellationToken = default)
+    {
+        return _toolCalls?.WhenIdleAsync(cancellationToken) ?? Task.CompletedTask;
+    }
+
     public async ValueTask DisposeAsync()
     {
         await _hub.DisposeAsync();
-        await _steps.DisposeAsync();
-        await _plugins.DisposeAsync();
+        if (_toolCalls != null)
+            await _toolCalls.DisposeAsync();
+        if (_plugins != null)
+            await _plugins.DisposeAsync();
         _http.Dispose();
+    }
+
+    // the executor of one installation in the mode of the options
+    private static Func<Guid, string, IPluginExecutor> CreateExecutorFactory(DaraClientOptions options)
+    {
+        switch (options.PluginExecution)
+        {
+            case PluginExecutionMode.InProcess:
+                var contexts = new InProcessPluginExecutor.SharedContexts();
+                return (_, _) => new InProcessPluginExecutor(contexts);
+            default:
+                throw new NotSupportedException($"the plugin execution {options.PluginExecution} is not supported yet");
+        }
     }
 
     // a failed first try is already an event, the connection loop goes on in the background
@@ -146,27 +180,37 @@ public sealed class DaraClient : IAsyncDisposable
         }
     }
 
-    // calls that waited while the client was away are read after the plugins
+    // the signals of the break are lost: the manifest first, then the calls that waited (they wait for the plugins)
     private void OnConnected()
     {
-        _plugins.RequestSync();
-        _steps.RequestFetch();
+        _plugins?.RequestSync();
+        _toolCalls?.RequestFetch();
     }
 
-    private void OnPluginsChanged()
+    // a call that waited for a release loaded a moment ago runs now
+    private void OnPluginsSynced()
     {
-        _plugins.RequestSync();
+        _toolCalls?.RequestFetch();
     }
 
-    private void OnToolCallAssigned()
+    // the server refused the session (a revoked client, an expired refresh): the plugins stop as after a sign-out
+    private void OnSessionEnded(string? code, string reason)
     {
-        _steps.RequestFetch();
+        Raise(new SessionEnded(code, reason));
+        if (_plugins != null)
+            _ = ClearPluginsAsync(_plugins);
     }
 
-    // waits until the tool calls read so far ended and their results were sent
-    public Task WhenStepsDoneAsync(CancellationToken cancellationToken = default)
+    private async Task ClearPluginsAsync(PluginRuntime plugins)
     {
-        return _steps.WhenIdleAsync(cancellationToken);
+        try
+        {
+            await plugins.ClearAsync();
+        }
+        catch (Exception e)
+        {
+            _logger.LogWarning("The plugins did not stop cleanly after the end of the session: {Message}", e.Message);
+        }
     }
 
     private void Raise(DaraClientEvent clientEvent)
