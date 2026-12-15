@@ -1,0 +1,383 @@
+@page "/my/groups/{GroupId:guid}/settings"
+@implements IDisposable
+@inject GroupsApi Groups
+@inject AccessApi Access
+@inject AccountSession Account
+@inject ActingClientState Acting
+@inject PanelHubEvents Events
+@inject PanelHub Hub
+@inject ToastService Toasts
+@inject NavigationManager Navigation
+
+@* the settings of one group for the client the panel acts as: every part shows only when the server allows it
+   (GET /authorization/check per permission); the chat reads the group itself on the same signals *@
+@if (loading)
+{
+    <Loading />
+}
+else if (group is null)
+{
+    <PageHeader Title="Group settings" />
+    <ProblemView Problem="problem" />
+    <p><a class="btn btn-secondary" href="/my/groups">Back to the groups</a></p>
+}
+else
+{
+    <PageHeader Title="@group.Name" Subtitle="@Subtitle">
+        <a class="btn btn-secondary" href="/my/groups/@GroupId">Back to the chat</a>
+    </PageHeader>
+
+    @if (Revoked)
+    {
+        <div class="problem">This client was revoked. The settings are read only.</div>
+    }
+    <ProblemView Problem="problem" />
+
+    <div class="split">
+        @if (Allowed(RenameGroup))
+        {
+            <Section Title="Name" SaveLabel="Rename" OnSave="@(Revoked ? null : RenameAsync)" OnReload="LoadGroupAsync">
+                <div class="field">
+                    <label for="group-name">Name</label>
+                    <input id="group-name" class="input" @bind="name" @bind:event="oninput" disabled="@Revoked" />
+                </div>
+            </Section>
+        }
+
+        <AgentConfigurationPicker GroupId="GroupId" OwnerUserId="OwnerUserId" CanChoose="Allowed(ConfigureGroupAgent)" Disabled="Revoked" />
+    </div>
+
+    @if (Allowed(RegenerateGroupJoinCode))
+    {
+        <Section Title="Join code" Description="A client joins with the id of the group and this code. A new code replaces the old one at once."
+                 SaveLabel="New join code" OnSave="@(Revoked ? null : RegenerateAsync)" OnReload="LoadGroupAsync">
+            <div class="field"><label>Group id</label><CopyText Text="@GroupId.ToString()" /></div>
+            @if (group.JoinCode is { } joinCode)
+            {
+                <div class="field">
+                    <label>Join code</label>
+                    <CopyText Text="@joinCode.JoinCode" />
+                    <span class="help @(Expired(joinCode) ? "help-error" : null)">@ExpiryText(joinCode)</span>
+                </div>
+            }
+            <div class="field">
+                <label for="code-expires">New code expires at (optional)</label>
+                <input id="code-expires" type="datetime-local" class="input" @bind="expiresAt" disabled="@Revoked" />
+                <span class="help">Empty: the new code does not expire.</span>
+            </div>
+        </Section>
+    }
+    else
+    {
+        <Card Title="Join code">
+            <div class="field"><label>Group id</label><CopyText Text="@GroupId.ToString()" /></div>
+            <p class="muted small">Only the owner of the group sees and changes its join code.</p>
+        </Card>
+    }
+
+    <Section @ref="membersSection" Title="Members" OnReload="LoadGroupAsync"
+             Description="@(Allowed(RemoveGroupMember) ? "A removed client leaves the chat at once and can join again only with the join code." : null)">
+        <table>
+            <thead><tr><th>Name</th><th>Kind</th><th>Connection</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var member in Ordered)
+                {
+                    <tr @key="member.MemberId">
+                        <td>
+                            @member.Name
+                            @if (member.IsOwner)
+                            {
+                                <span class="badge badge-accent">owner</span>
+                            }
+                            @if (member.MemberId == Me?.ClientId)
+                            {
+                                <span class="muted small">(you)</span>
+                            }
+                        </td>
+                        <td>@member.Kind</td>
+                        <td><StatusBadge Connected="member.IsConnected" Revoked="member.IsRevoked" /></td>
+                        <td class="actions">
+                            @if (Allowed(RemoveGroupMember) && !member.IsOwner && !Revoked)
+                            {
+                                <ConfirmButton Text="Remove" ConfirmText="Yes, remove" Question="@($"Remove {member.Name}?")" Class="btn-small"
+                                               OnConfirm="() => RemoveAsync(member)" />
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </Section>
+
+    @if (Allowed(LeaveGroup))
+    {
+        <Section @ref="leaveSection" Title="Leave group" Description="@LeaveText" OnReload="LoadGroupAsync">
+            @if (CanLeave)
+            {
+                <div>
+                    <ConfirmButton Text="Leave group" ConfirmText="Yes, leave" Question="Leave this group?" OnConfirm="LeaveAsync" />
+                </div>
+            }
+        </Section>
+    }
+
+    @if (Allowed(DeleteGroup))
+    {
+        <Section @ref="deleteSection" Title="Delete group" OnReload="LoadGroupAsync"
+                 Description="The group goes for every member, with its chat and its runs. This cannot be undone.">
+            <div>
+                <ConfirmButton Text="Delete group" ConfirmText="Yes, delete" Question="Delete this group for good?" Disabled="Revoked"
+                               OnConfirm="DeleteAsync" />
+            </div>
+        </Section>
+    }
+}
+
+@code {
+    [Parameter] public Guid GroupId { get; set; }
+
+    // the names of the module (GroupsAuth); the contracts carry no constants for them
+    private const string GroupResource = "group";
+    private const string RenameGroup = "rename_group";
+    private const string ConfigureGroupAgent = "configure_group_agent";
+    private const string RemoveGroupMember = "remove_group_member";
+    private const string RegenerateGroupJoinCode = "regenerate_group_join_code";
+    private const string DeleteGroup = "delete_group";
+    private const string LeaveGroup = "leave_group";
+
+    private static readonly string[] Checked =
+        [RenameGroup, ConfigureGroupAgent, RemoveGroupMember, RegenerateGroupJoinCode, DeleteGroup, LeaveGroup];
+
+    private GroupResponse? group;
+    private HashSet<string> allowed = [];
+    private ApiProblem? problem;
+    private Section? membersSection;
+    private Section? leaveSection;
+    private Section? deleteSection;
+    private string name = "";
+    private DateTime? expiresAt;
+    private bool loading = true;
+    private bool leaving;
+    private Guid loadedId;
+    // a later read wins over an earlier one that answers late
+    private int reads;
+
+    // the member the panel is in this group: its main client or the client it acts as
+    private ClientResponse? Me => Acting.ActingClient ?? Account.MainClient;
+    private bool Revoked => Me?.IsRevoked ?? false;
+    // the configurations of the owner's account; the panel lists them only when it is the owner
+    private Guid? OwnerUserId => group?.IsOwner == true ? Me?.UserId : null;
+    private bool Allowed(string permission) => allowed.Contains(permission);
+
+    private IEnumerable<GroupMemberResponse> Ordered =>
+        group!.Members.OrderByDescending(m => m.IsOwner).ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase);
+
+    private string Subtitle
+    {
+        get
+        {
+            var members = group!.Members.Count == 1 ? "1 member" : $"{group.Members.Count} members";
+            var owner = group.IsOwner ? "you own it" : $"owner {group.OwnerName}";
+            return $"Group settings: {members}, {owner}, created {group.CreatedAt.ToLocalTime():yyyy-MM-dd}";
+        }
+    }
+
+    // the owner leaves only as the last member, and the group goes with it
+    private bool CanLeave => !Revoked && (!group!.IsOwner || group.Members.Count == 1);
+
+    private string LeaveText => group!.IsOwner
+        ? group.Members.Count == 1
+            ? "You are the last member: leaving deletes the group."
+            : "The owner leaves only as the last member. Remove the others or delete the group."
+        : "The chat of this group closes for this client. It can join again with the join code.";
+
+    private static bool Expired(JoinCodeResponse code) => code.ExpiresAt is { } at && at.ToUniversalTime() <= DateTime.UtcNow;
+
+    private static string ExpiryText(JoinCodeResponse code) => code.ExpiresAt switch
+    {
+        null => "It does not expire.",
+        { } at when Expired(code) => $"It expired {at.ToLocalTime():yyyy-MM-dd HH:mm}.",
+        { } at => $"It expires {at.ToLocalTime():yyyy-MM-dd HH:mm}."
+    };
+
+    protected override void OnInitialized()
+    {
+        Events.GroupMembersChanged += OnMembersChanged;
+        Events.GroupDeleted += OnGroupDeleted;
+        Hub.Resynced += OnResynced;
+        Acting.Changed += OnActingChanged;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedId == GroupId && group is not null)
+            return;
+
+        loadedId = GroupId;
+        loading = true;
+        group = null;
+        expiresAt = null;
+        await LoadAsync();
+        loading = false;
+    }
+
+    // the group and what the acting client may do with it
+    private async Task LoadAsync()
+    {
+        var read = ++reads;
+        var groupTask = Groups.GetAsync(GroupId);
+        var checkTasks = Checked.Select(permission => Access.CheckAsync(GroupResource, permission, GroupId)).ToArray();
+        var result = await groupTask;
+        var checks = await Task.WhenAll(checkTasks);
+        if (read != reads)
+            return;
+
+        problem = result.Problem ?? checks.FirstOrDefault(c => !c.Ok)?.Problem;
+        allowed = Checked.Where((_, i) => checks[i].Value?.Allowed == true).ToHashSet();
+        SetGroup(result.Value);
+    }
+
+    private async Task LoadGroupAsync()
+    {
+        // after leaving or deleting the page goes away, there is nothing to read
+        if (leaving)
+            return;
+
+        var read = ++reads;
+        var result = await Groups.GetAsync(GroupId);
+        if (read != reads)
+            return;
+
+        problem = result.Problem;
+        SetGroup(result.Value);
+    }
+
+    private void SetGroup(GroupResponse? value)
+    {
+        // the name field keeps what is typed until the name changes on the server
+        if (value is not null && value.Name != group?.Name)
+            name = value.Name;
+        group = value;
+    }
+
+    private void Reload(Func<Task> load) => _ = InvokeAsync(async () =>
+    {
+        await load();
+        StateHasChanged();
+    });
+
+    private async Task<ApiResult> RenameAsync()
+    {
+        var newName = name.Trim();
+        if (newName.Length == 0)
+            return ApiResult.Fail(ApiProblem.Local("Enter a name."));
+        if (newName == group?.Name)
+            return ApiResult.Fail(ApiProblem.Local("This is the name of the group already."));
+
+        var result = await Groups.RenameAsync(GroupId, newName);
+        if (result.Ok)
+            Toasts.Success("Group renamed.");
+        return result;
+    }
+
+    private async Task<ApiResult> RegenerateAsync()
+    {
+        DateTime? expires = expiresAt?.ToUniversalTime();
+        if (expires is { } at && at <= DateTime.UtcNow)
+            return ApiResult.Fail(ApiProblem.Local("Choose a time in the future, or leave it empty."));
+
+        var result = await Groups.RegenerateJoinCodeAsync(GroupId, expires);
+        if (result.Ok)
+        {
+            expiresAt = null;
+            Toasts.Success("New join code created. The old one no longer works.");
+        }
+        return result;
+    }
+
+    private Task RemoveAsync(GroupMemberResponse member) => membersSection!.RunAsync(async () =>
+    {
+        var result = await Groups.RemoveMemberAsync(GroupId, member.MemberId);
+        if (result.Ok)
+            Toasts.Success($"{member.Name} was removed.");
+        return result;
+    });
+
+    private Task LeaveAsync() => leaveSection!.RunAsync(async () =>
+    {
+        leaving = true;
+        var result = await Groups.LeaveAsync(GroupId);
+        if (!result.Ok)
+        {
+            leaving = false;
+            return result;
+        }
+
+        Toasts.Success("You left the group.");
+        Navigation.NavigateTo("/my/groups");
+        return result;
+    });
+
+    private Task DeleteAsync() => deleteSection!.RunAsync(async () =>
+    {
+        leaving = true;
+        var result = await Groups.DeleteAsync(GroupId);
+        if (!result.Ok)
+        {
+            leaving = false;
+            return result;
+        }
+
+        Toasts.Success("The group was deleted.");
+        Navigation.NavigateTo("/my/groups");
+        return result;
+    });
+
+    // the panel itself left or was removed: back to the list; another member: the members again
+    private void OnMembersChanged(GroupMembersChangedNotification signal)
+    {
+        if (signal.GroupId != GroupId || leaving)
+            return;
+
+        if (signal.MemberId == Me?.ClientId && signal.Change is GroupMemberChanges.Left or GroupMemberChanges.Removed)
+        {
+            _ = InvokeAsync(() =>
+            {
+                Toasts.Success(signal.Change == GroupMemberChanges.Left ? "You left the group." : "You were removed from the group.");
+                Navigation.NavigateTo("/my/groups");
+            });
+            return;
+        }
+
+        Reload(LoadGroupAsync);
+    }
+
+    private void OnGroupDeleted(GroupDeletedNotification signal)
+    {
+        if (signal.GroupId != GroupId || leaving)
+            return;
+
+        _ = InvokeAsync(() =>
+        {
+            Toasts.Success("The group was deleted.");
+            Navigation.NavigateTo("/my/groups");
+        });
+    }
+
+    private void OnResynced()
+    {
+        if (!leaving)
+            Reload(LoadAsync);
+    }
+
+    // another acting client has other permissions in the group
+    private void OnActingChanged() => Reload(LoadAsync);
+
+    public void Dispose()
+    {
+        Events.GroupMembersChanged -= OnMembersChanged;
+        Events.GroupDeleted -= OnGroupDeleted;
+        Hub.Resynced -= OnResynced;
+        Acting.Changed -= OnActingChanged;
+    }
+}

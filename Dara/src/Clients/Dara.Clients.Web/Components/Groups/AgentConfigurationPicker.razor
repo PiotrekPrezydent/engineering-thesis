@@ -1,0 +1,150 @@
+@implements IDisposable
+@inject GroupAgentApi GroupAgent
+@inject AgentOwnersApi AgentOwners
+@inject PanelHubEvents Events
+@inject PanelHub Hub
+@inject ToastService Toasts
+
+@* the agent of a group: the owner chooses one configuration of its own account or no agent, every other member only
+   reads the name, provider and model of the choice; reads itself again on GroupAgentChanged and Resynced *@
+@if (CanChoose && OwnerUserId is not null)
+{
+    <Section Title="Agent" Description="The configuration of your account that answers prompts in the Agent tab."
+             SaveLabel="Choose agent" OnSave="@(Disabled || loading ? null : ChooseAsync)" OnReload="LoadAsync">
+        @if (loading)
+        {
+            <Loading Text="Loading the configurations..." />
+        }
+        else
+        {
+            <p class="muted small">Now: @Current</p>
+            @if (configurationsProblem is not null)
+            {
+                <ProblemView Problem="configurationsProblem" />
+            }
+            <div class="field">
+                <label for="group-agent">Configuration</label>
+                <select id="group-agent" class="input" @bind="selected" disabled="@Disabled">
+                    <option value="">No agent</option>
+                    @foreach (var configuration in configurations)
+                    {
+                        <option value="@configuration.AgentConfigurationId">@configuration.Name (@configuration.ProviderName, @configuration.ModelName)</option>
+                    }
+                </select>
+                @if (configurations.Count == 0 && configurationsProblem is null)
+                {
+                    <span class="help">Your account has no agent configuration yet. <a href="/my/account/agent">Add one in the agent settings</a>.</span>
+                }
+                else
+                {
+                    <span class="help">The keys and configurations of your account are in the <a href="/my/account/agent">agent settings</a>.</span>
+                }
+            </div>
+        }
+    </Section>
+}
+else
+{
+    <Card Title="Agent">
+        @if (loading)
+        {
+            <Loading Text="Loading the agent..." />
+        }
+        else
+        {
+            <ProblemView Problem="agentProblem" />
+            <p>@Current</p>
+            <p class="muted small">Only the owner of the group chooses its agent, from the configurations of the owner's account.</p>
+        }
+    </Card>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid GroupId { get; set; }
+    // the account of the group owner when the panel is the owner, else null: only that account lists its configurations
+    [Parameter] public Guid? OwnerUserId { get; set; }
+    // configure_group_agent of the group
+    [Parameter] public bool CanChoose { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    private GroupAgentResponse? agent;
+    private List<AgentConfigurationResponse> configurations = [];
+    private ApiProblem? agentProblem;
+    private ApiProblem? configurationsProblem;
+    private string selected = "";
+    private bool loading = true;
+    private Guid loadedId;
+    private bool loadedChoose;
+    // a later read wins over an earlier one that answers late
+    private int reads;
+
+    private string Current => agent?.AgentConfigurationId is null
+        ? "No agent. Prompts in the Agent tab are refused."
+        : $"{agent.Name} ({agent.ProviderName}, {agent.ModelName})";
+
+    protected override void OnInitialized()
+    {
+        Events.GroupAgentChanged += OnAgentChanged;
+        Hub.Resynced += OnResynced;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var choose = CanChoose && OwnerUserId is not null;
+        if (loadedId == GroupId && loadedChoose == choose)
+            return;
+
+        loadedId = GroupId;
+        loadedChoose = choose;
+        loading = true;
+        await LoadAsync();
+        loading = false;
+    }
+
+    private async Task LoadAsync()
+    {
+        var read = ++reads;
+        var agentResult = await GroupAgent.GetAsync(GroupId);
+        var configurationsResult = CanChoose && OwnerUserId is { } userId ? await AgentOwners.GetConfigurationsAsync(userId) : null;
+        if (read != reads)
+            return;
+
+        agent = agentResult.Value;
+        agentProblem = agentResult.Problem;
+        configurations = configurationsResult?.Value ?? [];
+        configurationsProblem = configurationsResult?.Problem ?? agentResult.Problem;
+        selected = agent?.AgentConfigurationId?.ToString() ?? "";
+    }
+
+    private async Task<ApiResult> ChooseAsync()
+    {
+        Guid? configurationId = Guid.TryParse(selected, out var id) ? id : null;
+        if (configurationId == agent?.AgentConfigurationId)
+            return ApiResult.Fail(ApiProblem.Local("This is the agent of the group already."));
+
+        var result = await GroupAgent.ChooseAsync(GroupId, configurationId);
+        if (result.Ok)
+            Toasts.Success(configurationId is null ? "The group has no agent now." : "Agent chosen.");
+        return result;
+    }
+
+    private void Reload() => _ = InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private void OnAgentChanged(GroupAgentChangedNotification signal)
+    {
+        if (signal.GroupId == GroupId)
+            Reload();
+    }
+
+    private void OnResynced() => Reload();
+
+    public void Dispose()
+    {
+        Events.GroupAgentChanged -= OnAgentChanged;
+        Hub.Resynced -= OnResynced;
+    }
+}

@@ -1,0 +1,471 @@
+@page "/my/account/agent"
+@using System.Globalization
+@implements IDisposable
+@inject AgentOwnersApi AgentOwners
+@inject AccountSession Account
+@inject PanelHubEvents Events
+@inject PanelHub Hub
+@inject ToastService Toasts
+
+<PageHeader Title="Agent" Subtitle="The api keys, agent configurations and token usage of your account">
+    <a class="btn btn-secondary" href="/my/account">Account</a>
+</PageHeader>
+
+@* the agent settings belong to the account, not to a group: a group of mine only chooses one of these configurations.
+   A key is only written, the server never sends it back *@
+@if (loading)
+{
+    <Loading />
+}
+else
+{
+    <Section @ref="keysSection" Title="Api keys" SaveLabel="@(editingKey is null ? "Add key" : "Save key")"
+             Description="Keys of model providers. The server keeps them encrypted and never shows them again."
+             OnSave="SaveKeyAsync" OnReload="LoadKeysAsync">
+        <ProblemView Problem="keysProblem" />
+        @if (keys.Count == 0 && keysProblem is null)
+        {
+            <p class="muted">No key yet. A provider on a local model server needs none: give its configuration an endpoint.</p>
+        }
+        else if (keys.Count > 0)
+        {
+            <table>
+                <thead><tr><th>Name</th><th>Provider</th><th class="num">Configurations</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var key in keys)
+                    {
+                        <tr @key="key.ApiKeyId">
+                            <td>@key.Name</td>
+                            <td>@key.ProviderName</td>
+                            <td class="num">@configurations.Count(c => c.ApiKeyId == key.ApiKeyId)</td>
+                            <td class="actions">
+                                <button type="button" class="btn btn-ghost btn-small" @onclick="() => EditKey(key)">Change</button>
+                                <ConfirmButton Text="Remove" ConfirmText="Yes, remove" Question="@($"Remove {key.Name}?")" Class="btn-small"
+                                               OnConfirm="() => RemoveKeyAsync(key)" />
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+
+        @if (editingKey is null)
+        {
+            <h3>New key</h3>
+            <div class="field">
+                <label for="key-name">Name</label>
+                <input id="key-name" class="input" @bind="keyName" @bind:event="oninput" autocomplete="off" />
+            </div>
+            <div class="field">
+                <label for="key-provider">Provider</label>
+                <input id="key-provider" class="input" @bind="keyProvider" @bind:event="oninput" list="agent-providers" autocomplete="off" />
+                <span class="help">@ProviderHelp</span>
+            </div>
+        }
+        else
+        {
+            <h3>Change @editingKey.Name (@editingKey.ProviderName)</h3>
+            <div class="field">
+                <label for="key-name">Name</label>
+                <input id="key-name" class="input" @bind="keyName" @bind:event="oninput" autocomplete="off" />
+            </div>
+        }
+        <div class="field">
+            <label for="key-value">@(editingKey is null ? "Key" : "New key (optional)")</label>
+            <input id="key-value" type="password" class="input mono" @bind="keyValue" @bind:event="oninput" autocomplete="new-password" />
+            @if (editingKey is not null)
+            {
+                <span class="help">Empty keeps the key. The provider of a key does not change.</span>
+            }
+        </div>
+        @if (editingKey is not null)
+        {
+            <div><button type="button" class="btn btn-ghost btn-small" @onclick="ResetKeyForm">Cancel the change</button></div>
+        }
+    </Section>
+
+    <Section @ref="configurationsSection" Title="Configurations" SaveLabel="@(editingConfiguration is null ? "Add configuration" : "Save configuration")"
+             Description="A provider, a model and its key. Groups you own choose one in their settings."
+             OnSave="SaveConfigurationAsync" OnReload="LoadConfigurationsAsync">
+        <ProblemView Problem="configurationsProblem" />
+        @if (configurations.Count == 0 && configurationsProblem is null)
+        {
+            <p class="muted">No configuration yet. Add one below, then choose it in the settings of a group you own.</p>
+        }
+        else if (configurations.Count > 0)
+        {
+            <table>
+                <thead><tr><th>Name</th><th>Provider</th><th>Model</th><th>Key or endpoint</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var configuration in configurations)
+                    {
+                        <tr @key="configuration.AgentConfigurationId">
+                            <td>@configuration.Name</td>
+                            <td>@configuration.ProviderName</td>
+                            <td class="mono">@configuration.ModelName</td>
+                            <td>@KeyOrEndpoint(configuration)</td>
+                            <td class="actions">
+                                <button type="button" class="btn btn-ghost btn-small" @onclick="() => EditConfiguration(configuration)">Change</button>
+                                <ConfirmButton Text="Remove" ConfirmText="Yes, remove" Class="btn-small"
+                                               Question="@($"Remove {configuration.Name}? Groups with it lose their agent.")"
+                                               OnConfirm="() => RemoveConfigurationAsync(configuration)" />
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+
+        <h3>@(editingConfiguration is null ? "New configuration" : $"Change {editingConfiguration.Name}")</h3>
+        <div class="field">
+            <label for="configuration-name">Name</label>
+            <input id="configuration-name" class="input" @bind="configurationName" @bind:event="oninput" autocomplete="off" />
+        </div>
+        <div class="field">
+            <label for="configuration-provider">Provider</label>
+            <input id="configuration-provider" class="input" @bind="configurationProvider" @bind:event="oninput" list="agent-providers" autocomplete="off" />
+            <span class="help">@ProviderHelp</span>
+        </div>
+        <div class="field">
+            <label for="configuration-model">Model</label>
+            <input id="configuration-model" class="input mono" @bind="configurationModel" @bind:event="oninput" autocomplete="off" />
+        </div>
+        <div class="field">
+            <label for="configuration-key">Api key</label>
+            <select id="configuration-key" class="input" @bind="configurationKey">
+                <option value="">No key</option>
+                @foreach (var key in KeysOf(configurationProvider))
+                {
+                    <option value="@key.ApiKeyId">@key.Name</option>
+                }
+            </select>
+            <span class="help">Only the keys of this provider. A local model server takes no key.</span>
+        </div>
+        <div class="field">
+            <label for="configuration-endpoint">Endpoint (optional)</label>
+            <input id="configuration-endpoint" class="input mono" @bind="configurationEndpoint" @bind:event="oninput" placeholder="http://localhost:11434/v1" autocomplete="off" />
+            <span class="help">The address of a model server that speaks the api of the provider; empty uses the provider itself.</span>
+        </div>
+        <div class="field wide">
+            <label for="configuration-prompt">System prompt (optional)</label>
+            <textarea id="configuration-prompt" class="input" rows="4" @bind="configurationPrompt" @bind:event="oninput"></textarea>
+            <span class="help">Added to the planning prompt of the server.</span>
+        </div>
+        @if (editingConfiguration is not null)
+        {
+            <div><button type="button" class="btn btn-ghost btn-small" @onclick="ResetConfigurationForm">Cancel the change</button></div>
+        }
+    </Section>
+
+    <Section Title="Token usage" Description="All runs paid by your account, by configuration, key and model.">
+        <Actions>
+            <button type="button" class="btn btn-secondary btn-small" @onclick="RefreshUsageAsync">Refresh</button>
+        </Actions>
+        <ChildContent>
+            <ProblemView Problem="usageProblem" />
+            @if (usage.Count == 0 && usageProblem is null)
+            {
+                <p class="muted">No run used an agent of your account yet.</p>
+            }
+            else if (usage.Count > 0)
+            {
+                <table>
+                    <thead>
+                        <tr><th>Configuration</th><th>Key</th><th>Provider and model</th><th class="num">Runs</th><th class="num">Input tokens</th><th class="num">Output tokens</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in usage)
+                        {
+                            <tr>
+                                <td>@ConfigurationName(row.AgentConfigurationId)</td>
+                                <td>@KeyName(row.ApiKeyId)</td>
+                                <td>@row.ProviderName, <span class="mono">@row.ModelName</span></td>
+                                <td class="num">@Number(row.RunCount)</td>
+                                <td class="num">@Number(row.InputTokens)</td>
+                                <td class="num">@Number(row.OutputTokens)</td>
+                            </tr>
+                        }
+                        @if (usage.Count > 1)
+                        {
+                            <tr>
+                                <td colspan="3"><strong>Total</strong></td>
+                                <td class="num"><strong>@Number(usage.Sum(u => u.RunCount))</strong></td>
+                                <td class="num"><strong>@Number(usage.Sum(u => u.InputTokens))</strong></td>
+                                <td class="num"><strong>@Number(usage.Sum(u => u.OutputTokens))</strong></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </ChildContent>
+    </Section>
+
+    <datalist id="agent-providers">
+        @foreach (var provider in KnownProviders)
+        {
+            <option value="@provider"></option>
+        }
+    </datalist>
+}
+
+@code {
+    private List<ApiKeyResponse> keys = [];
+    private List<AgentConfigurationResponse> configurations = [];
+    private List<AgentUsageResponse> usage = [];
+    private ApiProblem? keysProblem;
+    private ApiProblem? configurationsProblem;
+    private ApiProblem? usageProblem;
+    private Section? keysSection;
+    private Section? configurationsSection;
+    private bool loading = true;
+    // a later read wins over an earlier one that answers late, per list
+    private int keyReads;
+    private int configurationReads;
+    private int usageReads;
+
+    private ApiKeyResponse? editingKey;
+    private string keyName = "";
+    private string keyProvider = "";
+    private string keyValue = "";
+
+    private AgentConfigurationResponse? editingConfiguration;
+    private string configurationName = "";
+    private string configurationProvider = "";
+    private string configurationModel = "";
+    private string configurationKey = "";
+    private string configurationEndpoint = "";
+    private string configurationPrompt = "";
+
+    private Guid UserId => Account.Current!.UserId;
+
+    private const string ProviderHelp = "The name of a provider the server supports, like openai, google or dev.";
+
+    // the providers this account already uses, as suggestions for the provider fields
+    private IEnumerable<string> KnownProviders => keys.Select(k => k.ProviderName)
+        .Concat(configurations.Select(c => c.ProviderName))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .Order(StringComparer.OrdinalIgnoreCase);
+
+    private IEnumerable<ApiKeyResponse> KeysOf(string provider) =>
+        keys.Where(k => string.Equals(k.ProviderName, provider.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    private string KeyOrEndpoint(AgentConfigurationResponse configuration)
+    {
+        var parts = new List<string>();
+        if (configuration.ApiKeyId is not null)
+            parts.Add(KeyName(configuration.ApiKeyId));
+        if (!string.IsNullOrWhiteSpace(configuration.Endpoint))
+            parts.Add(configuration.Endpoint);
+        return parts.Count == 0 ? "no key" : string.Join(", ", parts);
+    }
+
+    private string ConfigurationName(Guid configurationId) =>
+        configurations.FirstOrDefault(c => c.AgentConfigurationId == configurationId)?.Name ?? "removed configuration";
+
+    private string KeyName(Guid? apiKeyId) => apiKeyId is null
+        ? "no key"
+        : keys.FirstOrDefault(k => k.ApiKeyId == apiKeyId)?.Name ?? "removed key";
+
+    private static string Number(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
+
+    protected override async Task OnInitializedAsync()
+    {
+        Events.AgentRunEnded += OnRunEnded;
+        Hub.Resynced += OnResynced;
+        await Task.WhenAll(LoadKeysAsync(), LoadConfigurationsAsync(), LoadUsageAsync());
+        loading = false;
+    }
+
+    private async Task LoadKeysAsync()
+    {
+        var read = ++keyReads;
+        var result = await AgentOwners.GetApiKeysAsync(UserId);
+        if (read != keyReads)
+            return;
+
+        keysProblem = result.Problem;
+        keys = result.Value ?? [];
+    }
+
+    private async Task LoadConfigurationsAsync()
+    {
+        var read = ++configurationReads;
+        var result = await AgentOwners.GetConfigurationsAsync(UserId);
+        if (read != configurationReads)
+            return;
+
+        configurationsProblem = result.Problem;
+        configurations = result.Value ?? [];
+    }
+
+    private async Task LoadUsageAsync()
+    {
+        var read = ++usageReads;
+        var result = await AgentOwners.GetUsageAsync(UserId);
+        if (read != usageReads)
+            return;
+
+        usageProblem = result.Problem;
+        usage = result.Value ?? [];
+    }
+
+    private async Task RefreshUsageAsync()
+    {
+        await LoadUsageAsync();
+        StateHasChanged();
+    }
+
+    private void EditKey(ApiKeyResponse key)
+    {
+        editingKey = key;
+        keyName = key.Name;
+        keyProvider = key.ProviderName;
+        keyValue = "";
+    }
+
+    private void ResetKeyForm()
+    {
+        editingKey = null;
+        keyName = "";
+        keyProvider = "";
+        keyValue = "";
+    }
+
+    private async Task<ApiResult> SaveKeyAsync()
+    {
+        var name = keyName.Trim();
+        if (name.Length == 0)
+            return ApiResult.Fail(ApiProblem.Local("Enter a name for the key."));
+
+        if (editingKey is { } key)
+        {
+            var newName = name == key.Name ? null : name;
+            var newKey = keyValue.Length == 0 ? null : keyValue;
+            if (newName is null && newKey is null)
+                return ApiResult.Fail(ApiProblem.Local("Change the name or enter a new key."));
+
+            var changed = await AgentOwners.ChangeApiKeyAsync(UserId, key.ApiKeyId, new ChangeApiKeyRequest(newName, newKey));
+            if (changed.Ok)
+            {
+                ResetKeyForm();
+                Toasts.Success("Key changed.");
+            }
+            return changed;
+        }
+
+        var provider = keyProvider.Trim();
+        if (provider.Length == 0)
+            return ApiResult.Fail(ApiProblem.Local("Enter the provider of the key."));
+        if (keyValue.Length == 0)
+            return ApiResult.Fail(ApiProblem.Local("Enter the key."));
+
+        var added = await AgentOwners.AddApiKeyAsync(UserId, new AddApiKeyRequest(name, provider, keyValue));
+        if (added.Ok)
+        {
+            ResetKeyForm();
+            Toasts.Success("Key added.");
+        }
+        return added;
+    }
+
+    // a key that a configuration still uses: 409 agent_api_key_in_use, one sentence under the keys
+    private Task RemoveKeyAsync(ApiKeyResponse key) => keysSection!.RunAsync(async () =>
+    {
+        var result = await AgentOwners.RemoveApiKeyAsync(UserId, key.ApiKeyId);
+        if (result.Ok)
+        {
+            if (editingKey?.ApiKeyId == key.ApiKeyId)
+                ResetKeyForm();
+            Toasts.Success("Key removed.");
+        }
+        return result;
+    });
+
+    private void EditConfiguration(AgentConfigurationResponse configuration)
+    {
+        editingConfiguration = configuration;
+        configurationName = configuration.Name;
+        configurationProvider = configuration.ProviderName;
+        configurationModel = configuration.ModelName;
+        configurationKey = configuration.ApiKeyId?.ToString() ?? "";
+        configurationEndpoint = configuration.Endpoint ?? "";
+        configurationPrompt = configuration.SystemPrompt;
+    }
+
+    private void ResetConfigurationForm()
+    {
+        editingConfiguration = null;
+        configurationName = "";
+        configurationProvider = "";
+        configurationModel = "";
+        configurationKey = "";
+        configurationEndpoint = "";
+        configurationPrompt = "";
+    }
+
+    private async Task<ApiResult> SaveConfigurationAsync()
+    {
+        var name = configurationName.Trim();
+        var provider = configurationProvider.Trim();
+        var model = configurationModel.Trim();
+        var endpoint = configurationEndpoint.Trim();
+        if (name.Length == 0 || provider.Length == 0 || model.Length == 0)
+            return ApiResult.Fail(ApiProblem.Local("Enter a name, a provider and a model."));
+        if (endpoint.Length > 0 && !(Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"))
+            return ApiResult.Fail(ApiProblem.Local("The endpoint must be an absolute http or https address."));
+
+        Guid? apiKeyId = Guid.TryParse(configurationKey, out var keyId) ? keyId : null;
+        if (apiKeyId is not null && !KeysOf(provider).Any(k => k.ApiKeyId == apiKeyId))
+            return ApiResult.Fail(ApiProblem.Local("The chosen key is of another provider. Choose a key of this provider or no key."));
+
+        var request = new SaveAgentConfigurationRequest(name, provider, model, apiKeyId, endpoint.Length == 0 ? null : endpoint,
+            configurationPrompt.Trim());
+
+        if (editingConfiguration is { } configuration)
+        {
+            var changed = await AgentOwners.ChangeConfigurationAsync(UserId, configuration.AgentConfigurationId, request);
+            if (changed.Ok)
+            {
+                ResetConfigurationForm();
+                Toasts.Success("Configuration saved.");
+            }
+            return changed;
+        }
+
+        var added = await AgentOwners.AddConfigurationAsync(UserId, request);
+        if (added.Ok)
+        {
+            ResetConfigurationForm();
+            Toasts.Success("Configuration added. Choose it in the settings of a group you own.");
+        }
+        return added;
+    }
+
+    // the groups with this configuration lose their agent
+    private Task RemoveConfigurationAsync(AgentConfigurationResponse configuration) => configurationsSection!.RunAsync(async () =>
+    {
+        var result = await AgentOwners.RemoveConfigurationAsync(UserId, configuration.AgentConfigurationId);
+        if (result.Ok)
+        {
+            if (editingConfiguration?.AgentConfigurationId == configuration.AgentConfigurationId)
+                ResetConfigurationForm();
+            Toasts.Success("Configuration removed.");
+        }
+        return result;
+    });
+
+    // a run of a group of mine may have used one of these configurations
+    private void OnRunEnded(AgentRunEndedNotification signal) => _ = InvokeAsync(RefreshUsageAsync);
+
+    private void OnResynced() => _ = InvokeAsync(async () =>
+    {
+        await Task.WhenAll(LoadKeysAsync(), LoadConfigurationsAsync(), LoadUsageAsync());
+        StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        Events.AgentRunEnded -= OnRunEnded;
+        Hub.Resynced -= OnResynced;
+    }
+}
