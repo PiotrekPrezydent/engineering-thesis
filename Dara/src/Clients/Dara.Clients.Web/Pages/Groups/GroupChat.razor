@@ -71,8 +71,9 @@
             }
             else
             {
-                <MessageList @key="tab" @ref="messages" GroupId="GroupId" Channel="@tab" OwnMemberId="Me?.ClientId" Members="group.Members" Disabled="Revoked" />
-                <MessageComposer @key="tab" GroupId="GroupId" Channel="@tab" Disabled="Revoked" Hint="@ComposerHint" OnSent="SentAsync" />
+                @* siblings need keys of their own: a shared key breaks the diff of the renderer *@
+                <MessageList @key="(nameof(MessageList), tab)" @ref="messages" GroupId="GroupId" Channel="@tab" OwnMemberId="Me?.ClientId" Members="group.Members" Disabled="Revoked" />
+                <MessageComposer @key="(nameof(MessageComposer), tab)" GroupId="GroupId" Channel="@tab" Disabled="Revoked" Hint="@ComposerHint" OnSent="SentAsync" />
             }
         }
     </section>
