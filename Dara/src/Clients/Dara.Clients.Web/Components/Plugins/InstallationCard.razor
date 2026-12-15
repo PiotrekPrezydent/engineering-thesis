@@ -1,0 +1,107 @@
+@inject PanelHttp Api
+@inject ToastService Toasts
+
+<Section @ref="section" Title="@Installation.PluginName">
+    <Actions>
+        <StatusBadge Status="@Installation.Status" />
+        @if (Installation.IsPluginRemoved)
+        {
+            <span class="badge badge-red">Plugin removed</span>
+        }
+    </Actions>
+    <ChildContent>
+        <dl class="facts">
+            <dt>Target release</dt><dd><code>@Installation.TargetReleaseId</code></dd>
+            <dt>Installed release</dt><dd>@(Installation.InstalledReleaseId?.ToString() ?? "not confirmed yet")</dd>
+            @if (Installation.Status == "Failed" && !string.IsNullOrWhiteSpace(Installation.FailureReason))
+            {
+                <dt>Failure</dt><dd class="help-error">@Installation.FailureReason</dd>
+            }
+        </dl>
+        @if (Installation.Status is "Pending" or "Updating")
+        {
+            <p class="muted">Waiting for the device to confirm...</p>
+        }
+        @if (Installation.IsUpdateAvailable)
+        {
+            <div class="notice-info form-actions">
+                <span>A newer release is available.</span>
+                <button type="button" class="btn btn-primary btn-small" disabled="@ReadOnly" @onclick="UpdateAsync">Update</button>
+            </div>
+        }
+
+        @if (Installation.Methods.Count > 0)
+        {
+            <h3>Methods</h3>
+            <div class="toggle-list">
+                @foreach (var method in Installation.Methods)
+                {
+                    <div title="@method.Description">
+                        <Toggle Value="@(!IsDisabled(method.Key))" Label="@method.Key" Disabled="@ReadOnly"
+                                DisabledReason="This client is revoked."
+                                ValueChanged="@(on => SetMethodAsync(method.Key, on))" />
+                    </div>
+                }
+            </div>
+        }
+
+        <div>
+            <ConfirmButton Text="Uninstall" ConfirmText="Yes, uninstall" Question="Uninstall this plugin from the client?"
+                           Disabled="@ReadOnly" OnConfirm="UninstallAsync" />
+        </div>
+    </ChildContent>
+</Section>
+
+@code {
+    [Parameter, EditorRequired] public Guid ClientId { get; set; }
+    [Parameter, EditorRequired] public InstallationResponse Installation { get; set; } = default!;
+    [Parameter] public bool ReadOnly { get; set; }
+    // raised after every action and error: the parent reads the installations again
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private Section? section;
+
+    private bool IsDisabled(string methodKey) => Installation.Settings.Any(s =>
+        s.Kind == InstallationSettingKinds.DisableMethod && s.MethodKey == methodKey && !s.IsOutdated);
+
+    private Task<bool> RunAsync(Func<Task<ApiResult>> action) => section!.RunAsync(async () =>
+    {
+        var result = await action();
+        await OnChanged.InvokeAsync();
+        return result;
+    });
+
+    // the api takes the whole list of settings and refuses an outdated one, so those are left out
+    private Task SetMethodAsync(string methodKey, bool on) => RunAsync(() =>
+    {
+        var settings = Installation.Settings
+            .Where(s => !s.IsOutdated)
+            .Where(s => !(s.Kind == InstallationSettingKinds.DisableMethod && s.MethodKey == methodKey))
+            .Select(s => new InstallationSettingRequest(s.Kind, s.MethodKey, s.ParameterName, s.ValueJson))
+            .ToList();
+        if (!on)
+            settings.Add(new InstallationSettingRequest(InstallationSettingKinds.DisableMethod, methodKey, null, null));
+        return Api.PutAsync(InstallationRoutes.Settings(Installation.Id), new ChangeInstallationSettingsRequest(settings), actAs: ClientId);
+    });
+
+    private Task UpdateAsync() => RunAsync(async () =>
+    {
+        var details = await Api.GetAsync<PluginDetailsResponse>(PluginRoutes.Plugin(Installation.PluginId), actAs: ClientId);
+        if (!details.Ok || details.Value is null)
+            return ApiResult.Fail(details.Problem ?? ApiProblem.Local("The plugin cannot be read."));
+
+        var result = await Api.PatchAsync(InstallationRoutes.Installation(Installation.Id),
+            new ChangeInstallationTargetRequest(details.Value.CurrentReleaseId), actAs: ClientId);
+        if (result.Ok)
+            Toasts.Success("Update started.");
+        return result;
+    });
+
+    private Task UninstallAsync() => RunAsync(async () =>
+    {
+        var result = await Api.DeleteAsync(InstallationRoutes.Installation(Installation.Id), actAs: ClientId);
+        if (result.Ok)
+            Toasts.Success("Plugin uninstalled.");
+        return result;
+    });
+}

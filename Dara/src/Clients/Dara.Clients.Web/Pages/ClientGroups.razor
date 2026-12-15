@@ -1,9 +1,5 @@
 @page "/my/clients/{ClientId:guid}/groups"
-@using Dara.Contracts.Groups.Requests
-@using Dara.Contracts.Groups.Responses
-@using Dara.Contracts.Groups.Routes
-@using Dara.Contracts.Identity.Responses
-@inject PanelApi Api
+@inject PanelHttp Api
 @inject ToastService Toasts
 @inject NavigationManager Navigation
 
@@ -11,7 +7,7 @@
     <a class="btn btn-secondary btn-small" href="/my/clients/@ClientId">Back to the client</a>
 </PageHeader>
 
-<ClientPicker Value="ClientId" ValueChanged="ClientChosen" Label="Client" />
+<ActingClientPicker Value="ClientId" ValueChanged="ClientChosen" Label="Client" />
 
 @if (loading)
 {

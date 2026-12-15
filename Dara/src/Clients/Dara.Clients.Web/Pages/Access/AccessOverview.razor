@@ -1,0 +1,106 @@
+@page "/my/access"
+@inject PanelHttp Api
+
+<PageHeader Title="Access" Subtitle="Your relations and the schema of the server (read only)." />
+
+@if (loading)
+{
+    <Loading />
+}
+else
+{
+    <p class="notice-info">Access comes from relations: a permission is a sum of relations and arrows through related objects (e.g. parent->read).</p>
+
+    <Card Title="My relations">
+        @if (relationsProblem is not null)
+        {
+            <ProblemView Problem="relationsProblem" />
+        }
+        else if (relations.Count == 0)
+        {
+            <EmptyState Title="No relations" />
+        }
+        else
+        {
+            <table class="compact">
+                <thead><tr><th>Object type</th><th>Object id</th><th>Relation</th><th>Subject</th></tr></thead>
+                <tbody>
+                    @foreach (var t in relations)
+                    {
+                        <tr>
+                            <td>@t.ResourceType</td>
+                            <td><code>@t.ResourceId</code></td>
+                            <td>@t.Relation</td>
+                            <td>@t.SubjectType:<code>@t.SubjectId</code></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </Card>
+
+    <Card Title="Schema">
+        @if (schemaProblem is not null)
+        {
+            <ProblemView Problem="schemaProblem" />
+        }
+        else if (schema.Count == 0)
+        {
+            <EmptyState Title="No resources" />
+        }
+        else
+        {
+            <table class="compact">
+                <thead><tr><th>Resource type</th><th>Relations</th><th>Permissions</th></tr></thead>
+                <tbody>
+                    @foreach (var r in schema)
+                    {
+                        <tr>
+                            <td>@r.Type</td>
+                            <td>@Badges(r.Relations.Select(x => $"{x.Name}: {string.Join(" | ", x.AllowedSubjects)}").ToList())</td>
+                            <td>
+                                @foreach (var p in r.Permissions)
+                                {
+                                    <div><code>@p.Name</code> = @p.Expression</div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </Card>
+}
+
+@code {
+    private List<AccessResourceResponse> schema = [];
+    private List<RelationTupleResponse> relations = [];
+    private ApiProblem? schemaProblem;
+    private ApiProblem? relationsProblem;
+    private bool loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var mine = await Api.GetListAsync<RelationTupleResponse>(AuthorizationRoutes.MyRelations);
+        relationsProblem = mine.Problem;
+        relations = mine.Value ?? [];
+        var all = await Api.GetListAsync<AccessResourceResponse>(AuthorizationRoutes.Schema);
+        schemaProblem = all.Problem;
+        schema = all.Value ?? [];
+        loading = false;
+    }
+
+    private static RenderFragment Badges(IReadOnlyList<string> items) => builder =>
+    {
+        var i = 0;
+        foreach (var item in items)
+        {
+            builder.OpenElement(i++, "span");
+            builder.AddAttribute(i++, "class", "badge badge-grey badge-gap");
+            builder.AddContent(i++, item);
+            builder.CloseElement();
+        }
+        if (items.Count == 0)
+            builder.AddContent(i, "-");
+    };
+}
