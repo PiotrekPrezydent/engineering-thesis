@@ -1,14 +1,187 @@
+@page "/"
 @page "/my/groups"
-@inject NavigationManager Navigation
+@implements IDisposable
+@inject GroupsApi Groups
+@inject AccountSession Account
+@inject ActingClientState Acting
+@inject PanelHubEvents Events
+@inject PanelHub Hub
+@inject ToastService Toasts
 
-<PageHeader Title="Groups" Subtitle="Groups are used on behalf of one client of your account. Choose it first." />
+<PageHeader Title="Groups" Subtitle="@Subtitle" />
 
-<ActingClientPicker Value="null" ValueChanged="ClientChosen" Label="Client" AutoSelectFirst="true" />
+@if (loading)
+{
+    <Loading />
+}
+else
+{
+    @if (Revoked)
+    {
+        <div class="problem">This client was revoked. The page is read only.</div>
+    }
+    <ProblemView Problem="problem" />
+
+    @if (groups.Count == 0 && problem is null)
+    {
+        <EmptyState Title="No groups yet" Text="Create a group below, or join one with the id and the join code its owner gives you." />
+    }
+    else if (groups.Count > 0)
+    {
+        <Card Title="Your groups">
+            <table>
+                <thead><tr><th>Name</th><th>Owner</th><th class="num">Members</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var group in groups)
+                    {
+                        <tr @key="group.GroupId">
+                            <td><a href="/my/groups/@group.GroupId">@group.Name</a></td>
+                            <td>
+                                @group.OwnerName
+                                @if (group.IsOwner)
+                                {
+                                    <span class="badge badge-accent">you</span>
+                                }
+                            </td>
+                            <td class="num">@group.MemberCount</td>
+                            <td class="actions"><a class="btn btn-secondary btn-small" href="/my/groups/@group.GroupId">Open chat</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </Card>
+    }
+
+    <div class="split">
+        <Section Title="Create group" Description="The client the panel acts as becomes its owner." SaveLabel="Create group"
+                 OnSave="@(Revoked ? null : CreateAsync)">
+            <div class="field">
+                <label for="group-name">Name</label>
+                <input id="group-name" class="input" @bind="newName" @bind:event="oninput" disabled="@Revoked" />
+            </div>
+            @if (created is not null)
+            {
+                <div class="notice-info">
+                    <p>Group created. Share the id and the join code with the clients that should join.</p>
+                    <div class="field"><label>Group id</label><CopyText Text="@created.GroupId.ToString()" /></div>
+                    <div class="field"><label>Join code</label><CopyText Text="@created.JoinCode" /></div>
+                    <a class="btn btn-secondary btn-small" href="/my/groups/@created.GroupId">Open chat</a>
+                </div>
+            }
+        </Section>
+
+        <Section Title="Join group" Description="Ask the owner of the group for its id and join code." SaveLabel="Join group"
+                 OnSave="@(Revoked ? null : JoinAsync)">
+            <div class="field">
+                <label for="join-id">Group id</label>
+                <input id="join-id" class="input mono" @bind="joinId" @bind:event="oninput" disabled="@Revoked" autocomplete="off" />
+            </div>
+            <div class="field">
+                <label for="join-code">Join code</label>
+                <input id="join-code" class="input mono" @bind="joinCode" @bind:event="oninput" disabled="@Revoked" autocomplete="off" />
+            </div>
+        </Section>
+    </div>
+}
 
 @code {
-    private void ClientChosen(Guid? id)
+    private List<GroupSummaryResponse> groups = [];
+    private ApiProblem? problem;
+    private bool loading = true;
+    private string newName = "";
+    private string joinId = "";
+    private string joinCode = "";
+    private CreateGroupResponse? created;
+    // a later read wins over an earlier one that answers late
+    private int reads;
+
+    // the panel is the member and the author of what happens here: its main client or the client it acts as
+    private ClientResponse? Me => Acting.ActingClient ?? Account.MainClient;
+    private bool Revoked => Me?.IsRevoked ?? false;
+    private string Subtitle => Me is { } me
+        ? $"The groups of {me.Name}. The panel is the member and the author of what you do here."
+        : "The groups of the client the panel acts as.";
+
+    protected override async Task OnInitializedAsync()
     {
-        if (id is { } chosen)
-            Navigation.NavigateTo($"/my/clients/{chosen}/groups");
+        Events.GroupCreated += OnGroupCreated;
+        Events.GroupDeleted += OnGroupDeleted;
+        Events.GroupMembersChanged += OnMembersChanged;
+        Hub.Resynced += OnResynced;
+        Acting.Changed += OnActingChanged;
+        await LoadAsync();
+        loading = false;
+    }
+
+    private async Task LoadAsync()
+    {
+        var read = ++reads;
+        var result = await Groups.GetListAsync();
+        if (read != reads)
+            return;
+
+        problem = result.Problem;
+        if (result.Ok)
+            groups = (result.Value ?? []).OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    private void Reload() => _ = InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private void OnGroupCreated(GroupCreatedNotification signal) => Reload();
+    private void OnGroupDeleted(GroupDeletedNotification signal) => Reload();
+    private void OnMembersChanged(GroupMembersChangedNotification signal) => Reload();
+    private void OnResynced() => Reload();
+
+    private void OnActingChanged()
+    {
+        created = null;
+        Reload();
+    }
+
+    // the owner becomes a member a moment after the group is created: the signals of the hub bring it to the list
+    private async Task<ApiResult> CreateAsync()
+    {
+        var name = newName.Trim();
+        if (name.Length == 0)
+            return ApiResult.Fail(ApiProblem.Local("Give the group a name."));
+
+        var result = await Groups.CreateAsync(name);
+        if (result.Ok)
+        {
+            created = result.Value;
+            newName = "";
+            Toasts.Success("Group created.");
+            await LoadAsync();
+        }
+        return result;
+    }
+
+    private async Task<ApiResult> JoinAsync()
+    {
+        if (!Guid.TryParse(joinId.Trim(), out var groupId))
+            return ApiResult.Fail(ApiProblem.Local("The group id is not valid. Paste the id the owner gave you."));
+
+        var result = await Groups.JoinAsync(groupId, joinCode.Trim());
+        if (result.Ok)
+        {
+            Toasts.Success("You joined the group.");
+            joinId = "";
+            joinCode = "";
+            await LoadAsync();
+        }
+        return result;
+    }
+
+    public void Dispose()
+    {
+        Events.GroupCreated -= OnGroupCreated;
+        Events.GroupDeleted -= OnGroupDeleted;
+        Events.GroupMembersChanged -= OnMembersChanged;
+        Hub.Resynced -= OnResynced;
+        Acting.Changed -= OnActingChanged;
     }
 }

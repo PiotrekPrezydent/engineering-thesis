@@ -1,0 +1,174 @@
+@implements IDisposable
+@inject AgentRunsApi Runs
+@inject PanelHubEvents Events
+@inject PanelHub Hub
+
+@* the run a prompt started, under the prompt in the Agent tab; it reads itself again on the signals of this run only *@
+<div class="run-card">
+    @if (run is null)
+    {
+        @if (problem is not null)
+        {
+            <ProblemView Problem="problem" />
+        }
+        else
+        {
+            <Loading Inline="true" Text="Loading the run..." />
+        }
+    }
+    else
+    {
+        <div class="row-between">
+            <div class="run-card-title">
+                <StatusBadge Status="@run.Status" />
+                <span class="muted small">@Progress</span>
+            </div>
+            <a class="btn btn-ghost btn-small" href="/my/runs/@run.AgentRunId">Details</a>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(run.FailureReason))
+        {
+            <p class="help help-error">@run.FailureReason</p>
+        }
+
+        @if (run.Steps.Count > 0)
+        {
+            <ol class="plan-steps">
+                @foreach (var step in run.Steps.OrderBy(s => s.Number))
+                {
+                    <PlanStepRow @key="step.ToolCallId" Step="step" />
+                }
+            </ol>
+        }
+
+        @if (run.InputTokens > 0 || run.OutputTokens > 0)
+        {
+            <p class="muted small tabular">Tokens: @run.InputTokens.ToString("N0") in, @run.OutputTokens.ToString("N0") out</p>
+        }
+
+        <ProblemView Problem="problem" />
+
+        @if (IsAuthor && !Disabled && (CanDecide || CanCancel))
+        {
+            <div class="form-actions">
+                @if (CanDecide)
+                {
+                    <button type="button" class="btn btn-primary btn-small @(busy ? "is-busy" : "")" disabled="@busy" @onclick="ApproveAsync">Approve</button>
+                    <button type="button" class="btn btn-secondary btn-small" disabled="@busy" @onclick="RejectAsync">Reject</button>
+                }
+                @if (CanCancel)
+                {
+                    <ConfirmButton Text="Cancel" ConfirmText="Yes, cancel" Question="Cancel this run?" Class="btn-small" Busy="busy" OnConfirm="CancelAsync" />
+                }
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Guid AgentRunId { get; set; }
+    // the client the panel acts as: only the author of the prompt decides on the plan and cancels the run
+    [Parameter] public Guid? OwnMemberId { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    private AgentRunResponse? run;
+    private ApiProblem? problem;
+    private bool busy;
+    private Guid loadedId;
+    // a later read wins over an earlier one that answers late
+    private int reads;
+
+    private bool IsAuthor => run is not null && run.AuthorId == OwnMemberId;
+    private bool CanDecide => run?.Status == AgentRunStatuses.AwaitingApproval;
+    private bool CanCancel => run?.Status is AgentRunStatuses.PlanGenerating or AgentRunStatuses.AwaitingApproval or AgentRunStatuses.Executing;
+    private bool IsOpen => run is null || CanCancel;
+
+    private string Progress => run switch
+    {
+        null => "",
+        { Status: AgentRunStatuses.PlanGenerating } => "The agent is working on the prompt.",
+        { Status: AgentRunStatuses.AwaitingApproval } => IsAuthor ? "The plan waits for your decision." : "The plan waits for the decision of its author.",
+        { Steps.Count: 0, Status: AgentRunStatuses.Completed } => "The agent answered with text.",
+        { Steps.Count: var count } => $"{count} {(count == 1 ? "step" : "steps")}, {run.Steps.Count(s => s.Status == PlanStepStatuses.Completed)} done"
+    };
+
+    protected override void OnInitialized()
+    {
+        Events.ExecutionPlanCreated += OnPlanCreated;
+        Events.ExecutionPlanGenerationFailed += OnPlanFailed;
+        Events.AgentRunStatusChanged += OnStatusChanged;
+        Events.PlanStepStatusChanged += OnStepChanged;
+        Events.AgentRunEnded += OnEnded;
+        Hub.Resynced += OnResynced;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedId == AgentRunId && run is not null)
+            return;
+
+        loadedId = AgentRunId;
+        run = null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var read = ++reads;
+        var result = await Runs.GetAsync(AgentRunId);
+        if (read != reads)
+            return;
+
+        if (result.Ok)
+            run = result.Value;
+        problem = result.Ok ? null : result.Problem;
+    }
+
+    private void Touch(Guid agentRunId)
+    {
+        if (agentRunId == AgentRunId)
+            _ = InvokeAsync(ReloadAsync);
+    }
+
+    private async Task ReloadAsync()
+    {
+        await LoadAsync();
+        StateHasChanged();
+    }
+
+    private void OnPlanCreated(ExecutionPlanCreatedNotification signal) => Touch(signal.AgentRunId);
+    private void OnPlanFailed(ExecutionPlanGenerationFailedNotification signal) => Touch(signal.AgentRunId);
+    private void OnStatusChanged(AgentRunStatusChangedNotification signal) => Touch(signal.AgentRunId);
+    private void OnStepChanged(PlanStepStatusChangedNotification signal) => Touch(signal.AgentRunId);
+    private void OnEnded(AgentRunEndedNotification signal) => Touch(signal.AgentRunId);
+
+    // after a new connection only a run that may still change is read again
+    private void OnResynced()
+    {
+        if (IsOpen)
+            _ = InvokeAsync(ReloadAsync);
+    }
+
+    private async Task DecideAsync(Func<Guid, CancellationToken, Task<ApiResult>> decision)
+    {
+        busy = true;
+        var result = await decision(AgentRunId, default);
+        await LoadAsync();
+        problem = result.Problem ?? problem;
+        busy = false;
+    }
+
+    private Task ApproveAsync() => DecideAsync(Runs.ApproveAsync);
+    private Task RejectAsync() => DecideAsync(Runs.RejectAsync);
+    private Task CancelAsync() => DecideAsync(Runs.CancelAsync);
+
+    public void Dispose()
+    {
+        Events.ExecutionPlanCreated -= OnPlanCreated;
+        Events.ExecutionPlanGenerationFailed -= OnPlanFailed;
+        Events.AgentRunStatusChanged -= OnStatusChanged;
+        Events.PlanStepStatusChanged -= OnStepChanged;
+        Events.AgentRunEnded -= OnEnded;
+        Hub.Resynced -= OnResynced;
+    }
+}

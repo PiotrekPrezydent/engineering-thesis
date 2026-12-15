@@ -1,0 +1,71 @@
+@inject MessagesApi Messages
+
+@* the field under the messages of one channel; a refused message keeps its text, with the reason under the field
+   (in the Agent channel 409 agent_not_configured or client_revoked) *@
+<form class="chat-composer" @onsubmit="SendAsync" @onsubmit:preventDefault>
+    <div class="composer-row">
+        <textarea class="input" rows="2" @bind="text" @bind:event="oninput" @onkeydown="KeyDownAsync" disabled="@Disabled"
+                  placeholder="@Placeholder" aria-label="@Placeholder"></textarea>
+        <button type="submit" class="btn btn-primary @(busy ? "is-busy" : "")" disabled="@(Disabled || busy)">Send</button>
+    </div>
+    @if (problem is not null)
+    {
+        <ProblemView Problem="problem" />
+    }
+    else
+    {
+        <p class="help">@(Hint ?? DefaultHint) Ctrl+Enter sends.</p>
+    }
+</form>
+
+@code {
+    [Parameter, EditorRequired] public Guid GroupId { get; set; }
+    // one of MessageChannels
+    [Parameter, EditorRequired] public string Channel { get; set; } = MessageChannels.Chat;
+    [Parameter] public bool Disabled { get; set; }
+    // a sentence under the field in place of the default one
+    [Parameter] public string? Hint { get; set; }
+    [Parameter] public EventCallback<SendGroupMessageResponse> OnSent { get; set; }
+
+    private string text = "";
+    private bool busy;
+    private ApiProblem? problem;
+
+    private string Placeholder => Channel == MessageChannels.Agent ? "Write a prompt for the agent" : "Write to the members";
+
+    private string DefaultHint => Channel == MessageChannels.Agent
+        ? "A message here is a prompt: it starts an agent run, and you decide on its plan."
+        : "A message here goes to the members only.";
+
+    private async Task KeyDownAsync(KeyboardEventArgs key)
+    {
+        if (key.Key == "Enter" && (key.CtrlKey || key.MetaKey))
+            await SendAsync();
+    }
+
+    private async Task SendAsync()
+    {
+        if (busy || Disabled)
+            return;
+
+        var content = text.Trim();
+        if (content.Length == 0)
+        {
+            problem = ApiProblem.Local("Write a message first.");
+            return;
+        }
+
+        busy = true;
+        problem = null;
+        var result = await Messages.SendAsync(GroupId, Channel, content);
+        busy = false;
+        if (!result.Ok)
+        {
+            problem = result.Problem;
+            return;
+        }
+
+        text = "";
+        await OnSent.InvokeAsync(result.Value);
+    }
+}

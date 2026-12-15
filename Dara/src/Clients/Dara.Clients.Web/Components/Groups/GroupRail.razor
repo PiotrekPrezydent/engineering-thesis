@@ -1,0 +1,84 @@
+@implements IDisposable
+@inject GroupsApi Groups
+@inject PanelHubEvents Events
+@inject PanelHub Hub
+
+@* the left column of the chat: the groups of the client the panel acts as, to move between chats *@
+<nav class="chat-rail" aria-label="Groups">
+    <div class="rail-head row-between">
+        <span class="label">groups</span>
+        <a class="small" href="/my/groups">All groups</a>
+    </div>
+    @if (groups is null)
+    {
+        @if (problem is not null)
+        {
+            <div class="rail-note"><ProblemView Problem="problem" /></div>
+        }
+        else
+        {
+            <div class="rail-note"><Loading Inline="true" /></div>
+        }
+    }
+    else
+    {
+        @foreach (var group in groups)
+        {
+            var current = group.GroupId == GroupId;
+            <a @key="group.GroupId" class="rail-link @(current ? "is-active" : "")" href="/my/groups/@group.GroupId"
+               aria-current="@(current ? "page" : null)">
+                <span class="rail-link-name">@group.Name</span>
+                <span class="muted small">@group.MemberCount @(group.MemberCount == 1 ? "member" : "members")</span>
+            </a>
+        }
+    }
+</nav>
+
+@code {
+    [Parameter, EditorRequired] public Guid GroupId { get; set; }
+
+    private List<GroupSummaryResponse>? groups;
+    private ApiProblem? problem;
+    // a later read wins over an earlier one that answers late
+    private int reads;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Events.GroupCreated += OnGroupCreated;
+        Events.GroupDeleted += OnGroupDeleted;
+        Events.GroupMembersChanged += OnMembersChanged;
+        Hub.Resynced += OnResynced;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var read = ++reads;
+        var result = await Groups.GetListAsync();
+        if (read != reads)
+            return;
+
+        problem = result.Problem;
+        if (result.Ok)
+            groups = (result.Value ?? []).OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    private void Reload() => _ = InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private void OnGroupCreated(GroupCreatedNotification signal) => Reload();
+    private void OnGroupDeleted(GroupDeletedNotification signal) => Reload();
+    private void OnMembersChanged(GroupMembersChangedNotification signal) => Reload();
+    private void OnResynced() => Reload();
+
+    public void Dispose()
+    {
+        Events.GroupCreated -= OnGroupCreated;
+        Events.GroupDeleted -= OnGroupDeleted;
+        Events.GroupMembersChanged -= OnMembersChanged;
+        Hub.Resynced -= OnResynced;
+    }
+}

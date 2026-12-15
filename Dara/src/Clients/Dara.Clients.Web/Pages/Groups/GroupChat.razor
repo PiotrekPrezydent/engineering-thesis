@@ -1,322 +1,265 @@
-@page "/my/clients/{ClientId:guid}/groups/{GroupId:guid}"
+@page "/my/groups/{GroupId:guid}"
 @implements IDisposable
-@inject PanelHttp Api
-@inject ClientsApi Clients
+@inject GroupsApi Groups
+@inject GroupAgentApi GroupAgent
 @inject AccountSession Account
+@inject ActingClientState Acting
+@inject PanelHubEvents Events
+@inject PanelHub Hub
 @inject ToastService Toasts
 @inject NavigationManager Navigation
 
-@if (loading)
-{
-    <Loading />
-}
-else if (details is null)
-{
-    <PageHeader Title="Group" />
-    <ProblemView Problem="problem" />
-    <a class="btn btn-secondary" href="/my/clients/@ClientId/groups">Back to the groups</a>
-}
-else
-{
-    <PageHeader Title="@details.Name" Subtitle="@($"Owner: {details.OwnerName} - {details.Members.Count} members - you act as {client?.Name}")">
-        @if (details.IsOwner)
+<PageTitle>@(group?.Name ?? "Group") - Dara</PageTitle>
+
+@* three columns: the groups, the chat with its two tabs, the members; the messages and the runs read themselves again
+   on their signals, the page reads the group on the signals of the group *@
+<div class="chat-layout @(railOpen ? "is-rail-open" : null) @(asideOpen ? "is-aside-open" : null)" @key="actingVersion">
+    <GroupRail GroupId="GroupId" />
+
+    <section class="chat-main">
+        @if (loading)
         {
-            <span class="badge badge-green">Owner</span>
+            <div class="chat-scroll"><Loading Text="Loading the group..." /></div>
         }
-        <a class="btn btn-secondary btn-small" href="/my/clients/@ClientId/groups">Back to the groups</a>
-    </PageHeader>
-
-    @if (revoked)
-    {
-        <div class="problem">This client was revoked. The page is read only.</div>
-    }
-    <ProblemView Problem="problem" />
-
-    <div class="tabs" role="tablist">
-        @foreach (var name in Tabs)
+        else if (group is null)
         {
-            <button type="button" role="tab" class="tab @(tab == name ? "is-active" : "")" @onclick="() => tab = name">@name</button>
+            <div class="chat-scroll">
+                <ProblemView Problem="problem" />
+                <p><a class="btn btn-secondary" href="/my/groups">Back to the groups</a></p>
+            </div>
         }
-    </div>
-
-    @if (tab == "Chat")
-    {
-        <div class="tabs" role="tablist">
-            @foreach (var name in new[] { MessageChannels.Chat, MessageChannels.Agent })
-            {
-                <button type="button" role="tab" class="tab @(channel == name ? "is-active" : "")" @onclick="() => ChannelChosenAsync(name)">@name</button>
-            }
-        </div>
-        <Card Title="@channel">
-            <div class="chat">
-                @if (messages.Count == 0)
-                {
-                    <p class="muted">No messages yet.</p>
-                }
-                @foreach (var message in messages.AsEnumerable().Reverse())
-                {
-                    <div @key="message.MessageId" class="chat-message @(message.Author.MemberId == ClientId ? "is-own" : "")">
-                        <div class="chat-meta"><strong>@message.Author.Name</strong> <span class="muted small">@message.SentAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</span></div>
-                        <div class="chat-text">@Text(message.Content)</div>
+        else
+        {
+            <header class="chat-head">
+                <div class="chat-title">
+                    <h1>@group.Name</h1>
+                    <p class="muted small">@HeadLine</p>
+                </div>
+                <div class="chat-head-actions">
+                    <div class="chat-toggles">
+                        <button type="button" class="btn btn-ghost btn-small" aria-expanded="@(railOpen ? "true" : "false")" @onclick="ToggleRail">Groups</button>
+                        <button type="button" class="btn btn-ghost btn-small" aria-expanded="@(asideOpen ? "true" : "false")" @onclick="ToggleAside">Members</button>
                     </div>
-                }
-            </div>
-        </Card>
-        <Section @ref="chatSection" Title="Message" SaveLabel="Send" OnSave="@(revoked ? null : SendAsync)">
-            <div class="field">
-                <textarea class="input" rows="3" @bind="draft" @bind:event="oninput" disabled="@revoked" placeholder="Write a message"></textarea>
-                <p class="help">@PromptHint</p>
-                @if (channel == MessageChannels.Agent && agent?.ProviderName == "dev")
+                    <a class="btn btn-secondary btn-small" href="/my/groups/@GroupId/settings">Settings</a>
+                </div>
+            </header>
+
+            <div class="tabs chat-tabs" role="tablist">
+                @foreach (var channel in Channels)
                 {
-                    <p class="help">Dev provider: write the tool and its arguments, for example <code>BobLaptop_Files_ListFiles {"pattern":"*"}</code>. A wrong prompt fails with the expected form.</p>
+                    <button type="button" role="tab" class="tab @(tab == channel ? "is-active" : null)" aria-selected="@(tab == channel ? "true" : "false")"
+                            @onclick="() => tab = channel">@channel</button>
                 }
             </div>
-        </Section>
-    }
-    else if (tab == "Members")
-    {
-        <Card Title="Members">
-            <table>
-                <thead><tr><th>Name</th><th>Status</th></tr></thead>
-                <tbody>
-                    @foreach (var member in details.Members)
-                    {
-                        <tr @key="member.MemberId">
-                            <td>@member.Name @if (member.MemberId == ClientId) { <span class="muted small">(this client)</span> }</td>
-                            <td>
-                                @if (member.IsOwner) { <span class="badge badge-green badge-gap">Owner</span> }
-                                @if (member.IsRevoked) { <span class="badge badge-red badge-gap">Revoked</span> }
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </Card>
-        @if (details.IsOwner && details.JoinCode is { } joinCode)
-        {
-            <Card Title="Invite">
-                <div class="field"><label>Group id</label><CopyText Text="@details.GroupId.ToString()" /></div>
-                <div class="field"><label>Join code</label><CopyText Text="@joinCode.JoinCode" /></div>
-            </Card>
-        }
-    }
-    else if (tab == "Agent" && details.IsOwner)
-    {
-        <Section Title="Agent" Description="A configuration of your account answers the prompts of this group. Keys and configurations belong to the account."
-                 SaveLabel="Choose" OnSave="@(revoked ? null : ChooseAgentAsync)" OnReload="LoadAgentAsync">
-            <p>Now: @(agent?.AgentConfigurationId is null ? "no agent" : $"{agent.Name} ({agent.ProviderName}, {agent.ModelName})")</p>
-            <div class="field">
-                <select class="input" disabled="@revoked" @bind="configurationId">
-                    <option value="">No agent</option>
-                    @foreach (var configuration in configurations)
-                    {
-                        <option value="@configuration.AgentConfigurationId">@configuration.Name (@configuration.ProviderName, @configuration.ModelName)</option>
-                    }
-                </select>
-            </div>
-        </Section>
-    }
-    else if (tab == "Runs")
-    {
-        <Card Title="Agent runs of this client in this group">
-            @if (runs.Count == 0)
+
+            @if (Revoked)
             {
-                <p class="muted">No runs yet. Send a message in the channel Agent.</p>
+                <div class="chat-notice"><div class="problem">This client was revoked. The chat is read only.</div></div>
+            }
+            @if (problem is not null)
+            {
+                <div class="chat-notice"><ProblemView Problem="problem" /></div>
+            }
+
+            @if (tab == MessageChannels.Agent && group.AgentConfigurationId is null)
+            {
+                <div class="chat-scroll">
+                    <EmptyState Title="No agent in this group" Text="@NoAgentText">
+                        <a class="btn btn-secondary btn-small" href="/my/groups/@GroupId/settings">Open group settings</a>
+                    </EmptyState>
+                </div>
             }
             else
             {
-                <table>
-                    <thead><tr><th>Prompt</th><th>Status</th><th>Started</th><th>Steps</th><th></th></tr></thead>
-                    <tbody>
-                        @foreach (var run in runs)
-                        {
-                            <tr @key="run.AgentRunId">
-                                <td>@run.Prompt</td>
-                                <td><StatusBadge Status="@run.Status" /></td>
-                                <td>@run.StartedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</td>
-                                <td>@run.CallCount</td>
-                                <td><a class="btn btn-secondary btn-small" href="/my/clients/@ClientId/runs/@run.AgentRunId">Open</a></td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
+                <MessageList @key="tab" @ref="messages" GroupId="GroupId" Channel="@tab" OwnMemberId="Me?.ClientId" Members="group.Members" Disabled="Revoked" />
+                <MessageComposer @key="tab" GroupId="GroupId" Channel="@tab" Disabled="Revoked" Hint="@ComposerHint" OnSent="SentAsync" />
             }
-        </Card>
-    }
-    else if (tab == "Leave")
-    {
-        <Card Title="Leave group">
-            <p class="muted">This client will no longer see the group or its chat.</p>
-            <ConfirmButton Text="Leave group" ConfirmText="Yes, leave" Question="Leave this group?" Disabled="@revoked" Busy="leaving" OnConfirm="LeaveAsync" />
-        </Card>
-    }
+        }
+    </section>
 
-    <Poller OnTick="PollAsync" />
-}
+    @if (group is not null)
+    {
+        <MemberList Members="group.Members" OwnMemberId="Me?.ClientId" />
+    }
+    else
+    {
+        <aside class="chat-aside" aria-label="Members"></aside>
+    }
+</div>
 
 @code {
-    [Parameter] public Guid ClientId { get; set; }
     [Parameter] public Guid GroupId { get; set; }
+    [CascadingParameter] public MainLayout? Layout { get; set; }
 
-    private ClientResponse? client;
-    private GroupResponse? details;
+    private static readonly string[] Channels = [MessageChannels.Chat, MessageChannels.Agent];
+
+    private GroupResponse? group;
     private GroupAgentResponse? agent;
-    private List<AgentConfigurationResponse> configurations = [];
-    private List<GroupMessageResponse> messages = [];
-    private List<AgentRunSummaryResponse> runs = [];
     private ApiProblem? problem;
     private bool loading = true;
-    private bool leaving;
-    private string tab = "Chat";
-    private string channel = MessageChannels.Chat;
-    private string draft = "";
-    private string configurationId = "";
-    private Section? chatSection;
-    private bool disposed;
+    private string tab = MessageChannels.Chat;
+    private bool railOpen;
+    private bool asideOpen;
+    private MessageList? messages;
+    private Guid loadedId;
+    // a new acting client builds the columns again
+    private int actingVersion;
+    // a later read wins over an earlier one that answers late
+    private int reads;
 
-    private bool revoked => client?.IsRevoked ?? false;
-    private string PromptHint => channel == MessageChannels.Agent
-        ? "A message in this channel is a prompt: it starts an agent run authored by this client."
-        : "A message in this channel goes to the members only.";
-    private IEnumerable<string> Tabs => details?.IsOwner == true
-        ? ["Chat", "Members", "Agent", "Runs", "Leave"]
-        : ["Chat", "Members", "Runs", "Leave"];
+    // the member the panel is in this group: its main client or the client it acts as
+    private ClientResponse? Me => Acting.ActingClient ?? Account.MainClient;
+    private bool Revoked => Me?.IsRevoked ?? false;
+
+    private string HeadLine
+    {
+        get
+        {
+            var members = group!.Members.Count == 1 ? "1 member" : $"{group.Members.Count} members";
+            var owner = group.IsOwner ? "you own it" : $"owner {group.OwnerName}";
+            var model = agent?.AgentConfigurationId is null ? "no agent" : $"agent {agent.Name} ({agent.ProviderName}, {agent.ModelName})";
+            return $"{members}, {owner}, {model}";
+        }
+    }
+
+    private string NoAgentText => group?.IsOwner == true
+        ? "Choose an agent configuration of your account in the group settings, then write prompts here."
+        : "The owner of the group has not chosen an agent configuration yet.";
+
+    // the offline dev provider of the server takes a tool and its arguments in place of a prompt
+    private string? ComposerHint => tab == MessageChannels.Agent && agent?.ProviderName == "dev"
+        ? "Dev provider: write a tool and its json arguments, like <tool> {}; any other prompt is answered with the list of tools."
+        : null;
+
+    protected override void OnInitialized()
+    {
+        Layout?.SetWide(true);
+        Events.GroupMembersChanged += OnMembersChanged;
+        Events.GroupAgentChanged += OnAgentChanged;
+        Events.GroupDeleted += OnGroupDeleted;
+        Hub.Resynced += OnResynced;
+        Acting.Changed += OnActingChanged;
+    }
 
     protected override async Task OnParametersSetAsync()
     {
+        if (loadedId == GroupId && group is not null)
+            return;
+
+        loadedId = GroupId;
         loading = true;
+        group = null;
         agent = null;
-        var clientResult = await Clients.FindAsync(ClientId);
-        client = clientResult.Value;
-        problem = clientResult.Problem;
-        if (clientResult.Ok)
-        {
-            await LoadAsync();
-            if (details is not null)
-                await LoadAgentAsync();
-        }
+        tab = MessageChannels.Chat;
+        railOpen = false;
+        asideOpen = false;
+        await LoadAsync();
         loading = false;
     }
 
     private async Task LoadAsync()
     {
-        var detailsResult = await Api.GetAsync<GroupResponse>(GroupRoutes.Group(GroupId), actAs: ClientId);
-        problem = detailsResult.Problem;
-        if (!detailsResult.Ok)
-        {
-            details = null;
+        var read = ++reads;
+        var result = await Groups.GetAsync(GroupId);
+        if (read != reads)
             return;
-        }
-        details = detailsResult.Value;
-        await LoadLiveAsync();
-    }
 
-    // the parts that change while the page is open: messages and runs
-    private async Task LoadLiveAsync()
-    {
-        var messagesResult = await Api.GetListAsync<GroupMessageResponse>(GroupRoutes.Messages(GroupId, channel), actAs: ClientId);
-        if (messagesResult.Ok)
-            messages = messagesResult.Value ?? [];
-        else
-            problem ??= messagesResult.Problem;
-
-        var runsResult = await Api.GetListAsync<AgentRunSummaryResponse>(AgentRunRoutes.AgentRuns(GroupId), actAs: ClientId);
-        if (runsResult.Ok)
-            runs = runsResult.Value ?? [];
-        else
-            problem ??= runsResult.Problem;
-    }
-
-    private async Task LoadAgentAsync()
-    {
-        var result = await Api.GetAsync<GroupAgentResponse>(GroupRoutes.Agent(GroupId), actAs: ClientId);
+        problem = result.Problem;
         if (!result.Ok)
         {
-            problem = result.Problem;
+            group = null;
             return;
         }
-        agent = result.Value;
-        configurationId = agent?.AgentConfigurationId?.ToString() ?? "";
 
-        if (details?.IsOwner == true && Account.Current is { } account)
+        group = result.Value;
+        agent = null;
+        if (group?.AgentConfigurationId is null)
+            return;
+
+        var agentResult = await GroupAgent.GetAsync(GroupId);
+        if (read != reads)
+            return;
+        agent = agentResult.Value;
+        problem ??= agentResult.Problem;
+    }
+
+    private void Reload() => _ = InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private void ToggleRail()
+    {
+        railOpen = !railOpen;
+        asideOpen = false;
+    }
+
+    private void ToggleAside()
+    {
+        asideOpen = !asideOpen;
+        railOpen = false;
+    }
+
+    private async Task SentAsync(SendGroupMessageResponse sent)
+    {
+        if (messages is not null)
+            await messages.RefreshAsync();
+    }
+
+    // the panel itself left or was removed: back to the list; another member: the members again
+    private void OnMembersChanged(GroupMembersChangedNotification signal)
+    {
+        if (signal.GroupId != GroupId)
+            return;
+
+        if (signal.MemberId == Me?.ClientId && signal.Change is GroupMemberChanges.Left or GroupMemberChanges.Removed)
         {
-            var list = await Api.GetListAsync<AgentConfigurationResponse>(AgentOwnerRoutes.AgentConfigurations(account.UserId));
-            if (list.Ok)
-                configurations = list.Value ?? [];
-            else
-                problem ??= list.Problem;
+            _ = InvokeAsync(() =>
+            {
+                Toasts.Success(signal.Change == GroupMemberChanges.Left ? "You left the group." : "You were removed from the group.");
+                Navigation.NavigateTo("/my/groups");
+            });
+            return;
         }
+
+        Reload();
     }
 
-    private async Task ChannelChosenAsync(string chosen)
+    private void OnAgentChanged(GroupAgentChangedNotification signal)
     {
-        channel = chosen;
-        await LoadLiveAsync();
+        if (signal.GroupId == GroupId)
+            Reload();
     }
 
-    private async Task<bool> PollAsync()
+    private void OnGroupDeleted(GroupDeletedNotification signal)
     {
-        if (disposed)
-            return false;
-        problem = null;
-        await LoadLiveAsync();
-        await InvokeAsync(StateHasChanged);
-        return true;
-    }
+        if (signal.GroupId != GroupId)
+            return;
 
-    private async Task<ApiResult> SendAsync()
-    {
-        var content = draft.Trim();
-        if (content.Length == 0)
-            return ApiResult.Fail(ApiProblem.Local("Write a message first."));
-
-        var result = await Api.PostAsync(GroupRoutes.Messages(GroupId), new SendGroupMessageRequest(channel, content), actAs: ClientId);
-        if (result.Ok)
+        _ = InvokeAsync(() =>
         {
-            draft = "";
-            await LoadLiveAsync();
-        }
-        return result;
+            Toasts.Success("The group was deleted.");
+            Navigation.NavigateTo("/my/groups");
+        });
     }
 
-    private async Task<ApiResult> ChooseAgentAsync()
+    private void OnResynced() => Reload();
+
+    private void OnActingChanged() => _ = InvokeAsync(async () =>
     {
-        Guid? chosen = Guid.TryParse(configurationId, out var id) ? id : null;
-        var result = await Api.PutAsync(GroupRoutes.Agent(GroupId), new ChooseGroupAgentRequest(chosen), actAs: ClientId);
-        if (result.Ok)
-        {
-            Toasts.Success("Saved.");
-            await LoadAgentAsync();
-        }
-        return result;
+        actingVersion++;
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        Layout?.SetWide(false);
+        Events.GroupMembersChanged -= OnMembersChanged;
+        Events.GroupAgentChanged -= OnAgentChanged;
+        Events.GroupDeleted -= OnGroupDeleted;
+        Hub.Resynced -= OnResynced;
+        Acting.Changed -= OnActingChanged;
     }
-
-    private async Task LeaveAsync()
-    {
-        leaving = true;
-        var result = await Api.PostAsync(GroupRoutes.Leave(GroupId), actAs: ClientId);
-        leaving = false;
-        if (result.Ok)
-        {
-            Toasts.Success("You left the group.");
-            Navigation.NavigateTo($"/my/clients/{ClientId}/groups");
-        }
-        else
-        {
-            problem = result.Problem;
-        }
-    }
-
-    // a message other than text points to what happened, its details are read by their ids
-    private static string Text(MessageContentResponse content) => content.Kind switch
-    {
-        MessageContentKinds.Text => content.Text ?? "",
-        MessageContentKinds.MemberJoined => "A member joined the group.",
-        MessageContentKinds.PlanProposed => "The agent proposed a plan.",
-        MessageContentKinds.ToolCallEnded => "A tool call ended.",
-        MessageContentKinds.RunEnded => "The agent run ended.",
-        _ => content.Kind
-    };
-
-    public void Dispose() => disposed = true;
 }

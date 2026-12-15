@@ -1,0 +1,48 @@
+@using System.Text.Json
+
+@* one step of a plan: the executor runs the method; the arguments and the result are folded until asked for *@
+<li class="plan-step">
+    <div class="row-between">
+        <div class="plan-step-head">
+            <span class="plan-step-number">@Step.Number</span>
+            <strong>@Step.ExecutorName</strong>
+            <code>@Step.MethodKey</code>
+        </div>
+        <StatusBadge Status="@Step.Status" />
+    </div>
+    <details class="plan-step-json">
+        <summary class="small muted">@(Step.SentArgumentsJson is null ? "Planned arguments" : "Arguments sent")</summary>
+        <pre class="code-block">@Pretty(Step.SentArgumentsJson ?? Step.ArgumentsJson)</pre>
+    </details>
+    @if (Step.ResultJson is not null)
+    {
+        <details class="plan-step-json">
+            <summary class="small muted">Result</summary>
+            <pre class="code-block">@Pretty(Step.ResultJson)</pre>
+        </details>
+    }
+    @if (!string.IsNullOrWhiteSpace(Step.FailureReason))
+    {
+        <p class="help help-error">@Step.FailureReason</p>
+    }
+</li>
+
+@code {
+    [Parameter, EditorRequired] public PlanStepResponse Step { get; set; } = default!;
+
+    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
+
+    // the json of the server indented; a text that is not json stays as it is
+    private static string Pretty(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return JsonSerializer.Serialize(document.RootElement, Indented);
+        }
+        catch (JsonException)
+        {
+            return json;
+        }
+    }
+}

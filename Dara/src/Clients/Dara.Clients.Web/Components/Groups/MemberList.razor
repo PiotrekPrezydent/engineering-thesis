@@ -1,0 +1,89 @@
+@implements IDisposable
+@inject ClientsApi Clients
+@inject PanelHubEvents Events
+@inject PanelHub Hub
+
+@* the right column of the chat: the members with their kind, tools and connection; a member that is a client of my
+   account leads on to its control (GroupMemberResponse has no user, so the list of my clients decides) *@
+<aside class="chat-aside" aria-label="Members">
+    <div class="rail-head row-between">
+        <span class="label">members</span>
+        <span class="muted small">@Members.Count</span>
+    </div>
+    <ul class="member-list">
+        @foreach (var member in Ordered)
+        {
+            <li @key="member.MemberId" class="member">
+                <div class="row-between">
+                    <div class="member-name">
+                        <strong>@member.Name</strong>
+                        @if (member.MemberId == OwnMemberId)
+                        {
+                            <span class="muted small">(you)</span>
+                        }
+                    </div>
+                    <StatusBadge Connected="member.IsConnected" Revoked="member.IsRevoked" />
+                </div>
+                <div class="muted small">@Description(member)</div>
+                @if (myClients.Contains(member.MemberId))
+                {
+                    <div class="member-actions">
+                        <a class="btn btn-secondary btn-small" href="/my/clients/@member.MemberId">Control</a>
+                    </div>
+                }
+            </li>
+        }
+    </ul>
+</aside>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<GroupMemberResponse> Members { get; set; } = [];
+    [Parameter] public Guid? OwnMemberId { get; set; }
+
+    private HashSet<Guid> myClients = [];
+
+    // the owner first, then by name
+    private IEnumerable<GroupMemberResponse> Ordered => Members
+        .OrderByDescending(m => m.IsOwner)
+        .ThenBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase);
+
+    protected override async Task OnInitializedAsync()
+    {
+        Events.ClientRegistered += OnClientRegistered;
+        Hub.Resynced += OnResynced;
+        await LoadClientsAsync();
+    }
+
+    // a refused list leaves the members without the Control link, the chat still works
+    private async Task LoadClientsAsync()
+    {
+        var result = await Clients.GetListAsync(includeRevoked: true);
+        if (result.Ok)
+            myClients = (result.Value ?? []).Select(c => c.ClientId).ToHashSet();
+    }
+
+    private void Reload() => _ = InvokeAsync(async () =>
+    {
+        await LoadClientsAsync();
+        StateHasChanged();
+    });
+
+    private void OnClientRegistered(ClientRegisteredNotification signal) => Reload();
+    private void OnResynced() => Reload();
+
+    private static string Description(GroupMemberResponse member)
+    {
+        var parts = new List<string> { member.Kind };
+        if (member.IsOwner)
+            parts.Insert(0, "Owner");
+        if (member.Kind == ClientKinds.PluginHost)
+            parts.Add(member.ToolCount == 1 ? "1 tool" : $"{member.ToolCount} tools");
+        return string.Join(", ", parts);
+    }
+
+    public void Dispose()
+    {
+        Events.ClientRegistered -= OnClientRegistered;
+        Hub.Resynced -= OnResynced;
+    }
+}
