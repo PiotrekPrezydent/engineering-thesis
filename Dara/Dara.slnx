@@ -49,6 +49,7 @@
     <Project Path="plugins/Dara.Plugins.Lights/Dara.Plugins.Lights.csproj" />
     <Project Path="plugins/Dara.Plugins.Music/Dara.Plugins.Music.csproj" />
     <Project Path="plugins/Dara.Plugins.Notes/Dara.Plugins.Notes.csproj" />
+    <Project Path="plugins/Dara.Plugins.Randomizer/Dara.Plugins.Randomizer.csproj" />
     <Project Path="plugins/Dara.Plugins.RoomComputer/Dara.Plugins.RoomComputer.csproj" />
   </Folder>
   <Folder Name="/Samples/">

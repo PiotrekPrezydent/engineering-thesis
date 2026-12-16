@@ -18,6 +18,8 @@ public class ExamplePluginsTests
     [InlineData("Dara.Plugins.Calendar", new[] { "Calendar.AddEvent", "Calendar.GetAgenda", "Calendar.FindFreeSlots", "Calendar.RemoveEvent" })]
     [InlineData("Dara.Plugins.Archive", new[] { "Archive.CreateArchive", "Archive.ExtractArchive", "Archive.ListArchive" })]
     [InlineData("Dara.Plugins.Calculator", new[] { "Calculator.Evaluate", "Calculator.ConvertUnit" })]
+    [InlineData("Dara.Plugins.Randomizer",
+        new[] { "Randomizer.RollDice", "Randomizer.PickRandom", "Randomizer.SplitIntoTeams", "Randomizer.FlipCoin" })]
     public void ExamplePluginIsAcceptedWithEveryMethod(string assemblyName, string[] methodKeys)
     {
         var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, assemblyName + ".dll"));
