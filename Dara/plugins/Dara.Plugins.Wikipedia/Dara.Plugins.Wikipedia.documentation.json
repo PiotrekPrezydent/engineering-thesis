@@ -1,0 +1,37 @@
+{
+  "methods": [
+    {
+      "methodKey": "Wikipedia.GetSummary",
+      "description": "Short summary of a Wikipedia article with its address",
+      "parameters": [
+        { "parameterName": "title", "description": "Title of the article, for example Alan Turing", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "language", "description": "Language code of Wikipedia, 2 or 3 lower case letters like en or pl, empty for English", "isConfigurable": true, "isHidden": false },
+        { "parameterName": "maxChars", "description": "Longest result in characters, a longer one is cut with ... at the end", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "timeoutSeconds", "description": "Seconds to wait for Wikipedia before the request fails", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "Wikipedia.Search",
+      "description": "Titles and descriptions of Wikipedia articles matching the query",
+      "parameters": [
+        { "parameterName": "query", "description": "Words to look for", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "limit", "description": "How many articles to list, 1 to 10", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "language", "description": "Language code of Wikipedia, 2 or 3 lower case letters like en or pl, empty for English", "isConfigurable": true, "isHidden": false },
+        { "parameterName": "maxChars", "description": "Longest result in characters, a longer one is cut with ... at the end", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "timeoutSeconds", "description": "Seconds to wait for Wikipedia before the request fails", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "Wikipedia.GetOnThisDay",
+      "description": "Historical events that happened on this day, with years",
+      "parameters": [
+        { "parameterName": "month", "description": "Month number, 1 to 12", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "day", "description": "Day of the month, 1 to 31, it must exist in the month", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "limit", "description": "How many events to list, 1 to 15, newest first", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "language", "description": "Language code of Wikipedia, 2 or 3 lower case letters like en or pl, empty for English", "isConfigurable": true, "isHidden": false },
+        { "parameterName": "maxChars", "description": "Longest result in characters, a longer one is cut with ... at the end", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "timeoutSeconds", "description": "Seconds to wait for Wikipedia before the request fails", "isConfigurable": true, "isHidden": true }
+      ]
+    }
+  ]
+}

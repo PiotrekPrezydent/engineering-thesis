@@ -28,6 +28,7 @@ public class ExamplePluginsTests
     [InlineData("Dara.Plugins.Apps", new[] { "Apps.ListApps", "Apps.StartApp", "Apps.StopApp", "Apps.IsRunning" })]
     [InlineData("Dara.Plugins.QrCode", new[] { "QrCode.ShowQrCode", "QrCode.SaveQrCodeSvg", "QrCode.ShowWifiQrCode" })]
     [InlineData("Dara.Plugins.Weather", new[] { "Weather.GetCurrentWeather", "Weather.GetForecast", "Weather.GetRainChance" })]
+    [InlineData("Dara.Plugins.Wikipedia", new[] { "Wikipedia.GetSummary", "Wikipedia.Search", "Wikipedia.GetOnThisDay" })]
     public void ExamplePluginIsAcceptedWithEveryMethod(string assemblyName, string[] methodKeys)
     {
         var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, assemblyName + ".dll"));
