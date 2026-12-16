@@ -40,6 +40,7 @@
         <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.RoomComputer\Dara.Plugins.RoomComputer.csproj" />
         <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.SystemMonitor\Dara.Plugins.SystemMonitor.csproj" />
         <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Weather\Dara.Plugins.Weather.csproj" />
+        <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.WebReader\Dara.Plugins.WebReader.csproj" />
         <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Wikipedia\Dara.Plugins.Wikipedia.csproj" />
     </ItemGroup>
 

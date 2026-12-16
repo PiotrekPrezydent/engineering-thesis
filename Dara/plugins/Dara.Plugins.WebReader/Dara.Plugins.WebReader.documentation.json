@@ -1,0 +1,51 @@
+{
+  "methods": [
+    {
+      "methodKey": "WebReader.GetPageText",
+      "description": "Readable text of a web page without menus and scripts",
+      "parameters": [
+        { "parameterName": "address", "description": "Absolute http or https address of the page", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "maxChars", "description": "Most characters of the text, between 200 and 20000; a longer text is cut", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "allowedHosts", "description": "Hosts the plugin may read, separated by commas, for example *.example.org,example.com; * allows every host", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxDownloadKilobytes", "description": "Most kilobytes read from a page, the rest is dropped", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxResultChars", "description": "Most characters of a result, a longer result is cut", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "timeoutSeconds", "description": "Seconds to wait for a page", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "WebReader.GetPageOutline",
+      "description": "Title and headings of a web page",
+      "parameters": [
+        { "parameterName": "address", "description": "Absolute http or https address of the page", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "allowedHosts", "description": "Hosts the plugin may read, separated by commas, for example *.example.org,example.com; * allows every host", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxDownloadKilobytes", "description": "Most kilobytes read from a page, the rest is dropped", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxResultChars", "description": "Most characters of a result, a longer result is cut", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "timeoutSeconds", "description": "Seconds to wait for a page", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "WebReader.FindOnPage",
+      "description": "Sentences of a web page that contain the phrase",
+      "parameters": [
+        { "parameterName": "address", "description": "Absolute http or https address of the page", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "phrase", "description": "Text to look for in the sentences, 2 to 100 characters, case is ignored", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "allowedHosts", "description": "Hosts the plugin may read, separated by commas, for example *.example.org,example.com; * allows every host", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxDownloadKilobytes", "description": "Most kilobytes read from a page, the rest is dropped", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxResultChars", "description": "Most characters of a result, a longer result is cut", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "timeoutSeconds", "description": "Seconds to wait for a page", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "WebReader.ListLinks",
+      "description": "Links of a web page, optionally only those whose text or address contains a word",
+      "parameters": [
+        { "parameterName": "address", "description": "Absolute http or https address of the page", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "contains", "description": "Word that the text or the address of a link must contain, empty for all links", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "allowedHosts", "description": "Hosts the plugin may read, separated by commas, for example *.example.org,example.com; * allows every host", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxDownloadKilobytes", "description": "Most kilobytes read from a page, the rest is dropped", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxResultChars", "description": "Most characters of a result, a longer result is cut", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "timeoutSeconds", "description": "Seconds to wait for a page", "isConfigurable": true, "isHidden": true }
+      ]
+    }
+  ]
+}

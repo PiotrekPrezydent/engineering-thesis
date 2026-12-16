@@ -57,6 +57,7 @@
     <Project Path="plugins/Dara.Plugins.RoomComputer/Dara.Plugins.RoomComputer.csproj" />
     <Project Path="plugins/Dara.Plugins.SystemMonitor/Dara.Plugins.SystemMonitor.csproj" />
     <Project Path="plugins/Dara.Plugins.Weather/Dara.Plugins.Weather.csproj" />
+    <Project Path="plugins/Dara.Plugins.WebReader/Dara.Plugins.WebReader.csproj" />
     <Project Path="plugins/Dara.Plugins.Wikipedia/Dara.Plugins.Wikipedia.csproj" />
   </Folder>
   <Folder Name="/Samples/">
