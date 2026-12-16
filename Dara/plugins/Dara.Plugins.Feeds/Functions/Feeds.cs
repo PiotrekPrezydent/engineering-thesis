@@ -31,8 +31,8 @@ public class Feeds
         ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
         if (sinceHours is { } hours)
         {
-            ArgumentOutOfRangeException.ThrowIfLessThan(hours, 1);
-            ArgumentOutOfRangeException.ThrowIfGreaterThan(hours, 168);
+            ArgumentOutOfRangeException.ThrowIfLessThan(hours, 1, nameof(sinceHours));
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(hours, 168, nameof(sinceHours));
         }
 
         CheckLimits(maxItems, maxDownloadKilobytes, timeoutSeconds);
