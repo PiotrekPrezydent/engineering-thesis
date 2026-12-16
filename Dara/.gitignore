@@ -34,6 +34,8 @@ bld/
 [Oo]bj/
 [Ll]og/
 [Ll]ogs/
+# the code of the log files of DevTools is not a log
+!/tools/Dara.DevTools/Logs/
 
 # Visual Studio 2015/2017 cache/options directory
 .vs/

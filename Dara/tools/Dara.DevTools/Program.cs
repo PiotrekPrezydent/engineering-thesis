@@ -1,40 +1,51 @@
+using Dara.DevTools.Commands;
+using Dara.DevTools.Environment;
 using Dara.DevTools.Interaction;
-using Dara.DevTools.Processes;
+using Dara.DevTools.Parts;
+using Dara.DevTools.Runtime;
+using Dara.DevTools.Runtime.State;
 
 namespace Dara.DevTools;
 
-// the developer console of Dara: starts the server and console clients in windows of their own, watches them and calls
-// plugin functions; everything it started stops when it ends (q, Ctrl+C or closing its window)
+// the developer tool of Dara, composed by hand: without arguments the menu, which stops what it started when it ends
+// (q, Ctrl+C or closing its window); with arguments one command (up, down, status, logs, ...), which leaves the parts it
+// started running. The state of the parts lives in Dara/.data/devtools/state.json, so every call sees them
 class Program
 {
     private static int _stopped;
 
-    static async Task Main()
+    static async Task<int> Main(string[] args)
     {
-        var paths = DevPaths.Find(AppContext.BaseDirectory) ?? DevPaths.Find(Environment.CurrentDirectory);
+        var paths = DevPaths.Find(AppContext.BaseDirectory) ?? DevPaths.Find(System.Environment.CurrentDirectory);
         if (paths is null)
         {
-            Console.WriteLine($"{DevPaths.SolutionFile} not found above {AppContext.BaseDirectory} or {Environment.CurrentDirectory}");
-            return;
+            Console.WriteLine($"{DevPaths.SolutionFile} not found above {AppContext.BaseDirectory} or {System.Environment.CurrentDirectory}");
+            return DevCommand.WrongUse;
         }
 
         var prompt = Prompt.ForConsole();
-        var board = new ProcessBoard(Console.Out);
-        Console.CancelKeyPress += (_, _) => StopAll(board);
-        AppDomain.CurrentDomain.ProcessExit += (_, _) => StopAll(board);
+        var supervisor = new ProcessSupervisor(new RunStateStore(paths.StateFile), new PartCatalog());
+        var env = EnvFileSet.Read(paths);
+        var context = new PartContext(paths, env, SecretRedactor.From(env), prompt, supervisor);
+        supervisor.Attach(context);
+        var registry = new CommandRegistry(context);
+        if (args.Length > 0)
+            return await registry.RunAsync(args);
 
-        Console.WriteLine($"Dara DevTools, solution {paths.Root}");
-        var commands = new DevCommands(paths, prompt, board);
-        await new Menu("Dara DevTools", prompt, () => commands.Items, isMain: true).RunAsync();
-        StopAll(board);
+        var menu = new MainMenu(registry, context);
+        Console.CancelKeyPress += (_, _) => StopMenu(menu);
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => StopMenu(menu);
+        prompt.Say($"Dara DevTools, solution {paths.Root} (help: the commands of the menu work as arguments too)");
+        await menu.RunAsync();
+        Interlocked.Exchange(ref _stopped, 1);
+        return DevCommand.Done;
     }
 
-    private static void StopAll(ProcessBoard board)
+    private static void StopMenu(MainMenu menu)
     {
-        if (Interlocked.Exchange(ref _stopped, 1) != 0 || board.Running.Count == 0)
+        if (Interlocked.Exchange(ref _stopped, 1) != 0)
             return;
 
-        Console.WriteLine("stopping everything the tool started");
-        board.StopAllAsync().GetAwaiter().GetResult();
+        menu.StopAsync().GetAwaiter().GetResult();
     }
 }

@@ -14,7 +14,7 @@ public sealed record PluginFunction(Type Type, MethodInfo Method)
 }
 
 // the plugins built in artifacts/ and their functions; a plugin is loaded from its bytes into a collectible context,
-// so the file stays free for the next build
+// so the file stays free for the next build. Its documentation lies next to its project
 public static class PluginCatalog
 {
     public static IReadOnlyList<PluginBuild> Find(string pluginBuilds)
@@ -35,6 +35,13 @@ public static class PluginCatalog
         }
 
         return builds;
+    }
+
+    // Dara/plugins/<plugin>/<plugin>.documentation.json, the Documentation of an upload; null when the plugin has none
+    public static string? DocumentationFile(string pluginSources, PluginBuild build)
+    {
+        var file = Path.Combine(pluginSources, build.Name, $"{build.Name}.documentation.json");
+        return File.Exists(file) ? file : null;
     }
 
     public static AssemblyLoadContext Load(PluginBuild build, out Assembly assembly)

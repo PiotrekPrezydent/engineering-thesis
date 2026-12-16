@@ -55,7 +55,7 @@ public class PluginTests
     public void ArgumentsComeFromTheChoicesTheAttributesAllow()
     {
         // hall (2nd allowed value), 150 is out of range so 40, Cold (2nd enum value), false (2nd of true/false)
-        var prompt = new Prompt(new StringReader(string.Join(Environment.NewLine, "2", "150", "40", "2", "2")), new StringWriter());
+        var prompt = new Prompt(new StringReader(string.Join(System.Environment.NewLine, "2", "150", "40", "2", "2")), new StringWriter());
 
         var arguments = new ArgumentReader(prompt).Read(typeof(Lamp).GetMethod(nameof(Lamp.Set))!);
 

@@ -20,7 +20,7 @@ public class MenuTests
     {
         var called = new List<string>();
         var output = new StringWriter();
-        var prompt = new Prompt(new StringReader($"1{Environment.NewLine}fail{Environment.NewLine}plugins{Environment.NewLine}0"), output);
+        var prompt = new Prompt(new StringReader($"1{System.Environment.NewLine}fail{System.Environment.NewLine}plugins{System.Environment.NewLine}0"), output);
 
         await new Menu("Test", prompt, () => Items(called)).RunAsync();
 

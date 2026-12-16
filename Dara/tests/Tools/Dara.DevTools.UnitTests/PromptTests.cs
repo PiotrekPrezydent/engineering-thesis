@@ -55,6 +55,6 @@ public class PromptTests
 
     private Prompt Prompt(params string[] lines)
     {
-        return new Prompt(new StringReader(string.Join(Environment.NewLine, lines)), _output);
+        return new Prompt(new StringReader(string.Join(System.Environment.NewLine, lines)), _output);
     }
 }

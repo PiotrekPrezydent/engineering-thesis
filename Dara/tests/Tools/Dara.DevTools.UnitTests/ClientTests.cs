@@ -10,13 +10,13 @@ public class ClientTests
     [InlineData("..", "dt-client")]
     public void InstanceNameIsAPlainFolderNameWithThePrefix(string name, string instance)
     {
-        Assert.Equal(instance, ClientTarget.InstanceName(name));
+        Assert.Equal(instance, ClientInstance.InstanceName(name));
     }
 
     [Fact]
     public void InstanceNameHasAtMost64Characters()
     {
-        Assert.Equal(64, ClientTarget.InstanceName(new string('a', 100)).Length);
+        Assert.Equal(64, ClientInstance.InstanceName(new string('a', 100)).Length);
     }
 
     [Fact]
