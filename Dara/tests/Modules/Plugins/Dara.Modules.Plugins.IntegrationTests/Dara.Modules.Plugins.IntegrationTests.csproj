@@ -36,6 +36,7 @@
         <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Notes\Dara.Plugins.Notes.csproj" />
         <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Randomizer\Dara.Plugins.Randomizer.csproj" />
         <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.RoomComputer\Dara.Plugins.RoomComputer.csproj" />
+        <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.SystemMonitor\Dara.Plugins.SystemMonitor.csproj" />
     </ItemGroup>
 
 </Project>

@@ -1,0 +1,29 @@
+{
+  "methods": [
+    {
+      "methodKey": "SystemMonitor.GetSnapshot",
+      "description": "Operating system, processor count, memory in use, uptime and free disk space of this device",
+      "parameters": [
+        { "parameterName": "drives", "description": "Drives to show like C:\\,D:\\, empty for every ready fixed drive", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "SystemMonitor.GetTopProcesses",
+      "description": "The processes using the most memory or processor time",
+      "parameters": [
+        { "parameterName": "count", "description": "How many processes to list, from 1 to 50", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "orderBy", "description": "Memory or CpuTime, the order of the list", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "showProcessNames", "description": "Whether process names are shown, false shows only numbers", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxProcesses", "description": "Most processes in a result, a longer list is shortened to it", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "SystemMonitor.FindProcess",
+      "description": "Whether a process with this name runs, with its memory and start time",
+      "parameters": [
+        { "parameterName": "name", "description": "Name of the process, with or without .exe", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "showProcessNames", "description": "Whether process names are shown, false answers only for the asked name", "isConfigurable": true, "isHidden": true }
+      ]
+    }
+  ]
+}

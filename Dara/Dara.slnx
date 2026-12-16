@@ -53,6 +53,7 @@
     <Project Path="plugins/Dara.Plugins.Notes/Dara.Plugins.Notes.csproj" />
     <Project Path="plugins/Dara.Plugins.Randomizer/Dara.Plugins.Randomizer.csproj" />
     <Project Path="plugins/Dara.Plugins.RoomComputer/Dara.Plugins.RoomComputer.csproj" />
+    <Project Path="plugins/Dara.Plugins.SystemMonitor/Dara.Plugins.SystemMonitor.csproj" />
   </Folder>
   <Folder Name="/Samples/">
     <Project Path="samples/ToolCalling/ToolCalling.csproj" />
