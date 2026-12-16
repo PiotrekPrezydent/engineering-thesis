@@ -48,6 +48,7 @@
     <Project Path="plugins/Dara.Plugins.Calculator/Dara.Plugins.Calculator.csproj" />
     <Project Path="plugins/Dara.Plugins.Calendar/Dara.Plugins.Calendar.csproj" />
     <Project Path="plugins/Dara.Plugins.Clock/Dara.Plugins.Clock.csproj" />
+    <Project Path="plugins/Dara.Plugins.Feeds/Dara.Plugins.Feeds.csproj" />
     <Project Path="plugins/Dara.Plugins.Files/Dara.Plugins.Files.csproj" />
     <Project Path="plugins/Dara.Plugins.Lights/Dara.Plugins.Lights.csproj" />
     <Project Path="plugins/Dara.Plugins.Music/Dara.Plugins.Music.csproj" />

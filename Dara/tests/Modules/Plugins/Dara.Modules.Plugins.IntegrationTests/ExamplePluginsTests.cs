@@ -31,6 +31,7 @@ public class ExamplePluginsTests
     [InlineData("Dara.Plugins.Wikipedia", new[] { "Wikipedia.GetSummary", "Wikipedia.Search", "Wikipedia.GetOnThisDay" })]
     [InlineData("Dara.Plugins.WebReader",
         new[] { "WebReader.GetPageText", "WebReader.GetPageOutline", "WebReader.FindOnPage", "WebReader.ListLinks" })]
+    [InlineData("Dara.Plugins.Feeds", new[] { "Feeds.ListFeeds", "Feeds.GetHeadlines", "Feeds.SearchFeeds" })]
     public void ExamplePluginIsAcceptedWithEveryMethod(string assemblyName, string[] methodKeys)
     {
         var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, assemblyName + ".dll"));
