@@ -56,8 +56,6 @@
     <Project Path="samples/ToolCalling/ToolCalling.csproj" />
   </Folder>
   <Folder Name="/Scripts/">
-    <File Path="scripts/run-api.ps1" />
-    <File Path="scripts/run-client.ps1" />
     <File Path="scripts/setup-dev.ps1" />
     <File Path="scripts/update-solution.ps1" />
   </Folder>
