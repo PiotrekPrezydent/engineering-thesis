@@ -16,6 +16,7 @@ public class ExamplePluginsTests
         new[] { "RoomComputer.OpenPresentation", "RoomComputer.SwitchProjector", "RoomComputer.LockScreen", "RoomComputer.ScheduleShutdown" })]
     [InlineData("Dara.Plugins.Notes", new[] { "Notes.AddNote", "Notes.AppendToNote", "Notes.ReadNote", "Notes.SearchNotes", "Notes.ListNotes" })]
     [InlineData("Dara.Plugins.Calendar", new[] { "Calendar.AddEvent", "Calendar.GetAgenda", "Calendar.FindFreeSlots", "Calendar.RemoveEvent" })]
+    [InlineData("Dara.Plugins.Archive", new[] { "Archive.CreateArchive", "Archive.ExtractArchive", "Archive.ListArchive" })]
     public void ExamplePluginIsAcceptedWithEveryMethod(string assemblyName, string[] methodKeys)
     {
         var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, assemblyName + ".dll"));

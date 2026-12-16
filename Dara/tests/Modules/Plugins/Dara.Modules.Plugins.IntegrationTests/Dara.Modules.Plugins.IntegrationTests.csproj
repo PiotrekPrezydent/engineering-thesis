@@ -25,6 +25,7 @@
 
     <!-- the sample plugins are built and copied next to the tests, which read them as files and never run them -->
     <ItemGroup>
+        <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Archive\Dara.Plugins.Archive.csproj" />
         <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Calendar\Dara.Plugins.Calendar.csproj" />
         <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Files\Dara.Plugins.Files.csproj" />
         <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Lights\Dara.Plugins.Lights.csproj" />
