@@ -41,15 +41,15 @@ public class InstallationFlowTests
         var installed = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
         Assert.Equal(InstallationStatus.Installed, installed.Status);
         Assert.Equal(installed.TargetReleaseId, installed.InstalledReleaseId);
-        Assert.Equal(3, installed.Methods.Count);
-        Assert.Equal(3, Assert.Single(await Scenario.GetManifestAsync(host, clientId)).Methods.Count);
+        Assert.Equal(4, installed.Methods.Count);
+        Assert.Equal(4, Assert.Single(await Scenario.GetManifestAsync(host, clientId)).Methods.Count);
 
         await host.ExecuteAsync(new ChangeInstallationSettingsCommand(installationId, clientId, [new DisableMethod("Lights.Switch")]));
 
         var changed = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
         Assert.Equal(new InstallationSettingDto("disable_method", "Lights.Switch", null, null, false), Assert.Single(changed.Settings));
         Assert.Equal(
-            ["Lights.SetBrightness", "Lights.SetColor"],
+            ["Lights.GetLights", "Lights.SetBrightness", "Lights.SetColor"],
             Assert.Single(await Scenario.GetManifestAsync(host, clientId)).Methods.Select(m => m.MethodKey).Order());
     }
 

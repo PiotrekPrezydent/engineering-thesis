@@ -34,7 +34,7 @@ public class AddPluginTests
         var plugin = await Scenario.GetPluginAsync(host, pluginId);
         Assert.Equal("Lights", plugin.Name);
         Assert.Equal((host.DefaultServer.Id.Value, userId), (plugin.ServerId, plugin.OwnerId));
-        Assert.Equal(["Lights.SetBrightness", "Lights.SetColor", "Lights.Switch"], plugin.Methods.Select(m => m.MethodKey).Order());
+        Assert.Equal(["Lights.GetLights", "Lights.SetBrightness", "Lights.SetColor", "Lights.Switch"], plugin.Methods.Select(m => m.MethodKey).Order());
         Assert.Equal("Turns a light on or off", plugin.Methods.Single(m => m.MethodKey == "Lights.Switch").Description);
         var release = Assert.Single(plugin.Releases);
         Assert.Equal(plugin.CurrentReleaseId, release.Id);
