@@ -28,6 +28,7 @@
         <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Files\Dara.Plugins.Files.csproj" />
         <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Lights\Dara.Plugins.Lights.csproj" />
         <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Music\Dara.Plugins.Music.csproj" />
+        <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Notes\Dara.Plugins.Notes.csproj" />
         <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.RoomComputer\Dara.Plugins.RoomComputer.csproj" />
     </ItemGroup>
 

@@ -14,6 +14,7 @@ public class ExamplePluginsTests
     [InlineData("Dara.Plugins.Music", new[] { "Music.Play", "Music.Pause", "Music.Skip", "Music.SetVolume", "Music.NowPlaying" })]
     [InlineData("Dara.Plugins.RoomComputer",
         new[] { "RoomComputer.OpenPresentation", "RoomComputer.SwitchProjector", "RoomComputer.LockScreen", "RoomComputer.ScheduleShutdown" })]
+    [InlineData("Dara.Plugins.Notes", new[] { "Notes.AddNote", "Notes.AppendToNote", "Notes.ReadNote", "Notes.SearchNotes", "Notes.ListNotes" })]
     public void ExamplePluginIsAcceptedWithEveryMethod(string assemblyName, string[] methodKeys)
     {
         var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, assemblyName + ".dll"));
