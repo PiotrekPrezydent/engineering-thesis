@@ -22,6 +22,7 @@ public class ExamplePluginsTests
         new[] { "Randomizer.RollDice", "Randomizer.PickRandom", "Randomizer.SplitIntoTeams", "Randomizer.FlipCoin" })]
     [InlineData("Dara.Plugins.Clock",
         new[] { "Clock.Now", "Clock.Wait", "Clock.TimeUntil", "Timers.StartTimer", "Timers.ListTimers", "Timers.CancelTimer" })]
+    [InlineData("Dara.Plugins.Announcer", new[] { "Announcer.ShowBanner", "Announcer.ShowMessage", "Announcer.Countdown" })]
     public void ExamplePluginIsAcceptedWithEveryMethod(string assemblyName, string[] methodKeys)
     {
         var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, assemblyName + ".dll"));

@@ -1,0 +1,37 @@
+{
+  "methods": [
+    {
+      "methodKey": "Announcer.ShowBanner",
+      "description": "Shows short text in big letters on this screen",
+      "parameters": [
+        { "parameterName": "text", "description": "Short text, letters, digits and the marks . , ! ? - : ' /; Polish letters show as plain ones", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "style", "description": "Info, Warning or Celebration: each has its own frame and number of beeps", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "screenName", "description": "Name of the screen in the results", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "width", "description": "Width of the frame in characters, at least 20", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "beep", "description": "Whether the device beeps when it shows the banner (only on Windows)", "isConfigurable": true, "isHidden": false }
+      ]
+    },
+    {
+      "methodKey": "Announcer.ShowMessage",
+      "description": "Shows a framed message on this screen",
+      "parameters": [
+        { "parameterName": "title", "description": "Title in the top line of the frame, may be empty when there is a text", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "text", "description": "Text of the message, wrapped at word boundaries, may be empty when there is a title", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "screenName", "description": "Name of the screen in the results", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "width", "description": "Width of the frame in characters, at least 20", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "beep", "description": "Whether the device beeps when it shows the message (only on Windows)", "isConfigurable": true, "isHidden": false }
+      ]
+    },
+    {
+      "methodKey": "Announcer.Countdown",
+      "description": "Counts down on this screen and announces the end; it counts down at most a few minutes, a longer countdown is refused",
+      "parameters": [
+        { "parameterName": "seconds", "description": "How many seconds to count down, a value above the limit of this screen is refused", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "label", "description": "What the countdown is for, shown in the lines and in the final frame", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "screenName", "description": "Name of the screen in the results", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxCountdownSeconds", "description": "Longest countdown in seconds, a longer one is refused; keep it below 300, because the server ends a call after 5 minutes", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "beep", "description": "Whether the device beeps three times at the end of the countdown (only on Windows)", "isConfigurable": true, "isHidden": false }
+      ]
+    }
+  ]
+}
