@@ -25,6 +25,7 @@ public class ExamplePluginsTests
     [InlineData("Dara.Plugins.Announcer", new[] { "Announcer.ShowBanner", "Announcer.ShowMessage", "Announcer.Countdown" })]
     [InlineData("Dara.Plugins.SystemMonitor",
         new[] { "SystemMonitor.GetSnapshot", "SystemMonitor.GetTopProcesses", "SystemMonitor.FindProcess" })]
+    [InlineData("Dara.Plugins.Apps", new[] { "Apps.ListApps", "Apps.StartApp", "Apps.StopApp", "Apps.IsRunning" })]
     public void ExamplePluginIsAcceptedWithEveryMethod(string assemblyName, string[] methodKeys)
     {
         var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, assemblyName + ".dll"));

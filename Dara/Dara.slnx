@@ -43,6 +43,7 @@
   </Folder>
   <Folder Name="/Plugins/">
     <Project Path="plugins/Dara.Plugins.Announcer/Dara.Plugins.Announcer.csproj" />
+    <Project Path="plugins/Dara.Plugins.Apps/Dara.Plugins.Apps.csproj" />
     <Project Path="plugins/Dara.Plugins.Archive/Dara.Plugins.Archive.csproj" />
     <Project Path="plugins/Dara.Plugins.Calculator/Dara.Plugins.Calculator.csproj" />
     <Project Path="plugins/Dara.Plugins.Calendar/Dara.Plugins.Calendar.csproj" />
