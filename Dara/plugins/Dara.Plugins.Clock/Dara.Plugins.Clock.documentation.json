@@ -1,0 +1,51 @@
+{
+  "methods": [
+    {
+      "methodKey": "Clock.Now",
+      "description": "Current date and time, in the time zone of this device or the given one",
+      "parameters": [
+        { "parameterName": "timeZone", "description": "Time zone id like Europe/Warsaw, empty for the time zone of this device", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "timeZoneId", "description": "Time zone id of the results like Europe/Warsaw, empty for the local time zone of the device", "isConfigurable": true, "isHidden": false }
+      ]
+    },
+    {
+      "methodKey": "Clock.Wait",
+      "description": "Waits before the next step of a plan, returns the seconds waited",
+      "parameters": [
+        { "parameterName": "seconds", "description": "How many seconds to wait, a longer wait than this device allows is shortened", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "maxWaitSeconds", "description": "Longest wait in seconds, a longer wait is shortened to it; keep it well below 300, because the server ends a call after 5 minutes", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "Clock.TimeUntil",
+      "description": "How long until the given time today or tomorrow",
+      "parameters": [
+        { "parameterName": "time", "description": "Time of day, today when it is still ahead, else tomorrow", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "timeZoneId", "description": "Time zone id of the results like Europe/Warsaw, empty for the local time zone of the device", "isConfigurable": true, "isHidden": false }
+      ]
+    },
+    {
+      "methodKey": "Timers.StartTimer",
+      "description": "Starts a timer that rings on this device, returns when it rings",
+      "parameters": [
+        { "parameterName": "label", "description": "Name of the timer, one per name at a time", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "minutes", "description": "Minutes until the timer rings", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "maxTimers", "description": "Most timers that run at the same time", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxMinutes", "description": "Longest timer in minutes, a longer one is refused", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "beep", "description": "Whether the device beeps three times when a timer rings (only on Windows)", "isConfigurable": true, "isHidden": false }
+      ]
+    },
+    {
+      "methodKey": "Timers.ListTimers",
+      "description": "Lists running timers with the time left",
+      "parameters": []
+    },
+    {
+      "methodKey": "Timers.CancelTimer",
+      "description": "Cancels a timer, false when there is none with this label",
+      "parameters": [
+        { "parameterName": "label", "description": "Name of the timer to cancel", "isConfigurable": false, "isHidden": false }
+      ]
+    }
+  ]
+}
