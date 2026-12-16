@@ -1,0 +1,31 @@
+{
+  "methods": [
+    {
+      "methodKey": "QrCode.ShowQrCode",
+      "description": "Shows a QR code with the text or link on this screen",
+      "parameters": [
+        { "parameterName": "text", "description": "Text or link in the code, up to 270 bytes in UTF-8", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "errorCorrection", "description": "Low, Medium, Quartile or High: how much of the code may be damaged; a lower level is used when the text does not fit", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "useBlockCharacters", "description": "Whether the code is drawn with Unicode half blocks, else with plain # characters", "isConfigurable": true, "isHidden": false },
+        { "parameterName": "invertColors", "description": "Whether light and dark are swapped, for consoles with a dark background", "isConfigurable": true, "isHidden": false }
+      ]
+    },
+    {
+      "methodKey": "QrCode.SaveQrCodeSvg",
+      "description": "Saves a QR code as an SVG file in the working folder",
+      "parameters": [
+        { "parameterName": "text", "description": "Text or link in the code, up to 270 bytes in UTF-8", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "fileName", "description": "Name of the file like code.svg, letters, digits, spaces and dashes, an existing file is replaced", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "outputFolder", "description": "The only folder the files are saved in, empty for dara-files in the temporary folder, a relative folder lies in it", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "QrCode.ShowWifiQrCode",
+      "description": "Shows a QR code that joins the guest Wi-Fi configured on this device",
+      "parameters": [
+        { "parameterName": "useBlockCharacters", "description": "Whether the code is drawn with Unicode half blocks, else with plain # characters", "isConfigurable": true, "isHidden": false },
+        { "parameterName": "invertColors", "description": "Whether light and dark are swapped, for consoles with a dark background", "isConfigurable": true, "isHidden": false }
+      ]
+    }
+  ]
+}

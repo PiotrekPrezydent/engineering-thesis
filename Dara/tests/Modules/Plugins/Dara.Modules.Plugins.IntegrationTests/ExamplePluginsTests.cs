@@ -26,6 +26,7 @@ public class ExamplePluginsTests
     [InlineData("Dara.Plugins.SystemMonitor",
         new[] { "SystemMonitor.GetSnapshot", "SystemMonitor.GetTopProcesses", "SystemMonitor.FindProcess" })]
     [InlineData("Dara.Plugins.Apps", new[] { "Apps.ListApps", "Apps.StartApp", "Apps.StopApp", "Apps.IsRunning" })]
+    [InlineData("Dara.Plugins.QrCode", new[] { "QrCode.ShowQrCode", "QrCode.SaveQrCodeSvg", "QrCode.ShowWifiQrCode" })]
     public void ExamplePluginIsAcceptedWithEveryMethod(string assemblyName, string[] methodKeys)
     {
         var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, assemblyName + ".dll"));

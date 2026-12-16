@@ -35,6 +35,7 @@
         <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Lights\Dara.Plugins.Lights.csproj" />
         <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Music\Dara.Plugins.Music.csproj" />
         <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Notes\Dara.Plugins.Notes.csproj" />
+        <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.QrCode\Dara.Plugins.QrCode.csproj" />
         <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Randomizer\Dara.Plugins.Randomizer.csproj" />
         <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.RoomComputer\Dara.Plugins.RoomComputer.csproj" />
         <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.SystemMonitor\Dara.Plugins.SystemMonitor.csproj" />
