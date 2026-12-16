@@ -1,0 +1,53 @@
+{
+  "methods": [
+    {
+      "methodKey": "Calendar.AddEvent",
+      "description": "Adds an event; fails when it overlaps another one",
+      "parameters": [
+        { "parameterName": "title", "description": "Title of the event", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "start", "description": "Date and time the event starts, in the time zone of the calendar", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "durationMinutes", "description": "Length of the event in minutes", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "place", "description": "Where the event takes place; empty is no place", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "calendarName", "description": "Name of the calendar of this device, shown in the results and used as the name of its file, for example room 101", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "dataFolder", "description": "Folder of the calendar file; empty is the data folder of the plugin, a relative folder lies in it", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "timeZoneId", "description": "Time zone of the calendar, for example Europe/Warsaw; empty is the zone of the device", "isConfigurable": true, "isHidden": false }
+      ]
+    },
+    {
+      "methodKey": "Calendar.GetAgenda",
+      "description": "Events of the calendar from the date, one line per event",
+      "parameters": [
+        { "parameterName": "date", "description": "First day of the agenda", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "days", "description": "Number of days in the agenda", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "calendarName", "description": "Name of the calendar of this device, shown in the results and used as the name of its file, for example room 101", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "dataFolder", "description": "Folder of the calendar file; empty is the data folder of the plugin, a relative folder lies in it", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "timeZoneId", "description": "Time zone of the calendar, for example Europe/Warsaw; empty is the zone of the device", "isConfigurable": true, "isHidden": false }
+      ]
+    },
+    {
+      "methodKey": "Calendar.FindFreeSlots",
+      "description": "Free periods of the given length within working hours",
+      "parameters": [
+        { "parameterName": "date", "description": "Day to search", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "durationMinutes", "description": "Shortest free period wanted, in minutes", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "count", "description": "Most free periods in the result", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "calendarName", "description": "Name of the calendar of this device, shown in the results and used as the name of its file, for example room 101", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "dataFolder", "description": "Folder of the calendar file; empty is the data folder of the plugin, a relative folder lies in it", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "workdayStart", "description": "Start of the working hours as HH:mm", "isConfigurable": true, "isHidden": false },
+        { "parameterName": "workdayEnd", "description": "End of the working hours as HH:mm", "isConfigurable": true, "isHidden": false },
+        { "parameterName": "timeZoneId", "description": "Time zone of the calendar, for example Europe/Warsaw; empty is the zone of the device", "isConfigurable": true, "isHidden": false }
+      ]
+    },
+    {
+      "methodKey": "Calendar.RemoveEvent",
+      "description": "Removes the event with this title on this day",
+      "parameters": [
+        { "parameterName": "title", "description": "Title of the event, in any letter case", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "date", "description": "Day the event starts", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "calendarName", "description": "Name of the calendar of this device, shown in the results and used as the name of its file, for example room 101", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "dataFolder", "description": "Folder of the calendar file; empty is the data folder of the plugin, a relative folder lies in it", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "timeZoneId", "description": "Time zone of the calendar, for example Europe/Warsaw; empty is the zone of the device", "isConfigurable": true, "isHidden": false }
+      ]
+    }
+  ]
+}
