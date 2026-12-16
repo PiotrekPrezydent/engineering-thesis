@@ -1,4 +1,4 @@
-namespace Dara.Plugins.Lights;
+namespace Dara.Plugins.Lights.Values;
 
 public enum LightColor
 {

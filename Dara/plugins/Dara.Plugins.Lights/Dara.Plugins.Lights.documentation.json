@@ -1,0 +1,41 @@
+{
+  "methods": [
+    {
+      "methodKey": "Lights.Switch",
+      "description": "Turns the light in a room on or off; rooms are listed by GetLights",
+      "parameters": [
+        { "parameterName": "room", "description": "Room of the light, one of the rooms listed by GetLights", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "on", "description": "True turns the light on, false turns it off", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "rooms", "description": "Rooms of this device, separated by commas", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxBrightness", "description": "Highest brightness in percent, a higher brightness is lowered to it", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "defaultColor", "description": "Color of a light switched on before any color was set", "isConfigurable": true, "isHidden": false }
+      ]
+    },
+    {
+      "methodKey": "Lights.SetBrightness",
+      "description": "Sets the brightness of the light in a room, returns the brightness set",
+      "parameters": [
+        { "parameterName": "room", "description": "Room of the light, one of the rooms listed by GetLights", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "percent", "description": "Brightness in percent", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "rooms", "description": "Rooms of this device, separated by commas", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxBrightness", "description": "Highest brightness in percent, a higher brightness is lowered to it", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "Lights.SetColor",
+      "description": "Sets the color of the light in a room",
+      "parameters": [
+        { "parameterName": "room", "description": "Room of the light, one of the rooms listed by GetLights", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "color", "description": "Color of the light", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "rooms", "description": "Rooms of this device, separated by commas", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "Lights.GetLights",
+      "description": "Describes every light: room, on or off, brightness and color",
+      "parameters": [
+        { "parameterName": "rooms", "description": "Rooms of this device, separated by commas", "isConfigurable": true, "isHidden": true }
+      ]
+    }
+  ]
+}

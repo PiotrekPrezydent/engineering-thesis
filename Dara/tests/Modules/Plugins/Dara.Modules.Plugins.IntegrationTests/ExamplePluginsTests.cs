@@ -10,7 +10,7 @@ public class ExamplePluginsTests
 
     [Theory]
     [InlineData("Dara.Plugins.Files", new[] { "Files.CreateTextFile", "Files.ReadTextFile", "Files.ListFiles", "Files.DeleteFile" })]
-    [InlineData("Dara.Plugins.Lights", new[] { "Lights.Switch", "Lights.SetBrightness", "Lights.SetColor" })]
+    [InlineData("Dara.Plugins.Lights", new[] { "Lights.Switch", "Lights.SetBrightness", "Lights.SetColor", "Lights.GetLights" })]
     [InlineData("Dara.Plugins.Music", new[] { "Music.Play", "Music.Pause", "Music.Skip", "Music.SetVolume" })]
     [InlineData("Dara.Plugins.RoomComputer",
         new[] { "RoomComputer.OpenPresentation", "RoomComputer.SwitchProjector", "RoomComputer.LockScreen", "RoomComputer.ScheduleShutdown" })]
