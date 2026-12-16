@@ -1,0 +1,43 @@
+{
+  "methods": [
+    {
+      "methodKey": "RoomComputer.OpenPresentation",
+      "description": "Opens a presentation on the projector",
+      "parameters": [
+        { "parameterName": "address", "description": "Address of the presentation", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "slide", "description": "Slide shown first", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "roomName", "description": "Name of the room in the results", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "allowedPresentationHosts", "description": "Hosts of presentations separated by commas, *.example.com is any subdomain; empty allows no address when the plugin does not simulate", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "simulate", "description": "True only reports each action and runs nothing on the computer", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "RoomComputer.SwitchProjector",
+      "description": "Turns the projector on or off",
+      "parameters": [
+        { "parameterName": "on", "description": "True turns the projector on, false turns it off", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "roomName", "description": "Name of the room in the results", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "simulate", "description": "True only reports each action and runs nothing on the computer", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "RoomComputer.LockScreen",
+      "description": "Locks the screen of the computer",
+      "parameters": [
+        { "parameterName": "roomName", "description": "Name of the room in the results", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "simulate", "description": "True only reports each action and runs nothing on the computer", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "RoomComputer.ScheduleShutdown",
+      "description": "Shuts the computer down at the given time",
+      "parameters": [
+        { "parameterName": "at", "description": "Time of the shutdown", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "message", "description": "Message shown to the people in the room", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "roomName", "description": "Name of the room in the results", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "allowShutdown", "description": "True lets the plugin shut the computer down; false makes the method fail", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "simulate", "description": "True only reports each action and runs nothing on the computer", "isConfigurable": true, "isHidden": true }
+      ]
+    }
+  ]
+}
