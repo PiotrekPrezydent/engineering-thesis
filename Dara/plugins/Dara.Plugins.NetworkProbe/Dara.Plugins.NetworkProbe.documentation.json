@@ -1,0 +1,42 @@
+{
+  "methods": [
+    {
+      "methodKey": "NetworkProbe.Ping",
+      "description": "Pings an allowed host, returns replies and round trip times",
+      "parameters": [
+        { "parameterName": "host", "description": "Host name or IP address to ping, it must be allowed on this device", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "count", "description": "How many pings to send, from 1 to 5", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "allowedHosts", "description": "Hosts and addresses that may be checked, separated by commas, for example localhost,192.168.1.20 or *.example.org", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "timeoutMilliseconds", "description": "Time limit of one try in milliseconds, at least 100", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "NetworkProbe.CheckPort",
+      "description": "Whether a TCP port of an allowed host accepts connections",
+      "parameters": [
+        { "parameterName": "host", "description": "Host name or IP address to connect to, it must be allowed on this device", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "port", "description": "TCP port number, from 1 to 65535", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "allowedHosts", "description": "Hosts and addresses that may be checked, separated by commas, for example localhost,192.168.1.20 or *.example.org", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "timeoutMilliseconds", "description": "Time limit of one try in milliseconds, at least 100", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "NetworkProbe.ResolveHost",
+      "description": "IP addresses of an allowed host name",
+      "parameters": [
+        { "parameterName": "host", "description": "Host name to look up, it must be allowed on this device", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "allowedHosts", "description": "Hosts and addresses that may be checked, separated by commas, for example localhost,192.168.1.20 or *.example.org", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "timeoutMilliseconds", "description": "Time limit of one try in milliseconds, at least 100", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "NetworkProbe.CheckWebsite",
+      "description": "HTTP status and response time of an allowed web address",
+      "parameters": [
+        { "parameterName": "address", "description": "Absolute http or https address, its host must be allowed on this device", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "allowedHosts", "description": "Hosts and addresses that may be checked, separated by commas, for example localhost,192.168.1.20 or *.example.org", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "timeoutMilliseconds", "description": "Time limit of one try in milliseconds, at least 100", "isConfigurable": true, "isHidden": true }
+      ]
+    }
+  ]
+}

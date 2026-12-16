@@ -32,6 +32,8 @@ public class ExamplePluginsTests
     [InlineData("Dara.Plugins.WebReader",
         new[] { "WebReader.GetPageText", "WebReader.GetPageOutline", "WebReader.FindOnPage", "WebReader.ListLinks" })]
     [InlineData("Dara.Plugins.Feeds", new[] { "Feeds.ListFeeds", "Feeds.GetHeadlines", "Feeds.SearchFeeds" })]
+    [InlineData("Dara.Plugins.NetworkProbe",
+        new[] { "NetworkProbe.Ping", "NetworkProbe.CheckPort", "NetworkProbe.ResolveHost", "NetworkProbe.CheckWebsite" })]
     public void ExamplePluginIsAcceptedWithEveryMethod(string assemblyName, string[] methodKeys)
     {
         var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, assemblyName + ".dll"));
