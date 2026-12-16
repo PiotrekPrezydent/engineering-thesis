@@ -1,0 +1,41 @@
+{
+  "methods": [
+    {
+      "methodKey": "Files.CreateTextFile",
+      "description": "Creates a text file in the working folder of this device",
+      "parameters": [
+        { "parameterName": "name", "description": "Name of the new file with its extension", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "content", "description": "Text written to the file", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "overwrite", "description": "Whether an existing file with this name is replaced", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "rootFolder", "description": "The only folder the plugin reads and writes; empty is dara-files in the temporary folder, a relative folder lies in it", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxFileKilobytes", "description": "Largest file the plugin writes, in kilobytes", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "Files.ReadTextFile",
+      "description": "Reads the text of a file",
+      "parameters": [
+        { "parameterName": "name", "description": "Name of the file with its extension", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "rootFolder", "description": "The only folder the plugin reads and writes; empty is dara-files in the temporary folder, a relative folder lies in it", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxFileKilobytes", "description": "Largest file the plugin reads, in kilobytes", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "Files.ListFiles",
+      "description": "Lists the names of the files, separated by commas",
+      "parameters": [
+        { "parameterName": "pattern", "description": "Search pattern, for example *.txt", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "rootFolder", "description": "The only folder the plugin reads and writes; empty is dara-files in the temporary folder, a relative folder lies in it", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "Files.DeleteFile",
+      "description": "Deletes a file, false when there was no such file",
+      "parameters": [
+        { "parameterName": "name", "description": "Name of the file with its extension", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "rootFolder", "description": "The only folder the plugin reads and writes; empty is dara-files in the temporary folder, a relative folder lies in it", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "allowDelete", "description": "False turns deleting files off on this device", "isConfigurable": true, "isHidden": true }
+      ]
+    }
+  ]
+}

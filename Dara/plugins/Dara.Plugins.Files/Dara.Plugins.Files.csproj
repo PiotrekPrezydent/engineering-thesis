@@ -8,4 +8,9 @@
         <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     </PropertyGroup>
 
+    <!-- the documentation goes next to the .dll, where the default file server looks for it -->
+    <ItemGroup>
+        <None Update="Dara.Plugins.Files.documentation.json" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
 </Project>
