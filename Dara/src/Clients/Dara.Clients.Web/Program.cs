@@ -38,6 +38,7 @@ builder.Services.AddScoped<InstallationsApi>();
 builder.Services.AddScoped<AccountSession>();
 builder.Services.AddScoped<ActingClientState>();
 builder.Services.AddScoped<ToastService>();
+builder.Services.AddScoped<CrumbNames>();
 
 // the hub /app: MainLayout starts it after the sign-in, AccountSession stops it on the sign-out
 builder.Services.AddScoped<PanelHubEvents>();

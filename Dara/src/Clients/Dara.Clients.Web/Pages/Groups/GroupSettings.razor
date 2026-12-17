@@ -8,6 +8,7 @@
 @inject PanelHub Hub
 @inject ToastService Toasts
 @inject NavigationManager Navigation
+@inject CrumbNames Names
 
 @* the settings of one group for the client the panel acts as: every part shows only when the server allows it
    (GET /authorization/check per permission); the chat reads the group itself on the same signals *@
@@ -258,6 +259,7 @@ else
         if (value is not null && value.Name != group?.Name)
             name = value.Name;
         group = value;
+        Names.Set(GroupId, group?.Name);
     }
 
     private void Reload(Func<Task> load) => _ = InvokeAsync(async () =>

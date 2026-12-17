@@ -7,6 +7,7 @@
 @inject PanelHubEvents Events
 @inject PanelHub Hub
 @inject ToastService Toasts
+@inject CrumbNames Names
 
 @* the installations of one client, always with X-Act-As of this client (no change of the acting client); read again
    after an own action, after every connection of the panel and on OnClientPluginsChanged of this client, which comes
@@ -112,6 +113,7 @@ else
         loading = true;
         var clientResult = await Clients.FindAsync(ClientId);
         client = clientResult.Value;
+        Names.Set(ClientId, client?.Name);
         problem = clientResult.Problem;
         if (client?.Kind == ClientKinds.PluginHost)
             await LoadAsync();

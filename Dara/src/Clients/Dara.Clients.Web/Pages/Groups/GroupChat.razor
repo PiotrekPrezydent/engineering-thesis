@@ -8,6 +8,7 @@
 @inject PanelHub Hub
 @inject ToastService Toasts
 @inject NavigationManager Navigation
+@inject CrumbNames Names
 
 <PageTitle>@(group?.Name ?? "Group") - Dara</PageTitle>
 
@@ -173,6 +174,7 @@
         }
 
         group = result.Value;
+        Names.Set(GroupId, group?.Name);
         agent = null;
         if (group?.AgentConfigurationId is null)
             return;

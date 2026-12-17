@@ -6,6 +6,7 @@
 @inject PanelHubEvents Events
 @inject PanelHub Hub
 @inject ToastService Toasts
+@inject CrumbNames Names
 
 @* one account and the clients of it the account may see (UserResponse); every client but the main one has Control,
    which asks the server to let the panel act as it (ActingClientState); the server decides who may *@
@@ -130,6 +131,7 @@ else
 
         problem = result.Problem;
         user = result.Value ?? user;
+        Names.Set(UserId, user?.Login);
     }
 
     // the server answers with the client or refuses; the panel then stays with the client it acts as

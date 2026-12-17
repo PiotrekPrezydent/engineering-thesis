@@ -8,6 +8,7 @@
 @inject PanelHubEvents Events
 @inject PanelHub Hub
 @inject ToastService Toasts
+@inject CrumbNames Names
 
 @* the third step of the owner's view: one client of the account. The account routes give its name, state, codes and
    revocation; its groups, installations and tool calls are the client's own resources, read with X-Act-As of this
@@ -226,6 +227,7 @@ else
         var result = await Clients.FindAsync(ClientId);
         problem = result.Problem;
         client = result.Value;
+        Names.Set(ClientId, client?.Name);
         name = client?.Name ?? "";
     }
 

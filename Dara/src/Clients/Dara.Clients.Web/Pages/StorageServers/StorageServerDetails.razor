@@ -5,6 +5,7 @@
 @inject AccountSession Account
 @inject ToastService Toasts
 @inject NavigationManager Navigation
+@inject CrumbNames Names
 
 @* one storage server: its data, the change of name, address and credentials (HasAuthConfig in place of the secret),
    its plugins, sharing and removal (409 storage_server_in_use); every change shows only when the server allows it *@
@@ -195,6 +196,7 @@ else
             url = value.Url;
         }
         server = value;
+        Names.Set(ServerId, server?.Name);
     }
 
     private async Task<ApiResult> ChangeAsync()

@@ -2,6 +2,7 @@
 @inject PluginsApi Plugins
 @inject AccessApi Access
 @inject ToastService Toasts
+@inject CrumbNames Names
 
 @* one plugin: name and description, releases and the upload of a new one, the methods of the current release with
    their documentation, sharing and removal; every change shows only when the server allows it (GET
@@ -280,6 +281,7 @@ else
         }
 
         plugin = value;
+        Names.Set(PluginId, value.Name);
     }
 
     private Task UploadedAsync(Guid releaseId) => LoadPluginAsync();

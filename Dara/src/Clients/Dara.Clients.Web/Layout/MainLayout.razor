@@ -3,6 +3,7 @@
 @inject AccountSession Account
 @inject ActingClientState Acting
 @inject PanelHub Hub
+@inject CrumbNames Names
 @inject NavigationManager Navigation
 
 @if (!Account.Loaded)
@@ -73,6 +74,7 @@ else
     {
         Account.Changed += OnChanged;
         Navigation.LocationChanged += OnLocationChanged;
+        Names.Changed += OnNamesChanged;
         await Account.EnsureLoadedAsync();
         // the acting client of this tab first, so the first connection of the hub already carries its actAs
         if (Account.Current is not null)
@@ -103,6 +105,8 @@ else
         _ = InvokeAsync(StateHasChanged);
     }
 
+    private void OnNamesChanged() => _ = InvokeAsync(StateHasChanged);
+
     // every page except Login needs an account; the start page shows the login card itself
     private void Guard()
     {
@@ -118,7 +122,8 @@ else
     }
 
     // the area of the navigation, then one crumb per segment; an area and an id link to their page, other words
-    // (settings, plugins of a client) are the page itself or have no page of their own
+    // (settings, plugins of a client) are the page itself or have no page of their own; an id shows the name its page
+    // told, else its first eight characters
     private IEnumerable<Crumb> Crumbs()
     {
         var segments = AppNav.Segments(Navigation);
@@ -136,9 +141,11 @@ else
             href += "/" + segment;
             var last = i == segments.Length - 1;
             var isArea = i == 0 && area?.Segment == segment;
-            var isId = Guid.TryParse(segment, out _);
-            var text = isId ? segment[..8] : isArea ? area!.Label : char.ToUpperInvariant(segment[0]) + segment[1..];
-            yield return new Crumb(text, !last && (isArea || isId) ? href : null, isId, last);
+            var isId = Guid.TryParse(segment, out var id);
+            var name = isId ? Names.Of(id) : null;
+            var word = isArea ? area!.Label : char.ToUpperInvariant(segment[0]) + segment[1..];
+            var text = name ?? (isId ? segment[..8] : word);
+            yield return new Crumb(text, !last && (isArea || isId) ? href : null, isId && name is null, last);
         }
     }
 
@@ -146,5 +153,6 @@ else
     {
         Account.Changed -= OnChanged;
         Navigation.LocationChanged -= OnLocationChanged;
+        Names.Changed -= OnNamesChanged;
     }
 }
