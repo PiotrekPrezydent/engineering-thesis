@@ -20,7 +20,12 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.10" />
+        <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
+    </ItemGroup>
+
+    <!-- Microsoft.IdentityModel.Tokens of JwtBearer still asks for Microsoft.Bcl.Cryptography 10.0.2 with a known vulnerability, so the patched one is set here -->
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     </ItemGroup>
 
     <ItemGroup>
