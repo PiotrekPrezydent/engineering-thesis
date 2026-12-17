@@ -1,6 +1,6 @@
 namespace Dara.Contracts.Plugins.Responses;
 
-// Status is Pending, Installed, Updating or Failed; IsUpdateAvailable when the plugin has a newer release than the
+// Status is one of InstallationStatuses; IsUpdateAvailable when the plugin has a newer release than the
 // target, which waits for a consent; the methods are of the target release
 public record InstallationResponse(
     Guid Id,

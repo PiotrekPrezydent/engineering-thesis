@@ -12,26 +12,24 @@
     private const string Danger = "danger";
     private const string Neutral = "neutral";
 
-    // the installation statuses have no constants in the contracts (the server sends the names of its enum)
-    private const string InstallationInstalled = "Installed";
-    private const string InstallationUpdating = "Updating";
-
     private static readonly HashSet<string> Done =
     [
-        AgentRunStatuses.Completed, AgentRunStatuses.Executing, PlanStepStatuses.Completed, ToolCallStatuses.Completed,
-        InstallationInstalled
+        AgentRunStatuses.Completed, PlanStepStatuses.Completed, ToolCallStatuses.Completed,
+        InstallationStatuses.Installed
     ];
 
+    // waiting for someone or still running: nothing ended yet
     private static readonly HashSet<string> Waiting =
     [
-        AgentRunStatuses.PlanGenerating, AgentRunStatuses.AwaitingApproval, PlanStepStatuses.Pending, PlanStepStatuses.Requested,
-        ToolCallStatuses.Waiting, InstallationUpdating
+        AgentRunStatuses.PlanGenerating, AgentRunStatuses.AwaitingApproval, AgentRunStatuses.Executing,
+        PlanStepStatuses.Pending, PlanStepStatuses.Requested, ToolCallStatuses.Waiting, InstallationStatuses.Pending,
+        InstallationStatuses.Updating
     ];
 
     private static readonly HashSet<string> Broken =
     [
         AgentRunStatuses.PlanGenerationFailed, AgentRunStatuses.Rejected, AgentRunStatuses.Failed, PlanStepStatuses.Failed,
-        ToolCallStatuses.Rejected, ToolCallStatuses.Failed, ToolCallStatuses.TimedOut
+        ToolCallStatuses.Rejected, ToolCallStatuses.Failed, ToolCallStatuses.TimedOut, InstallationStatuses.Failed
     ];
 
     private string Text => Revoked ? "Revoked" : Connected switch
@@ -41,7 +39,8 @@
         null => Status ?? ""
     };
 
-    // moss for done, ochre for waiting, lingonberry for failed, birch for cancelled, offline and anything unknown
+    // moss for done, ochre for waiting or running, lingonberry for failed, birch for cancelled, offline and anything
+    // unknown
     private string Tone
     {
         get
