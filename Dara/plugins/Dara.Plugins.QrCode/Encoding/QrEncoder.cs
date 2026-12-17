@@ -106,6 +106,3 @@ internal static class QrEncoder
             bits.Add(((value >> bit) & 1) == 1);
     }
 }
-
-// a drawn code with the version and the level of error correction it got
-internal sealed record EncodedQr(QrMatrix Matrix, int Version, ErrorCorrection Level);

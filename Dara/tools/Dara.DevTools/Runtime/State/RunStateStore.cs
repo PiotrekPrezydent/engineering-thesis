@@ -3,12 +3,6 @@ using System.Text.Json.Serialization;
 
 namespace Dara.DevTools.Runtime.State;
 
-// the state of every call of the tool: the parts it started and the seed data the databases got last
-public sealed record RunState(string? Seed, List<RunStateEntry> Parts)
-{
-    public static RunState Empty => new(null, []);
-}
-
 // Dara/.data/devtools/state.json, written whole through a temporary file, so a reader never sees half of it; a file
 // it cannot read counts as empty. Which entries are still alive decides ProcessSupervisor (PartProcess.Adopt)
 public sealed class RunStateStore

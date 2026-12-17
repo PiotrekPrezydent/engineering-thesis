@@ -10,11 +10,3 @@ public class ApiResult
     public static ApiResult Success(int status = 200) => new() { Status = status };
     public static ApiResult Fail(ApiProblem problem) => new() { Status = problem.Status, Problem = problem };
 }
-
-public sealed class ApiResult<T> : ApiResult
-{
-    public T? Value { get; init; }
-
-    public static ApiResult<T> Success(T? value, int status = 200) => new() { Value = value, Status = status };
-    public static new ApiResult<T> Fail(ApiProblem problem) => new() { Status = problem.Status, Problem = problem };
-}

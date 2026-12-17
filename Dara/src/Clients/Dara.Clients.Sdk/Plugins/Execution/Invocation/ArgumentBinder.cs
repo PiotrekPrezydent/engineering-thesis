@@ -102,5 +102,3 @@ internal static class ArgumentBinder
         return type.IsEnum ? Enum.ToObject(type, value) : value;
     }
 }
-
-internal sealed class ArgumentBindingException(string message) : Exception(message);

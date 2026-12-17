@@ -1,16 +1,5 @@
 namespace Dara.DevTools.Environment;
 
-// the three .env files of a local run
-public enum EnvFileId
-{
-    // Dara/.env: docker compose and the slots of the agent run tests
-    Compose,
-    // Dara/src/.env: Dara.Api and Dara.Storage.Api, read by Dara.MigrationService too
-    Server,
-    // Dara/tools/Dara.MigrationService/.env: the seed
-    Migrations
-}
-
 // KEY=VALUE lines of one .env file the way the hosts read them (DotEnv of Dara.Api): blank lines and # comments are
 // skipped, the first value of a key wins, an empty value counts as missing, and a variable of the process wins over the
 // file. Values are only for the code that needs one; nothing here prints them
@@ -75,26 +64,5 @@ public sealed class EnvFile
         }
 
         return values;
-    }
-}
-
-// the three .env files, read once per command
-public sealed record EnvFileSet(EnvFile Compose, EnvFile Server, EnvFile Migrations)
-{
-    public EnvFile this[EnvFileId id] => id switch
-    {
-        EnvFileId.Compose => Compose,
-        EnvFileId.Server => Server,
-        _ => Migrations
-    };
-
-    public IReadOnlyList<EnvFile> All => [Compose, Server, Migrations];
-
-    public static EnvFileSet Read(DevPaths paths)
-    {
-        return new EnvFileSet(
-            EnvFile.Read(paths.ComposeEnvFile, paths.Show(paths.ComposeEnvFile)),
-            EnvFile.Read(paths.ServerEnvFile, paths.Show(paths.ServerEnvFile)),
-            EnvFile.Read(paths.MigrationsEnvFile, paths.Show(paths.MigrationsEnvFile)));
     }
 }

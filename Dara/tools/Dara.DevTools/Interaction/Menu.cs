@@ -1,8 +1,5 @@
 namespace Dara.DevTools.Interaction;
 
-// one entry of a menu: typed as its number or as its command
-public sealed record MenuItem(string Command, string Label, Func<Task> Action);
-
 // a numbered menu shown until the user leaves it (0, or q in the main menu); the items are read again on every round,
 // so lists that change (the processes) stay current. A failing action is printed and the menu goes on
 public sealed class Menu

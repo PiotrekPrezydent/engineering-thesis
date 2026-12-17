@@ -3,16 +3,6 @@ using System.Runtime.Loader;
 
 namespace Dara.DevTools.Plugins;
 
-// the build of a plugin in artifacts/plugins/<plugin>/<configuration>/<framework>/<plugin>.dll
-public sealed record PluginBuild(string Name, string DllPath);
-
-// a function as the server and the client see it (Dara.Clients.Sdk FunctionResolver): the only public instance method
-// of its name in a public, concrete, non-generic class with a public constructor without parameters
-public sealed record PluginFunction(Type Type, MethodInfo Method)
-{
-    public string Name => $"{Type.Name}.{Method.Name}";
-}
-
 // the plugins built in artifacts/ and their functions; a plugin is loaded from its bytes into a collectible context,
 // so the file stays free for the next build. Its documentation lies next to its project
 public static class PluginCatalog

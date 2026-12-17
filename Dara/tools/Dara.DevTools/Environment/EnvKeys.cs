@@ -1,8 +1,5 @@
 namespace Dara.DevTools.Environment;
 
-// a key a part needs (or, optional, may use) in one of the three .env files
-public sealed record EnvRequirement(EnvFileId File, string Key, bool Optional = false);
-
 // the names of the keys of the three .env files the tool knows, the one place with them (never their values); the
 // templates .env.example next to each file describe them
 public static class EnvKeys

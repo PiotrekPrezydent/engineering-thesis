@@ -95,6 +95,3 @@ internal static partial class FeedParser
     [GeneratedRegex(@"(\s)([+-]\d\d)(\d\d)$")]
     private static partial Regex ZonePattern();
 }
-
-// one entry of a feed; PublishedAt is null when the feed gives no usable date
-internal sealed record FeedItem(string Title, string Link, DateTimeOffset? PublishedAt, string Summary);

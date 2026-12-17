@@ -31,5 +31,3 @@ public sealed class ToastService
         Dismiss(toast);
     }
 }
-
-public sealed record Toast(Guid Id, string Message, string Kind);

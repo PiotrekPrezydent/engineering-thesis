@@ -1,14 +1,5 @@
 namespace Dara.DevTools.Parts;
 
-// where the output of a part goes
-public enum LaunchMode
-{
-    // a hidden process with its output in Dara/.data/devtools/logs/<part>.log
-    Background,
-    // a console window of its own with the output in it
-    Window
-}
-
 // what a part runs: the program, its arguments and folder, and the variables of its own process (dotnet watch,
 // Urls), which never go to the process of the tool
 public sealed record PartLaunch(string FileName, IReadOnlyList<string> Arguments, string WorkingDirectory, LaunchMode Mode)
