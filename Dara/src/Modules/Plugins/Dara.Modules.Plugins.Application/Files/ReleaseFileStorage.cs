@@ -81,6 +81,19 @@ public class ReleaseFileStorage
         return buffer.ToArray();
     }
 
+    // the copies Dara keeps of every release of the plugin (users/<owner>/<plugin>/), never a file of the server's own;
+    // a file already gone is no error
+    public async Task DeleteReleaseFilesAsync(Plugin plugin, CancellationToken cancellationToken = default)
+    {
+        var server = await _servers.GetByIdAsync(plugin.ServerId);
+        var handler = _handlers.For(server.ServerTypeName);
+
+        foreach (var release in plugin.Releases)
+        {
+            await handler.DeleteAsync(FileStorageServerInfo.Of(server), release.FileKey, cancellationToken);
+        }
+    }
+
     public async Task<IReadOnlyList<StoredFile>> ListAsync(FileStorageServer server, CancellationToken cancellationToken = default)
     {
         return await _handlers.For(server.ServerTypeName).ListAsync(FileStorageServerInfo.Of(server), cancellationToken);

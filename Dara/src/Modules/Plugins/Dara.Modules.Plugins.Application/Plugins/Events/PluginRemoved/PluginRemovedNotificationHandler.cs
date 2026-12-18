@@ -1,11 +1,12 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.Events;
 using Dara.Modules.Plugins.Application.Installations.InternalCommands.RemoveInstallation;
+using Dara.Modules.Plugins.Application.Plugins.InternalCommands.DeletePluginFiles;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
 
 namespace Dara.Modules.Plugins.Application.Plugins.Events.PluginRemoved;
 
-// runs in the outbox loop after the save: one queued command per installation of the plugin
+// runs in the outbox loop after the save: one queued command per installation of the plugin and one for its files
 public class PluginRemovedNotificationHandler : IDomainEventNotificationHandler<PluginRemovedNotification>
 {
     private readonly IInternalCommandScheduler _commandScheduler;
@@ -23,5 +24,7 @@ public class PluginRemovedNotificationHandler : IDomainEventNotificationHandler<
         {
             await _commandScheduler.EnqueueAsync(new RemoveInstallationCommand(installation.SubscriberId.Value, installation.Id.Value));
         }
+
+        await _commandScheduler.EnqueueAsync(new DeletePluginFilesCommand(notification.DomainEvent.PluginId.Value));
     }
 }
