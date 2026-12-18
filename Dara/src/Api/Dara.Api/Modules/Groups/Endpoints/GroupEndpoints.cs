@@ -74,7 +74,8 @@ public static class GroupEndpoints
         return TypedResults.Ok(new ListResponse<GroupSummaryResponse>(items.Select(g => g.ToResponse()).ToList()));
     }
 
-    // a client of any kind; it becomes the owner and the first member, the first code does not expire
+    // a client of any kind; it becomes the owner and the first member, the first code does not expire; a client groups do
+    // not know yet 409 member_not_ready
     private static async Task<Created<CreateGroupResponse>> CreateGroupAsync(CreateGroupRequest request, ActingClient acting,
         IGroupsModule groups)
     {

@@ -1,5 +1,4 @@
 using Dara.BuildingBlocks.Application.Commands;
-using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Groups.Application.Members;
 using Dara.Modules.Groups.Application.Members.Tools;
 using Dara.Modules.Groups.Domain.AgentOwners;
@@ -35,7 +34,7 @@ public class SendGroupMessageCommandHandler : ICommandHandler<SendGroupMessageCo
     public async Task<SendGroupMessageResult> HandleAsync(SendGroupMessageCommand command)
     {
         var group = await _groups.GetByIdAsync(new GroupId(command.GroupId));
-        var author = await GetRegisteredAsync(new MemberId(command.AuthorId));
+        var author = await _members.GetRegisteredAsync(new MemberId(command.AuthorId));
 
         var message = group.SendMessage(author, command.Channel, command.Text);
         await _messages.AddAsync(message);
@@ -60,21 +59,5 @@ public class SendGroupMessageCommandHandler : ICommandHandler<SendGroupMessageCo
         var owner = await _members.GetByIdAsync(group.OwnerId);
         var agentOwner = await _owners.FindByIdAsync(owner.UserId);
         return agentOwner?.TakeSnapshot(configurationId);
-    }
-
-    // a client registered a moment ago may not be a member yet, the http command does not make a pending one
-    private async Task<Member> GetRegisteredAsync(MemberId memberId)
-    {
-        Member member;
-        try
-        {
-            member = await _members.GetByIdAsync(memberId);
-        }
-        catch (EntityNotFoundException)
-        {
-            throw new MemberNotYetRegisteredException(memberId.Value);
-        }
-
-        return member.IsRegistered ? member : throw new MemberNotYetRegisteredException(memberId.Value);
     }
 }
