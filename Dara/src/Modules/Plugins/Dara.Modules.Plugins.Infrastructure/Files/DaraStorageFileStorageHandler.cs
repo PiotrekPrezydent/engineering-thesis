@@ -58,24 +58,30 @@ public sealed class DaraStorageFileStorageHandler : IFileStorageHandler
         EnsureSuccess(server, response, "upload");
     }
 
+    // the body is read as the caller reads the stream, never buffered here; disposing the stream ends the response
     public async Task<Stream?> OpenAsync(FileStorageServerInfo server, string fileKey, CancellationToken cancellationToken = default)
     {
         using var request = Request(HttpMethod.Get, server, fileKey);
 
-        using var response = await SendAsync(server, request, cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound)
+        var response = await SendAsync(server, request, cancellationToken, HttpCompletionOption.ResponseHeadersRead);
+        try
         {
-            return null;
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                response.Dispose();
+                return null;
+            }
+
+            EnsureSuccess(server, response, "download");
+
+            var body = await response.Content.ReadAsStreamAsync(cancellationToken);
+            return new ResponseStream(server.Name, response, body);
         }
-
-        EnsureSuccess(server, response, "download");
-
-        // plugin files are small, so the bytes are read before the response goes
-        var buffer = new MemoryStream();
-        await response.Content.CopyToAsync(buffer, cancellationToken);
-        buffer.Position = 0;
-
-        return buffer;
+        catch
+        {
+            response.Dispose();
+            throw;
+        }
     }
 
     public async Task DeleteAsync(FileStorageServerInfo server, string fileKey, CancellationToken cancellationToken = default)
@@ -107,11 +113,12 @@ public sealed class DaraStorageFileStorageHandler : IFileStorageHandler
         return request;
     }
 
-    private async Task<HttpResponseMessage> SendAsync(FileStorageServerInfo server, HttpRequestMessage request, CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage> SendAsync(FileStorageServerInfo server, HttpRequestMessage request, CancellationToken cancellationToken,
+        HttpCompletionOption completion = HttpCompletionOption.ResponseContentRead)
     {
         try
         {
-            return await _http.SendAsync(request, cancellationToken);
+            return await _http.SendAsync(request, completion, cancellationToken);
         }
         catch (HttpRequestException exception)
         {

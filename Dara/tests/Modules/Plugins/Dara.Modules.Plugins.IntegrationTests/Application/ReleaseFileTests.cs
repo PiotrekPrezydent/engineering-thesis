@@ -8,9 +8,17 @@ namespace Dara.Modules.Plugins.IntegrationTests.Application;
 // from the file storage server of the plugin and must have its hash
 public class ReleaseFileTests
 {
-    private static Task<byte[]?> Download(PluginsModuleHost host, Guid clientId, string hash)
+    private static async Task<byte[]?> Download(PluginsModuleHost host, Guid clientId, string hash)
     {
-        return host.QueryAsync<GetReleaseFileQuery, byte[]?>(new GetReleaseFileQuery(clientId, hash));
+        await using var stream = await host.QueryAsync<GetReleaseFileQuery, Stream?>(new GetReleaseFileQuery(clientId, hash));
+        if (stream is null)
+        {
+            return null;
+        }
+
+        using var bytes = new MemoryStream();
+        await stream.CopyToAsync(bytes);
+        return bytes.ToArray();
     }
 
     [Fact]

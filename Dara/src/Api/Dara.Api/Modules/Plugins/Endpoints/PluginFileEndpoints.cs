@@ -23,14 +23,15 @@ public static class PluginFileEndpoints
     }
 
     // any other hash 404; a file on the server that differs from the release 502, a server that does not answer 503
-    private static async Task<Results<FileContentHttpResult, ProblemHttpResult>> GetReleaseFileAsync(string hash, ActingClient acting,
+    private static async Task<Results<FileStreamHttpResult, ProblemHttpResult>> GetReleaseFileAsync(string hash, ActingClient acting,
         IPluginsModule plugins)
     {
         var normalized = hash.ToLowerInvariant();
-        var file = await plugins.ExecuteQueryAsync<GetReleaseFileQuery, byte[]?>(new GetReleaseFileQuery(acting.ClientId, normalized));
+        var file = await plugins.ExecuteQueryAsync<GetReleaseFileQuery, Stream?>(new GetReleaseFileQuery(acting.ClientId, normalized));
         if (file is null)
             return ApiProblems.NotFound();
 
-        return TypedResults.File(file, "application/octet-stream", entityTag: new EntityTagHeaderValue($"\"{normalized}\""));
+        // the result sends the checked copy and disposes it
+        return TypedResults.Stream(file, "application/octet-stream", entityTag: new EntityTagHeaderValue($"\"{normalized}\""));
     }
 }

@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Dara.BuildingBlocks.Application.Queries;
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.Modules.Plugins.Application.Files;
@@ -10,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Plugins.Application.Installations.Queries.GetReleaseFile;
 
-public class GetReleaseFileQueryHandler : IQueryHandler<GetReleaseFileQuery, byte[]?>
+public class GetReleaseFileQueryHandler : IQueryHandler<GetReleaseFileQuery, Stream?>
 {
     private readonly IReadModel _readModel;
     private readonly ReleaseFileStorage _files;
@@ -21,7 +20,7 @@ public class GetReleaseFileQueryHandler : IQueryHandler<GetReleaseFileQuery, byt
         _files = files;
     }
 
-    public async Task<byte[]?> HandleAsync(GetReleaseFileQuery query)
+    public async Task<Stream?> HandleAsync(GetReleaseFileQuery query)
     {
         var hash = query.Hash.ToLowerInvariant();
         var clientId = new ClientId(query.ClientId);
@@ -45,19 +44,7 @@ public class GetReleaseFileQueryHandler : IQueryHandler<GetReleaseFileQuery, byt
         var pluginId = installations.First(i => i.TargetReleaseId == release.Id || i.InstalledReleaseId == release.Id).PluginId;
         var plugin = await _readModel.Query<Plugin>().SingleAsync(p => p.Id == pluginId);
 
-        var file = await _files.ReadAsync(plugin, release);
-        if (file is null)
-        {
-            return null;
-        }
-
         // a changed file never reaches the client
-        var actual = Convert.ToHexStringLower(SHA256.HashData(file));
-        if (actual != release.Hash)
-        {
-            throw new ReleaseFileMismatchException(release.Hash, actual, file.LongLength);
-        }
-
-        return file;
+        return await _files.OpenVerifiedAsync(plugin, release);
     }
 }
