@@ -1,31 +1,23 @@
 using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
+using Dara.BuildingBlocks.Domain.Codes;
 using Dara.Modules.Identity.Application.Ports;
 
 namespace Dara.Modules.Identity.Infrastructure.Codes;
 
-// 8 characters without the ones easy to mix up (0 and O, 1, I and L), about 40 bits; a code lives 10 minutes, is
-// used once and the endpoints that take it have a rate limit, so SHA-256 is enough to keep it out of the database
+// a short code of about 40 bits; it lives 10 minutes, is used once and the endpoints that take it have a rate limit, so
+// SHA-256 is enough to keep it out of the database
 public class ClientCodeFactory : IClientCodeFactory
 {
-    public const string Alphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
-    public const int Length = 8;
-
     public NewClientCode Create()
     {
-        var code = RandomNumberGenerator.GetString(Alphabet, Length);
+        var code = ShortCode.New();
         return new NewClientCode(code, Hash(code));
     }
 
     public string Hash(string code)
     {
-        return Base64Url.EncodeToString(SHA256.HashData(Encoding.UTF8.GetBytes(Normalize(code))));
-    }
-
-    // a person may type small letters or split the code with spaces or dashes
-    private static string Normalize(string code)
-    {
-        return new string(code.Where(c => !char.IsWhiteSpace(c) && c != '-').Select(char.ToUpperInvariant).ToArray());
+        return Base64Url.EncodeToString(SHA256.HashData(Encoding.UTF8.GetBytes(ShortCode.Normalize(code))));
     }
 }
