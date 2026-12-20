@@ -107,7 +107,7 @@ public class GenerateExecutionPlanCommandHandler : ICommandHandler<GenerateExecu
     {
         try
         {
-            agentRun.CreatePlan(generated.Calls, generated.Usage);
+            agentRun.CreatePlan(generated.Calls, generated.Usage, generated.AnswerTemplate);
         }
         catch (BusinessRuleValidationException exception)
         {

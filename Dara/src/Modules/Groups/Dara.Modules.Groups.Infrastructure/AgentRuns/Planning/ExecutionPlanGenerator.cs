@@ -8,11 +8,17 @@ using Microsoft.Extensions.Logging;
 
 namespace Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
 
-// one prompt to the function invocation loop of microsoft.extensions.ai over the provider client, tools only record calls;
-// no calls is a text answer, results of devices never go to the model
+// the planner of a rewoo run: the model gives every call of the plan in one response and the server answers each call with
+// {{result:N}} instead of running it; a response is accepted as a whole or not at all, and the text after the plan is the answer
+// template the server fills after the last step. No calls is a text answer, results of devices never go to the model
 internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
 {
     private const int MaxAnswerLength = 300;
+
+    private const string RejectedWithOthers =
+        ErrorPrefix + "not accepted because another call of this response has errors; send all calls of the response again";
+
+    private const string ErrorPrefix = PlanningToolFunction.ErrorPrefix;
 
     private readonly IReadOnlyList<IChatClientProvider> _providers;
     private readonly ExecutionPlanGeneratorOptions _options;
@@ -43,35 +49,23 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
 
         // aliases are built on the fly and every function keeps its own tool id, so nothing is stored; without tools the model
         // can only answer with text
-        var calls = new List<ToolCall>();
         var tools = request.Group.GetTools();
         var aliases = ToolAliasBuilder.Build(request.Group);
+        var functions = tools.ToDictionary(t => aliases[t.ToolId], t => new PlanningToolFunction(t, request.Group.GetExecutor(t.ToolId), aliases[t.ToolId]));
         var options = new ChatOptions();
-        if (tools.Count > 0)
+        if (functions.Count > 0)
         {
             options.ToolMode = ChatToolMode.Auto;
-            options.Tools = tools
-                .Select(t => (AITool)new PlanningToolFunction(t, request.Group.GetExecutor(t.ToolId), aliases[t.ToolId], tools, calls))
-                .ToList();
+            options.AllowMultipleToolCalls = true;
+            options.Tools = functions.Values.Cast<AITool>().ToList();
         }
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(_options.TimeoutSeconds));
         try
         {
-            // calls run one by one in the order of the answer, so the order of the list is the numbering the model sees
-            using var client = provider.Create(request.ApiKey, configuration.ModelName, configuration.Endpoint)
-                .AsBuilder()
-                .UseFunctionInvocation(configure: loop =>
-                {
-                    loop.MaximumIterationsPerRequest = _options.MaximumIterations;
-                    loop.AllowConcurrentInvocation = false;
-                })
-                .Build();
-
-            var response = await client.GetResponseAsync(PlanningPrompt.CreateMessages(request, aliases), options, timeout.Token);
-
-            return Evaluate(response, calls);
+            using var client = provider.Create(request.ApiKey, configuration.ModelName, configuration.Endpoint);
+            return await PlanAsync(client, PlanningPrompt.CreateMessages(request, aliases), options, tools, functions, timeout.Token);
         }
         catch (OperationCanceledException) when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
@@ -86,24 +80,78 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
         }
     }
 
-    // results of the last round tell whether the model left a call with an error; the loop sums the tokens of every round
-    private static PlanGenerationResult Evaluate(ChatResponse response, List<ToolCall> calls)
+    // one response of the model per iteration; the calls of a response are numbered after the calls accepted before it
+    private async Task<PlanGenerationResult> PlanAsync(IChatClient client, List<ChatMessage> messages, ChatOptions options,
+        IReadOnlyList<RunTool> tools, IReadOnlyDictionary<string, PlanningToolFunction> functions, CancellationToken cancellationToken)
     {
-        var usage = new TokenUsage(response.Usage?.InputTokenCount ?? 0, response.Usage?.OutputTokenCount ?? 0);
+        var calls = new List<ToolCall>();
+        var usage = TokenUsage.None;
+        string? lastError = null;
 
-        var lastRound = response.Messages
-            .Select(m => m.Contents.OfType<FunctionResultContent>().Select(r => r.Result?.ToString() ?? "").ToList())
-            .LastOrDefault(results => results.Count > 0);
+        for (var iteration = 0; iteration < _options.MaximumIterations; iteration++)
+        {
+            var response = await client.GetResponseAsync(messages, options, cancellationToken);
+            usage = usage.Add(new TokenUsage(response.Usage?.InputTokenCount ?? 0, response.Usage?.OutputTokenCount ?? 0));
 
-        var error = lastRound?.FirstOrDefault(r => !r.StartsWith(PlanningToolFunction.ResultPrefix, StringComparison.Ordinal));
-        if (error is not null)
-            return new PlanGenerationFailed($"the model left a call with an error: {Shorten(error)}", usage);
+            var requested = response.Messages.SelectMany(m => m.Contents.OfType<FunctionCallContent>()).ToList();
+            if (requested.Count == 0)
+            {
+                // a model that gives up on an error does not get a plan without the call it could not fix
+                if (lastError is not null)
+                    return new PlanGenerationFailed($"the model left a call with an error: {Shorten(lastError)}", usage);
 
-        // the handler decides about an empty text
-        if (calls.Count == 0)
-            return new TextAnswered(response.Text, usage);
+                // the handler decides about an empty text
+                if (calls.Count == 0)
+                    return new TextAnswered(response.Text, usage);
 
-        return new PlanGenerated(calls.ToList(), usage);
+                return new PlanGenerated(calls.ToList(), usage, AnswerTemplateOf(response.Text));
+            }
+
+            messages.AddRange(response.Messages);
+            messages.Add(new ChatMessage(ChatRole.Tool, Judge(requested, tools, functions, calls, out lastError)));
+        }
+
+        return new PlanGenerationFailed($"the model did not finish the plan within {_options.MaximumIterations} responses", usage);
+    }
+
+    // every call of the response against the calls accepted before it and the calls before it in the response; one error rejects
+    // the whole response, because the numbers of the later calls would move. The first error is the one a failure reports
+    private static List<AIContent> Judge(IReadOnlyList<FunctionCallContent> requested, IReadOnlyList<RunTool> tools,
+        IReadOnlyDictionary<string, PlanningToolFunction> functions, List<ToolCall> calls, out string? firstError)
+    {
+        var accepted = new List<ToolCall>();
+        var errors = new List<string?>();
+        foreach (var content in requested)
+        {
+            if (!functions.TryGetValue(content.Name, out var function))
+            {
+                errors.Add($"{ErrorPrefix}{content.Name} is not a tool of this run, use only the tools you were given");
+                continue;
+            }
+
+            var call = function.ToCall(content.Arguments);
+            var problems = ToolCallRules.Check(tools, call, calls.Concat(accepted).ToList());
+            errors.Add(problems.Count > 0 ? ErrorPrefix + string.Join("; ", problems) : null);
+
+            // a call with errors still takes its place, so the numbers the model counted stay
+            accepted.Add(call);
+        }
+
+        firstError = errors.FirstOrDefault(e => e is not null);
+        if (firstError is null)
+        {
+            var first = calls.Count + 1;
+            calls.AddRange(accepted);
+            return requested.Select((c, i) => (AIContent)new FunctionResultContent(c.CallId, PlanningToolFunction.ResultOf(first + i))).ToList();
+        }
+
+        return requested.Select((c, i) => (AIContent)new FunctionResultContent(c.CallId, errors[i] ?? RejectedWithOthers)).ToList();
+    }
+
+    // the domain checks the references; an empty text is no template
+    private static string? AnswerTemplateOf(string text)
+    {
+        return string.IsNullOrWhiteSpace(text) ? null : text.Trim();
     }
 
     private static PlanGenerationFailed Failed(string reason)

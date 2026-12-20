@@ -80,7 +80,7 @@ public class DevChatClientProviderTests
             Options, TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(response.Messages.SelectMany(m => m.Contents), c => c is FunctionCallContent);
-        Assert.Equal("The plan is ready.", response.Text);
+        Assert.Equal(DevChatClientProvider.DoneText, response.Text);
     }
 
     [Fact]

@@ -4,8 +4,8 @@ using Microsoft.Extensions.AI;
 
 namespace Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
 
-// the fixed system prompt of the server with result placeholders of the plan; the system prompt of the configuration goes after
-// it, never instead of it
+// the fixed system prompt of the server: the whole plan in one response with result placeholders, then the answer template; the
+// system prompt of the configuration goes after it, never instead of it
 internal static class PlanningPrompt
 {
     public const string SystemPromptFormat =
@@ -13,8 +13,9 @@ internal static class PlanningPrompt
         You are an orchestration agent controlling multiple clients in the group "{group}" that are connected to an RPC server.
         Your goal is to complete the request specified by the current group message using tool calls.
         The server does not run the tools now: every tool call adds one step to a plan that the author of the message accepts or rejects as a whole, the server runs the steps one by one in the order of your calls after the plan is accepted, and the first failed step stops the rest.
-        The result of each tool call is a placeholder {{result:N}}, where N is the number of the call in the plan. You may pass the placeholder to a later tool call as the whole argument value or inside a text when that result is needed.
-        If a tool call returns an error, correct the call and call the tool again.
+        Plan first, without seeing any result: make all tool calls of the plan in one response, in the order they must run.
+        The result of each tool call is a placeholder {{result:N}}, where N is the number of the call in the plan: the first call of the plan is {{result:1}}, the second {{result:2}}, and so on. You may pass the placeholder to a later tool call as the whole argument value or inside a text when that result is needed.
+        The server accepts a response with tool calls as a whole or not at all. If any call returns an error, none of the calls of that response is in the plan: correct the calls and send all of them again in one response.
 
         Client and group member naming is used alternately, but they represent the same instance of connection to the server.
         Each tool belongs to a specific client, the tool name starts with the client name without spaces and special characters: [CLIENT]_[TOOL-NAME], and the tool description names the client.
@@ -38,7 +39,7 @@ internal static class PlanningPrompt
         9. If a required argument cannot be obtained from these sources, do not call the tool and pass a message indicating the missing data.
 
         When the request needs no tool, make no tool calls and answer it with a short text.
-        When the plan is complete, stop making tool calls and provide a concise summary of the planned actions.
+        When the plan is accepted, make no more tool calls and write the answer for the author of the message as a short text that the server will send after the last step: put {{result:N}} wherever the result of call N belongs, because you will never see the results. Write the answer, not a summary of the plan.
         """;
 
     public static List<ChatMessage> CreateMessages(PlanGenerationRequest request, IReadOnlyDictionary<ToolId, string> aliases)

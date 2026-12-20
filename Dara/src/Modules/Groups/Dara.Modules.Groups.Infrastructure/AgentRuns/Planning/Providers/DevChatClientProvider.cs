@@ -4,13 +4,13 @@ using Microsoft.Extensions.AI;
 
 namespace Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
 
-// development only: a model without network or key. A prompt "<tool> <json object>" becomes one call of that tool, anything
-// else is answered with the expected form as text
+// development only: a model without network or key. A prompt "<tool> <json object>" becomes one call of that tool and the
+// accepted call an answer template with its result, anything else is answered with the expected form as text
 public class DevChatClientProvider : IChatClientProvider
 {
     public const string Name = "dev";
 
-    public const string DoneText = "The plan is ready.";
+    public const string DoneText = "Done.";
 
     public string ProviderName => Name;
 
@@ -31,9 +31,9 @@ public class DevChatClientProvider : IChatClientProvider
         {
             var list = messages.ToList();
 
-            // the call came back (with a result or an error), the generator judges it
+            // the call came back (with a result placeholder or an error), the generator judges it
             if (list.Any(m => m.Contents.OfType<FunctionResultContent>().Any()))
-                return Task.FromResult(Answer(DoneText));
+                return Task.FromResult(Answer(AnswerTemplate(list, options)));
 
             var tools = (options?.Tools ?? []).OfType<AIFunctionDeclaration>().Select(t => t.Name).ToList();
             var prompt = PromptOf(list);
@@ -79,6 +79,25 @@ public class DevChatClientProvider : IChatClientProvider
                 ModelId = Name,
                 FinishReason = ChatFinishReason.Stop
             };
+        }
+
+        // the placeholders of the calls whose tools return something, so the server fills them after the last step
+        private static string AnswerTemplate(List<ChatMessage> messages, ChatOptions? options)
+        {
+            var returning = (options?.Tools ?? []).OfType<AIFunctionDeclaration>()
+                .Where(t => t.ReturnJsonSchema is not null)
+                .Select(t => t.Name)
+                .ToHashSet(StringComparer.Ordinal);
+            var called = messages.SelectMany(m => m.Contents.OfType<FunctionCallContent>())
+                .GroupBy(c => c.CallId)
+                .ToDictionary(g => g.Key, g => g.Last().Name);
+            var references = messages.SelectMany(m => m.Contents.OfType<FunctionResultContent>())
+                .Select(r => (Name: called.GetValueOrDefault(r.CallId), Result: r.Result?.ToString() ?? ""))
+                .Where(r => r.Name is not null && returning.Contains(r.Name) && r.Result.StartsWith("{{result:", StringComparison.Ordinal))
+                .Select(r => r.Result)
+                .ToList();
+
+            return references.Count == 0 ? DoneText : $"{DoneText} Result: {string.Join(", ", references)}";
         }
 
         private static string Expected(IReadOnlyList<string> tools)

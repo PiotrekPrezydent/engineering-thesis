@@ -69,7 +69,7 @@ public class ExecutionPlanGeneratorTests
         await GenerateAsync(generator);
 
         var request = model.Client.Requests[0];
-        var tools = request.Tools.Cast<AIFunction>().ToDictionary(t => t.Name);
+        var tools = request.Tools.Cast<AIFunctionDeclaration>().ToDictionary(t => t.Name);
         Assert.Equal([NotifyAlias, GetLevelAlias, SaveFileAlias], tools.Keys.Order(StringComparer.Ordinal));
         Assert.Equal("FileTools.SaveFile description (device: Bob's phone)", tools[SaveFileAlias].Description);
         Assert.Equal(ToolJsonSchema.Build(SaveFile).GetRawText(), tools[SaveFileAlias].JsonSchema.GetRawText());
