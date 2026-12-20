@@ -41,6 +41,16 @@
             </ol>
         }
 
+        @if (!string.IsNullOrWhiteSpace(run.Answer))
+        {
+            <p class="pre">@run.Answer</p>
+        }
+        else if (ShowsTemplate)
+        {
+            <p class="help">Answer after the last step, {{result:N}} is the result of step N:</p>
+            <p class="pre muted">@run.AnswerTemplate</p>
+        }
+
         @if (run.InputTokens > 0 || run.OutputTokens > 0)
         {
             <p class="muted small tabular">Tokens: @run.InputTokens.ToString("N0") in, @run.OutputTokens.ToString("N0") out</p>
@@ -82,6 +92,8 @@
     private bool CanDecide => run?.Status == AgentRunStatuses.AwaitingApproval;
     private bool CanCancel => run?.Status is AgentRunStatuses.PlanGenerating or AgentRunStatuses.AwaitingApproval or AgentRunStatuses.Executing;
     private bool IsOpen => run is null || CanCancel;
+    private bool ShowsTemplate => run is not null && !string.IsNullOrWhiteSpace(run.AnswerTemplate)
+                                  && run.Status is AgentRunStatuses.AwaitingApproval or AgentRunStatuses.Executing;
 
     private string Progress => run switch
     {

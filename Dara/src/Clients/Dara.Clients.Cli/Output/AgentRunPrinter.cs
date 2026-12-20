@@ -3,8 +3,8 @@ using Dara.Contracts.Groups.Values;
 
 namespace Dara.Clients.Cli.Output;
 
-// agent runs: the list, a run with the steps of its plan (number, executor, arguments, status, result or reason), its
-// model and tokens, and the next command its status allows; the tool calls that wait for this client and one call
+// agent runs: the list, a run with the steps of its plan (number, executor, arguments, status, result or reason), the answer
+// (its template before the end), its model and tokens, and the next command its status allows; the tool calls that wait for this client and one call
 public sealed class AgentRunPrinter(ConsoleOutput output)
 {
     // the newest first; the cursor reads the older page
@@ -60,6 +60,11 @@ public sealed class AgentRunPrinter(ConsoleOutput output)
             lines.Add($"  {step.Number}. {step.ExecutorName} {step.MethodKey} {arguments} {step.Status} {step.ResultJson ?? step.FailureReason}"
                 .TrimEnd());
         }
+
+        if (run.Answer != null)
+            lines.Add($"  answer: {run.Answer}");
+        else if (run.AnswerTemplate != null && run.Status is AgentRunStatuses.AwaitingApproval or AgentRunStatuses.Executing)
+            lines.Add($"  answer after the last step: {run.AnswerTemplate}");
 
         if (NextCommand(run) is { } next)
             lines.Add($"  {next}");

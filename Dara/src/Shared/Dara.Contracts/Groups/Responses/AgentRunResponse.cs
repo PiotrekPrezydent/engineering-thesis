@@ -20,4 +20,8 @@ public record AgentRunResponse(
     // empty before the plan and when the model answered with text
     IReadOnlyList<PlanStepResponse> Steps,
     long InputTokens,
-    long OutputTokens);
+    long OutputTokens,
+    // the answer of the agent with {{result:N}} for the results, written with the plan and shown before the approval
+    string? AnswerTemplate = null,
+    // the template filled with the results after the last step, only for a completed run with a plan
+    string? Answer = null);

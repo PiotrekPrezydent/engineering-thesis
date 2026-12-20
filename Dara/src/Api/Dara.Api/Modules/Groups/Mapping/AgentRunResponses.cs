@@ -28,7 +28,9 @@ public static class AgentRunResponses
             run.Tools.Select(t => t.ToResponse()).ToList(),
             run.Steps.Select(s => s.ToResponse()).ToList(),
             run.InputTokens,
-            run.OutputTokens);
+            run.OutputTokens,
+            run.AnswerTemplate,
+            run.Answer);
     }
 
     public static PlanStepResponse ToResponse(this PlanStepDto step)

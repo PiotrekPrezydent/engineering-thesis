@@ -38,6 +38,15 @@ else
         {
             <div class="problem">@run.FailureReason</div>
         }
+        @if (!string.IsNullOrWhiteSpace(run.Answer))
+        {
+            <p class="pre">@run.Answer</p>
+        }
+        else if (!string.IsNullOrWhiteSpace(run.AnswerTemplate) && run.Status is AgentRunStatuses.AwaitingApproval or AgentRunStatuses.Executing)
+        {
+            <p class="help">Answer after the last step, {{result:N}} is the result of step N:</p>
+            <p class="pre muted">@run.AnswerTemplate</p>
+        }
         @if (run.Status == AgentRunStatuses.Completed && run.Steps.Count == 0)
         {
             <p class="muted">The agent answered with text: the answer is a message in the Agent tab of the group.</p>
