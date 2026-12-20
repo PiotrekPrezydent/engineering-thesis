@@ -7,9 +7,12 @@ using Dara.Modules.Groups.Domain.Types;
 
 namespace Dara.Modules.Groups.Domain.AgentRuns.ExecutionPlans;
 
-// steps of one plan run one by one in the order of the model, the first failure stops the rest
+// steps of one plan run one by one in the order of the model, the first failure stops the rest; the answer template of the model
+// becomes the answer of the run after the last step, filled with the results by the server
 public class ExecutionPlan : Entity
 {
+    public const int MaxAnswerTemplateLength = 2000;
+
     // a filled text keeps its letters, it is data for the client and the author, not html
     private static readonly JsonSerializerOptions TextOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -18,6 +21,9 @@ public class ExecutionPlan : Entity
     public IReadOnlyList<PlanStep> Steps => _steps.AsReadOnly();
 
     private List<PlanStep> _steps;
+
+    // the text of the model after the plan with {{result:N}} only for steps that return something, null when there was none
+    public string? AnswerTemplate { get; private set; }
 
     // the first step not requested yet, null when there is none
     public PlanStep? NextStep => _steps.Where(s => s.Status == PlanStepStatus.Pending).MinBy(s => s.Number);
@@ -30,16 +36,18 @@ public class ExecutionPlan : Entity
     private ExecutionPlan() { }
 #pragma warning restore CS8618
 
-    private ExecutionPlan(List<PlanStep> steps)
+    private ExecutionPlan(List<PlanStep> steps, string? answerTemplate)
     {
         Id = new ExecutionPlanId(Guid.NewGuid());
         _steps = steps;
+        AnswerTemplate = answerTemplate;
     }
 
-    // call i becomes step i, so result references need no rewriting
-    internal static ExecutionPlan Create(IReadOnlyList<ToolCall> calls)
+    // call i becomes step i, so result references need no rewriting; a template the server could not fill is dropped, the plan
+    // stays valid without it
+    internal static ExecutionPlan Create(IReadOnlyList<ToolCall> calls, string? answerTemplate, IReadOnlyList<RunTool> tools)
     {
-        return new ExecutionPlan(calls.Select((call, i) => PlanStep.Create(i + 1, call)).ToList());
+        return new ExecutionPlan(calls.Select((call, i) => PlanStep.Create(i + 1, call)).ToList(), AcceptedTemplate(answerTemplate, calls, tools));
     }
 
     // the values of the arguments, or null with the problem when a value filled from results does not fit; the step failed then
@@ -77,6 +85,18 @@ public class ExecutionPlan : Entity
             step.Cancel();
 
         return pending;
+    }
+
+    // every reference points to a call of the plan whose tool returns something
+    private static string? AcceptedTemplate(string? template, IReadOnlyList<ToolCall> calls, IReadOnlyList<RunTool> tools)
+    {
+        var text = template?.Trim();
+        if (string.IsNullOrEmpty(text) || text.Length > MaxAnswerTemplateLength)
+            return null;
+
+        var returnsResult = ResultTemplate.FindReferences(text).All(n =>
+            n >= 1 && n <= calls.Count && tools.FirstOrDefault(t => t.ToolId == calls[n - 1].ToolId)?.Returns is not null);
+        return returnsResult ? text : null;
     }
 
     private static TypeDescriptor? ParameterType(RunTool tool, string name)

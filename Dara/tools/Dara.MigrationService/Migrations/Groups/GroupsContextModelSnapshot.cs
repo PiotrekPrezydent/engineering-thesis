@@ -17,7 +17,7 @@ namespace Dara.MigrationService.Migrations.Groups
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.8")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -293,6 +293,10 @@ namespace Dara.MigrationService.Migrations.Groups
 
                     b.Property<Guid?>("AgentRunId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AnswerTemplate")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
                     b.HasKey("Id");
 

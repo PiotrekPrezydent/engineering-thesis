@@ -16,6 +16,8 @@ public class ExecutionPlanEntityTypeConfiguration : IEntityTypeConfiguration<Exe
         builder.HasKey(p => p.Id);
         builder.Property(p => p.Id).ValueGeneratedNever();
 
+        builder.Property(p => p.AnswerTemplate).HasMaxLength(ExecutionPlan.MaxAnswerTemplateLength);
+
         builder.Ignore(p => p.NextStep);
         builder.Ignore(p => p.StepInProgress);
 

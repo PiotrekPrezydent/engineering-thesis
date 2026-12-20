@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Groups.Application.AgentRuns.Queries.GetAgentRun;
 
-// the plan with what the tool calls did, the frozen tools and the configuration without the key
+// the plan with what the tool calls did, the answer of the run, the frozen tools and the configuration without the key
 public class GetAgentRunQueryHandler : IQueryHandler<GetAgentRunQuery, AgentRunDto?>
 {
     private readonly IReadModel _readModel;
@@ -58,7 +58,9 @@ public class GetAgentRunQueryHandler : IQueryHandler<GetAgentRunQuery, AgentRunD
                 .SelectMany(m => m.Tools.Select(t => new RunToolDto(t.ToolId.InstallationId.Value, t.ToolId.MethodKey, m.MemberId.Value, m.Name,
                     t.Description)))
                 .ToList(),
-            agentRun.Plan?.Steps.OrderBy(s => s.Number).Select(s => ToDto(agentRun, s, calls.GetValueOrDefault(s.ToolCallId.Value))).ToList() ?? []);
+            agentRun.Plan?.Steps.OrderBy(s => s.Number).Select(s => ToDto(agentRun, s, calls.GetValueOrDefault(s.ToolCallId.Value))).ToList() ?? [],
+            agentRun.Plan?.AnswerTemplate,
+            AgentRunAnswer.Of(agentRun, calls));
     }
 
     // a step without a call was not requested yet, or a value filled from results did not fit

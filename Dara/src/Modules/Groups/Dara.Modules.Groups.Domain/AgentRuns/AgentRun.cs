@@ -83,8 +83,9 @@ public class AgentRun : Entity, IAggregateRoot
         return Status == AgentRunStatus.PlanGenerating;
     }
 
-    // the calls the model left after its last round, each checked again against the calls before it
-    public void CreatePlan(IReadOnlyList<ToolCall> calls, TokenUsage usage)
+    // the calls the model left after its last round, each checked again against the calls before it; the answer template is
+    // kept only when every reference points to a step with a result
+    public void CreatePlan(IReadOnlyList<ToolCall> calls, TokenUsage usage, string? answerTemplate = null)
     {
         CheckRule(new AgentRunMustBeInStatusRule(Status, "create the plan", AgentRunStatus.PlanGenerating));
         CheckRule(new ExecutionPlanMustHaveCallsRule(calls));
@@ -94,7 +95,7 @@ public class AgentRun : Entity, IAggregateRoot
         for (var i = 0; i < calls.Count; i++)
             CheckRule(new ToolCallMustFollowRulesRule(tools, calls[i], calls.Take(i).ToList()));
 
-        Plan = ExecutionPlan.Create(calls);
+        Plan = ExecutionPlan.Create(calls, answerTemplate, tools);
         Status = AgentRunStatus.AwaitingApproval;
         TokenUsage = TokenUsage.Add(usage);
         PlanCreatedAt = DateTime.UtcNow;
