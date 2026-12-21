@@ -9,12 +9,14 @@ using Dara.Modules.Groups.Domain.AgentOwners;
 using Dara.Modules.Groups.Domain.Groups;
 using Dara.Modules.Groups.Domain.Members;
 using Dara.Modules.Identity.Application.AccessControl;
+using Dara.Modules.Identity.Application.Options;
 using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.Clients.Kinds;
 using Dara.Modules.Identity.Domain.Users;
 using Dara.Modules.Identity.Domain.Users.Passwords;
 using Dara.Modules.Identity.Domain.UserSessions;
 using Dara.Modules.Identity.Infrastructure.Users.Passwords;
+using Dara.Modules.Identity.Infrastructure.UserSessions;
 using Dara.Modules.Plugins.Application.AccessControl;
 using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
@@ -77,12 +79,18 @@ public sealed class SeedDatabase
     public Client MainClientOf(User user) => _mainClients[user.Id.Value];
 
     // another client of an account, like RegisterClientCommandHandler after the registration code; without a name it
-    // gets the label of its device type with a number. Its app signs in later with a login code from the panel
+    // gets the label of its device type with a number. Its session is signed out (nobody has its first token), so its app
+    // signs in later with a login code from the panel
     public Client SeedClient(User user, IdentityClientKind kind, ClientDeviceType deviceType, string? name = null)
     {
         var sameTypeCount = _contexts.Identity.Clients.Local.Count(c => c.UserId == user.Id && c.DeviceType == deviceType);
         var client = Client.Register(user.Id, kind, deviceType, name, sameTypeCount, _now);
         AddClient(client);
+
+        var session = UserSession.StartWithTokens(client.Id, user.Id, new RefreshTokenFactory().Create().Hash, _now,
+            new IdentityOptions().RefreshTokenLifetime);
+        session.SignOut(_now);
+        _contexts.Identity.UserSessions.Add(session);
         return client;
     }
 
