@@ -1,3 +1,4 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Dara.Modules.Groups.Domain.AgentRuns;
@@ -10,6 +11,9 @@ namespace Dara.Modules.Groups.Application.AgentRuns.Mapping;
 // a step shown with the member and the tool the run froze and the arguments as the model wrote them, no domain type leaves
 internal static class PlanStepMapper
 {
+    // the author reads the arguments before the approval, so letters stay letters instead of \u codes
+    private static readonly JsonSerializerOptions TextOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
     // an installation belongs to one client, so the tool of a step has one executor in the snapshot
     public static (MemberSnapshot Executor, RunTool Tool) ToolOf(AgentRun agentRun, PlanStep step)
     {
@@ -24,7 +28,7 @@ internal static class PlanStepMapper
         foreach (var argument in call.Arguments)
             arguments[argument.Name] = ToNode(argument.Source);
 
-        return arguments.ToJsonString();
+        return arguments.ToJsonString(TextOptions);
     }
 
     // the concrete values a tool call got, one json object
@@ -34,7 +38,7 @@ internal static class PlanStepMapper
         foreach (var argument in resolved)
             arguments[argument.Name] = ParseOrText(argument.Json);
 
-        return arguments.ToJsonString();
+        return arguments.ToJsonString(TextOptions);
     }
 
     private static JsonNode? ToNode(ArgumentSource source)

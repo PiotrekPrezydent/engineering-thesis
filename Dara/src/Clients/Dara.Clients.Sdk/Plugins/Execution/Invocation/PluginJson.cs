@@ -1,18 +1,20 @@
 using System.Globalization;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Dara.Clients.Sdk.Plugins.Execution.Invocation;
 
 // json of the values of plugin functions as the server reads its types (ParameterTypeReader): an enum is text with its
-// name both ways (a number would not pass the check of the result), TimeOnly also as HH:mm
+// name both ways (a number would not pass the check of the result), TimeOnly also as HH:mm; letters stay
+// letters instead of \u codes, because a result goes into the answer people read
 internal static class PluginJson
 {
     public static readonly JsonSerializerOptions Options = Create();
 
     private static JsonSerializerOptions Create()
     {
-        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
         options.Converters.Add(new JsonStringEnumConverter());
         options.Converters.Add(new TimeOnlyConverter());
         return options;

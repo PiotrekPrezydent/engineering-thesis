@@ -1,3 +1,4 @@
+@using System.Text.Encodings.Web
 @using System.Text.Json
 
 @* one step of a plan: the executor runs the method; the arguments and the result are folded until asked for *@
@@ -30,7 +31,12 @@
 @code {
     [Parameter, EditorRequired] public PlanStepResponse Step { get; set; } = default!;
 
-    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
+    // letters stay letters instead of \u codes, razor encodes the text for html
+    private static readonly JsonSerializerOptions Indented = new()
+    {
+        WriteIndented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
 
     // the json of the server indented; a text that is not json stays as it is
     private static string Pretty(string json)
