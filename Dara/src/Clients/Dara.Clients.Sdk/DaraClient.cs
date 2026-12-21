@@ -74,7 +74,7 @@ public sealed class DaraClient : IAsyncDisposable
     public event Action<DaraClientEvent>? EventRaised;
 
     // a client with a session in its state goes on with it and connects by itself; a server that is down is tried again
-    // in the background. False without a session: the app asks for a code
+    // in the background. False without a session or when the server refused the saved one: the app asks for a code
     public async Task<bool> StartAsync(CancellationToken cancellationToken = default)
     {
         Directory.CreateDirectory(Options.DataFolder);
@@ -82,7 +82,7 @@ public sealed class DaraClient : IAsyncDisposable
             return false;
 
         await ConnectOrKeepTryingAsync(cancellationToken);
-        return true;
+        return _session.UserId is not null;
     }
 
     // a registration code of the account panel makes this device a new client of the account; then it connects
