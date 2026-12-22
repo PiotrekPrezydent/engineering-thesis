@@ -43,6 +43,50 @@ Serwer nie zmienia schematów baz danych podczas startu. Tworzy je i~aktualizuje
 
 \subsection{Struktura i~odpowiedzialność głównych modułów biznesowych}
 \label{subsec:moduly_biznesowe}
+Budowę modułu najłatwiej prześledzić na przykładzie jednej operacji. Wybrano zatwierdzenie planu w~module \textit{Groups}, ponieważ łączy ono regułę biznesową, uprawnienie zależne od relacji i~zdarzenia uruchamiające dalszą pracę. Komendy pozostałych modułów przechodzą tę samą drogę.
+
+Reguły biznesowe znajdują się w~agregacie. Metoda \texttt{ApprovePlan} klasy \texttt{AgentRun} (listing~\ref{lst:zatwierdzenie_planu}) najpierw sprawdza dwie reguły: decyzję podejmuje autor polecenia, a~przebieg oczekuje na zatwierdzenie. Dopiero potem zmienia stan i~dodaje dwa zdarzenia domenowe.
+
+% źródło: Dara/src/Modules/Groups/Dara.Modules.Groups.Domain/AgentRuns/AgentRun.cs:128-139
+\begin{lstlisting}[style=csharp, caption={Zatwierdzenie planu w~agregacie (\texttt{AgentRun.cs})}, label=lst:zatwierdzenie_planu]
+public void ApprovePlan(MemberId deciderId)
+{
+    CheckRule(new OnlyAuthorCanDecideAboutPlanRule(
+        AuthorId, deciderId));
+    CheckRule(new AgentRunMustBeInStatusRule(
+        Status, "approve the plan", AgentRunStatus.AwaitingApproval));
+
+    Status = AgentRunStatus.Executing;
+    DecidedAt = DateTime.UtcNow;
+
+    AddDomainEvent(new ExecutionPlanApprovedDomainEvent(
+        Id, GroupId, AuthorId, ParticipantIds));
+    AddDomainEvent(new PlanStepReadyDomainEvent(
+        Id, Plan!.NextStep!.ToolCallId));
+}
+\end{lstlisting}
+
+Każda reguła jest osobną klasą z~warunkiem i~komunikatem, a~jej złamanie zgłasza wyjątek. Aplikacja \texttt{Dara.Api} zamienia go na odpowiedź HTTP w~formacie \textit{Problem Details}~\cite{nottingham2023problem}, z~kodem statusu i~polem \texttt{code}, po którym program kliencki rozpoznaje rodzaj błędu bez analizowania tekstu. Agregat nie zna ani protokołu HTTP, ani bazy danych: tylko opisuje, co się wydarzyło, a~skutki zdarzeń obsługują inne klasy.
+
+Drogę komendy od żądania do zapisu przedstawia rysunek~\ref{fig:droga_komendy}. Trasy HTTP zdefiniowano w~stylu \textit{minimal API}~\cite{microsoft2026minimalapis}. Przed wykonaniem trasy filtr~\cite{microsoft2026minimalfilters} pyta moduł \textit{Authorization}, czy klient ma wymagane uprawnienie do wskazanego obiektu. Następnie trasa przekazuje komendę interfejsowi \texttt{IGroupsModule}, który uruchamia klasę obsługującą ją w~kontenerze zależności modułu.
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\textwidth]{figures/command-path.pdf}
+	\caption{Droga komendy zatwierdzającej plan}
+	\label{fig:droga_komendy}
+\end{figure}
+
+Klasa obsługująca komendę zawiera tylko dwie operacje: odczytuje agregat z~repozytorium i~wywołuje jego metodę. Zapis wykonuje klasa \texttt{CommandHandlerUnitOfWorkDecorator}, zgodna z~wzorcem dekoratora~\cite{gamma1994design}, która otacza obsługę każdej komendy i~po jej zakończeniu wywołuje \texttt{CommitAsync}. Dzięki temu autor nowej komendy nie może zapomnieć o~zapisie ani podzielić go na kilka części. Zapytania omijają ten mechanizm. Korzystają z~interfejsu \texttt{IReadModel}, który odczytuje dane bez śledzenia zmian, więc nie mogą przypadkowo zmienić stanu.
+
+Klasa \texttt{UnitOfWork} realizuje wzorzec jednostki pracy (ang. \textit{Unit of Work}), w~którym zmiany wielu obiektów zapisywane są razem~\cite{fowler2002unitofwork}. Przed zapisem zbiera ona zdarzenia domenowe ze zmienionych agregatów i~uruchamia ich obsługę. Obsługa może zmienić kolejny agregat i~wywołać następne zdarzenia, dlatego zbieranie odbywa się w~rundach, których może być najwyżej osiem. Na końcu następuje jedno wywołanie \texttt{SaveChanges}, a~Entity Framework Core wykonuje je w~jednej transakcji~\cite{microsoft2026eftransactions}. Zmiana stanu i~wszystkie jej bezpośrednie skutki w~module zostają więc zapisane razem albo wcale.
+
+Dwa żądania mogą zmieniać ten sam agregat równocześnie, na przykład gdy użytkownik anuluje przebieg w~chwili, w~której serwer zleca następny krok. Zastosowano optymistyczną kontrolę współbieżności~\cite{fowler2002optimisticlock} opartą na kolumnie \texttt{rowversion}, którą SQL Server zmienia przy każdym zapisie wiersza~\cite{microsoft2026efconcurrency}. Sama kolumna chroni jednak tylko wiersz, a~nie cały agregat. Krok planu ma własną tabelę, więc jego zmiana nie naruszyłaby wersji przebiegu. Z~tego powodu w~agregatach \texttt{AgentRun} i~\texttt{AgentOwner} każda zmiana obiektu podrzędnego zwiększa dodatkowo ukryty licznik w~wierszu głównym. Zapis drugiej z~równoczesnych operacji zostaje wtedy odrzucony, a~żądanie HTTP, które ją wywołało, kończy się odpowiedzią 409. Tak samo kończy się naruszenie unikalnego indeksu, na przykład przy dwóch wtyczkach o~tej samej nazwie dodanych w~tej samej chwili.
+
+% uzupełnić: listing z~regułami uprawnień przebiegu i~zdanie o~ponownym sprawdzeniu odmowy
+Reguły dostępu moduł opisuje w~kodzie przy starcie serwera, a~moduł \textit{Authorization} buduje z~nich graf. Reguła składa się z~relacji obiektu, przejścia do obiektu nadrzędnego oraz sumy, części wspólnej i~różnicy innych reguł, podobnie jak w~systemie Zanzibar~\cite{pang2019zanzibar}. Sprawdzenie uprawnienia to rekurencyjne przejście po tym grafie, w~którym krotki odczytywane są z~bazy danych dopiero wtedy, gdy są potrzebne. Wynik każdego pytania cząstkowego zostaje zapamiętany na czas sprawdzenia. Przejście, które trafiło na cykl albo przekroczyło głębokość 16, kończy się odmową, więc błędne dane mogą odebrać dostęp, ale nie mogą go przyznać.
+
+% uzupełnić: akapit o~ochronie haseł, kluczy API i~tokenów odświeżania
 
 \subsection{Propagacja zdarzeń integracyjnych i~wzorzec \textit{Event-Driven}}
 \label{subsec:event_driven}
