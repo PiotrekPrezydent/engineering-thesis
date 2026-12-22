@@ -80,6 +80,7 @@ public class Program
         app.UsePanelOrigin();
         app.UseActingClient();
         app.UseAntiforgery();
+        app.UseAccountLogin();
         app.UseRateLimiter();
 
         app.MapPanel();

@@ -23,7 +23,8 @@ public class CredentialsVerifier
     // null when the login or the password is wrong
     public async Task<User?> VerifyAsync(string? login, string? password)
     {
-        var user = await _userRepository.FindByLoginAsync(login ?? string.Empty);
+        var normalizedLogin = AccountLogin.Normalize(login);
+        var user = normalizedLogin == null ? null : await _userRepository.FindByLoginAsync(normalizedLogin);
         var tooLong = password is { Length: > PasswordMustMeetPolicyRule.MaxLength };
 
         if (user == null || password == null || tooLong)

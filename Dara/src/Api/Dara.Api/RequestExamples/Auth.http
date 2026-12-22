@@ -10,7 +10,8 @@
 @accessToken = paste-an-access-token
 
 ### sign in the account panel: the answer sets the cookie dara.account (no token in the body), 204;
-### a wrong login or password: 401 invalid_credentials
+### a wrong login or password: 401 invalid_credentials; more than 10 attempts in a minute for one login from one address:
+### 429 too_many_requests with Retry-After, also with the right password
 POST {{host}}/auth/account/login
 Content-Type: application/json
 

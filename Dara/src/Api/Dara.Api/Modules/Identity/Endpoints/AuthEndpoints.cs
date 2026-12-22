@@ -15,6 +15,7 @@ using Dara.Modules.Identity.Application.UserSessions.Commands.SignOutAccount;
 using Dara.Modules.Identity.Application.UserSessions.Commands.SignOutClient;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Dara.Api.Modules.Identity.Endpoints;
 
@@ -22,11 +23,15 @@ namespace Dara.Api.Modules.Identity.Endpoints;
 // not an exception, so it becomes a problem here (AuthErrorProblems)
 public static class AuthEndpoints
 {
+    // far more than a login and the longest password need; the body is kept in memory before the attempt is counted
+    private const long MaxPasswordSignInBytes = 16 * 1024;
+
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
         var auth = app.MapGroup(AuthRoutes.Prefix);
 
-        auth.MapPost(AuthRoutes.AccountLoginTemplate, SignInAccountAsync).AllowAnonymous();
+        auth.MapPost(AuthRoutes.AccountLoginTemplate, SignInAccountAsync).AllowAnonymous().RequireRateLimiting(IdentityApi.PasswordRateLimit)
+            .WithMetadata(new RequestSizeLimitAttribute(MaxPasswordSignInBytes));
         auth.MapPost(AuthRoutes.ClientRegisterTemplate, RegisterClientAsync).AllowAnonymous().RequireRateLimiting(IdentityApi.ClientCodeRateLimit);
         auth.MapPost(AuthRoutes.ClientLoginTemplate, SignInClientAsync).AllowAnonymous().RequireRateLimiting(IdentityApi.ClientCodeRateLimit);
         auth.MapPost(AuthRoutes.RefreshTemplate, RefreshSessionAsync).AllowAnonymous();
