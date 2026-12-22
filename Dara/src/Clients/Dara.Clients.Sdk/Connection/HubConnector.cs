@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Runtime.ExceptionServices;
 using Dara.Clients.Sdk.Events;
@@ -12,8 +13,9 @@ namespace Dara.Clients.Sdk.Connection;
 // the hub connection of the client: the signals of IAppHubClient with the token of the session in the header. One own
 // loop keeps it up instead of the automatic reconnect of SignalR, which gives up after four tries and never retries the
 // first start: after every closed connection (a revoked client, an expired token, a broken network) and every failed try
-// it waits 0, 1, 2, 5, 10 and then 30 s; a try refused with 401 first refreshes the session, and a refused refresh (the
-// session is over) stops the loop. Every method is registered by hand: the source generator of TypedSignalR.Client would
+// it waits 0, 1, 2, 5, 10 and then 30 s, and the pauses start again from 0 only after a connection that held for 30 s, so
+// a server that drops every new connection is not called in a tight loop; a try refused with 401 first refreshes the
+// session, and a refused refresh (the session is over) stops the loop. Every method is registered by hand: the source generator of TypedSignalR.Client would
 // flow into every project that uses this library and clash with its own copy there (CS0436)
 internal sealed class HubConnector : IAsyncDisposable
 {
@@ -24,6 +26,8 @@ internal sealed class HubConnector : IAsyncDisposable
         TimeSpan.Zero, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10),
         TimeSpan.FromSeconds(30)
     ];
+
+    private static readonly TimeSpan StableAfter = TimeSpan.FromSeconds(30);
 
     private readonly HubConnection _connection;
     private readonly ClientSession _session;
@@ -189,13 +193,14 @@ internal sealed class HubConnector : IAsyncDisposable
 
                 if (error is null)
                 {
+                    var connectedAt = Stopwatch.GetTimestamp();
                     ChangeState(DaraConnectionState.Connected, null);
                     _connected();
                     var closedBy = await closed.Task.WaitAsync(stop);
                     var reason = closedBy?.Message ?? "the server closed the connection";
                     _logger.LogInformation("The connection closed ({Message}), connecting again", reason);
                     ChangeState(DaraConnectionState.Reconnecting, reason);
-                    pause = 0;
+                    pause = Stopwatch.GetElapsedTime(connectedAt) >= StableAfter ? 0 : pause + 1;
                     continue;
                 }
 
@@ -271,7 +276,7 @@ internal sealed class HubConnector : IAsyncDisposable
         {
             return await _session.ForceRefreshAsync(rejected, stop) != null;
         }
-        catch (HttpRequestException e)
+        catch (Exception e) when (e is HttpRequestException || e is OperationCanceledException && !stop.IsCancellationRequested)
         {
             _logger.LogWarning("Could not refresh the session: {Message}", e.Message);
             return _session.IsSignedIn;
