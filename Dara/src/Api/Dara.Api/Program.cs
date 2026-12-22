@@ -37,6 +37,7 @@ public class Program
         builder.Configuration.AddDotEnv(Path.Combine(AppContext.BaseDirectory, ".env"));
         RequireSetting(builder.Configuration, "ConnectionStrings:Dara");
 
+        builder.AddDaraForwardedHeaders();
         builder.AddPanel();
         builder.AddDaraAuthentication();
         builder.AddDaraAuthorization();
@@ -62,6 +63,7 @@ public class Program
             .AddModule<IAuthorizationModule>(builder.Configuration, new AuthorizationCompositionRoot(), eventBus, graphBuilder);
 
         builder.AddIdentityApi();
+        builder.AddGroupsApi();
         builder.AddPluginsApi();
 
         return builder;
@@ -69,6 +71,8 @@ public class Program
 
     public static WebApplication ConfigureApplication(WebApplication app)
     {
+        // first: the address and the scheme of the caller count in everything below
+        app.UseForwardedHeaders();
         app.UseExceptionHandler();
         app.UseStatusCodePages();
         app.UseAuthentication();

@@ -1,4 +1,5 @@
 using Dara.Api.Authorization;
+using Dara.Api.Extensions;
 using Dara.Api.Modules.Groups.Mapping;
 using Dara.Api.Problems;
 using Dara.Contracts.Errors;
@@ -48,7 +49,7 @@ public static class GroupEndpoints
         groups.MapDelete(GroupRoutes.GroupTemplate, DeleteGroupAsync)
             .RequirePermission(GroupsAuth.Group, GroupsAuth.Permissions.DeleteGroup, "groupId");
         // no filter: the caller is not a member yet, the code decides
-        groups.MapPost(GroupRoutes.JoinTemplate, JoinGroupAsync);
+        groups.MapPost(GroupRoutes.JoinTemplate, JoinGroupAsync).RequireRateLimiting(GroupsApi.JoinCodeRateLimit);
         groups.MapPost(GroupRoutes.LeaveTemplate, LeaveGroupAsync)
             .RequirePermission(GroupsAuth.Group, GroupsAuth.Permissions.LeaveGroup, "groupId");
         groups.MapDelete(GroupRoutes.MemberTemplate, RemoveMemberAsync)
