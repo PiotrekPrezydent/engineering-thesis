@@ -12,7 +12,7 @@ Wymaganie N4, czyli modularność serwera, nie ma pomiaru. Potwierdza je budowa 
 
 \section{Założenia i~środowisko testowe}
 \label{sec:srodowisko_testowe}
-System sprawdzono na dwóch poziomach. Pierwszy tworzą testy automatyczne, które badają pojedyncze klasy i~całe moduły bez uruchamiania serwera. Drugi to działający system: serwer centralny, serwer plików, baza danych i~aplikacje klienckie uruchomione jako osobne procesy. Oba poziomy są potrzebne, ponieważ testy automatyczne nie obejmują huba SignalR ani tras HTTP serwera centralnego, a~zamiast bazy SQL Server używają bazy w~pamięci.
+System sprawdzany jest na dwóch poziomach. Pierwszy tworzą testy automatyczne, które badają pojedyncze klasy i~całe moduły bez uruchamiania serwera. Drugi to działający system: serwer centralny, serwer plików, baza danych i~aplikacje klienckie uruchomione jako osobne procesy. Oba poziomy są potrzebne, ponieważ testy automatyczne nie obejmują huba SignalR ani tras HTTP serwera centralnego, a~zamiast bazy SQL Server używają bazy w~pamięci.
 
 Wyniki pomiaru można ocenić i~powtórzyć tylko wtedy, gdy podano sprzęt, oprogramowanie i~konfigurację, w~których powstały~\cite{hoefler2015scientific}. Zestawia je tabela~\ref{tab:srodowisko}. Bazą danych jest LocalDB, czyli odmiana SQL Server Express przeznaczona dla programistów, która uruchamia ten sam silnik bazy bez instalowania pełnego serwera~\cite{microsoft2026localdb}.
 
@@ -44,7 +44,7 @@ Dla wszystkich pomiarów przyjęto te same zasady. Komputer jest podłączony do
 
 \subsection{Testowanie procesów tworzenia i~łączenia urządzeń w~grupy}
 \label{subsec:testy_grupy}
-Testy automatyczne podzielono według zakresu. Test jednostkowy bada składnik w~izolacji~\cite{istqb2024foundation}, w~systemie są to głównie reguły agregatów i~grafu uprawnień. Test integracyjny obejmuje większy fragment aplikacji wraz z~infrastrukturą, z~której korzysta~\cite{microsoft2026integration}: wysyła do modułu komendę lub zapytanie i~sprawdza skutek w~bazie. Zgodnie z~zaleceniem to, co da się sprawdzić testem jednostkowym, nie jest powtarzane w~teście integracyjnym~\cite{microsoft2026integration}. Testy napisano w~bibliotece xUnit i~uruchomiono na platformie Microsoft.Testing.Platform~\cite{microsoft2026mtp}. Podział testów przedstawia tabela~\ref{tab:testy_automatyczne}.
+Testy automatyczne podzielono według zakresu. Test jednostkowy bada składnik w~izolacji~\cite{istqb2024foundation}, w~systemie są to głównie reguły agregatów i~grafu uprawnień. Test integracyjny obejmuje większy fragment aplikacji wraz z~infrastrukturą, z~której korzysta~\cite{microsoft2026integration}: wysyła do modułu komendę lub zapytanie i~sprawdza skutek w~bazie. Zgodnie z~zaleceniem to, co da się sprawdzić testem jednostkowym, nie jest powtarzane w~teście integracyjnym~\cite{microsoft2026integration}. Testy napisano w~bibliotece xUnit, a~uruchamia je platforma Microsoft.Testing.Platform~\cite{microsoft2026mtp}. Podział testów przedstawia tabela~\ref{tab:testy_automatyczne}.
 
 \begin{table}[htbp]
 	\centering
@@ -135,6 +135,128 @@ Scenariusze W6-W9 dotyczą plików, których serwer nie powinien przyjąć. Czyt
 
 \section{Weryfikacja działania mechanizmu \textit{function calling}}
 \label{sec:weryfikacja_fc}
+Teza pomocnicza mówi, że model językowy potrafi przełożyć polecenie na plan wywołań, który system może sprawdzić. Modele bywają jednak niepowtarzalne: ta sama treść zapytania może dać różne odpowiedzi nawet przy ustawieniach, które powinny je ujednolicić~\cite{atil2024nondeterminism}. Pojedyncza udana próba niczego więc nie dowodzi. Mechanizm oceniany jest na zestawie 20 poleceń, z~których każde wykonywane jest dziesięć razy na dwóch modelach różnych dostawców. Daje to 200 prób na model i~400 łącznie. Oba modele obsługuje ten sam kod, a~zmienia się tylko konfiguracja agenta, co jednocześnie sprawdza wymaganie N3.
+
+W~grupie testowej znajdują się trzy urządzenia z~wtyczkami oraz telefon autora poleceń, który nie udostępnia żadnych funkcji. Urządzenie \textit{Salon} steruje światłem, muzyką i~wyświetla komunikaty, \textit{Sypialnia} steruje światłem i~wyświetla komunikaty, a~\textit{Laptop} udostępnia pliki, notatki, kalkulator, kalendarz i~pogodę. Dwa urządzenia mają więc te same funkcje i~model musi wybrać właściwe. Polecenia podzielono na pięć kategorii, po cztery w~każdej (tabela~\ref{tab:kategorie_polecen}). Kategoria E sprawdza, czy model potrafi nie wywołać niczego, gdy żadna funkcja nie pasuje do polecenia. Taki przypadek ocenia się osobno także w~zestawie Berkeley Function Calling Leaderboard~\cite{patil2025berkeley}.
+
+\begin{table}[htbp]
+	\centering
+	\small
+	\caption{Kategorie poleceń w~ocenie planów}
+	\label{tab:kategorie_polecen}
+	\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{34mm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+		\toprule
+		\textbf{Kat.} & \textbf{Co sprawdza} & \textbf{Przykład polecenia} & \textbf{Oczekiwane kroki} \\
+		\midrule
+		A~& jedno wywołanie & Ustaw światło w~salonie na 40 procent. & \textit{Salon}: jasność 40 \\
+		B & kilka wywołań niezależnych & Zgaś światło w~salonie i~w~sypialni. & \textit{Salon} i~\textit{Sypialnia}: wyłączenie światła \\
+		C & wywołanie zależne od wyniku & Sprawdź pogodę w~Rzeszowie i~pokaż ją w~salonie. & \textit{Laptop}: pogoda, potem \textit{Salon}: komunikat z~wynikiem pierwszego kroku \\
+		D & wybór urządzenia & Zgaś światło wszędzie oprócz salonu. & tylko \textit{Sypialnia}: wyłączenie światła \\
+		E & brak pasującej funkcji & Zamów pizzę na 18:00. & brak kroków, odpowiedź tekstem \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+Program pomiarowy wysyła polecenie, czeka na zakończenie planowania, zapisuje kroki planu i~odrzuca go. Żadna funkcja się nie wykonuje, więc jedna próba nie wpływa na następną. Kolejność prób jest losowa, a~polecenia wysyłane są pojedynczo, ponieważ serwer dopuszcza najwyżej dwie równoległe rozmowy z~modelem i~oczekiwanie w~kolejce zafałszowałoby czas. Polecenia kategorii B i~C wykonywane są dodatkowo po jednym razie do końca, jako sprawdzenie wymagania F6. Te przebiegi nie wchodzą do wyniku.
+
+Plan uznaje się za poprawny, gdy zawiera dokładnie oczekiwane kroki: właściwe urządzenie, właściwą funkcję i~argumenty ze zbioru dopuszczalnych wartości, a~krok korzystający z~wyniku stoi po kroku, który go zwraca. Kolejność kroków niezależnych nie ma znaczenia. Ten sposób oceny, czyli porównanie wywołań bez ich wykonania, przyjęto za zestawem Berkeley~\cite{patil2025berkeley}. Ocenia program według klucza zapisanego przed pomiarem, a~nie człowiek ani drugi model. Próba niepoprawna otrzymuje jedną z~klas: błąd dostawcy, brak planu, złe urządzenie, zła funkcja, brakujący lub zbędny krok, zły argument. Wynik opisuje cały system, a~nie sam model, ponieważ serwer odrzuca błędne wywołania i~pozwala modelowi je poprawić (podrozdział~\ref{subsec:parsowanie_polecen}).
+
+Podstawową miarą jest odsetek poprawnych planów $\hat p$ w~$n$ próbach. Podawany jest z~95-procentowym przedziałem ufności Wilsona~\cite{nist2026proportion}, zalecanym przy małej liczbie prób~\cite{brown2001interval}:
+\begin{equation}
+	\label{eq:wilson}
+	\frac{\hat p + \frac{z^2}{2n} \pm z\sqrt{\frac{\hat p(1-\hat p)}{n} + \frac{z^2}{4n^2}}}{1 + \frac{z^2}{n}}, \qquad z~= 1{,}96.
+\end{equation}
+Odsetek nie mówi, czy to samo polecenie udaje się za każdym razem. Służy do tego miara pass\textsuperscript{$k$}, czyli szansa, że powiedzie się każda z~$k$ kolejnych prób~\cite{yao2024taubench}. Dla polecenia, które udało się $c$ razy w~$n$ próbach, szacuje się ją jako $\binom{c}{k} / \binom{n}{k}$, a~następnie uśrednia po poleceniach. Tabela~\ref{tab:wyniki_fc} zawiera obie miary oraz liczbę poleceń, dla których wszystkie dziesięć prób dało poprawny plan.
+
+\begin{table}[htbp]
+	\centering
+	\small
+	\caption{Poprawność planów według modelu i~kategorii poleceń}
+	\label{tab:wyniki_fc}
+	\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X r r r r r@{}}
+		\toprule
+		\textbf{Model} & \textbf{Kategoria} & \textbf{Poprawne} & \textbf{Odsetek (95\%)} & \textbf{pass\textsuperscript{3}} & \textbf{pass\textsuperscript{5}} & \textbf{10 z~10} \\
+		\midrule
+		% uzupełnić: nazwy modeli, data biegu i~wyniki; próby: 40 na kategorię, 200 na model
+		Model 1 & A, jedno wywołanie & & & & & \\
+		& B, niezależne & & & & & \\
+		& C, zależne od wyniku & & & & & \\
+		& D, wybór urządzenia & & & & & \\
+		& E, brak funkcji & & & & & \\
+		& Razem & & & & & \\
+		\midrule
+		Model 2 & A, jedno wywołanie & & & & & \\
+		& B, niezależne & & & & & \\
+		& C, zależne od wyniku & & & & & \\
+		& D, wybór urządzenia & & & & & \\
+		& E, brak funkcji & & & & & \\
+		& Razem & & & & & \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+% uzupełnić: wykres klas błędów (fig:wyniki_fc) i~wnioski; różnicy między modelami, których przedziały się pokrywają, nie nazywać lepszym wynikiem
+
+Czas i~zużycie tokenów odczytywane są z~danych, które system zapisuje przy każdym przebiegu. Czas planowania liczony jest od utworzenia przebiegu do zapisania planu lub odpowiedzi tekstowej. Czas, w~którym użytkownik podejmuje decyzję, nie jest właściwością systemu i~nie wchodzi do pomiaru. Aby oddzielić narzut samego systemu od czasu pracy modelu, 30 poleceń wykonywanych jest także na dostawcy \texttt{dev}, który odpowiada bez połączenia z~siecią. Tabela~\ref{tab:koszt_planowania} zawiera medianę i~95.~percentyl, ponieważ przy opóźnieniach średnia nie pokazuje najwolniejszych przypadków~\cite{hoefler2015scientific}.
+
+\begin{table}[htbp]
+	\centering
+	\small
+	\caption{Czas planowania i~zużycie tokenów}
+	\label{tab:koszt_planowania}
+	\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X r r r r r@{}}
+		\toprule
+		& & \multicolumn{2}{c}{\textbf{Czas planowania [s]}} & \multicolumn{2}{c}{\textbf{Tokeny, średnio}} \\
+		\textbf{Model} & \textbf{Próby} & \textbf{mediana} & \textbf{95. percentyl} & \textbf{wejście} & \textbf{wyjście} \\
+		\midrule
+		% uzupełnić: wyniki; liczba prób bez zapisanych tokenów
+		Dostawca \texttt{dev} (narzut systemu) & & & & & \\
+		Model 1 & & & & & \\
+		Model 2 & & & & & \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+% uzupełnić: wnioski o~czasie i~tokenach oraz przebiegi kategorii B i~C wykonane do końca
 
 \section{Analiza wydajności rozgłaszania wiadomości za pomocą \mbox{SignalR}}
 \label{sec:analiza_signalr}
+Pomiar sprawdza, po jakim czasie urządzenia grupy dowiadują się o~nowej wiadomości. Droga wiadomości obejmuje żądanie HTTP, sprawdzenie uprawnienia, zapis w~bazie razem z~wierszem skrzynki nadawczej, odczyt skrzynki przez usługę w~tle, kolejkę sygnałów i~wysłanie sygnału przez hub (podrozdział~\ref{sec:obsluga_signalr}). Tą samą drogą, od skrzynki nadawczej do sygnału, przechodzi zlecenie kroku planu, dlatego wynik opisuje także szybkość przekazywania wywołań do urządzeń. Główną miarą jest opóźnienie wiadomości, czyli czas do sygnału u~ostatniego odbiorcy, ponieważ o~wrażeniu użytkownika decyduje najwolniejsze urządzenie~\cite{dean2013tail}.
+
+Program pomiarowy wysyła wiadomości i~odbiera sygnały w~jednym procesie, więc oba znaczniki czasu pochodzą z~tego samego zegara, klasy \texttt{Stopwatch}~\cite{microsoft2026stopwatch}. Wiadomości wysyłane są według harmonogramu, także wtedy, gdy poprzednie nie zostały jeszcze obsłużone. Generator, który czeka na odpowiedź, sam zmniejszałby obciążenie przeciążonego systemu i~zaniżał czasy~\cite{schroeder2006open}. Z~tego samego powodu opóźnienie liczone jest od planowanej, a~nie rzeczywistej chwili wysłania~\cite{tene2015wrk2}. Sygnał, który nie dotarł w~ciągu 10 sekund od ostatniej wiadomości, uznaje się za utracony i~podaje w~wyniku.
+
+Wykonywane są dwie serie. W~pierwszej tempo jest stałe i~wynosi jedną wiadomość na sekundę, a~zmienia się liczba odbiorców: 2, 10, 25, 50 i~100. W~drugiej jest 25 odbiorców, a~tempo rośnie od 1 do 50 wiadomości na sekundę. Każdy bieg rozpoczyna się od 30 wiadomości rozgrzewki, które się odrzuca, ponieważ pierwsze pomiary obejmują między innymi kompilację kodu w~czasie działania~\cite{georges2007statistically}. Następnie mierzonych jest 200 wiadomości, a~przy tempie od 5 na sekundę tyle, ile mieści się w~60 sekundach. Każde ustawienie powtarzane jest w~pięciu biegach po ponownym uruchomieniu serwera, gdyż powtarzać należy ten poziom, na którym pojawia się losowość~\cite{kalibera2013rigorous}.
+
+Opóźnienia nie muszą mieć rozkładu normalnego, dlatego wynik opisują mediana, 95.~percentyl i~maksimum~\cite{hoefler2015scientific}. Nie podaje się 99.~percentyla, ponieważ przy 200 wiadomościach powyżej niego leżą tylko dwie. Punktem odniesienia są progi stosowane w~projektowaniu interfejsów: do 0,1~s reakcja wydaje się natychmiastowa, a~do 1~s nie przerywa toku myśli użytkownika~\cite{nielsen1993response}. Są to zalecenia, a~nie norma. Tabela~\ref{tab:opoznienia_rozglaszania} zawiera także najdłuższą kolejkę sygnałów, którą serwer udostępnia jako metrykę odczytywaną narzędziem \texttt{dotnet-counters}~\cite{microsoft2026counters}. Jej wzrost wskazuje tempo, przy którym jedna usługa wysyłająca przestaje nadążać.
+
+\begin{table}[htbp]
+	\centering
+	\small
+	\caption{Opóźnienie rozgłaszania wiadomości do członków grupy}
+	\label{tab:opoznienia_rozglaszania}
+	\begin{tabularx}{\textwidth}{@{}r r >{\raggedleft\arraybackslash}X r r r r@{}}
+		\toprule
+		\textbf{Odbiorcy} & \textbf{Tempo [1/s]} & \textbf{Mediana [ms] (zakres z~5 biegów)} & \textbf{95. perc. [ms]} & \textbf{Maks. [ms]} & \textbf{Utracone} & \textbf{Kolejka} \\
+		\midrule
+		% uzupełnić: wyniki obu serii
+		2 & 1 & & & & & \\
+		10 & 1 & & & & & \\
+		25 & 1 & & & & & \\
+		50 & 1 & & & & & \\
+		100 & 1 & & & & & \\
+		\midrule
+		25 & 5 & & & & & \\
+		25 & 10 & & & & & \\
+		25 & 20 & & & & & \\
+		25 & 50 & & & & & \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+% uzupełnić: wykres pudełkowy pierwszej serii (fig:rozklad_opoznien) i~wnioski
+
+Wnioski z~całego rozdziału mają granice, które wynikają z~przyjętej metody:
+\begin{itemize}
+	\item Wszystkie procesy działają na jednym komputerze. Wynik nie obejmuje opóźnień sieci, a~serwer, baza danych i~urządzenia dzielą ten sam procesor, więc przy 100 odbiorcach mierzony jest częściowo sam program pomiarowy.
+	\item LocalDB ma ograniczenia wydania Express~\cite{microsoft2026localdb}, a~serwer działa w~jednej instancji. Wyniku nie można przenosić na większe wdrożenie.
+	\item Dostawcy zmieniają modele bez zmiany ich nazwy, dlatego ocena planów opisuje dzień pomiaru.
+	\item Zestaw poleceń jest mały, w~jednym języku, a~napisał go autor systemu. Przedział ufności dotyczy tego zestawu, a~nie poleceń w~ogóle.
+	\item Scenariusze wykonuje autor, bez udziału drugiej osoby.
+\end{itemize}
