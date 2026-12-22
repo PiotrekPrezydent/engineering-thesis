@@ -275,8 +275,32 @@ Zapytanie składa się z~listy funkcji i~dwóch wiadomości. Pierwsza z~nich jes
 
 Druga wiadomość zawiera polecenie w~postaci \texttt{[NAZWA] : [TEKST]}, gdzie nazwa oznacza urządzenie autora. Do zapytania nie są dołączane wcześniejsze wiadomości z~grupy ani wyniki wykonanych funkcji. Ogranicza to ilość danych przekazywanych dostawcy modelu, ale każde polecenie musi być zrozumiałe bez znajomości dotychczasowej rozmowy.
 
-\subsection{Wykorzystanie Semantic Kernel do parsowania poleceń}
+\subsection{Planowanie wywołań funkcji z~użyciem biblioteki Microsoft.Extensions.AI}
 \label{subsec:parsowanie_polecen}
+Plan przygotowywany jest w~tle przez komendę wewnętrzną, którą serwer dodaje do kolejki po zapisaniu nowego przebiegu. Wszystkie komendy jednego przebiegu mają wspólny klucz kolejności, więc wykonywane są jedna po drugiej. Zapytanie do modelu może trwać wiele sekund, dlatego w~tym czasie nie jest otwarta żadna transakcja, a~stan przebiegu zapisywany jest raz, po otrzymaniu odpowiedzi. Domyślnie serwer prowadzi jednocześnie najwyżej dwie takie rozmowy, a~każda z~nich może trwać do 60 sekund. Jeżeli w~międzyczasie autor anulował polecenie, wersja wiersza w~bazie danych nie zgadza się i~spóźniony plan nie zostaje zapisany.
+
+Przebieg nie zawiera klucza API, a~jedynie jego identyfikator. Klucz odszyfrowywany jest bezpośrednio przed zapytaniem i~przekazywany do klasy, która tworzy klienta wybranego dostawcy. System zna trzech dostawców. Nazwa \texttt{google} oznacza modele Gemini, a~\texttt{openai} usługę OpenAI oraz zgodne z~nią serwery o~adresie podanym przez użytkownika. Trzeci, \texttt{dev}, nie łączy się z~siecią i~służy do prób bez klucza. Klasa każdego z~nich zwraca obiekt typu \texttt{IChatClient}~\cite{microsoft2026ichatclient}, więc pozostała część kodu nie zależy od dostawcy. Dodanie kolejnego wymaga napisania jednej klasy i~dopisania jej do listy, co spełnia wymaganie N3.
+
+Klasa \texttt{ExecutionPlanGenerator} prowadzi z~modelem krótką rozmowę, której przebieg przedstawia rysunek~\ref{fig:sprawdzanie_planu}. W~opcjach zapytania dopuszczono wiele wywołań w~jednej odpowiedzi~\cite{microsoft2026allowmultiple}. Pętlę napisano samodzielnie, ponieważ serwer nie wykonuje funkcji, a~jedynie ocenia żądania.
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\textwidth]{figures/plan-check.pdf}
+	\caption{Sprawdzanie odpowiedzi modelu podczas tworzenia planu}
+	\label{fig:sprawdzanie_planu}
+\end{figure}
+
+Każde żądane wywołanie porównywane jest z~listą funkcji przebiegu przez klasę \texttt{ToolCallRules}. Zwraca ona wszystkie znalezione problemy naraz, aby model mógł poprawić całe wywołanie za jednym razem. Oprócz nazw i~wartości argumentów sprawdzane są znaczniki wyników. Znacznik może wskazywać wyłącznie wcześniejsze wywołanie, którego funkcja coś zwraca, a~zwracany typ musi pasować do parametru. Odpowiedź przyjmowana jest w~całości albo wcale. Pominięcie jednego błędnego wywołania zmieniłoby numery następnych, a~znaczniki \mbox{\texttt{\{\{result:N\}\}}} wskazywałyby wtedy niewłaściwe kroki.
+
+Model otrzymuje ocenę w~miejscu, w~którym spodziewa się wyniku funkcji. Dla przyjętego wywołania jest to znacznik z~jego numerem, a~dla błędnego opis problemu. Przygotowanie planu wymaga więc zwykle dwóch odpowiedzi: pierwsza zawiera wywołania, a~druga szablon odpowiedzi dla użytkownika. Model może odpowiedzieć najwyżej cztery razy, co pozostawia miejsce na poprawki.
+
+Rozmowa kończy się na jeden z~czterech sposobów. Pierwszym jest plan, który przed zapisaniem agregat \texttt{AgentRun} sprawdza ponownie za pomocą tych samych reguł. Drugi to zwykły tekst, gdy polecenie nie wymaga użycia funkcji. Trafia on do grupy jako wiadomość agenta. Trzecim jest błąd: model zrezygnował z~niepoprawnego wywołania, wykorzystał limit odpowiedzi albo dostawca zwrócił błąd. Ostatnim jest przekroczenie limitu czasu. Plan bez wywołania, którego model nie zdołał poprawić, nie jest przyjmowany, ponieważ użytkownik zobaczyłby tylko część działań potrzebnych do wykonania polecenia. Niepowodzenie zapisywane jest jako stan przebiegu, a~nie zgłaszane jako wyjątek, więc kolejka nie ponawia płatnego zapytania.
+
+% uzupełnić: zużycie tokenów przy błędzie i~przekroczeniu czasu, treść błędów dostawcy widoczna dla grupy, listing pętli planowania
+
+Po zatwierdzeniu planu model nie bierze już udziału w~przebiegu. Przed wysłaniem każdego kroku serwer zastępuje znaczniki wynikami zakończonych wywołań. Tekst złożony z~wyników można sprawdzić dopiero w~tym momencie. Jeżeli nie spełnia on ograniczeń parametru, na przykład przekracza dozwoloną długość, krok kończy się niepowodzeniem, zanim cokolwiek zostanie wysłane na urządzenie. Odpowiedź końcowa powstaje tak samo. Klasa \texttt{AgentRunAnswer} wypełnia szablon podczas odczytu, więc gotowy tekst nie jest nigdzie zapisywany. Szablon odwołujący się do kroku, który nie istnieje lub niczego nie zwraca, jest pomijany, a~użytkownik widzi wtedy informację o~liczbie wykonanych kroków.
+
+Utworzenie całego planu przed wykonaniem oraz znaczniki wyników pochodzą z~podejścia ReWOO, opisanego w~podrozdziale~\ref{subsec:planowanie}. W~pierwowzorze odpowiedź układa jednak osobny moduł (\textit{Solver}), który przekazuje modelowi plan i~zebrane wyniki~\cite{xu2023rewoo}. W~projekcie zastąpiono go szablonem. Dzięki temu wyniki funkcji nie są przekazywane dostawcy modelu, a~polecenia ukryte w~odczytanych danych~\cite{greshake2023notwhat} nie docierają do modelu. Ceną jest prostsza odpowiedź: agent może podać odczytaną wartość, ale nie może jej streścić ani ocenić.
 
 \section{Obsługa dwukierunkowej komunikacji przy użyciu SignalR}
 \label{sec:obsluga_signalr}
