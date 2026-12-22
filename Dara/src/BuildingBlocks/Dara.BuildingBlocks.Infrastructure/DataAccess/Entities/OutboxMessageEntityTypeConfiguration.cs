@@ -17,5 +17,12 @@ public class OutboxMessageEntityTypeConfiguration : IEntityTypeConfiguration<Out
         builder.Property(x => x.Sequence).ValueGeneratedOnAdd().UseIdentityColumn();
         builder.HasIndex(x => x.Sequence).IsUnique();
         builder.Property(x => x.LastError).HasMaxLength(RetryableMessage.MaxErrorLength);
+
+        // the worker and the health check read only the messages that wait, so the history does not slow them
+        builder.HasIndex(x => new { x.ParkedAt, x.NextAttemptAt })
+            .HasFilter("[ProcessedDate] IS NULL")
+            .IncludeProperties(x => new { x.ProcessedDate, x.OccurredOn, x.Sequence, x.Attempts });
+        // the processed messages by age, for their deletion
+        builder.HasIndex(x => x.ProcessedDate).HasFilter("[ProcessedDate] IS NOT NULL");
     }
 }

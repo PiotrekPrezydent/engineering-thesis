@@ -17,7 +17,7 @@ namespace Dara.MigrationService.Migrations.Identity
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.8")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -55,6 +55,14 @@ namespace Dara.MigrationService.Migrations.Identity
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ProcessedDate")
+                        .HasFilter("[ProcessedDate] IS NOT NULL");
+
+                    b.HasIndex("ParkedAt", "NextAttemptAt")
+                        .HasFilter("[ProcessedDate] IS NULL");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("ParkedAt", "NextAttemptAt"), new[] { "ProcessedDate", "OccurredOn", "Attempts" });
 
                     b.ToTable("InboxMessages", (string)null);
                 });
@@ -99,7 +107,13 @@ namespace Dara.MigrationService.Migrations.Identity
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ProcessedDate", "EnqueuedAt");
+                    b.HasIndex("ProcessedDate")
+                        .HasFilter("[ProcessedDate] IS NOT NULL");
+
+                    b.HasIndex("ParkedAt", "EnqueuedAt")
+                        .HasFilter("[ProcessedDate] IS NULL");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("ParkedAt", "EnqueuedAt"), new[] { "ProcessedDate", "NextAttemptAt", "Attempts" });
 
                     b.ToTable("InternalCommands", (string)null);
                 });
@@ -144,8 +158,16 @@ namespace Dara.MigrationService.Migrations.Identity
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ProcessedDate")
+                        .HasFilter("[ProcessedDate] IS NOT NULL");
+
                     b.HasIndex("Sequence")
                         .IsUnique();
+
+                    b.HasIndex("ParkedAt", "NextAttemptAt")
+                        .HasFilter("[ProcessedDate] IS NULL");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("ParkedAt", "NextAttemptAt"), new[] { "ProcessedDate", "OccurredOn", "Sequence", "Attempts" });
 
                     b.ToTable("OutboxMessages", (string)null);
                 });

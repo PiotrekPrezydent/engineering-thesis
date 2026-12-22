@@ -18,6 +18,12 @@ public class InternalCommandEntityTypeConfiguration : IEntityTypeConfiguration<I
         builder.Property(x => x.Data).IsRequired();
         builder.Property(x => x.LastError).HasMaxLength(RetryableMessage.MaxErrorLength);
 
-        builder.HasIndex(x => new { x.ProcessedDate, x.EnqueuedAt });
+        // the worker and the health check read only the commands that wait, so the history does not slow them; the
+        // worker takes the oldest first
+        builder.HasIndex(x => new { x.ParkedAt, x.EnqueuedAt })
+            .HasFilter("[ProcessedDate] IS NULL")
+            .IncludeProperties(x => new { x.ProcessedDate, x.NextAttemptAt, x.Attempts });
+        // the processed commands by age, for their deletion
+        builder.HasIndex(x => x.ProcessedDate).HasFilter("[ProcessedDate] IS NOT NULL");
     }
 }
