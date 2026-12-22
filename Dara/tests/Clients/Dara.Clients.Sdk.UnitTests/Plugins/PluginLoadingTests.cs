@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Runtime.Loader;
 using Dara.Clients.Sdk.Plugins.Files;
 using Dara.Clients.Sdk.Plugins.Loading;
 using Dara.Modules.Plugins.IntegrationTests;
@@ -31,7 +33,7 @@ public class PluginLoadingTests
         {
             Assert.True(context.IsCollectible);
             Assert.Equal("Sample.Plugin", context.Assembly.GetName().Name);
-            Assert.NotSame(System.Runtime.Loader.AssemblyLoadContext.Default, System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(context.Assembly));
+            Assert.NotSame(AssemblyLoadContext.Default, AssemblyLoadContext.GetLoadContext(context.Assembly));
         }
         finally
         {
@@ -56,11 +58,16 @@ public class PluginLoadingTests
     }
 
     [Fact]
-    public void BrokenImageIsNotLoaded()
+    public void ReleaseWithAMissingDependencyIsNotLoadedAndItsContextIsUnloaded()
     {
-        byte[] broken = [0x4d, 0x5a, 1, 2, 3];
+        var dependency = TestAssemblies.Compile("namespace Sample.Lamps; public class Lamp { }", "Sample.Lamps");
+        var release = TestAssemblies.Compile("namespace Sample.Plugin; public class DeskLamp : Sample.Lamps.Lamp { }", references: dependency);
+        var hash = PluginFileStore.Hash(release);
 
-        Assert.Throws<BadImageFormatException>(() => PluginLoadContext.LoadRelease(PluginFileStore.Hash(broken), broken));
+        var error = Assert.Throws<ReflectionTypeLoadException>(() => PluginLoadContext.LoadRelease(hash, release));
+
+        Assert.Contains("Sample.Lamps", error.Message);
+        Assert.DoesNotContain(AssemblyLoadContext.All.OfType<PluginLoadContext>(), c => c.Hash == hash);
     }
 
     [Fact]

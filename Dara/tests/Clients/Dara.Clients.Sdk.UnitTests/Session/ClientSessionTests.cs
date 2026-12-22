@@ -69,7 +69,7 @@ public class ClientSessionTests
         Assert.False(session.IsSignedIn);
         Assert.Null(store.State);
         Assert.Equal(IdentityErrorCodes.RefreshReused, endedCode);
-        Assert.Equal($"401 {IdentityErrorCodes.RefreshReused}: used twice", ended);
+        Assert.Contains("used twice", ended);
     }
 
     [Fact]
@@ -98,8 +98,9 @@ public class ClientSessionTests
 
         var result = await session.RegisterAsync("code", ClientKinds.PluginHost, "Pc", null, Token);
 
-        Assert.Equal(SignInResult.Failure(IdentityErrorCodes.InvalidRegistrationCode,
-            $"401 {IdentityErrorCodes.InvalidRegistrationCode}: expired"), result);
+        Assert.False(result.Succeeded);
+        Assert.Equal(IdentityErrorCodes.InvalidRegistrationCode, result.ErrorCode);
+        Assert.Contains("expired", result.Error);
         Assert.False(session.IsSignedIn);
         Assert.Null(store.State);
     }

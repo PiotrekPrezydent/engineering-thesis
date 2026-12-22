@@ -41,6 +41,8 @@ public class PluginFileStoreTests
         var store = new PluginFileStore(folder.Path);
 
         await Assert.ThrowsAsync<ArgumentException>(() => store.SaveAsync(PluginFileStore.Hash([1]), [2], Token));
+
+        Assert.Empty(Directory.GetFiles(folder.Path, "*", SearchOption.AllDirectories));
     }
 
     [Theory]

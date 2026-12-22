@@ -47,26 +47,24 @@ public class ArgumentBinderTests
     }
 
     [Theory]
-    [InlineData("07:30", 7, 30, 0)]
-    [InlineData("07:30:15", 7, 30, 15)]
-    [InlineData("07:30:15.5", 7, 30, 15)]
-    public void TimeTakesHoursAndMinutesWithOrWithoutSeconds(string text, int hour, int minute, int second)
+    [InlineData("07:30", 0, 0)]
+    [InlineData("07:30:15", 15, 0)]
+    [InlineData("07:30:15.5", 15, 500)]
+    public void TimeTakesHoursAndMinutesWithOrWithoutSeconds(string text, int second, int millisecond)
     {
         using var cancellation = new CancellationTokenSource();
 
         var values = BindWithToken(nameof(Sample.Schedule), $$"""{ "at": "{{text}}" }""", cancellation.Token);
 
-        Assert.Equal(new TimeOnly(hour, minute, second), new TimeOnly(((TimeOnly)values[0]!).Hour, ((TimeOnly)values[0]!).Minute, ((TimeOnly)values[0]!).Second));
-        Assert.Null(values[1]);
-        Assert.Equal(cancellation.Token, values[2]);
+        Assert.Equal<object?>([new TimeOnly(7, 30, second, millisecond), null, cancellation.Token], values);
     }
 
     [Fact]
-    public void MissingRequiredValueFailsTheStep()
+    public void MissingRequiredValueFailsTheStepAndTheErrorNamesTheParameter()
     {
-        var error = Assert.Throws<ArgumentBindingException>(() => Bind(nameof(Sample.Required), """{ "maybe": 1 }"""));
+        var error = Assert.Throws<ArgumentBindingException>(() => Bind(nameof(Sample.Dim), """{ "level": 3, "fade": 1 }"""));
 
-        Assert.Contains("value", error.Message);
+        Assert.Contains("room", error.Message);
     }
 
     [Fact]

@@ -4,9 +4,14 @@ public class Functions : IDisposable
 {
     public static int Disposed;
 
+    private int _calls;
+
     public Shade Color() => Shade.Blue;
 
     public void Nothing() { }
+
+    // the state of the instance
+    public int CallsOfThisInstance() => ++_calls;
 
     public async Task Later() => await Task.Yield();
 

@@ -5,8 +5,8 @@ public sealed class TemporaryFolder : IDisposable
 {
     public TemporaryFolder()
     {
-        Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "dara-core-tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(Path);
+        // right in the temp folder, a folder shared by the tests would stay after them
+        Path = Directory.CreateTempSubdirectory("dara-sdk-tests-").FullName;
     }
 
     public string Path { get; }

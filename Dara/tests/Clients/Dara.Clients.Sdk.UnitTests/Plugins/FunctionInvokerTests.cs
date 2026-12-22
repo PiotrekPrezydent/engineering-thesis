@@ -56,10 +56,12 @@ public class FunctionInvokerTests
     {
         var before = Volatile.Read(ref Functions.Disposed);
 
-        await Invoke(nameof(Functions.Nothing));
+        var first = await Invoke(nameof(Functions.CallsOfThisInstance));
+        var second = await Invoke(nameof(Functions.CallsOfThisInstance));
         await Invoke(nameof(Functions.Fails));
 
-        Assert.Equal(before + 2, Volatile.Read(ref Functions.Disposed));
+        Assert.Equal(("1", "1"), (first.ResultJson, second.ResultJson));
+        Assert.Equal(before + 3, Volatile.Read(ref Functions.Disposed));
     }
 
     private static Task<FunctionOutcome> Invoke(string method)
