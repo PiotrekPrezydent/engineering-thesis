@@ -1,0 +1,48 @@
+\documentclass[tikz, border=1mm]{standalone}
+\input{figure-style}
+
+\begin{document}
+\begin{tikzpicture}[
+    work/.style={box, fill=white, minimum height=8mm, minimum width=44mm, font=\scriptsize},
+    table box/.style={box, minimum height=9mm, font=\scriptsize},
+    saved/.style={draw=ink, dashed, rounded corners=2pt, inner sep=5pt},
+    title/.style={font=\scriptsize\bfseries},
+    scope name/.style={font=\scriptsize\itshape}]
+  \node[title] (plugins) at (0, 0.9) {moduł Plugins};
+  \node[work] (command) at (0, 0) {komenda zmieniająca instalację};
+  \node[table box] (state) at (-1.3, -1.9) {instalacja\\wtyczki};
+  \node[table box] (outbox) at (1.2, -1.9) {skrzynka\\nadawcza};
+  \node[scope name] (t1) at (0, -2.75) {transakcja 1};
+  \node[work] (publisher) at (0, -4.2) {proces skrzynki nadawczej};
+
+  \node[work, fill=fillmain, minimum width=30mm] (bus) at (5.5, -4.2) {szyna zdarzeń\\w pamięci procesu};
+
+  \node[title] (groups) at (11, 0.9) {moduł Groups};
+  \node[table box, minimum width=36mm] (inbox) at (11, 0) {skrzynka odbiorcza};
+  \node[scope name] (t2) at (11, -0.7) {transakcja 2};
+  \node[work] (reader) at (11, -1.9) {proces skrzynki odbiorczej};
+  \node[table box, minimum width=36mm] (queue) at (11, -3.2) {komenda wewnętrzna};
+  \node[scope name] (t3) at (11, -3.9) {transakcja 3};
+  \node[work] (runner) at (11, -5.1) {proces komend wewnętrznych};
+  \node[table box, minimum width=36mm] (member) at (11, -6.4) {funkcje członka grupy};
+  \node[scope name] (t4) at (11, -7.1) {transakcja 4};
+
+  \begin{scope}[on background layer]
+    \node[frame, fit={(plugins) (command) (state) (publisher)}, inner sep=9pt] {};
+    \node[frame, fit={(groups) (inbox) (reader) (runner) (t4)}, inner sep=9pt] {};
+    \node[saved, fit={(state) (outbox) (t1)}] (save1) {};
+    \node[saved, fit={(inbox) (t2)}, inner sep=3pt] (save2) {};
+    \node[saved, fit={(queue) (t3)}, inner sep=3pt] (save3) {};
+    \node[saved, fit={(member) (t4)}, inner sep=3pt] (save4) {};
+  \end{scope}
+
+  \draw[flow] (command) -- (save1);
+  \draw[flow] (outbox.south) -- ($(publisher.north) + (1.2, 0)$);
+  \draw[flow] (publisher) -- (bus);
+  \draw[flow] (bus.north) |- (save2.west);
+  \draw[flow] (save2) -- (reader);
+  \draw[flow] (reader) -- (save3);
+  \draw[flow] (save3) -- (runner);
+  \draw[flow] (runner) -- (save4);
+\end{tikzpicture}
+\end{document}

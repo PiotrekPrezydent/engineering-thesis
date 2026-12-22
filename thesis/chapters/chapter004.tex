@@ -90,6 +90,22 @@ Reguły dostępu moduł opisuje w~kodzie przy starcie serwera, a~moduł \textit{
 
 \subsection{Propagacja zdarzeń integracyjnych i~wzorzec \textit{Event-Driven}}
 \label{subsec:event_driven}
+Moduły wymieniają się informacjami wyłącznie przez zdarzenia. W~kodzie rozróżniono ich dwa rodzaje. Zdarzenie domenowe pozostaje wewnątrz modułu i~jest obsługiwane przed zapisem, w~tej samej transakcji. Zdarzenie integracyjne informuje inne moduły o~czymś, co już się stało, dlatego wysyłane jest asynchronicznie i~dopiero po udanym zapisie~\cite{microsoft2024domainevents}. Drogę zdarzenia przedstawiono na przykładzie zmiany instalacji wtyczki, o~której moduł \textit{Plugins} powiadamia moduł \textit{Groups} (rysunek~\ref{fig:skrzynki}). Zdarzenie zawiera pełną listę funkcji instalacji, więc odbiorca nie musi pytać nadawcy o~szczegóły.
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\textwidth]{figures/message-queues.pdf}
+	\caption{Droga zdarzenia integracyjnego z~modułu Plugins do modułu Groups}
+	\label{fig:skrzynki}
+\end{figure}
+
+Pierwszy etap odbywa się u~nadawcy. Klasa \texttt{UnitOfWork} tworzy z~obsłużonych zdarzeń domenowych powiadomienia i~dodaje je do skrzynki nadawczej przed wywołaniem \texttt{SaveChanges}. Wiadomość i~zmiana agregatu trafiają więc do bazy danych w~jednej transakcji, zgodnie z~wzorcem opisanym w~podrozdziale~\ref{subsec:modular_monolith}. Nie wszystkie zdarzenia domenowe mają powiadomienie: te, których skutki kończą się w~tej samej transakcji, nie obciążają kolejki.
+
+Skrzynkę nadawczą opróżnia usługa działająca w~tle, zbudowana na klasie \texttt{BackgroundService}~\cite{microsoft2026workers}. Po udanym zapisie \texttt{UnitOfWork} wysyła jej sygnał przez kanał w~pamięci procesu (\texttt{Channel})~\cite{microsoft2026channels}, dzięki czemu wiadomość zostaje przetworzona od razu, bez częstego odpytywania bazy danych. Sygnał nie zawiera treści wiadomości i~jego utrata niczego nie psuje. Usługa sprawdza kolejkę także samodzielnie, co najmniej raz na 30 sekund, więc odnajdzie również wiadomości zapisane tuż przed zatrzymaniem serwera.
+
+Usługa odczytuje jednorazowo do 20 wiadomości i~dla każdej uruchamia obsługę powiadomienia w~osobnym zakresie zależności. W~opisywanym przykładzie obsługa odczytuje aktualne ustawienia instalacji, składa z~nich listę funkcji i~publikuje zdarzenie integracyjne na szynie. Szyna działa w~pamięci jednego procesu i~wywołuje kolejno wszystkich odbiorców, a~błąd jednego z~nich nie przerywa powiadamiania pozostałych. Odbiorca nie wykonuje przy tym żadnych obliczeń. Moduł zapisuje zdarzenie w~swojej skrzynce odbiorczej, a~aplikacja \texttt{Dara.Api} odkłada sygnał do kolejki huba, opisanej w~podrozdziale~\ref{sec:obsluga_signalr}. Dopiero gdy wszyscy odbiorcy zakończą pracę, wiadomość zostaje oznaczona jako przetworzona.
+
+% uzupełnić: odbiór i~rozpoznawanie powtórek, ponawianie i~błędy trwałe, kolejność komend wewnętrznych, tabela kolejek, listing zapisu do skrzynki nadawczej
 
 \section{Implementacja po stronie klienta}
 \label{sec:implementacja_klient}
