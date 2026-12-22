@@ -1,3 +1,4 @@
+using Dara.Api.Authentication;
 using Dara.Api.Authorization;
 using Dara.Api.Hubs.Connections;
 using Dara.Api.Modules.Identity.Mapping;
@@ -70,10 +71,14 @@ public static class ClientEndpoints
         return TypedResults.NoContent();
     }
 
-    // final; the main client cannot be revoked (409 main_client); ClientRevokedHubHandler closes its hub connections
-    private static async Task<NoContent> RevokeClientAsync(Guid clientId, ActingClient acting, IIdentityModule identity)
+    // final; the main client cannot be revoked (409 main_client). Its token is refused and its hub connections are closed
+    // before the answer; ClientRevokedHubHandler repeats both after the event and tells the other clients
+    private static async Task<NoContent> RevokeClientAsync(Guid clientId, ActingClient acting, IIdentityModule identity,
+        RevokedClientsRegistry revokedClients, ClientConnections connections)
     {
         await identity.ExecuteCommandAsync(new RevokeClientCommand(acting.UserId, clientId));
+        revokedClients.Add(clientId);
+        connections.Abort(clientId);
         return TypedResults.NoContent();
     }
 

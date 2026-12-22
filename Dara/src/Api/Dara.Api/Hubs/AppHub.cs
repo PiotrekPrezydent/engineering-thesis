@@ -2,6 +2,7 @@ using Dara.Api.Authentication;
 using Dara.Api.Authorization;
 using Dara.Api.Hubs.Connections;
 using Dara.Contracts.Hub;
+using Dara.Modules.Identity.Application;
 using Microsoft.AspNetCore.SignalR;
 
 namespace Dara.Api.Hubs;
@@ -12,11 +13,15 @@ namespace Dara.Api.Hubs;
 public class AppHub : Hub<IAppHubClient>
 {
     private readonly ClientConnections _connections;
+    private readonly RevokedClientsRegistry _revokedClients;
+    private readonly IIdentityModule _identity;
     private readonly ILogger<AppHub> _logger;
 
-    public AppHub(ClientConnections connections, ILogger<AppHub> logger)
+    public AppHub(ClientConnections connections, RevokedClientsRegistry revokedClients, IIdentityModule identity, ILogger<AppHub> logger)
     {
         _connections = connections;
+        _revokedClients = revokedClients;
+        _identity = identity;
         _logger = logger;
     }
 
@@ -34,6 +39,13 @@ public class AppHub : Hub<IAppHubClient>
             await Groups.AddToGroupAsync(Context.ConnectionId, HubGroups.Client(acting.ClientId));
 
         _connections.Connected(Context, acting);
+        if (!await IsSessionValidAsync())
+        {
+            _logger.LogInformation("{ConnectionId} closed, the session of client {ClientId} ended while it connected", Context.ConnectionId, clientId);
+            Context.Abort();
+            return;
+        }
+
         _logger.LogInformation("{ConnectionId} connected, client {ClientId}", Context.ConnectionId, clientId);
 
         await base.OnConnectedAsync();
@@ -50,5 +62,16 @@ public class AppHub : Hub<IAppHubClient>
         _logger.LogInformation("{ConnectionId} disconnected, client {ClientId}: {Reason}", Context.ConnectionId, clientId, exception?.Message ?? "closed");
 
         await base.OnDisconnectedAsync(exception);
+    }
+
+    // a sign-out or a revoke between the check of the request and Connected found no connection to close, so the
+    // session is checked once more when the connection is already known
+    private async Task<bool> IsSessionValidAsync()
+    {
+        var user = Context.User!;
+        if (user.IsPanel())
+            return await _identity.AuthenticatePanelSignInAsync(user.PanelSignInId()) is not null;
+
+        return !_revokedClients.IsRevoked(user.ClientId());
     }
 }

@@ -1,5 +1,6 @@
 using Dara.Api.Authentication;
 using Dara.Api.Extensions;
+using Dara.Api.Hubs.Connections;
 using Dara.Api.Modules.Identity.Mapping;
 using Dara.Contracts.Identity.Requests;
 using Dara.Contracts.Identity.Responses;
@@ -76,13 +77,15 @@ public static class AuthEndpoints
     }
 
     // always the own session from the claims, X-Act-As means nothing here: the sign-in of the panel with its cookie, or
-    // the whole session of a client (all its refresh tokens)
-    private static async Task<NoContent> SignOutAsync(IIdentityModule identity, HttpContext context)
+    // the whole session of a client (all its refresh tokens). signalr does not check the cookie again during a
+    // connection, so the hub connections of the ended sign-in are closed here
+    private static async Task<NoContent> SignOutAsync(IIdentityModule identity, ClientConnections connections, HttpContext context)
     {
         var user = context.User;
         if (user.IsPanel())
         {
             await identity.ExecuteCommandAsync(new SignOutAccountCommand(user.UserId(), user.PanelSignInId()));
+            connections.AbortPanelSignIn(user.PanelSignInId());
             await context.SignOutAsync(AccountCookie.Scheme);
         }
         else

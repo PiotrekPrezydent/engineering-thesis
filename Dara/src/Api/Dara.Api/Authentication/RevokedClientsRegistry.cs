@@ -3,8 +3,9 @@ using System.Collections.Concurrent;
 namespace Dara.Api.Authentication;
 
 // clients revoked while their access token may still be valid: the jwt check refuses them at once, over http and for
-// a new hub connection. HubDisconnect adds a client after ClientRevoked, RevokedClientsWarmup after a restart; an
-// entry lives until the last token of the client has expired (Jwt:AccessTokenLifetime after the revocation)
+// a new hub connection. The endpoint of the revoke adds a client, HubDisconnect again after ClientRevoked,
+// RevokedClientsWarmup after a restart; an entry lives until the last token of the client has expired
+// (Jwt:AccessTokenLifetime after the revocation)
 public class RevokedClientsRegistry
 {
     private readonly ConcurrentDictionary<Guid, DateTime> _revoked = new();

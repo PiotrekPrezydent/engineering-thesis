@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.SignalR;
 namespace Dara.Api.Hubs.Connections;
 
 // the connections of the hub now: which client is connected (the port IClientConnections of Groups reads it) and
-// which connections to close when a client is revoked. One instance per host, made by Program and given both to
+// which connections to close when a client is revoked or the panel signs out. One instance per host, made by Program and given both to
 // GroupsCompositionRoot and to the container of the host; it knows only the connections of this host instance
 public sealed class ClientConnections : IClientConnections
 {
@@ -16,10 +16,12 @@ public sealed class ClientConnections : IClientConnections
 
     public void Connected(HubCallerContext context, ActingClient acting)
     {
-        var clientId = context.User!.ClientId();
+        var user = context.User!;
+        var clientId = user.ClientId();
+        Guid? panelSignInId = user.IsPanel() ? user.PanelSignInId() : null;
         lock (_lock)
         {
-            if (!_connections.TryAdd(context.ConnectionId, new Connection(context, clientId, acting)))
+            if (!_connections.TryAdd(context.ConnectionId, new Connection(context, clientId, panelSignInId, acting)))
                 return;
 
             _countByClient[clientId] = _countByClient.GetValueOrDefault(clientId) + 1;
@@ -53,11 +55,22 @@ public sealed class ClientConnections : IClientConnections
     // again during a connection. Returns how many it closed
     public int Abort(Guid clientId)
     {
+        return Abort(c => c.ClientId == clientId || c.Acting.ClientId == clientId);
+    }
+
+    // closes the connections of one sign-in of the panel (every tab of that browser); other browsers of the account stay
+    public int AbortPanelSignIn(Guid panelSignInId)
+    {
+        return Abort(c => c.PanelSignInId == panelSignInId);
+    }
+
+    private int Abort(Func<Connection, bool> matches)
+    {
         List<HubCallerContext> toAbort;
         lock (_lock)
         {
             toAbort = _connections.Values
-                .Where(c => c.ClientId == clientId || c.Acting.ClientId == clientId)
+                .Where(matches)
                 .Select(c => c.Context)
                 .ToList();
         }
@@ -68,5 +81,6 @@ public sealed class ClientConnections : IClientConnections
         return toAbort.Count;
     }
 
-    private sealed record Connection(HubCallerContext Context, Guid ClientId, ActingClient Acting);
+    // PanelSignInId only for a connection with the panel cookie
+    private sealed record Connection(HubCallerContext Context, Guid ClientId, Guid? PanelSignInId, ActingClient Acting);
 }
