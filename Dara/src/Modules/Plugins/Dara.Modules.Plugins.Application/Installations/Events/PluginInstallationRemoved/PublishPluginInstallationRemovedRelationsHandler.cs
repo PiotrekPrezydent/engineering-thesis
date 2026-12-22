@@ -18,7 +18,7 @@ public class PublishPluginInstallationRemovedRelationsHandler : IDomainEventNoti
     public async Task HandleAsync(PluginInstallationRemovedNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.NotificationId, domainEvent.OccurredOn, [
+        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn, [
             RelationChanges.RemoveObject(PluginsAuth.PluginInstallation, domainEvent.InstallationId.Value)
         ]));
     }

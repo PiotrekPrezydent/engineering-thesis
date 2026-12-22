@@ -30,8 +30,8 @@ public class PluginInstallationChangedNotificationHandler : IDomainEventNotifica
         var tools = await GetToolsAsync(domainEvent.InstallationId);
 
         await _eventBus.PublishAsync(new InstalledPluginFunctionsChangedIntegrationEvent(
-            notification.NotificationId, domainEvent.OccurredOn, clientId, domainEvent.InstallationId.Value, _messageContext.Sequence, tools));
-        await _eventBus.PublishAsync(new ClientPluginsChangedIntegrationEvent(Guid.NewGuid(), domainEvent.OccurredOn, clientId));
+            notification.EventIdOf<InstalledPluginFunctionsChangedIntegrationEvent>(), domainEvent.OccurredOn, clientId, domainEvent.InstallationId.Value, _messageContext.Sequence, tools));
+        await _eventBus.PublishAsync(new ClientPluginsChangedIntegrationEvent(notification.EventIdOf<ClientPluginsChangedIntegrationEvent>(), domainEvent.OccurredOn, clientId));
     }
 
     // none after the removal

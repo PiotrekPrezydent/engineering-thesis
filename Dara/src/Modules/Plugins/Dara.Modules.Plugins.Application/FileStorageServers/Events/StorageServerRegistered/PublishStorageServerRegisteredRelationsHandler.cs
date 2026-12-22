@@ -19,7 +19,7 @@ public class PublishStorageServerRegisteredRelationsHandler : IDomainEventNotifi
     public async Task HandleAsync(StorageServerRegisteredNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.NotificationId, domainEvent.OccurredOn, [
+        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn, [
             RelationChanges.Add(PluginsAuth.StorageServer, domainEvent.StorageServerId.Value, Owner, PluginsAuth.User, domainEvent.OwnerId.Value)
         ]));
     }

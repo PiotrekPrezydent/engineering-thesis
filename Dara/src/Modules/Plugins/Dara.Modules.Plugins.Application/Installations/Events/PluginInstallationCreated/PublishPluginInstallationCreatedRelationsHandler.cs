@@ -19,7 +19,7 @@ public class PublishPluginInstallationCreatedRelationsHandler : IDomainEventNoti
     public async Task HandleAsync(PluginInstallationCreatedNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.NotificationId, domainEvent.OccurredOn, [
+        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn, [
             RelationChanges.Add(PluginsAuth.PluginInstallation, domainEvent.InstallationId.Value, Subscriber, PluginsAuth.Subscriber, domainEvent.SubscriberId.Value)
         ]));
     }

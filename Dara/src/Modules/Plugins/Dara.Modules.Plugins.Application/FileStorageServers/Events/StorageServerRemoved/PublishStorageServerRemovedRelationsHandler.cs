@@ -18,7 +18,7 @@ public class PublishStorageServerRemovedRelationsHandler : IDomainEventNotificat
     public async Task HandleAsync(StorageServerRemovedNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.NotificationId, domainEvent.OccurredOn, [
+        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn, [
             RelationChanges.RemoveObject(PluginsAuth.StorageServer, domainEvent.StorageServerId.Value)
         ]));
     }

@@ -19,7 +19,7 @@ public class PublishPluginCreatedRelationsHandler : IDomainEventNotificationHand
     public async Task HandleAsync(PluginCreatedNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.NotificationId, domainEvent.OccurredOn, [
+        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn, [
             RelationChanges.Add(PluginsAuth.Plugin, domainEvent.PluginId.Value, Owner, PluginsAuth.User, domainEvent.OwnerId.Value),
             RelationChanges.Add(PluginsAuth.Plugin, domainEvent.PluginId.Value, Parent, PluginsAuth.StorageServer, domainEvent.ServerId.Value)
         ]));
