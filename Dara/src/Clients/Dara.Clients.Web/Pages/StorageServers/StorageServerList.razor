@@ -1,9 +1,7 @@
 @page "/my/storage"
-@implements IDisposable
+@inherits LiveComponent
 @inject StorageServersApi Servers
 @inject AccountSession Account
-@inject PanelHubEvents Events
-@inject PanelHub Hub
 @inject ToastService Toasts
 @inject NavigationManager Navigation
 
@@ -96,8 +94,8 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        Events.AccessChanged += OnAccessChanged;
-        Hub.Resynced += OnResynced;
+        On<AccessChangedNotification>(_ => Reload(LoadAsync));
+        OnConnected(() => Reload(LoadAsync));
         await LoadAsync();
         loading = false;
     }
@@ -131,21 +129,5 @@ else
                 Navigation.NavigateTo($"/my/storage/{created.Id}");
         }
         return result;
-    }
-
-    private void Reload() => _ = InvokeAsync(async () =>
-    {
-        await LoadAsync();
-        StateHasChanged();
-    });
-
-    private void OnAccessChanged(AccessChangedNotification notification) => Reload();
-
-    private void OnResynced() => Reload();
-
-    public void Dispose()
-    {
-        Events.AccessChanged -= OnAccessChanged;
-        Hub.Resynced -= OnResynced;
     }
 }

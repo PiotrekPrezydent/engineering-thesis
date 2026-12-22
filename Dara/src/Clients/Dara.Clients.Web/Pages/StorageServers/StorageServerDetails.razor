@@ -1,4 +1,5 @@
 @page "/my/storage/{ServerId:guid}"
+@inherits LiveComponent
 @inject StorageServersApi Servers
 @inject PluginsApi Plugins
 @inject AccessApi Access
@@ -32,7 +33,7 @@ else
         }
     </PageHeader>
 
-    <ProblemView Problem="problem" />
+    <ProblemView Problem="problem ?? allowedProblem" />
 
     <Card Title="Server">
         <dl class="facts">
@@ -45,15 +46,12 @@ else
     </Card>
 
     <Card Title="Plugins">
-        @if (pluginsProblem is not null)
-        {
-            <ProblemView Problem="pluginsProblem" />
-        }
-        else if (plugins.Count == 0)
+        <ProblemView Problem="pluginsProblem" />
+        @if (plugins.Count == 0 && pluginsProblem is null)
         {
             <p class="muted">No plugins you may read are on this server.</p>
         }
-        else
+        else if (plugins.Count > 0)
         {
             <table class="compact">
                 <thead><tr><th>Name</th><th>Current release</th><th>Description</th></tr></thead>
@@ -121,6 +119,7 @@ else
     private List<PluginSummaryResponse> plugins = [];
     private HashSet<string> allowed = [];
     private ApiProblem? problem;
+    private ApiProblem? allowedProblem;
     private ApiProblem? pluginsProblem;
     private Section? removeSection;
     private bool loading = true;
@@ -129,41 +128,74 @@ else
     private string authConfig = "";
     private Guid loadedId;
     private bool removed;
-    private int reads;
+    // a later read wins over an earlier one that answers late: the whole page, the server, its plugins, the permissions
+    private int loads;
+    private int serverReads;
+    private int pluginReads;
+    private int allowedReads;
 
     private bool Allowed(string permission) => allowed.Contains(permission);
     // a plugin without a server goes to the default one, so anybody may upload there
     private bool CanUpload => server is not null && (server.IsDefault || Allowed(StorePlugin));
 
+    protected override void OnInitialized()
+    {
+        On<AccessChangedNotification>(OnAccessChanged);
+        OnConnected(() => Reload(LoadAsync));
+    }
+
     protected override async Task OnParametersSetAsync()
     {
-        if (loadedId == ServerId && server is not null)
+        if (loadedId == ServerId)
             return;
 
         loadedId = ServerId;
         loading = true;
+        removed = false;
         server = null;
+        plugins = [];
+        allowed = [];
+        authConfig = "";
         await LoadAsync();
-        loading = false;
+    }
+
+    private void OnAccessChanged(AccessChangedNotification signal)
+    {
+        if (signal.ResourceType == StorageServerResource && signal.ResourceId == ServerId)
+            Reload(LoadAsync);
     }
 
     // the server, its plugins and what the account may do with it
     private async Task LoadAsync()
     {
-        var read = ++reads;
-        var serverTask = Servers.GetAsync(ServerId);
-        var pluginsTask = Plugins.GetListAsync(ServerId);
-        var checkTasks = Checked.Select(permission => Access.CheckAsync(StorageServerResource, permission, ServerId)).ToArray();
-        var result = await serverTask;
-        var pluginList = await pluginsTask;
-        var checks = await Task.WhenAll(checkTasks);
-        if (read != reads)
+        var load = ++loads;
+        await Task.WhenAll(LoadServerAsync(), LoadPluginsAsync(), LoadAllowedAsync());
+        if (load == loads)
+            loading = false;
+    }
+
+    private async Task LoadPluginsAsync()
+    {
+        var read = ++pluginReads;
+        var result = await Plugins.GetListAsync(ServerId);
+        if (read != pluginReads)
             return;
 
-        problem = result.Problem ?? checks.FirstOrDefault(c => !c.Ok)?.Problem;
-        allowed = Checked.Where((_, i) => checks[i].Value?.Allowed == true).ToHashSet();
-        SetPlugins(pluginList);
-        SetServer(result.Value);
+        pluginsProblem = result.Problem;
+        if (result.Ok)
+            plugins = (result.Value ?? []).OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    private async Task LoadAllowedAsync()
+    {
+        var read = ++allowedReads;
+        var result = await Access.GetAllowedAsync(StorageServerResource, Checked, ServerId);
+        if (read != allowedReads)
+            return;
+
+        allowedProblem = result.Problem;
+        if (result.Ok)
+            allowed = result.Value!;
     }
 
     private async Task LoadServerAsync()
@@ -172,31 +204,27 @@ else
         if (removed)
             return;
 
-        var read = ++reads;
+        var read = ++serverReads;
         var result = await Servers.GetAsync(ServerId);
-        if (read != reads)
+        if (read != serverReads)
             return;
 
         problem = result.Problem;
-        SetServer(result.Value);
-    }
+        if (result.Value is not { } value)
+        {
+            if (problem?.IsGone == true)
+                server = null;
+            return;
+        }
 
-    private void SetPlugins(ApiResult<List<PluginSummaryResponse>> result)
-    {
-        pluginsProblem = result.Problem;
-        plugins = (result.Value ?? []).OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-    }
-
-    // the fields keep what is typed until the server changes
-    private void SetServer(StorageServerResponse? value)
-    {
-        if (value is not null && (value.Name != server?.Name || value.Url != server?.Url))
+        // the fields keep what is typed until the server changes
+        if (value.Name != server?.Name || value.Url != server?.Url)
         {
             name = value.Name;
             url = value.Url;
         }
         server = value;
-        Names.Set(ServerId, server?.Name);
+        Names.Set(ServerId, value.Name);
     }
 
     private async Task<ApiResult> ChangeAsync()

@@ -1,4 +1,6 @@
 @page "/my/plugins/{PluginId:guid}"
+@using System.Text.Json
+@inherits LiveComponent
 @inject PluginsApi Plugins
 @inject AccessApi Access
 @inject ToastService Toasts
@@ -27,7 +29,7 @@ else
         <a class="btn btn-ghost" href="/my/storage/@plugin.ServerId">Storage server</a>
     </PageHeader>
 
-    <ProblemView Problem="problem" />
+    <ProblemView Problem="problem ?? allowedProblem" />
     @if (plugin.IsRemoved)
     {
         <p class="notice">This plugin was removed. Clients uninstall it and it is read only.</p>
@@ -170,12 +172,16 @@ else
     private PluginDetailsResponse? plugin;
     private HashSet<string> allowed = [];
     private ApiProblem? problem;
+    private ApiProblem? allowedProblem;
     private bool loading = true;
     private string name = "";
     private string description = "";
     private Section? removeSection;
     private Guid loadedId;
-    private int reads;
+    // a later read wins over an earlier one that answers late: the whole page, the plugin, the permissions
+    private int loads;
+    private int pluginReads;
+    private int allowedReads;
     private readonly Dictionary<string, string> methodDescriptions = [];
     private readonly Dictionary<string, string> parameterDescriptions = [];
     private readonly Dictionary<string, bool> configurable = [];
@@ -199,16 +205,28 @@ else
         ? "The documentation of the current release: the model reads the descriptions. A configurable parameter can get a value in an installation; the model never sees a hidden one."
         : "The methods of the current release and their documentation.";
 
+    protected override void OnInitialized()
+    {
+        On<AccessChangedNotification>(OnAccessChanged);
+        OnConnected(() => Reload(LoadAsync));
+    }
+
     protected override async Task OnParametersSetAsync()
     {
-        if (loadedId == PluginId && plugin is not null)
+        if (loadedId == PluginId)
             return;
 
         loadedId = PluginId;
         loading = true;
         plugin = null;
+        allowed = [];
         await LoadAsync();
-        loading = false;
+    }
+
+    private void OnAccessChanged(AccessChangedNotification signal)
+    {
+        if (signal.ResourceType == PluginResource && signal.ResourceId == PluginId)
+            Reload(LoadAsync);
     }
 
     private static string Key(string method, string parameter) => method + "/" + parameter;
@@ -225,45 +243,59 @@ else
     // the plugin and what the account may do with it
     private async Task LoadAsync()
     {
-        var read = ++reads;
-        var pluginTask = Plugins.GetAsync(PluginId);
-        var checkTasks = Checked.Select(permission => Access.CheckAsync(PluginResource, permission, PluginId)).ToArray();
-        var result = await pluginTask;
-        var checks = await Task.WhenAll(checkTasks);
-        if (read != reads)
+        var load = ++loads;
+        await Task.WhenAll(LoadPluginAsync(), LoadAllowedAsync());
+        if (load == loads)
+            loading = false;
+    }
+
+    private async Task LoadAllowedAsync()
+    {
+        var read = ++allowedReads;
+        var result = await Access.GetAllowedAsync(PluginResource, Checked, PluginId);
+        if (read != allowedReads)
             return;
 
-        problem = result.Problem ?? checks.FirstOrDefault(c => !c.Ok)?.Problem;
-        allowed = Checked.Where((_, i) => checks[i].Value?.Allowed == true).ToHashSet();
-        SetPlugin(result.Value);
+        allowedProblem = result.Problem;
+        if (result.Ok)
+            allowed = result.Value!;
     }
 
     private async Task LoadPluginAsync()
     {
-        var read = ++reads;
+        var read = ++pluginReads;
         var result = await Plugins.GetAsync(PluginId);
-        if (read != reads)
+        if (read != pluginReads)
             return;
 
         problem = result.Problem;
-        SetPlugin(result.Value);
+        if (result.Value is not null)
+            SetPlugin(result.Value);
+        else if (problem?.IsGone == true)
+            plugin = null;
     }
 
-    // the fields keep what is typed until the plugin changes on the server
-    private void SetPlugin(PluginDetailsResponse? value)
+    // the fields keep what is typed until their part of the plugin changes on the server
+    private void SetPlugin(PluginDetailsResponse value)
     {
-        if (value is null)
-        {
-            plugin = value;
-            return;
-        }
-
         if (value.Name != plugin?.Name || value.Description != plugin?.Description)
         {
             name = value.Name;
             description = value.Description ?? "";
         }
 
+        if (plugin is null || Documentation(value) != Documentation(plugin))
+            FillDocumentation(value);
+
+        plugin = value;
+        Names.Set(PluginId, value.Name);
+    }
+
+    private static string Documentation(PluginDetailsResponse value) =>
+        JsonSerializer.Serialize(new { value.CurrentReleaseId, value.Methods }, PanelJson.Options);
+
+    private void FillDocumentation(PluginDetailsResponse value)
+    {
         methodDescriptions.Clear();
         parameterDescriptions.Clear();
         configurable.Clear();
@@ -279,9 +311,6 @@ else
                 hidden[key] = parameter.IsHidden;
             }
         }
-
-        plugin = value;
-        Names.Set(PluginId, value.Name);
     }
 
     private Task UploadedAsync(Guid releaseId) => LoadPluginAsync();

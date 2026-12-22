@@ -1,11 +1,9 @@
 @page "/"
 @page "/my/groups"
-@implements IDisposable
+@inherits LiveComponent
 @inject GroupsApi Groups
 @inject AccountSession Account
 @inject ActingClientState Acting
-@inject PanelHubEvents Events
-@inject PanelHub Hub
 @inject ToastService Toasts
 
 <PageHeader Title="Groups" Subtitle="@Subtitle" />
@@ -104,11 +102,12 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        Events.GroupCreated += OnGroupCreated;
-        Events.GroupDeleted += OnGroupDeleted;
-        Events.GroupMembersChanged += OnMembersChanged;
-        Hub.Resynced += OnResynced;
+        On<GroupCreatedNotification>(_ => Reload(LoadAsync));
+        On<GroupDeletedNotification>(_ => Reload(LoadAsync));
+        On<GroupMembersChangedNotification>(_ => Reload(LoadAsync));
+        OnConnected(() => Reload(LoadAsync));
         Acting.Changed += OnActingChanged;
+        OnDispose(() => Acting.Changed -= OnActingChanged);
         await LoadAsync();
         loading = false;
     }
@@ -125,21 +124,10 @@ else
             groups = (result.Value ?? []).OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
-    private void Reload() => _ = InvokeAsync(async () =>
-    {
-        await LoadAsync();
-        StateHasChanged();
-    });
-
-    private void OnGroupCreated(GroupCreatedNotification signal) => Reload();
-    private void OnGroupDeleted(GroupDeletedNotification signal) => Reload();
-    private void OnMembersChanged(GroupMembersChangedNotification signal) => Reload();
-    private void OnResynced() => Reload();
-
     private void OnActingChanged()
     {
         created = null;
-        Reload();
+        Reload(LoadAsync);
     }
 
     // the owner becomes a member a moment after the group is created: the signals of the hub bring it to the list
@@ -176,12 +164,4 @@ else
         return result;
     }
 
-    public void Dispose()
-    {
-        Events.GroupCreated -= OnGroupCreated;
-        Events.GroupDeleted -= OnGroupDeleted;
-        Events.GroupMembersChanged -= OnMembersChanged;
-        Hub.Resynced -= OnResynced;
-        Acting.Changed -= OnActingChanged;
-    }
 }

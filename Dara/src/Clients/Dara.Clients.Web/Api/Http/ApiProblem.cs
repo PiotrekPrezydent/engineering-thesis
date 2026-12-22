@@ -20,6 +20,9 @@ public sealed record ApiProblem(
 
     public bool Is(string code) => string.Equals(Code, code, StringComparison.Ordinal);
 
+    // the resource does not exist for the caller any more; any other failed refresh leaves the page with what it has
+    public bool IsGone => Status is 403 or 404;
+
     // the text for the user: the sentence of the code from ProblemMessages; a local problem and a broken rule carry their
     // own text in the detail; without a code the detail, then the text of the status
     public string Message => Code switch

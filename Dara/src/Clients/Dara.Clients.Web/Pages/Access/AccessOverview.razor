@@ -1,9 +1,7 @@
 @page "/my/access"
-@implements IDisposable
+@inherits LiveComponent
 @inject AccessApi Access
 @inject AccountSession Account
-@inject PanelHubEvents Events
-@inject PanelHub Hub
 
 @* the relations of the account and its main client (GET /authorization/me/relations) with a link to each resource,
    and the schema of the server with the relations an owner may grant (those with the permission
@@ -134,8 +132,8 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        Events.AccessChanged += OnAccessChanged;
-        Hub.Resynced += OnResynced;
+        On<AccessChangedNotification>(_ => Reload(LoadAsync));
+        OnConnected(() => Reload(LoadAsync));
         await LoadAsync();
         loading = false;
     }
@@ -151,9 +149,11 @@ else
             return;
 
         relationsProblem = mine.Problem;
-        relations = (mine.Value ?? []).OrderBy(r => r.ResourceType).ThenBy(r => r.Relation).ToList();
+        if (mine.Ok)
+            relations = (mine.Value ?? []).OrderBy(r => r.ResourceType).ThenBy(r => r.Relation).ToList();
         schemaProblem = all.Problem;
-        schema = (all.Value ?? []).OrderBy(r => r.Type).ToList();
+        if (all.Ok)
+            schema = (all.Value ?? []).OrderBy(r => r.Type).ToList();
     }
 
     private static string? PageOf(string resourceType, Guid resourceId) =>
@@ -173,21 +173,5 @@ else
             return "the main client";
         var type = relation.SubjectRelation is null ? relation.SubjectType : $"{relation.SubjectType}#{relation.SubjectRelation}";
         return $"{type} {relation.SubjectId}";
-    }
-
-    private void Reload() => _ = InvokeAsync(async () =>
-    {
-        await LoadAsync();
-        StateHasChanged();
-    });
-
-    private void OnAccessChanged(AccessChangedNotification notification) => Reload();
-
-    private void OnResynced() => Reload();
-
-    public void Dispose()
-    {
-        Events.AccessChanged -= OnAccessChanged;
-        Hub.Resynced -= OnResynced;
     }
 }

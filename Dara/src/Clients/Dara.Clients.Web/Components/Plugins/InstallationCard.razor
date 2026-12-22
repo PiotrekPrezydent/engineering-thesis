@@ -72,9 +72,11 @@
         if (loadedPluginId == Installation.PluginId)
             return;
 
-        loadedPluginId = Installation.PluginId;
-        var result = await Plugins.GetAsync(Installation.PluginId, ActAs);
-        plugin = result.Value;
+        var pluginId = loadedPluginId = Installation.PluginId;
+        plugin = null;
+        var result = await Plugins.GetAsync(pluginId, ActAs);
+        if (pluginId == loadedPluginId)
+            plugin = result.Value;
     }
 
     private string Release(Guid releaseId) =>

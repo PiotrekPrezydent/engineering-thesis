@@ -1,11 +1,9 @@
 @page "/my/clients/{ClientId:guid}/plugins"
-@implements IDisposable
+@inherits LiveComponent
 @inject ClientsApi Clients
 @inject InstallationsApi Installations
 @inject PluginsApi Plugins
 @inject AccountSession Account
-@inject PanelHubEvents Events
-@inject PanelHub Hub
 @inject ToastService Toasts
 @inject CrumbNames Names
 
@@ -92,6 +90,7 @@ else
     private Section? availableSection;
     private Guid loadedId;
     // a later read wins over an earlier one that answers late
+    private int clientReads;
     private int reads;
 
     // the own client of the session goes without the header, any other with its id
@@ -100,8 +99,8 @@ else
 
     protected override void OnInitialized()
     {
-        Events.ClientPluginsChanged += OnClientPluginsChanged;
-        Hub.Resynced += OnResynced;
+        On<ClientPluginsChangedNotification>(OnClientPluginsChanged);
+        OnConnected(() => Reload(client is null ? LoadClientAsync : ReloadAsync));
     }
 
     protected override async Task OnParametersSetAsync()
@@ -111,13 +110,28 @@ else
 
         loadedId = ClientId;
         loading = true;
-        var clientResult = await Clients.FindAsync(ClientId);
-        client = clientResult.Value;
+        client = null;
+        installations = [];
+        available = [];
+        reads++;
+        await LoadClientAsync();
+    }
+
+    // the client, then its plugins
+    private async Task LoadClientAsync()
+    {
+        var read = ++clientReads;
+        var result = await Clients.FindAsync(ClientId);
+        if (read != clientReads)
+            return;
+
+        client = result.Value;
         Names.Set(ClientId, client?.Name);
-        problem = clientResult.Problem;
+        problem = result.Problem;
         if (client?.Kind == ClientKinds.PluginHost)
             await LoadAsync();
-        loading = false;
+        else
+            loading = false;
     }
 
     private async Task LoadAsync()
@@ -127,6 +141,7 @@ else
         if (read != reads)
             return;
 
+        loading = false;
         problem = list.Problem;
         if (!list.Ok)
             return;
@@ -141,22 +156,13 @@ else
             problem = more.Problem;
     }
 
-    private async Task ReloadAsync()
-    {
-        if (client?.Kind != ClientKinds.PluginHost)
-            return;
-
-        await LoadAsync();
-        StateHasChanged();
-    }
+    private Task ReloadAsync() => client?.Kind == ClientKinds.PluginHost ? LoadAsync() : Task.CompletedTask;
 
     private void OnClientPluginsChanged(ClientPluginsChangedNotification signal)
     {
         if (signal.ClientId == ClientId)
-            _ = InvokeAsync(ReloadAsync);
+            Reload(ReloadAsync);
     }
-
-    private void OnResynced() => _ = InvokeAsync(ReloadAsync);
 
     private Task InstallAsync(PluginSummaryResponse plugin) => availableSection!.RunAsync(async () =>
     {
@@ -166,10 +172,4 @@ else
         await LoadAsync();
         return result;
     });
-
-    public void Dispose()
-    {
-        Events.ClientPluginsChanged -= OnClientPluginsChanged;
-        Hub.Resynced -= OnResynced;
-    }
 }

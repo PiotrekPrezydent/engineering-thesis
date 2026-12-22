@@ -1,3 +1,4 @@
+@using System.Text.Json
 @inject InstallationsApi Installations
 @inject ToastService Toasts
 
@@ -175,7 +176,7 @@
         public bool Mixed { get; set; }
     }
 
-    private InstallationResponse? built;
+    private string? built;
     private ApiProblem? problem;
     private bool busy;
     private List<MethodRow> methods = [];
@@ -184,10 +185,13 @@
 
     protected override void OnParametersSet()
     {
-        if (ReferenceEquals(built, Installation))
+        // the fields keep what is typed until the settings or the methods of the release change on the server
+        var content = JsonSerializer.Serialize(new { Installation.Id, Installation.TargetReleaseId, Installation.Methods, Installation.Settings },
+            PanelJson.Options);
+        if (built == content)
             return;
 
-        built = Installation;
+        built = content;
         Build();
     }
 

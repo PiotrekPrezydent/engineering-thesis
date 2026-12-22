@@ -1,8 +1,8 @@
-@implements IDisposable
+@inherits LiveComponent
 @inject ToolCallsApi ToolCalls
 @inject AgentRunsApi Runs
-@inject PanelHubEvents Events
-@inject PanelHub Hub
+@inject AccountSession Account
+@inject ActingClientState Acting
 
 @* the tool calls of one client, read only: the waiting ones from its inbox and the last ones from the runs it took
    part in (the steps it executed); there is no route for the calls of an executor *@
@@ -91,6 +91,9 @@ else
     private List<AssignedToolCallResponse> waiting = [];
     private List<RecentCall> recent = [];
     private ApiProblem? problem;
+    // the runs that ended do not change, so they are read once
+    private readonly Dictionary<Guid, AgentRunResponse> endedRuns = [];
+    private bool reloading;
     private bool loading = true;
     private Guid loadedId;
     // a later read wins over an earlier one that answers late
@@ -98,9 +101,28 @@ else
 
     protected override void OnInitialized()
     {
-        Events.ToolCallAssigned += OnToolCallAssigned;
-        Events.AgentRunEnded += OnRunEnded;
-        Hub.Resynced += OnResynced;
+        On<ToolCallAssignedNotification>(_ => Touch());
+        On<AgentRunEndedNotification>(_ => Touch());
+        OnConnected(() => Reload(LoadAsync));
+    }
+
+    // these signals reach only the connection of the client they are for, so the history of another client has nothing new
+    private void Touch()
+    {
+        if (Client.ClientId == (Acting.ActingClientId ?? Account.MainClient?.ClientId))
+            Reload(LoadSoonAsync);
+    }
+
+    // a run sends many signals at once and one read of the history covers them
+    private async Task LoadSoonAsync()
+    {
+        if (reloading)
+            return;
+
+        reloading = true;
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        reloading = false;
+        await LoadAsync();
     }
 
     protected override async Task OnParametersSetAsync()
@@ -110,16 +132,24 @@ else
 
         loadedId = Client.ClientId;
         loading = true;
+        waiting = [];
+        recent = [];
+        problem = null;
+        endedRuns.Clear();
         await LoadAsync();
-        loading = false;
     }
 
     private async Task LoadAsync()
     {
-        if (Client.Kind != ClientKinds.PluginHost)
-            return;
-
         var read = ++reads;
+        if (Client.Kind == ClientKinds.PluginHost)
+            await ReadAsync(read);
+        if (read == reads)
+            loading = false;
+    }
+
+    private async Task ReadAsync(int read)
+    {
         var assigned = await ToolCalls.GetAssignedAsync(ActAs);
         if (read != reads)
             return;
@@ -141,15 +171,20 @@ else
         var calls = new List<RecentCall>();
         foreach (var summary in page.Value.Items.Where(r => r.CallCount > 0).Take(RunDetails))
         {
-            var run = await Runs.GetAsync(summary.AgentRunId, ActAs);
-            if (read != reads)
-                return;
-            if (run.Value is null)
-                continue;
+            if (!endedRuns.TryGetValue(summary.AgentRunId, out var run))
+            {
+                run = (await Runs.GetAsync(summary.AgentRunId, ActAs)).Value;
+                if (read != reads)
+                    return;
+                if (run is null)
+                    continue;
+                if (run.EndedAt is not null)
+                    endedRuns[run.AgentRunId] = run;
+            }
 
-            calls.AddRange(run.Value.Steps
+            calls.AddRange(run.Steps
                 .Where(s => s.ExecutorId == Client.ClientId)
-                .Select(s => new RecentCall(run.Value.AgentRunId, run.Value.StartedAt, s)));
+                .Select(s => new RecentCall(run.AgentRunId, run.StartedAt, s)));
         }
 
         problem = null;
@@ -157,24 +192,7 @@ else
         recent = calls.OrderByDescending(c => c.StartedAt).ThenByDescending(c => c.Step.Number).ToList();
     }
 
-    private void Reload() => _ = InvokeAsync(async () =>
-    {
-        await LoadAsync();
-        StateHasChanged();
-    });
 
-    // a signal of a call or of the end of a run reaches the connection of the client it is for; the panel gets them for
-    // its own client or the client it acts as
-    private void OnToolCallAssigned(ToolCallAssignedNotification signal) => Reload();
-    private void OnRunEnded(AgentRunEndedNotification signal) => Reload();
-    private void OnResynced() => Reload();
 
     private static string Short(string json) => json.Length <= 80 ? json : json[..77] + "...";
-
-    public void Dispose()
-    {
-        Events.ToolCallAssigned -= OnToolCallAssigned;
-        Events.AgentRunEnded -= OnRunEnded;
-        Hub.Resynced -= OnResynced;
-    }
 }

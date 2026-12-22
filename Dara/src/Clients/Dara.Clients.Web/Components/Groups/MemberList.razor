@@ -1,7 +1,5 @@
-@implements IDisposable
+@inherits LiveComponent
 @inject ClientsApi Clients
-@inject PanelHubEvents Events
-@inject PanelHub Hub
 
 @* the right column of the chat: the members with their kind, tools and connection; a member that is a client of my
    account leads on to its control (GroupMemberResponse has no user, so the list of my clients decides) *@
@@ -41,6 +39,7 @@
     [Parameter] public Guid? OwnMemberId { get; set; }
 
     private HashSet<Guid> myClients = [];
+    private int reads;
 
     // the owner first, then by name
     private IEnumerable<GroupMemberResponse> Ordered => Members
@@ -49,27 +48,19 @@
 
     protected override async Task OnInitializedAsync()
     {
-        Events.ClientRegistered += OnClientRegistered;
-        Hub.Resynced += OnResynced;
+        On<ClientRegisteredNotification>(_ => Reload(LoadClientsAsync));
+        OnConnected(() => Reload(LoadClientsAsync));
         await LoadClientsAsync();
     }
 
     // a refused list leaves the members without the Control link, the chat still works
     private async Task LoadClientsAsync()
     {
+        var read = ++reads;
         var result = await Clients.GetListAsync(includeRevoked: true);
-        if (result.Ok)
+        if (read == reads && result.Ok)
             myClients = (result.Value ?? []).Select(c => c.ClientId).ToHashSet();
     }
-
-    private void Reload() => _ = InvokeAsync(async () =>
-    {
-        await LoadClientsAsync();
-        StateHasChanged();
-    });
-
-    private void OnClientRegistered(ClientRegisteredNotification signal) => Reload();
-    private void OnResynced() => Reload();
 
     private static string Description(GroupMemberResponse member)
     {
@@ -79,11 +70,5 @@
         if (member.Kind == ClientKinds.PluginHost)
             parts.Add(member.ToolCount == 1 ? "1 tool" : $"{member.ToolCount} tools");
         return string.Join(", ", parts);
-    }
-
-    public void Dispose()
-    {
-        Events.ClientRegistered -= OnClientRegistered;
-        Hub.Resynced -= OnResynced;
     }
 }

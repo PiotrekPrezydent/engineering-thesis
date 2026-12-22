@@ -1,10 +1,8 @@
 @page "/my/users/{UserId:guid}"
-@implements IDisposable
+@inherits LiveComponent
 @inject UsersApi Users
 @inject AccountSession Account
 @inject ActingClientState Acting
-@inject PanelHubEvents Events
-@inject PanelHub Hub
 @inject ToastService Toasts
 @inject CrumbNames Names
 
@@ -102,11 +100,12 @@ else
 
     protected override void OnInitialized()
     {
-        Events.ClientRegistered += OnClientRegistered;
-        Events.ClientRenamed += OnClientRenamed;
-        Events.ClientRevoked += OnClientRevoked;
-        Hub.Resynced += OnResynced;
+        On<ClientRegisteredNotification>(_ => Reload(LoadAsync));
+        On<ClientRenamedNotification>(_ => Reload(LoadAsync));
+        On<ClientRevokedNotification>(_ => Reload(LoadAsync));
+        OnConnected(() => Reload(LoadAsync));
         Acting.Changed += OnActingChanged;
+        OnDispose(() => Acting.Changed -= OnActingChanged);
     }
 
     protected override async Task OnParametersSetAsync()
@@ -119,7 +118,6 @@ else
         user = null;
         controlProblem = null;
         await LoadAsync();
-        loading = false;
     }
 
     private async Task LoadAsync()
@@ -129,6 +127,7 @@ else
         if (read != reads)
             return;
 
+        loading = false;
         problem = result.Problem;
         user = result.Value ?? user;
         Names.Set(UserId, user?.Login);
@@ -151,28 +150,6 @@ else
             Toasts.Success($"The panel now acts as {client.Name}.");
     }
 
-    private void Reload() => _ = InvokeAsync(async () =>
-    {
-        await LoadAsync();
-        StateHasChanged();
-    });
-
-    private void OnClientRegistered(ClientRegisteredNotification notification) => Reload();
-
-    private void OnClientRenamed(ClientRenamedNotification notification) => Reload();
-
-    private void OnClientRevoked(ClientRevokedNotification notification) => Reload();
-
-    private void OnResynced() => Reload();
-
     private void OnActingChanged() => _ = InvokeAsync(StateHasChanged);
 
-    public void Dispose()
-    {
-        Events.ClientRegistered -= OnClientRegistered;
-        Events.ClientRenamed -= OnClientRenamed;
-        Events.ClientRevoked -= OnClientRevoked;
-        Hub.Resynced -= OnResynced;
-        Acting.Changed -= OnActingChanged;
-    }
 }

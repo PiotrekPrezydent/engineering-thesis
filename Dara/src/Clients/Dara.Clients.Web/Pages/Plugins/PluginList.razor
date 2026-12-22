@@ -1,10 +1,8 @@
 @page "/my/plugins"
-@implements IDisposable
+@inherits LiveComponent
 @inject PluginsApi Plugins
 @inject StorageServersApi Servers
 @inject AccessApi Access
-@inject PanelHubEvents Events
-@inject PanelHub Hub
 @inject NavigationManager Navigation
 
 @* the plugins the account may read (its own, shared with it, or on a storage server it may read), a filter by server,
@@ -76,20 +74,18 @@ else
     private List<PluginSummaryResponse> plugins = [];
     private ApiProblem? problem;
     private bool loading = true;
+    // a later read wins over an earlier one that answers late, per list
+    private int serverReads;
     private int reads;
 
     protected override async Task OnInitializedAsync()
     {
-        Events.AccessChanged += OnAccessChanged;
-        Hub.Resynced += OnResynced;
+        On<AccessChangedNotification>(_ => Reload(ReloadAsync));
+        OnConnected(() => Reload(ReloadAsync));
         await LoadServersAsync();
     }
 
-    protected override async Task OnParametersSetAsync()
-    {
-        await LoadPluginsAsync();
-        loading = false;
-    }
+    protected override Task OnParametersSetAsync() => LoadPluginsAsync();
 
     private async Task ReloadAsync()
     {
@@ -99,10 +95,16 @@ else
 
     private async Task LoadServersAsync()
     {
+        var read = ++serverReads;
         var result = await Servers.GetListAsync();
+        if (read != serverReads || !result.Ok)
+            return;
+
         servers = (result.Value ?? []).OrderByDescending(s => s.IsDefault).ThenBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         var others = servers.Where(s => !s.IsDefault).ToList();
         var checks = await Task.WhenAll(others.Select(s => Access.CheckAsync(StorageServerResource, StorePlugin, s.Id)));
+        if (read != serverReads)
+            return;
         var allowed = others.Where((_, i) => checks[i].Value?.Allowed == true).ToHashSet();
         uploadServers = servers.Where(s => s.IsDefault || allowed.Contains(s)).ToList();
     }
@@ -114,6 +116,7 @@ else
         if (read != reads)
             return;
 
+        loading = false;
         problem = result.Problem;
         if (result.Ok)
             plugins = (result.Value ?? []).OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
@@ -134,21 +137,5 @@ else
 
         Navigation.NavigateTo($"/my/plugins/{pluginId}");
         return Task.CompletedTask;
-    }
-
-    private void Reload() => _ = InvokeAsync(async () =>
-    {
-        await ReloadAsync();
-        StateHasChanged();
-    });
-
-    private void OnAccessChanged(AccessChangedNotification notification) => Reload();
-
-    private void OnResynced() => Reload();
-
-    public void Dispose()
-    {
-        Events.AccessChanged -= OnAccessChanged;
-        Hub.Resynced -= OnResynced;
     }
 }

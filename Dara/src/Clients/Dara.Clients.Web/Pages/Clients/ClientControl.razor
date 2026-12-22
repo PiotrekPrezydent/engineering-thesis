@@ -1,12 +1,10 @@
 @page "/my/clients/{ClientId:guid}"
-@implements IDisposable
+@inherits LiveComponent
 @inject ClientsApi Clients
 @inject GroupsApi Groups
 @inject InstallationsApi Installations
 @inject AccountSession Account
 @inject ActingClientState Acting
-@inject PanelHubEvents Events
-@inject PanelHub Hub
 @inject ToastService Toasts
 @inject CrumbNames Names
 
@@ -171,6 +169,10 @@ else
     private bool loading = true;
     private bool acting;
     private Guid loadedId;
+    // a later read wins over an earlier one that answers late: the whole page, the client, its groups and installations
+    private int loads;
+    private int clientReads;
+    private int resourceReads;
 
     // the own client of the session goes without the header, any other with its id
     private bool IsPanelClient => client is not null && client.ClientId == Account.MainClient?.ClientId;
@@ -195,11 +197,11 @@ else
 
     protected override void OnInitialized()
     {
-        Events.ClientRenamed += OnClientRenamed;
-        Events.ClientRevoked += OnClientRevoked;
-        Events.ClientPluginsChanged += OnClientPluginsChanged;
-        Events.GroupMembersChanged += OnMembersChanged;
-        Hub.Resynced += OnResynced;
+        On<ClientRenamedNotification>(signal => Touch(signal.ClientId, LoadClientAsync));
+        On<ClientRevokedNotification>(signal => Touch(signal.ClientId, LoadClientAsync));
+        On<ClientPluginsChangedNotification>(signal => Touch(signal.ClientId, LoadResourcesAsync));
+        On<GroupMembersChangedNotification>(signal => Touch(signal.MemberId, LoadResourcesAsync));
+        OnConnected(() => Reload(LoadAsync));
     }
 
     protected override async Task OnParametersSetAsync()
@@ -209,32 +211,56 @@ else
 
         loadedId = ClientId;
         loading = true;
+        client = null;
+        groups = [];
+        installations = [];
         code = null;
         controlProblem = null;
+        resourceReads++;
         await LoadAsync();
-        loading = false;
     }
 
     private async Task LoadAsync()
     {
+        var load = ++loads;
         await LoadClientAsync();
+        if (load != loads)
+            return;
         if (client is not null)
             await LoadResourcesAsync();
+        if (load == loads)
+            loading = false;
     }
 
     private async Task LoadClientAsync()
     {
+        var read = ++clientReads;
         var result = await Clients.FindAsync(ClientId);
+        if (read != clientReads)
+            return;
+
         problem = result.Problem;
+        if (!result.Ok)
+        {
+            if (result.Problem!.IsGone)
+                client = null;
+            return;
+        }
+
+        // the name field keeps what is typed until the name changes on the server
+        if (result.Value!.Name != client?.Name)
+            name = result.Value.Name;
         client = result.Value;
-        Names.Set(ClientId, client?.Name);
-        name = client?.Name ?? "";
+        Names.Set(ClientId, client.Name);
     }
 
     // the groups and the installations of this client; a refusal of the server is one sentence in place of the list
     private async Task LoadResourcesAsync()
     {
+        var read = ++resourceReads;
         var groupResult = await Groups.GetListAsync(ActAsThis);
+        if (read != resourceReads)
+            return;
         groupsProblem = groupResult.Problem;
         groups = groupResult.Value ?? [];
 
@@ -242,41 +268,18 @@ else
             return;
 
         var installationResult = await Installations.GetListAsync(ActAsThis);
+        if (read != resourceReads)
+            return;
         installationsProblem = installationResult.Problem;
         installations = installationResult.Value ?? [];
     }
 
-    private void Reload(Func<Task> load) => _ = InvokeAsync(async () =>
+    // a part of the page after a signal of this client; during the first read the whole page again
+    private void Touch(Guid clientId, Func<Task> part)
     {
-        await load();
-        StateHasChanged();
-    });
-
-    private void OnClientRenamed(ClientRenamedNotification signal)
-    {
-        if (signal.ClientId == ClientId)
-            Reload(LoadClientAsync);
+        if (clientId == ClientId)
+            Reload(loading ? LoadAsync : part);
     }
-
-    private void OnClientRevoked(ClientRevokedNotification signal)
-    {
-        if (signal.ClientId == ClientId)
-            Reload(LoadClientAsync);
-    }
-
-    private void OnClientPluginsChanged(ClientPluginsChangedNotification signal)
-    {
-        if (signal.ClientId == ClientId)
-            Reload(LoadResourcesAsync);
-    }
-
-    private void OnMembersChanged(GroupMembersChangedNotification signal)
-    {
-        if (signal.MemberId == ClientId)
-            Reload(LoadResourcesAsync);
-    }
-
-    private void OnResynced() => Reload(LoadAsync);
 
     // the server answers with the client or refuses (today every client but the own one of the session)
     private async Task ControlAsync()
@@ -326,13 +329,4 @@ else
         }
         return result;
     });
-
-    public void Dispose()
-    {
-        Events.ClientRenamed -= OnClientRenamed;
-        Events.ClientRevoked -= OnClientRevoked;
-        Events.ClientPluginsChanged -= OnClientPluginsChanged;
-        Events.GroupMembersChanged -= OnMembersChanged;
-        Hub.Resynced -= OnResynced;
-    }
 }

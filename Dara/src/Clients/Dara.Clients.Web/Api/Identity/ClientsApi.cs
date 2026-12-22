@@ -19,7 +19,7 @@ public sealed class ClientsApi(PanelHttp http)
             return ApiResult<ClientResponse>.Fail(result.Problem!);
         return result.Value?.FirstOrDefault(c => c.ClientId == clientId) is { } client
             ? ApiResult<ClientResponse>.Success(client, result.Status)
-            : ApiResult<ClientResponse>.Fail(ApiProblem.Local("This client does not exist."));
+            : ApiResult<ClientResponse>.Fail(ApiProblem.Local("This client does not exist.") with { Status = 404 });
     }
 
     // the client the call acts for: the acting client, PanelHttp.MainClient for the main one, or the given one

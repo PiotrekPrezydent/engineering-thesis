@@ -1,7 +1,5 @@
-@implements IDisposable
+@inherits LiveComponent
 @inject AgentRunsApi Runs
-@inject PanelHubEvents Events
-@inject PanelHub Hub
 
 @* the run a prompt started, under the prompt in the Agent tab; it reads itself again on the signals of this run only *@
 <div class="run-card">
@@ -106,12 +104,12 @@
 
     protected override void OnInitialized()
     {
-        Events.ExecutionPlanCreated += OnPlanCreated;
-        Events.ExecutionPlanGenerationFailed += OnPlanFailed;
-        Events.AgentRunStatusChanged += OnStatusChanged;
-        Events.PlanStepStatusChanged += OnStepChanged;
-        Events.AgentRunEnded += OnEnded;
-        Hub.Resynced += OnResynced;
+        On<ExecutionPlanCreatedNotification>(OnPlanCreated);
+        On<ExecutionPlanGenerationFailedNotification>(OnPlanFailed);
+        On<AgentRunStatusChangedNotification>(OnStatusChanged);
+        On<PlanStepStatusChangedNotification>(OnStepChanged);
+        On<AgentRunEndedNotification>(OnEnded);
+        OnConnected(OnResynced);
     }
 
     protected override async Task OnParametersSetAsync()
@@ -139,13 +137,7 @@
     private void Touch(Guid agentRunId)
     {
         if (agentRunId == AgentRunId)
-            _ = InvokeAsync(ReloadAsync);
-    }
-
-    private async Task ReloadAsync()
-    {
-        await LoadAsync();
-        StateHasChanged();
+            Reload(LoadAsync);
     }
 
     private void OnPlanCreated(ExecutionPlanCreatedNotification signal) => Touch(signal.AgentRunId);
@@ -158,7 +150,7 @@
     private void OnResynced()
     {
         if (IsOpen)
-            _ = InvokeAsync(ReloadAsync);
+            Reload(LoadAsync);
     }
 
     private async Task DecideAsync(Func<Guid, CancellationToken, Task<ApiResult>> decision)
@@ -179,14 +171,4 @@
     private Task ApproveAsync() => DecideAsync(Runs.ApproveAsync);
     private Task RejectAsync() => DecideAsync(Runs.RejectAsync);
     private Task CancelAsync() => DecideAsync(Runs.CancelAsync);
-
-    public void Dispose()
-    {
-        Events.ExecutionPlanCreated -= OnPlanCreated;
-        Events.ExecutionPlanGenerationFailed -= OnPlanFailed;
-        Events.AgentRunStatusChanged -= OnStatusChanged;
-        Events.PlanStepStatusChanged -= OnStepChanged;
-        Events.AgentRunEnded -= OnEnded;
-        Hub.Resynced -= OnResynced;
-    }
 }

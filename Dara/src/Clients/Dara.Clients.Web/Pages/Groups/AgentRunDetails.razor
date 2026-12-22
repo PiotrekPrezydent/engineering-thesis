@@ -1,11 +1,9 @@
 @page "/my/runs/{AgentRunId:guid}"
-@implements IDisposable
+@inherits LiveComponent
 @inject AgentRunsApi Runs
 @inject GroupsApi Groups
 @inject AccountSession Account
 @inject ActingClientState Acting
-@inject PanelHubEvents Events
-@inject PanelHub Hub
 @inject ToastService Toasts
 
 @if (loading)
@@ -137,13 +135,14 @@ else
 
     protected override void OnInitialized()
     {
-        Events.ExecutionPlanCreated += OnPlanCreated;
-        Events.ExecutionPlanGenerationFailed += OnPlanFailed;
-        Events.AgentRunStatusChanged += OnStatusChanged;
-        Events.PlanStepStatusChanged += OnStepChanged;
-        Events.AgentRunEnded += OnEnded;
-        Hub.Resynced += OnResynced;
-        Acting.Changed += OnResynced;
+        On<ExecutionPlanCreatedNotification>(OnPlanCreated);
+        On<ExecutionPlanGenerationFailedNotification>(OnPlanFailed);
+        On<AgentRunStatusChangedNotification>(OnStatusChanged);
+        On<PlanStepStatusChangedNotification>(OnStepChanged);
+        On<AgentRunEndedNotification>(OnEnded);
+        OnConnected(ReloadRun);
+        Acting.Changed += ReloadRun;
+        OnDispose(() => Acting.Changed -= ReloadRun);
     }
 
     protected override async Task OnParametersSetAsync()
@@ -156,7 +155,6 @@ else
         run = null;
         group = null;
         await LoadAsync();
-        loading = false;
     }
 
     // the run, and once its group for the names of the author and the participants
@@ -167,8 +165,10 @@ else
         if (read != reads)
             return;
 
+        loading = false;
         problem = result.Problem;
-        run = result.Ok ? result.Value : null;
+        if (result.Ok || result.Problem!.IsGone)
+            run = result.Value;
         if (run is null || group?.GroupId == run.GroupId)
             return;
 
@@ -185,7 +185,7 @@ else
     private void Touch(Guid agentRunId)
     {
         if (agentRunId == AgentRunId)
-            OnResynced();
+            ReloadRun();
     }
 
     private void OnPlanCreated(ExecutionPlanCreatedNotification signal) => Touch(signal.AgentRunId);
@@ -194,11 +194,7 @@ else
     private void OnStepChanged(PlanStepStatusChangedNotification signal) => Touch(signal.AgentRunId);
     private void OnEnded(AgentRunEndedNotification signal) => Touch(signal.AgentRunId);
 
-    private void OnResynced() => _ = InvokeAsync(async () =>
-    {
-        await LoadAsync();
-        StateHasChanged();
-    });
+    private void ReloadRun() => Reload(LoadAsync);
 
     private async Task DecideAsync(Func<Guid, CancellationToken, Task<ApiResult>> decision, string done)
     {
@@ -221,14 +217,4 @@ else
     private Task RejectAsync() => DecideAsync(Runs.RejectAsync, "Plan rejected.");
     private Task CancelAsync() => DecideAsync(Runs.CancelAsync, "Run cancelled.");
 
-    public void Dispose()
-    {
-        Events.ExecutionPlanCreated -= OnPlanCreated;
-        Events.ExecutionPlanGenerationFailed -= OnPlanFailed;
-        Events.AgentRunStatusChanged -= OnStatusChanged;
-        Events.PlanStepStatusChanged -= OnStepChanged;
-        Events.AgentRunEnded -= OnEnded;
-        Hub.Resynced -= OnResynced;
-        Acting.Changed -= OnResynced;
-    }
 }

@@ -1,11 +1,9 @@
 @page "/my/groups/{GroupId:guid}"
-@implements IDisposable
+@inherits LiveComponent
 @inject GroupsApi Groups
 @inject GroupAgentApi GroupAgent
 @inject AccountSession Account
 @inject ActingClientState Acting
-@inject PanelHubEvents Events
-@inject PanelHub Hub
 @inject ToastService Toasts
 @inject NavigationManager Navigation
 @inject CrumbNames Names
@@ -93,6 +91,9 @@
     [Parameter] public Guid GroupId { get; set; }
     [CascadingParameter] public MainLayout? Layout { get; set; }
 
+    // the name of the module (GroupsAuth); the contracts carry no constants for it
+    private const string GroupResource = "group";
+
     private static readonly string[] Channels = [MessageChannels.Chat, MessageChannels.Agent];
 
     private GroupResponse? group;
@@ -136,11 +137,17 @@
     protected override void OnInitialized()
     {
         Layout?.SetWide(true);
-        Events.GroupMembersChanged += OnMembersChanged;
-        Events.GroupAgentChanged += OnAgentChanged;
-        Events.GroupDeleted += OnGroupDeleted;
-        Hub.Resynced += OnResynced;
+        On<GroupMembersChangedNotification>(OnMembersChanged);
+        On<GroupAgentChangedNotification>(OnAgentChanged);
+        On<GroupDeletedNotification>(OnGroupDeleted);
+        OnConnected(() => Reload(LoadAsync));
+        On<AccessChangedNotification>(OnAccessChanged);
         Acting.Changed += OnActingChanged;
+        OnDispose(() =>
+        {
+            Acting.Changed -= OnActingChanged;
+            Layout?.SetWide(false);
+        });
     }
 
     protected override async Task OnParametersSetAsync()
@@ -156,7 +163,6 @@
         railOpen = false;
         asideOpen = false;
         await LoadAsync();
-        loading = false;
     }
 
     private async Task LoadAsync()
@@ -166,31 +172,31 @@
         if (read != reads)
             return;
 
+        loading = false;
         problem = result.Problem;
         if (!result.Ok)
         {
-            group = null;
+            // the chat and the typed text stay after a failed refresh, unless the group is gone
+            if (result.Problem!.IsGone)
+                group = null;
             return;
         }
 
         group = result.Value;
         Names.Set(GroupId, group?.Name);
-        agent = null;
         if (group?.AgentConfigurationId is null)
+        {
+            agent = null;
             return;
+        }
 
         var agentResult = await GroupAgent.GetAsync(GroupId);
         if (read != reads)
             return;
-        agent = agentResult.Value;
-        problem ??= agentResult.Problem;
+        if (agentResult.Ok)
+            agent = agentResult.Value;
+        problem = agentResult.Problem;
     }
-
-    private void Reload() => _ = InvokeAsync(async () =>
-    {
-        await LoadAsync();
-        StateHasChanged();
-    });
 
     private void ToggleRail()
     {
@@ -226,13 +232,19 @@
             return;
         }
 
-        Reload();
+        Reload(LoadAsync);
     }
 
     private void OnAgentChanged(GroupAgentChangedNotification signal)
     {
         if (signal.GroupId == GroupId)
-            Reload();
+            Reload(LoadAsync);
+    }
+
+    private void OnAccessChanged(AccessChangedNotification signal)
+    {
+        if (signal.ResourceType == GroupResource && signal.ResourceId == GroupId)
+            Reload(LoadAsync);
     }
 
     private void OnGroupDeleted(GroupDeletedNotification signal)
@@ -247,22 +259,9 @@
         });
     }
 
-    private void OnResynced() => Reload();
-
-    private void OnActingChanged() => _ = InvokeAsync(async () =>
+    private void OnActingChanged() => Reload(() =>
     {
         actingVersion++;
-        await LoadAsync();
-        StateHasChanged();
+        return LoadAsync();
     });
-
-    public void Dispose()
-    {
-        Layout?.SetWide(false);
-        Events.GroupMembersChanged -= OnMembersChanged;
-        Events.GroupAgentChanged -= OnAgentChanged;
-        Events.GroupDeleted -= OnGroupDeleted;
-        Hub.Resynced -= OnResynced;
-        Acting.Changed -= OnActingChanged;
-    }
 }

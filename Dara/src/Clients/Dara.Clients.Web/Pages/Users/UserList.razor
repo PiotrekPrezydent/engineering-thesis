@@ -47,6 +47,8 @@ else
     private List<UserSummaryResponse> users = [];
     private ApiProblem? problem;
     private bool loading = true;
+    // a later read wins over an earlier one that answers late
+    private int reads;
 
     protected override async Task OnInitializedAsync()
     {
@@ -56,7 +58,11 @@ else
 
     private async Task LoadAsync()
     {
+        var read = ++reads;
         var result = await Users.GetListAsync();
+        if (read != reads)
+            return;
+
         problem = result.Problem;
         if (result.Ok)
             users = (result.Value ?? [])

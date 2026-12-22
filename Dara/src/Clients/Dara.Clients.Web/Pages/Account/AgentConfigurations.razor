@@ -1,10 +1,8 @@
 @page "/my/account/agent"
 @using System.Globalization
-@implements IDisposable
+@inherits LiveComponent
 @inject AgentOwnersApi AgentOwners
 @inject AccountSession Account
-@inject PanelHubEvents Events
-@inject PanelHub Hub
 @inject ToastService Toasts
 
 <PageHeader Title="Agent" Subtitle="The api keys, agent configurations and token usage of your account">
@@ -159,7 +157,7 @@ else
 
     <Section Title="Token usage" Description="All runs paid by your account, by configuration, key and model.">
         <Actions>
-            <button type="button" class="btn btn-secondary btn-small" @onclick="RefreshUsageAsync">Refresh</button>
+            <button type="button" class="btn btn-secondary btn-small" @onclick="LoadUsageAsync">Refresh</button>
         </Actions>
         <ChildContent>
             <ProblemView Problem="usageProblem" />
@@ -270,11 +268,14 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        Events.AgentRunEnded += OnRunEnded;
-        Hub.Resynced += OnResynced;
-        await Task.WhenAll(LoadKeysAsync(), LoadConfigurationsAsync(), LoadUsageAsync());
+        // a run of a group of mine may have used one of these configurations
+        On<AgentRunEndedNotification>(_ => Reload(LoadUsageAsync));
+        OnConnected(() => Reload(LoadAsync));
+        await LoadAsync();
         loading = false;
     }
+
+    private Task LoadAsync() => Task.WhenAll(LoadKeysAsync(), LoadConfigurationsAsync(), LoadUsageAsync());
 
     private async Task LoadKeysAsync()
     {
@@ -284,7 +285,8 @@ else
             return;
 
         keysProblem = result.Problem;
-        keys = result.Value ?? [];
+        if (result.Ok)
+            keys = result.Value ?? [];
     }
 
     private async Task LoadConfigurationsAsync()
@@ -295,7 +297,8 @@ else
             return;
 
         configurationsProblem = result.Problem;
-        configurations = result.Value ?? [];
+        if (result.Ok)
+            configurations = result.Value ?? [];
     }
 
     private async Task LoadUsageAsync()
@@ -309,11 +312,6 @@ else
         usage = result.Value ?? [];
     }
 
-    private async Task RefreshUsageAsync()
-    {
-        await LoadUsageAsync();
-        StateHasChanged();
-    }
 
     private void EditKey(ApiKeyResponse key)
     {
@@ -453,19 +451,4 @@ else
         }
         return result;
     });
-
-    // a run of a group of mine may have used one of these configurations
-    private void OnRunEnded(AgentRunEndedNotification signal) => _ = InvokeAsync(RefreshUsageAsync);
-
-    private void OnResynced() => _ = InvokeAsync(async () =>
-    {
-        await Task.WhenAll(LoadKeysAsync(), LoadConfigurationsAsync(), LoadUsageAsync());
-        StateHasChanged();
-    });
-
-    public void Dispose()
-    {
-        Events.AgentRunEnded -= OnRunEnded;
-        Hub.Resynced -= OnResynced;
-    }
 }

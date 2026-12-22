@@ -1,8 +1,6 @@
-@implements IDisposable
+@inherits LiveComponent
 @inject GroupAgentApi GroupAgent
 @inject AgentOwnersApi AgentOwners
-@inject PanelHubEvents Events
-@inject PanelHub Hub
 @inject ToastService Toasts
 
 @* the agent of a group: the owner chooses one configuration of its own account or no agent, every other member only
@@ -84,8 +82,8 @@ else
 
     protected override void OnInitialized()
     {
-        Events.GroupAgentChanged += OnAgentChanged;
-        Hub.Resynced += OnResynced;
+        On<GroupAgentChangedNotification>(OnAgentChanged);
+        OnConnected(() => Reload(LoadAsync));
     }
 
     protected override async Task OnParametersSetAsync()
@@ -97,8 +95,9 @@ else
         loadedId = GroupId;
         loadedChoose = choose;
         loading = true;
+        agent = null;
+        configurations = [];
         await LoadAsync();
-        loading = false;
     }
 
     private async Task LoadAsync()
@@ -109,11 +108,20 @@ else
         if (read != reads)
             return;
 
-        agent = agentResult.Value;
         agentProblem = agentResult.Problem;
-        configurations = configurationsResult?.Value ?? [];
         configurationsProblem = configurationsResult?.Problem ?? agentResult.Problem;
-        selected = agent?.AgentConfigurationId?.ToString() ?? "";
+        if (configurationsResult is not { Ok: false })
+            configurations = configurationsResult?.Value ?? [];
+        if (agentResult.Ok)
+        {
+            // the field keeps an unsaved choice until the agent changes on the server or the choice is removed
+            var current = agentResult.Value?.AgentConfigurationId;
+            var choiceExists = selected.Length == 0 || configurations.Any(c => c.AgentConfigurationId.ToString() == selected);
+            if (loading || current != agent?.AgentConfigurationId || !choiceExists)
+                selected = current?.ToString() ?? "";
+            agent = agentResult.Value;
+        }
+        loading = false;
     }
 
     private async Task<ApiResult> ChooseAsync()
@@ -128,23 +136,9 @@ else
         return result;
     }
 
-    private void Reload() => _ = InvokeAsync(async () =>
-    {
-        await LoadAsync();
-        StateHasChanged();
-    });
-
     private void OnAgentChanged(GroupAgentChangedNotification signal)
     {
         if (signal.GroupId == GroupId)
-            Reload();
-    }
-
-    private void OnResynced() => Reload();
-
-    public void Dispose()
-    {
-        Events.GroupAgentChanged -= OnAgentChanged;
-        Hub.Resynced -= OnResynced;
+            Reload(LoadAsync);
     }
 }

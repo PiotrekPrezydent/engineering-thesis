@@ -1,11 +1,9 @@
 @page "/my/groups/{GroupId:guid}/settings"
-@implements IDisposable
+@inherits LiveComponent
 @inject GroupsApi Groups
 @inject AccessApi Access
 @inject AccountSession Account
 @inject ActingClientState Acting
-@inject PanelHubEvents Events
-@inject PanelHub Hub
 @inject ToastService Toasts
 @inject NavigationManager Navigation
 @inject CrumbNames Names
@@ -32,7 +30,7 @@ else
     {
         <div class="problem">This client was revoked. The settings are read only.</div>
     }
-    <ProblemView Problem="problem" />
+    <ProblemView Problem="problem ?? allowedProblem" />
 
     <div class="split">
         @if (Allowed(RenameGroup))
@@ -152,6 +150,7 @@ else
     private GroupResponse? group;
     private HashSet<string> allowed = [];
     private ApiProblem? problem;
+    private ApiProblem? allowedProblem;
     private Section? membersSection;
     private Section? leaveSection;
     private Section? deleteSection;
@@ -160,8 +159,10 @@ else
     private bool loading = true;
     private bool leaving;
     private Guid loadedId;
-    // a later read wins over an earlier one that answers late
-    private int reads;
+    // a later read wins over an earlier one that answers late: the whole page, the group, the permissions
+    private int loads;
+    private int groupReads;
+    private int allowedReads;
 
     // the member the panel is in this group: its main client or the client it acts as
     private ClientResponse? Me => Acting.ActingClient ?? Account.MainClient;
@@ -203,10 +204,13 @@ else
 
     protected override void OnInitialized()
     {
-        Events.GroupMembersChanged += OnMembersChanged;
-        Events.GroupDeleted += OnGroupDeleted;
-        Hub.Resynced += OnResynced;
-        Acting.Changed += OnActingChanged;
+        On<GroupMembersChangedNotification>(OnMembersChanged);
+        On<GroupDeletedNotification>(OnGroupDeleted);
+        On<AccessChangedNotification>(OnAccessChanged);
+        OnConnected(ReloadAll);
+        // another acting client has other permissions in the group
+        Acting.Changed += ReloadAll;
+        OnDispose(() => Acting.Changed -= ReloadAll);
     }
 
     protected override async Task OnParametersSetAsync()
@@ -217,25 +221,30 @@ else
         loadedId = GroupId;
         loading = true;
         group = null;
+        allowed = [];
         expiresAt = null;
         await LoadAsync();
-        loading = false;
     }
 
     // the group and what the acting client may do with it
     private async Task LoadAsync()
     {
-        var read = ++reads;
-        var groupTask = Groups.GetAsync(GroupId);
-        var checkTasks = Checked.Select(permission => Access.CheckAsync(GroupResource, permission, GroupId)).ToArray();
-        var result = await groupTask;
-        var checks = await Task.WhenAll(checkTasks);
-        if (read != reads)
+        var load = ++loads;
+        await Task.WhenAll(LoadGroupAsync(), LoadAllowedAsync());
+        if (load == loads)
+            loading = false;
+    }
+
+    private async Task LoadAllowedAsync()
+    {
+        var read = ++allowedReads;
+        var result = await Access.GetAllowedAsync(GroupResource, Checked, GroupId);
+        if (read != allowedReads)
             return;
 
-        problem = result.Problem ?? checks.FirstOrDefault(c => !c.Ok)?.Problem;
-        allowed = Checked.Where((_, i) => checks[i].Value?.Allowed == true).ToHashSet();
-        SetGroup(result.Value);
+        allowedProblem = result.Problem;
+        if (result.Ok)
+            allowed = result.Value!;
     }
 
     private async Task LoadGroupAsync()
@@ -244,29 +253,25 @@ else
         if (leaving)
             return;
 
-        var read = ++reads;
+        var read = ++groupReads;
         var result = await Groups.GetAsync(GroupId);
-        if (read != reads)
+        if (read != groupReads)
             return;
 
         problem = result.Problem;
-        SetGroup(result.Value);
-    }
+        if (!result.Ok)
+        {
+            if (result.Problem!.IsGone)
+                group = null;
+            return;
+        }
 
-    private void SetGroup(GroupResponse? value)
-    {
         // the name field keeps what is typed until the name changes on the server
-        if (value is not null && value.Name != group?.Name)
-            name = value.Name;
-        group = value;
-        Names.Set(GroupId, group?.Name);
+        if (result.Value!.Name != group?.Name)
+            name = result.Value.Name;
+        group = result.Value;
+        Names.Set(GroupId, group.Name);
     }
-
-    private void Reload(Func<Task> load) => _ = InvokeAsync(async () =>
-    {
-        await load();
-        StateHasChanged();
-    });
 
     private async Task<ApiResult> RenameAsync()
     {
@@ -351,7 +356,13 @@ else
             return;
         }
 
-        Reload(LoadGroupAsync);
+        Reload(loading ? LoadAsync : LoadGroupAsync);
+    }
+
+    private void OnAccessChanged(AccessChangedNotification signal)
+    {
+        if (signal.ResourceType == GroupResource && signal.ResourceId == GroupId)
+            ReloadAll();
     }
 
     private void OnGroupDeleted(GroupDeletedNotification signal)
@@ -366,20 +377,9 @@ else
         });
     }
 
-    private void OnResynced()
+    private void ReloadAll()
     {
         if (!leaving)
             Reload(LoadAsync);
-    }
-
-    // another acting client has other permissions in the group
-    private void OnActingChanged() => Reload(LoadAsync);
-
-    public void Dispose()
-    {
-        Events.GroupMembersChanged -= OnMembersChanged;
-        Events.GroupDeleted -= OnGroupDeleted;
-        Hub.Resynced -= OnResynced;
-        Acting.Changed -= OnActingChanged;
     }
 }

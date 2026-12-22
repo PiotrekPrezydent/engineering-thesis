@@ -30,4 +30,14 @@ public sealed class AccessApi(PanelHttp http)
     public Task<ApiResult<CheckPermissionResponse>> CheckAsync(string resourceType, string permission, Guid resourceId,
         CancellationToken cancellation = default)
         => http.GetAsync<CheckPermissionResponse>(AuthorizationRoutes.Check(resourceType, permission, resourceId), cancellation);
+
+    // which of the permissions the caller has; one failed check fails the whole answer
+    public async Task<ApiResult<HashSet<string>>> GetAllowedAsync(string resourceType, IReadOnlyList<string> permissions, Guid resourceId,
+        CancellationToken cancellation = default)
+    {
+        var checks = await Task.WhenAll(permissions.Select(p => CheckAsync(resourceType, p, resourceId, cancellation)));
+        return checks.FirstOrDefault(c => !c.Ok) is { } failed
+            ? ApiResult<HashSet<string>>.Fail(failed.Problem!)
+            : ApiResult<HashSet<string>>.Success(permissions.Where((_, i) => checks[i].Value?.Allowed == true).ToHashSet());
+    }
 }

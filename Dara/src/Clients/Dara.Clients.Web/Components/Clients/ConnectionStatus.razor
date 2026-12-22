@@ -1,7 +1,5 @@
-@implements IDisposable
+@inherits LiveComponent
 @inject ClientsApi Clients
-@inject PanelHubEvents Events
-@inject PanelHub Hub
 
 @* whether the client has a connection to the hub now (IsConnected of the client); no signal says that a client
    connected, so the state is read on entry, after every connection of the panel, on a change of members and on a
@@ -39,9 +37,9 @@
 
     protected override void OnInitialized()
     {
-        Events.GroupMembersChanged += OnMembersChanged;
-        Events.ClientRevoked += OnClientRevoked;
-        Hub.Resynced += OnResynced;
+        On<GroupMembersChangedNotification>(_ => Reload(ReadAsync));
+        On<ClientRevokedNotification>(OnClientRevoked);
+        OnConnected(() => Reload(ReadAsync));
     }
 
     protected override async Task OnParametersSetAsync()
@@ -76,26 +74,9 @@
         }
     }
 
-    private void Reload() => _ = InvokeAsync(async () =>
-    {
-        await ReadAsync();
-        StateHasChanged();
-    });
-
-    private void OnMembersChanged(GroupMembersChangedNotification signal) => Reload();
-
     private void OnClientRevoked(ClientRevokedNotification signal)
     {
         if (signal.ClientId == ClientId)
-            Reload();
-    }
-
-    private void OnResynced() => Reload();
-
-    public void Dispose()
-    {
-        Events.GroupMembersChanged -= OnMembersChanged;
-        Events.ClientRevoked -= OnClientRevoked;
-        Hub.Resynced -= OnResynced;
+            Reload(ReadAsync);
     }
 }

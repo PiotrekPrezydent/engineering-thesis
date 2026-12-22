@@ -1,3 +1,4 @@
+@inherits LiveComponent
 @inject AccessApi Access
 @inject UsersApi Users
 @inject AccountSession Account
@@ -115,11 +116,18 @@ else if (problem is not null)
     private string userChoice = "";
     private string pastedId = "";
     private (string Type, Guid Id) loaded;
-    // a later read wins over an earlier one that answers late
+    // a later read wins over an earlier one that answers late: the whole panel, the relations
     private int reads;
+    private int relationReads;
 
     private IReadOnlyList<string> Subjects => grantable.GetValueOrDefault(relationName) ?? [];
     private string SubjectLabel => subject.Split('#')[0];
+
+    protected override void OnInitialized()
+    {
+        On<AccessChangedNotification>(OnAccessChanged);
+        OnConnected(() => Reload(LoadAsync));
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -127,47 +135,77 @@ else if (problem is not null)
             return;
 
         loaded = (ResourceType, ResourceId);
+        relationReads++;
+        grantable = [];
+        relations = [];
+        relationName = subject = userChoice = pastedId = "";
         await LoadAsync();
     }
 
-    // which relations of the schema the caller may grant on this resource, then who has them
+    private void OnAccessChanged(AccessChangedNotification signal)
+    {
+        if (signal.ResourceType == ResourceType && signal.ResourceId == ResourceId)
+            Reload(LoadAsync);
+    }
+
+    // which relations of the schema the caller may grant on this resource, then who has them; after a signal the form
+    // keeps what is chosen and typed
     private async Task LoadAsync()
     {
         var read = ++reads;
-        grantable = [];
         var schema = await Access.GetSchemaAsync();
         if (read != reads)
             return;
         problem = schema.Problem;
+        if (!schema.Ok)
+            return;
         var resource = schema.Value?.FirstOrDefault(r => r.Type == ResourceType);
         if (resource is null)
+        {
+            grantable = [];
             return;
+        }
 
         var candidates = resource.Relations
             .Where(r => resource.Permissions.Any(p => p.Name == GrantPermission(ResourceType, r.Name)))
             .ToList();
-        var checks = await Task.WhenAll(candidates.Select(r => Access.CheckAsync(ResourceType, GrantPermission(ResourceType, r.Name), ResourceId)));
+        var permissions = candidates.Select(r => GrantPermission(ResourceType, r.Name)).ToList();
+        var checks = await Access.GetAllowedAsync(ResourceType, permissions, ResourceId);
         if (read != reads)
+            return;
+        problem = checks.Problem;
+        if (!checks.Ok)
             return;
 
         grantable = candidates
-            .Where((_, i) => checks[i].Value?.Allowed == true)
+            .Where(r => checks.Value!.Contains(GrantPermission(ResourceType, r.Name)))
             .ToDictionary(r => r.Name, r => r.AllowedSubjects);
         if (grantable.Count == 0)
             return;
 
-        relationName = grantable.Keys.First();
-        RelationChosen();
+        if (!grantable.ContainsKey(relationName))
+        {
+            relationName = grantable.Keys.First();
+            RelationChosen();
+        }
+        else if (!Subjects.Contains(subject))
+        {
+            RelationChosen();
+        }
         var usersTask = Users.GetListAsync();
         await LoadRelationsAsync();
         var userList = await usersTask;
-        if (read == reads)
+        if (read == reads && userList.Ok)
             users = (userList.Value ?? []).OrderBy(u => u.Login, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
     private async Task LoadRelationsAsync()
     {
+        var read = ++relationReads;
         var result = await Access.GetRelationsAsync(ResourceType, ResourceId);
+        if (read != relationReads)
+            return;
+
         problem = result.Problem;
         if (result.Ok)
             relations = (result.Value ?? []).OrderBy(r => r.Relation).ThenBy(r => r.SubjectType).ToList();

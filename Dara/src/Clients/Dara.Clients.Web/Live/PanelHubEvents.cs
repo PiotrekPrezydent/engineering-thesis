@@ -5,27 +5,18 @@ using Microsoft.Extensions.Logging;
 
 namespace Dara.Clients.Web.Live;
 
-// the 17 signals of the hub as C# events for the pages; a signal carries no state, a page reads what it shows again over
-// http. Every method is registered on the connection by its name in IAppHubClient
+// the signals of the hub for the pages, by the type of the notification; a signal carries no state, a page reads what it
+// shows again over http. Every method is registered on the connection by its name in IAppHubClient
 public sealed class PanelHubEvents(ILogger<PanelHubEvents> logger) : IAppHubClient
 {
-    public event Action<ClientRegisteredNotification>? ClientRegistered;
-    public event Action<ClientRenamedNotification>? ClientRenamed;
-    public event Action<ClientRevokedNotification>? ClientRevoked;
-    public event Action<GroupCreatedNotification>? GroupCreated;
-    public event Action<GroupMembersChangedNotification>? GroupMembersChanged;
-    public event Action<GroupDeletedNotification>? GroupDeleted;
-    public event Action<GroupMessageReceivedNotification>? GroupMessageReceived;
-    public event Action<GroupAgentChangedNotification>? GroupAgentChanged;
-    public event Action<ClientPluginsChangedNotification>? ClientPluginsChanged;
-    public event Action<AgentRunStartedNotification>? AgentRunStarted;
-    public event Action<ExecutionPlanCreatedNotification>? ExecutionPlanCreated;
-    public event Action<ExecutionPlanGenerationFailedNotification>? ExecutionPlanGenerationFailed;
-    public event Action<AgentRunStatusChangedNotification>? AgentRunStatusChanged;
-    public event Action<ToolCallAssignedNotification>? ToolCallAssigned;
-    public event Action<PlanStepStatusChangedNotification>? PlanStepStatusChanged;
-    public event Action<AgentRunEndedNotification>? AgentRunEnded;
-    public event Action<AccessChangedNotification>? AccessChanged;
+    private readonly Dictionary<Type, Delegate?> handlers = [];
+
+    // gives back the action that ends the subscription
+    public Action On<T>(Action<T> handler)
+    {
+        handlers[typeof(T)] = Delegate.Combine(handlers.GetValueOrDefault(typeof(T)), handler);
+        return () => handlers[typeof(T)] = Delegate.Remove(handlers.GetValueOrDefault(typeof(T)), handler);
+    }
 
     // every method of IAppHubClient on one new connection
     public void Register(HubConnection connection)
@@ -50,48 +41,48 @@ public sealed class PanelHubEvents(ILogger<PanelHubEvents> logger) : IAppHubClie
         connection.On<AccessChangedNotification>(nameof(IAppHubClient.OnAccessChanged), OnAccessChanged);
     }
 
-    public Task OnClientRegistered(ClientRegisteredNotification notification) => Raise(ClientRegistered, notification);
+    public Task OnClientRegistered(ClientRegisteredNotification notification) => Raise(notification);
 
-    public Task OnClientRenamed(ClientRenamedNotification notification) => Raise(ClientRenamed, notification);
+    public Task OnClientRenamed(ClientRenamedNotification notification) => Raise(notification);
 
-    public Task OnClientRevoked(ClientRevokedNotification notification) => Raise(ClientRevoked, notification);
+    public Task OnClientRevoked(ClientRevokedNotification notification) => Raise(notification);
 
-    public Task OnGroupCreated(GroupCreatedNotification notification) => Raise(GroupCreated, notification);
+    public Task OnGroupCreated(GroupCreatedNotification notification) => Raise(notification);
 
-    public Task OnGroupMembersChanged(GroupMembersChangedNotification notification) => Raise(GroupMembersChanged, notification);
+    public Task OnGroupMembersChanged(GroupMembersChangedNotification notification) => Raise(notification);
 
-    public Task OnGroupDeleted(GroupDeletedNotification notification) => Raise(GroupDeleted, notification);
+    public Task OnGroupDeleted(GroupDeletedNotification notification) => Raise(notification);
 
-    public Task OnGroupMessageReceived(GroupMessageReceivedNotification notification) => Raise(GroupMessageReceived, notification);
+    public Task OnGroupMessageReceived(GroupMessageReceivedNotification notification) => Raise(notification);
 
-    public Task OnGroupAgentChanged(GroupAgentChangedNotification notification) => Raise(GroupAgentChanged, notification);
+    public Task OnGroupAgentChanged(GroupAgentChangedNotification notification) => Raise(notification);
 
-    public Task OnClientPluginsChanged(ClientPluginsChangedNotification notification) => Raise(ClientPluginsChanged, notification);
+    public Task OnClientPluginsChanged(ClientPluginsChangedNotification notification) => Raise(notification);
 
-    public Task OnAgentRunStarted(AgentRunStartedNotification notification) => Raise(AgentRunStarted, notification);
+    public Task OnAgentRunStarted(AgentRunStartedNotification notification) => Raise(notification);
 
-    public Task OnExecutionPlanCreated(ExecutionPlanCreatedNotification notification) => Raise(ExecutionPlanCreated, notification);
+    public Task OnExecutionPlanCreated(ExecutionPlanCreatedNotification notification) => Raise(notification);
 
     public Task OnExecutionPlanGenerationFailed(ExecutionPlanGenerationFailedNotification notification) =>
-        Raise(ExecutionPlanGenerationFailed, notification);
+        Raise(notification);
 
-    public Task OnAgentRunStatusChanged(AgentRunStatusChangedNotification notification) => Raise(AgentRunStatusChanged, notification);
+    public Task OnAgentRunStatusChanged(AgentRunStatusChangedNotification notification) => Raise(notification);
 
-    public Task OnToolCallAssigned(ToolCallAssignedNotification notification) => Raise(ToolCallAssigned, notification);
+    public Task OnToolCallAssigned(ToolCallAssignedNotification notification) => Raise(notification);
 
-    public Task OnPlanStepStatusChanged(PlanStepStatusChangedNotification notification) => Raise(PlanStepStatusChanged, notification);
+    public Task OnPlanStepStatusChanged(PlanStepStatusChangedNotification notification) => Raise(notification);
 
-    public Task OnAgentRunEnded(AgentRunEndedNotification notification) => Raise(AgentRunEnded, notification);
+    public Task OnAgentRunEnded(AgentRunEndedNotification notification) => Raise(notification);
 
-    public Task OnAccessChanged(AccessChangedNotification notification) => Raise(AccessChanged, notification);
+    public Task OnAccessChanged(AccessChangedNotification notification) => Raise(notification);
 
     // a page that throws in its handler must not break the connection or the other pages
-    private Task Raise<T>(Action<T>? handlers, T notification)
+    private Task Raise<T>(T notification)
     {
-        if (handlers is null)
+        if (handlers.GetValueOrDefault(typeof(T)) is not { } subscribed)
             return Task.CompletedTask;
 
-        foreach (var handler in handlers.GetInvocationList().Cast<Action<T>>())
+        foreach (var handler in subscribed.GetInvocationList().Cast<Action<T>>())
         {
             try
             {

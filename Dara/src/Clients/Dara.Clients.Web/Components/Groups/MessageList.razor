@@ -1,7 +1,5 @@
-@implements IDisposable
+@inherits LiveComponent
 @inject MessagesApi Messages
-@inject PanelHubEvents Events
-@inject PanelHub Hub
 @inject IJSRuntime Js
 
 @* the messages of one channel of a group, oldest at the top; the server gives pages from the newest, Load older reads
@@ -84,9 +82,9 @@
 
     protected override void OnInitialized()
     {
-        Events.GroupMessageReceived += OnMessageReceived;
-        Events.AgentRunStarted += OnRunStarted;
-        Hub.Resynced += OnResynced;
+        On<GroupMessageReceivedNotification>(OnMessageReceived);
+        On<AgentRunStartedNotification>(OnRunStarted);
+        OnConnected(OnResynced);
     }
 
     protected override async Task OnParametersSetAsync()
@@ -99,7 +97,6 @@
         messages = [];
         olderCursor = null;
         await LoadNewestAsync();
-        loading = false;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -127,6 +124,7 @@
         if (read != reads)
             return;
 
+        loading = false;
         problem = result.Problem;
         if (!result.Ok || result.Value is null)
             return;
@@ -232,11 +230,4 @@
 
     private string MemberName(Guid? memberId) =>
         Members.FirstOrDefault(m => m.MemberId == memberId)?.Name ?? "A member";
-
-    public void Dispose()
-    {
-        Events.GroupMessageReceived -= OnMessageReceived;
-        Events.AgentRunStarted -= OnRunStarted;
-        Hub.Resynced -= OnResynced;
-    }
 }
