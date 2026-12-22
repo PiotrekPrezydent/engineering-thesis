@@ -190,7 +190,7 @@ public sealed class ClientSession
         if (!response.IsSuccessStatusCode)
         {
             var refusal = await ProblemReader.ReadAsync(response, cancellationToken);
-            return SignInResult.Failure(refusal.Code, refusal.Message);
+            return SignInResult.Failure(refusal.Code, refusal.Message) with { RetryAfter = refusal.RetryAfter };
         }
 
         var tokens = (await response.Content.ReadFromJsonAsync<AuthTokensResponse>(DaraHttpClient.JsonOptions, cancellationToken))!;

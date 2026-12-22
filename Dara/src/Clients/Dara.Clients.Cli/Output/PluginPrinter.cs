@@ -76,8 +76,7 @@ public sealed class PluginPrinter(ConsoleOutput output)
             lines.Add($"  {notes}");
 
         lines.Add(installation.Settings.Count == 0 ? "  no settings" : "  settings:");
-        lines.AddRange(installation.Settings.Select(s =>
-            $"    {s.Kind} {s.MethodKey}{(s.ParameterName is null ? "" : $" {s.ParameterName} = {s.ValueJson}")}{(s.IsOutdated ? " (outdated, not used)" : "")}"));
+        lines.AddRange(installation.Settings.Select(s => $"    {Describe(s)}{(s.IsOutdated ? " (outdated, not used)" : "")}"));
         lines.Add("  methods of the target release:");
         lines.AddRange(Methods(installation.Methods, "    "));
         output.Lines(lines);
@@ -134,6 +133,12 @@ public sealed class PluginPrinter(ConsoleOutput output)
         }
 
         output.Lines(lines);
+    }
+
+    // one setting, e.g. fixed_parameter_value Weather.Get city = "Oslo"
+    public static string Describe(InstallationSettingResponse setting)
+    {
+        return $"{setting.Kind} {setting.MethodKey}{(setting.ParameterName is null ? "" : $" {setting.ParameterName} = {setting.ValueJson}")}";
     }
 
     private static IEnumerable<string> Methods(IReadOnlyList<MethodResponse> methods, string indent)

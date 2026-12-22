@@ -6,12 +6,14 @@ using Dara.Clients.Sdk;
 using Dara.Clients.Sdk.Configuration;
 using Dara.Clients.Sdk.Events;
 using Dara.Clients.Sdk.Events.Session;
+using Dara.Clients.Sdk.State;
 
 namespace Dara.Clients.Cli.Shell;
 
 // the console of one client instance: the events of the client are printed as they come, a typed line goes through the
 // registry to the runner. exit, the end of the input and Ctrl+C wait up to 10 s for the running tool calls; Program then
-// disposes the client, so no plugin process stays behind
+// disposes the client, so no plugin process stays behind. With redirected input a script reads the exit code: a command or
+// a sign-in that failed gives 1, the commands after it still run; a person at the keyboard saw the error and gets 0
 public sealed class ConsoleShell(
     DaraClient client,
     LaunchOptions launch,
@@ -25,8 +27,10 @@ public sealed class ConsoleShell(
 {
     private static readonly TimeSpan ToolCallsGrace = TimeSpan.FromSeconds(10);
 
-    // stop is cancelled by exit or by the first Ctrl+C; a second Ctrl+C ends the process at once
-    public async Task RunAsync(CancellationTokenSource stop)
+    private bool _failed;
+
+    // stop is cancelled by exit or by the first Ctrl+C; a second Ctrl+C ends the process at once. Returns one of ExitCodes
+    public async Task<int> RunAsync(CancellationTokenSource stop)
     {
         ConsoleCancelEventHandler onCancel = (_, e) =>
         {
@@ -46,15 +50,21 @@ public sealed class ConsoleShell(
             output.Line($"Dara client {launch.Instance}: data in {client.Options.DataFolder}, server {client.Options.ServerUrl}, {mode}");
             try
             {
-                await signIn.RunAsync(launch, stop.Token);
+                _failed = !await signIn.RunAsync(launch, stop.Token);
                 await ReadCommandsAsync(stop.Token);
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested)
             {
                 // Ctrl+C during the sign-in at start
             }
+            catch (InstanceInUseException e)
+            {
+                output.Error($"{e.Message}: --instance <name>");
+                return ExitCodes.InstanceInUse;
+            }
 
             await WaitForToolCallsAsync();
+            return _failed && Console.IsInputRedirected ? ExitCodes.Failed : ExitCodes.Done;
         }
         finally
         {
@@ -85,12 +95,13 @@ public sealed class ConsoleShell(
             if (line is null)
                 return;
 
-            if (!string.IsNullOrWhiteSpace(line))
-                await ExecuteAsync(line, stop);
+            if (!string.IsNullOrWhiteSpace(line) && !await ExecuteAsync(line, stop))
+                _failed = true;
         }
     }
 
-    private async Task ExecuteAsync(string line, CancellationToken stop)
+    // false when the line did not do what it says
+    private async Task<bool> ExecuteAsync(string line, CancellationToken stop)
     {
         IReadOnlyList<string> words;
         try
@@ -100,16 +111,16 @@ public sealed class ConsoleShell(
         catch (CommandUsageException e)
         {
             output.Error(e.Message);
-            return;
+            return false;
         }
 
         if (!registry.TryMatch(words, out var command, out var nameWords))
         {
             output.Error($"Command {words[0]} not found: help lists the commands");
-            return;
+            return false;
         }
 
-        await runner.RunAsync(command, new CommandArguments(words.Skip(nameWords).ToList()), stop);
+        return await runner.RunAsync(command, new CommandArguments(words.Skip(nameWords).ToList()), stop);
     }
 
     private async Task WaitForToolCallsAsync()

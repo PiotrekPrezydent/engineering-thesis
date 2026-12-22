@@ -3,7 +3,8 @@ using System.Text;
 namespace Dara.Clients.Cli.Input;
 
 // splits a typed line into words: words in "..." or '...' stay one argument (single quotes let json be typed as it is),
-// \" is a quote inside double quotes
+// \" is a quote inside double quotes. A quote opens only at the start of a word or of the value of --option=, so the text
+// of a message may have an apostrophe (what's) or a quote inside a word
 public static class CommandLineTokenizer
 {
     public static IReadOnlyList<string> Split(string line)
@@ -35,7 +36,7 @@ public static class CommandLineTokenizer
                 continue;
             }
 
-            if (c is '"' or '\'')
+            if (c is '"' or '\'' && (!inWord || IsOptionWithoutValue(word)))
                 quote = c;
             else
                 word.Append(c);
@@ -49,5 +50,12 @@ public static class CommandLineTokenizer
             words.Add(word.ToString());
 
         return words;
+    }
+
+    // --name= typed so far, the value comes next
+    private static bool IsOptionWithoutValue(StringBuilder word)
+    {
+        var text = word.ToString();
+        return text.StartsWith("--", StringComparison.Ordinal) && text.IndexOf('=') == text.Length - 1;
     }
 }

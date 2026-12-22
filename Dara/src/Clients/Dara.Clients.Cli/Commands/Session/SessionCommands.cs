@@ -34,7 +34,8 @@ public sealed class SessionCommands(DaraClient client, ActingContext acting, Con
         var code = arguments.RequiredText("code");
         arguments.End();
         acting.Clear();
-        problems.PrintSignIn("Registration", await client.RegisterAsync(code, cancellationToken));
+        if (!problems.PrintSignIn("Registration", await client.RegisterAsync(code, cancellationToken)))
+            throw new CommandFailedException();
     }
 
     private async Task LoginAsync(CommandArguments arguments, CancellationToken cancellationToken)
@@ -42,7 +43,8 @@ public sealed class SessionCommands(DaraClient client, ActingContext acting, Con
         var code = arguments.RequiredText("code");
         arguments.End();
         acting.Clear();
-        problems.PrintSignIn("Sign-in", await client.LoginAsync(code, cancellationToken));
+        if (!problems.PrintSignIn("Sign-in", await client.LoginAsync(code, cancellationToken)))
+            throw new CommandFailedException();
     }
 
     // the end of the session is an event, it prints "signed out"
@@ -69,6 +71,7 @@ public sealed class SessionCommands(DaraClient client, ActingContext acting, Con
         catch (Exception e) when (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             output.Error($"could not connect: {e.Message}; the client tries again in the background");
+            throw new CommandFailedException();
         }
     }
 

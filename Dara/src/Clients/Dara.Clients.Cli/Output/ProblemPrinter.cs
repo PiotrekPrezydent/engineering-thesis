@@ -19,7 +19,7 @@ public sealed class ProblemPrinter(ConsoleOutput output)
         if (problem.Rule != null)
             lines.Add($"  rule: {problem.Rule}");
         lines.AddRange(problem.Problems.Select(p => $"  - {p}"));
-        if (Hint(problem.Code) is { } hint)
+        if (Hint(problem.Code, problem.RetryAfter) is { } hint)
             lines.Add($"  {hint}");
         if (problem.TraceId != null)
             lines.Add($"  trace id {problem.TraceId}");
@@ -27,20 +27,21 @@ public sealed class ProblemPrinter(ConsoleOutput output)
         output.Error(string.Join(Environment.NewLine, lines));
     }
 
-    // "Registration" or "Sign-in" refused, with the code of the problem
-    public void PrintSignIn(string what, SignInResult result)
+    // the account and the client, or "Registration" or "Sign-in" refused with the code of the problem; false when refused
+    public bool PrintSignIn(string what, SignInResult result)
     {
         if (result.Succeeded)
         {
             output.Line($"Signed in: account {result.UserId}, client {result.ClientId}");
-            return;
+            return true;
         }
 
         var code = result.ErrorCode is null ? "" : $" ({result.ErrorCode})";
-        output.Error($"{what} refused{code}: {result.Error}{Environment.NewLine}  {Hint(result.ErrorCode) ?? SignInHint}");
+        output.Error($"{what} refused{code}: {result.Error}{Environment.NewLine}  {Hint(result.ErrorCode, result.RetryAfter) ?? SignInHint}");
+        return false;
     }
 
-    private static string? Hint(string? code)
+    private static string? Hint(string? code, TimeSpan? retryAfter)
     {
         return code switch
         {
@@ -61,6 +62,10 @@ public sealed class ProblemPrinter(ConsoleOutput output)
                 "no relation allows it: act for a client that has one (as <clientId>) or get a relation (access mine shows yours)",
             CommonErrorCodes.NotFound => "it does not exist or you have no access to it",
             CommonErrorCodes.InvalidObjectId => "an id in the request is not valid",
+            CommonErrorCodes.InvalidRequest => "the server could not read the request: check the values of the command",
+            CommonErrorCodes.TooManyRequests => retryAfter is { } pause
+                ? $"too many tries: repeat it in {Math.Max(1, Math.Ceiling(pause.TotalSeconds)):0} s"
+                : "too many tries: wait a moment and repeat it",
             CommonErrorCodes.ConcurrencyConflict => "it changed in the meantime: read it again and repeat",
             GroupsErrorCodes.AgentNotConfigured =>
                 "the group has no agent: group agent set <groupId> <configurationId> (configurations are made in the panel)",

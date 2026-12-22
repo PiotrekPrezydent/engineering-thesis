@@ -50,10 +50,7 @@ public sealed class ConsolePrompt(ConsoleOutput output)
             return true;
 
         if (Console.IsInputRedirected)
-        {
-            output.Error($"{question}: add --yes, the input is redirected");
-            return false;
-        }
+            throw new CommandUsageException($"{question}: add --yes, the input is redirected");
 
         output.ShowPrompt($"{question} [y/N] ");
         string? answer;

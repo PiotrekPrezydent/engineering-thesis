@@ -7,7 +7,9 @@ namespace Dara.Clients.Cli.Startup;
 // the arguments of the command line, as --key value or --key=value:
 //   --instance <name>          the folder of the client (%LOCALAPPDATA%/Dara/<name>, "default" without it), so two
 //                              clients run on one computer
-//   --server <url>             another server than http://127.0.0.1:5273
+//   --server <url>             another server than http://127.0.0.1:5273; https, or http on this computer
+//   --allow-http               accepts http to another computer: the tokens and the plugins go as plain text (a closed
+//                              test network)
 //   --login-code <code>        sign in at start with a login code (the saved session is replaced); - reads it from stdin
 //   --register-code <code>     register a new client at start with a registration code; - reads it from stdin
 //   --name <name>              the name a new client registers with (the server picks one without it)
@@ -18,6 +20,7 @@ namespace Dara.Clients.Cli.Startup;
 public sealed record LaunchOptions(
     string Instance,
     Uri? ServerUrl,
+    bool AllowHttp,
     string? LoginCode,
     string? RegisterCode,
     string? Name,
@@ -27,6 +30,7 @@ public sealed record LaunchOptions(
     private const string Isolated = "--isolated-console";
     private const string NotIsolated = "--no-isolated-console";
     private const string Verbose = "--verbose";
+    private const string AllowHttpKey = "--allow-http";
     private const string InstanceKey = "--instance";
     private const string Server = "--server";
     private const string LoginCodeKey = "--login-code";
@@ -34,7 +38,7 @@ public sealed record LaunchOptions(
     private const string NameKey = "--name";
     private const string LogLevelKey = "--log-level";
 
-    private static readonly string[] Switches = [Isolated, NotIsolated, Verbose];
+    private static readonly string[] Switches = [Isolated, NotIsolated, Verbose, AllowHttpKey];
     private static readonly string[] Valued = [InstanceKey, Server, LoginCodeKey, RegisterCodeKey, NameKey, LogLevelKey];
 
     // a code given as - comes as the next line of stdin, so it does not show in the list of processes
@@ -89,6 +93,10 @@ public sealed record LaunchOptions(
             && (!Uri.TryCreate(serverText, UriKind.Absolute, out server) || server.Scheme is not ("http" or "https")))
             return Fail($"{Server} takes an http or https address, e.g. http://127.0.0.1:5273", out error);
 
+        var allowHttp = switches.Contains(AllowHttpKey);
+        if (server != null && !allowHttp && !DaraClientOptions.IsSecure(server))
+            return Fail($"{server} sends the tokens and the plugins as plain text: use https, or accept it with {AllowHttpKey}", out error);
+
         if (switches.Contains(Isolated) && switches.Contains(NotIsolated))
             return Fail($"{Isolated} and {NotIsolated} exclude each other", out error);
 
@@ -106,7 +114,7 @@ public sealed record LaunchOptions(
             return false;
 
         var name = values.GetValueOrDefault(NameKey)?.Trim();
-        options = new LaunchOptions(instance, server, loginCode, registerCode, string.IsNullOrEmpty(name) ? null : name,
+        options = new LaunchOptions(instance, server, allowHttp, loginCode, registerCode, string.IsNullOrEmpty(name) ? null : name,
             execution, level);
         return true;
     }

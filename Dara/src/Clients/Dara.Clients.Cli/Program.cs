@@ -28,7 +28,7 @@ public static class Program
         if (!LaunchOptions.TryParse(args, Console.In, out var launch, out var error))
         {
             Console.Error.WriteLine(error);
-            return 2;
+            return ExitCodes.WrongArguments;
         }
 
         // the logs go to stderr, so they stay apart from the output of the commands
@@ -46,7 +46,8 @@ public static class Program
             Kind = ClientKinds.PluginHost,
             AppType = "Pc",
             Name = launch.Name,
-            PluginExecution = launch.PluginExecution
+            PluginExecution = launch.PluginExecution,
+            AllowInsecureHttp = launch.AllowHttp
         };
         await using var client = new DaraClient(options, loggers);
 
@@ -80,7 +81,6 @@ public static class Program
         var shell = new ConsoleShell(client, launch, new StartupSignIn(client, output, problems), registry,
             new CommandRunner(client, output, problems), acting, new EventPrinter(output),
             new ExecutionPlanWatcher(client, runs, output), output);
-        await shell.RunAsync(stop);
-        return 0;
+        return await shell.RunAsync(stop);
     }
 }

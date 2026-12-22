@@ -9,10 +9,12 @@ using Dara.Contracts.Plugins.Values;
 namespace Dara.Clients.Cli.Commands.Plugins;
 
 // the plugin installations of this client (or of the client of as): install, the consent to an update, the settings
-// and uninstall. The settings are sent as a whole list, so a change reads the installation first; outdated settings do
-// not fit the target release and are left out
+// and uninstall. The settings are sent as a whole list, so a change reads the installation first; the server takes no
+// outdated ones (they do not fit the target release), so a change that would lose them needs --drop-outdated
 public sealed class InstallationCommands(ActingContext acting, PluginPrinter printer, ConsoleOutput output) : ICommandSet
 {
+    private const string DropOutdated = "drop-outdated";
+
     public IEnumerable<ConsoleCommand> Commands =>
     [
         new("installs", "installs", "the plugin installations of this client", ListAsync),
@@ -21,13 +23,16 @@ public sealed class InstallationCommands(ActingContext acting, PluginPrinter pri
         new("install", "install <pluginId>", "installs a plugin on this client", InstallAsync),
         new("install target", "install target <installationId> <releaseId>",
             "the consent to an update: the release the client is to have from now on", TargetAsync),
-        new("install disable", "install disable <installationId> <method>", "the model does not see the method", DisableAsync),
-        new("install enable", "install enable <installationId> <method>", "the model sees the method again", EnableAsync),
-        new("install default", "install default <installationId> <method> <parameter> <value>",
+        new("install disable", "install disable <installationId> <method> [--drop-outdated]", "the model does not see the method",
+            DisableAsync),
+        new("install enable", "install enable <installationId> <method> [--drop-outdated]", "the model sees the method again",
+            EnableAsync),
+        new("install default", "install default <installationId> <method> <parameter> <value> [--drop-outdated]",
             "a value the model may leave out; text as typed, other types as json", DefaultAsync),
-        new("install fixed", "install fixed <installationId> <method> <parameter> <value>",
+        new("install fixed", "install fixed <installationId> <method> <parameter> <value> [--drop-outdated]",
             "a value the model does not see and cannot change; text as typed, other types as json", FixedAsync),
-        new("install unset", "install unset <installationId> <method> <parameter>", "removes the value of a parameter", UnsetAsync),
+        new("install unset", "install unset <installationId> <method> <parameter> [--drop-outdated]",
+            "removes the value of a parameter", UnsetAsync),
         new("uninstall", "uninstall <installationId>", "removes a plugin installation from this client", UninstallAsync)
     ];
 
@@ -69,10 +74,11 @@ public sealed class InstallationCommands(ActingContext acting, PluginPrinter pri
 
     private Task DisableAsync(CommandArguments arguments, CancellationToken cancellationToken)
     {
+        var dropOutdated = arguments.Flag(DropOutdated);
         var installationId = arguments.RequiredGuid("installationId");
         var method = arguments.RequiredText("method");
         arguments.End();
-        return ChangeSettingsAsync(installationId, $"method {method} disabled", (installation, settings) =>
+        return ChangeSettingsAsync(installationId, dropOutdated, $"method {method} disabled", (installation, settings) =>
         {
             FindMethod(installation, method);
             settings.RemoveAll(s => s.MethodKey == method && s.ParameterName is null);
@@ -82,12 +88,15 @@ public sealed class InstallationCommands(ActingContext acting, PluginPrinter pri
 
     private Task EnableAsync(CommandArguments arguments, CancellationToken cancellationToken)
     {
+        var dropOutdated = arguments.Flag(DropOutdated);
         var installationId = arguments.RequiredGuid("installationId");
         var method = arguments.RequiredText("method");
         arguments.End();
-        return ChangeSettingsAsync(installationId, $"method {method} enabled", (_, settings) =>
+        return ChangeSettingsAsync(installationId, dropOutdated, $"method {method} enabled", (installation, settings) =>
         {
-            if (settings.RemoveAll(s => s.MethodKey == method && s.Kind == InstallationSettingKinds.DisableMethod) == 0)
+            // an outdated one is not in the list any more, so it goes away with the others
+            if (settings.RemoveAll(s => s.MethodKey == method && s.Kind == InstallationSettingKinds.DisableMethod) == 0
+                && !installation.Settings.Any(s => s.IsOutdated && s.MethodKey == method && s.Kind == InstallationSettingKinds.DisableMethod))
                 throw new CommandUsageException($"the method {method} is not disabled");
         }, cancellationToken);
     }
@@ -104,13 +113,15 @@ public sealed class InstallationCommands(ActingContext acting, PluginPrinter pri
 
     private Task UnsetAsync(CommandArguments arguments, CancellationToken cancellationToken)
     {
+        var dropOutdated = arguments.Flag(DropOutdated);
         var installationId = arguments.RequiredGuid("installationId");
         var method = arguments.RequiredText("method");
         var parameter = arguments.RequiredText("parameter");
         arguments.End();
-        return ChangeSettingsAsync(installationId, $"value of {method} {parameter} removed", (_, settings) =>
+        return ChangeSettingsAsync(installationId, dropOutdated, $"value of {method} {parameter} removed", (installation, settings) =>
         {
-            if (settings.RemoveAll(s => s.MethodKey == method && s.ParameterName == parameter) == 0)
+            if (settings.RemoveAll(s => s.MethodKey == method && s.ParameterName == parameter) == 0
+                && !installation.Settings.Any(s => s.IsOutdated && s.MethodKey == method && s.ParameterName == parameter))
                 throw new CommandUsageException($"the parameter {parameter} of {method} has no value");
         }, cancellationToken);
     }
@@ -125,11 +136,12 @@ public sealed class InstallationCommands(ActingContext acting, PluginPrinter pri
 
     private Task SetValueAsync(CommandArguments arguments, string kind, string what, CancellationToken cancellationToken)
     {
+        var dropOutdated = arguments.Flag(DropOutdated);
         var installationId = arguments.RequiredGuid("installationId");
         var method = arguments.RequiredText("method");
         var parameterName = arguments.RequiredText("parameter");
         var typed = arguments.Rest("value");
-        return ChangeSettingsAsync(installationId, $"{what} value of {method} {parameterName} set", (installation, settings) =>
+        return ChangeSettingsAsync(installationId, dropOutdated, $"{what} value of {method} {parameterName} set", (installation, settings) =>
         {
             var parameter = FindMethod(installation, method).Parameters.FirstOrDefault(p => p.Name == parameterName)
                             ?? throw new CommandUsageException($"the method {method} has no parameter {parameterName}");
@@ -138,11 +150,20 @@ public sealed class InstallationCommands(ActingContext acting, PluginPrinter pri
         }, cancellationToken);
     }
 
-    // reads the installation, changes its current settings and sends the whole list
-    private async Task ChangeSettingsAsync(Guid installationId, string done,
+    // reads the installation, changes its current settings and sends the whole list; with outdated settings and without the
+    // consent to lose them nothing is sent
+    private async Task ChangeSettingsAsync(Guid installationId, bool dropOutdated, string done,
         Action<InstallationResponse, List<InstallationSettingRequest>> change, CancellationToken cancellationToken)
     {
         var installation = await acting.Api.Installations.GetAsync(installationId, cancellationToken);
+        var outdated = installation.Settings.Where(s => s.IsOutdated).ToList();
+        if (outdated.Count > 0 && !dropOutdated)
+        {
+            var lost = string.Join("; ", outdated.Select(PluginPrinter.Describe));
+            throw new CommandUsageException($"the change would remove the outdated settings of installation {installationId} ({lost}); "
+                + $"add --{DropOutdated} to accept it");
+        }
+
         var settings = installation.Settings
             .Where(s => !s.IsOutdated)
             .Select(s => new InstallationSettingRequest(s.Kind, s.MethodKey, s.ParameterName, s.ValueJson))
@@ -150,10 +171,9 @@ public sealed class InstallationCommands(ActingContext acting, PluginPrinter pri
         change(installation, settings);
 
         await acting.Api.Installations.ChangeSettingsAsync(installationId, settings, cancellationToken);
-        var outdated = installation.Settings.Count(s => s.IsOutdated);
-        output.Line(outdated == 0
+        output.Line(outdated.Count == 0
             ? $"installation {installationId}: {done}"
-            : $"installation {installationId}: {done}; {outdated} outdated settings were left out");
+            : $"installation {installationId}: {done}; {outdated.Count} outdated settings removed");
     }
 
     private static MethodResponse FindMethod(InstallationResponse installation, string method)
