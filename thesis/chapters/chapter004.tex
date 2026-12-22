@@ -224,9 +224,56 @@ Po każdej zmianie instalacji moduł \textit{Plugins} publikuje zdarzenie integr
 
 \section{Implementacja przepływu przetwarzania zapytań użytkownika}
 \label{sec:przeplyw_zapytan}
+Kolejność działań od wysłania polecenia do odczytu odpowiedzi opisano w~podrozdziale~\ref{subsec:przebieg_polecenia} i~przedstawiono na rysunku~\ref{fig:przebieg}. Poniżej omówiono implementację dwóch z~nich: budowy zapytania do modelu językowego oraz zamiany jego odpowiedzi na plan.
 
 \subsection{Agregacja metadanych i~budowa kontekstu zapytania}
 \label{subsec:budowa_kontekstu}
+Zapytanie do modelu powstaje z~danych zapisanych w~przebiegu. Do kopii stanu grupy trafiają urządzenia, które w~chwili wysłania polecenia są podłączone, nie zostały odwołane i~mają co najmniej jedną funkcję. Brak takich urządzeń nie jest błędem. Lista funkcji jest wtedy pusta, a~model może odpowiedzieć tekstem.
+
+Funkcje wszystkich urządzeń tworzą jedną listę, więc ich nazwy nie mogą się powtarzać. Ta sama wtyczka bywa zainstalowana na kilku urządzeniach, dlatego klucz \texttt{Klasa.Metoda} nie wystarcza. Klasa \texttt{ToolAliasBuilder} nadaje funkcjom nazwy w~postaci \texttt{[KLIENT]\_[KLASA]\_[METODA]}, na przykład \mbox{\texttt{BobsPhone\_FileTools\_SaveFile}}. Z~nazwy urządzenia usuwane są odstępy, znaki diakrytyczne i~znaki specjalne. Nazwa funkcji ma najwyżej 64 znaki i~zawiera wyłącznie litery, cyfry oraz podkreślenia, ponieważ taki zapis przyjmują wszyscy obsługiwani dostawcy modeli. Jeżeli dwa urządzenia nazywają się tak samo, do drugiej nazwy dopisywany jest numer. Nazwy powstają na potrzeby jednego zapytania i~nie są zapisywane w~bazie danych.
+
+Każdą funkcję reprezentuje obiekt klasy \texttt{PlanningToolFunction}, która dziedziczy po typie \texttt{AIFunctionDeclaration} z~biblioteki \texttt{Microsoft.Extensions.AI}. Typ ten opisuje funkcję, lecz nie pozwala jej wywołać~\cite{microsoft2026aifunctiondeclaration}. Sposób wypełnienia opisu przedstawia listing~\ref{lst:deklaracja_narzedzia}.
+
+% źródło: Dara/src/Modules/Groups/Dara.Modules.Groups.Infrastructure/AgentRuns/Planning/PlanningToolFunction.cs:16-25
+\begin{lstlisting}[style=csharp, caption={Deklaracja funkcji przekazywana modelowi językowemu}, label=lst:deklaracja_narzedzia]
+public PlanningToolFunction(
+    RunTool tool, MemberSnapshot executor, string alias)
+{
+    _tool = tool;
+    Name = alias;
+    Description = string.IsNullOrWhiteSpace(tool.Description)
+        ? $"{tool.ToolId.MethodKey} (device: {executor.Name})"
+        : $"{tool.Description} (device: {executor.Name})";
+    JsonSchema = ToolJsonSchema.Build(tool);
+    ReturnJsonSchema = ToolJsonSchema.BuildReturns(tool);
+}
+\end{lstlisting}
+
+Opis kończy się nazwą urządzenia w~oryginalnej postaci, ponieważ ta umieszczona w~nazwie funkcji mogła zostać uproszczona. Funkcja, której nikt nie opisał, przekazywana jest z~samym kluczem, więc model musi się wtedy domyślić jej działania z~nazwy.
+
+Parametry funkcji opisuje schemat JSON (ang. \textit{JSON Schema}), czyli dokument określający dopuszczalną budowę danych w~tym formacie~\cite{wright2022jsonschema}. Klasa \texttt{ToolJsonSchema} tworzy go z~obiektów \texttt{TypeDescriptor} za pomocą standardowych słów kluczowych~\cite{wright2022validation}. Zapisuje w~ten sposób typ wartości, zakres liczb, długość i~wzorzec tekstu, listę dozwolonych wartości oraz nazwy parametrów wymaganych. Listing~\ref{lst:schemat_funkcji} przedstawia schemat funkcji \texttt{Wait} z~listingu~\ref{lst:wtyczka}. Schemat uzyskano, uruchamiając kod serwera, a~w~listingu skrócono jedynie opis parametru.
+
+% źródło: uruchomienie (odczyt Dara.Plugins.Clock.dll, dokumentacja wtyczki, ToolJsonSchema.Build)
+\begin{lstlisting}[style=csharp, language={}, caption={Schemat parametrów funkcji \texttt{Wait}}, label=lst:schemat_funkcji]
+{
+  "type": "object",
+  "properties": {
+    "seconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 600,
+      "description": "How many seconds to wait, ..."
+    }
+  },
+  "required": ["seconds"]
+}
+\end{lstlisting}
+
+Zakres z~atrybutu \texttt{Range} stał się wartościami \texttt{minimum} i~\texttt{maximum}. W~schemacie nie ma natomiast parametru \texttt{maxWaitSeconds}, ponieważ dokumentacja wtyczki oznacza go jako ukryty. Tak samo traktowany jest parametr, któremu użytkownik nadał stałą wartość dla swojej instalacji. Dopisuje ją urządzenie podczas wywołania, a~model nie wie o~istnieniu takiego parametru.
+
+Zapytanie składa się z~listy funkcji i~dwóch wiadomości. Pierwsza z~nich jest instrukcją systemową: stałym tekstem w~języku angielskim, który wyjaśnia modelowi zasady planowania. Model ma podać wszystkie wywołania w~jednej odpowiedzi, a~wyniki wcześniejszych kroków zastępować znacznikiem \mbox{\texttt{\{\{result:N\}\}}}. Instrukcja zawiera również spis urządzeń z~nazwami ich funkcji oraz dziewięć reguł. Zabraniają one między innymi wymyślania funkcji spoza listy i~zakładania, że dwa urządzenia mają takie same pliki. Tekst przygotowany przez właściciela agenta dopisywany jest na końcu instrukcji, dlatego uzupełnia zasady serwera, a~nie je zastępuje.
+
+Druga wiadomość zawiera polecenie w~postaci \texttt{[NAZWA] : [TEKST]}, gdzie nazwa oznacza urządzenie autora. Do zapytania nie są dołączane wcześniejsze wiadomości z~grupy ani wyniki wykonanych funkcji. Ogranicza to ilość danych przekazywanych dostawcy modelu, ale każde polecenie musi być zrozumiałe bez znajomości dotychczasowej rozmowy.
 
 \subsection{Wykorzystanie Semantic Kernel do parsowania poleceń}
 \label{subsec:parsowanie_polecen}
