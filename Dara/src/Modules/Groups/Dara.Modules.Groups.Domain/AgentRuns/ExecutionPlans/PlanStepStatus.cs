@@ -9,6 +9,6 @@ public enum PlanStepStatus
     Completed,
     // the call was rejected, failed or had no result in time, or a value filled from results did not fit and there was no call
     Failed,
-    // an earlier step failed or the run was cancelled
+    // the plan was rejected, an earlier step failed or the run was cancelled
     Cancelled
 }

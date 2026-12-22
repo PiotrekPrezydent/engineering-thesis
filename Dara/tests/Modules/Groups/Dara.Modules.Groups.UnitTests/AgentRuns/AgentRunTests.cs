@@ -166,14 +166,18 @@ public class AgentRunTests
     public void AuthorRejectsTheWholePlan()
     {
         var run = _samples.Start();
-        run.CreatePlan([_samples.Call("Network.Ping")], TokenUsage.None);
+        run.CreatePlan([_samples.Call("Network.Ping"), _samples.Call("Battery.GetLevel")], TokenUsage.None);
         run.ClearDomainEvents();
 
         run.RejectPlan(_samples.PhoneClient.Id);
 
         Assert.Equal(AgentRunStatus.Rejected, run.Status);
         Assert.NotNull(run.EndedAt);
-        Assert.IsType<AgentRunRejectedDomainEvent>(Assert.Single(run.DomainEvents));
+        Assert.All(run.Plan!.Steps, s => Assert.Equal(PlanStepStatus.Cancelled, s.Status));
+        Assert.Equal([(1, PlanStepStatus.Cancelled), (2, PlanStepStatus.Cancelled)],
+            run.DomainEvents.OfType<PlanStepChangedDomainEvent>().Select(e => (e.Number, e.Status)));
+        Assert.Equal(3, run.DomainEvents.Count);
+        Assert.IsType<AgentRunRejectedDomainEvent>(run.DomainEvents.Last());
         Assert.False(run.CanRequestStep(Step(run, 1).ToolCallId));
     }
 

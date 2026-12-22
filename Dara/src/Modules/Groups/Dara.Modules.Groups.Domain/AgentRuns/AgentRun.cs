@@ -143,6 +143,8 @@ public class AgentRun : Entity, IAggregateRoot
         CheckRule(new OnlyAuthorCanDecideAboutPlanRule(AuthorId, deciderId));
         CheckRule(new AgentRunMustBeInStatusRule(Status, "reject the plan", AgentRunStatus.AwaitingApproval));
 
+        CancelPendingSteps();
+
         Status = AgentRunStatus.Rejected;
         DecidedAt = DateTime.UtcNow;
         EndedAt = DecidedAt;

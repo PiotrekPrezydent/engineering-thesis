@@ -76,7 +76,7 @@ public class ExecutionPlan : Entity
         return arguments;
     }
 
-    // after a failure or a cancel, steps not requested yet will never run
+    // after a rejection, a failure or a cancel, steps not requested yet will never run
     internal IReadOnlyList<PlanStep> CancelPending()
     {
         var pending = _steps.Where(s => s.Status == PlanStepStatus.Pending).OrderBy(s => s.Number).ToList();
