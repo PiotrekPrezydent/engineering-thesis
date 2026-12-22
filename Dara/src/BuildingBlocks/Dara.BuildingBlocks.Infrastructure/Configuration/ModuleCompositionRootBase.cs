@@ -22,6 +22,7 @@ using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Services;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Persistence;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Services;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
+using Dara.BuildingBlocks.Infrastructure.Messaging.Retention;
 using Dara.BuildingBlocks.Infrastructure.Processing.Commands;
 using Dara.BuildingBlocks.Infrastructure.Processing.DomainEvents;
 using Dara.BuildingBlocks.Integration;
@@ -159,7 +160,8 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot, IDispo
         ReadMessagingSection(builder, ModuleSection.GetSection("Messaging"));
     }
 
-    // retry changes only with both of its delays in the same section, its limit of attempts there is optional
+    // retry changes only with both of its delays in the same section, its limit of attempts there is optional;
+    // retention changes only with its three times in the same section
     private static void ReadMessagingSection(ModuleMessagingConfiguration.ModuleMessagingConfigurationBuilder builder, IConfiguration section)
     {
         if (section.GetValue<int?>(nameof(ModuleMessagingConfiguration.BatchSize)) is { } batchSize)
@@ -172,6 +174,9 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot, IDispo
             builder.WithInternalCommandsLookahead(lookahead);
         if (section.GetValue<TimeSpan?>("Retry:BaseDelay") is { } baseDelay && section.GetValue<TimeSpan?>("Retry:MaxDelay") is { } maxDelay)
             builder.WithRetry(new RetryPolicy(baseDelay, maxDelay, section.GetValue<int?>("Retry:MaxAttempts") ?? RetryPolicy.DefaultMaxAttempts));
+        if (section.GetValue<TimeSpan?>("Retention:Processed") is { } processed && section.GetValue<TimeSpan?>("Retention:Inbox") is { } inbox
+            && section.GetValue<TimeSpan?>("Retention:Interval") is { } interval)
+            builder.WithRetention(new RetentionPolicy(processed, inbox, interval));
         if (section.GetSection(nameof(ModuleMessagingConfiguration.ConcurrencyLimits)).Get<Dictionary<string, int>>() is { Count: > 0 } limits)
             builder.WithConcurrencyLimits(limits);
     }

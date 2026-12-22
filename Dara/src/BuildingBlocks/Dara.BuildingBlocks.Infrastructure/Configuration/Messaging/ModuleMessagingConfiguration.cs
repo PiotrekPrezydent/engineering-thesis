@@ -8,6 +8,7 @@ using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Persistence;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Services;
 using Dara.Analyzers.Attributes;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
+using Dara.BuildingBlocks.Infrastructure.Messaging.Retention;
 
 namespace Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
 
@@ -43,6 +44,8 @@ public partial class ModuleMessagingConfiguration : IVisitable<ModuleMessagingCo
     public TimeSpan IdleTimeout { get; set; } = TimeSpan.FromSeconds(30);
 
     public RetryPolicy Retry { get; set; } = new(TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(5));
+
+    public RetentionPolicy Retention { get; set; } = new(TimeSpan.FromDays(7), TimeSpan.FromDays(30), TimeSpan.FromHours(1));
 
     // internal commands of the module executed at once
     public int InternalCommandsParallelism { get; set; } = 4;

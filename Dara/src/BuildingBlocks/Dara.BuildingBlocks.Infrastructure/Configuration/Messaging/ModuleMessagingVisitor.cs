@@ -14,6 +14,7 @@ using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Mapping;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Persistence;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Services;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
+using Dara.BuildingBlocks.Infrastructure.Messaging.Retention.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -71,10 +72,12 @@ public class ModuleMessagingVisitor : IVisitor<ModuleMessagingConfiguration>
         _services.AddSingleton<OutboxBackgroundWorker>();
         _services.AddSingleton<InboxBackgroundWorker>();
         _services.AddSingleton<InternalCommandsBackgroundWorker>();
+        _services.AddSingleton<ProcessedMessagesCleaner>();
 
         // the host reads the workers of the module as its hosted services (AddModule of the api)
         _services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<OutboxBackgroundWorker>());
         _services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<InboxBackgroundWorker>());
         _services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<InternalCommandsBackgroundWorker>());
+        _services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<ProcessedMessagesCleaner>());
     }
 }
