@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace Dara.Clients.Web.Api.Http;
 
 // the one transport of the panel: same origin, the browser sends the cookie itself, json by PanelJson; every call
-// carries X-Act-As of ActingClientState (not the sign-in and the antiforgery token), a 409 that clears by itself is sent
+// carries X-Act-As of ActingClientState (not the routes of the account and its clients), a 409 that clears by itself is sent
 // again (TransientConflicts), a refused request is an ApiResult, and a 401 of a signed-in panel opens the login page
 public sealed class PanelHttp(HttpClient http, NavigationManager navigation, IServiceProvider services, ILogger<PanelHttp> logger)
 {
@@ -130,7 +130,7 @@ public sealed class PanelHttp(HttpClient http, NavigationManager navigation, ISe
     // the header of the client the call acts for; a header set by the caller stays
     private void AddActAs(HttpRequestMessage message, string path, Guid? actAs)
     {
-        if (message.Headers.Contains(ApiHeaders.ActAs) || IsSessionOnly(path))
+        if (message.Headers.Contains(ApiHeaders.ActAs) || IsAccountRoute(path))
             return;
 
         var clientId = actAs ?? Acting.ActingClientId;
@@ -149,8 +149,15 @@ public sealed class PanelHttp(HttpClient http, NavigationManager navigation, ISe
     // sign-in and logout answer 401 for a wrong login, which is no lost session
     private static bool IsSignIn(string path) => path.StartsWith(AuthRoutes.Prefix + "/", StringComparison.Ordinal);
 
-    // sign-in and the antiforgery token belong to the cookie session, never to a client the panel acts for
-    private static bool IsSessionOnly(string path) => IsSignIn(path) || path == AccountRoutes.Antiforgery;
+    // the sign-in, the account and the management of its clients belong to the main client: a client the panel acts for
+    // may not change them, and they must answer after that client was revoked
+    private static bool IsAccountRoute(string path)
+        => IsSignIn(path)
+            || IsUnder(path, AccountRoutes.Prefix)
+            || (IsUnder(path, ClientRoutes.Prefix) && path != ClientRoutes.Me);
+
+    private static bool IsUnder(string path, string prefix)
+        => path == prefix || path.StartsWith(prefix + "/", StringComparison.Ordinal);
 
     // a 401 of a signed-in panel: the session ended on the server, so the panel forgets it and opens the login page;
     // before the first read of the account a 401 only says that nobody is signed in

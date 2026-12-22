@@ -10,7 +10,7 @@
 
 @* the third step of the owner's view: one client of the account. The account routes give its name, state, codes and
    revocation; its groups, installations and tool calls are the client's own resources, read with X-Act-As of this
-   client, which the server takes today only for the own client of the session *@
+   client *@
 @if (loading)
 {
     <Loading />
@@ -282,7 +282,7 @@ else
             Reload(loading ? LoadAsync : part);
     }
 
-    // the server answers with the client or refuses (today every client but the own one of the session)
+    // the server answers with the client or refuses, then nothing changes
     private async Task ControlAsync()
     {
         acting = true;

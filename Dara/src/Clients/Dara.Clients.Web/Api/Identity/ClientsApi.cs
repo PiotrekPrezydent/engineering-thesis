@@ -11,7 +11,7 @@ public sealed class ClientsApi(PanelHttp http)
     public Task<ApiResult<List<ClientResponse>>> GetListAsync(bool includeRevoked = true, CancellationToken cancellation = default)
         => http.GetListAsync<ClientResponse>(ClientRoutes.Clients(includeRevoked), cancellation);
 
-    // the api has no read of one client, so the client is found in the list of the account (revoked ones included)
+    // found in the list of the account: the pages also show a revoked client, which the read of one client refuses
     public async Task<ApiResult<ClientResponse>> FindAsync(Guid clientId, CancellationToken cancellation = default)
     {
         var result = await GetListAsync(includeRevoked: true, cancellation);

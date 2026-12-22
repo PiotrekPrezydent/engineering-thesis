@@ -1,7 +1,6 @@
 # manual checks of the clients of an account; sign in the panel first (Auth.http, the cookie dara.account), the
 # https profile of the api; ids come from the answers; a client registers itself with a registration code (Auth.http),
-# so there is no create here. One client is read from the list: GET /clients/{clientId} waits for the permission
-# get_client
+# so there is no create here
 @host = https://localhost:7105
 @clientId = paste-a-client-id
 @accessToken = paste-an-access-token
@@ -15,6 +14,9 @@ GET {{host}}/clients?includeRevoked=true
 ### the client reads itself: kind, name, whether it is the main one
 GET {{host}}/clients/me
 Authorization: Bearer {{accessToken}}
+
+### one client of the account; a client of another account, a revoked one and an unknown id are the same 404
+GET {{host}}/clients/{{clientId}}
 
 ### rename; the main client keeps its name (409 main_client)
 PATCH {{host}}/clients/{{clientId}}
@@ -36,7 +38,7 @@ Content-Type: application/json
 
 { "name": "Bob-Phone-2" }
 
-### act for another client: X-Act-As waits for the permission act_as_client, so for now only the own client id is
-### taken and any other is 400 invalid_act_as
+### act for another client of the account: the answer is that client. Any id the session may not act for (another
+### account, revoked, unknown, not a guid, any other client for a device) is the same 400 invalid_act_as
 GET {{host}}/clients/me
 X-Act-As: {{clientId}}

@@ -1,7 +1,8 @@
 @implements IDisposable
 @inject ActingClientState Acting
 
-@* drawn only while the panel acts for another client: every list, call and the hub are that client's then *@
+@* drawn only while the panel acts for another client: every list, call and the hub are that client's
+   then, only the account and its clients are managed as the main client *@
 @if (Acting.ActingClient is { } client)
 {
     <div class="acting-bar" role="status">

@@ -17,8 +17,8 @@ public sealed class ActingClientState(ClientsApi clients, IJSRuntime js)
     public Guid? ActingClientId => ActingClient?.ClientId;
     public event Action? Changed;
 
-    // asks the server for the client with the new header and switches only after a 200; a refusal (today the server
-    // takes no client but the own one of the session: 400 invalid_act_as) changes nothing and comes back as the problem
+    // asks the server for the client with the new header and switches only after a 200; a refusal (400 invalid_act_as)
+    // changes nothing and comes back as the problem
     public async Task<ApiProblem?> ActAsAsync(Guid clientId, CancellationToken cancellation = default)
     {
         var result = await clients.GetMeAsync(clientId, cancellation);
