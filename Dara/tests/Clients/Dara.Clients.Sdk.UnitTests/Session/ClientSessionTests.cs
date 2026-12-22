@@ -30,7 +30,7 @@ public class ClientSessionTests
 
         Assert.Equal(SignInResult.Success(UserId, ClientId), result);
         Assert.Equal(new ClientState(UserId, ClientId, "refresh-1"), store.State);
-        Assert.Equal("access-refresh-1", await session.GetAccessTokenAsync());
+        Assert.Equal("access-refresh-1", await session.GetAccessTokenAsync(Token));
     }
 
     [Fact]
@@ -43,10 +43,10 @@ public class ClientSessionTests
         Assert.True(await session.ResumeAsync(Token));
         Assert.Equal(ClientId, session.ClientId);
 
-        Assert.Equal("access-refresh-2", await session.GetAccessTokenAsync());
+        Assert.Equal("access-refresh-2", await session.GetAccessTokenAsync(Token));
         Assert.Equal("refresh-2", store.State!.RefreshToken);
         // the new access token is valid for an hour, no second refresh
-        Assert.Equal("access-refresh-2", await session.GetAccessTokenAsync());
+        Assert.Equal("access-refresh-2", await session.GetAccessTokenAsync(Token));
         Assert.Equal(1, server.Calls(AuthRoutes.Refresh));
     }
 
@@ -64,7 +64,7 @@ public class ClientSessionTests
         session.Ended += (code, reason) => (endedCode, ended) = (code, reason);
         await session.ResumeAsync(Token);
 
-        Assert.Null(await session.GetAccessTokenAsync());
+        Assert.Null(await session.GetAccessTokenAsync(Token));
 
         Assert.False(session.IsSignedIn);
         Assert.Null(store.State);
@@ -80,7 +80,7 @@ public class ClientSessionTests
         var session = Session(server, store);
         await session.ResumeAsync(Token);
 
-        await Assert.ThrowsAsync<HttpRequestException>(session.GetAccessTokenAsync);
+        await Assert.ThrowsAsync<HttpRequestException>(() => session.GetAccessTokenAsync(Token));
 
         Assert.True(session.IsSignedIn);
         Assert.Equal("refresh-1", store.State!.RefreshToken);
