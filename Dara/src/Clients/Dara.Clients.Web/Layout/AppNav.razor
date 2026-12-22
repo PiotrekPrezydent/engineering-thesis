@@ -19,12 +19,18 @@
     <div class="app-nav-bottom">
         <span class="label">signed in as</span>
         <span class="app-nav-login">@Account.Current?.Login</span>
-        <button type="button" class="btn btn-secondary btn-small" @onclick="LogOutAsync">Log out</button>
+        <button type="button" class="btn btn-secondary btn-small @(signingOut ? "is-busy" : "")" disabled="@signingOut" @onclick="LogOutAsync">Log out</button>
+        @if (signOutProblem is not null)
+        {
+            <p class="help help-error" role="alert">You are still signed in. @signOutProblem.Message</p>
+        }
     </div>
 </aside>
 
 @code {
     private bool open;
+    private bool signingOut;
+    private ApiProblem? signOutProblem;
 
     // one area of the panel: its page lives at /my/{Segment}; Related are other first segments that belong to it
     public sealed record NavItem(string Label, string Segment, params string[] Related)
@@ -67,8 +73,19 @@
 
     private async Task LogOutAsync()
     {
-        await Account.SignOutAsync();
-        Navigation.NavigateTo("login", forceLoad: true);
+        signingOut = true;
+        signOutProblem = null;
+        try
+        {
+            signOutProblem = await Account.SignOutAsync();
+        }
+        finally
+        {
+            signingOut = false;
+        }
+
+        if (signOutProblem is null)
+            Navigation.NavigateTo("login", forceLoad: true);
     }
 
     public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;

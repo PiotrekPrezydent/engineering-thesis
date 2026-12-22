@@ -8,7 +8,7 @@ namespace Dara.Clients.Web.Session;
 // the account of the panel cookie and its main client (the panel itself); Current is null when signed out;
 // every call goes through the api classes, the session has no HttpClient of its own; signing out stops the hub
 public sealed class AccountSession(AuthApi auth, AccountApi accounts, ClientsApi clients, AntiforgeryTokenStore antiforgery,
-    ActingClientState acting, PanelHub hub)
+    ActingClientState acting, PanelHub hub, CrumbNames names)
 {
     private Task? loading;
 
@@ -30,6 +30,10 @@ public sealed class AccountSession(AuthApi auth, AccountApi accounts, ClientsApi
     private async Task LoadAsync()
     {
         var account = await accounts.GetAsync();
+        // no answer or a failure of the server is no sign-out: a signed-in panel keeps its account
+        if (!account.Ok && account.Status != 401 && Current is not null)
+            return;
+
         var main = account.Ok ? await clients.GetMeAsync(PanelHttp.MainClient) : null;
 
         Current = account.Ok ? account.Value : null;
@@ -51,13 +55,22 @@ public sealed class AccountSession(AuthApi auth, AccountApi accounts, ClientsApi
         return Current is null ? "Sign-in failed." : null;
     }
 
-    public async Task SignOutAsync()
+    // null when signed out; with a problem the server did not end the session, its cookie still works, so the panel
+    // stays signed in and says so
+    public async Task<ApiProblem?> SignOutAsync()
     {
-        // the hub first, so it does not try again while the cookie goes; when the server cannot be reached the cookie
-        // may stay and the next call shows the login page
+        // the hub first, so it does not try again while the cookie goes
         await hub.StopAsync();
-        await auth.SignOutAsync();
+        var result = await auth.SignOutAsync();
+        // 401: the session was over already
+        if (result.Problem is { Status: not 401 } problem)
+        {
+            hub.Start();
+            return problem;
+        }
+
         SignOutLocal();
+        return null;
     }
 
     // forgets the session in the browser only (a 401 or a logout)
@@ -69,6 +82,7 @@ public sealed class AccountSession(AuthApi auth, AccountApi accounts, ClientsApi
         Loaded = true;
         loading = Task.CompletedTask;
         antiforgery.Clear();
+        names.Clear();
         acting.Reset();
         Changed?.Invoke();
     }

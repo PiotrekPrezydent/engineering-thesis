@@ -18,4 +18,7 @@ public sealed class CrumbNames
         names[id] = name;
         Changed?.Invoke();
     }
+
+    // the next account must not see the names of this one
+    public void Clear() => names.Clear();
 }
