@@ -66,7 +66,7 @@ public class SystemMonitor
         return Show(lines);
     }
 
-    public string FindProcess([StringLength(60, MinimumLength = 2)] string name, bool showProcessNames = true)
+    public string FindProcess([StringLength(60, MinimumLength = 2)] string name)
     {
         var wanted = name.Trim();
         if (wanted.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
@@ -121,13 +121,9 @@ public class SystemMonitor
 
     private static string MemoryLine()
     {
+        // the runtime reads the memory of the device only during a collection, so a cheap one comes before each reading
+        GC.Collect(0);
         var info = GC.GetGCMemoryInfo();
-        if (info.MemoryLoadBytes == 0)
-        {
-            GC.Collect(0);
-            info = GC.GetGCMemoryInfo();
-        }
-
         var total = info.TotalAvailableMemoryBytes;
         var used = info.MemoryLoadBytes;
         var percent = total > 0 ? used * 100.0 / total : 0;

@@ -21,8 +21,7 @@
       "methodKey": "SystemMonitor.FindProcess",
       "description": "Whether a process with this name runs, with its memory and start time",
       "parameters": [
-        { "parameterName": "name", "description": "Name of the process, with or without .exe", "isConfigurable": false, "isHidden": false },
-        { "parameterName": "showProcessNames", "description": "Whether process names are shown, false answers only for the asked name", "isConfigurable": true, "isHidden": true }
+        { "parameterName": "name", "description": "Name of the process, with or without .exe", "isConfigurable": false, "isHidden": false }
       ]
     }
   ]
