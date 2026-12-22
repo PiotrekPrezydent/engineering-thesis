@@ -58,20 +58,14 @@ public class InternalCommandProcessor : IInternalCommandProcessor
         if (command == null || command.ProcessedDate != null || command.ParkedAt != null)
             return;
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
-        if (RetryPolicy.IsPermanent(error))
-        {
-            // the later commands with its ordering key go on
-            command.Park(error, now);
-            await _context.SaveChangesAsync(ct);
-            _logger.LogError(error, "INTERNAL COMMAND {CommandId} {CommandType} CANNOT BE PROCESSED, IT IS PARKED", commandId, command.Type);
-            return;
-        }
-
-        command.RecordFailure(error, now, _options.Retry);
+        command.RecordFailure(error, _timeProvider.GetUtcNow().UtcDateTime, _options.Retry);
         await _context.SaveChangesAsync(ct);
 
-        _logger.LogWarning("INTERNAL COMMAND {CommandId} {CommandType} FAILED {Attempts} TIME(S), NEXT ATTEMPT AT {NextAttemptAt:O}", commandId, command.Type, command.Attempts, command.NextAttemptAt);
+        // the later commands with the ordering key of a parked one go on
+        if (command.ParkedAt != null)
+            _logger.LogError(error, "INTERNAL COMMAND {CommandId} {CommandType} FAILED {Attempts} TIME(S), IT IS PARKED", commandId, command.Type, command.Attempts);
+        else
+            _logger.LogWarning("INTERNAL COMMAND {CommandId} {CommandType} FAILED {Attempts} TIME(S), NEXT ATTEMPT AT {NextAttemptAt:O}", commandId, command.Type, command.Attempts, command.NextAttemptAt);
     }
 
     // dynamic gives the runtime type of the command, so the container finds its handler

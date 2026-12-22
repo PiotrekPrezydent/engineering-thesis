@@ -5,8 +5,9 @@ using Microsoft.Extensions.Logging;
 
 namespace Dara.Modules.Plugins.Application.Plugins.InternalCommands.DeletePluginFiles;
 
-// a server that does not answer fails the command, which is retried until the files are gone; a server type without a
-// handler can never be reached, so it is only logged
+// a server that does not answer fails the command, which is retried for as long as the attempts of this module last
+// (about a day) and then parked, so it can be put back when the server works again; a server type without a handler can
+// never be reached, so it is only logged
 public class DeletePluginFilesCommandHandler : ICommandHandler<DeletePluginFilesCommand>
 {
     private readonly IPluginRepository _plugins;

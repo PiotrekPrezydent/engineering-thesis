@@ -1,7 +1,7 @@
 namespace Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 
-// state of a stored message that is processed exactly once and retried after a failure until it succeeds,
-// or parked when no retry can help;
+// state of a stored message that is processed exactly once and retried after a failure until it succeeds, or parked
+// when no retry can help or the attempts ran out;
 // a CLR base class only, every message type keeps its own table
 public abstract class RetryableMessage
 {
@@ -20,7 +20,7 @@ public abstract class RetryableMessage
     // the earliest next attempt; the time of creation for a new message
     public DateTime NextAttemptAt { get; protected set; }
 
-    // set when the failure is permanent; a parked message is neither retried nor holds back other messages
+    // set after a permanent failure or the last attempt; a parked message is neither retried nor holds back others
     public DateTime? ParkedAt { get; protected set; }
 
     protected RetryableMessage()
@@ -37,27 +37,19 @@ public abstract class RetryableMessage
         ProcessedDate = now;
     }
 
+    // plans the next attempt or parks the message
     public void RecordFailure(Exception error, DateTime now, RetryPolicy policy)
     {
         ArgumentNullException.ThrowIfNull(error);
         ArgumentNullException.ThrowIfNull(policy);
 
-        RecordError(error);
-        NextAttemptAt = now + policy.GetDelay(Attempts);
-    }
-
-    public void Park(Exception error, DateTime now)
-    {
-        ArgumentNullException.ThrowIfNull(error);
-
-        RecordError(error);
-        ParkedAt = now;
-    }
-
-    private void RecordError(Exception error)
-    {
         Attempts++;
         var text = error.ToString();
         LastError = text.Length > MaxErrorLength ? text[..MaxErrorLength] : text;
+
+        if (RetryPolicy.IsPermanent(error) || Attempts >= policy.MaxAttempts)
+            ParkedAt = now;
+        else
+            NextAttemptAt = now + policy.GetDelay(Attempts);
     }
 }

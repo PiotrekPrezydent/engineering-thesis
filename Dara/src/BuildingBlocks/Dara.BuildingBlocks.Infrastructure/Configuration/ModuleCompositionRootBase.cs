@@ -159,7 +159,7 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot, IDispo
         ReadMessagingSection(builder, ModuleSection.GetSection("Messaging"));
     }
 
-    // retry changes only with both of its delays in the same section
+    // retry changes only with both of its delays in the same section, its limit of attempts there is optional
     private static void ReadMessagingSection(ModuleMessagingConfiguration.ModuleMessagingConfigurationBuilder builder, IConfiguration section)
     {
         if (section.GetValue<int?>(nameof(ModuleMessagingConfiguration.BatchSize)) is { } batchSize)
@@ -171,7 +171,7 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot, IDispo
         if (section.GetValue<int?>(nameof(ModuleMessagingConfiguration.InternalCommandsLookahead)) is { } lookahead)
             builder.WithInternalCommandsLookahead(lookahead);
         if (section.GetValue<TimeSpan?>("Retry:BaseDelay") is { } baseDelay && section.GetValue<TimeSpan?>("Retry:MaxDelay") is { } maxDelay)
-            builder.WithRetry(new RetryPolicy(baseDelay, maxDelay));
+            builder.WithRetry(new RetryPolicy(baseDelay, maxDelay, section.GetValue<int?>("Retry:MaxAttempts") ?? RetryPolicy.DefaultMaxAttempts));
         if (section.GetSection(nameof(ModuleMessagingConfiguration.ConcurrencyLimits)).Get<Dictionary<string, int>>() is { Count: > 0 } limits)
             builder.WithConcurrencyLimits(limits);
     }

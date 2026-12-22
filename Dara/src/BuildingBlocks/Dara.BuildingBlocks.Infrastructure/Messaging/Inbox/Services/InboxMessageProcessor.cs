@@ -57,19 +57,13 @@ public class InboxMessageProcessor : IInboxMessageProcessor
         if (message == null || message.ProcessedDate != null || message.ParkedAt != null)
             return;
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
-        if (RetryPolicy.IsPermanent(error))
-        {
-            message.Park(error, now);
-            await _context.SaveChangesAsync(ct);
-            _logger.LogError(error, "MESSAGE {MessageId} {MessageType} CANNOT BE PROCESSED, IT IS PARKED", messageId, message.Type);
-            return;
-        }
-
-        message.RecordFailure(error, now, _options.Retry);
+        message.RecordFailure(error, _timeProvider.GetUtcNow().UtcDateTime, _options.Retry);
         await _context.SaveChangesAsync(ct);
 
-        _logger.LogWarning("MESSAGE {MessageId} {MessageType} FAILED {Attempts} TIME(S), NEXT ATTEMPT AT {NextAttemptAt:O}", messageId, message.Type, message.Attempts, message.NextAttemptAt);
+        if (message.ParkedAt != null)
+            _logger.LogError(error, "MESSAGE {MessageId} {MessageType} FAILED {Attempts} TIME(S), IT IS PARKED", messageId, message.Type, message.Attempts);
+        else
+            _logger.LogWarning("MESSAGE {MessageId} {MessageType} FAILED {Attempts} TIME(S), NEXT ATTEMPT AT {NextAttemptAt:O}", messageId, message.Type, message.Attempts, message.NextAttemptAt);
     }
 
     async Task DispatchIntegrationEventAsync<TIntegrationEvent>(TIntegrationEvent integrationEvent) where TIntegrationEvent : IIntegrationEvent
