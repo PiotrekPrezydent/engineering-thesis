@@ -4,7 +4,10 @@
 <div class="toasts" aria-live="polite">
     @foreach (var toast in Service.Items)
     {
-        <div class="toast toast-@toast.Kind" @key="toast.Id" @onclick="() => Service.Dismiss(toast)">@toast.Message</div>
+        <div class="toast toast-@toast.Kind" @key="toast.Id">
+            <span>@toast.Message</span>
+            <button type="button" class="btn btn-ghost btn-small" @onclick="() => Service.Dismiss(toast)">Close</button>
+        </div>
     }
 </div>
 

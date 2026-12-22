@@ -13,7 +13,8 @@
 {
     <Card Title="Registration code">
         <p>Type this code in the Dara app of the new device. It works once; the device gives its own name and type.</p>
-        <CodeBox Code="code">
+        @* a new code starts a new countdown *@
+        <CodeBox @key="code.Code" Code="code">
             <p class="muted small">
                 DevTools: <code>client --new --name &lt;name&gt;</code>, or in the Dara CLI: <code>register @(code.Code)</code>.
             </p>

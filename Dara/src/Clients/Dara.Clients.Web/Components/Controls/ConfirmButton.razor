@@ -1,14 +1,14 @@
 <span class="confirm">
     @if (!asking)
     {
-        <button type="button" class="btn btn-danger-ghost @Class" disabled="@Disabled" @onclick="() => asking = true">@Text</button>
+        <button type="button" class="btn btn-danger-ghost @Class" disabled="@Disabled" @ref="askButton" @onclick="() => Ask(true)">@Text</button>
     }
     else
     {
         <span class="confirm-ask">
             <span class="muted">@Question</span>
-            <button type="button" class="btn btn-danger btn-small @(Busy ? "is-busy" : "")" disabled="@Busy" @onclick="ConfirmAsync">@ConfirmText</button>
-            <button type="button" class="btn btn-ghost btn-small" disabled="@Busy" @onclick="() => asking = false">Cancel</button>
+            <button type="button" class="btn btn-danger btn-small @(Busy ? "is-busy" : "")" disabled="@Busy" @ref="confirmButton" @onclick="ConfirmAsync">@ConfirmText</button>
+            <button type="button" class="btn btn-ghost btn-small" disabled="@Busy" @onclick="() => Ask(false)">Cancel</button>
         </span>
     }
 </span>
@@ -23,10 +23,29 @@
     [Parameter] public EventCallback OnConfirm { get; set; }
 
     private bool asking;
+    private bool moveFocus;
+    private ElementReference askButton;
+    private ElementReference confirmButton;
+
+    private void Ask(bool ask)
+    {
+        asking = ask;
+        moveFocus = true;
+    }
 
     private async Task ConfirmAsync()
     {
-        asking = false;
+        Ask(false);
         await OnConfirm.InvokeAsync();
+    }
+
+    // the clicked button is gone after the change, so the focus goes to the one in its place
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!moveFocus)
+            return;
+
+        moveFocus = false;
+        await (asking ? confirmButton : askButton).FocusAsync();
     }
 }

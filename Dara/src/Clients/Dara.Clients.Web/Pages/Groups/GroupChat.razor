@@ -43,11 +43,12 @@
                 </div>
             </header>
 
-            <div class="tabs chat-tabs" role="tablist">
+            <div class="tabs chat-tabs" role="tablist" aria-label="Channels" @onkeydown="TabKeyAsync">
                 @foreach (var channel in Channels)
                 {
-                    <button type="button" role="tab" class="tab @(tab == channel ? "is-active" : null)" aria-selected="@(tab == channel ? "true" : "false")"
-                            @onclick="() => tab = channel">@channel</button>
+                    <button type="button" role="tab" id="@TabId(channel)" class="tab @(tab == channel ? "is-active" : null)"
+                            aria-selected="@(tab == channel ? "true" : "false")" aria-controls="chat-panel" tabindex="@(tab == channel ? 0 : -1)"
+                            @ref="tabButtons[channel]" @onclick="() => tab = channel">@channel</button>
                 }
             </div>
 
@@ -60,20 +61,22 @@
                 <div class="chat-notice"><ProblemView Problem="problem" /></div>
             }
 
-            @if (tab == MessageChannels.Agent && group.AgentConfigurationId is null)
-            {
-                <div class="chat-scroll">
-                    <EmptyState Title="No agent in this group" Text="@NoAgentText">
-                        <a class="btn btn-secondary btn-small" href="/my/groups/@GroupId/settings">Open group settings</a>
-                    </EmptyState>
-                </div>
-            }
-            else
-            {
-                @* siblings need keys of their own: a shared key breaks the diff of the renderer *@
-                <MessageList @key="(nameof(MessageList), tab)" @ref="messages" GroupId="GroupId" Channel="@tab" OwnMemberId="Me?.ClientId" Members="group.Members" Disabled="Revoked" />
-                <MessageComposer @key="(nameof(MessageComposer), tab)" GroupId="GroupId" Channel="@tab" Disabled="Revoked" Hint="@ComposerHint" OnSent="SentAsync" />
-            }
+            <div class="chat-panel" role="tabpanel" id="chat-panel" aria-labelledby="@TabId(tab)">
+                @if (tab == MessageChannels.Agent && group.AgentConfigurationId is null)
+                {
+                    <div class="chat-scroll">
+                        <EmptyState Title="No agent in this group" Text="@NoAgentText">
+                            <a class="btn btn-secondary btn-small" href="/my/groups/@GroupId/settings">Open group settings</a>
+                        </EmptyState>
+                    </div>
+                }
+                else
+                {
+                    @* siblings need keys of their own: a shared key breaks the diff of the renderer *@
+                    <MessageList @key="(nameof(MessageList), tab)" @ref="messages" GroupId="GroupId" Channel="@tab" OwnMemberId="Me?.ClientId" Members="group.Members" Disabled="Revoked" />
+                    <MessageComposer @key="(nameof(MessageComposer), tab)" GroupId="GroupId" Channel="@tab" Disabled="Revoked" Hint="@ComposerHint" OnSent="SentAsync" />
+                }
+            </div>
         }
     </section>
 
@@ -101,6 +104,7 @@
     private ApiProblem? problem;
     private bool loading = true;
     private string tab = MessageChannels.Chat;
+    private readonly Dictionary<string, ElementReference> tabButtons = [];
     private bool railOpen;
     private bool asideOpen;
     private MessageList? messages;
@@ -202,6 +206,19 @@
     {
         railOpen = !railOpen;
         asideOpen = false;
+    }
+
+    private static string TabId(string channel) => $"chat-tab-{channel}";
+
+    // the arrows move between the tabs, the tab key leaves them
+    private async Task TabKeyAsync(KeyboardEventArgs args)
+    {
+        var step = args.Key switch { "ArrowRight" => 1, "ArrowLeft" => -1, _ => 0 };
+        if (step == 0)
+            return;
+
+        tab = Channels[(Array.IndexOf(Channels, tab) + step + Channels.Length) % Channels.Length];
+        await tabButtons[tab].FocusAsync();
     }
 
     private void ToggleAside()

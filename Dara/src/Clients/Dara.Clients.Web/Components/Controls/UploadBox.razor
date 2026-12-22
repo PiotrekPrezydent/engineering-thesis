@@ -52,8 +52,8 @@
 </section>
 
 @code {
-    // the most the panel reads into memory; the server has its own, smaller limit (413 file_too_large)
-    private const long ReadLimit = 64 * 1024 * 1024;
+    // the default limit of the server (413 file_too_large); the panel holds the whole file in memory
+    private const long ReadLimit = 20 * 1024 * 1024;
     private const string DefaultChoice = "";
 
     [Parameter, EditorRequired] public string Title { get; set; } = "";
@@ -117,13 +117,9 @@
         StateHasChanged();
         try
         {
-            byte[] bytes;
+            var bytes = new byte[file.Size];
             await using (var stream = file.OpenReadStream(ReadLimit))
-            using (var buffer = new MemoryStream())
-            {
-                await stream.CopyToAsync(buffer);
-                bytes = buffer.ToArray();
-            }
+                await stream.ReadExactlyAsync(bytes);
 
             var result = PluginId is { } pluginId
                 ? await Plugins.UploadReleaseAsync(pluginId, file.Name, bytes)
