@@ -1,12 +1,13 @@
 using Dara.Contracts.Hub;
 using Dara.Contracts.Notifications;
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.Extensions.Logging;
 
 namespace Dara.Clients.Web.Live;
 
 // the 17 signals of the hub as C# events for the pages; a signal carries no state, a page reads what it shows again over
 // http. Every method is registered on the connection by its name in IAppHubClient
-public sealed class PanelHubEvents : IAppHubClient
+public sealed class PanelHubEvents(ILogger<PanelHubEvents> logger) : IAppHubClient
 {
     public event Action<ClientRegisteredNotification>? ClientRegistered;
     public event Action<ClientRenamedNotification>? ClientRenamed;
@@ -85,7 +86,7 @@ public sealed class PanelHubEvents : IAppHubClient
     public Task OnAccessChanged(AccessChangedNotification notification) => Raise(AccessChanged, notification);
 
     // a page that throws in its handler must not break the connection or the other pages
-    private static Task Raise<T>(Action<T>? handlers, T notification)
+    private Task Raise<T>(Action<T>? handlers, T notification)
     {
         if (handlers is null)
             return Task.CompletedTask;
@@ -96,9 +97,9 @@ public sealed class PanelHubEvents : IAppHubClient
             {
                 handler(notification);
             }
-            catch (Exception)
+            catch (Exception e)
             {
-                // the page reads its state again on the next signal or after Resynced
+                logger.LogWarning("A handler of {Signal} failed: {Message}", typeof(T).Name, e.Message);
             }
         }
 

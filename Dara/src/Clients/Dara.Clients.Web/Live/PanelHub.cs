@@ -8,13 +8,9 @@ using Microsoft.Extensions.Logging;
 
 namespace Dara.Clients.Web.Live;
 
-// the hub /app of the signed-in panel with the cookie of the page, and ?actAs= while the panel acts for another client.
-// One own loop keeps it up instead of the automatic reconnect of SignalR: it tries after 0, 2, 5, 10 and then every 30 s,
-// builds a new connection for every try (so a change of the acting client takes the new actAs) and raises Resynced after
-// every connection, because signals sent during a break are lost and the pages read their state again. When the host
-// closes the connection (a revoked client, a lost permission, an expired session) the loop asks GET /account (401: the
-// transport signs the panel out and opens the login page, the loop ends) and, while acting, GET /clients/me with the
-// header (a refusal goes back to the main client with one message); then it connects again
+// the hub /app of the signed-in panel, with ?actAs= while it acts for another client. One own loop keeps it up instead
+// of the automatic reconnect of SignalR: every try builds a new connection with the current actAs, and Resynced follows
+// every connection, because the signals of a break are lost
 public sealed class PanelHub(
     NavigationManager navigation,
     PanelHubEvents events,
@@ -88,9 +84,9 @@ public sealed class PanelHub(
 
     private async Task RunAsync(CancellationToken token)
     {
-        try
+        for (var failures = 0; !token.IsCancellationRequested;)
         {
-            for (var failures = 0; !token.IsCancellationRequested;)
+            try
             {
                 await PauseAsync(Pauses[Math.Min(failures, Pauses.Length - 1)], token);
 
@@ -100,9 +96,7 @@ public sealed class PanelHub(
                 {
                     failures++;
                     logger.LogInformation("The hub refused or could not be reached: {Message}", error.Message);
-                    // no connection after the tries at 0, 2, 5 and 10 s: offline, the loop goes on every 30 s
-                    if (failures >= Pauses.Length - 1)
-                        ChangeState(HubState.Disconnected);
+                    ShowOffline(failures);
                     if (await SessionEndedAsync(token))
                         break;
                     continue;
@@ -128,13 +122,28 @@ public sealed class PanelHub(
                 if (await SessionEndedAsync(token))
                     break;
             }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception e)
+            {
+                // nothing starts the loop again before the next sign-in, so an error only costs one more pause
+                failures++;
+                logger.LogWarning("The hub loop failed and tries again: {Message}", e.Message);
+                ShowOffline(failures);
+            }
+        }
 
-            // the session is over: the transport has opened the login page
+        // the session is over: the transport has opened the login page
+        ChangeState(HubState.Disconnected);
+    }
+
+    // no connection after the tries at 0, 2, 5 and 10 s: offline, the loop goes on every 30 s
+    private void ShowOffline(int failures)
+    {
+        if (failures >= Pauses.Length - 1)
             ChangeState(HubState.Disconnected);
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
-        {
-        }
     }
 
     // one try with a new connection on the current acting client; null when connected
@@ -173,7 +182,8 @@ public sealed class PanelHub(
         }
     }
 
-    // after a closed or refused connection: true when the session is over; a refused acting client goes back to the main one
+    // after a closed or refused connection: true when the session is over (a 401, the transport opens the login page);
+    // a refused acting client goes back to the main one
     private async Task<bool> SessionEndedAsync(CancellationToken token)
     {
         var account = await accounts.GetAsync(token);
