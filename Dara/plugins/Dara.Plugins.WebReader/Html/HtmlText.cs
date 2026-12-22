@@ -28,15 +28,26 @@ internal sealed partial class HtmlText
 
     public IReadOnlyList<string> Sentences { get; }
 
-    // a page that keeps the lazy patterns busy longer than this is refused instead of hanging the call
+    // a page that keeps a pattern busy longer than this is refused instead of hanging the call
     private const int MatchTimeoutMilliseconds = 2000;
 
     // address is the page after redirects, the base of relative links
     public static HtmlText FromHtml(string html, Uri address)
     {
+        return Limited(() => Read(html, address));
+    }
+
+    // a plain text page: the same handling of spaces and sentences, no tags
+    public static HtmlText FromPlain(string text)
+    {
+        return Limited(() => new HtmlText(Tidy(text), "", [], []));
+    }
+
+    private static HtmlText Limited(Func<HtmlText> read)
+    {
         try
         {
-            return Read(html, address);
+            return read();
         }
         catch (RegexMatchTimeoutException)
         {
@@ -78,15 +89,9 @@ internal sealed partial class HtmlText
 
         var body = TitleRegex().Replace(clean, "");
         body = BlockRegex().Replace(body, "\n");
-        body = Regex.Replace(body, @"</a\s*>", " ", RegexOptions.IgnoreCase);
+        body = LinkEndRegex().Replace(body, " ");
         body = TagRegex().Replace(body, "");
         return new HtmlText(Tidy(WebUtility.HtmlDecode(body)), title, headings, links);
-    }
-
-    // a plain text page: the same handling of spaces and sentences, no tags
-    public static HtmlText FromPlain(string text)
-    {
-        return new HtmlText(Tidy(text), "", [], []);
     }
 
     private static string Plain(string html)
@@ -127,15 +132,18 @@ internal sealed partial class HtmlText
     [GeneratedRegex("""<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>(.*?)</a\s*>""", RegexOptions.IgnoreCase | RegexOptions.Singleline, MatchTimeoutMilliseconds)]
     private static partial Regex LinkRegex();
 
-    [GeneratedRegex(@"</?(?:p|div|br|li|h[1-6]|tr)\b[^>]*>", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"</?(?:p|div|br|li|h[1-6]|tr)\b[^>]*>", RegexOptions.IgnoreCase, MatchTimeoutMilliseconds)]
     private static partial Regex BlockRegex();
 
-    [GeneratedRegex("<[^>]*>", RegexOptions.Singleline)]
+    [GeneratedRegex(@"</a\s*>", RegexOptions.IgnoreCase, MatchTimeoutMilliseconds)]
+    private static partial Regex LinkEndRegex();
+
+    [GeneratedRegex("<[^>]*>", RegexOptions.Singleline, MatchTimeoutMilliseconds)]
     private static partial Regex TagRegex();
 
-    [GeneratedRegex(@"[ \t\f\v\u00A0]+")]
+    [GeneratedRegex(@"[ \t\f\v\u00A0]+", RegexOptions.None, MatchTimeoutMilliseconds)]
     private static partial Regex SpaceRegex();
 
-    [GeneratedRegex(@"(?<=[.!?])\s+")]
+    [GeneratedRegex(@"(?<=[.!?])\s+", RegexOptions.None, MatchTimeoutMilliseconds)]
     private static partial Regex SentenceEndRegex();
 }

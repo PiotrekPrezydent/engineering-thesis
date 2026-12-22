@@ -9,9 +9,24 @@ namespace Dara.Plugins.Feeds.Parsing;
 // RSS 2.0 and Atom through XmlReader without DTDs and external resources, then XDocument; text is plain, without tags
 internal static partial class FeedParser
 {
+    // a feed that keeps a pattern busy longer than this is refused instead of hanging the call
+    private const int MatchTimeoutMilliseconds = 2000;
+
     private static readonly XNamespace Atom = "http://www.w3.org/2005/Atom";
 
     public static List<FeedItem> Parse(string feed, string xml)
+    {
+        try
+        {
+            return Read(feed, xml);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            throw new InvalidOperationException($"{feed} is too tangled to read");
+        }
+    }
+
+    private static List<FeedItem> Read(string feed, string xml)
     {
         XDocument document;
         try
@@ -86,12 +101,12 @@ internal static partial class FeedParser
             : null;
     }
 
-    [GeneratedRegex("<[^>]*>")]
+    [GeneratedRegex("<[^>]*>", RegexOptions.None, MatchTimeoutMilliseconds)]
     private static partial Regex TagPattern();
 
-    [GeneratedRegex(@"\s+")]
+    [GeneratedRegex(@"\s+", RegexOptions.None, MatchTimeoutMilliseconds)]
     private static partial Regex SpacePattern();
 
-    [GeneratedRegex(@"(\s)([+-]\d\d)(\d\d)$")]
+    [GeneratedRegex(@"(\s)([+-]\d\d)(\d\d)$", RegexOptions.None, MatchTimeoutMilliseconds)]
     private static partial Regex ZonePattern();
 }
