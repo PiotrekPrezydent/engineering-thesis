@@ -17,7 +17,7 @@ public class PluginFileStoreTests
         await store.SaveAsync(hash, bytes, Token);
 
         Assert.Equal(bytes, await store.ReadVerifiedAsync(hash, Token));
-        Assert.Equal([$"{hash}.dll"], Directory.GetFiles(store.Folder).Select(Path.GetFileName));
+        Assert.Equal([$"{hash}.dll"], Directory.GetFiles(Path.Combine(folder.Path, "plugins")).Select(Path.GetFileName));
     }
 
     [Fact]
@@ -28,10 +28,10 @@ public class PluginFileStoreTests
         byte[] bytes = [1, 2, 3];
         var hash = PluginFileStore.Hash(bytes);
         await store.SaveAsync(hash, bytes, Token);
-        await File.WriteAllBytesAsync(Path.Combine(store.Folder, $"{hash}.dll"), [9, 9], Token);
+        await File.WriteAllBytesAsync(Path.Combine(folder.Path, "plugins", $"{hash}.dll"), [9, 9], Token);
 
         Assert.Null(await store.ReadVerifiedAsync(hash, Token));
-        Assert.Empty(Directory.GetFiles(store.Folder));
+        Assert.Empty(Directory.GetFiles(Path.Combine(folder.Path, "plugins")));
     }
 
     [Fact]
@@ -65,12 +65,12 @@ public class PluginFileStoreTests
         byte[] dropped = [2];
         await store.SaveAsync(PluginFileStore.Hash(kept), kept, Token);
         await store.SaveAsync(PluginFileStore.Hash(dropped), dropped, Token);
-        await File.WriteAllTextAsync(Path.Combine(store.Folder, "left.tmp"), "", Token);
+        await File.WriteAllTextAsync(Path.Combine(folder.Path, "plugins", "left.tmp"), "", Token);
 
         var removed = store.RemoveAllExcept(new HashSet<string> { PluginFileStore.Hash(kept) });
 
         Assert.Equal(2, removed.Count);
         Assert.Equal(kept, await store.ReadVerifiedAsync(PluginFileStore.Hash(kept), Token));
-        Assert.Single(Directory.GetFiles(store.Folder));
+        Assert.Single(Directory.GetFiles(Path.Combine(folder.Path, "plugins")));
     }
 }

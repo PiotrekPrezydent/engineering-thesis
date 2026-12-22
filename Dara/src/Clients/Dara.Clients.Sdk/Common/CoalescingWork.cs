@@ -1,7 +1,7 @@
 namespace Dara.Clients.Sdk.Common;
 
 // one run of a work at a time: a request while it runs asks for exactly one more run, any number of requests make one.
-// The work handles its own failures, the rest goes to onError; the stop ends the runs
+// The work handles its own failures, the rest goes to onError and is not tried again here; the stop ends the runs
 internal sealed class CoalescingWork
 {
     private readonly Func<CancellationToken, Task> _work;

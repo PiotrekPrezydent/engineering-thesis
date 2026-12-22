@@ -13,8 +13,6 @@ internal sealed class PluginFileStore
         _folder = Path.Combine(dataFolder, "plugins");
     }
 
-    public string Folder => _folder;
-
     public static string Hash(byte[] bytes)
     {
         return Convert.ToHexStringLower(SHA256.HashData(bytes));

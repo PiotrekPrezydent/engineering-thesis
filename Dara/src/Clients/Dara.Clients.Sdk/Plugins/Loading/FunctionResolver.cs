@@ -7,12 +7,6 @@ namespace Dara.Clients.Sdk.Plugins.Loading;
 // with a public constructor without parameters; other classes are skipped, as the reader of the server skips them
 internal static class FunctionResolver
 {
-    // Class.Method, the key of a method in the manifest, in a tool call and in a tool
-    public static string MethodKey(string typeFullName, string methodName)
-    {
-        return $"{typeFullName[(typeFullName.LastIndexOf('.') + 1)..]}.{methodName}";
-    }
-
     public static (Type Type, MethodInfo Method)? Resolve(Assembly assembly, ManifestMethodResponse function, out string? problem)
     {
         var type = assembly.GetType(function.TypeFullName, throwOnError: false);

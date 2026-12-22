@@ -11,7 +11,7 @@ namespace Dara.Clients.Sdk.Plugins.Execution.Isolated;
 // one console process of a plugin: the executable of the app started again with --dara-plugin-process <pipe> <parent>
 // and connected by a named pipe that only the user of the app can open. On Windows it gets a console window of its own and
 // goes into the job object of the client at once; elsewhere it runs without a window and its output goes to console.log
-// of its work folder. A stop asks it to end, gives it 5 s and then kills its tree
+// of its work folder, which starts again after 1 MiB. A stop asks it to end, gives it 5 s and then kills its tree
 internal sealed class PluginProcess
 {
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(10);
@@ -20,11 +20,11 @@ internal sealed class PluginProcess
     private readonly Process _process;
     private readonly NamedPipeServerStream _pipe;
     private readonly PipeFraming _framing;
-    private readonly StreamWriter? _console;
+    private readonly ConsoleLog? _console;
     private readonly Lock _lock = new();
     private Task<int>? _stopping;
 
-    private PluginProcess(Process process, NamedPipeServerStream pipe, StreamWriter? console)
+    private PluginProcess(Process process, NamedPipeServerStream pipe, ConsoleLog? console)
     {
         _process = process;
         _pipe = pipe;
@@ -54,7 +54,7 @@ internal sealed class PluginProcess
         var pipe = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
             PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         Process? process = null;
-        StreamWriter? console = null;
+        ConsoleLog? console = null;
         try
         {
             var start = new ProcessStartInfo(command[0]) { WorkingDirectory = workFolder };
@@ -75,7 +75,7 @@ internal sealed class PluginProcess
                 start.RedirectStandardInput = true;
                 start.RedirectStandardOutput = true;
                 start.RedirectStandardError = true;
-                console = new StreamWriter(Path.Combine(workFolder, "console.log"), append: true) { AutoFlush = true };
+                console = new ConsoleLog(Path.Combine(workFolder, "console.log"));
             }
 
             process = Process.Start(start) ?? throw new InvalidOperationException("the plugin process did not start");
@@ -155,40 +155,18 @@ internal sealed class PluginProcess
         var exitCode = _process.ExitCode;
         await _pipe.DisposeAsync();
         _process.Dispose();
-        if (_console != null)
-        {
-            lock (_console)
-                _console.Dispose();
-        }
+        _console?.Dispose();
 
         return exitCode;
     }
 
-    private static void Mirror(Process process, StreamWriter console)
+    private static void Mirror(Process process, ConsoleLog console)
     {
-        process.OutputDataReceived += (_, e) => Write(console, e.Data);
-        process.ErrorDataReceived += (_, e) => Write(console, e.Data);
+        process.OutputDataReceived += (_, e) => console.Write(e.Data);
+        process.ErrorDataReceived += (_, e) => console.Write(e.Data);
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
         process.StandardInput.Close();
-    }
-
-    private static void Write(StreamWriter console, string? line)
-    {
-        if (line is null)
-            return;
-
-        lock (console)
-        {
-            try
-            {
-                console.WriteLine(line);
-            }
-            catch (ObjectDisposedException)
-            {
-                // the process stopped meanwhile
-            }
-        }
     }
 
     private static void Kill(Process process)
