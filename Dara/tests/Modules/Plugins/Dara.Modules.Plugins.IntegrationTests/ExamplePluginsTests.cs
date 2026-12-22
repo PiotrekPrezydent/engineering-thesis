@@ -13,7 +13,7 @@ public class ExamplePluginsTests
     [InlineData("Dara.Plugins.Lights", new[] { "Lights.Switch", "Lights.SetBrightness", "Lights.SetColor", "Lights.GetLights" })]
     [InlineData("Dara.Plugins.Music", new[] { "Music.Play", "Music.Pause", "Music.Skip", "Music.SetVolume", "Music.NowPlaying" })]
     [InlineData("Dara.Plugins.RoomComputer",
-        new[] { "RoomComputer.OpenPresentation", "RoomComputer.SwitchProjector", "RoomComputer.LockScreen", "RoomComputer.ScheduleShutdown" })]
+        new[] { "RoomComputer.OpenPresentation", "RoomComputer.SwitchProjector", "RoomComputer.LockScreen", "RoomComputer.ScheduleShutdown", "RoomComputer.CancelShutdown" })]
     [InlineData("Dara.Plugins.Notes", new[] { "Notes.AddNote", "Notes.AppendToNote", "Notes.ReadNote", "Notes.SearchNotes", "Notes.ListNotes" })]
     [InlineData("Dara.Plugins.Calendar", new[] { "Calendar.AddEvent", "Calendar.GetAgenda", "Calendar.FindFreeSlots", "Calendar.RemoveEvent" })]
     [InlineData("Dara.Plugins.Archive", new[] { "Archive.CreateArchive", "Archive.ExtractArchive", "Archive.ListArchive" })]

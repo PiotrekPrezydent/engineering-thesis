@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics;
 using System.Globalization;
@@ -11,9 +12,12 @@ public class RoomComputer
 {
     private const string DefaultRoomName = "room 101";
 
+    // exit codes of shutdown
+    private const int NothingScheduled = 1116;
+    private const int AlreadyScheduled = 1190;
+
     public string OpenPresentation(
         Uri address,
-        [Range(1, 500)] int slide = 1,
         string roomName = DefaultRoomName,
         string allowedPresentationHosts = "",
         bool simulate = true)
@@ -21,30 +25,32 @@ public class RoomComputer
         if (!simulate)
         {
             new HostAllowList(allowedPresentationHosts).Check(address);
-            Process.Start(new ProcessStartInfo(address.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+            Start(new ProcessStartInfo(address.AbsoluteUri) { UseShellExecute = true }, "the presentation could not be opened")?.Dispose();
         }
 
-        return Report(roomName, simulate, $"opened {address} at slide {slide}");
+        return Report(roomName, simulate, $"opened {address}");
     }
 
-    // the plugin has no interface to a projector yet, so the switch is only reported
-    public bool SwitchProjector(bool on, string roomName = DefaultRoomName, bool simulate = true)
+    // the plugin has no interface to a projector, so the switch can only be simulated
+    public string SwitchProjector(bool on, string roomName = DefaultRoomName, bool simulate = true)
     {
-        Report(roomName, simulate, $"projector {(on ? "on" : "off")}");
-        return on;
+        if (!simulate)
+            throw new InvalidOperationException("no projector is connected to this computer");
+
+        return Report(roomName, simulate, $"projector {(on ? "on" : "off")}");
     }
 
-    public void LockScreen(string roomName = DefaultRoomName, bool simulate = true)
+    public string LockScreen(string roomName = DefaultRoomName, bool simulate = true)
     {
         if (!simulate)
         {
             if (!OperatingSystem.IsWindows())
                 throw new PlatformNotSupportedException("locking the screen works only on Windows");
 
-            Process.Start("rundll32.exe", "user32.dll,LockWorkStation")?.Dispose();
+            Start(new ProcessStartInfo("rundll32.exe", "user32.dll,LockWorkStation"), "the screen could not be locked")?.Dispose();
         }
 
-        Report(roomName, simulate, "screen locked");
+        return Report(roomName, simulate, "screen locked");
     }
 
     public string ScheduleShutdown(
@@ -54,9 +60,7 @@ public class RoomComputer
         bool allowShutdown = false,
         bool simulate = true)
     {
-        if (!allowShutdown)
-            throw new InvalidOperationException("shutting this computer down is not allowed");
-
+        CheckAllowed(allowShutdown);
         var now = DateTime.Now;
         var when = now.Date + at.ToTimeSpan();
         if (when <= now)
@@ -64,31 +68,62 @@ public class RoomComputer
 
         var seconds = (int)Math.Ceiling((when - now).TotalSeconds);
         if (!simulate)
-            StartShutdown(seconds, message);
+            Schedule(seconds, message);
 
         var shown = string.IsNullOrWhiteSpace(message) ? "" : $" with the message \"{message}\"";
         return Report(roomName, simulate, $"shutdown at {at:HH:mm}, in {seconds / 60} min{shown}");
     }
 
-    private static void StartShutdown(int seconds, string? message)
+    // takes back the shutdown of this computer that waits for its time, whoever scheduled it
+    public string CancelShutdown(string roomName = DefaultRoomName, bool allowShutdown = false, bool simulate = true)
+    {
+        CheckAllowed(allowShutdown);
+        if (!simulate)
+            RunShutdown("/a");
+
+        return Report(roomName, simulate, "shutdown cancelled");
+    }
+
+    private static void CheckAllowed(bool allowShutdown)
+    {
+        if (!allowShutdown)
+            throw new InvalidOperationException("shutting this computer down is not allowed");
+    }
+
+    private static void Schedule(int seconds, string? message)
+    {
+        string[] time = ["/s", "/t", seconds.ToString(CultureInfo.InvariantCulture)];
+        RunShutdown(string.IsNullOrWhiteSpace(message) ? time : [.. time, "/c", message]);
+    }
+
+    private static void RunShutdown(params string[] arguments)
     {
         if (!OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("shutting down works only on Windows");
 
-        var info = new ProcessStartInfo("shutdown") { UseShellExecute = false };
-        info.ArgumentList.Add("/s");
-        info.ArgumentList.Add("/t");
-        info.ArgumentList.Add(seconds.ToString(CultureInfo.InvariantCulture));
-        if (!string.IsNullOrWhiteSpace(message))
-        {
-            info.ArgumentList.Add("/c");
-            info.ArgumentList.Add(message);
-        }
-
-        using var process = Process.Start(info) ?? throw new InvalidOperationException("shutdown did not start");
+        using var process = Start(new ProcessStartInfo("shutdown", arguments) { UseShellExecute = false }, "shutdown did not start")
+            ?? throw new InvalidOperationException("shutdown did not start");
         process.WaitForExit();
         if (process.ExitCode != 0)
-            throw new InvalidOperationException($"shutdown ended with code {process.ExitCode}");
+            throw new InvalidOperationException(process.ExitCode switch
+            {
+                NothingScheduled => "no shutdown is scheduled",
+                AlreadyScheduled => "a shutdown is already scheduled",
+                _ => $"shutdown ended with code {process.ExitCode}",
+            });
+    }
+
+    // the message of the system names the working folder of the process, so the model gets a short one
+    private static Process? Start(ProcessStartInfo info, string failure)
+    {
+        try
+        {
+            return Process.Start(info);
+        }
+        catch (Win32Exception)
+        {
+            throw new InvalidOperationException(failure);
+        }
     }
 
     private static string Report(string roomName, bool simulate, string action)
