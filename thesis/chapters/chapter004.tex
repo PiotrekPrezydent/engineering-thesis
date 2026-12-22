@@ -24,7 +24,7 @@ Od zasady, że infrastruktura zależy od rdzenia aplikacji, a~nie odwrotnie~\cit
 Zależności między obiektami łączone są w~jednym miejscu, blisko punktu wejścia aplikacji (ang. \textit{Composition Root})~\cite{seemann2011compositionroot}. Ponieważ moduły mają być od siebie niezależne, każdy z~nich ma własną klasę tego rodzaju, dziedziczącą po \texttt{ModuleCompositionRootBase}. Tworzy ona osobny kontener zależności modułu, odczytuje ciąg połączenia z~jego bazą danych i~zgłasza na szynie zdarzeń te zdarzenia, które moduł odbiera. Aplikacja \texttt{Dara.Api} zna tylko interfejs modułu i~jego klasę konfigurującą, co pokazuje listing~\ref{lst:rejestracja_modulow}.
 
 % źródło: Dara/src/Api/Dara.Api/Program.cs:58-63
-\begin{lstlisting}[style=csharp, caption={Dodanie modułów do serwera centralnego (\texttt{Program.cs})}, label=lst:rejestracja_modulow]
+\begin{lstlisting}[style=csharp, float=htbp, caption={Dodanie modułów do serwera centralnego (\texttt{Program.cs})}, label=lst:rejestracja_modulow]
 var graphBuilder = AuthorizationCompositionRoot.GetBuilder();
 builder.Services
     .AddModule<IIdentityModule>(builder.Configuration,
@@ -48,7 +48,7 @@ Budowę modułu najłatwiej prześledzić na przykładzie jednej operacji. Wybra
 Reguły biznesowe znajdują się w~agregacie. Metoda \texttt{ApprovePlan} klasy \texttt{AgentRun} (listing~\ref{lst:zatwierdzenie_planu}) najpierw sprawdza dwie reguły: decyzję podejmuje autor polecenia, a~przebieg oczekuje na zatwierdzenie. Dopiero potem zmienia stan i~dodaje dwa zdarzenia domenowe.
 
 % źródło: Dara/src/Modules/Groups/Dara.Modules.Groups.Domain/AgentRuns/AgentRun.cs:128-139
-\begin{lstlisting}[style=csharp, caption={Zatwierdzenie planu w~agregacie (\texttt{AgentRun.cs})}, label=lst:zatwierdzenie_planu]
+\begin{lstlisting}[style=csharp, float=htbp, caption={Zatwierdzenie planu w~agregacie (\texttt{AgentRun.cs})}, label=lst:zatwierdzenie_planu]
 public void ApprovePlan(MemberId deciderId)
 {
     CheckRule(new OnlyAuthorCanDecideAboutPlanRule(
@@ -101,7 +101,7 @@ Moduły wymieniają się informacjami wyłącznie przez zdarzenia. W~kodzie rozr
 
 Pierwszy etap odbywa się u~nadawcy. Klasa \texttt{UnitOfWork} tworzy z~obsłużonych zdarzeń domenowych powiadomienia i~dodaje je do skrzynki nadawczej przed wywołaniem \texttt{SaveChanges}. Wiadomość i~zmiana agregatu trafiają więc do bazy danych w~jednej transakcji, zgodnie z~wzorcem opisanym w~podrozdziale~\ref{subsec:modular_monolith}. Nie wszystkie zdarzenia domenowe mają powiadomienie: te, których skutki kończą się w~tej samej transakcji, nie obciążają kolejki.
 
-Skrzynkę nadawczą opróżnia usługa działająca w~tle, zbudowana na klasie \texttt{BackgroundService}~\cite{microsoft2026workers}. Po udanym zapisie \texttt{UnitOfWork} wysyła jej sygnał przez kanał w~pamięci procesu (\texttt{Channel})~\cite{microsoft2026channels}, dzięki czemu wiadomość zostaje przetworzona od razu, bez częstego odpytywania bazy danych. Sygnał nie zawiera treści wiadomości i~jego utrata niczego nie psuje. Usługa sprawdza kolejkę także samodzielnie, co najmniej raz na 30 sekund, więc odnajdzie również wiadomości zapisane tuż przed zatrzymaniem serwera.
+Skrzynkę nadawczą opróżnia usługa działająca w~tle, zbudowana na klasie \mbox{\texttt{BackgroundService}}~\cite{microsoft2026workers}. Po udanym zapisie \texttt{UnitOfWork} wysyła jej sygnał przez kanał w~pamięci procesu (\texttt{Channel})~\cite{microsoft2026channels}, dzięki czemu wiadomość zostaje przetworzona od razu, bez częstego odpytywania bazy danych. Sygnał nie zawiera treści wiadomości i~jego utrata niczego nie psuje. Usługa sprawdza kolejkę także samodzielnie, co najmniej raz na 30 sekund, więc odnajdzie również wiadomości zapisane tuż przed zatrzymaniem serwera.
 
 Usługa odczytuje jednorazowo do 20 wiadomości i~dla każdej uruchamia obsługę powiadomienia w~osobnym zakresie zależności. W~opisywanym przykładzie obsługa odczytuje aktualne ustawienia instalacji, składa z~nich listę funkcji i~publikuje zdarzenie integracyjne na szynie. Szyna działa w~pamięci jednego procesu i~wywołuje kolejno wszystkich odbiorców, a~błąd jednego z~nich nie przerywa powiadamiania pozostałych. Odbiorca nie wykonuje przy tym żadnych obliczeń. Moduł zapisuje zdarzenie w~swojej skrzynce odbiorczej, a~aplikacja \texttt{Dara.Api} odkłada sygnał do kolejki huba, opisanej w~podrozdziale~\ref{sec:obsluga_signalr}. Dopiero gdy wszyscy odbiorcy zakończą pracę, wiadomość zostaje oznaczona jako przetworzona.
 
@@ -119,7 +119,7 @@ Aplikacja kliencka nie zna wtyczek w~chwili kompilacji. Poznaje je dopiero podcz
 Bibliotekę ładuje klasa \texttt{PluginLoadContext}, dziedzicząca po \texttt{AssemblyLoadContext}. Jej najważniejszą część zawiera listing~\ref{lst:kontekst_wtyczki}.
 
 % źródło: Dara/src/Clients/Dara.Clients.Sdk/Plugins/Loading/PluginLoadContext.cs:22-42
-\begin{lstlisting}[style=csharp, caption={Załadowanie wydania wtyczki (\texttt{PluginLoadContext.cs})}, label=lst:kontekst_wtyczki]
+\begin{lstlisting}[style=csharp, float=htbp, caption={Załadowanie wydania wtyczki (\texttt{PluginLoadContext.cs})}, label=lst:kontekst_wtyczki]
 public static PluginLoadContext LoadRelease(string hash, byte[] bytes)
 {
     var context = new PluginLoadContext(hash);
@@ -177,7 +177,7 @@ Serwer centralny musi znać funkcje wtyczki, zanim model językowy będzie móg�
 Przykład kodu, który przesyła autor, zawiera listing~\ref{lst:wtyczka}. Jest to fragment wtyczki \texttt{Clock} z~funkcją odczekującą podaną liczbę sekund między krokami planu. Klasa nie dziedziczy po żadnym typie systemu Dara, a~projekt wtyczki nie ma odwołania do jego bibliotek.
 
 % źródło: Dara/plugins/Dara.Plugins.Clock/Functions/Clock.cs:9-47
-\begin{lstlisting}[style=csharp, caption={Funkcja \texttt{Wait} wtyczki \texttt{Clock}}, label=lst:wtyczka]
+\begin{lstlisting}[style=csharp, float=htbp, caption={Funkcja \texttt{Wait} wtyczki \texttt{Clock}}, label=lst:wtyczka]
 public class Clock
 {
     // ...
@@ -204,7 +204,7 @@ public class Clock
 
 Z~samej sygnatury powstaje większość opisu funkcji. Atrybut \texttt{Range} należy do platformy .NET i~jest opcjonalny, a~zapisany w~nim zakres trafia do opisu parametru. Parametr \texttt{maxWaitSeconds} ma wartość domyślną, więc nie jest wymagany. Parametr typu \texttt{CancellationToken} serwer pomija, ponieważ jego wartość podaje aplikacja kliencka, a~nie model.
 
-Sygnatury odczytuje klasa \texttt{MetadataPluginAssemblyReader}. Każda biblioteka .NET zawiera metadane opisujące jej typy i~składowe~\cite{ecma2012cli}, dlatego do poznania funkcji nie trzeba wykonywać kodu. Klasa \texttt{MetadataLoadContext} wymaga wskazania, gdzie należy szukać zależności badanej biblioteki~\cite{microsoft2026metadataloadcontext}. Serwer podaje w~tym miejscu wyłącznie biblioteki platformy .NET. Dla każdego pliku tworzy nowy kontekst i~zwalnia go po skopiowaniu odczytanych danych do własnych obiektów.
+Sygnatury odczytuje klasa \texttt{MetadataPluginAssemblyReader}. Każda biblioteka .NET zawiera metadane opisujące jej typy i~składowe~\cite{ecma2012cli}, dlatego do poznania funkcji nie trzeba wykonywać kodu. Klasa \mbox{\texttt{MetadataLoadContext}} wymaga wskazania, gdzie należy szukać zależności badanej biblioteki~\cite{microsoft2026metadataloadcontext}. Serwer podaje w~tym miejscu wyłącznie biblioteki platformy .NET. Dla każdego pliku tworzy nowy kontekst i~zwalnia go po skopiowaniu odczytanych danych do własnych obiektów.
 
 Plik zostaje odrzucony, jeżeli:
 \begin{itemize}
@@ -215,7 +215,7 @@ Plik zostaje odrzucony, jeżeli:
 \end{itemize}
 Odpowiedź zawiera listę problemów wraz z~nazwami metod i~parametrów, więc autor może poprawić kilka błędów naraz.
 
-Dla każdego parametru serwer zapisuje typ z~ograniczeniami, wartość domyślną oraz informację, czy jest on wymagany. Typ przechowywany jest jako obiekt \texttt{TypeDescriptor}, a~schemat JSON powstaje z~niego dopiero podczas planowania (podrozdział~\ref{subsec:budowa_kontekstu}). Opisów słownych serwer nie odczytuje z~biblioteki. Uzupełnia je właściciel w~panelu albo plik dokumentacji w~formacie JSON przesłany razem z~wtyczką. Dokumentacja wskazuje również parametry, które można ustawić osobno dla każdej instalacji, oraz parametry ukryte przed modelem. We wtyczce \texttt{Clock} takim parametrem jest \texttt{maxWaitSeconds}, dzięki czemu o~najdłuższym czasie oczekiwania decyduje użytkownik urządzenia, a~nie model.
+Dla każdego parametru serwer zapisuje typ z~ograniczeniami, wartość domyślną oraz informację, czy jest on wymagany. Typ przechowywany jest jako obiekt \mbox{\texttt{TypeDescriptor}}, a~schemat JSON powstaje z~niego dopiero podczas planowania (podrozdział~\ref{subsec:budowa_kontekstu}). Opisów słownych serwer nie odczytuje z~biblioteki. Uzupełnia je właściciel w~panelu albo plik dokumentacji w~formacie JSON przesłany razem z~wtyczką. Dokumentacja wskazuje również parametry, które można ustawić osobno dla każdej instalacji, oraz parametry ukryte przed modelem. We wtyczce \texttt{Clock} takim parametrem jest \texttt{maxWaitSeconds}, dzięki czemu o~najdłuższym czasie oczekiwania decyduje użytkownik urządzenia, a~nie model.
 % uzupełnić: zmiana opisów funkcji po publikacji a~zgoda użytkowników innych kont
 
 Kolejny plik przesłany do istniejącej wtyczki tworzy jej nowe wydanie. Instalacja przechowuje dwa wydania: docelowe oraz ostatnie potwierdzone przez urządzenie. Instalacje na urządzeniach właściciela otrzymują nowe wydanie docelowe automatycznie, a~użytkownicy innych kont sami decydują o~aktualizacji. Powiadomione urządzenie pobiera manifest, czyli listę wtyczek, które powinny być na nim zainstalowane, wraz ze skrótami plików i~ustawieniami. Następnie pobiera brakujący plik, sprawdza jego skrót i~potwierdza instalację. Do tego czasu model korzysta z~funkcji poprzedniego wydania, więc nie otrzymuje opisu funkcji, których urządzenie jeszcze nie ma.
@@ -235,7 +235,7 @@ Funkcje wszystkich urządzeń tworzą jedną listę, więc ich nazwy nie mogą s
 Każdą funkcję reprezentuje obiekt klasy \texttt{PlanningToolFunction}, która dziedziczy po typie \texttt{AIFunctionDeclaration} z~biblioteki \texttt{Microsoft.Extensions.AI}. Typ ten opisuje funkcję, lecz nie pozwala jej wywołać~\cite{microsoft2026aifunctiondeclaration}. Sposób wypełnienia opisu przedstawia listing~\ref{lst:deklaracja_narzedzia}.
 
 % źródło: Dara/src/Modules/Groups/Dara.Modules.Groups.Infrastructure/AgentRuns/Planning/PlanningToolFunction.cs:16-25
-\begin{lstlisting}[style=csharp, caption={Deklaracja funkcji przekazywana modelowi językowemu}, label=lst:deklaracja_narzedzia]
+\begin{lstlisting}[style=csharp, float=htbp, caption={Deklaracja funkcji przekazywana modelowi językowemu}, label=lst:deklaracja_narzedzia]
 public PlanningToolFunction(
     RunTool tool, MemberSnapshot executor, string alias)
 {
@@ -251,10 +251,10 @@ public PlanningToolFunction(
 
 Opis kończy się nazwą urządzenia w~oryginalnej postaci, ponieważ ta umieszczona w~nazwie funkcji mogła zostać uproszczona. Funkcja, której nikt nie opisał, przekazywana jest z~samym kluczem, więc model musi się wtedy domyślić jej działania z~nazwy.
 
-Parametry funkcji opisuje schemat JSON (ang. \textit{JSON Schema}), czyli dokument określający dopuszczalną budowę danych w~tym formacie~\cite{wright2022jsonschema}. Klasa \texttt{ToolJsonSchema} tworzy go z~obiektów \texttt{TypeDescriptor} za pomocą standardowych słów kluczowych~\cite{wright2022validation}. Zapisuje w~ten sposób typ wartości, zakres liczb, długość i~wzorzec tekstu, listę dozwolonych wartości oraz nazwy parametrów wymaganych. Listing~\ref{lst:schemat_funkcji} przedstawia schemat funkcji \texttt{Wait} z~listingu~\ref{lst:wtyczka}. Schemat uzyskano, uruchamiając kod serwera, a~w~listingu skrócono jedynie opis parametru.
+Parametry funkcji opisuje schemat JSON (ang. \textit{JSON Schema}), czyli dokument określający dopuszczalną budowę danych w~tym formacie~\cite{wright2022jsonschema}. Klasa \texttt{ToolJsonSchema} tworzy go z~obiektów \mbox{\texttt{TypeDescriptor}} za pomocą standardowych słów kluczowych~\cite{wright2022validation}. Zapisuje w~ten sposób typ wartości, zakres liczb, długość i~wzorzec tekstu, listę dozwolonych wartości oraz nazwy parametrów wymaganych. Listing~\ref{lst:schemat_funkcji} przedstawia schemat funkcji \texttt{Wait} z~listingu~\ref{lst:wtyczka}. Schemat uzyskano, uruchamiając kod serwera, a~w~listingu skrócono jedynie opis parametru.
 
 % źródło: uruchomienie (odczyt Dara.Plugins.Clock.dll, dokumentacja wtyczki, ToolJsonSchema.Build)
-\begin{lstlisting}[style=csharp, language={}, caption={Schemat parametrów funkcji \texttt{Wait}}, label=lst:schemat_funkcji]
+\begin{lstlisting}[style=csharp, float=htbp, language={}, caption={Schemat parametrów funkcji \texttt{Wait}}, label=lst:schemat_funkcji]
 {
   "type": "object",
   "properties": {
@@ -320,7 +320,7 @@ Sygnały wysyłane przez serwer opisuje interfejs \texttt{IAppHubClient}, który
 Obsługa zdarzenia zamienia jego dane na sygnał i~wybiera adresatów. Każde połączenie należy do dwóch grup SignalR: jednej dla urządzenia i~jednej dla konta użytkownika. Nie są to grupy Dary, których skład zapisany jest w~bazie danych. Listę odbiorców zawiera samo zdarzenie, więc aplikacja nie pyta o~nią modułu. Przykład dla nowej wiadomości przedstawia listing~\ref{lst:sygnal_wiadomosci}.
 
 % źródło: Dara/src/Api/Dara.Api/Modules/Groups/Notifications/GroupMessageSentHubHandler.cs:16-25
-\begin{lstlisting}[style=csharp, caption={Zamiana zdarzenia o~nowej wiadomości na sygnał dla członków grupy}, label=lst:sygnal_wiadomosci]
+\begin{lstlisting}[style=csharp, float=htbp, caption={Zamiana zdarzenia o~nowej wiadomości na sygnał dla członków grupy}, label=lst:sygnal_wiadomosci]
 protected override IEnumerable<HubDelivery> Deliveries(
     GroupMessageSentIntegrationEvent e)
 {
@@ -338,9 +338,9 @@ protected override IEnumerable<HubDelivery> Deliveries(
 }
 \end{lstlisting}
 
-Metoda niczego nie wysyła, a~jedynie zwraca opis pracy do wykonania. Trafia on do kolejki w~pamięci, zbudowanej na klasie \texttt{Channel}. Kolejkę opróżnia jedna usługa w~tle, która korzysta z~interfejsu \texttt{IHubContext}, przeznaczonego do wysyłania wiadomości spoza huba~\cite{microsoft2026signalrhubcontext}. Zdarzenia dostarczane są w~wątku skrzynki nadawczej modułu, dlatego wysyłanie sygnałów bezpośrednio z~obsługi zdarzenia sprawiłoby, że powolne połączenie wstrzymałoby pracę całego modułu. Ceną takiego rozwiązania jest możliwość utraty sygnałów, które w~chwili zatrzymania serwera czekały w~kolejce. Nie powoduje to utraty danych, ponieważ stan znajduje się w~bazie danych, a~klient odczytuje go po każdym połączeniu.
+Metoda niczego nie wysyła, a~jedynie zwraca opis pracy do wykonania. Trafia on do kolejki w~pamięci, zbudowanej na klasie \texttt{Channel}. Kolejkę opróżnia jedna usługa w~tle, która korzysta z~interfejsu \mbox{\texttt{IHubContext}}, przeznaczonego do wysyłania wiadomości spoza huba~\cite{microsoft2026signalrhubcontext}. Zdarzenia dostarczane są w~wątku skrzynki nadawczej modułu, dlatego wysyłanie sygnałów bezpośrednio z~obsługi zdarzenia sprawiłoby, że powolne połączenie wstrzymałoby pracę całego modułu. Ceną takiego rozwiązania jest możliwość utraty sygnałów, które w~chwili zatrzymania serwera czekały w~kolejce. Nie powoduje to utraty danych, ponieważ stan znajduje się w~bazie danych, a~klient odczytuje go po każdym połączeniu.
 
-Biblioteka kliencka wznawia połączenie własną pętlą. Wbudowany mechanizm \texttt{WithAutomaticReconnect} kończy domyślnie pracę po czterech nieudanych próbach i~nie ponawia pierwszego połączenia~\cite{microsoft2026signalrclient}. Nie wystarcza to dla programu, który działa na urządzeniu bez nadzoru i~może zostać uruchomiony wcześniej niż serwer. Przed kolejnymi próbami pętla czeka 0, 1, 2, 5 i~10 sekund, a~następnie ponawia je co 30 sekund. Jeżeli serwer odrzuci token, klient najpierw odnawia sesję, a~kończy próby dopiero wtedy, gdy sesja wygasła lub została odwołana. Po udanym połączeniu pobiera przez HTTP przydzielone wywołania funkcji i~wykonuje te, które przyszły w~czasie przerwy. Spełnia to wymaganie N5.
+Biblioteka kliencka wznawia połączenie własną pętlą. Wbudowany mechanizm \mbox{\texttt{WithAutomaticReconnect}} kończy domyślnie pracę po czterech nieudanych próbach i~nie ponawia pierwszego połączenia~\cite{microsoft2026signalrclient}. Nie wystarcza to dla programu, który działa na urządzeniu bez nadzoru i~może zostać uruchomiony wcześniej niż serwer. Przed kolejnymi próbami pętla czeka 0, 1, 2, 5 i~10 sekund, a~następnie ponawia je co 30 sekund. Jeżeli serwer odrzuci token, klient najpierw odnawia sesję, a~kończy próby dopiero wtedy, gdy sesja wygasła lub została odwołana. Po udanym połączeniu pobiera przez HTTP przydzielone wywołania funkcji i~wykonuje te, które przyszły w~czasie przerwy. Spełnia to wymaganie N5.
 
 Połączenie z~hubem wymaga zalogowania. Urządzenie przesyła w~nagłówku token dostępu w~formacie JWT, czyli podpisany zestaw informacji o~użytkowniku i~kliencie~\cite{jones2015jwt}, a~panel używa ciasteczka sesji. Token dostępu działa u~każdego, kto go posiada~\cite{jones2012bearer}, dlatego jest ważny tylko 15 minut. SignalR sprawdza jednak tożsamość wyłącznie podczas nawiązywania połączenia, które domyślnie działa dalej także po wygaśnięciu tokenu~\cite{microsoft2026signalrauth}. Zastosowano więc dwa zabezpieczenia.
 

@@ -105,7 +105,7 @@ Do ładowania bibliotek służy klasa \texttt{AssemblyLoadContext}. Oddziela ona
 
 Awarię wtyczki można oddzielić od aplikacji przez uruchomienie jej w~osobnym procesie, który ma własną przestrzeń adresową. Rozwiązanie to stosują między innymi przeglądarki internetowe~\cite{reis2009isolating}. Osobny proces i~środowisko o~ograniczonych uprawnieniach to przy tym dwa różne zabezpieczenia~\cite{barth2008security}. W~projekcie wykorzystano pierwsze z~nich: wtyczka może działać w~osobnym procesie, ale zachowuje uprawnienia użytkownika.
 
-Serwer centralny także musi poznać funkcje wtyczki, lecz nie powinien uruchamiać obcego kodu. Umożliwia to klasa \texttt{MetadataLoadContext}, która udostępnia typy i~metody biblioteki wyłącznie do odczytu~\cite{microsoft2026inspect}.
+Serwer centralny także musi poznać funkcje wtyczki, lecz nie powinien uruchamiać obcego kodu. Umożliwia to klasa \mbox{\texttt{MetadataLoadContext}}, która udostępnia typy i~metody biblioteki wyłącznie do odczytu~\cite{microsoft2026inspect}.
 
 \subsection{Komunikacja w~czasie rzeczywistym i~biblioteka SignalR}
 \label{subsec:signalr}
