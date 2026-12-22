@@ -23,7 +23,7 @@ public class Apps
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(maxRunning, 1);
         var (alias, command) = Resolve(app, allowedApps);
-        var (process, _) = StartedProcesses.Start(alias, command, maxRunning);
+        var process = StartedProcesses.Start(alias, command, maxRunning);
         if (process is null)
         {
             Console.WriteLine($"{alias} started, cannot be followed");
@@ -34,20 +34,34 @@ public class Apps
         return $"started {alias} (PID {process.Id})";
     }
 
+    // false when nothing was running or a process could not be closed; such a process stays on the list of the running ones
     public bool StopApp([StringLength(40)] string app, string allowedApps = "")
     {
         var (alias, _) = Resolve(app, allowedApps);
-        var processes = StartedProcesses.Take(alias);
-        foreach (var process in processes)
+        var processes = StartedProcesses.BeginClose(alias);
+        if (processes.Count == 0)
         {
-            using (process)
-                Close(alias, process);
+            Console.WriteLine($"{alias} does not run");
+            return false;
         }
 
-        if (processes.Count == 0)
-            Console.WriteLine($"{alias} does not run");
+        var allEnded = true;
+        foreach (var process in processes)
+        {
+            var ended = false;
+            try
+            {
+                ended = Close(alias, process);
+            }
+            finally
+            {
+                StartedProcesses.EndClose(alias, process, ended);
+            }
 
-        return processes.Count > 0;
+            allEnded &= ended;
+        }
+
+        return allEnded;
     }
 
     public bool IsRunning([StringLength(40)] string app, string allowedApps = "")
@@ -58,7 +72,8 @@ public class Apps
         return running;
     }
 
-    private static void Close(string alias, Process process)
+    // whether the process ended
+    private static bool Close(string alias, Process process)
     {
         var pid = process.Id;
         try
@@ -66,20 +81,23 @@ public class Apps
             if (process.CloseMainWindow() && process.WaitForExit(TimeSpan.FromSeconds(5)))
             {
                 Console.WriteLine($"{alias} closed (PID {pid})");
-                return;
+                return true;
             }
 
             process.Kill(entireProcessTree: false);
-            process.WaitForExit(TimeSpan.FromSeconds(5));
-            Console.WriteLine($"{alias} killed (PID {pid})");
+            var ended = process.WaitForExit(TimeSpan.FromSeconds(5));
+            Console.WriteLine($"{alias} {(ended ? "killed" : "did not end after the kill")} (PID {pid})");
+            return ended;
         }
         catch (InvalidOperationException)
         {
             Console.WriteLine($"{alias} already ended (PID {pid})");
+            return true;
         }
         catch (Win32Exception)
         {
             Console.WriteLine($"{alias} could not be closed (PID {pid})");
+            return false;
         }
     }
 

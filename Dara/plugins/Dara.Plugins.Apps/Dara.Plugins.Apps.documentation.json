@@ -4,7 +4,7 @@
       "methodKey": "Apps.ListApps",
       "description": "Lists the aliases of the applications this device allows to start",
       "parameters": [
-        { "parameterName": "allowedApps", "description": "Applications the device allows, as alias=command pairs separated by semicolons like notepad=notepad.exe;calculator=calc.exe, empty for none", "isConfigurable": true, "isHidden": true }
+        { "parameterName": "allowedApps", "description": "Applications the device allows, as alias=command pairs separated by semicolons like characters=charmap.exe;viewer=C:\\Tools\\viewer.exe, empty for none", "isConfigurable": true, "isHidden": true }
       ]
     },
     {
@@ -12,16 +12,16 @@
       "description": "Starts an allowed application by its alias",
       "parameters": [
         { "parameterName": "app", "description": "Alias of the application, as listed by ListApps", "isConfigurable": false, "isHidden": false },
-        { "parameterName": "allowedApps", "description": "Applications the device allows, as alias=command pairs separated by semicolons like notepad=notepad.exe;calculator=calc.exe, empty for none", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "allowedApps", "description": "Applications the device allows, as alias=command pairs separated by semicolons like characters=charmap.exe;viewer=C:\\Tools\\viewer.exe, empty for none", "isConfigurable": true, "isHidden": true },
         { "parameterName": "maxRunning", "description": "Most applications of this plugin that run at the same time", "isConfigurable": true, "isHidden": true }
       ]
     },
     {
       "methodKey": "Apps.StopApp",
-      "description": "Closes the application started by StartApp, false when it does not run",
+      "description": "Closes the application started by StartApp, false when it does not run or could not be closed; IsRunning tells which",
       "parameters": [
         { "parameterName": "app", "description": "Alias of the application, as listed by ListApps", "isConfigurable": false, "isHidden": false },
-        { "parameterName": "allowedApps", "description": "Applications the device allows, as alias=command pairs separated by semicolons like notepad=notepad.exe;calculator=calc.exe, empty for none", "isConfigurable": true, "isHidden": true }
+        { "parameterName": "allowedApps", "description": "Applications the device allows, as alias=command pairs separated by semicolons like characters=charmap.exe;viewer=C:\\Tools\\viewer.exe, empty for none", "isConfigurable": true, "isHidden": true }
       ]
     },
     {
@@ -29,7 +29,7 @@
       "description": "Whether an application started by StartApp still runs",
       "parameters": [
         { "parameterName": "app", "description": "Alias of the application, as listed by ListApps", "isConfigurable": false, "isHidden": false },
-        { "parameterName": "allowedApps", "description": "Applications the device allows, as alias=command pairs separated by semicolons like notepad=notepad.exe;calculator=calc.exe, empty for none", "isConfigurable": true, "isHidden": true }
+        { "parameterName": "allowedApps", "description": "Applications the device allows, as alias=command pairs separated by semicolons like characters=charmap.exe;viewer=C:\\Tools\\viewer.exe, empty for none", "isConfigurable": true, "isHidden": true }
       ]
     }
   ]
