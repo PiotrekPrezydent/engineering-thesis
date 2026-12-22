@@ -1,0 +1,59 @@
+\documentclass[tikz, border=1mm]{standalone}
+\input{figure-style}
+
+\begin{document}
+\begin{tikzpicture}[
+    project/.style={box, minimum width=30mm, minimum height=8mm, font=\scriptsize\ttfamily},
+    block/.style={project, fill=white},
+    title/.style={font=\scriptsize\bfseries}]
+  \node[project, minimum width=26mm] (cli) at (0, 0) {Dara.Clients.Cli};
+  \node[project, minimum width=26mm] (sdk) at (0, -1.7) {Dara.Clients.Sdk};
+  \node[project, minimum width=26mm] (web) at (3.1, -1.7) {Dara.Clients.Web};
+  \node[project, minimum width=26mm] (contracts) at (1.55, -3.4) {Dara.Contracts};
+  \node[project, minimum width=38mm] (api) at (6.9, 0) {Dara.Api};
+  \node[project, minimum width=36mm] (migration) at (11.9, 0) {Dara.MigrationService};
+
+  \node[block] (infra) at (8, -2.4) {Infrastructure};
+  \node[block] (app) at (8, -4.1) {Application};
+  \node[block] (domain) at (8, -5.8) {Domain};
+  \node[block] (integration) at (8, -7.3) {Integration};
+  \node[title] (moduletitle) at (8, -8.05) {jeden z czterech modułów};
+
+  \node[block] (binfra) at (13, -2.4) {Infrastructure};
+  \node[block] (bapp) at (13, -4.1) {Application};
+  \node[block] (bdomain) at (13, -5.8) {Domain};
+  \node[block] (bintegration) at (13, -7.3) {Integration};
+  \node[title] (blockstitle) at (13, -8.05) {Dara.BuildingBlocks};
+
+  \node[block, minimum width=26mm] (other) at (3.5, -6.4) {Integration};
+  \node[title] (othertitle) at (3.5, -7.15) {inny moduł};
+
+  \begin{scope}[on background layer]
+    \node[frame, fit={(infra) (integration) (moduletitle) ($(app.west) + (-0.5, 0)$)}] {};
+    \node[frame, fit={(binfra) (bintegration) (blockstitle) ($(bapp.east) + (0.5, 0)$)}] {};
+    \node[frame, fit={(other) (othertitle)}] {};
+  \end{scope}
+
+  \draw[flow] (cli) -- (sdk);
+  \draw[flow] (sdk.south) -- ($(contracts.north) + (-0.6, 0)$);
+  \draw[flow] (web.south) -- ($(contracts.north) + (0.6, 0)$);
+  \draw[flow] (api.west) -| (web.north);
+  \draw[flow] ($(api.south) + (-1.65, 0)$) |- (contracts.east);
+  \draw[flow] ($(api.south) + (0.6, 0)$) -- ($(infra.north) + (-0.5, 0)$);
+  \draw[flow] (migration.south) -- ++(0, -0.65) -| ($(infra.north) + (0.6, 0)$);
+
+  \draw[flow] (infra) -- (app);
+  \draw[flow] (app) -- (domain);
+  \draw[flow] ($(app.west) + (0, -0.2)$) -- ++(-0.45, 0) |- (integration.west);
+  \draw[flow] ($(app.west) + (0, 0.05)$) -| (other.north);
+
+  \draw[flow] (infra) -- (binfra);
+  \draw[flow] (app) -- (bapp);
+  \draw[flow] ($(app.east) + (0, 0.25)$) -- ($(binfra.west) + (0, -0.25)$);
+  \draw[flow] (domain) -- (bdomain);
+  \draw[flow] (integration) -- (bintegration);
+  \draw[flow] (binfra) -- (bapp);
+  \draw[flow] (bapp) -- (bdomain);
+  \draw[flow] (bapp.east) -- ++(0.45, 0) |- (bintegration.east);
+\end{tikzpicture}
+\end{document}

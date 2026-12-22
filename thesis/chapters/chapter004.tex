@@ -1,13 +1,50 @@
 \chapter{Implementacja systemu}
 \label{cha:implementacja}
+Rozdział pokazuje, jak projekt opisany w~rozdziale~\ref{cha:projektowanie} wygląda w~kodzie. Kolejność podrozdziałów odpowiada drodze polecenia przez system: najpierw przedstawiono serwer i~komunikację między jego modułami, następnie aplikację kliencką wykonującą wtyczki, przygotowanie planu przez model językowy oraz powiadamianie klientów przez hub SignalR.
 
-\section{Implementacja logiki serwera i komunikacji między modułami}
+System napisano w~języku C\# na platformie .NET~10~\cite{microsoft2026dotnet}, która jest wydaniem o~wydłużonym wsparciu (ang. \textit{Long Term Support})~\cite{microsoft2026dotnetpolicy}. Aplikacje sieciowe korzystają z~ASP.NET Core~\cite{microsoft2026aspnetcore}, a~dane zapisywane są w~SQL Server za pomocą Entity Framework Core. Na listingach pominięto komentarze, a~miejsce, w~którym skrócono kod, oznaczono jako \texttt{// ...}.
+% uzupełnić: zdanie o~opisywanej wersji kodu ze skrótem commita
+
+\section{Implementacja logiki serwera i~komunikacji między modułami}
 \label{sec:logika_serwera}
+Rozwiązanie składa się z~61 projektów. Szesnaście z~nich tworzy cztery moduły serwera, cztery zawierają kod wspólny modułów (\texttt{Dara.BuildingBlocks}), trzy to aplikacje klienckie, a~dwa to aplikacje sieciowe: serwer centralny \texttt{Dara.Api} i~serwer plików \texttt{Dara.Storage.Api}. Pozostałe projekty to 19 wtyczek, 12 projektów testów oraz pięć projektów pomocniczych, w~tym kontrakty HTTP i~program migracji baz danych. Najważniejsze odwołania między projektami przedstawia rysunek~\ref{fig:zaleznosci_projektow}. Pominięto na nim część odwołań, które wynikają pośrednio z~pozostałych.
 
-\subsection{Struktura i odpowiedzialność głównych modułów biznesowych}
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\textwidth]{figures/project-dependencies.pdf}
+	\caption{Odwołania między projektami rozwiązania}
+	\label{fig:zaleznosci_projektow}
+\end{figure}
+
+Każdy moduł ma tę samą budowę: cztery projekty odpowiadające warstwom z~podrozdziału~\ref{subsec:ddd_cqrs}. Projekt domeny odwołuje się wyłącznie do wspólnej domeny, w~której znajdują się klasy bazowe encji, reguł i~zdarzeń domenowych, dlatego nie zna bazy danych ani platformy sieciowej. Inny moduł jest widoczny tylko przez swój projekt \texttt{Integration}: moduły \textit{Groups} i~\textit{Plugins} znają zdarzenia modułu \textit{Identity}, a~\textit{Groups} także zdarzenia modułu \textit{Plugins}. Granica modułu jest więc sprawdzana przez kompilator, a~nie tylko przez umowę między programistami, co wskazuje się jako warunek zachowania modularności w~jednym procesie~\cite{su2024modular}. Osobny projekt \texttt{Dara.Contracts} zawiera typy żądań i~odpowiedzi HTTP, z~których korzystają zarówno serwer, jak i~aplikacje klienckie.
+
+% uzupełnić: sprawdzić, czy odwołanie warstwy aplikacyjnej do Dara.BuildingBlocks.Infrastructure nadal istnieje (rysunek i~zdanie niżej)
+Od zasady, że infrastruktura zależy od rdzenia aplikacji, a~nie odwrotnie~\cite{microsoft2026commonarch}, występuje w~projekcie jeden wyjątek. Warstwa aplikacyjna modułów odwołuje się także do projektu \texttt{Dara.BuildingBlocks.Infrastructure}, ponieważ znajdują się w~nim interfejsy odczytu danych, zapisu i~szyny zdarzeń.
+
+Zależności między obiektami łączone są w~jednym miejscu, blisko punktu wejścia aplikacji (ang. \textit{Composition Root})~\cite{seemann2011compositionroot}. Ponieważ moduły mają być od siebie niezależne, każdy z~nich ma własną klasę tego rodzaju, dziedziczącą po \texttt{ModuleCompositionRootBase}. Tworzy ona osobny kontener zależności modułu, odczytuje ciąg połączenia z~jego bazą danych i~zgłasza na szynie zdarzeń te zdarzenia, które moduł odbiera. Aplikacja \texttt{Dara.Api} zna tylko interfejs modułu i~jego klasę konfigurującą, co pokazuje listing~\ref{lst:rejestracja_modulow}.
+
+% źródło: Dara/src/Api/Dara.Api/Program.cs:58-63
+\begin{lstlisting}[style=csharp, caption={Dodanie modułów do serwera centralnego (\texttt{Program.cs})}, label=lst:rejestracja_modulow]
+var graphBuilder = AuthorizationCompositionRoot.GetBuilder();
+builder.Services
+    .AddModule<IIdentityModule>(builder.Configuration,
+        new IdentityCompositionRoot(), eventBus, graphBuilder)
+    .AddModule<IGroupsModule>(builder.Configuration,
+        new GroupsCompositionRoot(connections), eventBus, graphBuilder)
+    .AddModule<IPluginsModule>(builder.Configuration,
+        new PluginsCompositionRoot(), eventBus, graphBuilder)
+    .AddModule<IAuthorizationModule>(builder.Configuration,
+        new AuthorizationCompositionRoot(), eventBus, graphBuilder);
+\end{lstlisting}
+
+Wszystkie moduły otrzymują tę samą szynę zdarzeń i~ten sam obiekt budujący graf relacji, do którego dopisują reguły dostępu do swoich zasobów. Kolejność ma znaczenie tylko dla modułu \textit{Authorization}. Jest on dodawany jako ostatni, ponieważ składa graf z~reguł zgłoszonych przez pozostałe moduły. Reguła wskazująca nieistniejącą relację zatrzymuje uruchomienie serwera, dzięki czemu taki błąd nie ujawnia się dopiero podczas sprawdzania uprawnień.
+
+Serwer nie zmienia schematów baz danych podczas startu. Tworzy je i~aktualizuje osobny program \texttt{Dara.MigrationService}, uruchamiany przed serwerem, który wykonuje migracje Entity Framework Core~\cite{microsoft2026efmigrations} dla każdego modułu. Stan działającego serwera można odczytać pod adresem \texttt{/health}. Zastosowano w~nim mechanizm kontroli stanu ASP.NET Core~\cite{microsoft2026healthchecks}, a~odpowiedź uwzględnia również kolejki wiadomości opisane w~podrozdziale~\ref{subsec:event_driven}.
+
+\subsection{Struktura i~odpowiedzialność głównych modułów biznesowych}
 \label{subsec:moduly_biznesowe}
 
-\subsection{Propagacja zdarzeń integracyjnych i wzorzec \textit{Event-Driven}}
+\subsection{Propagacja zdarzeń integracyjnych i~wzorzec \textit{Event-Driven}}
 \label{subsec:event_driven}
 
 \section{Implementacja po stronie klienta}
@@ -22,7 +59,7 @@
 \section{Implementacja przepływu przetwarzania zapytań użytkownika}
 \label{sec:przeplyw_zapytan}
 
-\subsection{Agregacja metadanych i budowa kontekstu zapytania}
+\subsection{Agregacja metadanych i~budowa kontekstu zapytania}
 \label{subsec:budowa_kontekstu}
 
 \subsection{Wykorzystanie Semantic Kernel do parsowania poleceń}
