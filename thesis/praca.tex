@@ -30,6 +30,12 @@
 \usepackage[flushleft]{threeparttable}
 \usepackage[normalem]{ulem}
 
+% duży rysunek może zająć większą część strony z tekstem, osobną stronę dostaje dopiero prawie pełna
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.7}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.8}
+
 % Kroje TeX Gyre (odpowiedniki Times, Helvetica i Courier) mają pełne polskie znaki,
 % dzięki czemu tekst w pliku PDF można poprawnie przeszukiwać i kopiować.
 \usepackage{tgtermes}

@@ -1,0 +1,21 @@
+\documentclass[tikz, border=1mm]{standalone}
+\input{figure-style}
+
+\begin{document}
+\begin{tikzpicture}[
+    module/.style={box, minimum width=37mm, minimum height=13mm},
+    event/.style={tag, font=\scriptsize\ttfamily}]
+  \node[module] (identity) at (0, 0) {\textbf{Identity}\\\scriptsize konta, urządzenia, sesje};
+  \node[module] (plugins) at (10.6, 0) {\textbf{Plugins}\\\scriptsize serwery plików, wtyczki,\\[-2pt]\scriptsize wydania, instalacje};
+  \node[module, minimum width=45mm] (groups) at (5.3, -2.9) {\textbf{Groups}\\\scriptsize grupy, wiadomości, agenci,\\[-2pt]\scriptsize przebiegi i wywołania funkcji};
+  \node[module, minimum width=45mm] (auth) at (5.3, -5.9) {\textbf{Authorization}\\\scriptsize relacje i uprawnienia};
+
+  \draw[flow] (identity) -- node[event] {ClientRegistered\\ClientRevoked} (plugins);
+  \draw[flow] ($(identity.south) + (0.9, 0)$) |- node[event, pos=0.27] {ClientRegistered\\ClientRenamed\\ClientRevoked} ($(groups.west) + (0, 0.1)$);
+  \draw[flow] ($(plugins.south) + (-0.9, 0)$) |- node[event, pos=0.27] {InstalledPlugin\\FunctionsChanged} ($(groups.east) + (0, 0.1)$);
+
+  \draw[flow] (groups) -- node[event] {RelationTuplesChanged} (auth);
+  \draw[flow] ($(identity.south) + (-1.2, 0)$) |- node[event, pos=0.75] {RelationTuplesChanged} (auth);
+  \draw[flow] ($(plugins.south) + (1.2, 0)$) |- node[event, pos=0.75] {RelationTuplesChanged} (auth);
+\end{tikzpicture}
+\end{document}

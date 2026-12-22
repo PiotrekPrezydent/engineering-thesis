@@ -1,0 +1,25 @@
+\documentclass[tikz, border=1mm]{standalone}
+\input{figure-style}
+
+\begin{document}
+\begin{tikzpicture}
+  \entity{servers}{anchor=north west, at={(0, 0)}}{FileStorageServers}{
+    PK & Id \\ ID & OwnerId (konto) \\ & Name \\ & ServerTypeName \\ & Url \\ & AuthConfig (JSON) \\ & IsDefault \\ & IsRemoved \\ & LastScannedAt \\}
+  \entity{plugins}{anchor=north west, at={(5.5, 0)}}{Plugins}{
+    PK & Id \\ FK & ServerId \\ ID & OwnerId (konto) \\ & Name \\ & Description \\ ID & CurrentReleaseId \\ ID & CurrentDocumentationId \\ & IsRemoved \\}
+  \entity{releases}{anchor=north west, at={(11.2, 0)}}{PluginReleases}{
+    PK & Id \\ FK & PluginId \\ & FileKey \\ & Hash (SHA-256) \\ & Methods (JSON) \\ & UploadedAt \\}
+  \entity{subscribers}{anchor=north west, at={(0, -4.7)}}{PluginSubscribers}{
+    PK & Id (urządzenie) \\ ID & UserId \\}
+  \entity{installations}{anchor=north west, at={(5.5, -4.7)}}{PluginInstallations}{
+    PK & Id \\ ID & SubscriberId \\ ID & PluginId \\ ID & TargetReleaseId \\ ID & InstalledReleaseId \\ & Settings (JSON) \\ & FailureReason \\}
+  \entity{docs}{anchor=north west, at={(11.2, -4.7)}}{PluginDocumentations}{
+    PK & Id \\ FK & PluginId \\ ID & ReleaseId \\ & Methods (JSON) \\ & CreatedAt \\}
+
+  \draw[key, one-many] ($(servers.north east) + (0, -1.0)$) -- ($(plugins.north west) + (0, -1.0)$);
+  \draw[key, one-many] ($(plugins.north east) + (0, -1.0)$) -- ($(releases.north west) + (0, -1.0)$);
+  \draw[key, one-many] ($(plugins.north east) + (0, -2.2)$) -- ++(1.0, 0) |- ($(docs.north west) + (0, -1.0)$);
+  \draw[ref, one-many] ($(plugins.south west) + (1.3, 0)$) -- ($(installations.north west) + (1.3, 0)$);
+  \draw[ref, one-many] ($(subscribers.north east) + (0, -0.8)$) -- ($(installations.north west) + (0, -0.8)$);
+\end{tikzpicture}
+\end{document}

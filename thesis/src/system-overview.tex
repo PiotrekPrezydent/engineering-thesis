@@ -1,0 +1,46 @@
+\documentclass[tikz, border=1mm]{standalone}
+\input{figure-style}
+
+\begin{document}
+\begin{tikzpicture}[
+    module/.style={box, minimum width=24mm, minimum height=8mm},
+    db/.style={cylinder, shape border rotate=90, aspect=0.16, draw=ink, fill=white, align=center, inner sep=2pt,
+      minimum width=24mm, minimum height=11mm, font=\scriptsize\ttfamily}]
+  % serwer centralny
+  \node[module] (identity) at (0, 0) {\textit{Identity}};
+  \node[module] (auth) at (2.8, 0) {\textit{Authorization}};
+  \node[module] (groups) at (5.6, 0) {\textit{Groups}};
+  \node[module] (plugins) at (8.4, 0) {\textit{Plugins}};
+  \node[box, minimum width=108mm, minimum height=8mm] (host) at (4.2, 1.5) {\texttt{Dara.Api}: interfejs HTTP i hub SignalR};
+  \begin{scope}[on background layer]
+    \node[frame, fit=(host)(identity)(plugins), inner sep=6pt] (server) {};
+  \end{scope}
+  \node[font=\footnotesize\bfseries, anchor=south east, inner sep=2pt] at (server.north east) {Serwer centralny};
+  \foreach \m in {identity, auth, groups, plugins} \draw[flow] (host.south -| \m) -- (\m);
+
+  % bazy danych
+  \node[db] (dbi) at (0, -2.3) {Dara\_Identity};
+  \node[db] (dba) at (2.8, -2.3) {Dara\_\\[-2pt]Authorization};
+  \node[db] (dbg) at (5.6, -2.3) {Dara\_Groups};
+  \node[db] (dbp) at (8.4, -2.3) {Dara\_Plugins};
+  \foreach \a/\b in {identity/dbi, auth/dba, groups/dbg, plugins/dbp} \draw[flow] (\a) -- (\b);
+
+  % klienci
+  \node[soft, minimum width=40mm] (web) at (0.8, 4.3) {\textbf{Panel w przeglądarce}\\\scriptsize Blazor WebAssembly};
+  \node[box, minimum width=33mm] (cli) at (6.2, 4.3) {\textbf{Aplikacja kliencka}\\\scriptsize biblioteka \texttt{Dara.Clients.Sdk}};
+  \node[box, minimum width=20mm] (plug) at (11.2, 4.3) {\textbf{Wtyczki}\\\scriptsize pliki \texttt{.dll}};
+  \draw[flow] (cli) -- node[above, font=\scriptsize, inner sep=2pt] {wywołuje} (plug);
+  \begin{scope}[on background layer]
+    \node[frame, fit=(cli)(plug), inner sep=6pt] (device) {};
+  \end{scope}
+  \node[font=\footnotesize\bfseries, anchor=south west, inner sep=2pt] at (device.north west) {Urządzenie użytkownika};
+  \draw[both] (web.south) -- node[tag] {HTTP, SignalR} (host.north -| web);
+  \draw[both] (cli.south) -- node[tag] {HTTP, SignalR} (host.north -| cli);
+
+  % usługi, z których korzysta serwer
+  \node[soft, minimum width=29mm] (storage) at (12.1, 0) {\textbf{Serwer plików}\\\scriptsize pliki wtyczek};
+  \node[soft, minimum width=29mm] (llm) at (12.1, -3.7) {\textbf{Model językowy}\\\scriptsize usługa dostawcy};
+  \draw[flow] (plugins) -- node[above, font=\scriptsize, inner sep=2pt, pos=0.62] {HTTP} (storage);
+  \draw[flow] ($(groups.south) + (1.02, 0)$) |- node[above, font=\scriptsize, inner sep=2pt, pos=0.8] {HTTP} (llm);
+\end{tikzpicture}
+\end{document}

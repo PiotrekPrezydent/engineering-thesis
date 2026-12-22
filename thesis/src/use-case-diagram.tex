@@ -1,0 +1,47 @@
+\documentclass[tikz, border=1mm]{standalone}
+\input{figure-style}
+
+\newcommand{\actor}[3]{% węzeł, położenie, podpis
+  \begin{scope}[shift={#2}]
+    \draw (0, 0.55) circle (0.16);
+    \draw (0, 0.39) -- (0, -0.05) (-0.28, 0.22) -- (0.28, 0.22) (0, -0.05) -- (-0.22, -0.42) (0, -0.05) -- (0.22, -0.42);
+    \node[align=center, anchor=north] (#1-label) at (0, -0.45) {#3};
+    \coordinate (#1) at (0, 0.1);
+    \coordinate (#1-top) at (0, 0.78);
+  \end{scope}}
+
+\begin{document}
+\begin{tikzpicture}[
+    uc/.style={ellipse, draw=ink, fill=fillmain, align=center, inner sep=1pt, minimum width=37mm, minimum height=10.5mm},
+    rel/.style={font=\scriptsize, fill=fillsoft, inner sep=1pt}]
+  \node[uc] (device) at (0, 0) {PU1. Dodanie urządzenia\\do konta};
+  \node[uc] (upload) at (0, -1.35) {PU2. Dodanie wtyczki};
+  \node[uc] (install) at (0, -2.7) {PU3. Instalacja wtyczki\\na urządzeniu};
+  \node[uc] (join) at (0, -4.05) {PU4. Dołączenie\\urządzenia do grupy};
+  \node[uc] (prompt) at (0, -5.4) {PU5. Wydanie\\polecenia grupie};
+  \node[uc] (decide) at (0, -7.2) {PU6. Decyzja o planie};
+  \node[uc] (create) at (0, -9.0) {PU7. Utworzenie grupy\\i zarządzanie nią};
+  \node[uc] (agent) at (0, -10.35) {PU8. Wybór agenta\\grupy};
+
+  \node[uc] (plan) at (5.6, -5.4) {Przygotowanie planu\\wywołań};
+  \node[uc] (run) at (5.6, -7.2) {Wykonanie funkcji\\na urządzeniach};
+
+  \begin{scope}[on background layer]
+    \node[frame, fit=(device)(agent)(plan)(run), inner xsep=9pt, inner ysep=8pt] (system) {};
+  \end{scope}
+  \node[font=\footnotesize\bfseries, anchor=north east, inner sep=5pt] at (system.north east) {System Dara};
+
+  \actor{user}{(-4.5, -3.4)}{Użytkownik}
+  \actor{owner}{(-4.5, -9.6)}{Właściciel\\grupy}
+  \actor{model}{(9.0, -5.5)}{Model\\językowy}
+
+  \foreach \target in {device, upload, install, join, prompt, decide} \draw ($(user) + (0.6, 0)$) -- (\target.west);
+  \foreach \target in {create, agent} \draw ($(owner) + (0.6, 0)$) -- (\target.west);
+  \draw[-{Triangle[open, length=7pt, width=7pt]}] (owner-top) -- (user-label.south);
+  \draw ($(model) + (-0.35, 0)$) -- (plan.east);
+
+  \draw[dep] (prompt) -- node[rel] {«include»} (plan);
+  \draw[dep] (decide) -- node[rel] {«extend»} (prompt);
+  \draw[dep] (run) -- node[rel] {«extend»} (decide);
+\end{tikzpicture}
+\end{document}

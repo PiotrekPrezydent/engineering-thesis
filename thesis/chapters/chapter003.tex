@@ -1,91 +1,314 @@
-\chapter{Analiza i projektowanie systemu}
+\chapter{Analiza i~projektowanie systemu}
 \label{cha:projektowanie}
 
 \section{Wymagania systemowe}
 \label{sec:wymagania}
-Proces projektowania asystenta AI wymagał w pierwszej kolejności zdefiniowania jednoznacznych wymagań, które system musi spełniać, aby sprostać zidentyfikowanym problemom biznesowym i technicznym. Zebrano je i podzielono na wymagania funkcjonalne (określające, co system ma robić) oraz niefunkcjonalne (określające, jak system ma działać pod kątem jakości, wydajności i ograniczeń technicznych).
+Proces projektowania asystenta AI wymagał w~pierwszej kolejności zdefiniowania jednoznacznych wymagań, które system musi spełniać, aby sprostać problemom opisanym w~rozdziale~\ref{cha:wstep}. Zebrano je i~podzielono na wymagania funkcjonalne (określające, co system ma robić) oraz niefunkcjonalne (określające, jak system ma działać pod kątem jakości, wydajności i~ograniczeń technicznych). Każde wymaganie ma identyfikator, do którego odwołują się dalsze części pracy.
 
 \subsection{Wymagania funkcjonalne}
 \label{subsec:wymagania_funkcjonalne}
 Do najważniejszych wymagań funkcjonalnych stawianych przed systemem należą:
 \begin{itemize}
-	\item \textbf{Zarządzanie grupami urządzeń:} Użytkownik musi mieć możliwość utworzenia nowej grupy w systemie (otrzymując unikalny kod dostępu) oraz dołączenia do istniejącej grupy z poziomu dowolnego urządzenia klienckiego.
-	\item \textbf{Zarządzanie wtyczkami (ang. \textit{plugins}):} Aplikacja kliencka musi automatycznie wykrywać i ładować skompilowane wtyczki (pliki \texttt{.dll}) z określonego katalogu lokalnego. Użytkownik może z poziomu interfejsu klienta instalować, włączać oraz wyłączać poszczególne wtyczki.
-	\item \textbf{Przetwarzanie zapytań w języku naturalnym:} System musi umożliwić użytkownikowi wprowadzanie poleceń tekstowych lub głosowych z poziomu dowolnego urządzenia należącego do grupy.
-	\item \textbf{Agregacja możliwości urządzeń:} Serwer centralny musi posiadać funkcję agregowania metadanych wszystkich aktywnych wtyczek i ich funkcji dla całej grupy urządzeń, w celu przekazania ich jako kontekstu do modelu LLM.
-	\item \textbf{Autoryzacja wykonania funkcji:} Przed rozesłaniem poleceń wykonawczych (RPC) do klientów, serwer powinien zaprezentować użytkownikowi listę zinterpretowanych intencji (funkcji do wywołania wraz z argumentami) w celu ich weryfikacji i zatwierdzenia.
-	\item \textbf{Rozproszone wykonanie zadania:} Po akceptacji przez użytkownika, system musi przekazać żądania wywołania funkcji do odpowiednich urządzeń, zebrać wyniki i zaprezentować je użytkownikowi.
+	\item \textbf{F1. Zarządzanie grupami urządzeń:} Użytkownik musi mieć możliwość utworzenia nowej grupy w~systemie (otrzymując kod dołączenia) oraz dołączenia do istniejącej grupy z~poziomu dowolnego urządzenia klienckiego, także należącego do innej osoby.
+	\item \textbf{F2. Zarządzanie wtyczkami (ang. \textit{plugins}):} Użytkownik musi mieć możliwość dodania do systemu skompilowanej wtyczki (pliku \texttt{.dll}), a~następnie zainstalowania jej i~odinstalowania z~poziomu aplikacji klienckiej na swoim urządzeniu. Aplikacja kliencka musi samodzielnie pobierać, ładować i~aktualizować zainstalowane wtyczki. Użytkownik może wyłączać poszczególne funkcje wtyczki oraz ustalać wartości ich parametrów.
+	\item \textbf{F3. Przetwarzanie zapytań w~języku naturalnym:} System musi umożliwić użytkownikowi wprowadzanie poleceń tekstowych z~poziomu dowolnego urządzenia należącego do grupy.
+	\item \textbf{F4. Agregacja możliwości urządzeń:} Serwer centralny musi zebrać opisy funkcji z~wtyczek wszystkich podłączonych urządzeń grupy, w~celu przekazania ich jako kontekstu do modelu LLM.
+	\item \textbf{F5. Autoryzacja wykonania funkcji:} Przed przekazaniem poleceń wykonawczych do urządzeń serwer musi zaprezentować autorowi polecenia plan, czyli listę funkcji do wywołania wraz z~argumentami, w~celu jego weryfikacji i~zatwierdzenia.
+	\item \textbf{F6. Rozproszone wykonanie zadania:} Po akceptacji planu przez użytkownika system musi przekazać żądania wywołania funkcji do odpowiednich urządzeń, zebrać wyniki i~zaprezentować je użytkownikowi.
 \end{itemize}
 
 \subsection{Wymagania niefunkcjonalne}
 \label{subsec:wymagania_niefunkcjonalne}
-Z perspektywy architektury oraz środowiska wykonawczego, zdefiniowano następujące wymagania niefunkcjonalne:
+Z~perspektywy architektury oraz środowiska wykonawczego zdefiniowano następujące wymagania niefunkcjonalne:
 \begin{itemize}
-	\item \textbf{Rozszerzalność (ang. \textit{Extensibility}):} System musi pozwalać na wdrażanie nowych funkcjonalności (obsługi nowych urządzeń lub akcji) bez konieczności rekonfiguracji, zatrzymywania lub modyfikacji kodu źródłowego serwera.
-	\item \textbf{Komunikacja o niskich opóźnieniach:} Opóźnienia w dystrybucji poleceń z serwera do urządzeń klienckich nie mogą przekraczać wartości akceptowalnych dla interaktywnych systemów sterowania. Wymusza to użycie technologii działającej w czasie rzeczywistym, takiej jak WebSocket.
-	\item \textbf{Agnostyczność wobec dostawców AI:} Mechanizm mapowania zapytań języka naturalnego na struktury danych musi być niezależny od konkretnego dostawcy modelu sztucznej inteligencji, pozwalając na łatwą zmianę silnika LLM.
-	\item \textbf{Modularność logiki po stronie serwera:} Kod serwera musi być ustrukturyzowany w sposób umożliwiający łatwy podział i odseparowanie poszczególnych domen wiedzy (zgodnie z architekturą modułową).
+	\item \textbf{N1. Rozszerzalność (ang. \textit{Extensibility}):} System musi pozwalać na wdrażanie nowych funkcjonalności (obsługi nowych urządzeń lub akcji) bez konieczności rekonfiguracji, zatrzymywania lub modyfikacji kodu źródłowego serwera.
+	\item \textbf{N2. Komunikacja o~niskich opóźnieniach:} Urządzenie musi dowiadywać się o~przydzielonym mu wywołaniu od serwera, bez cyklicznego odpytywania go o~nowe zadania. Wymusza to użycie technologii działającej w~czasie rzeczywistym, takiej jak WebSocket.
+	\item \textbf{N3. Agnostyczność wobec dostawców AI:} Mechanizm mapowania zapytań języka naturalnego na struktury danych musi być niezależny od konkretnego dostawcy modelu sztucznej inteligencji, pozwalając na zmianę modelu bez zmian w~logice systemu.
+	\item \textbf{N4. Modularność logiki po stronie serwera:} Kod serwera musi być ustrukturyzowany w~sposób umożliwiający odseparowanie poszczególnych domen wiedzy (zgodnie z~architekturą modułową).
+	\item \textbf{N5. Odporność na częściowe awarie:} Utrata połączenia z~urządzeniem, błąd funkcji lub ponowne uruchomienie serwera nie mogą powodować utraty informacji o~poleceniu. Wykonanie, którego nie da się dokończyć, musi zakończyć się podaniem przyczyny.
+	\item \textbf{N6. Ochrona dostępu i~kluczy:} Każda operacja na grupie, wtyczce lub urządzeniu musi wymagać odpowiedniego uprawnienia. Klucze API dostawców modeli muszą być przechowywane w~postaci zaszyfrowanej i~nie mogą trafiać na urządzenia.
 \end{itemize}
 
 \section{Modelowanie przypadków użycia systemu}
 \label{sec:przypadki_uzycia}
 
-\subsection{Identyfikacja aktorów i głównych procesów biznesowych}
+\subsection{Identyfikacja aktorów i~głównych procesów biznesowych}
 \label{subsec:aktorzy}
-Podczas modelowania przypadków użycia (ang. \textit{Use Cases}) zidentyfikowano głównego aktora systemu: \textbf{Użytkownika końcowego}. Wchodzi on w interakcję z systemem za pośrednictwem aplikacji klienckiej (np. komputera, telefonu). Do aktorów systemowych (pomocniczych) należą również \textbf{Zewnętrzny model LLM}, z którym komunikuje się serwer centralny w celu parsowania intencji.
+Podczas modelowania przypadków użycia (ang. \textit{Use Cases}) zidentyfikowano głównego aktora systemu: \textbf{Użytkownika}. Wchodzi on w~interakcję z~systemem za pośrednictwem aplikacji klienckiej na urządzeniu lub panelu w~przeglądarce. Użytkownik, który utworzył grupę, występuje dodatkowo jako \textbf{Właściciel grupy} i~tylko on może zmieniać jej ustawienia. Aktorem systemowym (pomocniczym) jest zewnętrzny \textbf{Model językowy}, z~którym komunikuje się serwer centralny w~celu przygotowania planu.
 
-Główny proces biznesowy to „Zlecenie wykonania rozproszonego zadania”, w którym użytkownik wypowiada komendę (np. „Wycisz mój telefon i uruchom przeglądarkę na komputerze”). System, na podstawie połączonych metadanych urządzeń w grupie, interpretuje to jako dwa niezależne wywołania funkcji, żąda potwierdzenia od użytkownika i koordynuje równoległe ich wykonanie.
+Główny proces biznesowy to „Zlecenie wykonania rozproszonego zadania”, w~którym użytkownik wydaje polecenie tekstowe (np. „Wycisz mój telefon i~uruchom przeglądarkę na komputerze”). System, na podstawie opisów funkcji urządzeń podłączonych do grupy, przekłada je na plan złożony z~dwóch wywołań funkcji, żąda potwierdzenia od autora polecenia i~koordynuje wykonanie kolejnych kroków planu na właściwych urządzeniach.
 
 \subsection{Diagramy przypadków użycia}
 \label{subsec:diagramy_uc}
-W celu wizualizacji kluczowych interakcji użytkownika z aplikacją kliencką oraz serwerem, opracowano diagram przypadków użycia w standardzie UML. Przypadki te obejmują między innymi tworzenie grupy, synchronizację stanu połączenia, zarządzanie lokalnymi wtyczkami oraz cykl życia samego promptu.
+W~celu wizualizacji kluczowych interakcji użytkownika z~systemem opracowano diagram przypadków użycia w~notacji UML (rysunek~\ref{fig:use_case}). Przypadki te obejmują przygotowanie urządzenia i~wtyczek, zarządzanie grupą oraz wydanie polecenia i~decyzję o~planie. Ich krótki opis zawiera tabela~\ref{tab:przypadki_uzycia}.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 	\centering
-	\includegraphics[width=0.8\textwidth]{figures/use-case-diagram.png}
-	\vspace{5cm}
-	\caption{Diagram przypadków użycia dla systemu asystenta AI}
+	\includegraphics[width=\textwidth]{figures/use-case-diagram.pdf}
+	\caption{Diagram przypadków użycia systemu Dara}
 	\label{fig:use_case}
 \end{figure}
 
+\begin{table}[htbp]
+	\centering
+	\small
+	\caption{Przypadki użycia systemu}
+	\label{tab:przypadki_uzycia}
+	\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{38mm}>{\raggedright\arraybackslash}X l@{}}
+		\toprule
+		\textbf{ID} & \textbf{Nazwa} & \textbf{Opis} & \textbf{Wymaganie} \\
+		\midrule
+		PU1 & Dodanie urządzenia do konta & Użytkownik tworzy w~panelu jednorazowy kod rejestracyjny i~podaje go w~aplikacji klienckiej na nowym urządzeniu. & F1, N6 \\
+		PU2 & Dodanie wtyczki & Użytkownik przesyła w~panelu plik \texttt{.dll}. Serwer odczytuje z~niego opis funkcji, który użytkownik może poprawić. & F2, N1 \\
+		PU3 & Instalacja wtyczki na urządzeniu & Użytkownik instaluje wtyczkę z~poziomu aplikacji klienckiej, która pobiera plik i~ładuje go bez ponownego uruchamiania. & F2 \\
+		PU4 & Dołączenie urządzenia do grupy & Użytkownik podaje na urządzeniu kod dołączenia otrzymany od właściciela grupy. & F1 \\
+		PU5 & Wydanie polecenia grupie & Użytkownik wysyła polecenie tekstowe, a~system przygotowuje dla niego plan wywołań. & F3, F4 \\
+		PU6 & Decyzja o~planie & Autor polecenia zatwierdza lub odrzuca plan. Zatwierdzony plan jest wykonywany na urządzeniach. & F5, F6 \\
+		PU7 & Utworzenie grupy i~zarządzanie nią & Właściciel zmienia nazwę grupy, wymienia kod dołączenia, usuwa członków lub całą grupę. & F1 \\
+		PU8 & Wybór agenta grupy & Właściciel wskazuje konfigurację agenta: dostawcę, model i~instrukcję systemową. & N3 \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+Przypadki PU5 i~PU6 tworzą razem główny proces systemu, dlatego opisano je w~postaci scenariusza w~tabeli~\ref{tab:scenariusz}.
+
+\begin{table}[htbp]
+	\centering
+	\small
+	\caption{Scenariusz głównego procesu: wydanie polecenia i~decyzja o~planie}
+	\label{tab:scenariusz}
+	\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{27mm}>{\raggedright\arraybackslash}X@{}}
+		\toprule
+		\textbf{Element} & \textbf{Opis} \\
+		\midrule
+		Aktorzy & Użytkownik (autor polecenia), Model językowy \\
+		\addlinespace
+		Warunki początkowe & Urządzenie autora należy do grupy. Właściciel wybrał konfigurację agenta grupy. \\
+		\addlinespace
+		Przebieg główny &
+		1. Autor wysyła polecenie w~kanale agenta. \newline
+		2. Serwer zapisuje polecenie wraz z~kopią konfiguracji agenta i~listą funkcji podłączonych urządzeń. \newline
+		3. Serwer przekazuje modelowi polecenie i~opisy funkcji, a~model zwraca proponowane wywołania. \newline
+		4. Serwer sprawdza każde wywołanie i~tworzy z~nich plan. \newline
+		5. Autor przegląda plan i~zatwierdza go. \newline
+		6. Serwer zleca kolejne kroki urządzeniom. Urządzenie wykonuje funkcję wtyczki i~odsyła wynik. \newline
+		7. Serwer zapisuje w~grupie informację o~zakończeniu, a~autor odczytuje odpowiedź złożoną z~wyników. \\
+		\addlinespace
+		Przebiegi alternatywne &
+		3a. Model odpowiada samym tekstem. Odpowiedź trafia do grupy, a~proces się kończy. \newline
+		4a. Wywołanie jest błędne. Serwer odsyła modelowi opis błędu, a~po wyczerpaniu limitu prób lub czasu kończy proces niepowodzeniem. \newline
+		5a. Autor odrzuca plan. Żadna funkcja nie zostaje wykonana. \newline
+		6a. Funkcja kończy się błędem, urządzenie odrzuca wywołanie lub nie odpowiada w~wyznaczonym czasie. Dalsze kroki nie są wykonywane. \newline
+		6b. Autor może anulować proces w~każdej chwili przed jego zakończeniem. \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
 \section{Architektura systemu}
 \label{sec:architektura}
-Zgodnie z założeniami zdefiniowanymi w analizie teoretycznej (zob. Rozdział \ref{cha:analiza_dziedziny}), system operuje w oparciu o architekturę klient-serwer. Logika biznesowa została wyraźnie rozdzielona pomiędzy centralny punkt koordynacyjny a agentów wykonawczych wyposażonych w dynamiczne moduły.
+Zgodnie z~założeniami zdefiniowanymi w~analizie teoretycznej (zob. rozdział \ref{cha:analiza_dziedziny}), system operuje w~oparciu o~architekturę klient-serwer. Logika została wyraźnie rozdzielona pomiędzy centralny punkt koordynacyjny a~aplikacje klienckie wyposażone w~dynamicznie ładowane wtyczki. Serwer wie, kto należy do grupy, jakie funkcje mają jej urządzenia i~na jakim etapie jest polecenie, ale sam nie wykonuje żadnej funkcji wtyczki. Elementy systemu i~połączenia między nimi przedstawia rysunek~\ref{fig:architektura}.
 
-\subsection{Architektura Modular Monolith i podział na konteksty (ang. \textit{Bounded Contexts})}
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\textwidth]{figures/system-overview.pdf}
+	\caption{Architektura systemu Dara}
+	\label{fig:architektura}
+\end{figure}
+
+Klienci korzystają z~dwóch kanałów komunikacji. Interfejs HTTP służy do zmiany i~odczytu stanu, natomiast hub SignalR przesyła wyłącznie sygnały, że stan się zmienił. Po otrzymaniu sygnału klient pobiera aktualne dane przez HTTP. Taki podział upraszcza obsługę zerwanych połączeń: sygnał utracony podczas przerwy nie powoduje utraty danych, ponieważ po ponownym połączeniu klient odczytuje pełny stan, w~tym czekające na niego wywołania funkcji (wymagania N2 i~N5).
+
+Wyróżniono dwa rodzaje klientów. Klient wykonujący wtyczki działa na urządzeniu i~korzysta z~biblioteki \texttt{Dara.Clients.Sdk}, natomiast panel w~przeglądarce służy do zarządzania kontem, wtyczkami i~grupami oraz do rozmowy z~agentem. Każdy klient ma własną tożsamość i~może należeć do grup niezależnie od pozostałych klientów tego samego konta.
+
+\subsection{Architektura Modular Monolith i~podział na konteksty (ang. \textit{Bounded Contexts})}
 \label{subsec:modular_monolith}
-Aplikacja serwerowa implementuje wzorzec modułowego monolitu. Główny proces został logicznie podzielony na hermetyczne obszary (ang. \textit{Bounded Contexts}), co gwarantuje wysoką spójność wewnętrzną. Wyróżniono następujące moduły:
+Aplikacja serwerowa implementuje wzorzec modularnego monolitu. Główny proces został logicznie podzielony na hermetyczne obszary (ang. \textit{Bounded Contexts}), w~których obowiązuje jeden model pojęć~\cite{evans2003domain}. Wyróżniono cztery moduły, opisane w~tabeli~\ref{tab:moduly}.
+
+\begin{table}[htbp]
+	\centering
+	\small
+	\caption{Moduły serwera centralnego}
+	\label{tab:moduly}
+	\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{42mm}@{}}
+		\toprule
+		\textbf{Moduł} & \textbf{Odpowiedzialność} & \textbf{Agregaty} \\
+		\midrule
+		\textit{Identity} & Konta użytkowników, rejestracja i~odwoływanie urządzeń, sesje i~tokeny. & \texttt{User}, \texttt{Client}, \texttt{UserSession} \\
+		\addlinespace
+		\textit{Authorization} & Przechowywanie relacji między obiektami i~odpowiadanie na pytanie, czy klient ma dane uprawnienie. & \texttt{RelationTuple} \\
+		\addlinespace
+		\textit{Groups} & Grupy, wiadomości, konfiguracje agenta i~klucze API, przygotowanie planu przez model językowy oraz wykonanie jego kroków. & \texttt{Group}, \texttt{GroupMessage}, \texttt{Member}, \texttt{AgentOwner}, \texttt{AgentRun}, \texttt{MemberToolCall} \\
+		\addlinespace
+		\textit{Plugins} & Wtyczki, ich wydania i~dokumentacja funkcji, serwery plików oraz instalacje na urządzeniach. & \texttt{Plugin}, \texttt{FileStorageServer}, \texttt{PluginInstallation}, \texttt{PluginSubscriber} \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+Moduły działają w~jednym procesie, ale nie korzystają nawzajem ze swoich klas ani danych. Każdy z~nich ma osobną bazę danych i~własny kontener zależności, a~na zewnątrz udostępnia tylko interfejs przyjmujący komendy i~zapytania oraz publikowane zdarzenia. Zależności pomiędzy modułami przedstawia rysunek~\ref{fig:mapa_kontekstow}. Żaden moduł nie wywołuje innego bezpośrednio, dlatego błąd lub opóźnienie w~przetwarzaniu zdarzenia przez odbiorcę nie przerywa operacji, która je wywołała.
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics{figures/context-map.pdf}
+	\caption{Mapa kontekstów serwera centralnego i~zdarzenia integracyjne między modułami}
+	\label{fig:mapa_kontekstow}
+\end{figure}
+
+Moduł, który potrzebuje danych z~innego obszaru, przechowuje ich kopię zbudowaną na podstawie zdarzeń. Moduł \textit{Groups} zapisuje w~ten sposób nazwy urządzeń, informację o~ich odwołaniu oraz listę funkcji zainstalowanych wtyczek. Dzięki temu może przygotować zapytanie do modelu językowego bez odwoływania się do modułów \textit{Identity} i~\textit{Plugins}. Ceną tego rozwiązania jest spójność ostateczna: przez krótki czas po zmianie kopia może być nieaktualna.
+
+Odbiorcą zdarzeń jest również aplikacja \texttt{Dara.Api}, która przekształca je w~sygnały dla klientów. Zestawienie zdarzeń integracyjnych zawiera tabela~\ref{tab:zdarzenia}.
+
+\begin{table}[htbp]
+	\centering
+	\small
+	\caption{Zdarzenia integracyjne i~ich odbiorcy}
+	\label{tab:zdarzenia}
+	\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{27mm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{38mm}@{}}
+		\toprule
+		\textbf{Nadawca} & \textbf{Zdarzenia} & \textbf{Odbiorcy} \\
+		\midrule
+		\textit{Identity} & zarejestrowanie i~odwołanie klienta & \textit{Groups}, \textit{Plugins}, \texttt{Dara.Api} \\
+		\textit{Identity} & zmiana nazwy klienta & \textit{Groups}, \texttt{Dara.Api} \\
+		\textit{Identity} & utworzenie użytkownika & \texttt{Dara.Api} \\
+		\addlinespace
+		\textit{Plugins} & zmiana zestawu funkcji zainstalowanych na urządzeniu & \textit{Groups} \\
+		\textit{Plugins} & zmiana wtyczek urządzenia & \texttt{Dara.Api} \\
+		\addlinespace
+		\textit{Groups} & utworzenie i~usunięcie grupy, zmiany jej członków i~agenta, nowa wiadomość & \texttt{Dara.Api} \\
+		\textit{Groups} & przebieg polecenia: rozpoczęcie, utworzenie planu lub jego niepowodzenie, zmiana stanu, zakończenie, przydzielenie wywołania & \texttt{Dara.Api} \\
+		\addlinespace
+		\textit{Identity}, \textit{Groups}, \textit{Plugins} & zmiana relacji między obiektami & \textit{Authorization} \\
+		\textit{Authorization} & zmiana uprawnień klientów & \texttt{Dara.Api} \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+Publikacja zdarzenia nie może rozminąć się ze zmianą stanu, której dotyczy. Zastosowano w~tym celu wzorzec skrzynki nadawczej (ang. \textit{transactional outbox}), w~którym zdarzenie zapisywane jest w~tej samej transakcji co zmiana agregatu, a~osobny proces w~tle przekazuje je dalej~\cite{richardson2026outbox}. Wzorzec gwarantuje dostarczenie co najmniej jednokrotne, więc to samo zdarzenie może dotrzeć dwa razy. Moduł odbierający zapisuje je w~skrzynce odbiorczej (ang. \textit{inbox}) i~na podstawie identyfikatora rozpoznaje powtórzenia~\cite{richardson2026idempotent}. Przetwarzanie, które się nie powiodło, jest ponawiane po coraz dłuższych przerwach. Zapis zdarzeń w~bazie sprawia, że ponowne uruchomienie serwera nie powoduje ich utraty.
+
+\subsection{Struktura warstwowa modułów (DDD i~CQRS)}
+\label{subsec:ddd_cqrs}
+Wewnętrzna struktura każdego z~wymienionych modułów opiera się na czterech warstwach, z~których każda jest osobnym projektem .NET:
 \begin{itemize}
-	\item \textbf{Connection:} Zarządza tożsamością urządzeń i żywotnością fizycznych połączeń opartych na protokole WebSockets.
-	\item \textbf{Groups:} Implementuje logikę biznesową powiązaną z tworzeniem przestrzeni współdzielonych i generowaniem kodów dostępu.
-	\item \textbf{Plugins:} Agreguje nadsyłane z klientów struktury danych opisujące interfejsy wtyczek.
-	\item \textbf{Prompts:} Odpowiada za bezpośrednią integrację z warstwą sztucznej inteligencji, budując kontekst i mapując wyniki przy użyciu warstwy pośredniczącej.
-	\item \textbf{Tasks:} Śledzi przepływ zdalnych wywołań od momentu zlecenia aż do odebrania wyniku (lub błędu) z urządzenia końcowego.
+	\item warstwa domenowa (\textit{Domain}) zawiera agregaty, reguły biznesowe i~zdarzenia domenowe,
+	\item warstwa aplikacyjna (\textit{Application}) zawiera komendy i~zapytania wraz z~ich obsługą,
+	\item warstwa infrastruktury (\textit{Infrastructure}) odpowiada za zapis w~bazie danych oraz połączenia z~usługami zewnętrznymi, takimi jak model językowy czy serwer plików,
+	\item warstwa integracyjna (\textit{Integration}) definiuje zdarzenia publikowane przez moduł i~jest jedyną warstwą, do której mogą odwoływać się inne moduły.
 \end{itemize}
 
-\subsection{Struktura warstwowa modułów (DDD i CQRS)}
-\label{subsec:ddd_cqrs}
-Wewnętrzna struktura każdego z wymienionych modułów opiera się na czterech warstwach: aplikacyjnej (\textit{Application}), domenowej (\textit{Domain}), infrastruktury (\textit{Infrastructure}) oraz integracyjnej (\textit{Integration}). Modele i reguły biznesowe izolowane są w warstwie domeny, która pozbawiona jest zewnętrznych zależności technicznych. Dostęp do operacji aplikacyjnych realizowany jest z wykorzystaniem wzorca CQRS (ang. \textit{Command Query Responsibility Segregation}), oddzielając komendy mutujące stan (np. \textit{CreateGroupCommand}) od zapytań (np. \textit{GetGroupDetailsQuery}). Wymiana informacji między modułami, aby zachować ich niezależność, przebiega w pełni asynchronicznie poprzez publikację zdarzeń (ang. \textit{Integration Events}).
+Modele i~reguły biznesowe izolowane są w~warstwie domeny, która pozbawiona jest zewnętrznych zależności technicznych. Agregat sam pilnuje swoich reguł: na przykład przebieg polecenia (\texttt{AgentRun}) nie pozwala zatwierdzić planu nikomu poza autorem ani zatwierdzić go dwa razy, niezależnie od tego, która część systemu o~to poprosi.
+
+Dostęp do operacji aplikacyjnych realizowany jest z~wykorzystaniem wzorca CQRS (ang. \textit{Command Query Responsibility Segregation})~\cite{young2010cqrs}, oddzielając komendy mutujące stan (np. \texttt{CreateGroupCommand}) od zapytań (np. \texttt{GetGroupQuery}). Komenda wczytuje agregat, wykonuje na nim operację i~zapisuje go w~jednej transakcji razem ze zdarzeniami. Zapytanie odczytuje dane bezpośrednio do obiektów przesyłanych klientowi, z~pominięciem agregatów. Obie grupy operacji korzystają z~tej samej bazy danych modułu, ponieważ skala projektu nie uzasadnia utrzymywania osobnej bazy do odczytu. Wymiana informacji między modułami, aby zachować ich niezależność, przebiega w~pełni asynchronicznie poprzez publikację zdarzeń (ang. \textit{Integration Events}).
+
+\subsection{Autoryzacja oparta na relacjach}
+\label{subsec:autoryzacja}
+Uprawnienia w~systemie wynikają z~powiązań między obiektami, a~nie ze stałych ról: do grupy ma dostęp jej członek, plan zatwierdza autor polecenia, a~wtyczkę zmienia jej właściciel. Z~tego powodu przyjęto autoryzację opartą na relacjach (ang. \textit{Relationship-Based Access Control}, ReBAC)~\cite{fong2011relationship}. Sposób zapisu relacji wzorowano na systemie Zanzibar firmy Google, w~którym pojedynczy fakt ma postać krotki łączącej obiekt, relację i~podmiot~\cite{pang2019zanzibar}. Przykładowe krotki zawiera tabela~\ref{tab:krotki}.
+
+\begin{table}[htbp]
+	\centering
+	\small
+	\caption{Przykładowe relacje zapisywane przez moduły}
+	\label{tab:krotki}
+	\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+		\toprule
+		\textbf{Krotka (obiekt\#relacja@podmiot)} & \textbf{Znaczenie} \\
+		\midrule
+		\texttt{group:G\#owner@member:A} & klient A~jest właścicielem grupy G \\
+		\texttt{group:G\#member@member:B} & klient B jest członkiem grupy G \\
+		\texttt{agent\_run:R\#parent@group:G} & przebieg polecenia R należy do grupy G \\
+		\texttt{agent\_run:R\#author@member:B} & autorem polecenia R jest klient B \\
+		\texttt{plugin:W\#reader@user:U} & użytkownik U~może przeglądać i~instalować wtyczkę W~\\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+Uprawnienie nie jest zapisywane, lecz obliczane na podstawie krotek i~reguł, które każdy moduł definiuje dla swoich zasobów. Reguła może łączyć relacje spójnikami „i”, „lub” oraz przechodzić do obiektu nadrzędnego. Na przykład decyzję o~planie może podjąć klient, który jest autorem przebiegu i~nadal należy do grupy będącej jego obiektem nadrzędnym. Autor usunięty z~grupy traci więc to prawo bez żadnej dodatkowej operacji.
+
+Moduły \textit{Identity}, \textit{Groups} i~\textit{Plugins} zgłaszają zmiany relacji za pomocą zdarzeń, a~moduł \textit{Authorization} przechowuje je i~odpowiada na pytania o~uprawnienia. Sprawdzenie następuje w~\texttt{Dara.Api}, zanim żądanie trafi do modułu. Domyślnie dostęp jest zabroniony. Klient, który nie ma prawa odczytu obiektu, otrzymuje odpowiedź 404, dzięki czemu nie dowiaduje się nawet o~jego istnieniu, a~klient, który może go tylko odczytać, przy próbie zmiany otrzymuje odpowiedź 403.
 
 \subsection{Architektura wtyczek na urządzeniach klienckich}
 \label{subsec:architektura_wtyczek}
-Aplikacja kliencka pełni rolę środowiska wykonawczego. Główny proces programu przy starcie skanuje zawartość katalogu \texttt{plugins/}. Po wykryciu skompilowanej biblioteki \texttt{.dll}, aplikacja za pomocą mechanizmu \textit{Reflection} ładuje moduł i ekstrahuje metadane (nazwy i opisy klas, metod oraz ich parametrów wejściowych). Serwer nigdy nie dysponuje binarnym kodem wtyczki, zapewniając tym samym wysoki stopień separacji bezpieczeństwa i elastyczność dystrybucji oprogramowania po stronie użytkownika.
+Wtyczka jest zwykłą biblioteką .NET: publiczna klasa z~bezparametrowym konstruktorem zawiera metody, które stają się funkcjami dostępnymi dla modelu językowego. Autor wtyczki nie musi odwoływać się do żadnej biblioteki systemu Dara ani implementować wspólnego interfejsu, co obniża próg tworzenia rozszerzeń (wymaganie N1).
+
+Właściciel dodaje wtyczkę, przesyłając w~panelu plik \texttt{.dll}. Serwer centralny zapisuje plik na serwerze plików i~odczytuje jego metadane: nazwy klas i~metod oraz typy parametrów. Używa do tego klasy \texttt{MetadataLoadContext}, która pozwala zbadać bibliotekę bez uruchamiania jej kodu~\cite{microsoft2026inspect}. Na tej podstawie powstaje dokumentacja funkcji, w~której właściciel może uzupełnić opisy. To one trafiają później do modelu językowego, więc od ich jakości zależy, czy model wybierze właściwą funkcję. Kolejny przesłany plik tworzy nowe wydanie tej samej wtyczki.
+
+Aplikacja kliencka pełni rolę środowiska wykonawczego. Gdy użytkownik zainstaluje wtyczkę na swoim urządzeniu, aplikacja pobiera plik przez interfejs serwera centralnego, sprawdza jego skrót SHA-256 i~ładuje bibliotekę z~użyciem osobnego kontekstu \texttt{AssemblyLoadContext} dla każdej instalacji. Kontekst można zwolnić, dlatego odinstalowanie wtyczki lub przejście na nowe wydanie nie wymaga ponownego uruchomienia aplikacji. Funkcja wywoływana jest za pomocą mechanizmu refleksji (ang. \textit{Reflection}), a~jej wynik zamieniany na format JSON i~odsyłany na serwer. Wywołanie funkcji, którą użytkownik wyłączył, aplikacja odrzuca.
+
+Kontekst ładowania rozdziela wersje bibliotek, ale nie ogranicza uprawnień kodu~\cite{microsoft2026alcapi}. Zaprojektowano zatem dwa tryby pracy: w~procesie aplikacji oraz w~osobnym procesie, z~którym aplikacja komunikuje się przez potok nazwany. Drugi z~nich chroni aplikację przed awarią wtyczki i~pozwala ją przerwać, gdy przestanie odpowiadać. Żaden z~trybów nie jest jednak środowiskiem izolowanym, co wynika z~przyjętego w~podrozdziale~\ref{subsec:ograniczenia} modelu zaufania.
+
+\subsection{Serwer plików wtyczek}
+\label{subsec:serwer_plikow}
+Pliki wtyczek są przechowywane poza serwerem centralnym, na serwerze plików. Dzięki temu użytkownik może trzymać swoje wtyczki na własnej infrastrukturze, a~baza danych modułu \textit{Plugins} zawiera tylko ich opis: klucz pliku, skrót i~listę metod. W~ramach projektu powstał prosty serwer \texttt{Dara.Storage.Api}, który przechowuje obiekty w~zasobnikach i~udostępnia operacje zapisu, odczytu, usunięcia oraz wyświetlenia listy plików. Dostęp do niego chroni klucz przesyłany w~nagłówku żądania.
+
+Moduł \textit{Plugins} łączy się z~serwerem plików przez wspólny interfejs, który ukrywa rodzaj serwera. Obsługa innego magazynu wymaga dodania jednej implementacji i~nie zmienia pozostałej części modułu. Cykl życia pliku obejmuje cztery operacje:
+\begin{itemize}
+	\item \textbf{Wgranie:} plik jest zapisywany na serwerze plików, zanim w~bazie danych powstanie opis wydania, więc zapisane wydanie zawsze ma swój plik.
+	\item \textbf{Skanowanie:} serwer centralny może odczytać listę plików z~serwera i~dodać wtyczki, które zostały umieszczone na nim bezpośrednio.
+	\item \textbf{Pobranie:} urządzenie pobiera plik wyłącznie za pośrednictwem serwera centralnego, który sprawdza uprawnienie oraz zgodność skrótu. Urządzenia nie łączą się z~serwerem plików i~nie otrzymują jego klucza.
+	\item \textbf{Usunięcie:} wtyczka jest oznaczana jako usunięta, a~jej pliki kasuje osobna operacja wykonywana w~tle i~ponawiana, jeżeli serwer plików jest chwilowo niedostępny.
+\end{itemize}
+
+\subsection{Przebieg polecenia}
+\label{subsec:przebieg_polecenia}
+Obsługę polecenia od jego wysłania do odczytu odpowiedzi przedstawia rysunek~\ref{fig:przebieg}. Stan tego procesu przechowuje agregat \texttt{AgentRun}, nazywany dalej przebiegiem.
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\textwidth]{figures/agent-run-sequence.pdf}
+	\caption{Diagram sekwencji polecenia wykonywanego przez urządzenie grupy}
+	\label{fig:przebieg}
+\end{figure}
+
+W~chwili wysłania polecenia system zapisuje w~przebiegu kopię konfiguracji agenta oraz listę funkcji urządzeń, które są wtedy podłączone. Późniejsza zmiana agenta lub wtyczek nie modyfikuje rozpoczętego przebiegu, więc użytkownik zatwierdza te same kroki, które zostaną zlecone urządzeniom. Model językowy wywoływany jest dopiero w~następnym kroku, w~tle, aby czas jego odpowiedzi nie blokował żądania HTTP.
+
+Model otrzymuje funkcje w~postaci samych deklaracji i~nie ma możliwości ich uruchomienia. Żądania wywołania z~jego odpowiedzi serwer porównuje z~listą funkcji przebiegu: sprawdza, czy funkcja istnieje, czy podano wymagane argumenty i~czy ich wartości mają właściwy typ. Jeżeli którekolwiek z~nich jest błędne, model dostaje opis problemu i~może poprawić odpowiedź. Liczba odpowiedzi oraz łączny czas są ograniczone. Argument może odwoływać się do wyniku wcześniejszego kroku za pomocą znacznika \texttt{\{\{result:N\}\}}, na przykład gdy jedna funkcja odczytuje ścieżkę pliku, a~druga go otwiera.
+
+Zdecydowano się na utworzenie całego planu przed wykonaniem pierwszego kroku, a~nie na pętlę, w~której model po każdym wyniku wybiera następne działanie. Rozwiązanie to pozwala pokazać użytkownikowi wszystkie skutki polecenia, zanim którykolwiek nastąpi, a~wyniki funkcji nie trafiają do modelu. Zalecenia OWASP wskazują zatwierdzanie działań przez człowieka jako jeden ze sposobów ograniczania nadmiernej samodzielności agentów~\cite{owasp2025llm06}. Kosztem tej decyzji jest mniejsza elastyczność: planu nie można zmienić na podstawie wyniku, którego model nie przewidział.
+
+Po zatwierdzeniu planu kroki wykonywane są pojedynczo, w~kolejności planu. Dla każdego kroku serwer tworzy wywołanie funkcji (\texttt{MemberToolCall}) i~powiadamia właściwe urządzenie, które pobiera szczegóły, wykonuje funkcję i~odsyła wynik. Pierwszy nieudany krok kończy przebieg, ponieważ kolejne mogą zależeć od jego skutków. Urządzenie, które utraciło połączenie, może odebrać wywołanie po powrocie, a~jeżeli nie odpowie w~ciągu pięciu minut, krok zostaje uznany za nieudany. Ostateczną odpowiedź serwer składa z~szablonu przygotowanego przez model wraz z~planem, wstawiając w~miejsce znaczników wyniki kroków. Odpowiedź mogą odczytać autor polecenia, członkowie grupy, których urządzenia zgłosiły funkcje do tego przebiegu, oraz właściciel grupy.
+
+Przebieg kończy się w~jednym z~pięciu stanów: zakończony (\texttt{Completed}), nieudane przygotowanie planu (\texttt{PlanGenerationFailed}), odrzucony (\texttt{Rejected}), nieudany (\texttt{Failed}) lub anulowany (\texttt{Cancelled}). Wcześniej przechodzi przez stany przygotowania planu, oczekiwania na decyzję i~wykonywania. Każda zmiana stanu jest zapisywana w~bazie danych i~sygnalizowana klientom, dzięki czemu autor widzi, co dzieje się z~poleceniem.
 
 \section{Projekt bazy danych}
 \label{sec:baza_danych}
 
-\subsection{Modelowanie danych z perspektywy domenowej}
+\subsection{Modelowanie danych z~perspektywy domenowej}
 \label{subsec:modelowanie_domenowe}
-Zgodnie z zasadami DDD, model bazy danych oparty jest na persystencji zamkniętych agregatów. Oznacza to, że baza danych operuje raczej na spójnych stanach całych obiektów biznesowych (np. \textit{Grupa} zawierająca powiązane informacje autoryzacyjne) niż na zdenormalizowanych tabelach silnie złączonych kluczami obcymi ponad granicami poszczególnych modułów. Za dostarczanie abstrakcji bazy danych odpowiada mechanizm ORM (Entity Framework Core), który dokonuje translacji modeli encji dziedzinowych na struktury relacyjne.
+Zgodnie z~zasadami DDD, model bazy danych oparty jest na persystencji zamkniętych agregatów. Oznacza to, że baza danych operuje raczej na spójnych stanach całych obiektów biznesowych (np. przebieg polecenia wraz z~planem i~jego krokami) niż na tabelach silnie złączonych kluczami obcymi ponad granicami poszczególnych modułów. Każdy moduł ma osobną bazę danych (\texttt{Dara\_Identity}, \texttt{Dara\_Authorization}, \texttt{Dara\_Groups} i~\texttt{Dara\_Plugins}), a~wszystkie znajdują się na jednym serwerze SQL Server. Za translację encji dziedzinowych na struktury relacyjne odpowiada mechanizm ORM (Entity Framework Core).
+
+Przyjęto następujące zasady projektowania tabel:
+\begin{itemize}
+	\item Klucze obce łączą tabele jednego agregatu. Inne agregaty wskazywane są przez sam identyfikator, tak jak zaleca Vernon~\cite{vernon2013implementing}. Wyjątkiem są powiązania wtyczki z~serwerem plików i~wiadomości z~grupą, w~których agregat podrzędny nie może istnieć bez nadrzędnego.
+	\item Wartości, które zawsze odczytuje się razem z~agregatem i~których nie używa się do wyszukiwania, na przykład argumenty wywołania albo opis metod wtyczki, zapisywane są w~kolumnie w~formacie JSON.
+	\item Tabele większości agregatów mają kolumnę wersji wiersza. Jeżeli dwie operacje zmienią równocześnie ten sam wiersz, zapis drugiej z~nich zostaje odrzucony.
+	\item Hasła, kody jednorazowe i~tokeny odświeżania przechowywane są wyłącznie w~postaci skrótów, a~klucze API dostawców modeli w~postaci zaszyfrowanej (wymaganie N6).
+	\item Każda baza zawiera ponadto trzy tabele techniczne: skrzynkę nadawczą, skrzynkę odbiorczą i~kolejkę komend wykonywanych w~tle.
+\end{itemize}
 
 \subsection{Diagram związków encji (ERD)}
 \label{subsec:diagram_erd}
-Diagram związków encji (ang. \textit{Entity-Relationship Diagram}) przedstawia relacyjny schemat bazodanowy obejmujący najważniejsze z punktu widzenia działania systemu tabele: przechowujące stan logowania urządzeń klienckich (Klienci), definicje przestrzeni współdzielonych (Grupy) wraz z tablicą asocjacyjną powiązań (Urządzenia w Grupach), a także tabele archiwizujące zarejestrowane definicje akcji (Funkcje Wtyczek) oraz statusy ich wykonania (Zadania).
+Diagramy związków encji (ang. \textit{Entity-Relationship Diagram}) przygotowano osobno dla każdego modułu, ponieważ między ich bazami nie ma żadnych kluczy obcych. Oznaczenie PK wskazuje klucz główny, FK klucz obcy, a~ID identyfikator innego agregatu zapisany bez klucza obcego. Linia ciągła odpowiada kluczowi obcemu, a~przerywana powiązaniu przez identyfikator. Na diagramach pominięto kolumny wersji wiersza i~tabele techniczne.
 
-\begin{figure}[H]
+Baza modułu \textit{Identity} (rysunek~\ref{fig:erd_identity}) przechowuje konta, ich urządzenia oraz sesje. Klient ma najwyżej jedną sesję, a~z~nią powiązane są kolejne tokeny odświeżania i~logowania do panelu. Moduł \textit{Authorization} ma tylko jedną tabelę, \texttt{RelationTuples}. Zawiera ona w~osobnych kolumnach typ i~identyfikator obiektu, relację oraz typ, identyfikator i~opcjonalną relację podmiotu, dlatego nie przedstawiono jej na diagramie.
+
+\begin{figure}[htbp]
 	\centering
-	\includegraphics[width=0.8\textwidth]{figures/erd-diagram.png}
-	\vspace{5cm}
-	\caption{Diagram relacyjny bazy danych (ERD) systemu}
+	\includegraphics{figures/erd-identity.pdf}
+	\caption{Diagram związków encji modułu Identity}
+	\label{fig:erd_identity}
+\end{figure}
+
+Baza modułu \textit{Plugins} (rysunek~\ref{fig:erd_plugins}) opisuje wtyczki, ich wydania i~dokumentację. Instalacja łączy urządzenie z~wtyczką i~rozróżnia wydanie, które powinno być zainstalowane, od wydania potwierdzonego przez urządzenie. Dzięki temu serwer wie, czy aktualizacja dotarła na miejsce.
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics{figures/erd-plugins.pdf}
+	\caption{Diagram związków encji modułu Plugins}
+	\label{fig:erd_plugins}
+\end{figure}
+
+Najbardziej rozbudowana jest baza modułu \textit{Groups} (rysunek~\ref{fig:erd_diagram}). Lewa część diagramu zawiera konfiguracje agenta i~klucze API należące do konta, środkowa grupy, wiadomości i~lokalne kopie danych o~urządzeniach, a~prawa przebiegi poleceń z~planami, krokami i~wywołaniami funkcji. Krok planu i~odpowiadające mu wywołanie mają ten sam identyfikator, ponieważ wywołanie powstaje dopiero wtedy, gdy przychodzi kolej na dany krok.
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics{figures/erd-groups.pdf}
+	\caption{Diagram związków encji modułu Groups}
 	\label{fig:erd_diagram}
 \end{figure}
