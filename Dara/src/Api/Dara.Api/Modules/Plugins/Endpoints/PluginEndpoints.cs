@@ -36,8 +36,7 @@ public static class PluginEndpoints
     public static IEndpointRouteBuilder MapPluginEndpoints(this IEndpointRouteBuilder app)
     {
         var plugins = app.MapGroup(PluginRoutes.Prefix);
-        var upload = app.ServiceProvider.GetRequiredService<IOptions<PluginUploadOptions>>().Value;
-        var requestLimit = upload.MaxUploadBytes + 1024 * 1024;
+        var requestLimit = app.ServiceProvider.GetRequiredService<IOptions<PluginUploadOptions>>().Value.MaxRequestBytes;
 
         plugins.MapGet("", GetPluginsAsync);
         plugins.MapPost("", AddPluginAsync)

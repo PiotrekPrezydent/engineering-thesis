@@ -14,16 +14,15 @@ public static class AccountCookie
     public const string Scheme = "AccountCookie";
     public const string CookieName = "dara.account";
 
-    // the cookie may live as long as the session; the session itself ends after 30 days without use
-    public static readonly TimeSpan Lifetime = TimeSpan.FromDays(30);
-
-    public static void Configure(CookieAuthenticationOptions options)
+    // the cookie never outlives an unused sign-in: both get Modules:Identity:PanelSignInIdleLifetime, the cookie slides.
+    // There is no absolute limit, a sign-in used all the time ends with a sign-out or a change of the password
+    public static void Configure(CookieAuthenticationOptions options, TimeSpan idleLifetime)
     {
         options.Cookie.Name = CookieName;
         options.Cookie.HttpOnly = true;
         options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
         options.Cookie.SameSite = SameSiteMode.Strict;
-        options.ExpireTimeSpan = Lifetime;
+        options.ExpireTimeSpan = idleLifetime;
         options.SlidingExpiration = true;
 
         options.Events = new CookieAuthenticationEvents

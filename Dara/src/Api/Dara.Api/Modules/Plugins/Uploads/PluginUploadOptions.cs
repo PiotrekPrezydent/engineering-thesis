@@ -7,4 +7,7 @@ public sealed class PluginUploadOptions
     public const string Section = "Plugins";
 
     public long MaxUploadBytes { get; init; } = 20 * 1024 * 1024;
+
+    // the limit of the whole request on the route: the file and room for the documentation and the other fields
+    public long MaxRequestBytes => MaxUploadBytes + 1024 * 1024;
 }

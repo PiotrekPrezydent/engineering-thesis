@@ -1,5 +1,6 @@
 using Dara.Api.Authentication;
 using Dara.Contracts.Hub;
+using Dara.Modules.Identity.Application.Options;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 
@@ -11,6 +12,8 @@ public static class AuthenticationExtensions
     public static WebApplicationBuilder AddDaraAuthentication(this WebApplicationBuilder builder)
     {
         var jwt = JwtOptions.FromConfiguration(builder.Configuration);
+        // the section the identity module reads, so the lifetime of the cookie follows the one of the sign-in it holds
+        var identity = builder.Configuration.GetSection("Modules:Identity").Get<IdentityOptions>() ?? new IdentityOptions();
         builder.Services.AddSingleton(jwt);
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<AccessTokenIssuer>();
@@ -61,7 +64,7 @@ public static class AuthenticationExtensions
                     }
                 };
             })
-            .AddCookie(AccountCookie.Scheme, AccountCookie.Configure);
+            .AddCookie(AccountCookie.Scheme, options => AccountCookie.Configure(options, identity.PanelSignInIdleLifetime));
 
         builder.Services.AddAuthorization(AuthPolicies.Configure);
 

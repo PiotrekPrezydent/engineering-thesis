@@ -22,11 +22,6 @@ public sealed class AssemblyUploadReader
         _json = json.Value.SerializerOptions;
     }
 
-    public long MaxUploadBytes => _options.MaxUploadBytes;
-
-    // the limit of the whole request on the route: the file and room for the documentation and the other fields
-    public long MaxRequestBytes => _options.MaxUploadBytes + 1024 * 1024;
-
     public async Task<Upload> ReadAsync(HttpRequest request, CancellationToken cancellationToken)
     {
         if (!request.HasFormContentType)
@@ -69,10 +64,12 @@ public sealed class AssemblyUploadReader
             }
         }
 
-        using var stream = new MemoryStream((int)file.Length);
-        await file.CopyToAsync(stream, cancellationToken);
+        // straight into the one array the module gets; the form keeps a large file on the disk
+        var assembly = new byte[file.Length];
+        await using (var content = file.OpenReadStream())
+            await content.ReadExactlyAsync(assembly, cancellationToken);
 
-        return new Upload(form, stream.ToArray(), documentation, null);
+        return new Upload(form, assembly, documentation, null);
     }
 
     private ProblemHttpResult TooLarge()
