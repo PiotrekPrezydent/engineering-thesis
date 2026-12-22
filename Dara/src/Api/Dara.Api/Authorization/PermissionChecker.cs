@@ -11,8 +11,8 @@ namespace Dara.Api.Authorization;
 // may the acting client do this on that object: null when it may, otherwise the problem to answer with. A relation
 // is written a moment after the command of its module, so a refusal is asked once more after about 200 ms. Then the
 // read permission get_<resource> decides: without it the object does not exist for the caller (404 not_found), with
-// it the caller sees the object but may not do this (403 forbidden). A resource without a read permission (for now
-// client) is always 404. In Groups the client c7 is checked as member:c7, the same id
+// it the caller sees the object but may not do this (403 forbidden). A resource without a read permission is always
+// 404. In Groups the client c7 is checked as member:c7, the same id
 public sealed class PermissionChecker
 {
     private static readonly TimeSpan RecheckDelay = TimeSpan.FromMilliseconds(200);

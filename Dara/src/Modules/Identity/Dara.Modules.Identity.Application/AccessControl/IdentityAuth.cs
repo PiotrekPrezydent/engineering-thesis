@@ -26,6 +26,8 @@ public static class IdentityAuth
         public static readonly PermissionName ChangeUserPassword = new("change_user_password");
         public static readonly PermissionName CreateClientRegistrationCode = new("create_client_registration_code");
 
+        public static readonly PermissionName GetClient = new("get_client");
+        public static readonly PermissionName ActAsClient = new("act_as_client");
         public static readonly PermissionName RenameClient = new("rename_client");
         public static readonly PermissionName RevokeClient = new("revoke_client");
         public static readonly PermissionName CreateClientLoginCode = new("create_client_login_code");

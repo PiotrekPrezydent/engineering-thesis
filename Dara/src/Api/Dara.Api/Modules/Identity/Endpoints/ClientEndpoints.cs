@@ -21,8 +21,8 @@ using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Dara.Api.Modules.Identity.Endpoints;
 
-// the clients of the account of the acting client. GET /clients/{clientId} waits for Self: the permission get_client
-// is not in IdentityAuth yet, so a client of the account is read from the list
+// the clients of the account of the acting client. A revoked client loses its relations, so only the list with
+// includeRevoked still shows it
 public static class ClientEndpoints
 {
     public static IEndpointRouteBuilder MapClientEndpoints(this IEndpointRouteBuilder app)
@@ -31,6 +31,8 @@ public static class ClientEndpoints
 
         clients.MapGet("", GetAccountClientsAsync);
         clients.MapGet(ClientRoutes.MeTemplate, GetCurrentClientAsync);
+        clients.MapGet(ClientRoutes.ClientTemplate, GetClientAsync)
+            .RequirePermission(IdentityAuth.Client, IdentityAuth.Permissions.GetClient, "clientId");
         clients.MapPatch(ClientRoutes.ClientTemplate, RenameClientAsync)
             .RequirePermission(IdentityAuth.Client, IdentityAuth.Permissions.RenameClient, "clientId");
         clients.MapPost(ClientRoutes.RevokeTemplate, RevokeClientAsync)
@@ -54,10 +56,16 @@ public static class ClientEndpoints
     }
 
     // the acting client reads itself: its kind, name and whether it is the main one
-    private static async Task<Results<Ok<ClientResponse>, ProblemHttpResult>> GetCurrentClientAsync(ActingClient acting,
+    private static Task<Results<Ok<ClientResponse>, ProblemHttpResult>> GetCurrentClientAsync(ActingClient acting,
         IIdentityModule identity, ClientConnections connections)
     {
-        var client = await identity.ExecuteQueryAsync<GetClientQuery, ClientDto?>(new GetClientQuery(acting.ClientId));
+        return GetClientAsync(acting.ClientId, identity, connections);
+    }
+
+    private static async Task<Results<Ok<ClientResponse>, ProblemHttpResult>> GetClientAsync(Guid clientId,
+        IIdentityModule identity, ClientConnections connections)
+    {
+        var client = await identity.ExecuteQueryAsync<GetClientQuery, ClientDto?>(new GetClientQuery(clientId));
         if (client is null)
             return ApiProblems.NotFound();
 

@@ -82,6 +82,8 @@ public class IdentityCompositionRoot : ModuleCompositionRootBase
 
         graphBuilder.DefineResource(IdentityAuth.Client)
             .AddRelation(ControlledBy, IdentityAuth.User)
+            .AddPermission(GetClient, p => p.AnyOf(p.Self(), p.Traverse(ControlledBy, GetUser)))
+            .AddPermission(ActAsClient, p => p.AnyOf(p.Self(), p.Traverse(ControlledBy, ManageUser)))
             .AddPermission(RenameClient, p => p.Traverse(ControlledBy, ManageUser))
             .AddPermission(RevokeClient, p => p.Traverse(ControlledBy, ManageUser))
             .AddPermission(CreateClientLoginCode, p => p.Traverse(ControlledBy, ManageUser));
