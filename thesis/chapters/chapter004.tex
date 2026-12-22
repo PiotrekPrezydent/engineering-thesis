@@ -304,3 +304,48 @@ Utworzenie całego planu przed wykonaniem oraz znaczniki wyników pochodzą z~po
 
 \section{Obsługa dwukierunkowej komunikacji przy użyciu SignalR}
 \label{sec:obsluga_signalr}
+Hub \texttt{AppHub} nie zawiera żadnej metody, którą mógłby wywołać klient. Komunikacja dwukierunkowa powstaje więc z~połączenia dwóch kanałów: klient zwraca się do serwera przez HTTP, a~serwer do klienta przez SignalR. Dzięki temu każda operacja zmieniająca stan przechodzi przez te same mechanizmy uwierzytelniania i~sprawdzania uprawnień, a~hub nie potrzebuje własnych reguł dostępu do danych.
+
+Sygnały wysyłane przez serwer opisuje interfejs \texttt{IAppHubClient}, który zawiera 17 metod. Dotyczą one między innymi członków grupy, nowych wiadomości, zmian wtyczek, stanu przebiegu oraz przydzielonych wywołań funkcji. Hub o~określonym typie klienta pozwala wykryć błąd w~nazwie metody już podczas kompilacji~\cite{microsoft2026signalrhubs}. Interfejs znajduje się w~projekcie \texttt{Dara.Contracts}, z~którego korzystają serwer, biblioteka kliencka i~panel.
+
+Źródłem sygnałów są zdarzenia integracyjne modułów. Drogę od zdarzenia do klienta przedstawia rysunek~\ref{fig:powiadomienia}.
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\textwidth]{figures/hub-notifications.pdf}
+	\caption{Droga powiadomienia od modułu do klientów}
+	\label{fig:powiadomienia}
+\end{figure}
+
+Obsługa zdarzenia zamienia jego dane na sygnał i~wybiera adresatów. Każde połączenie należy do dwóch grup SignalR: jednej dla urządzenia i~jednej dla konta użytkownika. Nie są to grupy Dary, których skład zapisany jest w~bazie danych. Listę odbiorców zawiera samo zdarzenie, więc aplikacja nie pyta o~nią modułu. Przykład dla nowej wiadomości przedstawia listing~\ref{lst:sygnal_wiadomosci}.
+
+% źródło: Dara/src/Api/Dara.Api/Modules/Groups/Notifications/GroupMessageSentHubHandler.cs:16-25
+\begin{lstlisting}[style=csharp, caption={Zamiana zdarzenia o~nowej wiadomości na sygnał dla członków grupy}, label=lst:sygnal_wiadomosci]
+protected override IEnumerable<HubDelivery> Deliveries(
+    GroupMessageSentIntegrationEvent e)
+{
+    var notification = new GroupMessageReceivedNotification(
+        e.MessageId, e.GroupId, e.Channel,
+        new MessageAuthorResponse(
+            e.Author.Kind, e.Author.MemberId, e.Author.Name),
+        // ...
+        e.AgentRunId);
+
+    yield return new HubNotification(
+        nameof(GroupMessageReceivedNotification),
+        HubGroups.Clients(e.MemberIds),
+        client => client.OnGroupMessageReceived(notification));
+}
+\end{lstlisting}
+
+Metoda niczego nie wysyła, a~jedynie zwraca opis pracy do wykonania. Trafia on do kolejki w~pamięci, zbudowanej na klasie \texttt{Channel}. Kolejkę opróżnia jedna usługa w~tle, która korzysta z~interfejsu \texttt{IHubContext}, przeznaczonego do wysyłania wiadomości spoza huba~\cite{microsoft2026signalrhubcontext}. Zdarzenia dostarczane są w~wątku skrzynki nadawczej modułu, dlatego wysyłanie sygnałów bezpośrednio z~obsługi zdarzenia sprawiłoby, że powolne połączenie wstrzymałoby pracę całego modułu. Ceną takiego rozwiązania jest możliwość utraty sygnałów, które w~chwili zatrzymania serwera czekały w~kolejce. Nie powoduje to utraty danych, ponieważ stan znajduje się w~bazie danych, a~klient odczytuje go po każdym połączeniu.
+
+Biblioteka kliencka wznawia połączenie własną pętlą. Wbudowany mechanizm \texttt{WithAutomaticReconnect} kończy domyślnie pracę po czterech nieudanych próbach i~nie ponawia pierwszego połączenia~\cite{microsoft2026signalrclient}. Nie wystarcza to dla programu, który działa na urządzeniu bez nadzoru i~może zostać uruchomiony wcześniej niż serwer. Przed kolejnymi próbami pętla czeka 0, 1, 2, 5 i~10 sekund, a~następnie ponawia je co 30 sekund. Jeżeli serwer odrzuci token, klient najpierw odnawia sesję, a~kończy próby dopiero wtedy, gdy sesja wygasła lub została odwołana. Po udanym połączeniu pobiera przez HTTP przydzielone wywołania funkcji i~wykonuje te, które przyszły w~czasie przerwy. Spełnia to wymaganie N5.
+
+Połączenie z~hubem wymaga zalogowania. Urządzenie przesyła w~nagłówku token dostępu w~formacie JWT, czyli podpisany zestaw informacji o~użytkowniku i~kliencie~\cite{jones2015jwt}, a~panel używa ciasteczka sesji. Token dostępu działa u~każdego, kto go posiada~\cite{jones2012bearer}, dlatego jest ważny tylko 15 minut. SignalR sprawdza jednak tożsamość wyłącznie podczas nawiązywania połączenia, które domyślnie działa dalej także po wygaśnięciu tokenu~\cite{microsoft2026signalrauth}. Zastosowano więc dwa zabezpieczenia.
+
+Pierwszym jest opcja \mbox{\texttt{CloseOnAuthenticationExpiration}}, która powoduje, że serwer zamyka połączenie wraz z~końcem ważności tokenu. Klient odnawia wtedy token i~łączy się ponownie. Drugie dotyczy odwołania urządzenia i~wylogowania z~panelu, które muszą działać natychmiast. Identyfikator odwołanego klienta trafia do rejestru \texttt{RevokedClientsRegistry}, sprawdzanego przy każdym żądaniu HTTP i~przy każdym nowym połączeniu, a~serwer zamyka wszystkie otwarte połączenia tego klienta. Kolejność tych działań jest istotna: pętla klienta natychmiast próbuje połączyć się ponownie i~bez wcześniejszego wpisu w~rejestrze serwer by ją przyjął. Wylogowanie z~panelu zamyka połączenia jednego logowania, czyli wszystkie karty tej samej przeglądarki. Dodatkowo hub sprawdza sesję po dołączeniu połączenia do grup, gdyż mogła się ona zakończyć podczas jego nawiązywania.
+
+Rejestr oraz spis otwartych połączeń znajdują się w~pamięci serwera. Po ponownym uruchomieniu rejestr odtwarzany jest z~bazy danych, ale przy wielu instancjach serwera każda z~nich widziałaby tylko własne połączenia. Obecne rozwiązanie jest więc przeznaczone dla jednej instancji.
+
+% uzupełnić: sprawdzanie pochodzenia połączenia z~przeglądarki, działanie w~imieniu innego klienta, wydłużanie przerw po niestabilnym połączeniu

@@ -1,0 +1,33 @@
+\documentclass[tikz, border=1mm]{standalone}
+\input{figure-style}
+
+\begin{document}
+\begin{tikzpicture}[
+    part/.style={box, fill=white, font=\scriptsize, minimum width=25mm, minimum height=11mm},
+    outside/.style={box, font=\scriptsize, minimum width=25mm, minimum height=11mm},
+    host/.style={frame, inner sep=8pt},
+    host name/.style={font=\scriptsize\itshape}]
+  \node[outside] (module) at (0, 0) {Moduł\\skrzynka nadawcza};
+  \node[part] (handler) at (4.4, 0) {Obsługa zdarzenia\\wybór adresatów};
+  \node[part] (queue) at (7.4, 0) {Kolejka\\w~pamięci};
+  \node[part] (worker) at (10.4, 0) {Proces w~tle\\wysyłka};
+  \node[outside] (clients) at (14.7, 0) {Klienci\\urządzenia, panel};
+  \node[part, minimum width=85mm, minimum height=8mm] (api) at (7.4, -1.8) {Interfejs HTTP};
+
+  \begin{scope}[on background layer]
+    \node[host, fit={(handler) (queue) (worker) (api)}] (server) {};
+  \end{scope}
+  \node[host name, anchor=south west] at (server.north west) {aplikacja Dara.Api};
+
+  \draw[flow] (module) -- (handler);
+  \draw[flow] (handler) -- (queue);
+  \draw[flow] (queue) -- (worker);
+  \draw[flow] (worker) -- (clients);
+  \coordinate (left gap) at ($(module.east)!0.5!(module.east -| server.west)$);
+  \coordinate (right gap) at ($(clients.west)!0.5!(clients.west -| server.east)$);
+  \node[tag, fill=none, above] at (left gap) {1. zdarzenie};
+  \node[tag, fill=none, above] at (right gap) {2. sygnał};
+  \draw[flow] (clients) |- node[tag, fill=none, below, pos=0.72] {3. odczyt stanu} (api);
+  \draw[flow] (api) -| (module);
+\end{tikzpicture}
+\end{document}
