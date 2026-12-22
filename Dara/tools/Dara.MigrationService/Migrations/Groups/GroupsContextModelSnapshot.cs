@@ -192,6 +192,9 @@ namespace Dara.MigrationService.Migrations.Groups
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("Revision")
+                        .HasColumnType("int");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -262,6 +265,9 @@ namespace Dara.MigrationService.Migrations.Groups
 
                     b.Property<DateTime?>("PlanCreatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("int");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()

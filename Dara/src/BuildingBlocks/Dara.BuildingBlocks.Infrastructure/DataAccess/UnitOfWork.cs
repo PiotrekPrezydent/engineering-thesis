@@ -6,6 +6,7 @@ using Dara.BuildingBlocks.Domain.Entities;
 using Dara.BuildingBlocks.Domain.Events;
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.BuildingBlocks.Infrastructure.DataAccess.DomainEventsMapping;
+using Dara.BuildingBlocks.Infrastructure.DataAccess.Entities;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Mapping;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Persistence;
@@ -88,6 +89,8 @@ public class UnitOfWork : IUnitOfWork
         
         // handlers of domain events may add messages too
         var hasNewMessages = _context.ChangeTracker.Entries<OutboxMessage>().Any(e => e.State == EntityState.Added);
+
+        AggregateRevision.RaiseForChangedChildren(_context);
 
         await SaveChangesAsync();
         //fix for too many outbox calls

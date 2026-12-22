@@ -1,4 +1,5 @@
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
+using Dara.BuildingBlocks.Infrastructure.DataAccess.Entities;
 using Dara.Modules.Groups.Domain.AgentOwners;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -34,7 +35,9 @@ public class AgentOwnerEntityTypeConfiguration : IEntityTypeConfiguration<AgentO
             .HasField("_configurations")
             .UsePropertyAccessMode(PropertyAccessMode.Field);
 
-        // concurrency token, the domain does not know it; a new key or configuration changes the row too
+        // concurrency token, the domain does not know it; the row has only the id, so the revision makes every change of a key or
+        // a configuration write it, and a key cannot be removed while a new configuration takes it
         builder.Property<byte[]>("RowVersion").IsRowVersion();
+        builder.HasRevisionOfChildren();
     }
 }

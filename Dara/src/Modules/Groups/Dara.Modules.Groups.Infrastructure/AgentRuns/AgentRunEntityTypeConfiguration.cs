@@ -1,4 +1,5 @@
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
+using Dara.BuildingBlocks.Infrastructure.DataAccess.Entities;
 using Dara.Modules.Groups.Domain.AgentRuns;
 using Dara.Modules.Groups.Domain.AgentRuns.ExecutionPlans;
 using Dara.Modules.Groups.Infrastructure.Persistence.Json;
@@ -58,7 +59,9 @@ public class AgentRunEntityTypeConfiguration : IEntityTypeConfiguration<AgentRun
         builder.HasIndex(r => r.MessageId);
         builder.HasIndex(r => new { r.StartedAt, r.Id });
 
-        // concurrency token, the domain does not know it; a cancel saved while the model answers makes the answer fail and retry
+        // concurrency token, the domain does not know it; a cancel saved while the model answers makes the answer fail and retry;
+        // the steps have rows of their own, with the revision a cancel and the request of a step conflict too
         builder.Property<byte[]>("RowVersion").IsRowVersion();
+        builder.HasRevisionOfChildren();
     }
 }
