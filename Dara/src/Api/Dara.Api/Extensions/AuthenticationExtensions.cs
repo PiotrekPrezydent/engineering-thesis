@@ -71,7 +71,7 @@ public static class AuthenticationExtensions
         return builder;
     }
 
-    // after UseAuthorization: changes sent with the panel cookie must come from the panel
+    // after UseAuthorization: changes and hub connections with the panel cookie must come from the panel
     public static WebApplication UsePanelOrigin(this WebApplication app)
     {
         app.UseMiddleware<PanelOriginMiddleware>();
