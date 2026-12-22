@@ -138,8 +138,15 @@ else
     private async Task ControlAsync(ClientResponse client)
     {
         controlling = client.ClientId;
-        controlProblem = await Acting.ActAsAsync(client.ClientId);
-        controlling = null;
+        try
+        {
+            controlProblem = await Acting.ActAsAsync(client.ClientId);
+        }
+        finally
+        {
+            controlling = null;
+        }
+
         if (controlProblem is null)
             Toasts.Success($"The panel now acts as {client.Name}.");
     }

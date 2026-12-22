@@ -164,10 +164,16 @@
     private async Task DecideAsync(Func<Guid, CancellationToken, Task<ApiResult>> decision)
     {
         busy = true;
-        var result = await decision(AgentRunId, default);
-        await LoadAsync();
-        problem = result.Problem ?? problem;
-        busy = false;
+        try
+        {
+            var result = await decision(AgentRunId, default);
+            await LoadAsync();
+            problem = result.Problem ?? problem;
+        }
+        finally
+        {
+            busy = false;
+        }
     }
 
     private Task ApproveAsync() => DecideAsync(Runs.ApproveAsync);

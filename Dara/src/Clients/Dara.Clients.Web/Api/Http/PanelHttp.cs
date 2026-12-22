@@ -77,9 +77,11 @@ public sealed class PanelHttp(HttpClient http, NavigationManager navigation, ISe
 
     private async Task<ApiResult<T>> SendOnceAsync<T>(Func<HttpRequestMessage> request, Guid? actAs, bool readBody, CancellationToken cancellation)
     {
+        var isRead = false;
         try
         {
             using var message = request();
+            isRead = message.Method == HttpMethod.Get;
             var path = PathOf(message);
             AddActAs(message, path, actAs);
 
@@ -94,16 +96,19 @@ public sealed class PanelHttp(HttpClient http, NavigationManager navigation, ISe
                 return ApiResult<T>.Success(value, status);
             }
 
-            var problem = ApiProblem.From(status, await response.Content.ReadAsStringAsync(cancellation));
+            var problem = ApiProblem.From(status, await response.Content.ReadAsStringAsync(cancellation), RetryAfter(response));
             logger.LogInformation("{Method} {Path} refused: {Status} {Type} trace {TraceId}",
                 message.Method, path, status, problem.Type ?? problem.Code, problem.TraceId);
             if (status == 401 && !IsSignIn(path))
                 SignedOut();
             return ApiResult<T>.Fail(problem);
         }
-        catch (OperationCanceledException)
+        // the time limit of the HttpClient, not the caller, ended the request
+        catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
         {
-            throw;
+            return ApiResult<T>.Fail(ApiProblem.Network(isRead
+                ? "The server did not answer in time. Try again."
+                : "The server did not answer in time. The change may still have been made, so check before you try again."));
         }
         catch (HttpRequestException)
         {
@@ -114,6 +119,13 @@ public sealed class PanelHttp(HttpClient http, NavigationManager navigation, ISe
             return ApiResult<T>.Fail(ApiProblem.Network("The server answered with an unexpected body."));
         }
     }
+
+    private static TimeSpan? RetryAfter(HttpResponseMessage response) => response.Headers.RetryAfter switch
+    {
+        { Delta: { } delta } => delta,
+        { Date: { } date } when date > DateTimeOffset.UtcNow => date - DateTimeOffset.UtcNow,
+        _ => null
+    };
 
     // the header of the client the call acts for; a header set by the caller stays
     private void AddActAs(HttpRequestMessage message, string path, Guid? actAs)

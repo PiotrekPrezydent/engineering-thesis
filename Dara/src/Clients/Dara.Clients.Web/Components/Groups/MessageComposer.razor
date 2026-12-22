@@ -57,8 +57,16 @@
 
         busy = true;
         problem = null;
-        var result = await Messages.SendAsync(GroupId, Channel, content);
-        busy = false;
+        ApiResult<SendGroupMessageResponse> result;
+        try
+        {
+            result = await Messages.SendAsync(GroupId, Channel, content);
+        }
+        finally
+        {
+            busy = false;
+        }
+
         if (!result.Ok)
         {
             problem = result.Problem;

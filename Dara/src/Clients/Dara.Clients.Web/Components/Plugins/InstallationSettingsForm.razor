@@ -244,9 +244,15 @@
 
         busy = true;
         problem = null;
-        var result = await SaveAsync();
-        problem = result.Problem;
-        busy = false;
+        try
+        {
+            var result = await SaveAsync();
+            problem = result.Problem;
+        }
+        finally
+        {
+            busy = false;
+        }
     }
 
     private async Task<ApiResult> SaveAsync()

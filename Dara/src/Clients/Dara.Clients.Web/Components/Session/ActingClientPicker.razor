@@ -79,8 +79,15 @@
         }
 
         busy = true;
-        problem = await Acting.ActAsAsync(clientId);
-        busy = false;
+        try
+        {
+            problem = await Acting.ActAsAsync(clientId);
+        }
+        finally
+        {
+            busy = false;
+        }
+
         if (problem is not null)
             drawn++;
     }

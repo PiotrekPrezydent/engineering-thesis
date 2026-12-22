@@ -8,6 +8,7 @@ public static class ProblemMessages
 {
     private static readonly Dictionary<string, string> Sentences = new(StringComparer.Ordinal)
     {
+        [CommonErrorCodes.InvalidRequest] = "The server could not read the form. Check the fields and send it again.",
         [CommonErrorCodes.InvalidObjectId] = "The address holds a wrong id.",
         [CommonErrorCodes.InvalidActAs] = "The server does not let the panel act for this client.",
         [CommonErrorCodes.AntiforgeryInvalid] = "The form expired. Send it again.",
@@ -67,7 +68,24 @@ public static class ProblemMessages
         404 => "Not found.",
         409 => "The current state does not allow this change.",
         413 => "The file is too large.",
+        429 => TooManyRequests(null),
         >= 500 => "The server failed. Try again later.",
         _ => $"The request failed (status {status})."
     };
+
+    // the server says in Retry-After how long the attempts are closed
+    public static string TooManyRequests(TimeSpan? retryAfter)
+    {
+        if (retryAfter is not { } wait || wait <= TimeSpan.Zero)
+            return "Too many attempts. Try again in a minute.";
+
+        var seconds = (int)Math.Ceiling(wait.TotalSeconds);
+        var minutes = (seconds + 59) / 60;
+        return seconds switch
+        {
+            1 => "Too many attempts. Try again in 1 second.",
+            <= 90 => $"Too many attempts. Try again in {seconds} seconds.",
+            _ => $"Too many attempts. Try again in {minutes} minutes."
+        };
+    }
 }

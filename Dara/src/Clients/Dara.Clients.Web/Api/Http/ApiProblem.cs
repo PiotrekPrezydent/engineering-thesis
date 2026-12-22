@@ -8,13 +8,12 @@ namespace Dara.Clients.Web.Api.Http;
 // browser, no answer at all); the panel recognizes a problem by its code, the type (/problems/{code}) is only logged
 public sealed record ApiProblem(
     string? Code,
-    string? Rule,
     string? Detail,
-    string? Title,
     int Status,
     IReadOnlyList<string> Problems,
     string? Type = null,
-    string? TraceId = null)
+    string? TraceId = null,
+    TimeSpan? RetryAfter = null)
 {
     public const string LocalCode = "local";
     public const string NetworkCode = "network";
@@ -27,26 +26,28 @@ public sealed record ApiProblem(
     {
         LocalCode or NetworkCode => Detail ?? ProblemMessages.ForStatus(Status),
         CommonErrorCodes.RuleBroken when !string.IsNullOrWhiteSpace(Detail) => Detail,
+        CommonErrorCodes.TooManyRequests => ProblemMessages.TooManyRequests(RetryAfter),
         null => !string.IsNullOrWhiteSpace(Detail) ? Detail : ProblemMessages.ForStatus(Status),
         _ => ProblemMessages.For(Code, Status)
     };
 
-    public static ApiProblem Local(string message) => new(LocalCode, null, message, null, 0, []);
+    public static ApiProblem Local(string message) => new(LocalCode, message, 0, []);
 
-    public static ApiProblem Network(string message) => new(NetworkCode, null, message, null, 0, []);
+    public static ApiProblem Network(string message) => new(NetworkCode, message, 0, []);
 
     // reads a problem details body; an empty or foreign body gives a problem of the status only
-    public static ApiProblem From(int status, string? body)
+    public static ApiProblem From(int status, string? body, TimeSpan? retryAfter = null)
     {
+        var statusOnly = new ApiProblem(null, null, status, [], RetryAfter: retryAfter);
         if (string.IsNullOrWhiteSpace(body))
-            return new ApiProblem(null, null, null, null, status, []);
+            return statusOnly;
 
         try
         {
             using var document = JsonDocument.Parse(body);
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
-                return new ApiProblem(null, null, null, null, status, []);
+                return statusOnly;
 
             var problems = new List<string>();
             if (root.TryGetProperty(ProblemFields.Problems, out var list) && list.ValueKind == JsonValueKind.Array)
@@ -55,17 +56,16 @@ public sealed record ApiProblem(
 
             return new ApiProblem(
                 Text(root, ProblemFields.Code),
-                Text(root, ProblemFields.Rule),
                 Text(root, "detail"),
-                Text(root, "title"),
                 status,
                 problems,
                 Text(root, "type"),
-                Text(root, ProblemFields.TraceId));
+                Text(root, ProblemFields.TraceId),
+                retryAfter);
         }
         catch (JsonException)
         {
-            return new ApiProblem(null, null, null, null, status, []);
+            return statusOnly;
         }
     }
 

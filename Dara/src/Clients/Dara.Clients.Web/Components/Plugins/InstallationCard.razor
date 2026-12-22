@@ -86,12 +86,18 @@
     {
         busy = true;
         problem = null;
-        var result = await action();
-        busy = false;
-        problem = result.Problem;
-        if (result.Ok)
-            Toasts.Success(done);
-        await OnChanged.InvokeAsync();
+        try
+        {
+            var result = await action();
+            problem = result.Problem;
+            if (result.Ok)
+                Toasts.Success(done);
+            await OnChanged.InvokeAsync();
+        }
+        finally
+        {
+            busy = false;
+        }
     }
 
     // the consent: the target becomes the current release of the plugin

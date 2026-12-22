@@ -282,8 +282,15 @@ else
     private async Task ControlAsync()
     {
         acting = true;
-        controlProblem = await Acting.ActAsAsync(ClientId);
-        acting = false;
+        try
+        {
+            controlProblem = await Acting.ActAsAsync(ClientId);
+        }
+        finally
+        {
+            acting = false;
+        }
+
         if (controlProblem is null)
             Toasts.Success($"The panel now acts as {client?.Name}.");
     }

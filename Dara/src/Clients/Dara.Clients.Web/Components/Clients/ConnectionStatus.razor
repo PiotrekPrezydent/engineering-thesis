@@ -27,6 +27,8 @@
     private DateTime checkedAt;
     private bool reading;
     private Guid readId;
+    // a later read wins over an earlier one that answers late
+    private int reads;
 
     private string Explanation => client switch
     {
@@ -54,13 +56,24 @@
 
     private async Task ReadAsync()
     {
+        var read = ++reads;
         reading = true;
-        var result = await Clients.FindAsync(ClientId);
-        reading = false;
-        problem = result.Problem;
-        if (result.Ok)
-            client = result.Value;
-        checkedAt = DateTime.Now;
+        try
+        {
+            var result = await Clients.FindAsync(ClientId);
+            if (read != reads)
+                return;
+
+            problem = result.Problem;
+            if (result.Ok)
+                client = result.Value;
+            checkedAt = DateTime.Now;
+        }
+        finally
+        {
+            if (read == reads)
+                reading = false;
+        }
     }
 
     private void Reload() => _ = InvokeAsync(async () =>

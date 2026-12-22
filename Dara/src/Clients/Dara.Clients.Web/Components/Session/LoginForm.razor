@@ -35,8 +35,15 @@
     {
         busy = true;
         error = null;
-        error = await Account.SignInAsync(login.Trim(), password);
-        busy = false;
+        try
+        {
+            error = await Account.SignInAsync(login.Trim(), password);
+        }
+        finally
+        {
+            busy = false;
+        }
+
         if (error is not null)
         {
             password = "";

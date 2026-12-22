@@ -155,8 +155,21 @@
             return;
 
         loadingOlder = true;
-        var result = await Messages.GetPageAsync(GroupId, Channel, olderCursor, PageSize);
-        loadingOlder = false;
+        var shown = loadedFor;
+        ApiResult<ListResponse<GroupMessageResponse>> result;
+        try
+        {
+            result = await Messages.GetPageAsync(GroupId, Channel, olderCursor, PageSize);
+        }
+        finally
+        {
+            loadingOlder = false;
+        }
+
+        // another group or channel is shown by now
+        if (shown != loadedFor)
+            return;
+
         problem = result.Problem;
         if (!result.Ok || result.Value is null)
             return;

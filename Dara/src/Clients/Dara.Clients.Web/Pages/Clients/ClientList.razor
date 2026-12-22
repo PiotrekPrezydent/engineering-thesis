@@ -132,10 +132,16 @@ else
     {
         adding = true;
         addProblem = null;
-        var result = await Clients.CreateRegistrationCodeAsync();
-        addProblem = result.Problem;
-        code = result.Value;
-        adding = false;
+        try
+        {
+            var result = await Clients.CreateRegistrationCodeAsync();
+            addProblem = result.Problem;
+            code = result.Value;
+        }
+        finally
+        {
+            adding = false;
+        }
     }
 
     public void Dispose()
