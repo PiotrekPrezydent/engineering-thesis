@@ -38,6 +38,9 @@ public class Program
             .Select(Encoding.UTF8.GetBytes)
             .ToArray();
 
+        // held while an upload makes its folder and first file and while a delete removes an empty folder
+        var folderLock = new Lock();
+
         // an empty list of keys refuses everything
         app.Use(async (context, next) =>
         {
@@ -106,8 +109,6 @@ public class Program
                 return TooLarge();
             }
 
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-
             // written aside and moved, so a reader never sees half a file
             var temporary = $"{path}.{Guid.NewGuid():N}.tmp";
             string etag;
@@ -115,7 +116,7 @@ public class Program
             {
                 using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
                 long total = 0;
-                await using (var file = File.Create(temporary))
+                await using (var file = CreateWithFolder(temporary))
                 {
                     var buffer = new byte[81920];
                     int read;
@@ -174,7 +175,7 @@ public class Program
                 length = stream.Length;
                 etag = Quote(await SHA256.HashDataAsync(stream, context.RequestAborted));
             }
-            catch (FileNotFoundException)
+            catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
             {
                 return Results.NotFound();
             }
@@ -200,7 +201,21 @@ public class Program
                 return Results.Problem("Invalid bucket or key", statusCode: StatusCodes.Status400BadRequest, title: "InvalidName");
             }
 
-            File.Delete(path);
+            lock (folderLock)
+            {
+                // the folder of a missing object may be missing too
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+
+                // the folder of the bucket itself stays
+                if (key.Contains('/'))
+                {
+                    DeleteWhenEmpty(Path.GetDirectoryName(path)!);
+                }
+            }
+
             return Results.NoContent();
         });
 
@@ -208,6 +223,16 @@ public class Program
 
         // build/ of the plugins bucket is read only: no upload or delete there
         bool IsBuildKey(string bucket, string key) => bucket == pluginsBucket && key.StartsWith(BuildFolder, StringComparison.OrdinalIgnoreCase);
+
+        // the new file keeps its folder from being removed as empty
+        FileStream CreateWithFolder(string path)
+        {
+            lock (folderLock)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                return File.Create(path);
+            }
+        }
     }
 
     // KEY=VALUE lines, Section__Key becomes Section:Key; a missing file and an empty value are ignored
@@ -247,6 +272,21 @@ public class Program
         }
     }
 
+    // the object is gone already, so a folder that another program holds open just stays
+    private static void DeleteWhenEmpty(string folder)
+    {
+        try
+        {
+            if (Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any())
+            {
+                Directory.Delete(folder);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
     // a file removed while the list is read is left out
     private static async Task AddWithHashAsync(List<StoredFile> files, string key, string path, CancellationToken cancellationToken)
     {
@@ -256,7 +296,7 @@ public class Program
             var hash = await SHA256.HashDataAsync(stream, cancellationToken);
             files.Add(new StoredFile(key, Convert.ToHexStringLower(hash)));
         }
-        catch (FileNotFoundException)
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
         }
     }
