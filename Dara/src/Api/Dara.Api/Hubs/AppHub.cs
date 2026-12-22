@@ -29,19 +29,19 @@ public class AppHub : Hub<IAppHubClient>
     {
         var clientId = Context.User!.ClientId();
         var userId = Context.User!.UserId();
-        var acting = Context.GetHttpContext()?.Features.Get<ActingClient>() ?? new ActingClient(clientId, userId);
+        var acting = ActingClient.Of(Context.GetHttpContext()!);
         using var scope = _logger.BeginScope(new Dictionary<string, object> { ["ClientId"] = clientId, ["UserId"] = userId });
 
         await Groups.AddToGroupAsync(Context.ConnectionId, HubGroups.Client(clientId));
         await Groups.AddToGroupAsync(Context.ConnectionId, HubGroups.User(userId));
-        // a connection acting for another client also gets the signals of that client (with X-Act-As, later)
+        // a connection acting for another client also gets the signals of that client
         if (acting.ClientId != clientId)
             await Groups.AddToGroupAsync(Context.ConnectionId, HubGroups.Client(acting.ClientId));
 
         _connections.Connected(Context, acting);
-        if (!await IsSessionValidAsync())
+        if (!await IsSessionValidAsync(acting))
         {
-            _logger.LogInformation("{ConnectionId} closed, the session of client {ClientId} ended while it connected", Context.ConnectionId, clientId);
+            _logger.LogInformation("{ConnectionId} closed, the session of client {ClientId} or the client it acts for ended while it connected", Context.ConnectionId, clientId);
             Context.Abort();
             return;
         }
@@ -65,9 +65,12 @@ public class AppHub : Hub<IAppHubClient>
     }
 
     // a sign-out or a revoke between the check of the request and Connected found no connection to close, so the
-    // session is checked once more when the connection is already known
-    private async Task<bool> IsSessionValidAsync()
+    // session and the acting client are checked once more when the connection is already known
+    private async Task<bool> IsSessionValidAsync(ActingClient acting)
     {
+        if (_revokedClients.IsRevoked(acting.ClientId))
+            return false;
+
         var user = Context.User!;
         if (user.IsPanel())
             return await _identity.AuthenticatePanelSignInAsync(user.PanelSignInId()) is not null;

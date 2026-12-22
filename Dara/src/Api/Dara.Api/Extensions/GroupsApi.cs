@@ -13,7 +13,7 @@ public static class GroupsApi
     public static WebApplicationBuilder AddGroupsApi(this WebApplicationBuilder builder)
     {
         builder.AddAttemptLimit(JoinCodeRateLimit, "Auth:JoinCodePermitsPerMinute", 10,
-            context => context.Features.Get<ActingClient>()!.UserId.ToString());
+            context => ActingClient.Of(context).UserId.ToString());
         return builder;
     }
 

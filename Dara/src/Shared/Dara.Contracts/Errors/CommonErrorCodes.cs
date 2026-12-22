@@ -10,7 +10,8 @@ public static class CommonErrorCodes
     public const string InvalidRequest = "invalid_request";
     // 400, an id in the route is not a guid
     public const string InvalidObjectId = "invalid_object_id";
-    // 400, the client to act for is not a guid
+    // 400, the session may not act for that client: not a guid, no such client, revoked, of another account or without the
+    // right; the answer does not tell which
     public const string InvalidActAs = "invalid_act_as";
     // 400, a form of the panel without a valid antiforgery token
     public const string AntiforgeryInvalid = "antiforgery_invalid";
