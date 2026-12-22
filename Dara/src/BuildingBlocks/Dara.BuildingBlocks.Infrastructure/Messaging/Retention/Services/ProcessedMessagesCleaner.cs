@@ -77,16 +77,16 @@ public class ProcessedMessagesCleaner : BackgroundService
             _logger.LogInformation("DELETED PROCESSED MESSAGES: {Outbox} outbox, {Inbox} inbox, {Commands} internal commands", outbox, inbox, commands);
     }
 
-    // small batches, each in its own transaction, so the workers never wait long for the table
+    // the oldest first, in small batches, each in its own transaction, so the workers never wait long for the table; a
+    // batch is a range of dates, because a delete of the first rows of an order may scan the whole table
     private static async Task<int> DeleteAsync<TMessage>(DbSet<TMessage> messages, DateTime processedBefore, CancellationToken ct) where TMessage : RetryableMessage
     {
         var deleted = 0;
-        int batch;
-        do
-        {
-            batch = await messages.Where(m => m.ProcessedDate < processedBefore).Take(BatchSize).ExecuteDeleteAsync(ct);
-            deleted += batch;
-        } while (batch == BatchSize);
+        while (await messages.Where(m => m.ProcessedDate < processedBefore)
+                   .OrderBy(m => m.ProcessedDate)
+                   .Take(BatchSize)
+                   .MaxAsync(m => m.ProcessedDate, ct) is { } last)
+            deleted += await messages.Where(m => m.ProcessedDate <= last).ExecuteDeleteAsync(ct);
 
         return deleted;
     }
