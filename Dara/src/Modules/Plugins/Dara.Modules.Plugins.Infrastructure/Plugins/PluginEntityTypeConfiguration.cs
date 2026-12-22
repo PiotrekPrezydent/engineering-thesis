@@ -1,6 +1,7 @@
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Domain.Plugins;
+using Dara.Modules.Plugins.Domain.Plugins.Rules;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -9,6 +10,9 @@ namespace Dara.Modules.Plugins.Infrastructure.Plugins;
 // releases and documentations have tables of their own, the domain keeps no id of the plugin in them
 public class PluginEntityTypeConfiguration : IEntityTypeConfiguration<Plugin>
 {
+    // two parallel saves of one name break it, the http host knows it by this name
+    public const string OneNamePerOwnerOnServerIndex = "IX_Plugins_ServerId_OwnerId_Name";
+
     public void Configure(EntityTypeBuilder<Plugin> builder)
     {
         builder.ToTable(Plugin.DbTableName);
@@ -20,6 +24,13 @@ public class PluginEntityTypeConfiguration : IEntityTypeConfiguration<Plugin>
         builder.Property(p => p.CurrentReleaseId).IsRequired();
         builder.Property(p => p.CurrentDocumentationId).IsRequired();
         builder.HasIndex(p => new { p.ServerId, p.OwnerId });
+
+        // a removed plugin frees its name; the in-memory provider does not check it
+        builder.Property(p => p.Name).HasMaxLength(PluginNameMustBeValidRule.MaxLength);
+        builder.HasIndex(p => new { p.ServerId, p.OwnerId, p.Name })
+            .IsUnique()
+            .HasFilter("[IsRemoved] = 0")
+            .HasDatabaseName(OneNamePerOwnerOnServerIndex);
         builder.Ignore(p => p.CurrentRelease);
 
         // a server with files of releases cannot go

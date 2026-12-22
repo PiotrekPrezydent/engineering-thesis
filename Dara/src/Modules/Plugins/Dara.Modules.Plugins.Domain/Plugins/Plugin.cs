@@ -58,6 +58,7 @@ public class Plugin : Entity, IAggregateRoot
 
         SetDetails(ownerPlugins, name, description);
         AddRelease(server, contents, documentation ?? []);
+        server.MarkPluginAdded(DateTime.UtcNow);
 
         AddDomainEvent(new PluginCreatedDomainEvent(Id, ServerId, OwnerId));
     }
@@ -124,7 +125,7 @@ public class Plugin : Entity, IAggregateRoot
     [MemberNotNull(nameof(Name))]
     private void SetDetails(IReadOnlyList<Plugin> ownerPlugins, string name, string? description)
     {
-        CheckRule(new PluginNameMustBeProvidedRule(name));
+        CheckRule(new PluginNameMustBeValidRule(name));
         CheckRule(new PluginNameMustBeUniqueOnServerRule(
             ownerPlugins.Where(p => p.ServerId == ServerId && p.OwnerId == OwnerId && p.Id != Id).ToList(), name));
 

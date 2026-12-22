@@ -156,9 +156,9 @@ public class PluginTests
     }
 
     [Fact]
-    public void PluginNameMustBeProvided()
+    public void PluginNameMustBeValid()
     {
-        AssertBroken<PluginNameMustBeProvidedRule>(() => Server().AddSample(" "));
+        AssertBroken<PluginNameMustBeValidRule>(() => Server().AddSample(" "));
     }
 
     [Fact]

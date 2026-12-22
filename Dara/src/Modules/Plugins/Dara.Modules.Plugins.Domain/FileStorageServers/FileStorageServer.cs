@@ -37,6 +37,9 @@ public class FileStorageServer : Entity, IAggregateRoot
     // the last time the server was asked for its own plugin files, null before the first scan
     public DateTime? LastScannedAt { get; private set; }
 
+    // null before the first plugin and always for the default server
+    public DateTime? LastPluginAddedAt { get; private set; }
+
     // ef core fills the properties
 #pragma warning disable CS8618
     private FileStorageServer() { }
@@ -110,6 +113,14 @@ public class FileStorageServer : Entity, IAggregateRoot
         CheckRule(new StorageServerMustNotBeRemovedRule(IsRemoved));
 
         LastScannedAt = now;
+    }
+
+    // changes the server, so a removal that counted no plugins a moment ago conflicts with the new one; the default server
+    // cannot be removed, and plugins of different accounts added to it at once must not conflict
+    internal void MarkPluginAdded(DateTime now)
+    {
+        if (!IsDefault)
+            LastPluginAddedAt = now;
     }
 
     [MemberNotNull(nameof(Name))]

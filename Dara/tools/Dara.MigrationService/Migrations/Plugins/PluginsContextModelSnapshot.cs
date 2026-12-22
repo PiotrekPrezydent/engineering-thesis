@@ -17,7 +17,7 @@ namespace Dara.MigrationService.Migrations.Plugins
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.8")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -165,6 +165,9 @@ namespace Dara.MigrationService.Migrations.Plugins
                     b.Property<bool>("IsRemoved")
                         .HasColumnType("bit");
 
+                    b.Property<DateTime?>("LastPluginAddedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("LastScannedAt")
                         .HasColumnType("datetime2");
 
@@ -283,7 +286,8 @@ namespace Dara.MigrationService.Migrations.Plugins
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uniqueidentifier");
@@ -299,6 +303,11 @@ namespace Dara.MigrationService.Migrations.Plugins
                     b.HasKey("Id");
 
                     b.HasIndex("ServerId", "OwnerId");
+
+                    b.HasIndex("ServerId", "OwnerId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Plugins_ServerId_OwnerId_Name")
+                        .HasFilter("[IsRemoved] = 0");
 
                     b.ToTable("Plugins", (string)null);
                 });
