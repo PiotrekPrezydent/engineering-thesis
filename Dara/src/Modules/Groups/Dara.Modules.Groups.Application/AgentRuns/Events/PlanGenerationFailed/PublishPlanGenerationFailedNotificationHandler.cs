@@ -17,7 +17,7 @@ public class PublishPlanGenerationFailedNotificationHandler : IDomainEventNotifi
     public async Task HandleAsync(PlanGenerationFailedNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new ExecutionPlanGenerationFailedIntegrationEvent(notification.NotificationId, domainEvent.OccurredOn,
+        await _eventBus.PublishAsync(new ExecutionPlanGenerationFailedIntegrationEvent(notification.EventIdOf<ExecutionPlanGenerationFailedIntegrationEvent>(), domainEvent.OccurredOn,
             domainEvent.AgentRunId.Value, domainEvent.GroupId.Value, domainEvent.AuthorId.Value, domainEvent.Reason));
     }
 }

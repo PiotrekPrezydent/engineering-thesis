@@ -20,7 +20,7 @@ public class PublishMemberJoinedGroupRelationsHandler : IDomainEventNotification
     public async Task HandleAsync(MemberJoinedGroupNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.NotificationId, domainEvent.OccurredOn, [
+        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn, [
             RelationChanges.Add(GroupsAuth.Group, domainEvent.GroupId.Value, Member, GroupsAuth.Member, domainEvent.MemberId.Value)
         ]));
     }

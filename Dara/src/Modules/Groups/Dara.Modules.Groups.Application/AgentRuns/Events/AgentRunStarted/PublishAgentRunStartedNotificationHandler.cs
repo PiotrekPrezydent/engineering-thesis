@@ -17,7 +17,7 @@ public class PublishAgentRunStartedNotificationHandler : IDomainEventNotificatio
     public async Task HandleAsync(AgentRunStartedNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new AgentRunStartedIntegrationEvent(notification.NotificationId, domainEvent.OccurredOn,
+        await _eventBus.PublishAsync(new AgentRunStartedIntegrationEvent(notification.EventIdOf<AgentRunStartedIntegrationEvent>(), domainEvent.OccurredOn,
             domainEvent.AgentRunId.Value, domainEvent.GroupId.Value, domainEvent.MessageId.Value, domainEvent.AuthorId.Value,
             domainEvent.ParticipantIds.Select(id => id.Value).ToList()));
     }

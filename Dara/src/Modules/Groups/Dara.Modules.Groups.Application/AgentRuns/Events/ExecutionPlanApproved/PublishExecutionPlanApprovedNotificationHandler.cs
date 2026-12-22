@@ -18,7 +18,7 @@ public class PublishExecutionPlanApprovedNotificationHandler : IDomainEventNotif
     public async Task HandleAsync(ExecutionPlanApprovedNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new AgentRunStatusChangedIntegrationEvent(notification.NotificationId, domainEvent.OccurredOn,
+        await _eventBus.PublishAsync(new AgentRunStatusChangedIntegrationEvent(notification.EventIdOf<AgentRunStatusChangedIntegrationEvent>(), domainEvent.OccurredOn,
             domainEvent.AgentRunId.Value, domainEvent.GroupId.Value, domainEvent.AuthorId.Value,
             domainEvent.ParticipantIds.Select(id => id.Value).ToList(), AgentRunStatus.Executing.Value));
     }

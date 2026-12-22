@@ -17,7 +17,7 @@ public class PublishGroupCreatedNotificationHandler : IDomainEventNotificationHa
     public async Task HandleAsync(GroupCreatedNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new GroupCreatedIntegrationEvent(notification.NotificationId, domainEvent.OccurredOn,
+        await _eventBus.PublishAsync(new GroupCreatedIntegrationEvent(notification.EventIdOf<GroupCreatedIntegrationEvent>(), domainEvent.OccurredOn,
             domainEvent.GroupId.Value, domainEvent.OwnerId.Value, domainEvent.Name));
     }
 }

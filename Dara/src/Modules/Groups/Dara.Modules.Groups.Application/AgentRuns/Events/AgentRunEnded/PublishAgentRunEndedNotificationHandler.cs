@@ -22,28 +22,28 @@ public class PublishAgentRunEndedNotificationHandler :
     public async Task HandleAsync(AgentRunCompletedNotification notification)
     {
         var e = notification.DomainEvent;
-        await PublishAsync(notification.NotificationId, e.OccurredOn, e.AgentRunId, e.GroupId.Value, e.AuthorId, e.ParticipantIds,
+        await PublishAsync(notification.EventIdOf<AgentRunEndedIntegrationEvent>(), e.OccurredOn, e.AgentRunId, e.GroupId.Value, e.AuthorId, e.ParticipantIds,
             AgentRunStatus.Completed, failureReason: null);
     }
 
     public async Task HandleAsync(AgentRunFailedNotification notification)
     {
         var e = notification.DomainEvent;
-        await PublishAsync(notification.NotificationId, e.OccurredOn, e.AgentRunId, e.GroupId.Value, e.AuthorId, e.ParticipantIds,
+        await PublishAsync(notification.EventIdOf<AgentRunEndedIntegrationEvent>(), e.OccurredOn, e.AgentRunId, e.GroupId.Value, e.AuthorId, e.ParticipantIds,
             AgentRunStatus.Failed, e.Reason);
     }
 
     public async Task HandleAsync(AgentRunCancelledNotification notification)
     {
         var e = notification.DomainEvent;
-        await PublishAsync(notification.NotificationId, e.OccurredOn, e.AgentRunId, e.GroupId.Value, e.AuthorId, e.ParticipantIds,
+        await PublishAsync(notification.EventIdOf<AgentRunEndedIntegrationEvent>(), e.OccurredOn, e.AgentRunId, e.GroupId.Value, e.AuthorId, e.ParticipantIds,
             AgentRunStatus.Cancelled, e.Reason);
     }
 
-    private async Task PublishAsync(Guid notificationId, DateTime occurredOn, AgentRunId agentRunId, Guid groupId, MemberId authorId,
+    private async Task PublishAsync(Guid eventId, DateTime occurredOn, AgentRunId agentRunId, Guid groupId, MemberId authorId,
         IReadOnlyList<MemberId> participantIds, AgentRunStatus status, string? failureReason)
     {
-        await _eventBus.PublishAsync(new AgentRunEndedIntegrationEvent(notificationId, occurredOn, agentRunId.Value, groupId, authorId.Value,
+        await _eventBus.PublishAsync(new AgentRunEndedIntegrationEvent(eventId, occurredOn, agentRunId.Value, groupId, authorId.Value,
             participantIds.Select(id => id.Value).ToList(), status.Value, failureReason));
     }
 }

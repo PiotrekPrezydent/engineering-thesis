@@ -17,7 +17,7 @@ public class PublishToolCallAssignedNotificationHandler : IDomainEventNotificati
     public async Task HandleAsync(MemberToolCallRequestedNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new ToolCallAssignedIntegrationEvent(notification.NotificationId, domainEvent.OccurredOn,
+        await _eventBus.PublishAsync(new ToolCallAssignedIntegrationEvent(notification.EventIdOf<ToolCallAssignedIntegrationEvent>(), domainEvent.OccurredOn,
             domainEvent.MemberId.Value, domainEvent.ToolCallId.Value, domainEvent.AgentRunId?.Value));
     }
 }

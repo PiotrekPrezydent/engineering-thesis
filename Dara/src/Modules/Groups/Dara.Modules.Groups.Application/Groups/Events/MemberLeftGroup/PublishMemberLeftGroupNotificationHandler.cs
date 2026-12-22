@@ -17,7 +17,7 @@ public class PublishMemberLeftGroupNotificationHandler : IDomainEventNotificatio
     public async Task HandleAsync(MemberLeftGroupNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new MemberLeftGroupIntegrationEvent(notification.NotificationId, domainEvent.OccurredOn,
+        await _eventBus.PublishAsync(new MemberLeftGroupIntegrationEvent(notification.EventIdOf<MemberLeftGroupIntegrationEvent>(), domainEvent.OccurredOn,
             domainEvent.GroupId.Value, domainEvent.MemberId.Value, domainEvent.MemberIds.Select(id => id.Value).ToList()));
     }
 }

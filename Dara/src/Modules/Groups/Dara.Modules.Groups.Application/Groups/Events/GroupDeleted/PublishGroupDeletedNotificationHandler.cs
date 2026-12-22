@@ -17,7 +17,7 @@ public class PublishGroupDeletedNotificationHandler : IDomainEventNotificationHa
     public async Task HandleAsync(GroupDeletedNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new GroupDeletedIntegrationEvent(notification.NotificationId, domainEvent.OccurredOn,
+        await _eventBus.PublishAsync(new GroupDeletedIntegrationEvent(notification.EventIdOf<GroupDeletedIntegrationEvent>(), domainEvent.OccurredOn,
             domainEvent.GroupId.Value, domainEvent.MemberIds.Select(id => id.Value).ToList()));
     }
 }

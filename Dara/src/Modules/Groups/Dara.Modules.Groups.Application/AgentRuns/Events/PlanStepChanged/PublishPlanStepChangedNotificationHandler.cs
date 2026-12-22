@@ -17,7 +17,7 @@ public class PublishPlanStepChangedNotificationHandler : IDomainEventNotificatio
     public async Task HandleAsync(PlanStepChangedNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new PlanStepStatusChangedIntegrationEvent(notification.NotificationId, domainEvent.OccurredOn,
+        await _eventBus.PublishAsync(new PlanStepStatusChangedIntegrationEvent(notification.EventIdOf<PlanStepStatusChangedIntegrationEvent>(), domainEvent.OccurredOn,
             domainEvent.AgentRunId.Value, domainEvent.GroupId.Value, domainEvent.AuthorId.Value, domainEvent.ToolCallId.Value, domainEvent.Number,
             domainEvent.Status.ToString()));
     }

@@ -52,7 +52,7 @@ public class PublishGroupMessageSentNotificationHandler : IDomainEventNotificati
         var content = MessageContentDto.From(domainEvent.Content);
 
         await _eventBus.PublishAsync(new GroupMessageSentIntegrationEvent(
-            notification.NotificationId,
+            notification.EventIdOf<GroupMessageSentIntegrationEvent>(),
             domainEvent.OccurredOn,
             domainEvent.MessageId.Value,
             domainEvent.GroupId.Value,

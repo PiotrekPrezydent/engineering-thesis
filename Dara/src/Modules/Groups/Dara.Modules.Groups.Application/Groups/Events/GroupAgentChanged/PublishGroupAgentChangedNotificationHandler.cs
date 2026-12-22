@@ -17,7 +17,7 @@ public class PublishGroupAgentChangedNotificationHandler : IDomainEventNotificat
     public async Task HandleAsync(GroupAgentChangedNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new GroupAgentChangedIntegrationEvent(notification.NotificationId, domainEvent.OccurredOn,
+        await _eventBus.PublishAsync(new GroupAgentChangedIntegrationEvent(notification.EventIdOf<GroupAgentChangedIntegrationEvent>(), domainEvent.OccurredOn,
             domainEvent.GroupId.Value, domainEvent.MemberIds.Select(id => id.Value).ToList()));
     }
 }

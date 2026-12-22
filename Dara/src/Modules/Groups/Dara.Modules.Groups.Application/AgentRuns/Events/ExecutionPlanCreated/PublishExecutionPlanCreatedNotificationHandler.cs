@@ -17,7 +17,7 @@ public class PublishExecutionPlanCreatedNotificationHandler : IDomainEventNotifi
     public async Task HandleAsync(ExecutionPlanCreatedNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new ExecutionPlanCreatedIntegrationEvent(notification.NotificationId, domainEvent.OccurredOn,
+        await _eventBus.PublishAsync(new ExecutionPlanCreatedIntegrationEvent(notification.EventIdOf<ExecutionPlanCreatedIntegrationEvent>(), domainEvent.OccurredOn,
             domainEvent.AgentRunId.Value, domainEvent.GroupId.Value, domainEvent.AuthorId.Value));
     }
 }

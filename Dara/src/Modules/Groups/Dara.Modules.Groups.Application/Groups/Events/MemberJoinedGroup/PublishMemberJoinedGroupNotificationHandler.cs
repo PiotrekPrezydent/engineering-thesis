@@ -17,7 +17,7 @@ public class PublishMemberJoinedGroupNotificationHandler : IDomainEventNotificat
     public async Task HandleAsync(MemberJoinedGroupNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new MemberJoinedGroupIntegrationEvent(notification.NotificationId, domainEvent.OccurredOn,
+        await _eventBus.PublishAsync(new MemberJoinedGroupIntegrationEvent(notification.EventIdOf<MemberJoinedGroupIntegrationEvent>(), domainEvent.OccurredOn,
             domainEvent.GroupId.Value, domainEvent.MemberId.Value, domainEvent.MemberIds.Select(id => id.Value).ToList()));
     }
 }

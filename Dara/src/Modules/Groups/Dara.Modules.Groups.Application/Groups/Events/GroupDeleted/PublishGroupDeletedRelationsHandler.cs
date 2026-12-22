@@ -19,7 +19,7 @@ public class PublishGroupDeletedRelationsHandler : IDomainEventNotificationHandl
     public async Task HandleAsync(GroupDeletedNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.NotificationId, domainEvent.OccurredOn, [
+        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn, [
             RelationChanges.RemoveObject(GroupsAuth.Group, domainEvent.GroupId.Value)
         ]));
     }

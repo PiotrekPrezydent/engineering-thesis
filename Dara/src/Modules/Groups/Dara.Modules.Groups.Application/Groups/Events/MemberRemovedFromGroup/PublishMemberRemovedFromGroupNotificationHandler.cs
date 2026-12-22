@@ -17,7 +17,7 @@ public class PublishMemberRemovedFromGroupNotificationHandler : IDomainEventNoti
     public async Task HandleAsync(MemberRemovedFromGroupNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new MemberRemovedFromGroupIntegrationEvent(notification.NotificationId, domainEvent.OccurredOn,
+        await _eventBus.PublishAsync(new MemberRemovedFromGroupIntegrationEvent(notification.EventIdOf<MemberRemovedFromGroupIntegrationEvent>(), domainEvent.OccurredOn,
             domainEvent.GroupId.Value, domainEvent.MemberId.Value, domainEvent.MemberIds.Select(id => id.Value).ToList()));
     }
 }
