@@ -2,10 +2,10 @@ namespace ToolCalling.Plugins;
 
 public class FunctionData
 {
-    public string Name { get; set; }
-    public string Description { get; set; }
+    public required string Name { get; set; }
+    public string? Description { get; set; }
     
-    public List<ParameterData> Parameters { get; set; }
+    public List<ParameterData> Parameters { get; set; } = [];
     
-    public string ReturnType { get; set; }
+    public string? ReturnType { get; set; }
 }

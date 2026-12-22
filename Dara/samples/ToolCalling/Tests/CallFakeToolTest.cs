@@ -1,9 +1,7 @@
 using System.ComponentModel;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using ToolCalling.Plugins;
 using Google.GenAI;
-using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 
 namespace ToolCalling.Tests;
@@ -56,9 +54,8 @@ public class CallFakeToolTest : ITest
                     Console.WriteLine($"\ntool execution:");
                     Console.WriteLine($"Function Name: {functionCall.Name}");
                     
-                    foreach (var arg in functionCall.Arguments)
+                    foreach (var arg in functionCall.Arguments ?? new Dictionary<string, object?>())
                     {
-                        
                         Console.WriteLine($"Argument -> {arg.Key}: {arg.Value}");
                     }
 

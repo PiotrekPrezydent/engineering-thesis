@@ -1,4 +1,3 @@
-using System.Text.Json;
 using ToolCalling.Plugins;
 using Google.GenAI;
 using Microsoft.Extensions.AI;
@@ -7,6 +6,9 @@ namespace ToolCalling.Tests;
 
 public class CallCorrentUserToolTest : ITest
 {
+    // a model that keeps calling tools is stopped after this many requests
+    private const int MaxRounds = 10;
+
     public static string SystemPromptFormat =>
         """
         You are an orchestration agent controlling multiple clients in group that are connected to RPC server.
@@ -47,7 +49,6 @@ public class CallCorrentUserToolTest : ITest
     {
         var client = new Client(apiKey: api);
         var chatClient = client.AsIChatClient("gemini-3.1-flash-lite");
-        var jsonOptions = new JsonSerializerOptions { WriteIndented = true };
         
         var bobPhoneFunctions = GetBobPhoneFunctions().Select(FunctionDataTransformer.Transform).ToList();
         var bobLaptopFunctions = GetBobLaptopFunctions().Select(FunctionDataTransformer.Transform).ToList();
@@ -80,10 +81,9 @@ public class CallCorrentUserToolTest : ITest
         };
 
         //tool call loop
-        int i = 0;
-        while (true)
+        for (var i = 0; i < MaxRounds; i++)
         {
-            Console.WriteLine($"\n\n SENDING REQUEST ITERATION: {i++}");
+            Console.WriteLine($"\n\n SENDING REQUEST ITERATION: {i}");
             var response = await chatClient.GetResponseAsync(
                 messages,
                 chatOptions);
@@ -120,7 +120,7 @@ public class CallCorrentUserToolTest : ITest
                     }
                 }
                 
-                break;
+                return;
             }
             
             
@@ -149,6 +149,7 @@ public class CallCorrentUserToolTest : ITest
             
         }
         
+        Console.WriteLine($"STOPPED AFTER {MaxRounds} REQUESTS, THE MODEL STILL CALLS TOOLS");
     }
 
 

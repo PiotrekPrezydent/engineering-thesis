@@ -6,7 +6,7 @@ namespace ToolCalling.Tests;
 
 public class CheckFunctionDeclarationTest : ITest
 {
-    public async Task Run(string api)
+    public Task Run(string api)
     {
         var jsonOptions = new JsonSerializerOptions { WriteIndented = true };
         var funcs = new List<AIFunction>
@@ -20,13 +20,14 @@ public class CheckFunctionDeclarationTest : ITest
         {
             Console.WriteLine(JsonSerializer.Serialize(func.AsDeclarationOnly(), jsonOptions));
         }
+
+        return Task.CompletedTask;
     }
 
-    private int a;
     public int B;
     public int C  { get; set; }
 
-    MyEnum[] M1(CheckFunctionDeclarationTest dd = default)
+    MyEnum[] M1(CheckFunctionDeclarationTest dd = default!)
     {
         return Array.Empty<MyEnum>();
     }
