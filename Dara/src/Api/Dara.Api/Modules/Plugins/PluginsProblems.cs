@@ -8,6 +8,7 @@ using Dara.Modules.Plugins.Domain.FileStorageServers.Rules;
 using Dara.Modules.Plugins.Domain.PluginInstallations.Rules;
 using Dara.Modules.Plugins.Domain.Plugins.Rules;
 using Dara.Modules.Plugins.Infrastructure.PluginInstallations;
+using Dara.Modules.Plugins.Infrastructure.Plugins;
 
 namespace Dara.Api.Modules.Plugins;
 
@@ -33,6 +34,8 @@ public static class PluginsProblems
             .Exception<PluginAlreadyInstalledException>(StatusCodes.Status409Conflict, PluginsErrorCodes.PluginAlreadyInstalled)
             // two parallel installs of the same plugin: the second one stops on the unique index
             .UniqueIndex(PluginInstallationEntityTypeConfiguration.OnePluginPerSubscriberIndex, PluginsErrorCodes.PluginAlreadyInstalled)
+            // two parallel adds of plugins with one name: the second one stops on the unique index
+            .UniqueIndex(PluginEntityTypeConfiguration.OneNamePerOwnerOnServerIndex, PluginsErrorCodes.PluginNameTaken)
             .Exception<ReleaseFileMismatchException>(StatusCodes.Status502BadGateway, PluginsErrorCodes.PluginFileMismatch)
             .Exception<FileStorageUnavailableException>(StatusCodes.Status503ServiceUnavailable, PluginsErrorCodes.FileStorageUnavailable);
     }
