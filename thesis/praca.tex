@@ -91,7 +91,18 @@
     showspaces=false,                    % Nie pokazuj spacji
     showstringspaces=false,              % Nie pokazuj spacji w ciągach znaków
     showtabs=false,                      % Nie pokazuj tabulacji
-    tabsize=2                            % Rozmiar tabulacji
+    tabsize=2,                           % Rozmiar tabulacji
+    captionpos=t,                        % Podpis nad listingiem, tak jak nad tabelą
+    xleftmargin=14pt,                    % Numery linii mieszczą się w polu tekstu
+    aboveskip=\medskipamount,
+    belowskip=\medskipamount
+}
+
+% kod C# systemu
+\lstdefinestyle{csharp}{
+    style=mystyle,
+    language={[Sharp]C},
+    morekeywords={var,record,async,await,init,yield}
 }
 
 \definecolor{lightgray}{rgb}{0.9,0.9,0.9}
@@ -195,11 +206,10 @@
 \addcontentsline{toc}{section}{\textbf{Spis tabel}}
 \listoftables
 
-% Spis listingów dodać, gdy będzie ich co najmniej 5:
-% \clearpage
-% \phantomsection
-% \addcontentsline{toc}{section}{\textbf{Spis listingów}}
-% \lstlistoflistings
+\clearpage
+\phantomsection
+\addcontentsline{toc}{section}{\textbf{Spis listingów}}
+\lstlistoflistings
 \clearpage
 
 \include{chapters/abstract-pl}
