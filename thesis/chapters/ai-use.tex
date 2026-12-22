@@ -1,0 +1,37 @@
+\chapter*{Wykorzystanie narzędzi sztucznej inteligencji}
+\label{cha:uzycie_si}
+\markboth{Wykorzystanie narzędzi sztucznej inteligencji}{Wykorzystanie narzędzi sztucznej inteligencji}
+\addcontentsline{toc}{section}{\textbf{Wykorzystanie narzędzi sztucznej inteligencji}}
+
+Zarządzenie nr 184/2026 Rektora Uniwersytetu Rzeszowskiego wymaga ujawnienia, w~jakim zakresie i~w~jaki sposób w~pracy dyplomowej użyto narzędzi sztucznej inteligencji, oraz oddzielenia ich wytworów od wkładu autora. Niniejsza sekcja dotyczy narzędzi użytych podczas tworzenia pracy. Modele językowe, z~którymi łączy się zbudowany system, są częścią jego działania i~zostały opisane w~rozdziałach \ref{cha:projektowanie}-\ref{cha:testowanie}.
+
+Od listopada 2026 roku używano programu Claude Code firmy Anthropic z~modelami Claude Opus i~Claude Sonnet. Program ten czyta i~zmienia pliki projektu, uruchamia testy oraz przeszukuje sieć. Pracę podzielono na zadania z~pisemnym planem. Gdy zadanie wymagało wyboru, model przedstawiał warianty z~uzasadnieniem, a~autor wskazywał jeden z~nich lub podawał własny. W~sprawach szczegółowych, których autor nie rozstrzygnął, przyjmowano wariant zalecany przez model. Zakres użycia przedstawia tabela~\ref{tab:uzycie_si}.
+% uzupełnić: czy i~jakich narzędzi SI używano przed listopadem 2026 (kod z~okresu od marca do września) oraz czy używano innych narzędzi niż Claude Code
+
+\begin{table}[htbp]
+	\centering
+	\small
+	\caption{Podział pracy między narzędzie i~autora}
+	\label{tab:uzycie_si}
+	\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{24mm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+		\toprule
+		\textbf{Część pracy} & \textbf{Udział narzędzia} & \textbf{Wkład autora} \\
+		\midrule
+		% uzupełnić: potwierdzić kolumnę „Wkład autora”, dopisać przegląd kodu i~tekstu przez autora
+		Kod źródłowy & przebudowa modułów serwera, biblioteka kliencka, aplikacja konsolowa, panel, przykładowe wtyczki i~testy w~wersji powstałej od listopada 2026 & pomysł systemu, główne wymagania, wybór rozwiązań architektonicznych, polecenia i~uwagi do wyników \\
+		\addlinespace
+		Rozdziały 1-3 & nowa redakcja całości, opis istniejących rozwiązań, architektury i~bazy danych & pierwsza wersja tekstu, układ podrozdziałów, cel, motywacja, główne wymagania \\
+		\addlinespace
+		Rozdziały 4-6 i~streszczenia & pierwsza wersja tekstu na podstawie kodu i~notatek projektowych & układ rozdziałów, pierwsza wersja streszczeń, decyzje opisane w~tekście \\
+		\addlinespace
+		Rysunki & wykonanie na podstawie kodu & pomysł diagramu przypadków użycia i~diagramów bazy danych \\
+		\addlinespace
+		Literatura & wyszukanie i~sprawdzenie źródeł, zapis bibliografii & \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+Treści przygotowane przez model sprawdzano kilkoma sposobami. Zdania o~działaniu systemu porównywano z~kodem w~repozytorium, a~zgodność listingów z~plikami źródłowymi sprawdzał skrypt. Kod uruchamiano razem z~testami automatycznymi, a~osobna sesja modelu szukała w~nim błędów. Źródła wyszukiwano i~sprawdzano w~sieci. Listę pozycji, do których pełnej treści model nie miał dostępu, przekazano autorowi do sprawdzenia.
+% uzupełnić: zdanie o~tym, co autor sprawdził osobiście, oraz o~udziale narzędzia w~pomiarach
+
+% uzupełnić: po pomiarach zdanie, że wyniki pochodzą z~uruchomienia zbudowanego systemu
