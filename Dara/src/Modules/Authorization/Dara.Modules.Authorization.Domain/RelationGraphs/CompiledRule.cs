@@ -3,6 +3,9 @@ namespace Dara.Modules.Authorization.Domain.RelationGraphs;
 // who has a permission on an object, as a tree the evaluator walks
 public abstract record CompiledRule
 {
+    // the caller is the object itself, no tuple is needed
+    public sealed record Self : CompiledRule;
+
     // who is in the relation with the object
     public sealed record DirectRelation(string Relation) : CompiledRule;
 

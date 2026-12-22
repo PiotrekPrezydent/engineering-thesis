@@ -31,7 +31,7 @@ internal static class TestGraph
     {
         builder.DefineResource(Client)
             .AddRelation(Account, User)
-            .AddPermission(ActAsClient, p => p.Traverse(Account, ManageUser));
+            .AddPermission(ActAsClient, p => p.AnyOf(p.Self(), p.Traverse(Account, ManageUser)));
 
         builder.DefineResource(User)
             .AddRelation(MainPanel, Client)

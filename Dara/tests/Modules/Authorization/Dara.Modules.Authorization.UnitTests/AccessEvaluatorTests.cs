@@ -70,6 +70,22 @@ public class AccessEvaluatorTests
     }
 
     [Fact]
+    public async Task AClientActsForItselfWithoutATuple()
+    {
+        var itself = await CheckAsync(D1, ActAsClient, D1, new MemoryTuples());
+
+        Assert.True(itself.Allowed);
+        Assert.Equal($"{D1}", itself.Via);
+        Assert.False((await CheckAsync(X, ActAsClient, D1, new MemoryTuples())).Allowed);
+    }
+
+    [Fact]
+    public async Task ThePanelOfAnotherAccountDoesNotActForTheDevice()
+    {
+        Assert.False((await CheckAsync(P2, ActAsClient, D1)).Allowed);
+    }
+
+    [Fact]
     public async Task RightsOfAParentFlowToItsChildren()
     {
         var edit = await CheckAsync(D1, EditFolder, F3);

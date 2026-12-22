@@ -143,6 +143,9 @@ public sealed class AccessEvaluator
     {
         switch (rule)
         {
+            case CompiledRule.Self:
+                return obj.Id == _callerId ? $"{obj}" : null;
+
             case CompiledRule.DirectRelation direct:
                 return await RelationAsync(direct.Relation, obj, depth, cancellationToken);
 

@@ -3,6 +3,9 @@ namespace Dara.BuildingBlocks.Infrastructure.AccessControl;
 // who has a permission on an object
 public interface IPermissionExpressionBuilder
 {
+    // the caller is the object itself
+    IPermissionRule Self();
+
     // who is in the relation with the object
     IPermissionRule Relation(RelationName relation);
 

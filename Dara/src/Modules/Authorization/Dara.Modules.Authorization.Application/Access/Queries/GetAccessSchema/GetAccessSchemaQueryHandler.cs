@@ -28,6 +28,7 @@ public class GetAccessSchemaQueryHandler : IQueryHandler<GetAccessSchemaQuery, L
     // the notation of SpiceDB: + is or, & is and, - is except, -> goes through a relation to its subject
     private static string Describe(CompiledRule rule) => rule switch
     {
+        CompiledRule.Self => "self",
         CompiledRule.DirectRelation r => r.Relation,
         CompiledRule.ComputedUserset r => r.Permission,
         CompiledRule.TupleToUserset r => $"{r.TupleRelation}->{r.TargetName}",

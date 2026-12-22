@@ -5,6 +5,9 @@ namespace Dara.Modules.Authorization.Infrastructure.RelationGraphs;
 
 internal sealed class PermissionExpressionBuilder : IPermissionExpressionBuilder
 {
+    public IPermissionRule Self() =>
+        new PermissionRule(new CompiledRule.Self());
+
     public IPermissionRule Relation(RelationName relation) =>
         new PermissionRule(new CompiledRule.DirectRelation(relation.Value));
 
