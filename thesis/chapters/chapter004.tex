@@ -165,6 +165,62 @@ Rozdzielenie procesów służy przede wszystkim izolowaniu awarii~\cite{reis2009
 
 \subsection{Rejestracja metadanych wtyczek na serwerze}
 \label{subsec:rejestracja_wtyczek}
+Serwer centralny musi znać funkcje wtyczki, zanim model językowy będzie mógł je zaplanować, lecz sam nigdy ich nie uruchamia. Drogę od pliku \texttt{.dll} do funkcji widocznej w~grupie przedstawia rysunek~\ref{fig:rejestracja_wtyczek}.
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\textwidth]{figures/plugin-registration.pdf}
+	\caption{Droga wtyczki od pliku do funkcji członka grupy}
+	\label{fig:rejestracja_wtyczek}
+\end{figure}
+
+Przykład kodu, który przesyła autor, zawiera listing~\ref{lst:wtyczka}. Jest to fragment wtyczki \texttt{Clock} z~funkcją odczekującą podaną liczbę sekund między krokami planu. Klasa nie dziedziczy po żadnym typie systemu Dara, a~projekt wtyczki nie ma odwołania do jego bibliotek.
+
+% źródło: Dara/plugins/Dara.Plugins.Clock/Functions/Clock.cs:9-47
+\begin{lstlisting}[style=csharp, caption={Funkcja \texttt{Wait} wtyczki \texttt{Clock}}, label=lst:wtyczka]
+public class Clock
+{
+    // ...
+    public async Task<int> Wait(
+        [Range(1, 600)] int seconds, int maxWaitSeconds = 60,
+        CancellationToken cancellationToken = default)
+    {
+        // ...
+        var total = Math.Min(seconds, maxWaitSeconds);
+        // ...
+        for (var left = total; left > 0; left -= CountdownStepSeconds)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(
+                Math.Min(CountdownStepSeconds, left)),
+                cancellationToken);
+            // ...
+        }
+        // ...
+        return total;
+    }
+    // ...
+}
+\end{lstlisting}
+
+Z~samej sygnatury powstaje większość opisu funkcji. Atrybut \texttt{Range} należy do platformy .NET i~jest opcjonalny, a~zapisany w~nim zakres trafia do opisu parametru. Parametr \texttt{maxWaitSeconds} ma wartość domyślną, więc nie jest wymagany. Parametr typu \texttt{CancellationToken} serwer pomija, ponieważ jego wartość podaje aplikacja kliencka, a~nie model.
+
+Sygnatury odczytuje klasa \texttt{MetadataPluginAssemblyReader}. Każda biblioteka .NET zawiera metadane opisujące jej typy i~składowe~\cite{ecma2012cli}, dlatego do poznania funkcji nie trzeba wykonywać kodu. Klasa \texttt{MetadataLoadContext} wymaga wskazania, gdzie należy szukać zależności badanej biblioteki~\cite{microsoft2026metadataloadcontext}. Serwer podaje w~tym miejscu wyłącznie biblioteki platformy .NET. Dla każdego pliku tworzy nowy kontekst i~zwalnia go po skopiowaniu odczytanych danych do własnych obiektów.
+
+Plik zostaje odrzucony, jeżeli:
+\begin{itemize}
+	\item nie jest zestawem .NET (ang. \textit{assembly}) albo ma nazwę biblioteki tej platformy;
+	\item odwołuje się do biblioteki spoza .NET, ponieważ wtyczka jest jednym plikiem i~na urządzeniu brakowałoby jej zależności;
+	\item nie zawiera żadnej funkcji albo zawiera metody przeciążone, których nie można odróżnić po kluczu w~postaci \texttt{Klasa.Metoda};
+	\item funkcja jest metodą generyczną, przekazuje parametr przez referencję albo używa typu innego niż tekst, liczba, wartość logiczna, data, godzina, identyfikator GUID, adres URI i~typ wyliczeniowy.
+\end{itemize}
+Odpowiedź zawiera listę problemów wraz z~nazwami metod i~parametrów, więc autor może poprawić kilka błędów naraz.
+
+Dla każdego parametru serwer zapisuje typ z~ograniczeniami, wartość domyślną oraz informację, czy jest on wymagany. Typ przechowywany jest jako obiekt \texttt{TypeDescriptor}, a~schemat JSON powstaje z~niego dopiero podczas planowania (podrozdział~\ref{subsec:budowa_kontekstu}). Opisów słownych serwer nie odczytuje z~biblioteki. Uzupełnia je właściciel w~panelu albo plik dokumentacji w~formacie JSON przesłany razem z~wtyczką. Dokumentacja wskazuje również parametry, które można ustawić osobno dla każdej instalacji, oraz parametry ukryte przed modelem. We wtyczce \texttt{Clock} takim parametrem jest \texttt{maxWaitSeconds}, dzięki czemu o~najdłuższym czasie oczekiwania decyduje użytkownik urządzenia, a~nie model.
+% uzupełnić: zmiana opisów funkcji po publikacji a~zgoda użytkowników innych kont
+
+Kolejny plik przesłany do istniejącej wtyczki tworzy jej nowe wydanie. Instalacja przechowuje dwa wydania: docelowe oraz ostatnie potwierdzone przez urządzenie. Instalacje na urządzeniach właściciela otrzymują nowe wydanie docelowe automatycznie, a~użytkownicy innych kont sami decydują o~aktualizacji. Powiadomione urządzenie pobiera manifest, czyli listę wtyczek, które powinny być na nim zainstalowane, wraz ze skrótami plików i~ustawieniami. Następnie pobiera brakujący plik, sprawdza jego skrót i~potwierdza instalację. Do tego czasu model korzysta z~funkcji poprzedniego wydania, więc nie otrzymuje opisu funkcji, których urządzenie jeszcze nie ma.
+
+Po każdej zmianie instalacji moduł \textit{Plugins} publikuje zdarzenie integracyjne z~pełną listą jej funkcji i~rosnącym numerem. Moduł \textit{Groups} zastępuje tą listą dotychczasowe funkcje członka grupy, a~stan o~niższym numerze pomija. Zdarzenie dostarczone z~opóźnieniem nie przywróci zatem nieaktualnych funkcji. Dodanie funkcji do systemu nie wymaga zmiany kodu serwera ani jego ponownego uruchomienia, co stanowi realizację wymagania N1.
 
 \section{Implementacja przepływu przetwarzania zapytań użytkownika}
 \label{sec:przeplyw_zapytan}

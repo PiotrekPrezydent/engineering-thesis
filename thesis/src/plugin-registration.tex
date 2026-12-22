@@ -1,0 +1,36 @@
+\documentclass[tikz, border=1mm]{standalone}
+\input{figure-style}
+
+\begin{document}
+\begin{tikzpicture}[
+    part/.style={box, fill=white, font=\scriptsize, minimum width=27mm, minimum height=11mm},
+    outside/.style={box, font=\scriptsize, minimum width=23mm, minimum height=11mm},
+    module/.style={frame, inner sep=8pt},
+    module name/.style={font=\scriptsize\itshape}]
+  \node[outside] (panel) at (0, 0) {Panel\\właściciela};
+  \node[part] (reader) at (3.9, 0) {Odczyt\\metadanych};
+  \node[part] (release) at (7.9, 0) {Wydanie\\skrót, lista metod};
+  \node[outside] (files) at (12.7, 0) {Serwer plików};
+
+  \node[outside] (groups) at (0, -2.7) {Moduł Groups\\członek grupy};
+  \node[part] (installation) at (7.9, -2.7) {Instalacja\\wydanie, ustawienia};
+  \node[outside] (device) at (12.7, -2.7) {Aplikacja\\kliencka};
+
+  \begin{scope}[on background layer]
+    \node[module, fit={(reader) (release) (installation)}] (plugins) {};
+  \end{scope}
+  \node[module name, anchor=south west] at (plugins.south west) {moduł Plugins};
+
+  \draw[flow] (panel) -- node[tag, above, fill=none] {1. plik} (panel -| plugins.west) -- (reader);
+  \draw[flow] (reader) -- node[tag, above, fill=none] {2. opis} (release);
+  \draw[flow] (release) -- (files);
+  \draw[flow] (release) -- node[tag, fill=fillsoft] {4. wydanie docelowe} (installation);
+  \draw[flow] ([yshift=1.5mm]installation.east) -- ([yshift=1.5mm]device.west);
+  \draw[flow] ([yshift=-1.5mm]device.west) -- ([yshift=-1.5mm]installation.east);
+  \coordinate (gap) at ($(plugins.east)!0.5!(device.west)$);
+  \node[tag, above, fill=none] at (gap |- files) {3. plik};
+  \node[tag, above=2mm, fill=none] at (gap |- device) {5. manifest, plik};
+  \node[tag, below=2mm, fill=none] at (gap |- device) {6. potwierdzenie};
+  \draw[flow] (installation) -- node[tag, above, fill=none, pos=0.36] {7. zdarzenie z~listą funkcji} (groups);
+\end{tikzpicture}
+\end{document}
