@@ -202,16 +202,21 @@ internal sealed class ToolCallRunner : IAsyncDisposable
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
         limit.CancelAfter(_timeout);
-        var tooLong = new FunctionOutcome(false, null, $"the method did not end within {_timeout.TotalSeconds:0} s and was cancelled");
+        var tooLong = $"the method did not end within {_timeout.TotalSeconds:0} s";
+        var cancelled = new FunctionOutcome(false, null, $"{tooLong} and was cancelled");
         try
         {
             var outcome = await function.Executor.InvokeAsync(new FunctionInvocation(call.ToolCallId, call.InstallationId, function.MethodKey,
                 function.TypeFullName, function.MethodName, call.ArgumentsJson), limit.Token).WaitAsync(_timeout + CancelGrace, _stop.Token);
-            return !outcome.Succeeded && limit.IsCancellationRequested && !_stop.IsCancellationRequested ? tooLong : outcome;
+            return !outcome.Succeeded && limit.IsCancellationRequested && !_stop.IsCancellationRequested ? cancelled : outcome;
         }
-        catch (Exception e) when (e is TimeoutException or OperationCanceledException && !_stop.IsCancellationRequested)
+        catch (TimeoutException)
         {
-            return tooLong;
+            return new FunctionOutcome(false, null, $"{tooLong} and does not react to its cancel: it may still do its work, the result is lost");
+        }
+        catch (OperationCanceledException) when (!_stop.IsCancellationRequested)
+        {
+            return cancelled;
         }
     }
 }
