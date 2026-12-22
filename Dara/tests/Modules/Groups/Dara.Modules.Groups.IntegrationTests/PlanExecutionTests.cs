@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 using Dara.Modules.Groups.Application.AgentRuns.Commands.ApproveExecutionPlan;
 using Dara.Modules.Groups.Application.AgentRuns.Commands.CancelAgentRun;
 using Dara.Modules.Groups.Application.AgentRuns.Commands.RejectExecutionPlan;
@@ -200,6 +201,7 @@ public class PlanExecutionTests
 
         await run.Host.WaitForPublishedAsync<AgentRunStatusChangedIntegrationEvent>(
             e => e.AgentRunId == run.Id && e.Status == "Rejected", "the rejection for the author");
+        await run.WaitForEmptyQueuesAsync();
         Assert.Equal(["Cancelled", "Cancelled", "Cancelled"], await run.GetStepStatusesAsync());
         Assert.Empty(await run.GetInboxAsync(run.LaptopId));
         Assert.Empty(run.Host.Published.OfType<ToolCallAssignedIntegrationEvent>());
@@ -262,10 +264,15 @@ public class PlanExecutionTests
         public Task<AgentRunEndedIntegrationEvent> WaitForEndAsync() =>
             Host.WaitForPublishedAsync<AgentRunEndedIntegrationEvent>(e => e.AgentRunId == Id, "the end of the run");
 
+        // a message is processed together with what it queues, so with empty queues nothing more can happen on its own
+        public Task WaitForEmptyQueuesAsync() => Eventually.WaitUntilAsync(async () =>
+            (await Host.Root.ReadQueuesAsync(TestContext.Current.CancellationToken)).Pending == 0, "empty queues of the module");
+
         // the author learns the reason, there is no answer and no device has anything left to do
         public async Task AssertFailedAsync(string? reason, string[] stepStatuses)
         {
             var ended = await WaitForEndAsync();
+            await WaitForEmptyQueuesAsync();
             Assert.Equal(("Failed", PhoneId), (ended.Status, ended.AuthorId));
             Assert.False(string.IsNullOrWhiteSpace(ended.FailureReason));
             if (reason is not null)
@@ -288,6 +295,7 @@ public class PlanExecutionTests
             await AssertBrokenAsync<ToolCallMustBeWaitingRule>(() =>
                 Host.ExecuteAsync(new ReportToolCallResultCommand(call.ToolCallId, LaptopId, true, "\"late\"", null)));
             Assert.Equal("Cancelled", (await GetCallAsync(call.ToolCallId)).Status);
+            await WaitForEmptyQueuesAsync();
             Assert.Equal("Cancelled", (await GetAsync()).Status);
             Assert.Single(Host.Published.OfType<ToolCallAssignedIntegrationEvent>());
         }
