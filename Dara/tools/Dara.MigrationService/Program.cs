@@ -1,6 +1,7 @@
 using Dara.Api.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Configuration.DataAccess;
 using Dara.MigrationService.Persistence;
+using Dara.MigrationService.Queues;
 using Dara.MigrationService.Seeding;
 using Dara.Modules.Groups.Application.Ports;
 using Dara.Modules.Groups.Infrastructure.AgentOwners.ApiKeys;
@@ -11,9 +12,11 @@ using Microsoft.EntityFrameworkCore;
 // ConnectionStrings:Dara with the migrations of the module, then seeds an empty database with the account ServerAdmin
 // and the default file storage server (DefaultSeed) and, with --seed <name>, the seed data of that name (Seeders); a
 // database with accounts only gets the address and the key of that server updated. --reset drops the four databases
-// first. Exit code 0 when done, 1 on any problem. The api never migrates.
+// first. --retry-parked does none of that: it puts the parked messages of the modules back into their queues, also while
+// the api runs. Exit code 0 when done, 1 on any problem. The api never migrates.
 
 var reset = args.Contains("--reset");
+var retryParked = args.Contains("--retry-parked");
 var seedAt = Array.IndexOf(args, "--seed");
 var seedName = seedAt >= 0 && seedAt + 1 < args.Length ? args[seedAt + 1] : null;
 if (seedAt >= 0 && seedName is null)
@@ -22,7 +25,13 @@ if (seedAt >= 0 && seedName is null)
     return 1;
 }
 
-var hostArgs = args.Where((arg, i) => arg != "--reset" && (seedAt < 0 || (i != seedAt && i != seedAt + 1))).ToArray();
+if (retryParked && (reset || seedAt >= 0))
+{
+    Console.Error.WriteLine("--retry-parked runs alone, without --reset and --seed");
+    return 1;
+}
+
+var hostArgs = args.Where((arg, i) => arg is not ("--reset" or "--retry-parked") && (seedAt < 0 || (i != seedAt && i != seedAt + 1))).ToArray();
 var builder = Host.CreateApplicationBuilder(hostArgs);
 
 // both copied next to this program, both override appsettings.json: Dara/src/.env of the servers (connection string,
@@ -39,6 +48,25 @@ if (string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(ModuleCo
 
 using var host = builder.Build();
 var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Dara.MigrationService");
+
+using var stopping = new CancellationTokenSource();
+Console.CancelKeyPress += (_, e) => { e.Cancel = true; stopping.Cancel(); };
+var cancellationToken = stopping.Token;
+
+if (retryParked)
+{
+    try
+    {
+        await using var contexts = new ModuleContexts(builder.Configuration);
+        var returned = await ParkedMessages.RetryAsync(contexts, logger, cancellationToken);
+        logger.LogInformation("{Count} parked message(s) put back into their queues", returned);
+        return 0;
+    }
+    catch (Exception exception) when (exception is not OperationCanceledException)
+    {
+        return Failed(exception, "Return of the parked messages");
+    }
+}
 
 // the whole configuration of the seed is checked before anything is written
 var seeder = seedName is null ? null : Seeders.Find(seedName);
@@ -60,10 +88,6 @@ if (defaultSeed is null || problems.Count > 0)
         Console.Error.WriteLine(problem);
     return 1;
 }
-
-using var stopping = new CancellationTokenSource();
-Console.CancelKeyPress += (_, e) => { e.Cancel = true; stopping.Cancel(); };
-var cancellationToken = stopping.Token;
 
 try
 {
@@ -97,15 +121,21 @@ try
         seeder is null ? "" : $" and the seed data {seeder.Name}");
     return 0;
 }
-catch (SqlException exception)
-{
-    Console.Error.WriteLine($"SQL Server refused: {exception.Message}");
-    Console.Error.WriteLine("Is it running? From the folder Dara: docker compose --env-file .env up -d --wait");
-    return 1;
-}
 catch (Exception exception) when (exception is not OperationCanceledException)
 {
-    logger.LogError(exception, "Migration or seed failed");
+    return Failed(exception, "Migration or seed");
+}
+
+int Failed(Exception exception, string work)
+{
+    if (exception is SqlException)
+    {
+        Console.Error.WriteLine($"SQL Server refused: {exception.Message}");
+        Console.Error.WriteLine("Is it running? From the folder Dara: docker compose --env-file .env up -d --wait");
+    }
+    else
+        logger.LogError(exception, "{Work} failed", work);
+
     return 1;
 }
 

@@ -37,6 +37,14 @@ public abstract class RetryableMessage
         ProcessedDate = now;
     }
 
+    // puts a parked message back into its queue with all of its attempts; LastError stays to tell why it was parked
+    public void Unpark(DateTime now)
+    {
+        ParkedAt = null;
+        Attempts = 0;
+        NextAttemptAt = now;
+    }
+
     // plans the next attempt or parks the message
     public void RecordFailure(Exception error, DateTime now, RetryPolicy policy)
     {
