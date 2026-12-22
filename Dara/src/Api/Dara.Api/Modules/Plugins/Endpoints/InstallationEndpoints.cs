@@ -109,7 +109,7 @@ public static class InstallationEndpoints
         ChangeInstallationSettingsRequest request, ActingClient acting, IPluginsModule plugins)
     {
         var settings = new List<InstallationSetting>();
-        foreach (var setting in request.Settings ?? [])
+        foreach (var setting in request.Settings)
         {
             if (!SettingKinds.Contains(setting.Kind))
                 return ApiProblems.BadRequest(PluginsErrorCodes.InvalidSettingKind, $"'{setting.Kind}' is not a kind of an installation setting");

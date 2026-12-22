@@ -41,6 +41,7 @@ public class Program
         builder.AddDaraAuthentication();
         builder.AddDaraAuthorization();
         builder.AddDaraProblems();
+        builder.AddDaraRequestBodies();
         // minimal api checks the token only on endpoints that bind a form; the routes with a file check it themselves
         builder.Services.AddAntiforgery();
 

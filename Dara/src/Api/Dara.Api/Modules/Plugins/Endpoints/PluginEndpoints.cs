@@ -158,10 +158,10 @@ public static class PluginEndpoints
         return TypedResults.NoContent();
     }
 
-    // json may leave out a list or a text the contract does not allow to be null; the module gets empty ones instead
-    private static List<MethodDocumentation> ToDocumentation(IReadOnlyList<MethodDocumentationRequest>? methods)
+    // a method or a parameter may leave out a text or a list (RequestBodyExtensions); the module gets empty ones instead
+    private static List<MethodDocumentation> ToDocumentation(IReadOnlyList<MethodDocumentationRequest> methods)
     {
-        return (methods ?? []).Select(m => new MethodDocumentation(m.MethodKey ?? "", m.Description ?? "",
+        return methods.Select(m => new MethodDocumentation(m.MethodKey ?? "", m.Description ?? "",
                 (m.Parameters ?? []).Select(p => new ParameterDocumentation(p.ParameterName ?? "", p.Description ?? "", p.IsConfigurable, p.IsHidden))
                 .ToList()))
             .ToList();
