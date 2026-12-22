@@ -1,11 +1,68 @@
 \chapter{Podsumowanie}
 \label{cha:podsumowanie}
+Rozdział zestawia zbudowany system z~celem pracy, opisuje problemy, które miały największy wpływ na jego kształt, oraz wskazuje kierunki dalszego rozwoju.
 
-\section{Ocena stopnia realizacji celu pracy i wymagań}
+\section{Ocena stopnia realizacji celu pracy i~wymagań}
 \label{sec:ocena_celu}
+Celem pracy było zaprojektowanie i~wykonanie rozproszonego asystenta AI, który steruje wieloma urządzeniami za pomocą poleceń tekstowych. Powstały wszystkie elementy zaplanowane w~podrozdziale~\ref{subsec:elementy_systemu}: serwer centralny z~czterema modułami, serwer plików, biblioteka kliencka, aplikacja konsolowa i~panel w~przeglądarce oraz 19 przykładowych wtyczek.
 
-\section{Napotkane problemy i sposoby ich rozwiązania}
+Teza główna dotyczy rozszerzania asystenta bez ingerencji w~kod serwera. W~zbudowanym systemie serwer przechowuje wyłącznie opis funkcji, odczytany z~metadanych pliku, a~kod wykonuje się na urządzeniu. Nowa wtyczka jest więc dla serwera zapisem w~bazie danych, a~nie zmianą programu. Tezę sprawdzają scenariusze W1 i~W2 z~podrozdziału~\ref{subsec:walidacja_wtyczek}. Teza nie obejmuje rozszerzeń samego serwera: obsługa nowego dostawcy modeli albo nowego typu parametru nadal wymaga zmiany jego kodu.
+% uzupełnić: zdanie z~wynikiem W1 i~W2
+
+Teza pomocnicza dotyczy planu, który układa model językowy. System zbiera opisy funkcji wszystkich urządzeń grupy, sprawdza każde wywołanie zaproponowane przez model i~nie wykonuje niczego przed zgodą autora polecenia. Sprawdzenie dotyczy jednak zgodności z~opisem funkcji, a~nie z~intencją użytkownika. Plan może być poprawny pod względem technicznym i~mimo to realizować inne działanie niż oczekiwane, dlatego ostatnią kontrolą pozostaje człowiek. To, jak często model układa właściwy plan, mierzy ocena z~podrozdziału~\ref{sec:weryfikacja_fc}.
+% uzupełnić: zdanie z~wynikiem oceny planów
+
+Tabela~\ref{tab:ocena_wymagan} wskazuje dla każdego wymagania miejsce, w~którym opisano jego realizację, oraz sposób jego sprawdzenia. Przyjęto trzy oceny: spełnione, spełnione z~ograniczeniem oraz niesprawdzone, jeżeli nie wykonano pomiaru lub scenariusza.
+
+\begin{table}[htbp]
+	\centering
+	\small
+	\caption{Ocena realizacji wymagań}
+	\label{tab:ocena_wymagan}
+	\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X l>{\raggedright\arraybackslash}p{42mm} l@{}}
+		\toprule
+		\textbf{ID} & \textbf{Wymaganie} & \textbf{Realizacja} & \textbf{Sprawdzenie} & \textbf{Ocena} \\
+		\midrule
+		% uzupełnić: kolumna „Ocena” po biegu scenariuszy i~pomiarów
+		F1 & Zarządzanie grupami urządzeń & \ref{subsec:moduly_biznesowe} & \ref{subsec:testy_grupy}, S1-S3, S5 & \\
+		F2 & Zarządzanie wtyczkami & \ref{subsec:refleksja}, \ref{subsec:rejestracja_wtyczek} & \ref{subsec:walidacja_wtyczek}, W1-W12 & \\
+		F3 & Polecenia w~języku naturalnym & \ref{sec:przeplyw_zapytan} & \ref{subsec:testy_grupy}, S7 & \\
+		F4 & Agregacja możliwości urządzeń & \ref{subsec:budowa_kontekstu} & \ref{subsec:testy_grupy}, S7; \ref{sec:weryfikacja_fc} & \\
+		F5 & Autoryzacja wykonania funkcji & \ref{subsec:moduly_biznesowe}, \ref{subsec:parsowanie_polecen} & \ref{subsec:testy_grupy}, S7, S8; \ref{sec:weryfikacja_fc} & \\
+		F6 & Rozproszone wykonanie zadania & \ref{subsec:refleksja}, \ref{subsec:parsowanie_polecen} & \ref{subsec:testy_grupy}, S7; \ref{sec:weryfikacja_fc} & \\
+		\midrule
+		N1 & Rozszerzalność & \ref{sec:implementacja_klient} & \ref{subsec:walidacja_wtyczek}, W1, W2 & \\
+		N2 & Komunikacja o~niskich opóźnieniach & \ref{sec:obsluga_signalr} & \ref{subsec:testy_grupy}, S9; \ref{sec:analiza_signalr} & \\
+		N3 & Agnostyczność wobec dostawców AI & \ref{subsec:parsowanie_polecen} & \ref{sec:weryfikacja_fc}, dwa modele & \\
+		N4 & Modularność serwera & \ref{sec:logika_serwera} & rysunek~\ref{fig:zaleznosci_projektow} & \\
+		N5 & Odporność na częściowe awarie & \ref{subsec:event_driven}, \ref{sec:obsluga_signalr} & \ref{subsec:testy_grupy}, S9-S12; \ref{subsec:walidacja_wtyczek}, W11 & \\
+		N6 & Ochrona dostępu i~kluczy & \ref{subsec:moduly_biznesowe}, \ref{sec:obsluga_signalr} & \ref{subsec:testy_grupy}, S1, S3-S6, S8, S12 & \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+\section{Napotkane problemy i~sposoby ich rozwiązania}
 \label{sec:problemy}
+Pierwszy problem dotyczył zatwierdzania planu. Biblioteka Microsoft.Extensions.AI zawiera gotową pętlę, która wykonuje funkcje żądane przez model i~odsyła mu wyniki. Każde następne wywołanie powstaje w~niej po wykonaniu poprzedniego, więc użytkownik nie może ocenić całości przed pierwszym skutkiem. W~pierwszej wersji systemu użyto tej pętli tak, że zamiast wykonywać funkcje, zwracała znaczniki wyników. Plan powstawał jednak przez wiele odpowiedzi modelu, a~ich limit wynosił szesnaście. Rozwiązaniem okazała się własna pętla, w~której model podaje wszystkie wywołania w~jednej odpowiedzi, a~serwer przyjmuje ją lub odrzuca w~całości (podrozdział~\ref{subsec:parsowanie_polecen}). Kosztem jest brak reakcji na wyniki: plan nie zmienia się w~trakcie wykonania.
+
+Drugi problem wynikał z~zawodnych połączeń. Sygnał wysłany do rozłączonego urządzenia przepada, a~wbudowane wznawianie połączenia kończy się po czterech nieudanych próbach. Komputer uśpiony na kilka minut przestałby więc wykonywać polecenia, mimo że aplikacja nadal działa. Problem rozwiązano przez zmianę roli sygnału. Przyspiesza on reakcję urządzenia, ale nie jest jedynym źródłem danych: stan znajduje się w~bazie i~klient odczytuje go przez HTTP po każdym połączeniu. Klient otrzymał też własną pętlę, która ponawia połączenie bez ograniczenia liczby prób (podrozdział~\ref{sec:obsluga_signalr}). Kosztem jest dodatkowy odczyt stanu po każdej przerwie.
+
+Trzeci problem dotyczył kodu wtyczek. Początkowo wtyczki działały wyłącznie w~procesie aplikacji, przez co funkcja kończąca proces zatrzymywała całe urządzenie, a~tekst wypisany przez nią na konsolę mieszał się z~interfejsem programu. Dodano tryb osobnego procesu, w~którym awaria kończy tylko trwające wywołania, a~konsola wtyczki jest oddzielona (podrozdział~\ref{subsec:refleksja}). Ceną są czas uruchomienia procesu i~przesyłanie argumentów oraz wyników przez potok nazwany.
+% uzupełnić: problem kolejności komunikatów i~problem uprawnień powstających z~opóźnieniem
+
+Część ograniczeń pozostała i~trzeba je uwzględnić przy ocenie systemu. Serwer jest przystosowany do pracy w~jednej instancji, ponieważ szyna zdarzeń, spis połączeń i~rejestr odwołanych urządzeń znajdują się w~jego pamięci. Osobny proces wtyczki chroni przed awarią, ale nie ogranicza uprawnień: wtyczka może zrobić na urządzeniu wszystko, na co pozwala konto użytkownika. Plan ustalony przed wykonaniem uniemożliwia dodanie nowych wywołań przez treść odczytaną z~urządzenia, nie chroni jednak ich argumentów. Wynik jednego kroku, na przykład zawartość pliku, może zostać wstawiony do następnego wywołania razem z~tekstem przygotowanym przez kogoś innego~\cite{owasp2025llm01}.
+% uzupełnić: pozostałe ograniczenia według stanu zamkniętej wersji kodu
 
 \section{Perspektywy dalszego rozwoju aplikacji}
 \label{sec:perspektywy}
+Kierunki rozwoju wynikają z~ograniczeń opisanych w~poprzednim podrozdziale oraz z~wykluczeń przyjętych w~podrozdziale~\ref{subsec:ograniczenia}.
+
+Pierwszym jest praca wielu instancji serwera. Wymaga ona zastąpienia szyny zdarzeń w~pamięci zewnętrznym brokerem komunikatów oraz wspólnego mechanizmu, który przekazuje sygnały między instancjami. Dla SignalR taką rolę pełni serwer Redis lub usługa Azure SignalR~\cite{microsoft2026signalrscale}. Moduły powiadamiają się o~zmianach przez zdarzenia, a~skrzynki nadawcza i~odbiorcza zakładają powtórne dostarczenie komunikatu, więc zmiana dotyczyłaby infrastruktury, a~nie logiki modułów.
+
+Drugim jest ograniczenie uprawnień wtyczek. Skoro kod działa już w~osobnym procesie, proces ten można uruchomić na odrębnym koncie systemowym lub w~kontenerze z~dostępem tylko do wskazanych zasobów. Osobnym krokiem jest podpisywanie wydań przez autora. Skrót pliku potwierdza dziś, że urządzenie otrzymało to samo wydanie, które przyjął serwer, ale nie mówi, kto je przygotował.
+
+Trzecim jest poprawianie planu w~trakcie wykonania. Obecnie błąd jednego kroku kończy przebieg. Model mógłby otrzymać opis błędu i~zaproponować dalszy ciąg, co zbliżyłoby system do podejścia \mbox{ReAct}~\cite{yao2023react}. Nowa część planu musiałaby ponownie uzyskać zgodę autora, a~przekazywanie wyników funkcji do dostawcy modelu wymagałoby osobnej decyzji użytkownika.
+
+Czwartym jest korzystanie z~narzędzi innych systemów. Wtyczka opisuje funkcję nazwą, opisem i~schematem parametrów, tak samo jak protokół MCP~\cite{mcp2026spec}. Aplikacja kliencka mogłaby więc łączyć się z~serwerami MCP i~zgłaszać ich narzędzia obok funkcji z~bibliotek .NET. Serwer centralny nadal widziałby jeden wspólny rodzaj funkcji.
+
+Ostatnim jest zmiana sposobu wydawania poleceń i~miejsca ich przetwarzania. Zamiana mowy na tekst może odbywać się na urządzeniu, przed wysłaniem polecenia, więc nie wymaga zmian w~serwerze. Model językowy może natomiast działać lokalnie, ponieważ dostawca \texttt{openai} przyjmuje adres dowolnego serwera zgodnego z~tym interfejsem. Jeżeli w~tej samej sieci działa serwer centralny, treść poleceń jej nie opuszcza, co odpowiada na obawy o~prywatność opisane w~podrozdziale~\ref{sec:motywacja}. Należałoby jednak ponownie wykonać ocenę planów, ponieważ mniejsze modele mogą układać je gorzej.
