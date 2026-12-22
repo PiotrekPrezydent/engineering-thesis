@@ -1,0 +1,46 @@
+\documentclass[tikz, border=1mm]{standalone}
+\input{figure-style}
+
+\begin{document}
+\begin{tikzpicture}[
+    part/.style={box, fill=white, minimum height=8mm, font=\scriptsize},
+    context/.style={box, minimum height=9mm, font=\scriptsize},
+    title/.style={font=\scriptsize\bfseries},
+    process/.style={frame, inner sep=7pt},
+    process name/.style={font=\scriptsize\itshape}]
+  % tryb w procesie aplikacji
+  \node[title] at (2.2, 1.75) {a) w~procesie aplikacji};
+  \node[process name] (appone) at (2.2, 0.95) {proces aplikacji};
+  \node[part, minimum width=62mm] (sdkone) at (2.2, 0.2) {SDK: połączenie z~serwerem, token};
+  \node[part] (i1) at (0, -1.5) {instalacja 1};
+  \node[part] (i2) at (2.2, -1.5) {instalacja 2};
+  \node[part] (i3) at (4.4, -1.5) {instalacja 3};
+  \node[context, minimum width=40mm] (c1) at (1.1, -3.3) {kontekst ładowania\\wydanie A};
+  \node[context] (c2) at (4.4, -3.3) {kontekst ład.\\wydanie B};
+
+  % tryb osobnych procesów
+  \node[title] at (10.3, 1.75) {b) w~osobnych procesach};
+  \node[process name] (apptwo) at (10.3, 0.95) {proces aplikacji};
+  \node[part, minimum width=62mm] (sdktwo) at (10.3, 0.2) {SDK: połączenie z~serwerem, token};
+  \node[process name] (p1) at (8.5, -2.55) {proces wtyczki 1};
+  \node[context] (d1) at (8.5, -3.3) {kontekst ład.\\wydanie A};
+  \node[process name] (p2) at (12.1, -2.55) {proces wtyczki 2};
+  \node[context] (d2) at (12.1, -3.3) {kontekst ład.\\wydanie B};
+
+  \begin{scope}[on background layer]
+    \node[process, fit={(appone) (sdkone) (i1) (i3) (c1) (c2)}] {};
+    \node[process, fit={(apptwo) (sdktwo)}] (appframe) {};
+    \node[process, fit={(p1) (d1)}] (frame1) {};
+    \node[process, fit={(p2) (d2)}] (frame2) {};
+  \end{scope}
+
+  \draw[flow] (sdkone.south -| i1) -- (i1);
+  \draw[flow] (sdkone) -- (i2);
+  \draw[flow] (sdkone.south -| i3) -- (i3);
+  \draw[flow] (i1.south) -- (c1.north -| i1);
+  \draw[flow] (i2.south) -- (c1.north -| i2);
+  \draw[flow] (i3) -- (c2);
+  \draw[both] (appframe.south -| frame1) -- node[tag] {potok nazwany} (frame1.north);
+  \draw[both] (appframe.south -| frame2) -- node[tag] {potok nazwany} (frame2.north);
+\end{tikzpicture}
+\end{document}

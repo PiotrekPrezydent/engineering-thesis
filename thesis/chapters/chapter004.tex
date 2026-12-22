@@ -109,9 +109,59 @@ Usługa odczytuje jednorazowo do 20 wiadomości i~dla każdej uruchamia obsług�
 
 \section{Implementacja po stronie klienta}
 \label{sec:implementacja_klient}
+Po stronie klienta powstały trzy projekty. Biblioteka \texttt{Dara.Clients.Sdk} utrzymuje połączenie z~serwerem, przechowuje tokeny urządzenia, instaluje wtyczki i~wykonuje przydzielone wywołania funkcji. Na jej podstawie zbudowano klienta konsolowego \texttt{Dara.Clients.Cli}, który udostępnia grupie funkcje komputera. Trzecim projektem jest panel \texttt{Dara.Clients.Web} w~technologii Blazor WebAssembly. Działa on w~przeglądarce i~nie uruchamia wtyczek, dlatego korzysta tylko z~interfejsu HTTP i~huba. W~podrozdziale opisano bibliotekę, ponieważ to w~niej znajduje się mechanizm wtyczek. Inna aplikacja .NET może go użyć bez powtarzania tego kodu.
 
 \subsection{Mechanizm dynamicznego ładowania zestawów przy użyciu refleksji}
 \label{subsec:refleksja}
+Aplikacja kliencka nie zna wtyczek w~chwili kompilacji. Poznaje je dopiero podczas działania, na podstawie pliku \texttt{.dll} i~listy funkcji otrzymanej z~serwera.
+
+% uzupełnić: synchronizacja instalacji po sygnale i~po połączeniu (lista instalacji, pobranie pliku, skrót SHA-256, potwierdzenie albo błąd)
+Bibliotekę ładuje klasa \texttt{PluginLoadContext}, dziedzicząca po \texttt{AssemblyLoadContext}. Jej najważniejszą część zawiera listing~\ref{lst:kontekst_wtyczki}.
+
+% źródło: Dara/src/Clients/Dara.Clients.Sdk/Plugins/Loading/PluginLoadContext.cs:22-42
+\begin{lstlisting}[style=csharp, caption={Załadowanie wydania wtyczki (\texttt{PluginLoadContext.cs})}, label=lst:kontekst_wtyczki]
+public static PluginLoadContext LoadRelease(string hash, byte[] bytes)
+{
+    var context = new PluginLoadContext(hash);
+    try
+    {
+        using var stream = new MemoryStream(bytes, writable: false);
+        context.Assembly = context.LoadFromStream(stream);
+        _ = context.Assembly.GetTypes();
+        return context;
+    }
+    catch
+    {
+        context.Unload();
+        throw;
+    }
+}
+
+protected override Assembly? Load(AssemblyName assemblyName)
+{
+    return null;
+}
+\end{lstlisting}
+
+Biblioteka ładowana jest z~pamięci, a~nie bezpośrednio z~pliku. Dzięki temu plik na dysku nie zostaje zablokowany i~można go usunąć, gdy wtyczka jeszcze działa. Wywołanie \texttt{GetTypes} odczytuje od razu wszystkie typy, więc uszkodzony plik powoduje błąd podczas instalacji, a~nie dopiero przy pierwszym poleceniu. Metoda \texttt{Load} zwraca \texttt{null}, co oznacza, że zależności wtyczki pochodzą z~domyślnego kontekstu aplikacji. Jest to wystarczające, ponieważ serwer przyjmuje tylko wtyczki odwołujące się do bibliotek .NET (podrozdział~\ref{subsec:rejestracja_wtyczek}).
+
+Następnie aplikacja odszukuje za pomocą refleksji~\cite{microsoft2026reflection} klasę i~metodę każdej funkcji z~listy. Sprawdza, czy klasa jest publiczna i~ma publiczny konstruktor bez parametrów oraz czy metoda o~danej nazwie jest dokładnie jedna. Znalezione metody zostają zapamiętane, dlatego wyszukiwanie nie powtarza się przy każdym wywołaniu.
+% uzupełnić: wykonanie wywołania (przydzielone wywołania, ustawienia instalacji, nowa instancja klasy, wyjątek jako wynik) z~listingiem wywołania funkcji
+
+Biblioteka udostępnia dwa tryby wykonywania wtyczek, które przedstawia rysunek~\ref{fig:tryby_wtyczek}. Tryb wybiera aplikacja podczas uruchamiania. Klient konsolowy w~systemie Windows domyślnie używa osobnych procesów, a~w~pozostałych systemach własnego procesu.
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\textwidth]{figures/plugin-modes.pdf}
+	\caption{Tryby wykonywania wtyczek w~aplikacji klienckiej}
+	\label{fig:tryby_wtyczek}
+\end{figure}
+
+W~trybie działającym w~procesie aplikacji jeden kontekst ładowania przypada na jedno wydanie, rozpoznawane po skrócie pliku. Dwie instalacje mogą wskazywać ten sam plik, na przykład gdy użytkownik obok własnej wtyczki zainstalował jej kopię udostępnioną przez inną osobę. Korzystają wtedy ze wspólnego kontekstu, a~klasa \texttt{SharedContexts} liczy jego użytkowników. Po odinstalowaniu ostatniego z~nich wywoływana jest metoda \texttt{Unload}. Zwolnienie kontekstu jest kooperacyjne: następuje dopiero wtedy, gdy żaden wątek nie wykonuje jego kodu i~nic nie odwołuje się do jego obiektów~\cite{microsoft2026alcabout}. Trwające wywołanie może się więc bezpiecznie zakończyć, ale wtyczka, która uruchomiła własny wątek i~go nie zatrzymała, pozostaje w~pamięci.
+
+W~drugim trybie każda instalacja działa w~osobnym procesie. Jest to ta sama aplikacja, uruchomiona z~dodatkowym argumentem, który już w~pierwszej instrukcji programu przekazuje sterowanie do biblioteki. Nie trzeba zatem dostarczać oddzielnego programu do obsługi wtyczek. Procesy wymieniają komunikaty przez potok nazwany~\cite{microsoft2026namedpipe}, utworzony z~opcją \texttt{CurrentUserOnly}, która dopuszcza tylko połączenia procesów tego samego użytkownika~\cite{microsoft2026pipeoptions}. Proces wtyczki otrzymuje ścieżkę do pliku, ustawienia funkcji i~kolejne wywołania. Nie dostaje tokenu ani nie łączy się z~serwerem, a~wynik zawsze odsyła aplikacja.
+
+Rozdzielenie procesów służy przede wszystkim izolowaniu awarii~\cite{reis2009isolating}. Gdy proces wtyczki nieoczekiwanie się zakończy, trwające w~nim wywołania otrzymują wynik z~błędem, a~aplikacja i~pozostałe wtyczki działają dalej. Następne wywołanie uruchamia proces ponownie, lecz najwyżej trzy razy w~ciągu minuty, aby wadliwa wtyczka nie była uruchamiana bez końca. Nowe wydanie ładowane jest w~nowym procesie, a~dotychczasowy zostaje zatrzymany dopiero wtedy, gdy ładowanie się powiodło. Uszkodzone wydanie nie usuwa więc działającej wersji. W~systemie Windows procesy wtyczek należą do obiektu zadania (ang. \textit{job object}), dzięki czemu system kończy je razem z~aplikacją, także po jej awarii. W~pozostałych systemach proces wtyczki sam okresowo sprawdza, czy aplikacja nadal działa. Tryb ten nie zmienia modelu zaufania z~podrozdziału~\ref{subsec:ograniczenia}, ponieważ proces wtyczki ma takie same uprawnienia jak użytkownik.
 
 \subsection{Rejestracja metadanych wtyczek na serwerze}
 \label{subsec:rejestracja_wtyczek}
