@@ -65,7 +65,7 @@ public sealed class TestModule : IModuleCompositionRoot, IAsyncDisposable
         services.AddScoped<IInternalCommandProcessor, InternalCommandProcessor>();
         services.AddScoped<IInternalCommandRepository, InternalCommandRepository>();
         services.AddSingleton<IInternalCommandsTypeMapper>(InternalCommandsTypeMapper.FromAssembly(typeof(TestModule).Assembly));
-        services.AddSingleton<InternalCommandQueueSignal>();
+        services.AddSingleton(typeof(QueueSignal<>));
         services.AddSingleton<InternalCommandsBackgroundWorker>();
 
         var outboxMap = new BiDictionary<Type, string>();
@@ -74,7 +74,6 @@ public sealed class TestModule : IModuleCompositionRoot, IAsyncDisposable
         services.AddScoped<IOutboxRepository, OutboxRepository<TestDbContext>>();
         services.AddScoped<OutboxMessageContext>();
         services.AddTransient<IOutboxMessageProcessor, OutboxMessageProcessor>();
-        services.AddSingleton<OutboxQueueSignal>();
         services.AddSingleton<OutboxBackgroundWorker>();
 
         var inboxMap = new BiDictionary<Type, string>();
@@ -82,7 +81,6 @@ public sealed class TestModule : IModuleCompositionRoot, IAsyncDisposable
         services.AddSingleton<IInboxMessagesTypeMapper>(new InboxMessagesTypeMapper(inboxMap));
         services.AddScoped<IInboxRepository, InboxRepository<TestDbContext>>();
         services.AddTransient<IInboxMessageProcessor, InboxMessageProcessor>();
-        services.AddSingleton<InboxQueueSignal>();
 
         services.AddScoped<ICommandHandler<EffectCommand>, EffectCommandHandler>();
         services.AddScoped<ICommandHandler<OrderedEffectCommand>, EffectCommandHandler>();

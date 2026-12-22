@@ -65,9 +65,8 @@ public class ModuleMessagingVisitor : IVisitor<ModuleMessagingConfiguration>
         _services.AddScoped<IInternalCommandRepository, InternalCommandRepository>();
         _services.AddSingleton<IInternalCommandsTypeMapper>(InternalCommandsTypeMapper.FromAssembly(_referencesConfiguration.ApplicationAssembly));
 
-        _services.AddSingleton<OutboxQueueSignal>();
-        _services.AddSingleton<InboxQueueSignal>();
-        _services.AddSingleton<InternalCommandQueueSignal>();
+        // one signal per type of message
+        _services.AddSingleton(typeof(QueueSignal<>));
 
         _services.AddSingleton<OutboxBackgroundWorker>();
         _services.AddSingleton<InboxBackgroundWorker>();

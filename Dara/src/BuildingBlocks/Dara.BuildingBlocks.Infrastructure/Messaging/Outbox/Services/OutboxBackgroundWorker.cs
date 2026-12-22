@@ -12,7 +12,7 @@ namespace Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Services;
 // NextAttemptAt in a new scope and waits for its retry (or is parked when no retry can help), while the later messages go on
 public class OutboxBackgroundWorker : BackgroundService
 {
-    private readonly OutboxQueueSignal _outboxQueueSignal;
+    private readonly QueueSignal<OutboxMessage> _signal;
     private readonly IModuleCompositionRoot _compositionRoot;
     private readonly ModuleMessagingConfiguration _options;
     private readonly TimeProvider _timeProvider;
@@ -22,9 +22,9 @@ public class OutboxBackgroundWorker : BackgroundService
     private int _outboxProcessorCalls = 0;
     private int _outboxTimeoutCount = 0;
 
-    public OutboxBackgroundWorker(OutboxQueueSignal outboxQueueSignal, IModuleCompositionRoot compositionRoot, ModuleMessagingConfiguration options, TimeProvider timeProvider, ILogger<OutboxBackgroundWorker> logger)
+    public OutboxBackgroundWorker(QueueSignal<OutboxMessage> signal, IModuleCompositionRoot compositionRoot, ModuleMessagingConfiguration options, TimeProvider timeProvider, ILogger<OutboxBackgroundWorker> logger)
     {
-        _outboxQueueSignal = outboxQueueSignal;
+        _signal = signal;
         _compositionRoot = compositionRoot;
         _options = options;
         _timeProvider = timeProvider;
@@ -138,7 +138,7 @@ public class OutboxBackgroundWorker : BackgroundService
 
         try
         {
-            await _outboxQueueSignal.WaitAsync(linkedCts.Token);
+            await _signal.WaitAsync(linkedCts.Token);
         }
         catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
         {

@@ -32,7 +32,7 @@ public class MessagingTests
             db.OutboxMessages.Add(message);
             return await db.SaveChangesAsync();
         });
-        module.GetRequiredService<OutboxQueueSignal>().NotifyNewMessage();
+        module.GetRequiredService<QueueSignal<OutboxMessage>>().Notify();
 
         return message.Id;
     }

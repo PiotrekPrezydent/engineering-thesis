@@ -16,12 +16,12 @@ public class InternalCommandScheduler : IInternalCommandScheduler
 
     private readonly DbContext _context;
     private readonly IInternalCommandsTypeMapper _typeMapper;
-    private readonly InternalCommandQueueSignal _signal;
+    private readonly QueueSignal<InternalCommand> _signal;
     private readonly TimeProvider _timeProvider;
 
     private bool _signalsAfterSave;
 
-    public InternalCommandScheduler(DbContext context, IInternalCommandsTypeMapper typeMapper, InternalCommandQueueSignal signal, TimeProvider timeProvider)
+    public InternalCommandScheduler(DbContext context, IInternalCommandsTypeMapper typeMapper, QueueSignal<InternalCommand> signal, TimeProvider timeProvider)
     {
         _context = context;
         _typeMapper = typeMapper;

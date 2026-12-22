@@ -12,7 +12,7 @@ namespace Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Services;
 // NextAttemptAt in a new scope and waits for its retry (or is parked when no retry can help), while the later messages go on
 public class InboxBackgroundWorker : BackgroundService
 {
-    private readonly InboxQueueSignal _inboxQueueSignal;
+    private readonly QueueSignal<InboxMessage> _signal;
     private readonly IModuleCompositionRoot _compositionRoot;
     private readonly ModuleMessagingConfiguration _options;
     private readonly TimeProvider _timeProvider;
@@ -22,9 +22,9 @@ public class InboxBackgroundWorker : BackgroundService
     private int _inboxProcessorCalls = 0;
     private int _inboxTimeoutCount = 0;
 
-    public InboxBackgroundWorker(InboxQueueSignal inboxQueueSignal, IModuleCompositionRoot compositionRoot, ModuleMessagingConfiguration options, TimeProvider timeProvider, ILogger<InboxBackgroundWorker> logger)
+    public InboxBackgroundWorker(QueueSignal<InboxMessage> signal, IModuleCompositionRoot compositionRoot, ModuleMessagingConfiguration options, TimeProvider timeProvider, ILogger<InboxBackgroundWorker> logger)
     {
-        _inboxQueueSignal = inboxQueueSignal;
+        _signal = signal;
         _compositionRoot = compositionRoot;
         _options = options;
         _timeProvider = timeProvider;
@@ -138,7 +138,7 @@ public class InboxBackgroundWorker : BackgroundService
 
         try
         {
-            await _inboxQueueSignal.WaitAsync(linkedCts.Token);
+            await _signal.WaitAsync(linkedCts.Token);
         }
         catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
         {

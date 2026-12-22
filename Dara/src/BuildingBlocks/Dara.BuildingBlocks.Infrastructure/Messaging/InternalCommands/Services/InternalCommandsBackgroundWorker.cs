@@ -14,7 +14,7 @@ namespace Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Services
 public class InternalCommandsBackgroundWorker : BackgroundService
 {
     private readonly IModuleCompositionRoot _compositionRoot;
-    private readonly InternalCommandQueueSignal _signal;
+    private readonly QueueSignal<InternalCommand> _signal;
     private readonly ModuleMessagingConfiguration _options;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<InternalCommandsBackgroundWorker> _logger;
@@ -22,7 +22,7 @@ public class InternalCommandsBackgroundWorker : BackgroundService
     // touched only by the loop; a finished command only signals the loop
     private readonly Dictionary<Guid, (RunningInternalCommand Command, Task Task)> _running = new();
 
-    public InternalCommandsBackgroundWorker(IModuleCompositionRoot compositionRoot, InternalCommandQueueSignal signal, ModuleMessagingConfiguration options, TimeProvider timeProvider, ILogger<InternalCommandsBackgroundWorker> logger)
+    public InternalCommandsBackgroundWorker(IModuleCompositionRoot compositionRoot, QueueSignal<InternalCommand> signal, ModuleMessagingConfiguration options, TimeProvider timeProvider, ILogger<InternalCommandsBackgroundWorker> logger)
     {
         if (options.InternalCommandsParallelism < 1)
             throw new ArgumentOutOfRangeException(nameof(options), "InternalCommandsParallelism must be at least 1.");

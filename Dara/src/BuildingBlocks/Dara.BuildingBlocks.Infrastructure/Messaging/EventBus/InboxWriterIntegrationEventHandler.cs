@@ -26,7 +26,7 @@ public class InboxWriterIntegrationEventHandler<TIntegrationEvent> : IIntegratio
         var repository = scope.ServiceProvider.GetRequiredService<IInboxRepository>();
         var context = scope.ServiceProvider.GetRequiredService<DbContext>();
         var mapper = scope.ServiceProvider.GetRequiredService<IInboxMessagesTypeMapper>();
-        var signal = scope.ServiceProvider.GetRequiredService<InboxQueueSignal>();
+        var signal = scope.ServiceProvider.GetRequiredService<QueueSignal<InboxMessage>>();
 
         // a retried outbox message publishes the same event again; the inbox already has it, so this is a success
         if (await repository.ExistsAsync(integrationEvent.EventId, CancellationToken.None))
@@ -45,6 +45,6 @@ public class InboxWriterIntegrationEventHandler<TIntegrationEvent> : IIntegratio
         await repository.AddAsync(message, CancellationToken.None);
         await context.SaveChangesAsync(CancellationToken.None);
         
-        signal.NotifyNewMessage();
+        signal.Notify();
     }
 }

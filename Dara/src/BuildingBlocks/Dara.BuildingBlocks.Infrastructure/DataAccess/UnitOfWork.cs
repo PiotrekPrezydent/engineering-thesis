@@ -24,14 +24,14 @@ public class UnitOfWork : IUnitOfWork
     private readonly IDomainEventNotificationMapper _domainEventNotificationMapper;
     private readonly IOutboxMessagesTypeMapper _outboxMessagesTypeMapper;
     private readonly IOutboxRepository _outboxRepository;
-    private readonly OutboxQueueSignal _outboxQueueSignal;
+    private readonly QueueSignal<OutboxMessage> _outboxSignal;
     
-    public UnitOfWork(DbContext context, IDomainEventsDispatcher domainEventsDispatcher, IOutboxMessagesTypeMapper outboxMessagesTypeMapper, IOutboxRepository outboxRepository, OutboxQueueSignal outboxQueueSignal, IDomainEventNotificationMapper domainEventNotificationMapper)
+    public UnitOfWork(DbContext context, IDomainEventsDispatcher domainEventsDispatcher, IOutboxMessagesTypeMapper outboxMessagesTypeMapper, IOutboxRepository outboxRepository, QueueSignal<OutboxMessage> outboxSignal, IDomainEventNotificationMapper domainEventNotificationMapper)
     {
         _domainEventsDispatcher = domainEventsDispatcher;
         _outboxMessagesTypeMapper = outboxMessagesTypeMapper;
         _outboxRepository = outboxRepository;
-        _outboxQueueSignal = outboxQueueSignal;
+        _outboxSignal = outboxSignal;
         _domainEventNotificationMapper = domainEventNotificationMapper;
         _context = context;
     }
@@ -95,7 +95,7 @@ public class UnitOfWork : IUnitOfWork
         await SaveChangesAsync();
         //fix for too many outbox calls
         if (hasNewMessages)
-            _outboxQueueSignal.NotifyNewMessage();
+            _outboxSignal.Notify();
         
         return 0;
     }
