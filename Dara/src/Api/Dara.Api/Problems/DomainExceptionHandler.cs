@@ -11,7 +11,8 @@ namespace Dara.Api.Problems;
 // the one way from a refusal of a module to an answer: a broken rule and an exception of a module by ProblemMap, a
 // missing entity 404, a lost race for a unique key 409 (the code of the module's index or already_exists), a changed
 // aggregate 409 concurrency_conflict, a bad request of asp.net core (a wrong body, a query value of the wrong type)
-// rule_broken with its own status, usually 400 (UseExceptionHandler would make it 500). Any other exception is left to the default handling: 500 without details
+// invalid_request with its own status, usually 400 (UseExceptionHandler would make it 500). Any other exception is left
+// to the default handling: 500 without details
 public sealed class DomainExceptionHandler : IExceptionHandler
 {
     private readonly ProblemMap _map;
@@ -59,7 +60,7 @@ public sealed class DomainExceptionHandler : IExceptionHandler
                 return Create(StatusCodes.Status409Conflict, CommonErrorCodes.ConcurrencyConflict, "the resource changed in the meantime, try again");
             case BadHttpRequestException badRequest:
                 // the serializer names the field that is missing or wrong
-                return Create(badRequest.StatusCode, CommonErrorCodes.RuleBroken, (badRequest.InnerException as JsonException)?.Message ?? badRequest.Message);
+                return Create(badRequest.StatusCode, CommonErrorCodes.InvalidRequest, (badRequest.InnerException as JsonException)?.Message ?? badRequest.Message);
         }
 
         if (_map.FindException(exception) is { } mapped)

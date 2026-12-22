@@ -1,10 +1,14 @@
+using System.Globalization;
 using System.Threading.RateLimiting;
+using Dara.Api.Problems;
+using Dara.Contracts.Errors;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Dara.Api.Extensions;
 
 // one way to limit attempts of a route: a named policy with a fixed window of one minute and the number of attempts
-// from the section Auth of appsettings.json; more attempts get 429. The part of the host that owns the route adds its
-// policy and puts RequireRateLimiting(policy) on the route
+// from the section Auth of appsettings.json; more attempts get 429 too_many_requests. The part of the host that owns the
+// route adds its policy and puts RequireRateLimiting(policy) on the route
 public static class RateLimitExtensions
 {
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
@@ -20,6 +24,7 @@ public static class RateLimitExtensions
         builder.Services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.OnRejected = RefuseAsync;
             options.AddPolicy(policy, context => RateLimitPartition.GetFixedWindowLimiter(
                 countedBy(context),
                 _ => new FixedWindowRateLimiterOptions
@@ -31,6 +36,15 @@ public static class RateLimitExtensions
         });
 
         return builder;
+    }
+
+    private static async ValueTask RefuseAsync(OnRejectedContext context, CancellationToken cancellationToken)
+    {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+            context.HttpContext.Response.Headers.RetryAfter = Math.Ceiling(retryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+
+        await ApiProblems.Of(StatusCodes.Status429TooManyRequests, CommonErrorCodes.TooManyRequests, "too many attempts, try again later")
+            .ExecuteAsync(context.HttpContext);
     }
 
     // the address of the caller; behind a proxy of the section ForwardedHeaders the one the proxy gives

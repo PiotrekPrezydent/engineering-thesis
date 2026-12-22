@@ -5,6 +5,9 @@ public static class CommonErrorCodes
 {
     // 400, the "rule" field names the rule and the detail explains it
     public const string RuleBroken = "rule_broken";
+    // 400, the request does not have the shape of its contract: a missing or null field, broken json, a wrong type; the
+    // detail names the field
+    public const string InvalidRequest = "invalid_request";
     // 400, an id in the route is not a guid
     public const string InvalidObjectId = "invalid_object_id";
     // 400, the client to act for is not a guid
@@ -23,4 +26,6 @@ public static class CommonErrorCodes
     public const string AlreadyExists = "already_exists";
     // 409, the resource changed in the meantime, the client tries again
     public const string ConcurrencyConflict = "concurrency_conflict";
+    // 429, too many attempts in a short time, Retry-After gives the seconds after which it surely works again
+    public const string TooManyRequests = "too_many_requests";
 }
