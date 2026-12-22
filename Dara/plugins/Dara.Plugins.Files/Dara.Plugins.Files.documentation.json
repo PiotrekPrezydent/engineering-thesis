@@ -7,8 +7,9 @@
         { "parameterName": "name", "description": "Name of the new file with its extension", "isConfigurable": false, "isHidden": false },
         { "parameterName": "content", "description": "Text written to the file", "isConfigurable": false, "isHidden": false },
         { "parameterName": "overwrite", "description": "Whether an existing file with this name is replaced", "isConfigurable": false, "isHidden": false },
-        { "parameterName": "rootFolder", "description": "The only folder the plugin reads and writes; empty is dara-files in the temporary folder, a relative folder lies in it", "isConfigurable": true, "isHidden": true },
-        { "parameterName": "maxFileKilobytes", "description": "Largest file the plugin writes, in kilobytes", "isConfigurable": true, "isHidden": true }
+        { "parameterName": "rootFolder", "description": "The only folder the plugin reads and writes; empty is the data folder of the plugin, a relative folder lies in it", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxFileKilobytes", "description": "Largest file the plugin writes, in kilobytes", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "allowedExtensions", "description": "Extensions of the files the plugin creates, separated by commas", "isConfigurable": true, "isHidden": true }
       ]
     },
     {
@@ -16,8 +17,8 @@
       "description": "Reads the text of a file",
       "parameters": [
         { "parameterName": "name", "description": "Name of the file with its extension", "isConfigurable": false, "isHidden": false },
-        { "parameterName": "rootFolder", "description": "The only folder the plugin reads and writes; empty is dara-files in the temporary folder, a relative folder lies in it", "isConfigurable": true, "isHidden": true },
-        { "parameterName": "maxFileKilobytes", "description": "Largest file the plugin reads, in kilobytes", "isConfigurable": true, "isHidden": true }
+        { "parameterName": "rootFolder", "description": "The only folder the plugin reads and writes; empty is the data folder of the plugin, a relative folder lies in it", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxFileKilobytes", "description": "Largest file the plugin reads, in kilobytes; a result over 256 KB fails", "isConfigurable": true, "isHidden": true }
       ]
     },
     {
@@ -25,7 +26,8 @@
       "description": "Lists the names of the files, separated by commas",
       "parameters": [
         { "parameterName": "pattern", "description": "Search pattern, for example *.txt", "isConfigurable": false, "isHidden": false },
-        { "parameterName": "rootFolder", "description": "The only folder the plugin reads and writes; empty is dara-files in the temporary folder, a relative folder lies in it", "isConfigurable": true, "isHidden": true }
+        { "parameterName": "rootFolder", "description": "The only folder the plugin reads and writes; empty is the data folder of the plugin, a relative folder lies in it", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxFiles", "description": "Most names in one result", "isConfigurable": true, "isHidden": true }
       ]
     },
     {
@@ -33,7 +35,7 @@
       "description": "Deletes a file, false when there was no such file",
       "parameters": [
         { "parameterName": "name", "description": "Name of the file with its extension", "isConfigurable": false, "isHidden": false },
-        { "parameterName": "rootFolder", "description": "The only folder the plugin reads and writes; empty is dara-files in the temporary folder, a relative folder lies in it", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "rootFolder", "description": "The only folder the plugin reads and writes; empty is the data folder of the plugin, a relative folder lies in it", "isConfigurable": true, "isHidden": true },
         { "parameterName": "allowDelete", "description": "False turns deleting files off on this device", "isConfigurable": true, "isHidden": true }
       ]
     }

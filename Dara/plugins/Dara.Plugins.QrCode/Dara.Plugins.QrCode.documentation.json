@@ -16,7 +16,7 @@
       "parameters": [
         { "parameterName": "text", "description": "Text or link in the code, up to 270 bytes in UTF-8", "isConfigurable": false, "isHidden": false },
         { "parameterName": "fileName", "description": "Name of the file like code.svg, letters, digits, spaces and dashes, an existing file is replaced", "isConfigurable": false, "isHidden": false },
-        { "parameterName": "outputFolder", "description": "The only folder the files are saved in, empty for dara-files in the temporary folder, a relative folder lies in it", "isConfigurable": true, "isHidden": true }
+        { "parameterName": "outputFolder", "description": "The only folder the files are saved in, empty is the data folder of the Files plugin, a relative folder lies in it", "isConfigurable": true, "isHidden": true }
       ]
     },
     {

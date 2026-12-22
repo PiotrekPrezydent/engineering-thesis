@@ -10,7 +10,7 @@ internal sealed class SandboxFolder
     public SandboxFolder(string root)
     {
         Root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
-        Directory.CreateDirectory(Root);
+        FileOperationException.Guard("the working folder", () => Directory.CreateDirectory(Root));
     }
 
     public string Root { get; }

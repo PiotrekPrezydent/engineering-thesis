@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.IO.Compression;
 using System.Text.RegularExpressions;
+using Dara.Plugins.Archive.Configuration;
 using Dara.Plugins.Archive.Guards;
 
 namespace Dara.Plugins.Archive.Functions;
@@ -40,40 +41,16 @@ public class Archive
         if (File.Exists(archivePath))
             throw new IOException($"{archiveName} already exists");
 
-        var files = Directory.EnumerateFiles(source, "*", AllFiles).Select(path => new FileInfo(path)).ToList();
+        var files = FileOperationException.Guard(Shown(sourceFolder),
+            () => Directory.EnumerateFiles(source, "*", AllFiles).Select(path => new FileInfo(path)).ToList());
         if (files.Count > maxEntries)
             throw new IOException($"{Shown(sourceFolder)} has {files.Count} files, more than {maxEntries}");
 
-        var total = files.Sum(file => file.Length);
+        var total = FileOperationException.Guard(Shown(sourceFolder), () => files.Sum(file => file.Length));
         if (total > maxBytes)
             throw new IOException($"{Shown(sourceFolder)} holds {total} bytes, more than {maxArchiveMegabytes} MB");
 
-        var created = false;
-        try
-        {
-            using (var stream = new FileStream(archivePath, FileMode.CreateNew))
-            {
-                created = true;
-                using var zip = new ZipArchive(stream, ZipArchiveMode.Create);
-                foreach (var file in files)
-                {
-                    var entryName = Path.GetRelativePath(source, file.FullName).Replace('\\', '/');
-                    zip.CreateEntryFromFile(file.FullName, entryName, CompressionLevel.Optimal);
-                    Console.WriteLine($"packed {entryName} ({file.Length} bytes)");
-                }
-            }
-
-            if (new FileInfo(archivePath).Length > maxBytes)
-                throw new IOException($"{archiveName} would be larger than {maxArchiveMegabytes} MB");
-        }
-        catch
-        {
-            if (created)
-                File.Delete(archivePath);
-
-            throw;
-        }
-
+        FileOperationException.Guard(archiveName, () => Pack(files, source, archivePath, archiveName, maxArchiveMegabytes));
         Console.WriteLine($"packed {files.Count} files, {total} bytes");
         return $"packed {files.Count} files ({total} bytes) into {archiveName}";
     }
@@ -99,7 +76,7 @@ public class Archive
         if (archive.Length > maxBytes)
             throw new IOException($"{archiveName} is larger than {maxArchiveMegabytes} MB");
 
-        using var zip = ZipFile.OpenRead(archive.FullName);
+        using var zip = FileOperationException.Guard(archiveName, () => ZipFile.OpenRead(archive.FullName));
         if (zip.Entries.Count > maxEntries)
             throw new IOException($"{archiveName} has {zip.Entries.Count} entries, more than {maxEntries}");
 
@@ -130,32 +107,7 @@ public class Archive
             files.Add((entry, path));
         }
 
-        var written = new List<string>();
-        long total = 0;
-        try
-        {
-            folders.ForEach(path => Directory.CreateDirectory(path));
-            foreach (var (entry, path) in files)
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                long bytes;
-                using (var input = entry.Open())
-                using (var output = new FileStream(path, FileMode.CreateNew))
-                {
-                    written.Add(path);
-                    bytes = Copy(input, output, maxBytes - total, archiveName, maxArchiveMegabytes);
-                }
-
-                total += bytes;
-                Console.WriteLine($"unpacked {entry.FullName} ({bytes} bytes)");
-            }
-        }
-        catch
-        {
-            written.ForEach(File.Delete);
-            throw;
-        }
-
+        var total = FileOperationException.Guard(targetFolder, () => Unpack(folders, files, archiveName, maxArchiveMegabytes));
         Console.WriteLine($"unpacked {files.Count} files, {total} bytes");
         return $"unpacked {files.Count} files ({total} bytes) into {targetFolder}";
     }
@@ -170,7 +122,7 @@ public class Archive
         if (!File.Exists(path))
             throw new FileNotFoundException($"{archiveName} does not exist");
 
-        using var zip = ZipFile.OpenRead(path);
+        using var zip = FileOperationException.Guard(archiveName, () => ZipFile.OpenRead(path));
         var files = zip.Entries.Where(entry => !IsFolder(entry)).ToList();
         var lines = files.Take(maxEntries).Select(entry => $"{entry.FullName} {entry.Length} bytes").ToList();
         var more = files.Count > maxEntries ? $"... and {files.Count - maxEntries} more; " : "";
@@ -180,7 +132,7 @@ public class Archive
 
     private static SandboxFolder Folder(string workFolder)
     {
-        return new SandboxFolder(Path.GetFullPath(workFolder, Path.Combine(Path.GetTempPath(), "dara-files")));
+        return new SandboxFolder(PluginDataFolder.Resolve(workFolder, "Files"));
     }
 
     // the pattern of the parameter, checked here too: an archive is a zip file right in the working folder
@@ -216,6 +168,70 @@ public class Archive
         return entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\');
     }
 
+    // a file that cannot be packed ends the call and no half archive stays
+    private static void Pack(List<FileInfo> files, string source, string archivePath, string archiveName, int maxArchiveMegabytes)
+    {
+        var created = false;
+        try
+        {
+            using (var stream = new FileStream(archivePath, FileMode.CreateNew))
+            {
+                created = true;
+                using var zip = new ZipArchive(stream, ZipArchiveMode.Create);
+                foreach (var file in files)
+                {
+                    var entryName = Path.GetRelativePath(source, file.FullName).Replace('\\', '/');
+                    FileOperationException.Guard(entryName, () => zip.CreateEntryFromFile(file.FullName, entryName, CompressionLevel.Optimal));
+                    Console.WriteLine($"packed {entryName} ({file.Length} bytes)");
+                }
+            }
+
+            if (new FileInfo(archivePath).Length > MaxBytes(maxArchiveMegabytes))
+                throw new FileOperationException($"{archiveName} would be larger than {maxArchiveMegabytes} MB");
+        }
+        catch
+        {
+            if (created)
+                File.Delete(archivePath);
+
+            throw;
+        }
+    }
+
+    // the bytes written; an error takes back the files already unpacked
+    private static long Unpack(List<string> folders, List<(ZipArchiveEntry Entry, string Path)> files, string archiveName, int maxArchiveMegabytes)
+    {
+        var maxBytes = MaxBytes(maxArchiveMegabytes);
+        var written = new List<string>();
+        long total = 0;
+        try
+        {
+            folders.ForEach(path => Directory.CreateDirectory(path));
+            foreach (var (entry, path) in files)
+            {
+                var budget = maxBytes - total;
+                var bytes = FileOperationException.Guard(entry.FullName, () =>
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                    using var input = entry.Open();
+                    using var output = new FileStream(path, FileMode.CreateNew);
+                    written.Add(path);
+                    return Copy(input, output, budget, archiveName, maxArchiveMegabytes);
+                });
+
+                total += bytes;
+                Console.WriteLine($"unpacked {entry.FullName} ({bytes} bytes)");
+            }
+        }
+        catch
+        {
+            written.ForEach(File.Delete);
+            throw;
+        }
+
+        return total;
+    }
+
     // the sizes written in an archive may lie, so the bytes really unpacked count against the limit too
     private static long Copy(Stream input, Stream output, long budget, string archiveName, int maxArchiveMegabytes)
     {
@@ -226,7 +242,7 @@ public class Archive
         {
             copied += read;
             if (copied > budget)
-                throw new IOException($"{archiveName} unpacks to more than {maxArchiveMegabytes} MB");
+                throw new FileOperationException($"{archiveName} unpacks to more than {maxArchiveMegabytes} MB");
 
             output.Write(buffer, 0, read);
         }

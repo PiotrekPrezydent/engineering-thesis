@@ -1,4 +1,5 @@
 using System.Text;
+using Dara.Plugins.Notes.Guards;
 
 namespace Dara.Plugins.Notes.Storage;
 
@@ -56,7 +57,7 @@ internal sealed record NoteFile(string Title, IReadOnlyList<string> Tags, string
         if (!File.Exists(path))
             return null;
 
-        var lines = File.ReadAllText(path).ReplaceLineEndings("\n").Split('\n', 3);
+        var lines = FileOperationException.Guard(Path.GetFileName(path), () => File.ReadAllText(path)).ReplaceLineEndings("\n").Split('\n', 3);
         if (lines.Length < 2
             || !lines[0].StartsWith(TitlePrefix, StringComparison.Ordinal)
             || !lines[1].StartsWith(TagsPrefix, StringComparison.OrdinalIgnoreCase))
@@ -69,7 +70,10 @@ internal sealed record NoteFile(string Title, IReadOnlyList<string> Tags, string
     public void Write(string path)
     {
         var temporary = $"{path}.{Guid.NewGuid():N}.tmp";
-        File.WriteAllText(temporary, Content);
-        File.Move(temporary, path, true);
+        FileOperationException.Guard(Path.GetFileName(path), () =>
+        {
+            File.WriteAllText(temporary, Content);
+            File.Move(temporary, path, true);
+        });
     }
 }

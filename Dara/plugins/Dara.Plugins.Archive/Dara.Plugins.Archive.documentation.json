@@ -6,7 +6,7 @@
       "parameters": [
         { "parameterName": "archiveName", "description": "Name of the new zip file, for example report.zip", "isConfigurable": false, "isHidden": false },
         { "parameterName": "sourceFolder", "description": "Folder to pack, relative to the working folder; empty is the whole working folder", "isConfigurable": false, "isHidden": false },
-        { "parameterName": "workFolder", "description": "The only folder the plugin reads and writes; empty is dara-files in the temporary folder, a relative folder lies in it", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "workFolder", "description": "The only folder the plugin reads and writes; empty is the data folder of the Files plugin, a relative folder lies in it", "isConfigurable": true, "isHidden": true },
         { "parameterName": "maxArchiveMegabytes", "description": "Largest content the plugin packs and largest zip file it writes, in megabytes", "isConfigurable": true, "isHidden": true },
         { "parameterName": "maxEntries", "description": "Most files in one zip file", "isConfigurable": true, "isHidden": true }
       ]
@@ -17,7 +17,7 @@
       "parameters": [
         { "parameterName": "archiveName", "description": "Name of the zip file in the working folder", "isConfigurable": false, "isHidden": false },
         { "parameterName": "targetFolder", "description": "Folder to unpack into, relative to the working folder; no file in it may be replaced", "isConfigurable": false, "isHidden": false },
-        { "parameterName": "workFolder", "description": "The only folder the plugin reads and writes; empty is dara-files in the temporary folder, a relative folder lies in it", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "workFolder", "description": "The only folder the plugin reads and writes; empty is the data folder of the Files plugin, a relative folder lies in it", "isConfigurable": true, "isHidden": true },
         { "parameterName": "maxArchiveMegabytes", "description": "Largest zip file the plugin opens and largest content it unpacks, in megabytes", "isConfigurable": true, "isHidden": true },
         { "parameterName": "maxEntries", "description": "Most entries in a zip file the plugin unpacks", "isConfigurable": true, "isHidden": true }
       ]
@@ -27,7 +27,7 @@
       "description": "Lists the files inside a zip file with their sizes",
       "parameters": [
         { "parameterName": "archiveName", "description": "Name of the zip file in the working folder", "isConfigurable": false, "isHidden": false },
-        { "parameterName": "workFolder", "description": "The only folder the plugin reads and writes; empty is dara-files in the temporary folder, a relative folder lies in it", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "workFolder", "description": "The only folder the plugin reads and writes; empty is the data folder of the Files plugin, a relative folder lies in it", "isConfigurable": true, "isHidden": true },
         { "parameterName": "maxEntries", "description": "Most files listed in one result", "isConfigurable": true, "isHidden": true }
       ]
     }

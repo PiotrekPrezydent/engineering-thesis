@@ -29,7 +29,7 @@ public class Calendar
 
         var zone = Zone(timeZoneId);
         var startUtc = ToUtc(start, zone);
-        var entry = new CalendarFile.Entry(Guid.NewGuid(), title.Trim(), startUtc, startUtc.AddMinutes(durationMinutes), place.Trim());
+        var entry = new CalendarFile.Entry(title.Trim(), startUtc, startUtc.AddMinutes(durationMinutes), place.Trim());
         var file = Open(calendarName, dataFolder);
         file.Change(events =>
         {

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.RegularExpressions;
+using Dara.Plugins.QrCode.Configuration;
 using Dara.Plugins.QrCode.Encoding;
 using Dara.Plugins.QrCode.Guards;
 using Dara.Plugins.QrCode.Rendering;
@@ -8,9 +9,10 @@ using Dara.Plugins.QrCode.Values;
 namespace Dara.Plugins.QrCode.Functions;
 
 // sample plugin: QR codes drawn in the console of the plugin process, to scan from the screen of a room with a phone, and
-// saved as SVG in the one working folder of the device, with an own encoder because a plugin takes no libraries. The
-// code of the guest Wi-Fi comes from a file only the owner of the device writes, so the name and the password of the
-// network never pass the server or the model, and no result or line of the window shows them
+// saved as SVG in the one working folder of the device, by default the one of the Files plugin, so the file with the Wi-Fi
+// password is never in it. The encoder is an own one because a plugin takes no libraries. The code of the guest Wi-Fi
+// comes from a file only the owner of the device writes, so the name and the password of the network never pass the
+// server or the model, and no result or line of the window shows them
 public class QrCode
 {
     private const string FileNamePattern = @"^[\w\- ]+\.svg$";
@@ -39,11 +41,11 @@ public class QrCode
         if (!Regex.IsMatch(fileName, FileNamePattern))
             throw new ArgumentException($"{fileName} is not a file name like code.svg", nameof(fileName));
 
-        var folder = new SandboxFolder(Path.GetFullPath(outputFolder, Path.Combine(Path.GetTempPath(), "dara-files")));
+        var folder = new SandboxFolder(PluginDataFolder.Resolve(outputFolder, "Files"));
         var path = folder.ResolveFile(fileName);
         var code = Encode(text, ErrorCorrection.Medium);
         var replaced = File.Exists(path);
-        File.WriteAllText(path, SvgQr.Render(code.Matrix), new System.Text.UTF8Encoding(false));
+        FileOperationException.Guard(fileName, () => File.WriteAllText(path, SvgQr.Render(code.Matrix), new System.Text.UTF8Encoding(false)));
         var result = $"{(replaced ? "replaced" : "saved")} {fileName}, {Describe(code)}";
         Console.WriteLine(result);
         return result;
@@ -97,8 +99,7 @@ public class QrCode
     // the file the owner writes in the data folder of the plugin on this device
     private static string WifiFile()
     {
-        var data = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
-        return Path.Combine(data, "Dara", "plugin-data", "QrCode", WifiFileName);
+        return Path.Combine(PluginDataFolder.Resolve("", "QrCode"), WifiFileName);
     }
 
     // the text of a Wi-Fi code: the name of the network in line 1, the password in line 2 (none is an open network);

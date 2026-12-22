@@ -8,12 +8,12 @@ namespace Dara.Plugins.Notes.Functions;
 
 // sample plugin: Markdown notes with tags in one folder of the device, a natural place for the results of other plugins.
 // The folder and the limits are hidden parameters fixed by the installation; an empty folder is the data folder of the
-// plugin, a relative one lies in it. The writes of one process go one at a time, so appending never loses text
+// plugin, a relative one lies in it. The writes to a folder go one at a time, also from two processes of the device, so
+// appending never loses text
 public class Notes
 {
     private const int MaxTitleLength = 120;
     private const int FragmentLength = 80;
-    private static readonly Lock WriteGate = new();
     private static readonly char[] LineBreaks = ['\r', '\n'];
     private static readonly char[] Spaces = [' ', '\t', '\r', '\n'];
 
@@ -26,8 +26,9 @@ public class Notes
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(maxNoteKilobytes, 1);
         var note = new NoteFile(CheckTitle(title), NoteFile.ParseTags(CheckOneLine(tags, nameof(tags))), text);
-        var path = Folder(notesFolder).ResolveFile(NoteFile.FileNameOf(note.Title));
-        lock (WriteGate)
+        var folder = Folder(notesFolder);
+        var path = folder.ResolveFile(NoteFile.FileNameOf(note.Title));
+        using (NotesLock.Take(folder.Root))
         {
             if (NoteFile.Read(path) is { } existing)
                 throw new IOException($"the note {existing.Title} already exists");
@@ -46,8 +47,9 @@ public class Notes
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(maxNoteKilobytes, 1);
         var checkedTitle = CheckTitle(title);
-        var path = Folder(notesFolder).ResolveFile(NoteFile.FileNameOf(checkedTitle));
-        lock (WriteGate)
+        var folder = Folder(notesFolder);
+        var path = folder.ResolveFile(NoteFile.FileNameOf(checkedTitle));
+        using (NotesLock.Take(folder.Root))
         {
             var existing = NoteFile.Read(path);
             var note = existing is null ? new NoteFile(checkedTitle, [], text) : existing with { Text = Join(existing.Text, text) };
@@ -128,9 +130,11 @@ public class Notes
     // newest first; files of the folder that are not notes are left out
     private static IEnumerable<NoteFile> ReadAll(SandboxFolder folder, string tag)
     {
-        var files = new DirectoryInfo(folder.Root).EnumerateFiles("*" + NoteFile.Extension)
+        var files = FileOperationException.Guard("the folder of the notes", () => new DirectoryInfo(folder.Root)
+            .EnumerateFiles("*" + NoteFile.Extension)
             .Where(file => file.Extension.Equals(NoteFile.Extension, StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(file => file.LastWriteTimeUtc);
+            .OrderByDescending(file => file.LastWriteTimeUtc)
+            .ToList());
         foreach (var file in files)
         {
             NoteFile? note;

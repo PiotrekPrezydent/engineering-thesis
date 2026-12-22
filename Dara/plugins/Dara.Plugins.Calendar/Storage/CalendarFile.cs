@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Dara.Plugins.Calendar.Guards;
 
 namespace Dara.Plugins.Calendar.Storage;
 
@@ -11,6 +12,7 @@ internal sealed class CalendarFile
     private static readonly TimeSpan LockWait = TimeSpan.FromSeconds(5);
 
     private readonly string _path;
+    private readonly string _shownName;
 
     public CalendarFile(string folder, string calendarName)
     {
@@ -18,8 +20,9 @@ internal sealed class CalendarFile
             || calendarName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
             throw new ArgumentException($"{calendarName} is not a calendar name this device can keep", nameof(calendarName));
 
-        Directory.CreateDirectory(folder);
         _path = Path.Combine(folder, calendarName + ".json");
+        _shownName = $"the calendar {calendarName}";
+        FileOperationException.Guard(_shownName, () => Directory.CreateDirectory(folder));
     }
 
     public IReadOnlyList<Entry> Read()
@@ -27,20 +30,23 @@ internal sealed class CalendarFile
         if (!File.Exists(_path))
             return [];
 
-        return JsonSerializer.Deserialize<List<Entry>>(File.ReadAllText(_path), Json) ?? [];
+        return JsonSerializer.Deserialize<List<Entry>>(FileOperationException.Guard(_shownName, () => File.ReadAllText(_path)), Json) ?? [];
     }
 
     // the change gets the events and says whether it changed them; only a change is written
     public bool Change(Func<List<Entry>, bool> change)
     {
-        using var held = Lock();
+        using var held = FileOperationException.Guard(_shownName, Lock);
         var events = Read().ToList();
         if (!change(events))
             return false;
 
         var temporary = $"{_path}.{Guid.NewGuid():N}.tmp";
-        File.WriteAllText(temporary, JsonSerializer.Serialize(events, Json));
-        File.Move(temporary, _path, true);
+        FileOperationException.Guard(_shownName, () =>
+        {
+            File.WriteAllText(temporary, JsonSerializer.Serialize(events, Json));
+            File.Move(temporary, _path, true);
+        });
         return true;
     }
 
@@ -59,10 +65,10 @@ internal sealed class CalendarFile
             }
             catch (IOException)
             {
-                throw new IOException("the calendar is busy, try again");
+                throw new FileOperationException("the calendar is busy, try again");
             }
         }
     }
 
-    public sealed record Entry(Guid Id, string Title, DateTimeOffset Start, DateTimeOffset End, string Place);
+    public sealed record Entry(string Title, DateTimeOffset Start, DateTimeOffset End, string Place);
 }
