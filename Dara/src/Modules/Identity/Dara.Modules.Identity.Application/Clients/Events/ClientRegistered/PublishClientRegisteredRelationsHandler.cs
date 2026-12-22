@@ -30,6 +30,6 @@ public class PublishClientRegisteredRelationsHandler : IDomainEventNotificationH
                 RelationChanges.Add(IdentityAuth.Client, clientId, ControlledBy, IdentityAuth.User, userId)
             ];
 
-        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.NotificationId, domainEvent.OccurredOn, changes));
+        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn, changes));
     }
 }
