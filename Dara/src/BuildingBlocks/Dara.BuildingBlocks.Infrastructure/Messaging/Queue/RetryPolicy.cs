@@ -1,4 +1,5 @@
 using Dara.BuildingBlocks.Application.Exceptions;
+using Dara.BuildingBlocks.Domain.Exceptions;
 
 namespace Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 
@@ -32,6 +33,13 @@ public sealed record RetryPolicy
         return ticks >= MaxDelay.Ticks ? MaxDelay : TimeSpan.FromTicks((long)ticks);
     }
 
-    // everything else is worth a retry, also a lost race for the same data (ConcurrencyConflictException)
-    public static bool IsPermanent(Exception error) => error is PermanentFailureException;
+    // a broken domain rule or a missing entity gives the same answer on every attempt; everything else is worth a retry,
+    // also a lost race for the same data (ConcurrencyConflictException); the event bus throws the errors of several
+    // handlers together, and one that may pass is enough for a retry
+    public static bool IsPermanent(Exception error) => error switch
+    {
+        PermanentFailureException or BaseDomainException => true,
+        AggregateException { InnerExceptions.Count: > 0 } several => several.InnerExceptions.All(IsPermanent),
+        _ => false
+    };
 }
