@@ -82,7 +82,9 @@
     <File Path="global.json" />
     <File Path="src/.env.example" />
   </Folder>
-  <Folder Name="/Tests/" />
+  <Folder Name="/Tests/">
+    <Project Path="tests/Dara.Testing/Dara.Testing.csproj" />
+  </Folder>
   <Folder Name="/Tests/Api/">
     <Project Path="tests/Api/Dara.Storage.Api.Tests/Dara.Storage.Api.Tests.csproj" />
   </Folder>
