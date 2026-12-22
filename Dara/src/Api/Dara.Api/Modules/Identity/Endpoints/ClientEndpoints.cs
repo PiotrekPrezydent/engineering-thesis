@@ -66,7 +66,8 @@ public static class ClientEndpoints
         IIdentityModule identity, ClientConnections connections)
     {
         var client = await identity.ExecuteQueryAsync<GetClientQuery, ClientDto?>(new GetClientQuery(clientId));
-        if (client is null)
+        // the relations of a revoked client go a moment after the revoke
+        if (client is null || client.IsRevoked)
             return ApiProblems.NotFound();
 
         return TypedResults.Ok(client.ToResponse(connections));
