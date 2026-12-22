@@ -60,7 +60,8 @@ public sealed class DaraClient : IAsyncDisposable
             _pluginJob = CreatePluginJob(options);
             _plugins = new PluginRuntime(Api, new PluginFileStore(options.DataFolder), options.PluginExecution,
                 CreateExecutorFactory(options, loggers), Raise, OnPluginsSynced, loggers.CreateLogger<PluginRuntime>());
-            _toolCalls = new ToolCallRunner(_plugins, Api, Raise, loggers.CreateLogger<ToolCallRunner>());
+            _toolCalls = new ToolCallRunner(_plugins, Api, new ToolCallJournal(options.DataFolder), options.ToolCallTimeout, Raise,
+                loggers.CreateLogger<ToolCallRunner>());
         }
 
         var notifications = _plugins is null

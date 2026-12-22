@@ -160,7 +160,7 @@ internal sealed class PluginWorker
         Track(Task.Run(() => InvokeAsync(invoke, method, call)));
     }
 
-    // never throws: every call answers, a failure of the pipe only loses the answer
+    // never throws: every call answers, an answer longer than a frame becomes a failure and only a broken pipe loses it
     private async Task InvokeAsync(InvokeMessage invoke, Method? method, CancellationTokenSource call)
     {
         FunctionOutcome outcome;
@@ -186,8 +186,21 @@ internal sealed class PluginWorker
         Show(invoke.ToolCallId, result.Succeeded ? $"-> {Shorten(result.ResultJson ?? "(no result)")}" : $"failed: {result.Error}");
         try
         {
-            await _pipe.WriteAsync(new InvokeResultMessage(invoke.ToolCallId, result.Succeeded, result.ResultJson, result.Error),
-                CancellationToken.None);
+            await AnswerAsync(new InvokeResultMessage(invoke.ToolCallId, result.Succeeded, result.ResultJson, result.Error));
+        }
+        catch (InvalidDataException e)
+        {
+            // the escaping of the json made the frame longer than the pipe takes
+            Show(invoke.ToolCallId, $"failed: {e.Message}");
+            await AnswerAsync(new InvokeResultMessage(invoke.ToolCallId, false, null, $"the result does not fit in the pipe: {e.Message}"));
+        }
+    }
+
+    private async Task AnswerAsync(InvokeResultMessage answer)
+    {
+        try
+        {
+            await _pipe.WriteAsync(answer, CancellationToken.None);
         }
         catch (Exception e) when (e is IOException or ObjectDisposedException)
         {

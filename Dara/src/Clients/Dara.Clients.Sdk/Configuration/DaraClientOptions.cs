@@ -18,6 +18,10 @@ public sealed record DaraClientOptions(Uri ServerUrl, string DataFolder)
     // where a PluginHost runs its plugins: in the process of the app or in one console process per installation
     public PluginExecutionMode PluginExecution { get; init; } = PluginExecutionMode.InProcess;
 
+    // how long a method of a plugin may run before it is cancelled and its call fails; below the limit of the server (5
+    // minutes from the creation of the call), which takes no answer after it
+    public TimeSpan ToolCallTimeout { get; init; } = TimeSpan.FromSeconds(285);
+
     // the executable and its first arguments that start the plugin process, for an app that does not start from its own
     // executable; without it the SDK starts the executable of the app (with the .dll of the app under dotnet)
     public IReadOnlyList<string>? PluginProcessCommand { get; init; }

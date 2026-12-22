@@ -4,6 +4,7 @@ using Dara.Clients.Sdk.Events;
 using Dara.Clients.Sdk.Events.ToolCalls;
 using Dara.Clients.Sdk.Plugins.Execution;
 using Dara.Clients.Sdk.Plugins.Runtime;
+using Dara.Contracts.Groups.Requests;
 using Dara.Contracts.Groups.Responses;
 using Microsoft.Extensions.Logging;
 
@@ -12,15 +13,24 @@ namespace Dara.Clients.Sdk.ToolCalls;
 // the tool calls of this client over http: a signal of the hub, a new connection and the end of a synchronization of the
 // plugins read the waiting calls (after the synchronization), a call of a method the manifest does not give (unknown,
 // disabled, removed) is rejected, any other runs in the executor of its installation in the background and the sender
-// sends its result. One reading runs at a time; a request during one asks for exactly one more. A call seen before (the
-// last 1000) is skipped, so a call that runs or was answered never runs twice
+// sends its result. One reading runs at a time; a request during one asks for exactly one more. The server gives a call
+// until it has the answer, so a call seen before (the last 1000) is skipped, and the journal on the disk marks a call
+// before its method starts: a call that a killed or stopped client left behind is answered as interrupted, never run
+// again, because its method may have done its work already
 internal sealed class ToolCallRunner : IAsyncDisposable
 {
     private const int SeenLimit = 1000;
 
+    private const string Interrupted = "the client stopped while the method ran: it may have done its work, the result is lost and the call was not run again";
+
+    // a method that ignores its cancel gets this much longer, then the call fails without it
+    private static readonly TimeSpan CancelGrace = TimeSpan.FromSeconds(5);
+
     private readonly PluginRuntime _plugins;
     private readonly DaraApi _api;
     private readonly ToolCallResultSender _sender;
+    private readonly ToolCallJournal _journal;
+    private readonly TimeSpan _timeout;
     private readonly Action<DaraClientEvent> _raise;
     private readonly ILogger _logger;
     private readonly CancellationTokenSource _stop = new();
@@ -28,11 +38,17 @@ internal sealed class ToolCallRunner : IAsyncDisposable
     private readonly HashSet<Guid> _seen = [];
     private readonly Queue<Guid> _seenOrder = new();
     private readonly HashSet<Task> _running = [];
+    // the calls a client before this one left in the journal; only the reading of the calls touches it
+    private HashSet<Guid>? _leftBehind;
 
-    public ToolCallRunner(PluginRuntime plugins, DaraApi api, Action<DaraClientEvent> raise, ILogger<ToolCallRunner> logger)
+    // timeout is how long a method may run
+    public ToolCallRunner(PluginRuntime plugins, DaraApi api, ToolCallJournal journal, TimeSpan timeout, Action<DaraClientEvent> raise,
+        ILogger<ToolCallRunner> logger)
     {
         _plugins = plugins;
         _api = api;
+        _journal = journal;
+        _timeout = timeout;
         _raise = raise;
         _logger = logger;
         _sender = new ToolCallResultSender(api, raise, logger, _stop.Token);
@@ -80,11 +96,19 @@ internal sealed class ToolCallRunner : IAsyncDisposable
         // a call of a plugin installed a moment ago needs its release loaded first
         await _plugins.WhenIdleAsync(cancellationToken);
         var calls = (await _api.ToolCalls.GetAssignedAsync(cancellationToken)).Items;
+        _leftBehind ??= _journal.Read();
+        // a call the server gives no more ended without this client (a timeout, a cancel)
+        foreach (var ended in _leftBehind.Except(calls.Select(c => c.ToolCallId)).ToList())
+        {
+            _journal.Remove(ended);
+            _leftBehind.Remove(ended);
+        }
+
         foreach (var call in calls)
-            Accept(call);
+            Accept(call, _leftBehind.Remove(call.ToolCallId));
     }
 
-    private void Accept(AssignedToolCallResponse call)
+    private void Accept(AssignedToolCallResponse call, bool leftBehind)
     {
         lock (_seen)
         {
@@ -94,6 +118,12 @@ internal sealed class ToolCallRunner : IAsyncDisposable
             _seenOrder.Enqueue(call.ToolCallId);
             if (_seenOrder.Count > SeenLimit)
                 _seen.Remove(_seenOrder.Dequeue());
+        }
+
+        if (leftBehind)
+        {
+            Track(FailInterruptedAsync(call));
+            return;
         }
 
         var function = _plugins.FindFunction(call.InstallationId, call.MethodKey);
@@ -119,17 +149,38 @@ internal sealed class ToolCallRunner : IAsyncDisposable
         }, TaskScheduler.Default);
     }
 
-    // never throws: a stop of the client ends the call without an answer
+    private async Task FailInterruptedAsync(AssignedToolCallResponse call)
+    {
+        _logger.LogWarning("Tool call {ToolCallId}: {Method} was interrupted by a stop of the client", call.ToolCallId, call.MethodKey);
+        _raise(new ToolCallEnded(call.ToolCallId, call.MethodKey, false, null, Interrupted));
+        if (await _sender.ReportAsync(call.ToolCallId, new ReportToolCallResultRequest(false, null, Interrupted)))
+            _journal.Remove(call.ToolCallId);
+    }
+
+    // never throws: a stop of the client ends the call without an answer, the next start answers it from the journal
     private async Task RunAsync(AssignedToolCallResponse call, LoadedFunction function)
     {
+        try
+        {
+            _journal.Add(call.ToolCallId);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // without the mark a restart could run it twice
+            var reason = $"the client could not note the start of the call, so it did not run it: {e.Message}";
+            _logger.LogError("Tool call {ToolCallId}: {Reason}", call.ToolCallId, reason);
+            _raise(new ToolCallEnded(call.ToolCallId, function.MethodKey, false, null, reason));
+            await _sender.ReportAsync(call.ToolCallId, ToolCallResultSender.Limit(new FunctionOutcome(false, null, reason)));
+            return;
+        }
+
         _raise(new ToolCallStarted(call.ToolCallId, call.AgentRunId, function.MethodKey));
         _logger.LogInformation("Tool call {ToolCallId}: {Method} starts", call.ToolCallId, function.MethodKey);
 
         FunctionOutcome outcome;
         try
         {
-            outcome = await function.Executor.InvokeAsync(new FunctionInvocation(call.ToolCallId, call.InstallationId, function.MethodKey,
-                function.TypeFullName, function.MethodName, call.ArgumentsJson), _stop.Token);
+            outcome = await InvokeAsync(call, function);
         }
         catch (OperationCanceledException) when (_stop.IsCancellationRequested)
         {
@@ -142,6 +193,25 @@ internal sealed class ToolCallRunner : IAsyncDisposable
 
         var result = ToolCallResultSender.Limit(outcome);
         _raise(new ToolCallEnded(call.ToolCallId, function.MethodKey, result.Succeeded, result.ResultJson, result.Error));
-        await _sender.ReportAsync(call.ToolCallId, result);
+        if (await _sender.ReportAsync(call.ToolCallId, result))
+            _journal.Remove(call.ToolCallId);
+    }
+
+    // the method gets a cancel at the limit; one that goes on anyway is left to itself, so its call does not wait for it
+    private async Task<FunctionOutcome> InvokeAsync(AssignedToolCallResponse call, LoadedFunction function)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+        limit.CancelAfter(_timeout);
+        var tooLong = new FunctionOutcome(false, null, $"the method did not end within {_timeout.TotalSeconds:0} s and was cancelled");
+        try
+        {
+            var outcome = await function.Executor.InvokeAsync(new FunctionInvocation(call.ToolCallId, call.InstallationId, function.MethodKey,
+                function.TypeFullName, function.MethodName, call.ArgumentsJson), limit.Token).WaitAsync(_timeout + CancelGrace, _stop.Token);
+            return !outcome.Succeeded && limit.IsCancellationRequested && !_stop.IsCancellationRequested ? tooLong : outcome;
+        }
+        catch (Exception e) when (e is TimeoutException or OperationCanceledException && !_stop.IsCancellationRequested)
+        {
+            return tooLong;
+        }
     }
 }
