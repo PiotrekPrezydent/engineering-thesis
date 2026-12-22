@@ -4,15 +4,14 @@ namespace Dara.Testing;
 
 // a stopped clock for a worker that checks something and then sleeps for the check interval. An advance returns after the
 // worker checked with the new time and sleeps again, so a test also sees that a check changed nothing.
-// It starts a little ahead of the real time: a message or an entity stamped with the real time is never in its future
+// Give it to that worker only, never to a whole module: the queues of a module need a clock that runs (a second command
+// queued at the same time is stamped later and would wait forever), and their order is shared by every module in the process
 public class WorkerClock : FakeTimeProvider
 {
-    public static readonly TimeSpan Lead = TimeSpan.FromMinutes(1);
-
     private readonly TimeSpan _checkInterval;
     private int _finishedChecks;
 
-    public WorkerClock(TimeSpan checkInterval) : base(DateTimeOffset.UtcNow + Lead)
+    public WorkerClock(TimeSpan checkInterval) : base(DateTimeOffset.UtcNow)
     {
         _checkInterval = checkInterval;
     }

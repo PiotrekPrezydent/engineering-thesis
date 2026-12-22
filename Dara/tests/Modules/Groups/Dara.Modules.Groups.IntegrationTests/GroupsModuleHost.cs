@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.Queries;
+using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 using Dara.BuildingBlocks.Integration;
@@ -10,12 +11,14 @@ using Dara.Modules.Groups.Application;
 using Dara.Modules.Groups.Application.Ports;
 using Dara.Modules.Groups.Infrastructure;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
+using Dara.Modules.Groups.Infrastructure.MemberToolCalls.Workers;
 using Dara.Modules.Groups.Integration.AgentRuns;
 using Dara.Modules.Groups.Integration.GroupMessages;
 using Dara.Modules.Groups.Integration.MemberToolCalls;
 using Dara.Modules.Groups.IntegrationTests.Fakes;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 
 namespace Dara.Modules.Groups.IntegrationTests;
@@ -32,12 +35,12 @@ public class GroupsModuleHost : IAsyncDisposable
 
     // no connection string keeps the module in memory; retries in milliseconds, so a test with a failing handler does not
     // wait seconds; a random key for the api keys of the accounts
-    private static IConfiguration CreateConfiguration() => new ConfigurationBuilder()
+    private static IConfiguration CreateConfiguration(GroupsCompositionRoot root) => new ConfigurationBuilder()
         .AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Messaging:Retry:BaseDelay"] = "00:00:00.010",
             ["Messaging:Retry:MaxDelay"] = "00:00:00.200",
-            ["Modules:Groups:ApiKeyProtection:Key"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+            [$"Modules:{root.GetModuleName()}:ApiKeyProtection:Key"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
         })
         .Build();
 
@@ -48,12 +51,15 @@ public class GroupsModuleHost : IAsyncDisposable
 
     public IReadOnlyList<IIntegrationEvent> Published => _published.Snapshot();
 
-    private GroupsModuleHost(ScriptedChatClientProvider model)
+    private GroupsModuleHost(ScriptedChatClientProvider model, TimeProvider? timeoutClock)
     {
         Model = model;
-        Root = new GroupsCompositionRoot(Connections, [model], new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5));
+        var generatorOptions = new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5);
+        Root = timeoutClock is null
+            ? new GroupsCompositionRoot(Connections, [model], generatorOptions)
+            : new RootWithTimeoutClock(Connections, model, generatorOptions, timeoutClock);
 
-        Root.Initialize(CreateConfiguration(), EventBus, AuthorizationCompositionRoot.GetBuilder());
+        Root.Initialize(CreateConfiguration(Root), EventBus, AuthorizationCompositionRoot.GetBuilder());
         EventBus.Subscribe<AgentRunStartedIntegrationEvent>(_published);
         EventBus.Subscribe<ExecutionPlanCreatedIntegrationEvent>(_published);
         EventBus.Subscribe<ExecutionPlanGenerationFailedIntegrationEvent>(_published);
@@ -68,9 +74,13 @@ public class GroupsModuleHost : IAsyncDisposable
             _workers = scope.ServiceProvider.GetServices<IHostedService>().ToList();
     }
 
-    public static async Task<GroupsModuleHost> StartAsync(CancellationToken cancellationToken, params ScriptedRound[] rounds)
+    public static Task<GroupsModuleHost> StartAsync(CancellationToken cancellationToken, params ScriptedRound[] rounds) =>
+        StartAsync(cancellationToken, null, rounds);
+
+    // the clock is only the one of the timeout worker, the queues of the module keep the real time
+    public static async Task<GroupsModuleHost> StartAsync(CancellationToken cancellationToken, TimeProvider? timeoutClock, params ScriptedRound[] rounds)
     {
-        var host = new GroupsModuleHost(new ScriptedChatClientProvider(rounds));
+        var host = new GroupsModuleHost(new ScriptedChatClientProvider(rounds), timeoutClock);
         foreach (var worker in host._workers)
             await worker.StartAsync(cancellationToken);
 
@@ -139,6 +149,17 @@ public class GroupsModuleHost : IAsyncDisposable
             await worker.StopAsync(CancellationToken.None);
 
         await Root.DisposeAsync();
+    }
+
+    // the module names its settings after the assembly of its root, so they have another name here than in the module itself
+    private class RootWithTimeoutClock(IClientConnections connections, ScriptedChatClientProvider model, ExecutionPlanGeneratorOptions generatorOptions,
+        TimeProvider clock) : GroupsCompositionRoot(connections, [model], generatorOptions)
+    {
+        protected override void ConfigureServices(IServiceCollection services)
+        {
+            base.ConfigureServices(services);
+            services.Replace(ServiceDescriptor.Singleton(sp => ActivatorUtilities.CreateInstance<ToolCallTimeoutWorker>(sp, clock)));
+        }
     }
 
     // the hub of the host in the tests: a test says which clients are connected
