@@ -2,7 +2,7 @@
   "methods": [
     {
       "methodKey": "Lights.Switch",
-      "description": "Turns the light in a room on or off; rooms are listed by GetLights",
+      "description": "Turns the light in a room on or off; rooms are listed by GetLights (simulated)",
       "parameters": [
         { "parameterName": "room", "description": "Room of the light, one of the rooms listed by GetLights", "isConfigurable": false, "isHidden": false },
         { "parameterName": "on", "description": "True turns the light on, false turns it off", "isConfigurable": false, "isHidden": false },
@@ -13,7 +13,7 @@
     },
     {
       "methodKey": "Lights.SetBrightness",
-      "description": "Sets the brightness of the light in a room, returns the brightness set",
+      "description": "Sets the brightness of the light in a room, returns the brightness set (simulated)",
       "parameters": [
         { "parameterName": "room", "description": "Room of the light, one of the rooms listed by GetLights", "isConfigurable": false, "isHidden": false },
         { "parameterName": "percent", "description": "Brightness in percent", "isConfigurable": false, "isHidden": false },
@@ -23,7 +23,7 @@
     },
     {
       "methodKey": "Lights.SetColor",
-      "description": "Sets the color of the light in a room",
+      "description": "Sets the color of the light in a room (simulated)",
       "parameters": [
         { "parameterName": "room", "description": "Room of the light, one of the rooms listed by GetLights", "isConfigurable": false, "isHidden": false },
         { "parameterName": "color", "description": "Color of the light", "isConfigurable": false, "isHidden": false },
@@ -32,7 +32,7 @@
     },
     {
       "methodKey": "Lights.GetLights",
-      "description": "Describes every light: room, on or off, brightness and color",
+      "description": "Describes every light: room, on or off, brightness and color (simulated)",
       "parameters": [
         { "parameterName": "rooms", "description": "Rooms of this device, separated by commas", "isConfigurable": true, "isHidden": true }
       ]

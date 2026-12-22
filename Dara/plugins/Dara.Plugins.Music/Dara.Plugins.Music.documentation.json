@@ -2,7 +2,7 @@
   "methods": [
     {
       "methodKey": "Music.Play",
-      "description": "Plays music that matches the query",
+      "description": "Plays music that matches the query (simulated)",
       "parameters": [
         { "parameterName": "query", "description": "Title, artist or album", "isConfigurable": false, "isHidden": false },
         { "parameterName": "shuffle", "description": "Whether the tracks are shuffled", "isConfigurable": false, "isHidden": false },
@@ -13,19 +13,19 @@
     },
     {
       "methodKey": "Music.Pause",
-      "description": "Pauses the music",
+      "description": "Pauses the music (simulated)",
       "parameters": []
     },
     {
       "methodKey": "Music.Skip",
-      "description": "Skips tracks forward",
+      "description": "Skips tracks forward (simulated)",
       "parameters": [
         { "parameterName": "tracks", "description": "How many tracks are skipped", "isConfigurable": false, "isHidden": false }
       ]
     },
     {
       "methodKey": "Music.SetVolume",
-      "description": "Sets the volume of the music, returns the volume set",
+      "description": "Sets the volume of the music, returns the volume set (simulated)",
       "parameters": [
         { "parameterName": "percent", "description": "Volume in percent", "isConfigurable": false, "isHidden": false },
         { "parameterName": "maxVolume", "description": "Highest volume in percent, a higher volume is lowered to it", "isConfigurable": true, "isHidden": true }
@@ -33,7 +33,7 @@
     },
     {
       "methodKey": "Music.NowPlaying",
-      "description": "Tells what is playing, the volume and whether the music is paused",
+      "description": "Tells what is playing, the volume and whether the music is paused (simulated)",
       "parameters": [
         { "parameterName": "playerName", "description": "Name of the player of this device in the results", "isConfigurable": true, "isHidden": true },
         { "parameterName": "startVolume", "description": "Volume in percent before the volume is first set", "isConfigurable": true, "isHidden": false }

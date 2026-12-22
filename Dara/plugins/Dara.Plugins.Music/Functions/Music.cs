@@ -3,7 +3,8 @@ using System.ComponentModel.DataAnnotations;
 namespace Dara.Plugins.Music.Functions;
 
 // sample plugin: the music player of the device, simulated in the memory of the plugin process. The name of the player and
-// the highest volume are hidden parameters fixed by the installation; a new instance serves each call, so the state is static
+// the highest volume are hidden parameters fixed by the installation; a new instance serves each call, so the state is static.
+// A text result says that it is a simulation, for the other results the documentation of the method does
 public class Music
 {
     private static readonly Lock Gate = new();
@@ -70,10 +71,10 @@ public class Music
     {
         var volume = state.Volume is { } percent ? $"volume {percent} %" : "volume not set";
         if (state.Query is null)
-            return $"nothing is playing, {volume}";
+            return $"nothing is playing, {volume} (simulated)";
 
         var shuffled = state.Shuffle ? " shuffled" : "";
-        return $"{(state.Paused ? "paused" : "playing")} {state.Query}{shuffled}, track {state.Track}, {volume}";
+        return $"{(state.Paused ? "paused" : "playing")} {state.Query}{shuffled}, track {state.Track}, {volume} (simulated)";
     }
 
     private sealed record PlayerState(string? Query, bool Shuffle, bool Paused, int Track, int? Volume)
