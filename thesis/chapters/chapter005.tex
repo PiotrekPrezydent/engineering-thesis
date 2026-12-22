@@ -1,20 +1,140 @@
-\chapter{Testowanie i walidacja}
+\chapter{Testowanie i~walidacja}
 \label{cha:testowanie}
+Rozdział przedstawia sposób sprawdzenia, czy zbudowany system potwierdza tezy z~podrozdziału~\ref{sec:cele} i~spełnia wymagania z~podrozdziału~\ref{sec:wymagania}. Sformułowano pięć pytań, na które odpowiadają kolejne podrozdziały:
+\begin{enumerate}[label=P\arabic*.]
+	\item Czy zarządzanie grupami, uprawnienia, wykonanie polecenia i~zachowanie przy awariach są zgodne z~wymaganiami F1, F3-F6, N2, N5 i~N6 (podrozdział~\ref{subsec:testy_grupy})?
+	\item Czy nowa wtyczka działa bez zmiany kodu i~ponownego uruchomienia serwera, a~niepoprawny plik jest odrzucany (podrozdział~\ref{subsec:walidacja_wtyczek})? Pytanie dotyczy tezy głównej oraz wymagań F2 i~N1.
+	\item Jak często model językowy układa poprawny plan (podrozdział~\ref{sec:weryfikacja_fc})? Pytanie dotyczy tezy pomocniczej oraz wymagań F4, F5 i~N3.
+	\item Ile trwa ułożenie planu i~ile tokenów zużywa (podrozdział~\ref{sec:weryfikacja_fc})?
+	\item Jak opóźnienie powiadomień zależy od liczby urządzeń i~tempa wiadomości (podrozdział~\ref{sec:analiza_signalr})? Pytanie dotyczy wymagania N2.
+\end{enumerate}
+Wymaganie N4, czyli modularność serwera, nie ma pomiaru. Potwierdza je budowa kodu opisana w~podrozdziale~\ref{sec:logika_serwera}, w~szczególności odwołania między projektami na rysunku~\ref{fig:zaleznosci_projektow}.
 
-\section{Założenia i środowisko testowe}
+\section{Założenia i~środowisko testowe}
 \label{sec:srodowisko_testowe}
+System sprawdzono na dwóch poziomach. Pierwszy tworzą testy automatyczne, które badają pojedyncze klasy i~całe moduły bez uruchamiania serwera. Drugi to działający system: serwer centralny, serwer plików, baza danych i~aplikacje klienckie uruchomione jako osobne procesy. Oba poziomy są potrzebne, ponieważ testy automatyczne nie obejmują huba SignalR ani tras HTTP serwera centralnego, a~zamiast bazy SQL Server używają bazy w~pamięci.
+
+Wyniki pomiaru można ocenić i~powtórzyć tylko wtedy, gdy podano sprzęt, oprogramowanie i~konfigurację, w~których powstały~\cite{hoefler2015scientific}. Zestawia je tabela~\ref{tab:srodowisko}. Bazą danych jest LocalDB, czyli odmiana SQL Server Express przeznaczona dla programistów, która uruchamia ten sam silnik bazy bez instalowania pełnego serwera~\cite{microsoft2026localdb}.
+
+\begin{table}[htbp]
+	\centering
+	\small
+	\caption{Środowisko testowe}
+	\label{tab:srodowisko}
+	\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{38mm}>{\raggedright\arraybackslash}X@{}}
+		\toprule
+		\textbf{Element} & \textbf{Wartość} \\
+		\midrule
+		Procesor & AMD Ryzen~5 7640HS, 6 rdzeni, 12 wątków \\
+		Pamięć operacyjna & 15,2~GB dostępne dla systemu \\
+		System operacyjny & Windows~11 Education, kompilacja: \\ % uzupełnić: numer kompilacji w~dniu pomiaru
+		Platforma & .NET~10, wersja SDK i~środowiska uruchomieniowego: \\ % uzupełnić: wersje w~dniu pomiaru
+		Baza danych & SQL Server 2025 Express LocalDB (17.0.4025.3) \\ % uzupełnić: potwierdzić wersję w~dniu pomiaru
+		Wersja kodu systemu & \\ % uzupełnić: skrót commita zamkniętej wersji
+		Konfiguracja kompilacji & \texttt{Release}, bez dołączonego debuggera \\
+		Sieć & wszystkie procesy na jednym komputerze, interfejs pętli zwrotnej \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+Dla wszystkich pomiarów przyjęto te same zasady. Komputer jest podłączony do zasilania, a~inne programy są zamknięte. Cały rozdział dotyczy jednej wersji kodu, dlatego zmiana kodu oznacza powtórzenie pomiaru, którego dotyczy. Surowe wyniki zapisywane są w~plikach CSV, a~wartości odstających nie usuwa się~\cite{hoefler2015scientific}. Domyślny limit żądań, który chroni serwer przed odgadywaniem kodów rejestracyjnych, na czas pomiaru z~wieloma urządzeniami jest podniesiony, ponieważ wszystkie urządzenia łączą się z~jednego adresu.
 
 \section{Scenariusze testowe}
 \label{sec:scenariusze_testowe}
 
-\subsection{Testowanie procesów tworzenia i łączenia urządzeń w grupy}
+\subsection{Testowanie procesów tworzenia i~łączenia urządzeń w~grupy}
 \label{subsec:testy_grupy}
+Testy automatyczne podzielono według zakresu. Test jednostkowy bada składnik w~izolacji~\cite{istqb2024foundation}, w~systemie są to głównie reguły agregatów i~grafu uprawnień. Test integracyjny obejmuje większy fragment aplikacji wraz z~infrastrukturą, z~której korzysta~\cite{microsoft2026integration}: wysyła do modułu komendę lub zapytanie i~sprawdza skutek w~bazie. Zgodnie z~zaleceniem to, co da się sprawdzić testem jednostkowym, nie jest powtarzane w~teście integracyjnym~\cite{microsoft2026integration}. Testy napisano w~bibliotece xUnit i~uruchomiono na platformie Microsoft.Testing.Platform~\cite{microsoft2026mtp}. Podział testów przedstawia tabela~\ref{tab:testy_automatyczne}.
+
+\begin{table}[htbp]
+	\centering
+	\small
+	\caption{Testy automatyczne systemu}
+	\label{tab:testy_automatyczne}
+	\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{42mm}>{\raggedright\arraybackslash}X r r r@{}}
+		\toprule
+		\textbf{Projekty testów} & \textbf{Sprawdzany zakres} & \textbf{Przypadki} & \textbf{Zaliczone} & \textbf{Pominięte} \\
+		\midrule
+		% uzupełnić: liczby z~jednego biegu na zamkniętej wersji
+		Moduły, testy jednostkowe & reguły agregatów, typy parametrów, graf uprawnień & & & \\
+		Moduły, testy integracyjne & komendy i~zapytania modułów, baza w~pamięci & & & \\
+		Kod wspólny modułów & skrzynki, ponawianie, kolejność, współbieżność & & & \\
+		Biblioteka kliencka & ładowanie i~wywoływanie wtyczek, sesja klienta & & & \\
+		Serwer plików & zapis i~odczyt plików przez HTTP & & & \\
+		Narzędzie programisty & kontrola środowiska, polecenia & & & \\
+		Przebieg z~modelem & polecenie wykonane z~prawdziwym modelem & & & \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+Ostatni wiersz tabeli dotyczy testów, które wywołują płatne usługi dostawców modeli. Oznaczono je jako jawne (ang. \textit{explicit}), dlatego zwykłe uruchomienie wszystkich testów je pomija~\cite{xunit2026v3whatsnew}.
+
+Zakres testów automatycznych ma granicę, którą trzeba podać przy ich wyniku. Baza w~pamięci nie wykonuje zapytań SQL ani transakcji i~nie zna kolumny \texttt{rowversion}, a~dokumentacja Entity Framework Core odradza używanie jej w~miejsce prawdziwej bazy~\cite{microsoft2026eftesting}. Zaliczone testy nie dowodzą więc, że system działa poprawnie z~SQL Server. Sprawdzają to scenariusze wykonywane ręcznie przez autora na działającym systemie, zestawione w~tabeli~\ref{tab:scenariusze_grupy}. Każdy z~nich wykonywany jest raz na nowo utworzonej bazie. Kolumna „Test” informuje, czy tę samą regułę sprawdza również test automatyczny.
+
+\begin{table}[htbp]
+	\centering
+	\small
+	\caption{Scenariusze dla grup, uprawnień i~wykonania polecenia}
+	\label{tab:scenariusze_grupy}
+	\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{14mm} l l@{}}
+		\toprule
+		\textbf{ID} & \textbf{Kroki} & \textbf{Oczekiwany wynik} & \textbf{Wym.} & \textbf{Test} & \textbf{Wynik} \\
+		\midrule
+		% uzupełnić: kolumna „Wynik” z~biegu na zamkniętej wersji
+		S1 & Rejestracja urządzenia kodem z~panelu, ponowne użycie kodu & Urządzenie połączone, drugie użycie kodu odrzucone & F1, N6 & tak & \\
+		S2 & Dołączenie urządzenia innego konta kodem grupy & Urządzenie na liście członków, właściciel dostaje sygnał & F1 & tak & \\
+		S3 & Wymiana kodu grupy, próba użycia starego & Odmowa dołączenia & F1, N6 & tak & \\
+		S4 & Członek zmienia nazwę grupy, obce urządzenie ją odczytuje & Odpowiedź 403 dla członka, 404 dla obcego urządzenia & N6 & tak & \\
+		S5 & Usunięcie członka przez właściciela & Usunięte urządzenie nie widzi grupy i~nie dostaje jej sygnałów & F1, N6 & nie & \\
+		S6 & Odwołanie połączonego urządzenia w~panelu & Połączenie zerwane, ponowne odrzucone, funkcje znikają z~grupy & N6 & tak & \\
+		S7 & Polecenie, zatwierdzenie planu, wykonanie & Przebieg ukończony, odpowiedź zawiera wyniki & F3-F6 & tak & \\
+		S8 & Odrzucenie planu, próba decyzji innego członka & Żadna funkcja nie działa, decyzja innego członka odrzucona & F5, N6 & tak & \\
+		S9 & Odłączenie urządzenia po zatwierdzeniu planu i~powrót przed upływem limitu czasu & Urządzenie po powrocie odbiera wywołanie, przebieg ukończony & N2, N5 & nie & \\
+		S10 & Odłączenie urządzenia na stałe & Krok nieudany po upływie limitu czasu, podana przyczyna & N5 & tak & \\
+		S11 & Zatrzymanie serwera w~trakcie planu i~ponowne uruchomienie & Przebieg trwa dalej albo kończy się z~podaną przyczyną & N5 & tak & \\
+		S12 & Zły klucz API dostawcy modelu & Planowanie nieudane, przyczyna nie zawiera klucza & N5, N6 & tak & \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+Scenariusze S1-S6 sprawdzają zarządzanie grupami i~urządzeniami, S7 i~S8 główny proces z~tabeli~\ref{tab:scenariusz}, a~S9-S12 częściowe awarie. Scenariusze S8-S11 nie zależą od jakości planu, dlatego model językowy zastępuje w~nich dostawca \texttt{dev}. Zamienia on polecenie w~ustalonym zapisie na jedno wywołanie funkcji i~nie łączy się z~siecią.
+% uzupełnić: akapit z~wnioskami po biegu (ile scenariuszy zaliczono, odstępstwa z~odwołaniem do 6.2)
 
 \subsection{Walidacja poprawności dynamicznego ładowania wtyczek}
 \label{subsec:walidacja_wtyczek}
+Teza główna mówi, że funkcje asystenta można rozszerzać bez ingerencji w~kod serwera. Sprawdzenie polega na dodaniu wtyczki do działającego systemu i~użyciu jej na urządzeniu. Tezę potwierdzają łącznie scenariusze W1 i~W2 z~tabeli~\ref{tab:scenariusze_wtyczki}, jeżeli wersja kodu i~czas uruchomienia procesu serwera zapisane przed dodaniem wtyczki i~po pierwszym wywołaniu jej funkcji są takie same. Najsilniejszym dowodem jest wtyczka napisana już po zamknięciu wersji serwera, której serwer nie mógł znać w~chwili kompilacji.
+
+\begin{table}[htbp]
+	\centering
+	\small
+	\caption{Scenariusze dla wtyczek}
+	\label{tab:scenariusze_wtyczki}
+	\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X l l@{}}
+		\toprule
+		\textbf{ID} & \textbf{Wejście} & \textbf{Oczekiwany wynik} & \textbf{Test} & \textbf{Wynik} \\
+		\midrule
+		% uzupełnić: kolumna „Wynik” z~biegu na zamkniętej wersji
+		W1 & Poprawna wtyczka dodana w~panelu & Funkcje i~opisy widoczne, serwer bez ponownego uruchomienia & tak & \\
+		W2 & Instalacja na połączonym urządzeniu & Plik pobrany, funkcje dostępne w~grupie & tak & \\
+		W3 & Plik o~innym skrócie niż zapisany w~wydaniu & Instalacja odrzucona & tak & \\
+		W4 & Nowe wydanie zainstalowanej wtyczki & Urządzenie przechodzi na nie bez ponownego uruchomienia aplikacji & tak & \\
+		W5 & Instalacja wtyczki na urządzeniu innego konta & Oczekiwanie na zgodę właściciela urządzenia & tak & \\
+		W6 & Dwie metody o~tej samej nazwie & Plik odrzucony, problem opisany & tak & \\
+		W7 & Zależność spoza platformy .NET & Plik odrzucony, problem opisany & tak & \\
+		W8 & Nieobsługiwane typy parametrów & Plik odrzucony, każdy problem wymieniony & tak & \\
+		W9 & Plik, który nie jest biblioteką, i~biblioteka bez metod & Oba pliki odrzucone & tak & \\
+		W10 & Dwa wydania tej samej wtyczki & Osobne konteksty ładowania & tak & \\
+		W11 & Funkcja kończąca swój proces w~trybie osobnego procesu & Aplikacja działa dalej, krok nieudany z~podaną przyczyną & nie & \\
+		W12 & Funkcja wyłączona w~ustawieniach & Model jej nie otrzymuje, urządzenie odrzuca wywołanie & tak & \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+Scenariusze W6-W9 dotyczą plików, których serwer nie powinien przyjąć. Czyta on tylko metadane biblioteki (podrozdział~\ref{subsec:rejestracja_wtyczek}), dlatego odrzucenie następuje bez wykonania jej kodu. Zasady przyjęcia nie mogą być przy tym zbyt surowe. Sprawdza to osobny test automatyczny, który odczytuje metadane wszystkich 19 przykładowych wtyczek i~porównuje znalezione metody z~oczekiwaną listą.
+% uzupełnić: wynik testu przykładowych wtyczek (liczba przyjętych wtyczek i~metod) oraz wnioski ze scenariuszy W1-W12
 
 \section{Weryfikacja działania mechanizmu \textit{function calling}}
 \label{sec:weryfikacja_fc}
 
-\section{Analiza wydajności rozgłaszania wiadomości za pomocą SignalR}
+\section{Analiza wydajności rozgłaszania wiadomości za pomocą \mbox{SignalR}}
 \label{sec:analiza_signalr}
