@@ -3,7 +3,8 @@ using System.Text.Json;
 namespace Dara.Clients.Sdk.State;
 
 // state.json in the folder of the instance, written atomically: a temporary file next to it replaces the old one, so a
-// crash leaves the old state or the new one, never half of a file
+// crash leaves the old state or the new one, never half of a file. Outside Windows only the user of the app may read it
+// (0600), on Windows the folder of the user profile does that; any code of this user, a plugin too, can still read it
 public sealed class FileClientStateStore : IClientStateStore
 {
     public const string FileName = "state.json";
@@ -43,7 +44,7 @@ public sealed class FileClientStateStore : IClientStateStore
         var temporary = Path.Combine(_folder, $"{FileName}.{Guid.NewGuid():N}.tmp");
         try
         {
-            await using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            await using (var stream = new FileStream(temporary, NewFile()))
             {
                 await JsonSerializer.SerializeAsync(stream, state, JsonOptions, cancellationToken);
                 await stream.FlushAsync(cancellationToken);
@@ -65,5 +66,15 @@ public sealed class FileClientStateStore : IClientStateStore
             File.Delete(FilePath);
 
         return Task.CompletedTask;
+    }
+
+    // the rights are set when the file is made, so it is never readable for others, not even for a moment
+    private static FileStreamOptions NewFile()
+    {
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+        if (!OperatingSystem.IsWindows())
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+
+        return options;
     }
 }

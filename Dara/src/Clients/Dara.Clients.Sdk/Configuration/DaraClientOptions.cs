@@ -2,8 +2,8 @@ using Dara.Contracts.Identity.Values;
 
 namespace Dara.Clients.Sdk.Configuration;
 
-// where the client talks to and where its instance keeps its files (state.json, plugins/, plugin-work/); tests give the
-// address of a host on a random port and a temporary folder
+// where the client talks to and where its instance keeps its files (state.json, plugins/, plugin-work/ and more);
+// tests give the address of a host on a random port and a temporary folder
 public sealed record DaraClientOptions(Uri ServerUrl, string DataFolder)
 {
     public const string DefaultInstance = "default";
@@ -21,6 +21,17 @@ public sealed record DaraClientOptions(Uri ServerUrl, string DataFolder)
     // the executable and its first arguments that start the plugin process, for an app that does not start from its own
     // executable; without it the SDK starts the executable of the app (with the .dll of the app under dotnet)
     public IReadOnlyList<string>? PluginProcessCommand { get; init; }
+
+    // http:// to another computer sends the tokens and the files of the plugins as plain text: anyone on the way can take
+    // over the session or replace a plugin with code of their own. DaraClient refuses such a ServerUrl unless the app
+    // says here that it accepts this (a closed test network)
+    public bool AllowInsecureHttp { get; init; }
+
+    // https, or http that does not leave this computer
+    public static bool IsSecure(Uri serverUrl)
+    {
+        return serverUrl.Scheme == Uri.UriSchemeHttps || serverUrl.IsLoopback;
+    }
 
     // %LOCALAPPDATA%/Dara/<instance>: one folder per instance, so two clients run on one computer
     public static DaraClientOptions ForInstance(string instance, Uri? serverUrl = null)

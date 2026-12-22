@@ -34,6 +34,9 @@ public class DaraApiException : Exception
 
     public string? TraceId { get; }
 
+    // the pause the server asks for (Retry-After), next to too_many_requests
+    public TimeSpan? RetryAfter { get; init; }
+
     public bool Is(string code)
     {
         return string.Equals(Code, code, StringComparison.Ordinal);

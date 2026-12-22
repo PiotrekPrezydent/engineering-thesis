@@ -24,10 +24,14 @@ namespace Dara.Clients.Sdk;
 // its session, its hub connection, its http api and everything worth showing as one stream of events; the app only
 // passes commands in and shows the events. A PluginHost also synchronizes its plugins and runs its tool calls in the
 // executor its options choose; a Basic client has neither and only shows the signals of its tool calls. All state lives
-// in the instance, so two clients run side by side in one process
+// in the instance, so two clients run side by side in one process, each with a data folder of its own: the first sign-in
+// or start takes the folder until DisposeAsync, and another client on it gets InstanceInUseException
 public sealed class DaraClient : IAsyncDisposable
 {
+    private static readonly TimeSpan RefreshGrace = TimeSpan.FromSeconds(5);
+
     private readonly HttpClient _http;
+    private readonly InstanceLock _instance;
     private readonly ClientSession _session;
     private readonly HubConnector _hub;
     private readonly PluginRuntime? _plugins;
@@ -35,9 +39,15 @@ public sealed class DaraClient : IAsyncDisposable
     private readonly KillOnCloseJob? _pluginJob;
     private readonly ILogger _logger;
 
+    // throws ArgumentException for a server without TLS on another computer, unless AllowInsecureHttp of the options is set
     public DaraClient(DaraClientOptions options, ILoggerFactory? loggerFactory = null, IClientStateStore? stateStore = null)
     {
+        if (!options.AllowInsecureHttp && !DaraClientOptions.IsSecure(options.ServerUrl))
+            throw new ArgumentException($"{options.ServerUrl} sends the tokens and the plugins as plain text; use https or set "
+                + $"{nameof(DaraClientOptions.AllowInsecureHttp)}", nameof(options));
+
         Options = options;
+        _instance = new InstanceLock(options.DataFolder);
         var loggers = loggerFactory ?? NullLoggerFactory.Instance;
         _logger = loggers.CreateLogger<DaraClient>();
         _http = new HttpClient { BaseAddress = options.ServerUrl };
@@ -74,10 +84,11 @@ public sealed class DaraClient : IAsyncDisposable
     public event Action<DaraClientEvent>? EventRaised;
 
     // a client with a session in its state goes on with it and connects by itself; a server that is down is tried again
-    // in the background. False without a session or when the server refused the saved one: the app asks for a code
+    // in the background. False without a session or when the server refused the saved one: the app asks for a code. Like
+    // every sign-in, throws InstanceInUseException while another client works in the data folder
     public async Task<bool> StartAsync(CancellationToken cancellationToken = default)
     {
-        Directory.CreateDirectory(Options.DataFolder);
+        _instance.Acquire();
         if (!await _session.ResumeAsync(cancellationToken))
             return false;
 
@@ -88,6 +99,7 @@ public sealed class DaraClient : IAsyncDisposable
     // a registration code of the account panel makes this device a new client of the account; then it connects
     public async Task<SignInResult> RegisterAsync(string code, CancellationToken cancellationToken = default)
     {
+        _instance.Acquire();
         await _hub.DisconnectAsync(cancellationToken);
         var result = await _session.RegisterAsync(code, Options.Kind, Options.AppType, Options.Name, cancellationToken);
         if (result.Succeeded)
@@ -99,6 +111,7 @@ public sealed class DaraClient : IAsyncDisposable
     // a login code of the account panel for a client registered before; then it connects
     public async Task<SignInResult> LoginAsync(string code, CancellationToken cancellationToken = default)
     {
+        _instance.Acquire();
         await _hub.DisconnectAsync(cancellationToken);
         var result = await _session.LoginAsync(code, cancellationToken);
         if (result.Succeeded)
@@ -111,10 +124,17 @@ public sealed class DaraClient : IAsyncDisposable
     public async Task LogoutAsync(CancellationToken cancellationToken = default)
     {
         await _hub.DisconnectAsync(cancellationToken);
-        await _session.LogoutAsync(cancellationToken);
-        if (_plugins != null)
-            await _plugins.ClearAsync();
-        Raise(new SessionEnded(null, "signed out"));
+        try
+        {
+            await _session.LogoutAsync(cancellationToken);
+        }
+        finally
+        {
+            // the session is gone here in any case
+            if (_plugins != null)
+                await _plugins.ClearAsync();
+            Raise(new SessionEnded(null, "signed out"));
+        }
     }
 
     public async Task ConnectAsync(CancellationToken cancellationToken = default)
@@ -156,7 +176,9 @@ public sealed class DaraClient : IAsyncDisposable
         if (_plugins != null)
             await _plugins.DisposeAsync();
         _pluginJob?.Dispose();
+        await _session.WhenRefreshedAsync(RefreshGrace);
         _http.Dispose();
+        _instance.Dispose();
     }
 
     // the job object that ends the plugin processes with the app; only on Windows, elsewhere a plugin process watches the app

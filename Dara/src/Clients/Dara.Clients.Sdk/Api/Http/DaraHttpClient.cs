@@ -8,8 +8,8 @@ using Dara.Contracts.Http;
 namespace Dara.Clients.Sdk.Api.Http;
 
 // the core of every request of the http api: the access token of the session, X-Act-As when the caller acts for another
-// client, json in and out; a refusal is a DaraApiException read by ProblemReader, member_not_ready and
-// concurrency_conflict are tried again by RetryPolicy, and a 401 to a token that was valid here gets one forced refresh
+// client, json in and out; a refusal is a DaraApiException read by ProblemReader, member_not_ready, concurrency_conflict
+// and too_many_requests are tried again by RetryPolicy, and a 401 to a token that was valid here gets one forced refresh
 // of the session and one repeat
 internal sealed class DaraHttpClient
 {
@@ -131,7 +131,7 @@ internal sealed class DaraHttpClient
     private async Task<HttpResponseMessage> SendSignedAsync(HttpMethod method, string path, Func<HttpContent>? content,
         CancellationToken cancellationToken)
     {
-        var token = await _session.GetAccessTokenAsync();
+        var token = await _session.GetAccessTokenAsync(cancellationToken);
         var response = await SendOnceAsync(method, path, content, token, cancellationToken);
         if (response.StatusCode != HttpStatusCode.Unauthorized || token is null)
             return response;
