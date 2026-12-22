@@ -1,3 +1,4 @@
+using Dara.BuildingBlocks.Application.Exceptions;
 using Dara.Modules.Groups.Domain.Members.Tools;
 using Dara.Modules.Groups.Domain.Types;
 using Dara.Modules.Plugins.Integration.Tools;
@@ -5,7 +6,8 @@ using Dara.Modules.Plugins.Integration.Types;
 
 namespace Dara.Modules.Groups.Application.Members.Commands.ReplaceMemberTools;
 
-// the flat published language of plugins to the own type model of groups; the kind picks the subtype
+// the flat published language of plugins to the own type model of groups; the kind picks the subtype; a type this
+// server does not know stays unknown on every attempt, so it is a permanent failure
 internal static class ToolDtoMapper
 {
     public static MemberTool ToTool(ToolDto tool)
@@ -24,7 +26,8 @@ internal static class ToolDtoMapper
 
     public static TypeDescriptor ToType(TypeDto type)
     {
-        TypeDescriptor descriptor = type.Kind.ToLowerInvariant() switch
+        // the kind comes from stored json, so it may be missing
+        TypeDescriptor descriptor = type.Kind?.ToLowerInvariant() switch
         {
             "string" => new StringType
             {
@@ -46,14 +49,15 @@ internal static class ToolDtoMapper
             {
                 AdditionalProperties = type.AdditionalProperties is null ? null : ToType(type.AdditionalProperties)
             },
-            _ => throw new ArgumentOutOfRangeException(nameof(type), type.Kind, "unknown kind of type")
+            null => throw new PermanentFailureException($"a type of a tool needs {nameof(type.Kind)}"),
+            _ => throw new PermanentFailureException($"unknown kind of type {type.Kind}")
         };
 
         return descriptor with { IsNullable = type.IsNullable };
     }
 
-    private static ArgumentException Missing(TypeDto type, string field)
+    private static PermanentFailureException Missing(TypeDto type, string field)
     {
-        return new ArgumentException($"a type of kind {type.Kind} needs {field}", nameof(type));
+        return new PermanentFailureException($"a type of kind {type.Kind} needs {field}");
     }
 }
