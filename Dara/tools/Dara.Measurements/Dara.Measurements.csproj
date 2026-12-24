@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <!-- the version that the servers resolve through Microsoft.EntityFrameworkCore.SqlServer -->
+        <PackageReference Include="Microsoft.Data.SqlClient" Version="6.1.8" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\src\Clients\Dara.Clients.Sdk\Dara.Clients.Sdk.csproj" />
+    </ItemGroup>
+
+    <!-- the program starts these from the same artifacts folder, so a build of it builds them too -->
+    <ItemGroup>
+        <ProjectReference Include="..\..\src\Api\Dara.Api\Dara.Api.csproj" ReferenceOutputAssembly="false" />
+        <ProjectReference Include="..\..\src\Api\Dara.Storage.Api\Dara.Storage.Api.csproj" ReferenceOutputAssembly="false" />
+        <ProjectReference Include="..\Dara.MigrationService\Dara.MigrationService.csproj" ReferenceOutputAssembly="false" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Compile Include="..\Dara.DevTools\Clients\PanelApi.cs" Link="Servers\PanelApi.cs" />
+        <Compile Include="..\..\src\Clients\Dara.Clients.Sdk\Plugins\Execution\Isolated\KillOnCloseJob.cs" Link="Servers\KillOnCloseJob.cs" />
+        <None Update="Plans\prompts.json" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+</Project>

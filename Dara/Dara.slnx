@@ -98,6 +98,7 @@
     <File Path="tests/Modules/Directory.Build.props" />
   </Folder>
   <Folder Name="/Tests/Modules/Authorization/">
+    <Project Path="tests/Modules/Authorization/Dara.Modules.Authorization.IntegrationTests/Dara.Modules.Authorization.IntegrationTests.csproj" />
     <Project Path="tests/Modules/Authorization/Dara.Modules.Authorization.UnitTests/Dara.Modules.Authorization.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Tests/Modules/Groups/">
@@ -118,6 +119,7 @@
   </Folder>
   <Folder Name="/Tools/">
     <Project Path="tools/Dara.DevTools/Dara.DevTools.csproj" />
+    <Project Path="tools/Dara.Measurements/Dara.Measurements.csproj" />
     <Project Path="tools/Dara.MigrationService/Dara.MigrationService.csproj" />
   </Folder>
 </Solution>

@@ -1,0 +1,19 @@
+namespace Dara.Measurements.Series;
+
+public sealed class SeriesState
+{
+    public Dictionary<string, FileState> Files { get; set; } = [];
+    public List<Session> Sessions { get; set; } = [];
+
+    // the unit whose rows are not saved yet
+    public InterruptedUnit? Running { get; set; }
+
+    // units that a stop of the program broke; each was repeated from its beginning, the thesis has to mention them
+    public List<InterruptedUnit> Interrupted { get; set; } = [];
+
+    public List<string> Done { get; set; } = [];
+}
+
+public sealed record Session(DateTime StartedAt, MachineInfo Machine);
+
+public sealed record InterruptedUnit(string Unit, DateTime StartedAt);
