@@ -25,6 +25,10 @@ public sealed class PlanJudge(IReadOnlyDictionary<(string Device, string Method,
 
     public string Judge(PromptKey prompt, IReadOnlyList<PlannedStep> plan)
     {
+        // a text where steps were needed
+        if (plan.Count == 0 && prompt.Steps.Count > 0)
+            return PlanClass.NoPlan;
+
         // which step of the plan stands for which step of the key, in the order of the key, so a reference finds its source
         var numbers = new Dictionary<int, int>();
         var matches = new List<(StepKey Key, PlannedStep Step)>();
