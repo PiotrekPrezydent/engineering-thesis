@@ -18,6 +18,7 @@ public sealed class StorageServerCommands(ActingContext acting, ConsolePrompt pr
         new("server show", "server show <serverId>", "one file server", ShowAsync),
         new("server change", "server change <serverId> [--name n] [--url u] [--auth]",
             "changes a file server; --auth asks for a new auth config", ChangeAsync),
+        new("server scan", "server scan <serverId>", "looks for new plugin files on a file server of the account", ScanAsync),
         new("server remove", "server remove <serverId> [--yes]", "removes a file server", RemoveAsync)
     ];
 
@@ -60,6 +61,14 @@ public sealed class StorageServerCommands(ActingContext acting, ConsolePrompt pr
         var authConfig = auth ? await prompt.ReadSecretAsync("auth config", cancellationToken) : null;
         await acting.Api.StorageServers.ChangeAsync(serverId, new ChangeStorageServerRequest(name, url, authConfig), cancellationToken);
         output.Line($"file server {serverId} changed");
+    }
+
+    private async Task ScanAsync(CommandArguments arguments, CancellationToken cancellationToken)
+    {
+        var serverId = arguments.RequiredGuid("serverId");
+        arguments.End();
+        await acting.Api.StorageServers.ScanAsync(serverId, cancellationToken);
+        output.Line($"file server {serverId} is scanned, new plugins show up in plugins after a moment");
     }
 
     private async Task RemoveAsync(CommandArguments arguments, CancellationToken cancellationToken)

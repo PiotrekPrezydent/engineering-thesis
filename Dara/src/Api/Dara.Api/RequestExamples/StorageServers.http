@@ -36,6 +36,11 @@ Content-Type: application/json
 
 { "name": "Home storage, attic", "url": null, "authConfig": null }
 
+### looks for new plugin files on the server; 202 at once, the plugins show up later; only the owner, a reader gets 403; within
+### a minute after the last scan (also the one after the registration): 409 storage_server_scanned_recently
+POST {{host}}/storage-servers/{{serverId}}/scan
+Authorization: Bearer {{accessToken}}
+
 ### the owner lets another account read the server and install its plugins; again: 204 without a change
 POST {{host}}/authorization/relations
 Authorization: Bearer {{accessToken}}

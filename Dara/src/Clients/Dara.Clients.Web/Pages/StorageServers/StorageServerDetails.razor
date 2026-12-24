@@ -9,7 +9,7 @@
 @inject CrumbNames Names
 
 @* one storage server: its data, the change of name, address and credentials (HasAuthConfig in place of the secret),
-   its plugins, sharing and removal (409 storage_server_in_use); every change shows only when the server allows it *@
+   its plugins, a scan for new ones, sharing and removal (409 storage_server_in_use); every change shows only when the server allows it *@
 @if (loading)
 {
     <Loading />
@@ -71,6 +71,9 @@ else
 
     @if (Allowed(ChangeStorageServer))
     {
+        <Section Title="Scan for plugins" Description="Adds the plugin files somebody put on the server itself. New plugins show up here after a moment."
+                 SaveLabel="Scan for plugins" OnSave="ScanAsync" OnReload="LoadPluginsAsync" />
+
         <Section Title="Change server" Description="Empty fields keep what is there. New credentials replace the old ones."
                  OnSave="ChangeAsync" OnReload="LoadServerAsync">
             <div class="split">
@@ -248,6 +251,14 @@ else
             authConfig = "";
             Toasts.Success("Server changed.");
         }
+        return result;
+    }
+
+    private async Task<ApiResult> ScanAsync()
+    {
+        var result = await Servers.ScanAsync(ServerId);
+        if (result.Ok)
+            Toasts.Success("Scan started.");
         return result;
     }
 

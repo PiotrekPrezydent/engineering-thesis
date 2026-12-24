@@ -42,4 +42,10 @@ public sealed class StorageServersApi
     {
         return _http.SendAsync(HttpMethod.Delete, StorageServerRoutes.StorageServer(serverId), null, cancellationToken);
     }
+
+    // looks for new plugin files on the server; they show up in the list of plugins later. 409 storage_server_scanned_recently
+    public Task ScanAsync(Guid serverId, CancellationToken cancellationToken = default)
+    {
+        return _http.SendAsync(HttpMethod.Post, StorageServerRoutes.Scan(serverId), null, cancellationToken);
+    }
 }

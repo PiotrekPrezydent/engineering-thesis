@@ -79,6 +79,7 @@ public sealed class ProblemPrinter(ConsoleOutput output)
             PluginsErrorCodes.PluginRejected => "the file is not a plugin the server takes, see the problems above",
             PluginsErrorCodes.FileStorageUnavailable => "the file server of the plugin does not answer",
             PluginsErrorCodes.StorageServerInUse => "plugins keep their files on this server: remove them first",
+            PluginsErrorCodes.StorageServerScannedRecently => "the file server was scanned a moment ago: try again in a minute",
             PluginsErrorCodes.PluginAlreadyInstalled => "the plugin is already installed on this client: installs lists it",
             _ => null
         };

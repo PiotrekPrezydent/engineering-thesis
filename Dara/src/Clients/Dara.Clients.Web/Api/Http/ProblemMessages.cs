@@ -41,6 +41,7 @@ public static class ProblemMessages
         [PluginsErrorCodes.UnknownStorageType] = "The server does not support this storage type.",
         [PluginsErrorCodes.StorageServerInUse] = "The storage server still has plugins.",
         [PluginsErrorCodes.DefaultStorageServer] = "The default storage server cannot be removed.",
+        [PluginsErrorCodes.StorageServerScannedRecently] = "The server was scanned a moment ago. Try again in a minute.",
         [PluginsErrorCodes.PluginRejected] = "The file is not a valid plugin.",
         [PluginsErrorCodes.FileTooLarge] = "The file is too large.",
         [PluginsErrorCodes.PluginNameTaken] = "The storage server already has a plugin with this name.",

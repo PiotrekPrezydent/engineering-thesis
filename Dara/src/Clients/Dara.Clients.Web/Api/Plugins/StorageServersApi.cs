@@ -25,4 +25,8 @@ public sealed class StorageServersApi(PanelHttp http)
     // 409 storage_server_in_use, default_storage_server
     public Task<ApiResult> RemoveAsync(Guid serverId, CancellationToken cancellation = default)
         => http.DeleteAsync(StorageServerRoutes.StorageServer(serverId), cancellation);
+
+    // 409 storage_server_scanned_recently
+    public Task<ApiResult> ScanAsync(Guid serverId, CancellationToken cancellation = default)
+        => http.PostAsync(StorageServerRoutes.Scan(serverId), null, cancellation);
 }
