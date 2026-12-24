@@ -10,6 +10,9 @@ public static class CommonErrorCodes
     public const string InvalidRequest = "invalid_request";
     // 400, an id in the route is not a guid
     public const string InvalidObjectId = "invalid_object_id";
+    // 400, an address (a file storage server, a model server) from a private network or of the server itself, which only the
+    // operator of the server can allow in its configuration
+    public const string AddressNotAllowed = "address_not_allowed";
     // 400, the session may not act for that client: not a guid, no such client, revoked, of another account or without the
     // right; the answer does not tell which
     public const string InvalidActAs = "invalid_act_as";

@@ -62,6 +62,7 @@ public sealed class ProblemPrinter(ConsoleOutput output)
                 "no relation allows it: act for a client that has one (as <clientId>) or get a relation (access mine shows yours)",
             CommonErrorCodes.NotFound => "it does not exist or you have no access to it",
             CommonErrorCodes.InvalidObjectId => "an id in the request is not valid",
+            CommonErrorCodes.AddressNotAllowed => "the address is in a private network: the operator of the server can allow it",
             CommonErrorCodes.InvalidRequest => "the server could not read the request: check the values of the command",
             CommonErrorCodes.TooManyRequests => retryAfter is { } pause
                 ? $"too many tries: repeat it in {Math.Max(1, Math.Ceiling(pause.TotalSeconds)):0} s"

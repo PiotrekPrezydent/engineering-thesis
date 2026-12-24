@@ -10,6 +10,7 @@ public static class ProblemMessages
     {
         [CommonErrorCodes.InvalidRequest] = "The server could not read the form. Check the fields and send it again.",
         [CommonErrorCodes.InvalidObjectId] = "The address holds a wrong id.",
+        [CommonErrorCodes.AddressNotAllowed] = "This address is in a private network. Only the operator of the server can allow it.",
         [CommonErrorCodes.InvalidActAs] = "The server does not let the panel act for this client.",
         [CommonErrorCodes.AntiforgeryInvalid] = "The form expired. Send it again.",
         [CommonErrorCodes.Forbidden] = "You may not do this.",

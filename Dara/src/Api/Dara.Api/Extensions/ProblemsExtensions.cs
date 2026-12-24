@@ -3,6 +3,8 @@ using Dara.Api.Modules.Groups;
 using Dara.Api.Modules.Identity;
 using Dara.Api.Modules.Plugins;
 using Dara.Api.Problems;
+using Dara.BuildingBlocks.Application.Outbound;
+using Dara.Contracts.Errors;
 
 namespace Dara.Api.Extensions;
 
@@ -14,7 +16,8 @@ public static class ProblemsExtensions
     {
         builder.Services.AddProblemDetails();
 
-        var map = new ProblemMap();
+        var map = new ProblemMap()
+            .Exception<OutboundAddressRefusedException>(StatusCodes.Status400BadRequest, CommonErrorCodes.AddressNotAllowed);
         IdentityProblems.Add(map);
         AuthorizationProblems.Add(map);
         GroupsProblems.Add(map);
