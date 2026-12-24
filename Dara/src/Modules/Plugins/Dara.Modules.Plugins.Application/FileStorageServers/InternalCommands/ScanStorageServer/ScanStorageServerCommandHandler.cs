@@ -60,7 +60,14 @@ public class ScanStorageServerCommandHandler : ICommandHandler<ScanStorageServer
         var ownerPlugins = await _plugins.GetByOwnerOnServerAsync(server.Id, server.OwnerId);
         var knownHashes = ownerPlugins.SelectMany(p => p.Releases).Select(r => r.Hash).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var file in files.Where(IsPluginOfTheServer).Where(f => !knownHashes.Contains(f.Hash)))
+        var newFiles = files.Where(IsPluginOfTheServer).Where(f => !knownHashes.Contains(f.Hash)).ToList();
+        if (newFiles.Count > _options.MaxImportsPerScan)
+        {
+            _logger.LogWarning("FILE STORAGE SERVER {ServerId} HAS {FileCount} NEW FILES, THIS SCAN TAKES {MaxImports}",
+                command.ServerId, newFiles.Count, _options.MaxImportsPerScan);
+        }
+
+        foreach (var file in newFiles.Take(_options.MaxImportsPerScan))
         {
             await _commandScheduler.EnqueueAsync(new ImportServerFileCommand(command.ServerId, file.FileKey));
         }

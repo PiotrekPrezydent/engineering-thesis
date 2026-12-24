@@ -8,11 +8,18 @@ namespace Dara.Modules.Plugins.Infrastructure.Files;
 // goes through the outbound policy
 public static class SupportedFileStorage
 {
+    // a list of files is read whole into the memory
+    private const long MaxListBytes = 4 * 1024 * 1024;
+
     public static IReadOnlyList<IFileStorageHandler> Create(OutboundHttpHandlerFactory outbound)
     {
         return
         [
-            new DaraStorageFileStorageHandler(new HttpClient(outbound.Create()) { Timeout = TimeSpan.FromSeconds(30) })
+            new DaraStorageFileStorageHandler(new HttpClient(outbound.Create())
+            {
+                Timeout = TimeSpan.FromSeconds(30),
+                MaxResponseContentBufferSize = MaxListBytes
+            })
         ];
     }
 }
