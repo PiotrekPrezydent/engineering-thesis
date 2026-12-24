@@ -14,6 +14,8 @@ namespace Dara.Modules.Plugins.Domain.PluginInstallations;
 // settings of the user; the descriptions and signatures themselves are read from the plugin
 public class PluginInstallation : Entity, IAggregateRoot
 {
+    public const int MaxFailureReasonLength = 500;
+
     public PluginInstallationId Id { get; private set; }
 
     public PluginId PluginId { get; private set; }
@@ -32,7 +34,7 @@ public class PluginInstallation : Entity, IAggregateRoot
     // the model and the client get the methods as this one describes them, set together with the installed release
     public PluginDocumentationId? InstalledDocumentationId { get; private set; }
 
-    // last failure of the target release, cleared by a confirmation or a new target
+    // last failure of the target release, cut to MaxFailureReasonLength, cleared by a confirmation or a new target
     public string? FailureReason { get; private set; }
 
     // without settings the model sees every method; one that stopped fitting after an update stays here and is not used
@@ -99,7 +101,7 @@ public class PluginInstallation : Entity, IAggregateRoot
     {
         CheckRule(new FailureMustConcernTargetRule(TargetReleaseId, releaseId));
 
-        FailureReason = string.IsNullOrWhiteSpace(reason) ? "unknown" : reason.Trim();
+        FailureReason = string.IsNullOrWhiteSpace(reason) ? "unknown" : Shorten(reason.Trim());
 
         Changed();
     }
@@ -160,6 +162,18 @@ public class PluginInstallation : Entity, IAggregateRoot
         Changed();
 
         AddDomainEvent(new PluginInstallationRemovedDomainEvent(Id, SubscriberId, PluginId));
+    }
+
+    // the text comes from a device, half of a surrogate pair at the cut would be no text
+    private static string Shorten(string reason)
+    {
+        if (reason.Length <= MaxFailureReasonLength)
+        {
+            return reason;
+        }
+
+        var length = char.IsHighSurrogate(reason[MaxFailureReasonLength - 1]) ? MaxFailureReasonLength - 1 : MaxFailureReasonLength;
+        return reason[..length];
     }
 
     private void CheckPlugin(Plugin plugin)

@@ -230,7 +230,8 @@ namespace Dara.MigrationService.Migrations.Plugins
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("FailureReason")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<Guid?>("InstalledDocumentationId")
                         .HasColumnType("uniqueidentifier");
