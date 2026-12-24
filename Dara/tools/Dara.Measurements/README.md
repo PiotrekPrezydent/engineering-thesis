@@ -51,6 +51,9 @@ build and the same computer.
 - The program takes no key. When one is missing, it waits up to 30 minutes and names a file with the address and the
   account of the panel of the measured server: add the key there. The key lies encrypted in the databases of the series
   and disappears with them.
+- One attempt sends about two requests of 27 thousand characters, most of them the descriptions of the functions, so about
+  13 thousand input tokens; 200 attempts are about 2.7 million input tokens for a model. The answers are short, unless the
+  model thinks before them. Try `--repetitions 1 --trial` first and read the tokens in the report.
 - `--pause <ms>` waits between the attempts, for a provider with a limit of requests a minute. It does not change a result,
   so it may differ after a resume.
 - Five errors of the provider in a row stop the program. Wait or fix the reason and start the same command again.
@@ -64,6 +67,7 @@ Files: `plans.csv` (one row for an attempt), `plan-times.csv` (time and tokens),
 & $measure hub --out C:\repositories\engineering-thesis\thesis\data\hub
 ```
 
+- About 2.5 hours: 2 hours of messages and 45 starts of the server.
 - 9 settings x 5 runs in a random order: 2, 10, 25, 50 and 100 clients at 1 message a second, then 25 clients at 5, 10, 20
   and 50 a second. Every run has a fresh start of the server and fresh databases, 30 messages of warm-up that are not
   saved, and 200 measured ones or as many as one minute has.
@@ -117,7 +121,8 @@ the program does not write a trial to `thesis/data`.
 
 - the time of the decision of a person, the time of a single call on a device and the cost of a separate process of a plugin;
 - a network between the computers, many instances of the server;
-- peaks of the queue shorter than 100 ms.
+- peaks of the hub queue shorter than 100 ms. Under too much load messages wait in the outbox, not in that queue, so read the time
+  in the outbox next to it.
 
 ## Afterwards
 
