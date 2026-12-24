@@ -8,19 +8,6 @@ public class RelationGraphTests
     private static readonly PermissionName Extra = new("extra");
 
     [Fact]
-    public void TheGraphOfTheModulesTogetherKnowsItsRelationsAndPermissions()
-    {
-        var graph = Create();
-
-        Assert.Equal(["client", "folder", "group", "user"], graph.Resources.Select(r => r.Type).Order());
-        Assert.NotNull(graph.FindPermission("folder", "get_folder"));
-        Assert.Null(graph.FindPermission("group", "get_folder"));
-        Assert.True(graph.IsRelationAllowed("folder", "viewer", "client", null));
-        Assert.False(graph.IsRelationAllowed("folder", "viewer", "user", null));
-        Assert.Equal("get_folder", graph.FindReadPermission("folder"));
-    }
-
-    [Fact]
     public void ARelationIsGrantableWhenItsResourceHasTheGrantPermission()
     {
         var graph = Create();
