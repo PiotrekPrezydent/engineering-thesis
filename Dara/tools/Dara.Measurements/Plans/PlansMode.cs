@@ -119,6 +119,7 @@ public sealed class PlansMode
         _world = await PlanWorld.CreateAsync(_stack, _key, () => _sql.WaitForEmptyQueuesAsync(_series.Definition.Id, cancellationToken), cancellationToken);
         _judge = new PlanJudge(_world.Defaults);
         await PrepareModelsAsync(cancellationToken);
+        await WarmUpAsync(cancellationToken);
 
         var providerErrors = 0;
         foreach (var unit in _series.Remaining)
@@ -151,13 +152,27 @@ public sealed class PlansMode
 
     private async Task PrepareModelsAsync(CancellationToken cancellationToken)
     {
-        var owners = _world.Author.Api.AgentOwners;
         var keys = await WaitForKeysAsync(cancellationToken);
-        var saved = (await owners.GetConfigurationsAsync(_world.UserId, cancellationToken)).Items;
-        foreach (var model in _models)
+        var saved = (await _world.Panel.ConfigurationsAsync(_world.UserId, cancellationToken)).Items;
+        foreach (var model in _models.Append(ModelChoice.Parse(ModelChoice.Dev)).Distinct())
             _configurations[model] = saved.FirstOrDefault(c => c.Name == model.Name)?.AgentConfigurationId
-                ?? (await owners.AddConfigurationAsync(_world.UserId, new SaveAgentConfigurationRequest(model.Name, model.Provider, model.Model,
-                    keys.GetValueOrDefault(model.Provider), model.Endpoint, ""), cancellationToken)).AgentConfigurationId;
+                ?? await _world.Panel.AddConfigurationAsync(_world.UserId, new SaveAgentConfigurationRequest(model.Name, model.Provider, model.Model,
+                    keys.GetValueOrDefault(model.Provider), model.Endpoint, ""), cancellationToken);
+    }
+
+    // the first runs after a start of the server are slower and they show whether every function is there, so they cost
+    // nothing and are not saved
+    private async Task WarmUpAsync(CancellationToken cancellationToken)
+    {
+        var dev = ModelChoice.Parse(ModelChoice.Dev);
+        foreach (var prompt in _key.Prompts.Where(p => p.Dev is not null))
+        {
+            var run = await PlanAsync(prompt, dev, cancellationToken);
+            if (Judge(prompt, run) is not PlanClass.Correct and var result)
+                throw new InvalidOperationException($"the answer key does not fit the server, {prompt.Id} on dev is {result}: {run.FailureReason}");
+
+            await _world.Author.Api.AgentRuns.RejectAsync(run.AgentRunId, cancellationToken);
+        }
     }
 
     // the owner of a key types it into the panel of the measured server, so this program never sees it
@@ -168,7 +183,7 @@ public sealed class PlansMode
         var asked = false;
         await Wait.UntilAsync("api key in the panel", TimeSpan.FromMinutes(30), async () =>
         {
-            foreach (var key in (await _world.Author.Api.AgentOwners.GetApiKeysAsync(_world.UserId, cancellationToken)).Items)
+            foreach (var key in (await _world.Panel.ApiKeysAsync(_world.UserId, cancellationToken)).Items)
                 keys[key.ProviderName.ToLowerInvariant()] = key.ApiKeyId;
 
             var missing = providers.Where(p => !keys.ContainsKey(p)).ToList();

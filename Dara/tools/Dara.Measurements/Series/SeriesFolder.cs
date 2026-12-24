@@ -63,7 +63,7 @@ public sealed class SeriesFolder : IDisposable
                 var definition = new SeriesDefinition(Guid.NewGuid().ToString("N")[..8], mode, isTrial, DateTime.UtcNow, chosen, settings, order(chosen));
                 folder = new SeriesFolder(path, @lock, definition, new SeriesState());
                 foreach (var (name, header) in headers)
-                    folder._files[name] = SeriesFile.Create(System.IO.Path.Combine(path, name), header);
+                    folder._files[name] = SeriesFile.Create(System.IO.Path.Combine(path, name), header + "\n");
 
                 folder.SaveState();
                 WriteAtomically(definitionPath, JsonSerializer.Serialize(definition, Json));

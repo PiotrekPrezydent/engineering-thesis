@@ -24,7 +24,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Compile Include="..\Dara.DevTools\Clients\PanelApi.cs" Link="Servers\PanelApi.cs" />
         <Compile Include="..\..\src\Clients\Dara.Clients.Sdk\Plugins\Execution\Isolated\KillOnCloseJob.cs" Link="Servers\KillOnCloseJob.cs" />
         <None Update="Plans\prompts.json" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>

@@ -2,7 +2,6 @@ using Dara.Clients.Sdk;
 using Dara.Clients.Sdk.Api.Http;
 using Dara.Clients.Sdk.Configuration;
 using Dara.Clients.Sdk.State;
-using Dara.DevTools.Clients;
 using Dara.Measurements.Common;
 
 namespace Dara.Measurements.Servers;
@@ -12,24 +11,20 @@ namespace Dara.Measurements.Servers;
 public sealed class Devices : IAsyncDisposable
 {
     private readonly ServerStack _stack;
-    private readonly PanelApi _panel;
     private readonly List<DaraClient> _clients = [];
 
-    private Devices(ServerStack stack, PanelApi panel)
+    private Devices(ServerStack stack, Panel panel)
     {
         _stack = stack;
-        _panel = panel;
+        Panel = panel;
     }
 
-    public static async Task<Devices> SignInAsync(ServerStack stack)
-    {
-        var panel = new PanelApi(stack.Url);
-        if (!await panel.SignInAsync(ServerStack.AdminLogin, stack.AdminPassword))
-        {
-            panel.Dispose();
-            throw new InvalidOperationException("the panel refused the account of the measurements");
-        }
+    public Panel Panel { get; }
 
+    public static async Task<Devices> SignInAsync(ServerStack stack, CancellationToken cancellationToken)
+    {
+        var panel = new Panel(stack.Url);
+        await panel.SignInAsync(ServerStack.AdminLogin, stack.AdminPassword, cancellationToken);
         return new Devices(stack, panel);
     }
 
@@ -38,7 +33,7 @@ public sealed class Devices : IAsyncDisposable
         var folder = Path.Combine(_stack.WorkFolder, "clients", $"{Guid.NewGuid():N}");
         var client = new DaraClient(new DaraClientOptions(_stack.Url, folder) { Kind = kind, AppType = appType, Name = name }, stateStore: new MemoryState());
         _clients.Add(client);
-        var result = await client.RegisterAsync(await _panel.RegistrationCodeAsync(), cancellationToken);
+        var result = await client.RegisterAsync(await Panel.RegistrationCodeAsync(cancellationToken), cancellationToken);
         if (!result.Succeeded)
             throw new InvalidOperationException($"{name} was not registered: {result.Error}");
         if (!client.IsConnected)
@@ -64,7 +59,7 @@ public sealed class Devices : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await Task.WhenAll(_clients.Select(c => c.DisposeAsync().AsTask()));
-        _panel.Dispose();
+        Panel.Dispose();
     }
 
     // the module of the groups hears about a new client a moment after its registration

@@ -35,13 +35,14 @@ public sealed class PlanWorld : IAsyncDisposable
     }
 
     public DaraClient Author { get; private set; } = null!;
+    public Panel Panel => _devices.Panel;
     public Guid GroupId { get; private set; }
     public Guid UserId => Author.UserId!.Value;
     public IReadOnlyDictionary<(string Device, string Method, string Parameter), string?> Defaults => _defaults;
 
     public static async Task<PlanWorld> CreateAsync(ServerStack stack, AnswerKey key, Func<Task> waitForQueues, CancellationToken cancellationToken)
     {
-        var world = new PlanWorld(await Devices.SignInAsync(stack), Path.Combine(stack.WorkFolder, "data"));
+        var world = new PlanWorld(await Devices.SignInAsync(stack, cancellationToken), Path.Combine(stack.WorkFolder, "data"));
         try
         {
             await world.BuildAsync(key, waitForQueues, cancellationToken);
