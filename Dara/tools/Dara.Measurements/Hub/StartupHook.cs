@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Globalization;
-using System.Reflection;
 
 // runs inside Dara.Api: DOTNET_STARTUP_HOOKS loads this dll before Main and calls Initialize, so the class has no
 // namespace and uses only the base library. It writes the length of the hub queue every 100 ms with the clock that the
@@ -10,7 +9,6 @@ internal static class StartupHook
 {
     public const string FileVariable = "DARA_MEASUREMENTS_QUEUE_FILE";
     private const string Gauge = "dara.hub.delivery_queue.length";
-    private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
 
     public static void Initialize()
     {
@@ -25,18 +23,19 @@ internal static class StartupHook
         {
             using var file = new StreamWriter(new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite));
             using var listener = new MeterListener();
-            Func<int>? length = null;
-            listener.InstrumentPublished = (instrument, _) =>
+            listener.InstrumentPublished = (instrument, self) =>
             {
                 if (instrument.Name == Gauge)
-                    Volatile.Write(ref length, LengthOf(instrument));
+                    self.EnableMeasurementEvents(instrument);
             };
+            listener.SetMeasurementEventCallback<int>((_, length, _, _) =>
+                file.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{Stopwatch.GetTimestamp()},{length}")));
             listener.Start();
 
             for (var i = 1; ; i++)
             {
-                if (Volatile.Read(ref length) is { } read)
-                    file.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{Stopwatch.GetTimestamp()},{read()}"));
+                // asks the gauge in this thread; until the server has made it, nothing is written
+                listener.RecordObservableInstruments();
                 if (i % 10 == 0)
                     file.Flush();
                 Thread.Sleep(100);
@@ -46,24 +45,5 @@ internal static class StartupHook
         {
             Console.Error.WriteLine($"the length of the hub queue cannot be read: {e}");
         }
-    }
-
-    // the gauge itself asks the channel for its count, which a channel with a single reader does not support, so the
-    // length comes from the collection inside the channel that the gauge looks at
-    private static Func<int> LengthOf(Instrument gauge)
-    {
-        var queue = ((Delegate)Value(gauge, "_callback")).Target!;
-        var items = Value(Value(queue, "_channel"), "_items");
-        var count = items.GetType().GetProperty("Count", Private) ?? throw new MissingMemberException(items.GetType().Name, "Count");
-        return () => (int)count.GetValue(items)!;
-    }
-
-    private static object Value(object owner, string field)
-    {
-        for (var type = owner.GetType(); type is not null; type = type.BaseType)
-            if (type.GetField(field, Private | BindingFlags.DeclaredOnly)?.GetValue(owner) is { } value)
-                return value;
-
-        throw new MissingFieldException(owner.GetType().Name, field);
     }
 }
