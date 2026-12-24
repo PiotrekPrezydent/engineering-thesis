@@ -20,6 +20,7 @@ public class PluginInstallationEntityTypeConfiguration : IEntityTypeConfiguratio
         builder.Property(i => i.PluginId).IsRequired();
         builder.Property(i => i.SubscriberId).IsRequired();
         builder.Property(i => i.TargetReleaseId).IsRequired();
+        builder.Property(i => i.TargetDocumentationId).IsRequired();
         builder.HasIndex(i => new { i.SubscriberId, i.PluginId }).IsUnique().HasDatabaseName(OnePluginPerSubscriberIndex);
         builder.HasIndex(i => i.PluginId);
         builder.Ignore(i => i.Status);

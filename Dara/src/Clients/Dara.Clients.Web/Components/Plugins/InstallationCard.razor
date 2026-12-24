@@ -30,13 +30,14 @@
         {
             <div class="problem">@Installation.FailureReason</div>
         }
-        @if (Installation.IsUpdateAvailable)
+        @if (Installation.Update is { } update)
         {
             <div class="notice-info form-actions">
-                <span>A newer release is available. A plugin of another account changes only with your consent.</span>
+                <span>@(update.ReleaseId == Installation.TargetReleaseId ? "The author changed the documentation of the methods." : "A newer release is available.") A plugin of another account changes only with your consent.</span>
                 <button type="button" class="btn btn-primary btn-small @(busy ? "is-busy" : "")" disabled="@(ReadOnly || busy)"
-                        @onclick="UpdateAsync">Update</button>
+                        @onclick="() => UpdateAsync(update)">Update</button>
             </div>
+            <InstallationUpdateChanges Current="Installation.Methods" Next="update.Methods" />
         }
 
         <InstallationSettingsForm Installation="Installation" ActAs="ActAs" ReadOnly="ReadOnly" OnSaved="OnChanged" />
@@ -102,16 +103,13 @@
         }
     }
 
-    // the consent: the target becomes the current release of the plugin
-    private Task UpdateAsync() => RunAsync(async () =>
+    // the consent covers the update shown above, a newer one shows after the reload
+    private Task UpdateAsync(InstallationUpdateResponse update)
     {
-        var details = await Plugins.GetAsync(Installation.PluginId, ActAs);
-        if (!details.Ok || details.Value is null)
-            return ApiResult.Fail(details.Problem ?? ApiProblem.Local("The plugin cannot be read."));
-
-        plugin = details.Value;
-        return await Installations.ChangeTargetAsync(Installation.Id, details.Value.CurrentReleaseId, ActAs);
-    }, "Update started.");
+        // the dates of the releases come with the next parameters
+        loadedPluginId = Guid.Empty;
+        return RunAsync(() => Installations.ChangeTargetAsync(Installation.Id, update.ReleaseId, update.DocumentationId, ActAs), "Update accepted.");
+    }
 
     private Task UninstallAsync() => RunAsync(() => Installations.UninstallAsync(Installation.Id, ActAs), "Plugin uninstalled.");
 }

@@ -30,7 +30,7 @@ public static class PluginsProblems
             // removed softly looks like never there
             .Rule<StorageServerMustNotBeRemovedRule>(StatusCodes.Status404NotFound, CommonErrorCodes.NotFound)
             .Rule<PluginMustNotBeRemovedRule>(StatusCodes.Status404NotFound, CommonErrorCodes.NotFound)
-            .Rule<ReleaseMustDifferFromTargetRule>(StatusCodes.Status409Conflict, CommonErrorCodes.Conflict)
+            .Rule<TargetMustChangeRule>(StatusCodes.Status409Conflict, CommonErrorCodes.Conflict)
             .Exception<ClientCannotHostPluginsException>(StatusCodes.Status409Conflict, PluginsErrorCodes.ClientCannotHostPlugins)
             .Exception<PluginAlreadyInstalledException>(StatusCodes.Status409Conflict, PluginsErrorCodes.PluginAlreadyInstalled)
             // two parallel installs of the same plugin: the second one stops on the unique index

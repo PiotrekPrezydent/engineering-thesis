@@ -21,8 +21,8 @@ public sealed class InstallationCommands(ActingContext acting, PluginPrinter pri
         new("manifest", "manifest", "what the server tells this client to run, with the default and fixed values", ManifestAsync),
         new("install show", "install show <installationId>", "one installation with its settings and methods", ShowAsync),
         new("install", "install <pluginId>", "installs a plugin on this client", InstallAsync),
-        new("install target", "install target <installationId> <releaseId>",
-            "the consent to an update: the release the client is to have from now on", TargetAsync),
+        new("install target", "install target <installationId> <releaseId> <documentationId>",
+            "the consent to an update: the release and its documentation the client is to have from now on", TargetAsync),
         new("install disable", "install disable <installationId> <method> [--drop-outdated]", "the model does not see the method",
             DisableAsync),
         new("install enable", "install enable <installationId> <method> [--drop-outdated]", "the model sees the method again",
@@ -67,9 +67,10 @@ public sealed class InstallationCommands(ActingContext acting, PluginPrinter pri
     {
         var installationId = arguments.RequiredGuid("installationId");
         var releaseId = arguments.RequiredGuid("releaseId");
+        var documentationId = arguments.RequiredGuid("documentationId");
         arguments.End();
-        await acting.Api.Installations.ChangeTargetAsync(installationId, releaseId, cancellationToken);
-        output.Line($"installation {installationId} goes to release {releaseId}");
+        await acting.Api.Installations.ChangeTargetAsync(installationId, releaseId, documentationId, cancellationToken);
+        output.Line($"installation {installationId} goes to release {releaseId} with documentation {documentationId}");
     }
 
     private Task DisableAsync(CommandArguments arguments, CancellationToken cancellationToken)

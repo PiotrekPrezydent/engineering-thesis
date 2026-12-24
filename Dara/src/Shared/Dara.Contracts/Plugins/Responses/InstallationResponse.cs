@@ -1,7 +1,7 @@
 namespace Dara.Contracts.Plugins.Responses;
 
-// Status is one of InstallationStatuses; IsUpdateAvailable when the plugin has a newer release than the
-// target, which waits for a consent; the methods are of the target release
+// Status is one of InstallationStatuses; Update when the plugin has another release or documentation than the target, which
+// waits for a consent; the methods are of the target release with the documentation the installation accepted
 public record InstallationResponse(
     Guid Id,
     Guid PluginId,
@@ -10,7 +10,7 @@ public record InstallationResponse(
     Guid TargetReleaseId,
     Guid? InstalledReleaseId,
     string? FailureReason,
-    bool IsUpdateAvailable,
+    InstallationUpdateResponse? Update,
     bool IsPluginRemoved,
     IReadOnlyList<InstallationSettingResponse> Settings,
     IReadOnlyList<MethodResponse> Methods);

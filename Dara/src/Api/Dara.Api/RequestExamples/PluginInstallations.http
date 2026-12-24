@@ -42,12 +42,13 @@ Content-Type: application/json
 
 { "releaseId": "{{releaseId}}", "reason": "the assembly could not be loaded" }
 
-### the consent to an update: the target becomes another release of the same plugin; the current target: 409 conflict
+### the consent to an update: the target becomes another release of the same plugin or another documentation of the same
+### release, both ids are in "update" of the installation; the current target: 409 conflict
 PATCH {{host}}/plugin-installations/{{installationId}}
 Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
-{ "targetReleaseId": "{{releaseId}}" }
+{ "targetReleaseId": "{{releaseId}}", "targetDocumentationId": "{{documentationId}}" }
 
 ### the whole list of settings: a method off, a default the model may leave out, a fixed value the model never sees;
 ### a value of the wrong type or a parameter that is not configurable: 400 rule_broken, an unknown kind: 400

@@ -20,9 +20,10 @@ public sealed class InstallationsApi(PanelHttp http)
     public Task<ApiResult<CreatedResponse>> InstallAsync(Guid pluginId, Guid? actAs = null, CancellationToken cancellation = default)
         => http.PostAsync<CreatedResponse>(InstallationRoutes.Installations, new InstallPluginRequest(pluginId), cancellation, actAs);
 
-    // the consent to install another release (an update of a plugin of another account)
-    public Task<ApiResult> ChangeTargetAsync(Guid installationId, Guid targetReleaseId, Guid? actAs = null, CancellationToken cancellation = default)
-        => http.PatchAsync(InstallationRoutes.Installation(installationId), new ChangeInstallationTargetRequest(targetReleaseId), cancellation, actAs);
+    // the consent to an update of a plugin of another account: another release or only another documentation
+    public Task<ApiResult> ChangeTargetAsync(Guid installationId, Guid targetReleaseId, Guid targetDocumentationId, Guid? actAs = null,
+        CancellationToken cancellation = default)
+        => http.PatchAsync(InstallationRoutes.Installation(installationId), new ChangeInstallationTargetRequest(targetReleaseId, targetDocumentationId), cancellation, actAs);
 
     // the whole list of settings; 400 when a value does not fit the type of its parameter
     public Task<ApiResult> ChangeSettingsAsync(Guid installationId, IReadOnlyList<InstallationSettingRequest> settings, Guid? actAs = null,

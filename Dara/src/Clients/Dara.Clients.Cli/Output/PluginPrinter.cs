@@ -48,7 +48,7 @@ public sealed class PluginPrinter(ConsoleOutput output)
 
         lines.Add("  releases:");
         lines.AddRange(plugin.Releases.Select(r =>
-            $"    {r.Id} {ConsoleOutput.Time(r.UploadedAt)} sha-256 {r.Hash}{(r.Id == plugin.CurrentReleaseId ? " (current)" : "")}"));
+            $"    {r.Id} {ConsoleOutput.Time(r.UploadedAt)} sha-256 {r.Hash} documentation {r.DocumentationId}{(r.Id == plugin.CurrentReleaseId ? " (current)" : "")}"));
         lines.Add("  methods of the current release:");
         lines.AddRange(Methods(plugin.Methods, "    "));
         output.Lines(lines);
@@ -79,6 +79,14 @@ public sealed class PluginPrinter(ConsoleOutput output)
         lines.AddRange(installation.Settings.Select(s => $"    {Describe(s)}{(s.IsOutdated ? " (outdated, not used)" : "")}"));
         lines.Add("  methods of the target release:");
         lines.AddRange(Methods(installation.Methods, "    "));
+
+        // the consent covers what is printed here
+        if (installation.Update is { } update)
+        {
+            lines.Add($"  methods after the update (install target {installation.Id} {update.ReleaseId} {update.DocumentationId}):");
+            lines.AddRange(Methods(update.Methods, "    "));
+        }
+
         output.Lines(lines);
     }
 
@@ -174,8 +182,8 @@ public sealed class PluginPrinter(ConsoleOutput output)
     private static string? Notes(InstallationResponse installation)
     {
         var notes = new List<string>();
-        if (installation.IsUpdateAvailable)
-            notes.Add("a newer release waits: install target <installationId> <releaseId>");
+        if (installation.Update is { } update)
+            notes.Add($"{(update.ReleaseId == installation.TargetReleaseId ? "a new documentation" : "a newer release")} waits: install show <installationId>");
         if (installation.IsPluginRemoved)
             notes.Add("the plugin was removed");
 

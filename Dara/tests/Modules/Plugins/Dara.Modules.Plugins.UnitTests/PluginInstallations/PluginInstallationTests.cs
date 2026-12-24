@@ -91,7 +91,7 @@ public class PluginInstallationTests
         var first = _installation.InstalledReleaseId;
         _plugin.Upload(Contents('b'));
 
-        _installation.ChangeTarget(_plugin, _plugin.CurrentReleaseId);
+        _installation.ChangeTarget(_plugin, _plugin.CurrentReleaseId, _plugin.CurrentDocumentationId);
 
         Assert.Equal(InstallationStatus.Updating, _installation.Status);
         Assert.Equal(first, _installation.InstalledReleaseId);
@@ -103,7 +103,7 @@ public class PluginInstallationTests
         Confirm();
         _installation.ChangeSettings(_plugin, [new DisableMethod("Files.Save"), new DisableMethod("Files.Delete")]);
         _plugin.Upload(Contents('b', [SaveFile]));
-        _installation.ChangeTarget(_plugin, _plugin.CurrentReleaseId);
+        _installation.ChangeTarget(_plugin, _plugin.CurrentReleaseId, _plugin.CurrentDocumentationId);
 
         Confirm();
 
@@ -114,13 +114,13 @@ public class PluginInstallationTests
     [Fact]
     public void UpdateRules()
     {
-        AssertBroken<ReleaseMustDifferFromTargetRule>(() => _installation.ChangeTarget(_plugin, _installation.TargetReleaseId));
-        AssertBroken<ReleaseMustBelongToPluginRule>(() => _installation.ChangeTarget(_plugin, new PluginReleaseId(Guid.NewGuid())));
+        AssertBroken<TargetMustChangeRule>(() => _installation.ChangeTarget(_plugin, _installation.TargetReleaseId, _installation.TargetDocumentationId));
+        AssertBroken<ReleaseMustBelongToPluginRule>(() => _installation.ChangeTarget(_plugin, new PluginReleaseId(Guid.NewGuid()), _plugin.CurrentDocumentationId));
 
         _plugin.Upload(Contents('b'));
         _plugin.Remove();
 
-        AssertBroken<PluginMustNotBeRemovedRule>(() => _installation.ChangeTarget(_plugin, _plugin.CurrentReleaseId));
+        AssertBroken<PluginMustNotBeRemovedRule>(() => _installation.ChangeTarget(_plugin, _plugin.CurrentReleaseId, _plugin.CurrentDocumentationId));
     }
 
     [Fact]
@@ -129,7 +129,7 @@ public class PluginInstallationTests
         Confirm();
         var first = _installation.TargetReleaseId;
         _plugin.Upload(Contents('b'));
-        _installation.ChangeTarget(_plugin, _plugin.CurrentReleaseId);
+        _installation.ChangeTarget(_plugin, _plugin.CurrentReleaseId, _plugin.CurrentDocumentationId);
 
         AssertBroken<FailureMustConcernTargetRule>(() => _installation.ReportFailure(first, "late"));
         _installation.ReportFailure(_installation.TargetReleaseId, "missing dependency");
@@ -157,15 +157,5 @@ public class PluginInstallationTests
         AssertBroken<OneSettingPerTargetRule>(() => _installation.ChangeSettings(_plugin,
             [new DefaultParameterValue("Files.Delete", "count", "5"), new FixedParameterValue("Files.Delete", "count", "6")]));
         Assert.Equal(2, _installation.Settings.Count);
-    }
-
-    [Fact]
-    public void RepublishRaisesTheChange()
-    {
-        _installation.ClearDomainEvents();
-
-        _installation.Republish();
-
-        Assert.IsType<PluginInstallationChangedDomainEvent>(Assert.Single(_installation.DomainEvents));
     }
 }

@@ -100,7 +100,8 @@ public static class InstallationEndpoints
     private static async Task<NoContent> ChangeInstallationTargetAsync(Guid installationId, ChangeInstallationTargetRequest request,
         ActingClient acting, IPluginsModule plugins)
     {
-        await plugins.ExecuteCommandAsync(new ChangeInstallationTargetCommand(installationId, acting.ClientId, request.TargetReleaseId));
+        await plugins.ExecuteCommandAsync(new ChangeInstallationTargetCommand(installationId, acting.ClientId, request.TargetReleaseId,
+            request.TargetDocumentationId));
         return TypedResults.NoContent();
     }
 

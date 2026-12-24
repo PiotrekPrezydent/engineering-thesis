@@ -11,7 +11,7 @@ internal static class InstallationMapping
     public static InstallationDto ToDto(this PluginInstallation installation, Plugin plugin)
     {
         var target = plugin.FindRelease(installation.TargetReleaseId)!;
-        var documentation = plugin.GetDocumentationFor(target.Id);
+        var documentation = plugin.FindDocumentation(installation.TargetDocumentationId)!;
 
         return new InstallationDto(
             installation.Id.Value,
@@ -22,10 +22,24 @@ internal static class InstallationMapping
             target.Id.Value,
             installation.InstalledReleaseId?.Value,
             installation.FailureReason,
-            !plugin.IsRemoved && plugin.CurrentReleaseId != target.Id,
+            GetUpdate(installation, plugin),
             plugin.IsRemoved,
             target.ToMethodDtos(documentation),
             installation.Settings.Select(s => ToDto(s, !InstallationSettingsResolver.Fits(s, target, documentation))).ToList());
+    }
+
+    private static InstallationUpdateDto? GetUpdate(PluginInstallation installation, Plugin plugin)
+    {
+        // a documentation belongs to one release, so a new release always brings another one
+        if (plugin.IsRemoved || plugin.CurrentDocumentationId == installation.TargetDocumentationId)
+        {
+            return null;
+        }
+
+        return new InstallationUpdateDto(
+            plugin.CurrentReleaseId.Value,
+            plugin.CurrentDocumentationId.Value,
+            plugin.CurrentRelease.ToMethodDtos(plugin.FindDocumentation(plugin.CurrentDocumentationId)!));
     }
 
     private static InstallationSettingDto ToDto(InstallationSetting setting, bool isOutdated)

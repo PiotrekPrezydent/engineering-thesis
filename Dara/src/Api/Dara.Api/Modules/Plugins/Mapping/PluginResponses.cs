@@ -23,7 +23,7 @@ public static class PluginResponses
 
     public static ReleaseResponse ToResponse(this ReleaseDto release)
     {
-        return new ReleaseResponse(release.Id, release.Hash, release.UploadedAt);
+        return new ReleaseResponse(release.Id, release.Hash, release.UploadedAt, release.DocumentationId);
     }
 
     public static MethodResponse ToResponse(this MethodDto method)

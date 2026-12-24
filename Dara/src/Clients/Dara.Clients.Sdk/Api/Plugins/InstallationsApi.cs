@@ -40,11 +40,12 @@ public sealed class InstallationsApi
             new InstallPluginRequest(pluginId), cancellationToken);
     }
 
-    // the consent to an update: the release the client is to have from now on
-    public Task ChangeTargetAsync(Guid installationId, Guid targetReleaseId, CancellationToken cancellationToken = default)
+    // the consent to an update: the release and the documentation the client is to have from now on
+    public Task ChangeTargetAsync(Guid installationId, Guid targetReleaseId, Guid targetDocumentationId,
+        CancellationToken cancellationToken = default)
     {
         return _http.SendAsync(HttpMethod.Patch, InstallationRoutes.Installation(installationId),
-            new ChangeInstallationTargetRequest(targetReleaseId), cancellationToken);
+            new ChangeInstallationTargetRequest(targetReleaseId, targetDocumentationId), cancellationToken);
     }
 
     // the whole list, a setting that is not here is removed

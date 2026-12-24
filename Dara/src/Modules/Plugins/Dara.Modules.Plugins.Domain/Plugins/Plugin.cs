@@ -38,7 +38,7 @@ public class Plugin : Entity, IAggregateRoot
     public IReadOnlyList<PluginRelease> Releases => _releases.AsReadOnly();
     private List<PluginRelease> _releases;
 
-    // every release has at least one, an edit adds the next one
+    // every release has at least one, an edit adds the next one; installations keep the one they accepted, so every one stays
     public IReadOnlyList<PluginDocumentation> Documentations => _documentations.AsReadOnly();
     private List<PluginDocumentation> _documentations;
 
@@ -74,6 +74,11 @@ public class Plugin : Entity, IAggregateRoot
     public PluginRelease? FindRelease(PluginReleaseId releaseId)
     {
         return _releases.FirstOrDefault(r => r.Id == releaseId);
+    }
+
+    public PluginDocumentation? FindDocumentation(PluginDocumentationId documentationId)
+    {
+        return _documentations.FirstOrDefault(d => d.Id == documentationId);
     }
 
     // the newest one of the release, also of an older release a client still has

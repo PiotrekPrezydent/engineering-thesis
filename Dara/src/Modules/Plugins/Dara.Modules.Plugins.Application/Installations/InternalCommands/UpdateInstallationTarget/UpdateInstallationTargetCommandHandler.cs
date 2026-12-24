@@ -44,6 +44,6 @@ public class UpdateInstallationTargetCommandHandler : ICommandHandler<UpdateInst
             return;
         }
 
-        installation.ChangeTarget(plugin, releaseId);
+        installation.ChangeTarget(plugin, releaseId, plugin.CurrentDocumentationId);
     }
 }

@@ -10,9 +10,14 @@ public static class InstallationResponses
     public static InstallationResponse ToResponse(this InstallationDto installation)
     {
         return new InstallationResponse(installation.Id, installation.PluginId, installation.PluginName, installation.Status.ToString(),
-            installation.TargetReleaseId, installation.InstalledReleaseId, installation.FailureReason, installation.IsUpdateAvailable,
+            installation.TargetReleaseId, installation.InstalledReleaseId, installation.FailureReason, installation.Update?.ToResponse(),
             installation.IsPluginRemoved, installation.Settings.Select(s => s.ToResponse()).ToList(),
             installation.Methods.Select(m => m.ToResponse()).ToList());
+    }
+
+    public static InstallationUpdateResponse ToResponse(this InstallationUpdateDto update)
+    {
+        return new InstallationUpdateResponse(update.ReleaseId, update.DocumentationId, update.Methods.Select(m => m.ToResponse()).ToList());
     }
 
     public static InstallationSettingResponse ToResponse(this InstallationSettingDto setting)

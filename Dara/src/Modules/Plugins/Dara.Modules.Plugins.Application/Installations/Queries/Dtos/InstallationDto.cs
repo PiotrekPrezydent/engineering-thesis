@@ -3,7 +3,7 @@ using Dara.Modules.Plugins.Domain.PluginInstallations;
 
 namespace Dara.Modules.Plugins.Application.Installations.Queries.Dtos;
 
-// an update is available when the current release of the plugin is not the target; the methods are of the target release
+// the methods are of the target release as its accepted documentation describes them
 public record InstallationDto(
     Guid Id,
     Guid PluginId,
@@ -13,7 +13,10 @@ public record InstallationDto(
     Guid TargetReleaseId,
     Guid? InstalledReleaseId,
     string? FailureReason,
-    bool IsUpdateAvailable,
+    InstallationUpdateDto? Update,
     bool IsPluginRemoved,
     IReadOnlyList<MethodDto> Methods,
-    IReadOnlyList<InstallationSettingDto> Settings);
+    IReadOnlyList<InstallationSettingDto> Settings)
+{
+    public bool IsUpdateAvailable => Update is not null;
+}

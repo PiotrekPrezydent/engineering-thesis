@@ -1,6 +1,7 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
 using Dara.Modules.Plugins.Domain.Plugins;
+using Dara.Modules.Plugins.Domain.Plugins.Documentation;
 using Dara.Modules.Plugins.Domain.Plugins.Releases;
 
 namespace Dara.Modules.Plugins.Application.Installations.Commands.ChangeInstallationTarget;
@@ -21,6 +22,6 @@ public class ChangeInstallationTargetCommandHandler : ICommandHandler<ChangeInst
         var installation = await _installations.GetOwnedAsync(command.InstallationId, command.ClientId);
         var plugin = await _plugins.GetByIdAsync(installation.PluginId);
 
-        installation.ChangeTarget(plugin, new PluginReleaseId(command.TargetReleaseId));
+        installation.ChangeTarget(plugin, new PluginReleaseId(command.TargetReleaseId), new PluginDocumentationId(command.TargetDocumentationId));
     }
 }

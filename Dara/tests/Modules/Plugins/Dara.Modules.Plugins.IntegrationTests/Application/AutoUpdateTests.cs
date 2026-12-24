@@ -41,7 +41,7 @@ public class AutoUpdateTests
         Assert.NotEqual(releaseId, waiting.TargetReleaseId);
         Assert.True(waiting.IsUpdateAvailable);
 
-        await host.ExecuteAsync(new ChangeInstallationTargetCommand(installationId, clientId, releaseId));
+        await host.ExecuteAsync(new ChangeInstallationTargetCommand(installationId, clientId, releaseId, waiting.Update!.DocumentationId));
 
         var updating = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
         Assert.Equal((InstallationStatus.Updating, releaseId, false), (updating.Status, updating.TargetReleaseId, updating.IsUpdateAvailable));

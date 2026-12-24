@@ -232,6 +232,9 @@ namespace Dara.MigrationService.Migrations.Plugins
                     b.Property<string>("FailureReason")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<Guid?>("InstalledDocumentationId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid?>("InstalledReleaseId")
                         .HasColumnType("uniqueidentifier");
 
@@ -248,6 +251,9 @@ namespace Dara.MigrationService.Migrations.Plugins
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<Guid>("SubscriberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TargetDocumentationId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("TargetReleaseId")

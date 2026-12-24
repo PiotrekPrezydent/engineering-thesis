@@ -3,14 +3,15 @@ using Dara.Modules.Plugins.Domain.PluginInstallations.Events;
 using Dara.Modules.Plugins.Domain.PluginInstallations.Rules;
 using Dara.Modules.Plugins.Domain.PluginInstallations.Settings;
 using Dara.Modules.Plugins.Domain.Plugins;
+using Dara.Modules.Plugins.Domain.Plugins.Documentation;
 using Dara.Modules.Plugins.Domain.Plugins.Releases;
 using Dara.Modules.Plugins.Domain.Plugins.Rules;
 using Dara.Modules.Plugins.Domain.Subscribers;
 
 namespace Dara.Modules.Plugins.Domain.PluginInstallations;
 
-// one plugin of one subscriber: wanted and confirmed release and the settings of the user; descriptions and signatures are
-// read from the plugin
+// one plugin of one subscriber: wanted and confirmed release, each with the documentation the subscriber accepted, and the
+// settings of the user; the descriptions and signatures themselves are read from the plugin
 public class PluginInstallation : Entity, IAggregateRoot
 {
     public PluginInstallationId Id { get; private set; }
@@ -22,8 +23,14 @@ public class PluginInstallation : Entity, IAggregateRoot
     // set by the server, the client downloads and confirms it
     public PluginReleaseId TargetReleaseId { get; private set; }
 
+    // what the target release says to the model; a later edit of the author does not change it
+    public PluginDocumentationId TargetDocumentationId { get; private set; }
+
     // set when the client confirmed the file with a matching hash
     public PluginReleaseId? InstalledReleaseId { get; private set; }
+
+    // the model and the client get the methods as this one describes them, set together with the installed release
+    public PluginDocumentationId? InstalledDocumentationId { get; private set; }
 
     // last failure of the target release, cleared by a confirmation or a new target
     public string? FailureReason { get; private set; }
@@ -52,6 +59,7 @@ public class PluginInstallation : Entity, IAggregateRoot
         PluginId = plugin.Id;
         SubscriberId = subscriber.Id;
         TargetReleaseId = plugin.CurrentReleaseId;
+        TargetDocumentationId = plugin.CurrentDocumentationId;
         Settings = [];
 
         AddDomainEvent(new PluginInstallationCreatedDomainEvent(Id, SubscriberId, PluginId));
@@ -80,6 +88,7 @@ public class PluginInstallation : Entity, IAggregateRoot
         }
 
         InstalledReleaseId = release.Id;
+        InstalledDocumentationId = TargetDocumentationId;
         FailureReason = null;
 
         Changed();
@@ -95,16 +104,28 @@ public class PluginInstallation : Entity, IAggregateRoot
         Changed();
     }
 
-    // only the target changes, methods of the confirmed release keep working until the client confirms the new one
-    public void ChangeTarget(Plugin plugin, PluginReleaseId releaseId)
+    // a new release waits for the client, methods of the confirmed one keep working until then; another documentation of the
+    // confirmed release has nothing to download, so it counts at once
+    public void ChangeTarget(Plugin plugin, PluginReleaseId releaseId, PluginDocumentationId documentationId)
     {
         CheckPlugin(plugin);
         CheckRule(new PluginMustNotBeRemovedRule(plugin.IsRemoved));
         CheckRule(new ReleaseMustBelongToPluginRule(plugin, releaseId));
-        CheckRule(new ReleaseMustDifferFromTargetRule(TargetReleaseId, releaseId));
+        CheckRule(new DocumentationMustBelongToReleaseRule(plugin, releaseId, documentationId));
+        CheckRule(new TargetMustChangeRule(this, releaseId, documentationId));
+
+        // a file that failed stays failed with other descriptions
+        if (releaseId != TargetReleaseId)
+        {
+            FailureReason = null;
+        }
 
         TargetReleaseId = releaseId;
-        FailureReason = null;
+        TargetDocumentationId = documentationId;
+        if (InstalledReleaseId == releaseId)
+        {
+            InstalledDocumentationId = documentationId;
+        }
 
         Changed();
     }
@@ -116,7 +137,7 @@ public class PluginInstallation : Entity, IAggregateRoot
         CheckRule(new OneSettingPerTargetRule(settings));
 
         var release = plugin.FindRelease(TargetReleaseId)!;
-        var documentation = plugin.GetDocumentationFor(TargetReleaseId);
+        var documentation = plugin.FindDocumentation(TargetDocumentationId)!;
         foreach (var setting in settings)
         {
             CheckRule(new SettingMustMatchReleaseRule(release, setting));
@@ -130,12 +151,6 @@ public class PluginInstallation : Entity, IAggregateRoot
 
         Settings = settings.ToList();
 
-        Changed();
-    }
-
-    // the plugin changed what the model sees, the state goes out again
-    public void Republish()
-    {
         Changed();
     }
 

@@ -11,7 +11,8 @@ using Dara.Modules.Plugins.Integration.Tools;
 
 namespace Dara.Modules.Plugins.Application.Installations;
 
-// puts the settings of an installation on the methods of its confirmed release; the model and the client get the same
+// puts the settings of an installation on the methods of its confirmed release, as the accepted documentation describes
+// them; the model and the client get the same
 // methods, the model without the values and the client with them
 internal static class InstallationSettingsResolver
 {
@@ -45,13 +46,13 @@ internal static class InstallationSettingsResolver
     // nothing before the first confirmation
     private static IEnumerable<ResolvedMethod> Resolve(PluginInstallation installation, Plugin plugin)
     {
-        if (installation.InstalledReleaseId is not { } releaseId)
+        if (installation is not { InstalledReleaseId: { } releaseId, InstalledDocumentationId: { } documentationId })
         {
             return [];
         }
 
         var release = plugin.FindRelease(releaseId)!;
-        var documentation = plugin.GetDocumentationFor(releaseId);
+        var documentation = plugin.FindDocumentation(documentationId)!;
         return release.Methods
             .Select(m => Resolve(m, release, documentation, installation.Settings.Where(s => s.MethodKey == m.Key).ToList()))
             .OfType<ResolvedMethod>();

@@ -183,7 +183,7 @@ public static class ApiRoutes
         },
         new("PATCH", "/plugin-installations/{installationId:guid}", Session, i => $"/plugin-installations/{i.Installation}")
         {
-            Body = i => new ChangeInstallationTargetRequest(i.Release), Stranger = NotFound
+            Body = i => new ChangeInstallationTargetRequest(i.Release, Guid.NewGuid()), Stranger = NotFound
         },
         new("PUT", "/plugin-installations/{installationId:guid}/settings", Session, i => $"/plugin-installations/{i.Installation}/settings")
         {
