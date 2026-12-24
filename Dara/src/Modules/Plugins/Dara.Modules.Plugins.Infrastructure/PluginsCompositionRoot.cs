@@ -6,6 +6,7 @@ using Dara.BuildingBlocks.Infrastructure.Configuration.Mediation;
 using Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
 using Dara.BuildingBlocks.Infrastructure.Configuration.Processing;
 using Dara.BuildingBlocks.Infrastructure.Configuration.References;
+using Dara.BuildingBlocks.Infrastructure.Outbound;
 using Dara.Modules.Plugins.Application;
 using Dara.Modules.Plugins.Application.AccessControl;
 using Dara.Modules.Plugins.Application.Files;
@@ -23,8 +24,8 @@ namespace Dara.Modules.Plugins.Infrastructure;
 
 public class PluginsCompositionRoot : ModuleCompositionRootBase
 {
-    // one handler per supported type of file storage server; tests replace them with a handler in memory
-    public IReadOnlyList<IFileStorageHandler> StorageHandlers { get; init; } = SupportedFileStorage.Handlers;
+    // one handler per type of file storage server; null: the supported ones, tests give a handler in memory
+    public IReadOnlyList<IFileStorageHandler>? StorageHandlers { get; init; }
 
     protected override void ConfigureReferences(ModuleReferencesConfiguration.ModuleReferencesConfigurationBuilder builder)
     {
@@ -95,7 +96,9 @@ public class PluginsCompositionRoot : ModuleCompositionRootBase
     protected override void ConfigureServices(IServiceCollection services)
     {
         services.AddSingleton(ModuleSection.Get<PluginsOptions>() ?? new PluginsOptions());
-        services.AddSingleton<IFileStorageHandlers>(new FileStorageHandlers(StorageHandlers));
+        services.AddOutbound(ModuleSection);
+        services.AddSingleton<IFileStorageHandlers>(sp => new FileStorageHandlers(
+            StorageHandlers ?? SupportedFileStorage.Create(sp.GetRequiredService<OutboundHttpHandlerFactory>())));
         services.AddScoped<ReleaseFileStorage>();
         services.AddSingleton<IPluginAssemblyReader, MetadataPluginAssemblyReader>();
     }

@@ -11,7 +11,9 @@
 GET {{host}}/storage-servers
 Authorization: Bearer {{accessToken}}
 
-### a new server of the account; 201 with { id } and Location; a type no handler knows: 400 unknown_storage_type
+### a new server of the account; 201 with { id } and Location; a type no handler knows: 400 unknown_storage_type;
+### an address of a private network without an entry in Modules:Plugins:Outbound:AllowedPrivateHosts: 400
+### address_not_allowed (appsettings.Development.json allows localhost:5290)
 POST {{host}}/storage-servers
 Authorization: Bearer {{accessToken}}
 Content-Type: application/json
