@@ -2,8 +2,12 @@ namespace Dara.Modules.Plugins.Application.Options;
 
 public record PluginsOptions
 {
-    // a file storage server is asked for its own plugin files at most this often, and only when someone looks at it
+    // how often the default file storage server is asked for its own plugin files; a server of an account is asked after its
+    // registration and after a change of its connection
     public TimeSpan StorageServerScanInterval { get; init; } = TimeSpan.FromMinutes(10);
+
+    // the shortest time between two scans of one server, whoever asked for them
+    public TimeSpan StorageServerScanCooldown { get; init; } = TimeSpan.FromMinutes(1);
 
     // a scan queues at most this many new files, the next scan takes the rest
     public int MaxImportsPerScan { get; init; } = 200;

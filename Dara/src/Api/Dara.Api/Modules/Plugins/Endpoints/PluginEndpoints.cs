@@ -13,7 +13,6 @@ using Dara.Modules.Authorization.Application;
 using Dara.Modules.Authorization.Application.Access.Queries.LookupResources;
 using Dara.Modules.Plugins.Application;
 using Dara.Modules.Plugins.Application.AccessControl;
-using Dara.Modules.Plugins.Application.FileStorageServers.Commands.RequestStorageServerScan;
 using Dara.Modules.Plugins.Application.Plugins.Commands.AddPlugin;
 using Dara.Modules.Plugins.Application.Plugins.Commands.ChangeDocumentation;
 using Dara.Modules.Plugins.Application.Plugins.Commands.ChangePlugin;
@@ -63,8 +62,7 @@ public static class PluginEndpoints
     }
 
     // installable: the plugins the acting client may install, each with IsInstalled, none for a client that cannot have
-    // plugins. Looking at the plugins of a server (the default one without serverId) queues a scan of its files when the
-    // last one is old enough; the answer does not wait for it
+    // plugins; without serverId the plugins of every server the caller sees
     private static async Task<Results<Ok<ListResponse<PluginSummaryResponse>>, ProblemHttpResult>> GetPluginsAsync(Guid? serverId,
         bool? installable, ActingClient acting, PermissionChecker checker, IAuthorizationModule authorization, IPluginsModule plugins,
         CancellationToken cancellationToken)
@@ -72,8 +70,6 @@ public static class PluginEndpoints
         if (serverId is { } id
             && await checker.CheckAsync(acting, PluginsAuth.StorageServer, PluginsAuth.Permissions.GetStorageServer, id, cancellationToken) is { } problem)
             return problem;
-
-        await plugins.ExecuteCommandAsync(new RequestStorageServerScanCommand(serverId));
 
         var ids = await authorization.ExecuteQueryAsync<LookupResourcesQuery, IReadOnlyList<Guid>>(
             new LookupResourcesQuery(acting.ClientId, PluginsAuth.Plugin, PluginsAuth.Permissions.GetPlugin));

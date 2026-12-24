@@ -36,8 +36,8 @@ public class ScanStorageServerCommandHandler : ICommandHandler<ScanStorageServer
         var server = await _servers.GetByIdAsync(new FileStorageServerId(command.ServerId));
         var now = _timeProvider.GetUtcNow().UtcDateTime;
 
-        // requests before the first scan may have queued it more than once
-        if (!server.IsScanDue(now, _options.StorageServerScanInterval))
+        // it may be queued more than once, also by two hosts
+        if (!server.IsScanDue(now, _options.StorageServerScanCooldown))
         {
             return;
         }
@@ -51,7 +51,7 @@ public class ScanStorageServerCommandHandler : ICommandHandler<ScanStorageServer
         }
         catch (Exception exception) when (exception is FileStorageUnavailableException or UnknownFileStorageTypeException)
         {
-            // no retry, the next request after the interval scans again
+            // no retry, the next scan asks again
             _logger.LogWarning(exception, "FILE STORAGE SERVER {ServerId} WAS NOT SCANNED", command.ServerId);
             return;
         }

@@ -25,8 +25,7 @@ Content-Type: application/json
   "authConfig": "{ \"apiKey\": \"{{storageApiKey}}\" }"
 }
 
-### one server, without the credentials (hasAuthConfig instead); looking at it queues a scan of its files when the last
-### one is old enough; a server the caller does not see: 404
+### one server, without the credentials (hasAuthConfig instead); a server the caller does not see: 404
 GET {{host}}/storage-servers/{{serverId}}
 Authorization: Bearer {{accessToken}}
 

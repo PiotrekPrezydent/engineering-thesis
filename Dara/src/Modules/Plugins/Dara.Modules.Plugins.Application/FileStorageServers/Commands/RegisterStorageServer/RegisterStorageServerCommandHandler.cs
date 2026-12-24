@@ -1,6 +1,7 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.Outbound;
 using Dara.Modules.Plugins.Application.Files;
+using Dara.Modules.Plugins.Application.FileStorageServers.InternalCommands.ScanStorageServer;
 using Dara.Modules.Plugins.Domain.Common;
 using Dara.Modules.Plugins.Domain.FileStorageServers;
 
@@ -11,12 +12,15 @@ public class RegisterStorageServerCommandHandler : ICommandHandler<RegisterStora
     private readonly IFileStorageServerRepository _servers;
     private readonly IFileStorageHandlers _handlers;
     private readonly IOutboundAddressPolicy _outbound;
+    private readonly IInternalCommandScheduler _commandScheduler;
 
-    public RegisterStorageServerCommandHandler(IFileStorageServerRepository servers, IFileStorageHandlers handlers, IOutboundAddressPolicy outbound)
+    public RegisterStorageServerCommandHandler(IFileStorageServerRepository servers, IFileStorageHandlers handlers, IOutboundAddressPolicy outbound,
+        IInternalCommandScheduler commandScheduler)
     {
         _servers = servers;
         _handlers = handlers;
         _outbound = outbound;
+        _commandScheduler = commandScheduler;
     }
 
     public async Task<Guid> HandleAsync(RegisterStorageServerCommand command)
@@ -32,6 +36,7 @@ public class RegisterStorageServerCommandHandler : ICommandHandler<RegisterStora
         _outbound.EnsureMayBeSaved(new Uri(server.Url));
 
         await _servers.AddAsync(server);
+        await _commandScheduler.EnqueueAsync(new ScanStorageServerCommand(server.Id.Value));
 
         return server.Id.Value;
     }

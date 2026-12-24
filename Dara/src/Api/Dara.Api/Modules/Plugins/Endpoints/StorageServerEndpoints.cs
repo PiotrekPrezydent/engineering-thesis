@@ -12,7 +12,6 @@ using Dara.Modules.Plugins.Application.AccessControl;
 using Dara.Modules.Plugins.Application.FileStorageServers.Commands.ChangeStorageServer;
 using Dara.Modules.Plugins.Application.FileStorageServers.Commands.RegisterStorageServer;
 using Dara.Modules.Plugins.Application.FileStorageServers.Commands.RemoveStorageServer;
-using Dara.Modules.Plugins.Application.FileStorageServers.Commands.RequestStorageServerScan;
 using Dara.Modules.Plugins.Application.FileStorageServers.Queries.Dtos;
 using Dara.Modules.Plugins.Application.FileStorageServers.Queries.GetStorageServer;
 using Dara.Modules.Plugins.Application.FileStorageServers.Queries.GetStorageServers;
@@ -61,16 +60,11 @@ public static class StorageServerEndpoints
         return TypedResults.Created(StorageServerRoutes.StorageServer(serverId), new CreatedResponse(serverId));
     }
 
-    // without the credentials; looking at a server queues a scan of its files when the last one is old enough, the answer
-    // does not wait for it
+    // without the credentials
     private static async Task<Results<Ok<StorageServerResponse>, ProblemHttpResult>> GetStorageServerAsync(Guid serverId, IPluginsModule plugins)
     {
         var server = await plugins.ExecuteQueryAsync<GetStorageServerQuery, StorageServerDto?>(new GetStorageServerQuery(serverId));
-        if (server is null)
-            return ApiProblems.NotFound();
-
-        await plugins.ExecuteCommandAsync(new RequestStorageServerScanCommand(serverId));
-        return TypedResults.Ok(server.ToResponse());
+        return server is null ? ApiProblems.NotFound() : TypedResults.Ok(server.ToResponse());
     }
 
     // null leaves the field as it is

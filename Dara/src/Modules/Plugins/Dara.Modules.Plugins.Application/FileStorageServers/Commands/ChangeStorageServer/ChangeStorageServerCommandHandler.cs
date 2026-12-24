@@ -1,5 +1,6 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.Outbound;
+using Dara.Modules.Plugins.Application.FileStorageServers.InternalCommands.ScanStorageServer;
 using Dara.Modules.Plugins.Domain.FileStorageServers;
 
 namespace Dara.Modules.Plugins.Application.FileStorageServers.Commands.ChangeStorageServer;
@@ -8,11 +9,13 @@ public class ChangeStorageServerCommandHandler : ICommandHandler<ChangeStorageSe
 {
     private readonly IFileStorageServerRepository _servers;
     private readonly IOutboundAddressPolicy _outbound;
+    private readonly IInternalCommandScheduler _commandScheduler;
 
-    public ChangeStorageServerCommandHandler(IFileStorageServerRepository servers, IOutboundAddressPolicy outbound)
+    public ChangeStorageServerCommandHandler(IFileStorageServerRepository servers, IOutboundAddressPolicy outbound, IInternalCommandScheduler commandScheduler)
     {
         _servers = servers;
         _outbound = outbound;
+        _commandScheduler = commandScheduler;
     }
 
     public async Task HandleAsync(ChangeStorageServerCommand command)
@@ -27,6 +30,7 @@ public class ChangeStorageServerCommandHandler : ICommandHandler<ChangeStorageSe
         if (command.Url is not null || command.AuthConfig is not null)
         {
             server.ChangeConnection(command.Url ?? server.Url, command.AuthConfig ?? server.AuthConfig);
+            await _commandScheduler.EnqueueAsync(new ScanStorageServerCommand(command.ServerId));
         }
 
         // only a new address: a server saved before the operator closed its address can still get a new name or key

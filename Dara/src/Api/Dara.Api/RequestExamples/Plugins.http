@@ -10,7 +10,7 @@
 @otherUserId = paste-the-user-id-of-another-account
 @antiforgeryToken = paste-the-request-token-of-get-account-antiforgery
 
-### the plugins the caller sees; looking at them queues a scan of the default server (with serverId of that server)
+### the plugins the caller sees
 GET {{host}}/plugins
 Authorization: Bearer {{accessToken}}
 

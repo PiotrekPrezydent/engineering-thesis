@@ -13,10 +13,12 @@ using Dara.Modules.Plugins.Application.Files;
 using Dara.Modules.Plugins.Application.Options;
 using Dara.Modules.Plugins.Application.Releases;
 using Dara.Modules.Plugins.Infrastructure.Files;
+using Dara.Modules.Plugins.Infrastructure.FileStorageServers.Workers;
 using Dara.Modules.Plugins.Infrastructure.Persistence;
 using Dara.Modules.Plugins.Infrastructure.Releases;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using static Dara.Modules.Plugins.Application.AccessControl.PluginsAuth.Permissions;
 using static Dara.Modules.Plugins.Application.AccessControl.PluginsAuth.Relations;
 
@@ -101,5 +103,8 @@ public class PluginsCompositionRoot : ModuleCompositionRootBase
             StorageHandlers ?? SupportedFileStorage.Create(sp.GetRequiredService<OutboundHttpHandlerFactory>())));
         services.AddScoped<ReleaseFileStorage>();
         services.AddSingleton<IPluginAssemblyReader, MetadataPluginAssemblyReader>();
+
+        services.AddSingleton<DefaultStorageServerScanWorker>();
+        services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<DefaultStorageServerScanWorker>());
     }
 }
