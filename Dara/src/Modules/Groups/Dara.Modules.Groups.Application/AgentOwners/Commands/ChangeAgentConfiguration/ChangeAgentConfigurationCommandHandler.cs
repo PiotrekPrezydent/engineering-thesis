@@ -1,4 +1,5 @@
 using Dara.BuildingBlocks.Application.Commands;
+using Dara.BuildingBlocks.Application.Outbound;
 using Dara.Modules.Groups.Application.AgentOwners.Commands.AddAgentConfiguration;
 using Dara.Modules.Groups.Domain.AgentOwners;
 
@@ -8,10 +9,12 @@ namespace Dara.Modules.Groups.Application.AgentOwners.Commands.ChangeAgentConfig
 public class ChangeAgentConfigurationCommandHandler : ICommandHandler<ChangeAgentConfigurationCommand>
 {
     private readonly IAgentOwnerRepository _owners;
+    private readonly IOutboundAddressPolicy _outbound;
 
-    public ChangeAgentConfigurationCommandHandler(IAgentOwnerRepository owners)
+    public ChangeAgentConfigurationCommandHandler(IAgentOwnerRepository owners, IOutboundAddressPolicy outbound)
     {
         _owners = owners;
+        _outbound = outbound;
     }
 
     public async Task HandleAsync(ChangeAgentConfigurationCommand command)
@@ -20,8 +23,11 @@ public class ChangeAgentConfigurationCommandHandler : ICommandHandler<ChangeAgen
         var userId = new UserId(command.UserId);
         var owner = await _owners.FindByIdAsync(userId) ?? AgentOwner.Create(userId);
 
+        var endpoint = AddAgentConfigurationCommandHandler.ToEndpoint(command.Endpoint);
         owner.ChangeConfiguration(new AgentConfigurationId(command.AgentConfigurationId), command.Name, command.ProviderName,
             command.ModelName, AddAgentConfigurationCommandHandler.ToApiKeyId(command.ApiKeyId),
-            AddAgentConfigurationCommandHandler.ToEndpoint(command.Endpoint), command.SystemPrompt);
+            endpoint, command.SystemPrompt);
+        if (endpoint is not null)
+            _outbound.EnsureMayBeSaved(endpoint);
     }
 }

@@ -11,7 +11,7 @@ using Dara.Modules.Groups.Application.AgentRuns.Queries.Dtos;
 using Dara.Modules.Groups.Application.AgentRuns.Queries.GetAgentRun;
 using Dara.Modules.Groups.Infrastructure;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
-using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
+using Dara.Modules.Groups.AgentRunTests.Providers;
 using Dara.Modules.Groups.Integration.AgentRuns;
 using Dara.Modules.Groups.Integration.GroupMessages;
 using Dara.Modules.Groups.Integration.MemberToolCalls;
@@ -39,7 +39,7 @@ public sealed class AgentRunHost : IAsyncDisposable
 
     private AgentRunHost()
     {
-        Root = new GroupsCompositionRoot(new ConnectedClients(), SupportedChatClientProviders.All, GeneratorOptions);
+        Root = new GroupsCompositionRoot(new ConnectedClients(), chatClientProviders: null, GeneratorOptions);
         Root.Initialize(CreateConfiguration(), EventBus, AuthorizationCompositionRoot.GetBuilder());
         _published.SubscribeTo(EventBus);
 
@@ -47,7 +47,8 @@ public sealed class AgentRunHost : IAsyncDisposable
         _workers = scope.ServiceProvider.GetServices<IHostedService>().ToList();
     }
 
-    // no connection string keeps the module in memory; a random key protects the api keys of the accounts
+    // no connection string keeps the module in memory; a random key protects the api keys of the accounts; the endpoints of
+    // the slots may be private
     private static IConfiguration CreateConfiguration() => new ConfigurationBuilder()
         .AddInMemoryCollection(new Dictionary<string, string?>
         {
@@ -55,6 +56,11 @@ public sealed class AgentRunHost : IAsyncDisposable
             ["Messaging:Retry:MaxDelay"] = "00:00:01",
             ["Modules:Groups:ApiKeyProtection:Key"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
         })
+        .AddInMemoryCollection(Enumerable.Range(1, ProviderSlots.Count)
+            .Select(ProviderSlots.Get)
+            .Where(slot => slot.Endpoint is not null)
+            .Select(slot => KeyValuePair.Create($"Modules:Groups:Outbound:AllowedPrivateHosts:{slot.Number}",
+                (string?)$"{slot.Endpoint!.Host}:{slot.Endpoint.Port}")))
         .Build();
 
     public static async Task<AgentRunHost> StartAsync(CancellationToken cancellationToken)

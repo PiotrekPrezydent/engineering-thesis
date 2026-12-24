@@ -1,16 +1,20 @@
 using Dara.BuildingBlocks.Application.Commands;
+using Dara.BuildingBlocks.Application.Outbound;
 using Dara.Modules.Groups.Domain.AgentOwners;
 
 namespace Dara.Modules.Groups.Application.AgentOwners.Commands.AddAgentConfiguration;
 
-// the first key or configuration of an account creates its agent owner; the rules of the key and the endpoint are in it
+// the first key or configuration of an account creates its agent owner; the rules of the key and the endpoint are in it,
+// only the operator knows which private addresses are allowed
 public class AddAgentConfigurationCommandHandler : ICommandHandler<AddAgentConfigurationCommand, Guid>
 {
     private readonly IAgentOwnerRepository _owners;
+    private readonly IOutboundAddressPolicy _outbound;
 
-    public AddAgentConfigurationCommandHandler(IAgentOwnerRepository owners)
+    public AddAgentConfigurationCommandHandler(IAgentOwnerRepository owners, IOutboundAddressPolicy outbound)
     {
         _owners = owners;
+        _outbound = outbound;
     }
 
     public async Task<Guid> HandleAsync(AddAgentConfigurationCommand command)
@@ -25,6 +29,9 @@ public class AddAgentConfigurationCommandHandler : ICommandHandler<AddAgentConfi
 
         var configuration = owner.AddConfiguration(command.Name, command.ProviderName, command.ModelName, ToApiKeyId(command.ApiKeyId),
             ToEndpoint(command.Endpoint), command.SystemPrompt);
+        if (configuration.Endpoint is { } endpoint)
+            _outbound.EnsureMayBeSaved(endpoint);
+
         return configuration.Id.Value;
     }
 

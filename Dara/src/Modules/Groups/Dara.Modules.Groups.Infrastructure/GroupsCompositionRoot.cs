@@ -6,6 +6,7 @@ using Dara.BuildingBlocks.Infrastructure.Configuration.Mediation;
 using Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
 using Dara.BuildingBlocks.Infrastructure.Configuration.Processing;
 using Dara.BuildingBlocks.Infrastructure.Configuration.References;
+using Dara.BuildingBlocks.Infrastructure.Outbound;
 using Dara.Modules.Groups.Application;
 using Dara.Modules.Groups.Application.AccessControl;
 using Dara.Modules.Groups.Application.Members.Tools;
@@ -30,18 +31,17 @@ public class GroupsCompositionRoot : ModuleCompositionRootBase
     private const int ModelCallsConcurrencyLimit = 2;
 
     private readonly IClientConnections _clientConnections;
-    private readonly IReadOnlyList<IChatClientProvider> _chatClientProviders;
+    private readonly IReadOnlyList<IChatClientProvider>? _chatClientProviders;
     private readonly ExecutionPlanGeneratorOptions? _generatorOptions;
 
     // the host gives the connections of its hub, the module only reads them; the limits come from Modules:Groups
     public GroupsCompositionRoot(IClientConnections clientConnections)
     {
         _clientConnections = clientConnections;
-        _chatClientProviders = SupportedChatClientProviders.All;
     }
 
-    // tests give a scripted provider, so no test calls the api of a model provider
-    public GroupsCompositionRoot(IClientConnections clientConnections, IReadOnlyList<IChatClientProvider> chatClientProviders,
+    // tests give a scripted provider, so no test calls the api of a model provider; null: the supported ones
+    public GroupsCompositionRoot(IClientConnections clientConnections, IReadOnlyList<IChatClientProvider>? chatClientProviders,
         ExecutionPlanGeneratorOptions generatorOptions)
     {
         _clientConnections = clientConnections;
@@ -119,8 +119,9 @@ public class GroupsCompositionRoot : ModuleCompositionRootBase
     protected override void ConfigureServices(IServiceCollection services)
     {
         services.AddSingleton(_generatorOptions ?? ModuleSection.GetSection("PlanGenerator").Get<ExecutionPlanGeneratorOptions>() ?? new ExecutionPlanGeneratorOptions());
-        foreach (var provider in _chatClientProviders)
-            services.AddSingleton(provider);
+        services.AddOutbound(ModuleSection);
+        services.AddSingleton<IEnumerable<IChatClientProvider>>(sp =>
+            _chatClientProviders ?? SupportedChatClientProviders.Create(sp.GetRequiredService<OutboundHttpHandlerFactory>()));
         services.AddScoped<IExecutionPlanGenerator, ExecutionPlanGenerator>();
 
         // created now, so a missing key stops the start of the module
