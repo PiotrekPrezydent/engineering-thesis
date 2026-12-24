@@ -11,14 +11,14 @@ public static class Csv
         return string.Join(',', values.Select(Format)) + "\n";
     }
 
-    public static IEnumerable<IReadOnlyDictionary<string, string>> Read(string path)
+    public static IEnumerable<IReadOnlyDictionary<string, string>> Read(string name, Stream content)
     {
-        using var reader = new StreamReader(path);
-        var header = ReadRow(reader) ?? throw new Refusal($"{path} is empty");
+        using var reader = new StreamReader(content);
+        var header = ReadRow(reader) ?? throw new Refusal($"{name} is empty");
         while (ReadRow(reader) is { } row)
         {
             if (row.Count != header.Count)
-                throw new Refusal($"{path} has a row with {row.Count} values instead of {header.Count}");
+                throw new Refusal($"{name} has a row with {row.Count} values instead of {header.Count}");
 
             yield return header.Zip(row).ToDictionary(p => p.First, p => p.Second);
         }

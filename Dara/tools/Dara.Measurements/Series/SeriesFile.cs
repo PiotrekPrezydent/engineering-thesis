@@ -58,6 +58,20 @@ public sealed class SeriesFile : IDisposable
         }
     }
 
+    // the finished rows for a reader; a series that is still running may add more behind them
+    public static Stream ReadRecorded(string path, FileState recorded)
+    {
+        if (!File.Exists(path))
+            throw new Refusal($"{path} is missing");
+
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        var bytes = new byte[recorded.Bytes];
+        if (stream.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false) < bytes.Length || Convert.ToHexString(SHA256.HashData(bytes)) != recorded.Sha256)
+            throw new Refusal($"{path} differs from what the series recorded, it was changed by hand");
+
+        return new MemoryStream(bytes, writable: false);
+    }
+
     public void Append(string rows)
     {
         var bytes = Encoding.UTF8.GetBytes(rows);

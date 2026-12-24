@@ -1,4 +1,6 @@
+using Dara.Measurements.Analysis;
 using Dara.Measurements.Common;
+using Dara.Measurements.Hub;
 using Dara.Measurements.Plans;
 using Dara.Measurements.Series;
 
@@ -21,6 +23,12 @@ try
     {
         case "plans":
             await PlansMode.RunAsync(rest, stopping.Token);
+            return 0;
+        case "hub":
+            await HubMode.RunAsync(rest, stopping.Token);
+            return 0;
+        case "analyze":
+            AnalyzeMode.Run(rest);
             return 0;
         case "clean":
             await CleanMode.RunAsync(rest, stopping.Token);

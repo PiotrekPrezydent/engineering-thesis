@@ -1,0 +1,129 @@
+# Dara.Measurements
+
+Runs the measurements of chapter 5 of the thesis and makes its tables from the raw results:
+
+- `plans`: how often the plan of a model is right, how long planning takes and how many tokens it uses;
+- `hub`: how long a group message goes from the planned moment of sending to its signal at every client;
+- `analyze`: the tables and the data of the figures from the files of a finished (or interrupted) series;
+- `clean`: removes the databases and the work folder of a series that will not be finished.
+
+The program starts Dara itself (migrations, `Dara.Storage.Api`, `Dara.Api`) with databases `Dara_Measurements_<series>_*`
+and a work folder in `%TEMP%\dara-measurements`, and removes both when the series is finished. It never uses the databases,
+the `.env` file or the running servers of a developer.
+
+## Before a real series
+
+A real series needs a Release build of a clean export of the repository, because the build has to know its commit and
+must not have a `.env` file next to the servers. In PowerShell, from the root of the repository:
+
+```powershell
+$work = 'C:\dara-measurements'
+$commit = git rev-parse HEAD
+New-Item -ItemType Directory "$work\src"
+git archive --format=tar -o "$work\src.tar" $commit Dara
+tar -xf "$work\src.tar" -C "$work\src"
+Set-Location "$work\src\Dara"
+dotnet build tools/Dara.Measurements -c Release "-p:SourceRevisionId=$commit" "-p:DaraArtifactsPath=$work\art\"
+```
+
+A database server of its own, for example a LocalDB instance:
+
+```powershell
+sqllocaldb create DaraMeasurements -s
+$env:DARA_MEASUREMENTS_SQL = 'Server=(localdb)\DaraMeasurements;Integrated Security=true;TrustServerCertificate=true'
+$measure = "$work\art\tools\Dara.Measurements\Release\net10.0\Dara.Measurements.exe"
+```
+
+Connect the computer to power, turn off sleep and updates, close other programs. All series of the thesis use the same
+build and the same computer.
+
+## Quality of plans
+
+```powershell
+& $measure plans --model <provider>:<model> --model <provider>:<model> --out C:\repositories\engineering-thesis\thesis\data\plans
+& $measure plans --model dev --out C:\repositories\engineering-thesis\thesis\data\plans-dev
+```
+
+- The first command makes 20 prompts x 10 repetitions x 2 models of different providers in a random order, then executes
+  the prompts of the categories B and C once with each model. The second one makes 30 plans without a model, so it shows
+  the time that the system itself needs.
+- An OpenAI compatible server has its address after the name: `openai:model@https://host/v1`.
+- The program takes no key. When one is missing, it waits up to 30 minutes and names a file with the address and the
+  account of the panel of the measured server: add the key there. The key lies encrypted in the databases of the series
+  and disappears with them.
+- `--pause <ms>` waits between the attempts, for a provider with a limit of requests a minute. It does not change a result,
+  so it may differ after a resume.
+- Five errors of the provider in a row stop the program. Wait or fix the reason and start the same command again.
+- The prompts with the expected steps are in `Plans/prompts.json`.
+
+Files: `plans.csv` (one row for an attempt), `plan-times.csv` (time and tokens), `executions.csv`.
+
+## Latency of the hub
+
+```powershell
+& $measure hub --out C:\repositories\engineering-thesis\thesis\data\hub
+```
+
+- 9 settings x 5 runs in a random order: 2, 10, 25, 50 and 100 clients at 1 message a second, then 25 clients at 5, 10, 20
+  and 50 a second. Every run has a fresh start of the server and fresh databases, 30 messages of warm-up that are not
+  saved, and 200 measured ones or as many as one minute has.
+- The moments of sending are planned before the first message. A slow answer does not move the next message, and latency
+  counts from the planned moment.
+- A signal that did not come within 10 s after the last message is lost: an empty `received_ms`. A message that the server
+  did not accept has an empty `posted_ms` too.
+- The sender, the clients and the server share one computer, so there is no network in the result.
+
+Files: `hub.csv` (one row for a message and a client, about 825 thousand rows, 50 MB), `hub-runs.csv` (losses, errors and the longest
+queue of a run), `hub-outbox.csv` (time in the outbox), `hub-queue.csv` (length of the hub queue every 100 ms). The times of
+one run count from the planned moment of its first measured message.
+
+## Interrupting and going on
+
+Ctrl+C, a crash or a restart of the computer lose only the attempt or the run that was in progress. **The same command
+goes on** with the rest in the same order; the broken one is repeated from its beginning and `state.json` and the report
+name it. The program refuses to go on when anything that shapes a result differs: the code, the SQL Server, the models, the
+prompts, the numbers of runs, or a csv file changed by hand. It lists the differences and changes nothing.
+
+`clean --out <folder>` removes the databases and the work folder of a series that you give up; the results stay.
+
+## Tables
+
+```powershell
+& $measure analyze C:\repositories\engineering-thesis\thesis\data\hub
+```
+
+Writes to the folder `analysis` of the series: `summary.md` with the tables, `classes.csv` (stacked bars of the classes of
+plans), `runs.csv` and `boxplot.csv` (latency). It can be started again at any time, also in the middle of a series.
+
+- Share of right plans with the 95% interval of Wilson; pass^k is C(c,k)/C(n,k) averaged over the prompts. Errors of the
+  provider are counted apart and are not attempts.
+- A message is as late as its last receiver. A lost one is infinitely late. p95 is the nearest rank. A setting has the median
+  of the medians and of the p95 of its runs, and the largest maximum and queue.
+- The whiskers of the box plot end at the last value within 1.5 of the height of the box.
+
+## Trials
+
+`--trial` allows a Debug build, other numbers and a build without a commit. The series and its report are marked, and
+the program does not write a trial to `thesis/data`.
+
+```powershell
+& $measure plans --model dev --repetitions 1 --trial --out $work\trial\plans
+& $measure hub --points 2@1,5@10 --runs 1 --messages 30 --warm-up 5 --trial --out $work\trial\hub
+```
+
+`--points` are clients@messages a second.
+
+## What it does not measure
+
+- the time of the decision of a person, the time of a single call on a device and the cost of a separate process of a plugin;
+- a network between the computers, many instances of the server;
+- peaks of the queue shorter than 100 ms.
+
+## Afterwards
+
+```powershell
+sqllocaldb stop DaraMeasurements
+sqllocaldb delete DaraMeasurements
+```
+
+Then delete the folder with the export and the build.

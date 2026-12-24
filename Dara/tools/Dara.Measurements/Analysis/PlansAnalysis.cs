@@ -1,0 +1,117 @@
+using System.Text;
+using Dara.Measurements.Common;
+using Dara.Measurements.Plans;
+
+namespace Dara.Measurements.Analysis;
+
+// how often the plan is right, for every model and category. An error of the provider says nothing about the plan, so
+// it is not an attempt in the shares; the reports count it in a column of its own
+public static class PlansAnalysis
+{
+    private static readonly (string Id, string Name)[] Categories =
+        [("A", "A jedno wywołanie"), ("B", "B niezależne"), ("C", "C zależne"), ("D", "D wybór urządzenia"), ("E", "E brak funkcji")];
+
+    private sealed record Attempt(string RunId, string Model, string Prompt, string Class)
+    {
+        public string Category => Prompt[..1];
+        public bool IsCorrect => Class == PlanClass.Correct;
+    }
+
+    public static IReadOnlyList<(string Name, string Text)> Write(Report report, Func<string, IEnumerable<IReadOnlyDictionary<string, string>>> read)
+    {
+        var attempts = read(PlansMode.PlansFile).Select(r => new Attempt(r["run_id"], $"{r["provider"]}:{r["model"]}", r["prompt_id"], r["class"])).ToList();
+        var models = attempts.Select(a => a.Model).Distinct().Order(StringComparer.Ordinal).ToList();
+        foreach (var model in models)
+        {
+            var own = attempts.Where(a => a.Model == model).ToList();
+            var rows = Categories.Where(c => own.Any(a => a.Category == c.Id))
+                .Select(c => QualityRow(c.Name, own.Where(a => a.Category == c.Id).ToList()))
+                .Append(QualityRow("Razem", own));
+            report.Table($"Poprawność planów: {model}",
+                ["Kategoria", "Próby", "Poprawne", "Odsetek i przedział 95%", "pass^1", "pass^3", "pass^5", "Polecenia zawsze poprawne", "Błędy dostawcy"], rows);
+        }
+
+        report.Line("Próby nie obejmują błędów dostawcy. pass^k liczą tylko polecenia z co najmniej k próbami.");
+
+        var classes = new StringBuilder("model,category,class,count,attempts\n");
+        foreach (var model in models)
+            foreach (var category in Categories.Where(c => attempts.Any(a => a.Model == model && a.Category == c.Id)))
+            {
+                var own = attempts.Where(a => a.Model == model && a.Category == category.Id).ToList();
+                foreach (var name in PlanClass.All)
+                    classes.Append(Csv.Row(model, category.Id, name, own.Count(a => a.Class == name), own.Count));
+            }
+
+        report.Table("Klasy prób (dane wykresu są w classes.csv)", ["Model", .. PlanClass.All],
+            models.Select(m => new[] { m }.Concat(PlanClass.All.Select(c => $"{attempts.Count(a => a.Model == m && a.Class == c)}")).ToArray()));
+
+        WriteTimes(report, read, models, attempts.Where(a => a.Class == PlanClass.ProviderError).Select(a => a.RunId).ToHashSet());
+        WriteExecutions(report, read);
+        return [("classes.csv", classes.ToString())];
+    }
+
+    private static string[] QualityRow(string name, List<Attempt> all)
+    {
+        var attempts = all.Where(a => a.Class != PlanClass.ProviderError).ToList();
+        var correct = attempts.Count(a => a.IsCorrect);
+        var prompts = attempts.GroupBy(a => a.Prompt).Select(g => (Correct: g.Count(a => a.IsCorrect), Count: g.Count())).ToList();
+
+        // a prompt that lost an attempt to the provider did not show that it is always right
+        var planned = all.GroupBy(a => a.Prompt).Max(g => g.Count());
+        var always = prompts.Count(p => p.Correct == planned);
+        var share = "-";
+        if (attempts.Count > 0)
+        {
+            var (value, low, high) = Statistics.Wilson(correct, attempts.Count);
+            share = $"{Percent(value)}% ({Percent(low)}-{Percent(high)})";
+        }
+
+        return [name, $"{attempts.Count}", $"{correct}", share, Pass(1), Pass(3), Pass(5), $"{always} z {all.Select(a => a.Prompt).Distinct().Count()}", $"{all.Count - attempts.Count}"];
+
+        string Percent(double value) => Report.Number(value * 100);
+
+        string Pass(int k)
+        {
+            var enough = prompts.Where(p => p.Count >= k).ToList();
+            return enough.Count == 0 ? "-" : Report.Number(enough.Average(p => Statistics.PassAll(p.Correct, p.Count, k)), "0.00");
+        }
+    }
+
+    private static void WriteTimes(Report report, Func<string, IEnumerable<IReadOnlyDictionary<string, string>>> read, List<string> models, HashSet<string> providerErrors)
+    {
+        var rows = read(PlansMode.TimesFile).ToList();
+        report.Table("Koszt planowania", ["Model", "Próby", "Planowanie, mediana [s]", "Planowanie, p95 [s]", "Tokeny wejścia, średnia", "Tokeny wyjścia, średnia", "Błędy dostawcy (poza statystyką)"],
+            models.Select(model =>
+            {
+                var own = rows.Where(r => $"{r["provider"]}:{r["model"]}" == model).ToList();
+                var counted = own.Where(r => !providerErrors.Contains(r["run_id"])).ToList();
+                var times = counted.Select(r => Csv.Number(r["planning_ms"])).OfType<double>().Order().ToList();
+                return new[]
+                {
+                    model, $"{times.Count}", times.Count == 0 ? "-" : Report.Number(Statistics.Median(times) / 1000, "0.000"),
+                    times.Count == 0 ? "-" : Report.Number(Statistics.NearestRank(times, 95) / 1000, "0.000"),
+                    Mean("input_tokens"), Mean("output_tokens"), $"{own.Count - counted.Count}"
+                };
+
+                string Mean(string column)
+                {
+                    var values = counted.Select(r => Csv.Number(r[column])).OfType<double>().ToList();
+                    return values.Count == 0 || model.StartsWith("dev:", StringComparison.Ordinal) ? "nie dotyczy" : Report.Number(values.Average(), "0");
+                }
+            }));
+    }
+
+    private static void WriteExecutions(Report report, Func<string, IEnumerable<IReadOnlyDictionary<string, string>>> read)
+    {
+        var rows = read(PlansMode.ExecutionsFile).OrderBy(r => r["prompt_id"], StringComparer.Ordinal).ThenBy(r => r["model"], StringComparer.Ordinal).ToList();
+        if (rows.Count == 0)
+            return;
+
+        report.Table("Wykonania planów", ["Polecenie", "Model", "Klasa planu", "Stan", "Planowanie [s]", "Wykonanie [s]"], rows.Select(r => new[]
+        {
+            r["prompt_id"], $"{r["provider"]}:{r["model"]}", r["class"], r["status"], Seconds(r["planning_ms"]), Seconds(r["execution_ms"])
+        }));
+
+        static string Seconds(string text) => Csv.Number(text) is { } value ? Report.Number(value / 1000, "0.000") : "-";
+    }
+}
