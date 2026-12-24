@@ -47,20 +47,22 @@ public sealed class InMemoryFileStorageHandler : IFileStorageHandler
     // the bytes stored for a release hash, wherever they lie
     public byte[]? Find(string hash)
     {
-        return _files.FirstOrDefault(f => f.Key.EndsWith($"/{hash}.dll", StringComparison.Ordinal)).Value;
+        return _files.Values.FirstOrDefault(bytes => HashOf(bytes) == hash);
     }
 
     // a file changed behind the back of the module
     public void Replace(string hash, byte[] bytes)
     {
-        var key = _files.Keys.Single(k => k.EndsWith($"/{hash}.dll", StringComparison.Ordinal));
+        var key = _files.Single(f => HashOf(f.Value) == hash).Key;
         _files[key] = bytes;
     }
 
     public void Remove(string hash)
     {
-        _files.TryRemove(_files.Keys.Single(k => k.EndsWith($"/{hash}.dll", StringComparison.Ordinal)), out _);
+        _files.TryRemove(_files.Single(f => HashOf(f.Value) == hash).Key, out _);
     }
+
+    private static string HashOf(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
     private static string PathOf(FileStorageServerInfo server, string fileKey) => $"{server.Url}/{fileKey}";
 }

@@ -13,6 +13,7 @@ public class ReleaseFileStorage
     private readonly IFileStorageServerRepository _servers;
     private readonly IFileStorageHandlers _handlers;
     private readonly PluginsOptions _options;
+    private readonly List<(Guid ServerId, string FileKey)> _sentFiles = [];
 
     public ReleaseFileStorage(IFileStorageServerRepository servers, IFileStorageHandlers handlers, PluginsOptions options)
     {
@@ -21,10 +22,14 @@ public class ReleaseFileStorage
         _options = options;
     }
 
+    // release files sent in this scope, also when the server did not confirm one
+    public IReadOnlyList<(Guid ServerId, string FileKey)> SentFiles => _sentFiles;
+
     public async Task UploadAsync(Plugin plugin, PluginRelease release, byte[] content, CancellationToken cancellationToken = default)
     {
         var server = await _servers.GetByIdAsync(plugin.ServerId);
 
+        _sentFiles.Add((server.Id.Value, release.FileKey));
         await using var stream = new MemoryStream(content, writable: false);
         await _handlers.For(server.ServerTypeName).UploadAsync(FileStorageServerInfo.Of(server), release.FileKey, stream, cancellationToken);
     }
@@ -81,6 +86,12 @@ public class ReleaseFileStorage
         {
             await handler.DeleteAsync(FileStorageServerInfo.Of(server), release.FileKey, cancellationToken);
         }
+    }
+
+    // a file already gone is no error
+    public async Task DeleteAsync(FileStorageServer server, string fileKey, CancellationToken cancellationToken = default)
+    {
+        await _handlers.For(server.ServerTypeName).DeleteAsync(FileStorageServerInfo.Of(server), fileKey, cancellationToken);
     }
 
     public async Task<IReadOnlyList<StoredFile>> ListAsync(FileStorageServer server, CancellationToken cancellationToken = default)

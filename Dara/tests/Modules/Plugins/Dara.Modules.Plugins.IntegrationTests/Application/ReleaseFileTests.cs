@@ -33,7 +33,7 @@ public class ReleaseFileTests
 
         Assert.Equal(assembly, file);
         Assert.Equal(release.Hash, Convert.ToHexStringLower(SHA256.HashData(file!)));
-        Assert.Equal([$"{host.DefaultServer.Url}/users/{userId}/{pluginId}/{release.Hash}.dll"], host.Files.Keys);
+        Assert.Equal([$"{host.DefaultServer.Url}/users/{userId}/{pluginId}/{release.Id}.dll"], host.Files.Keys);
     }
 
     [Fact]

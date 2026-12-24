@@ -29,7 +29,8 @@ public class UploadReleaseCommandHandler : ICommandHandler<UploadReleaseCommand,
 
         plugin.UploadRelease(server, contents, command.Documentation);
 
-        // the release is saved after the handler, so a failed upload leaves no release without a file
+        // the release is saved after the handler, so a failed upload leaves no release without a file, and a failed save
+        // queues the removal of the file
         await _files.UploadAsync(plugin, plugin.CurrentRelease, command.Assembly);
 
         return plugin.CurrentReleaseId.Value;

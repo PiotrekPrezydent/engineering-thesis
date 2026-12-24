@@ -1,5 +1,6 @@
 using Dara.BuildingBlocks.Infrastructure.AccessControl;
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
+using Dara.BuildingBlocks.Infrastructure.Common.Types;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Configuration.DataAccess;
 using Dara.BuildingBlocks.Infrastructure.Configuration.Mediation;
@@ -7,6 +8,7 @@ using Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
 using Dara.BuildingBlocks.Infrastructure.Configuration.Processing;
 using Dara.BuildingBlocks.Infrastructure.Configuration.References;
 using Dara.BuildingBlocks.Infrastructure.Outbound;
+using Dara.BuildingBlocks.Infrastructure.Processing.DomainEvents;
 using Dara.Modules.Plugins.Application;
 using Dara.Modules.Plugins.Application.AccessControl;
 using Dara.Modules.Plugins.Application.Files;
@@ -50,7 +52,9 @@ public class PluginsCompositionRoot : ModuleCompositionRootBase
 
     protected override void ConfigureProcessing(ModuleProcessingConfiguration.ModuleProcessingConfigurationBuilder builder)
     {
-        AddStandardProcessing(builder);
+        builder
+            .WithCommandExecutor(ITypeKey<UnusedFileCleaningCommandExecutor>.Instance)
+            .WithDomainEventDispatcher(ITypeKey<DomainEventsDispatcher>.Instance);
     }
 
     protected override void ConfigureMessaging(ModuleMessagingConfiguration.ModuleMessagingConfigurationBuilder builder)

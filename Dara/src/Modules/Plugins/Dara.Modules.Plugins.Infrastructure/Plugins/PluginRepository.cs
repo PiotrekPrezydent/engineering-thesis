@@ -31,6 +31,11 @@ public class PluginRepository : IPluginRepository
         return await Plugins().Where(p => p.ServerId == serverId && p.OwnerId == ownerId).ToListAsync();
     }
 
+    public async Task<bool> HasReleaseFileAsync(FileStorageServerId serverId, string fileKey)
+    {
+        return await _context.Plugins.AnyAsync(p => p.ServerId == serverId && p.Releases.Any(r => r.FileKey == fileKey));
+    }
+
     public async Task<int> CountLiveOnServerAsync(FileStorageServerId serverId)
     {
         return await _context.Plugins.CountAsync(p => p.ServerId == serverId && !p.IsRemoved);

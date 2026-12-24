@@ -15,7 +15,7 @@ public class PluginTests
         var release = Assert.Single(plugin.Releases);
         Assert.Equal(release.Id, plugin.CurrentReleaseId);
         Assert.Equal(Hash('a'), release.Hash);
-        Assert.Equal($"users/{plugin.OwnerId.Value}/{plugin.Id.Value}/{Hash('a')}.dll", release.FileKey);
+        Assert.Equal($"users/{plugin.OwnerId.Value}/{plugin.Id.Value}/{release.Id.Value}.dll", release.FileKey);
         Assert.Equal(["Files.Save"], release.Methods.Select(m => m.Key));
         Assert.False(plugin.IsRemoved);
         var created = Assert.IsType<PluginCreatedDomainEvent>(Assert.Single(plugin.DomainEvents));

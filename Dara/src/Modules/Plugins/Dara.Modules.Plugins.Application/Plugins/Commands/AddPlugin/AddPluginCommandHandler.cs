@@ -33,7 +33,7 @@ public class AddPluginCommandHandler : ICommandHandler<AddPluginCommand, Guid>
         var plugin = Plugin.Create(server, ownerId, await _plugins.GetByOwnerOnServerAsync(server.Id, ownerId), command.Name,
             command.Description, contents, command.Documentation);
 
-        // the file goes to the server before the release is saved, a file without a release is harmless
+        // the file goes to the server before the release is saved, a failed save queues the removal of the file
         await _files.UploadAsync(plugin, plugin.CurrentRelease, command.Assembly);
 
         await _plugins.AddAsync(plugin);

@@ -14,7 +14,9 @@ public class PluginRelease : Entity
     // sha-256 in lowercase hex of the stored file
     public string Hash { get; private set; }
 
-    // the path of the file on the server of the plugin, users/<owner id>/<plugin id>/<hash>.dll
+    // the path of the file on the server of the plugin, users/<owner id>/<plugin id>/<release id>.dll; of this
+    // release alone, so the file of a failed upload can go while the same bytes are uploaded again. Older releases have the
+    // hash in place of the id
     public string FileKey { get; private set; }
 
     public DateTime UploadedAt { get; private set; }
@@ -30,7 +32,7 @@ public class PluginRelease : Entity
     {
         Id = new PluginReleaseId(Guid.NewGuid());
         Hash = contents.Hash.ToLowerInvariant();
-        FileKey = $"{UploadsFolder}{ownerId.Value}/{pluginId.Value}/{Hash}.dll";
+        FileKey = $"{UploadsFolder}{ownerId.Value}/{pluginId.Value}/{Id.Value}.dll";
         UploadedAt = DateTime.UtcNow;
         Methods = contents.Methods.ToList();
     }

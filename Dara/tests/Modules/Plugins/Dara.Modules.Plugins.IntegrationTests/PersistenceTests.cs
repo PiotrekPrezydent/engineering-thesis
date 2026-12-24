@@ -204,6 +204,6 @@ public class PersistenceTests
         Assert.Equal(("Test storage", "memory", "http://memory.test/dara-plugins", "{}"), (server.Name, server.ServerTypeName, server.Url, server.AuthConfig));
 
         var release = (await new PluginRepository(context).GetByIdAsync(saved.Id)).CurrentRelease;
-        Assert.Equal($"users/{saved.OwnerId.Value}/{saved.Id.Value}/{new string('a', 64)}.dll", release.FileKey);
+        Assert.Equal($"users/{saved.OwnerId.Value}/{saved.Id.Value}/{release.Id.Value}.dll", release.FileKey);
     }
 }

@@ -12,6 +12,9 @@ public interface IPluginRepository : IRepository
     // removed plugins too, the name rule skips them
     Task<IReadOnlyList<Plugin>> GetByOwnerOnServerAsync(FileStorageServerId serverId, UserId ownerId);
 
+    // also a release of a removed plugin, whose files have a cleaning of their own
+    Task<bool> HasReleaseFileAsync(FileStorageServerId serverId, string fileKey);
+
     // plugins of every owner that were not removed
     Task<int> CountLiveOnServerAsync(FileStorageServerId serverId);
 }
