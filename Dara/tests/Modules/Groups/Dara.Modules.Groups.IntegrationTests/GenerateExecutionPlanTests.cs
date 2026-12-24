@@ -101,7 +101,7 @@ public class GenerateExecutionPlanTests
         var runId = await StartAsync(host, scenario);
         var failed = await host.WaitForPublishedAsync<ExecutionPlanGenerationFailedIntegrationEvent>(e => e.AgentRunId == runId, "failure");
 
-        Assert.Equal("the model provider failed: bad key ***", failed.Reason);
+        Assert.Equal("the model provider failed", failed.Reason);
         var events = host.Published.Select(e => JsonSerializer.Serialize(e, e.GetType()));
         var outbox = await host.ReadAsync(async readModel => await readModel.Query<OutboxMessage>().Select(m => m.Content).ToListAsync());
         var runs = (await scenario.ReadRunsAsync(host)).Select(r => JsonSerializer.Serialize(new { r.Configuration, r.FailureReason }));

@@ -71,11 +71,10 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
         {
             return Failed($"the model did not finish the plan within {_options.TimeoutSeconds} s");
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            // the provider message can repeat the request, so the key is cut out of it
-            var reason = Redact($"the model provider failed: {exception.Message}", request.ApiKey);
-            _logger.LogWarning("plan generation failed: {Reason}", reason);
+            var reason = ProviderFailureReason.Of(exception);
+            _logger.LogWarning("plan generation failed: {Reason} ({Failure})", reason, ProviderFailureReason.Describe(exception));
             return Failed(reason);
         }
     }
@@ -163,10 +162,5 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
     {
         var trimmed = text.Trim();
         return trimmed.Length <= MaxAnswerLength ? trimmed : trimmed[..MaxAnswerLength] + "...";
-    }
-
-    private static string Redact(string text, string? apiKey)
-    {
-        return string.IsNullOrEmpty(apiKey) ? text : text.Replace(apiKey, "***", StringComparison.Ordinal);
     }
 }

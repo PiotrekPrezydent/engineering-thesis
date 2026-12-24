@@ -142,7 +142,7 @@ public class ExecutionPlanGeneratorTests
 
         var failed = Assert.IsType<PlanGenerationFailed>(await GenerateAsync(generator));
 
-        Assert.Equal("the model provider failed: bad request for key ***", failed.Reason);
+        Assert.Equal("the model provider failed", failed.Reason);
     }
 
     [Fact]
