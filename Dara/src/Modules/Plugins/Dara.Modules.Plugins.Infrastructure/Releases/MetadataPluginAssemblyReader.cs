@@ -1,4 +1,6 @@
 using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using Dara.Modules.Plugins.Application.Releases;
@@ -14,28 +16,28 @@ namespace Dara.Modules.Plugins.Infrastructure.Releases;
 public sealed class MetadataPluginAssemblyReader : IPluginAssemblyReader
 {
     // the shared framework of the running server, only Microsoft.NETCore.App
-    private static readonly Lazy<string[]> FrameworkPaths =
-        new(() => Directory.GetFiles(RuntimeEnvironment.GetRuntimeDirectory(), "*.dll"));
+    private static readonly Lazy<FrameworkAssemblies> Framework = new(ReadFramework);
 
     public AssemblyReadResult Read(byte[] assembly)
     {
         var hash = Convert.ToHexStringLower(SHA256.HashData(assembly));
+        var framework = Framework.Value;
 
         try
         {
-            return ReadAssembly(assembly, hash);
+            return ReadAssembly(assembly, hash, framework);
         }
-        catch (Exception exception) when (exception is BadImageFormatException or FileNotFoundException or FileLoadException
-                                              or TypeLoadException or ReflectionTypeLoadException or NotSupportedException)
+        // only the bytes of the file are read here, and broken metadata throws nearly any exception (InvalidCast,
+        // IndexOutOfRange, ...), so each of them is about the file
+        catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             return Rejected($"the file cannot be read: {exception.Message}");
         }
     }
 
-    private static AssemblyReadResult ReadAssembly(byte[] bytes, string hash)
+    private static AssemblyReadResult ReadAssembly(byte[] bytes, string hash, FrameworkAssemblies framework)
     {
-        var frameworkNames = FrameworkPaths.Value.Select(Path.GetFileNameWithoutExtension).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        using var context = new MetadataLoadContext(new PathAssemblyResolver(FrameworkPaths.Value));
+        using var context = new MetadataLoadContext(new PathAssemblyResolver(framework.Paths));
 
         Assembly assembly;
         try
@@ -48,14 +50,14 @@ public sealed class MetadataPluginAssemblyReader : IPluginAssemblyReader
         }
 
         var name = assembly.GetName().Name!;
-        if (frameworkNames.Contains(name))
+        if (framework.Names.Contains(name))
         {
             return Rejected($"assembly name {name} is a name of .NET");
         }
 
         // a signature with a type of such an assembly throws only when its parameters are read, so this goes first
         var references = assembly.GetReferencedAssemblies()
-            .Where(r => !frameworkNames.Contains(r.Name!))
+            .Where(r => !framework.Names.Contains(r.Name!))
             .Select(r => $"reference outside .NET: {r.Name}, a plugin is one .dll using only .NET")
             .ToList();
         if (references.Count > 0)
@@ -89,6 +91,19 @@ public sealed class MetadataPluginAssemblyReader : IPluginAssemblyReader
         return problems.Count > 0
             ? new AssemblyRejected(problems)
             : new AssemblyRead(new AssemblyContents(hash, methods));
+    }
+
+    // the directory of the runtime also has native libraries, whose names are free for a plugin
+    private static FrameworkAssemblies ReadFramework()
+    {
+        var paths = Directory.GetFiles(RuntimeEnvironment.GetRuntimeDirectory(), "*.dll").Where(IsManaged).ToArray();
+        return new FrameworkAssemblies(paths, paths.Select(p => Path.GetFileNameWithoutExtension(p)).ToHashSet(StringComparer.OrdinalIgnoreCase));
+    }
+
+    private static bool IsManaged(string path)
+    {
+        using var file = new PEReader(File.OpenRead(path));
+        return file.HasMetadata && file.GetMetadataReader().IsAssembly;
     }
 
     // public, non-abstract, non-generic classes with a public parameterless constructor, other classes are helpers of the
@@ -206,4 +221,6 @@ public sealed class MetadataPluginAssemblyReader : IPluginAssemblyReader
     {
         return new AssemblyRejected([problem]);
     }
+
+    private sealed record FrameworkAssemblies(string[] Paths, HashSet<string> Names);
 }
