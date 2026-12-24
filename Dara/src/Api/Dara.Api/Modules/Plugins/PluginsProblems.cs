@@ -26,6 +26,7 @@ public static class PluginsProblems
             .Rule<ReleaseMustDifferFromEarlierRule>(StatusCodes.Status409Conflict, PluginsErrorCodes.ReleaseExists)
             .Rule<ServerWithPluginsCannotBeRemovedRule>(StatusCodes.Status409Conflict, PluginsErrorCodes.StorageServerInUse)
             .Rule<DefaultServerCannotBeRemovedRule>(StatusCodes.Status409Conflict, PluginsErrorCodes.DefaultStorageServer)
+            .Rule<StorageServerMustNotBeScannedRecentlyRule>(StatusCodes.Status409Conflict, PluginsErrorCodes.StorageServerScannedRecently)
             // removed softly looks like never there
             .Rule<StorageServerMustNotBeRemovedRule>(StatusCodes.Status404NotFound, CommonErrorCodes.NotFound)
             .Rule<PluginMustNotBeRemovedRule>(StatusCodes.Status404NotFound, CommonErrorCodes.NotFound)

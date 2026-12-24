@@ -8,8 +8,8 @@ namespace Dara.MigrationService.Seeding;
 
 // --seed dev: five accounts with one password, a computer of alice that runs plugins, her agent configurations and her
 // group "Dom" with bob and that computer. No plugins and installations: Dara.Api scans the default server in the
-// background and adds the plugins of the build to ServerAdmin. The agent is Gemini with Seed__Providers__Gemini__ApiKey, else the dev provider,
-// which answers without a model and a key
+// background and adds the plugins of the build to ServerAdmin. The agent is Gemini with Seed__Providers__Gemini__ApiKey,
+// else the dev provider, which answers without a model and a key
 public sealed class DevSeeder : ISeeder
 {
     private const string PasswordKey = "Seed:Accounts:Password";

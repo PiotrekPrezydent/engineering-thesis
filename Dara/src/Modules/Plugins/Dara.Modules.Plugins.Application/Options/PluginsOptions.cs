@@ -3,7 +3,7 @@ namespace Dara.Modules.Plugins.Application.Options;
 public record PluginsOptions
 {
     // how often the default file storage server is asked for its own plugin files; a server of an account is asked after its
-    // registration and after a change of its connection
+    // registration, after a change of its connection and when its owner wants it
     public TimeSpan StorageServerScanInterval { get; init; } = TimeSpan.FromMinutes(10);
 
     // the shortest time between two scans of one server, whoever asked for them

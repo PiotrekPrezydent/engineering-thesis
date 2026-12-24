@@ -24,13 +24,23 @@ public class RequestStorageServerScanCommandHandler : ICommandHandler<RequestSto
 
     public async Task HandleAsync(RequestStorageServerScanCommand command)
     {
-        var server = command.ServerId is { } serverId
-            ? await _servers.GetByIdAsync(new FileStorageServerId(serverId))
-            : await _servers.GetDefaultAsync();
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
 
-        if (server.IsScanDue(_timeProvider.GetUtcNow().UtcDateTime, _options.StorageServerScanInterval))
+        FileStorageServer server;
+        if (command.ServerId is { } serverId)
         {
-            await _commandScheduler.EnqueueAsync(new ScanStorageServerCommand(server.Id.Value));
+            server = await _servers.GetByIdAsync(new FileStorageServerId(serverId));
+            server.EnsureMayBeScanned(now, _options.StorageServerScanCooldown);
         }
+        else
+        {
+            server = await _servers.GetDefaultAsync();
+            if (!server.IsScanDue(now, _options.StorageServerScanInterval))
+            {
+                return;
+            }
+        }
+
+        await _commandScheduler.EnqueueAsync(new ScanStorageServerCommand(server.Id.Value));
     }
 }

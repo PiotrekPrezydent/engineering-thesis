@@ -9,4 +9,7 @@ public static class StorageServerRoutes
 
     public const string StorageServerTemplate = "/{serverId:guid}";
     public static string StorageServer(Guid serverId) => $"{Prefix}/{serverId}";
+
+    public const string ScanTemplate = "/{serverId:guid}/scan";
+    public static string Scan(Guid serverId) => $"{Prefix}/{serverId}/scan";
 }

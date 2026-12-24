@@ -102,12 +102,19 @@ public class FileStorageServer : Entity, IAggregateRoot
         AddDomainEvent(new StorageServerRemovedDomainEvent(Id));
     }
 
+    // for a scan somebody asked for
+    public void EnsureMayBeScanned(DateTime now, TimeSpan cooldown)
+    {
+        CheckRule(new StorageServerMustNotBeRemovedRule(IsRemoved));
+        CheckRule(new StorageServerMustNotBeScannedRecentlyRule(LastScannedAt, now, cooldown));
+    }
+
     public bool IsScanDue(DateTime now, TimeSpan interval)
     {
         return !IsRemoved && (LastScannedAt is null || now - LastScannedAt >= interval);
     }
 
-    // a failed scan counts too, so a server that is down is not asked on every request
+    // a failed scan counts too, so a server that is down is not asked at every check
     public void MarkScanned(DateTime now)
     {
         CheckRule(new StorageServerMustNotBeRemovedRule(IsRemoved));

@@ -9,6 +9,8 @@ public static class PluginsErrorCodes
     public const string StorageServerInUse = "storage_server_in_use";
     // 409, the default storage server cannot be removed
     public const string DefaultStorageServer = "default_storage_server";
+    // 409, the storage server was scanned a moment ago
+    public const string StorageServerScannedRecently = "storage_server_scanned_recently";
 
     // 400, the uploaded file is not a valid plugin, the "problems" field lists what is wrong with it
     public const string PluginRejected = "plugin_rejected";

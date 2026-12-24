@@ -12,6 +12,7 @@ using Dara.Modules.Plugins.Application.AccessControl;
 using Dara.Modules.Plugins.Application.FileStorageServers.Commands.ChangeStorageServer;
 using Dara.Modules.Plugins.Application.FileStorageServers.Commands.RegisterStorageServer;
 using Dara.Modules.Plugins.Application.FileStorageServers.Commands.RemoveStorageServer;
+using Dara.Modules.Plugins.Application.FileStorageServers.Commands.RequestStorageServerScan;
 using Dara.Modules.Plugins.Application.FileStorageServers.Queries.Dtos;
 using Dara.Modules.Plugins.Application.FileStorageServers.Queries.GetStorageServer;
 using Dara.Modules.Plugins.Application.FileStorageServers.Queries.GetStorageServers;
@@ -35,6 +36,8 @@ public static class StorageServerEndpoints
             .RequirePermission(PluginsAuth.StorageServer, PluginsAuth.Permissions.ChangeStorageServer, "serverId");
         servers.MapDelete(StorageServerRoutes.StorageServerTemplate, RemoveStorageServerAsync)
             .RequirePermission(PluginsAuth.StorageServer, PluginsAuth.Permissions.RemoveStorageServer, "serverId");
+        servers.MapPost(StorageServerRoutes.ScanTemplate, ScanStorageServerAsync)
+            .RequirePermission(PluginsAuth.StorageServer, PluginsAuth.Permissions.ChangeStorageServer, "serverId");
 
         return app;
     }
@@ -79,5 +82,13 @@ public static class StorageServerEndpoints
     {
         await plugins.ExecuteCommandAsync(new RemoveStorageServerCommand(serverId));
         return TypedResults.NoContent();
+    }
+
+    // new plugin files show up in the list of plugins later, the answer does not wait for them; soon after the last scan
+    // 409 storage_server_scanned_recently
+    private static async Task<Accepted> ScanStorageServerAsync(Guid serverId, IPluginsModule plugins)
+    {
+        await plugins.ExecuteCommandAsync(new RequestStorageServerScanCommand(serverId));
+        return TypedResults.Accepted((string?)null);
     }
 }
