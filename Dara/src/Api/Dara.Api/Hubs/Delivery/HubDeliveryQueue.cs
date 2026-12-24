@@ -10,9 +10,11 @@ public sealed class HubDeliveryQueue
 {
     private static readonly Meter Meter = new("Dara.Api.Hub");
 
+    // only HubDeliveryWorker reads, but a channel with SingleReader = true cannot count its items and the metric would
+    // throw at every read
     private readonly Channel<HubDelivery> _channel = Channel.CreateUnbounded<HubDelivery>(new UnboundedChannelOptions
     {
-        SingleReader = true,
+        SingleReader = false,
         SingleWriter = false
     });
 
