@@ -10,7 +10,8 @@ namespace Dara.Modules.Authorization.IntegrationTests;
 // Every call here is refused, so the tests share one world
 public class WhoSharesAccessTests(AccessWorld world) : IClassFixture<AccessWorld>
 {
-    // they see the plugin, so the refusal says why: a device of its owner, its reader and the owner of its server
+    // they see the plugin, so the refusal says why: a device of its owner, its reader and the owner of its server. It says
+    // the same about an account without the access, so they do not learn who has it
     [Theory]
     [InlineData(CleosPhone)]
     [InlineData(DansPanel)]
@@ -19,6 +20,7 @@ public class WhoSharesAccessTests(AccessWorld world) : IClassFixture<AccessWorld
     {
         await AssertBrokenAsync<GranterMustManageAccessRule>(() => world.GrantAsync(caller, CleosPlugin, "reader", User, Emil));
         await AssertBrokenAsync<GranterMustManageAccessRule>(() => world.RevokeAsync(caller, CleosPlugin, "reader", User, Dan));
+        await AssertBrokenAsync<GranterMustManageAccessRule>(() => world.RevokeAsync(caller, CleosPlugin, "reader", User, Emil));
         await AssertBrokenAsync<GranterMustManageAccessRule>(() => world.ReadRelationsAsync(caller, CleosPlugin));
 
         await AssertReadersAreTheSameAsync();
