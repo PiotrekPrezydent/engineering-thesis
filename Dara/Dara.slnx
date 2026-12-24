@@ -86,6 +86,7 @@
     <Project Path="tests/Dara.Testing/Dara.Testing.csproj" />
   </Folder>
   <Folder Name="/Tests/Api/">
+    <Project Path="tests/Api/Dara.Api.IntegrationTests/Dara.Api.IntegrationTests.csproj" />
     <Project Path="tests/Api/Dara.Storage.Api.Tests/Dara.Storage.Api.Tests.csproj" />
   </Folder>
   <Folder Name="/Tests/BuildingBlocks/">

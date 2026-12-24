@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <RootNamespace>Dara.Api.IntegrationTests</RootNamespace>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+        <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.16" />
+        <PackageReference Include="xunit.v3" Version="4.0.3" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="Xunit" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\Dara.Testing\Dara.Testing.csproj" />
+        <ProjectReference Include="..\..\..\src\Api\Dara.Api\Dara.Api.csproj" />
+        <!-- built and copied next to the tests, which upload it as a file and never run it -->
+        <ProjectReference Include="..\..\..\plugins\Dara.Plugins.Randomizer\Dara.Plugins.Randomizer.csproj" />
+    </ItemGroup>
+
+    <!-- the api copies its .env (secrets of a local run) to its output; it must not come to the tests, which set every
+         value themselves -->
+    <Target Name="SkipEnvFile" BeforeTargets="_CopyOutOfDateSourceItemsToOutputDirectory;_CopyOutOfDateSourceItemsToOutputDirectoryAlways">
+        <ItemGroup>
+            <_SourceItemsToCopyToOutputDirectory Remove="@(_SourceItemsToCopyToOutputDirectory)" Condition="'%(Filename)%(Extension)' == '.env'" />
+            <_SourceItemsToCopyToOutputDirectoryAlways Remove="@(_SourceItemsToCopyToOutputDirectoryAlways)" Condition="'%(Filename)%(Extension)' == '.env'" />
+        </ItemGroup>
+    </Target>
+
+</Project>

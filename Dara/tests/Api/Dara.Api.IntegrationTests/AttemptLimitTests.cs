@@ -1,0 +1,92 @@
+using Dara.Api.IntegrationTests.Hosting;
+using Dara.Contracts.Groups.Requests;
+using Dara.Contracts.Groups.Responses;
+using Dara.Contracts.Groups.Routes;
+using Dara.Contracts.Identity.Requests;
+using Dara.Contracts.Identity.Routes;
+using Dara.Contracts.Identity.Values;
+
+namespace Dara.Api.IntegrationTests;
+
+// ten attempts in a minute, so nobody guesses a password or a code; every test has its own host, because the attempts
+// of one address are counted together
+public class AttemptLimitTests
+{
+    private const int Limit = 10;
+
+    [Theory]
+    [InlineData("anna")]
+    // the same for a login nobody has, so the limit does not say which accounts exist
+    [InlineData("nobody")]
+    public async Task EleventhPasswordInAMinuteIsNotEvenChecked(string login)
+    {
+        await using var host = await TestHost.StartWithAttemptLimitsAsync(TestContext.Current.CancellationToken);
+        await host.RegisterAccountAsync("ben");
+        var attempts = 0;
+        if (login == "anna")
+        {
+            // a right password is an attempt too
+            await host.RegisterAccountAsync("anna");
+            attempts = 1;
+        }
+
+        for (; attempts < Limit; attempts++)
+            (await SignInAsync(host, login, "wrong password")).ShouldBe(401, "invalid_credentials");
+
+        ShouldBeTooMany(await SignInAsync(host, login, TestHost.Password));
+        // another way to write the same login gives no new attempts
+        ShouldBeTooMany(await SignInAsync(host, login.ToUpperInvariant(), TestHost.Password));
+        // the mistakes of one person do not stop the others at the same address
+        (await SignInAsync(host, "ben", TestHost.Password)).ShouldBe(204);
+    }
+
+    [Fact]
+    public async Task CodesOfDevicesShareTheAttemptsOfAnAddress()
+    {
+        await using var host = await TestHost.StartWithAttemptLimitsAsync(TestContext.Current.CancellationToken);
+
+        for (var attempt = 0; attempt < Limit; attempt++)
+        {
+            if (attempt % 2 == 0)
+                (await RegisterAsync(host)).ShouldBe(401, "invalid_registration_code");
+            else
+                (await host.Anonymous.PostAsync(AuthRoutes.ClientLogin, new SignInClientRequest("wrong"))).ShouldBe(401, "invalid_login_code");
+        }
+
+        ShouldBeTooMany(await RegisterAsync(host));
+        ShouldBeTooMany(await host.Anonymous.PostAsync(AuthRoutes.ClientLogin, new SignInClientRequest("wrong")));
+    }
+
+    [Fact]
+    public async Task JoinCodesAreCountedForTheWholeAccount()
+    {
+        await using var host = await TestHost.StartWithAttemptLimitsAsync(TestContext.Current.CancellationToken);
+        var owner = await host.RegisterAccountAsync("anna");
+        var guesser = await host.RegisterAccountAsync("ben");
+        var phone = await host.RegisterDeviceAsync(guesser, "Phone");
+        var laptop = await host.RegisterDeviceAsync(guesser, "Laptop");
+        var other = await host.RegisterAccountAsync("carol");
+        var group = (await owner.Panel.PostAsync(GroupRoutes.Groups, new CreateGroupRequest("Holidays"))).Read<CreateGroupResponse>();
+
+        for (var attempt = 0; attempt < Limit; attempt++)
+            (await JoinAsync(phone.Caller, "wrong")).ShouldBe(403, "invalid_join_code");
+
+        ShouldBeTooMany(await JoinAsync(phone.Caller, group.JoinCode));
+        ShouldBeTooMany(await JoinAsync(laptop.Caller, group.JoinCode));
+        (await JoinAsync(other.Panel, group.JoinCode)).ShouldBe(204);
+
+        Task<Answer> JoinAsync(Caller caller, string code) => caller.PostAsync(GroupRoutes.Join(group.GroupId), new JoinGroupRequest(code));
+    }
+
+    private static void ShouldBeTooMany(Answer answer)
+    {
+        answer.ShouldBe(429, "too_many_requests");
+        Assert.InRange(answer.RetryAfter!.Value, TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(1));
+    }
+
+    private static Task<Answer> SignInAsync(TestHost host, string login, string password) =>
+        host.Anonymous.PostAsync(AuthRoutes.AccountLogin, new SignInAccountRequest(login, password));
+
+    private static Task<Answer> RegisterAsync(TestHost host) =>
+        host.Anonymous.PostAsync(AuthRoutes.ClientRegister, new RegisterClientRequest("wrong", ClientKinds.Basic, null, null));
+}
