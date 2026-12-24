@@ -12,16 +12,19 @@ namespace Dara.Api.Problems;
 // missing entity 404, a lost race for a unique key 409 (the code of the module's index or already_exists), a changed
 // aggregate 409 concurrency_conflict, a bad request of asp.net core (a wrong body, a query value of the wrong type)
 // invalid_request with its own status, usually 400 (UseExceptionHandler would make it 500). Any other exception is left
-// to the default handling: 500 without details
+// to the default handling: 500 without details. A failure of another server (502, 503) is logged with its cause, which the
+// answer never tells
 public sealed class DomainExceptionHandler : IExceptionHandler
 {
     private readonly ProblemMap _map;
     private readonly IProblemDetailsService _problemDetails;
+    private readonly ILogger<DomainExceptionHandler> _logger;
 
-    public DomainExceptionHandler(ProblemMap map, IProblemDetailsService problemDetails)
+    public DomainExceptionHandler(ProblemMap map, IProblemDetailsService problemDetails, ILogger<DomainExceptionHandler> logger)
     {
         _map = map;
         _problemDetails = problemDetails;
+        _logger = logger;
     }
 
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
@@ -29,6 +32,10 @@ public sealed class DomainExceptionHandler : IExceptionHandler
         var problem = ToProblem(exception);
         if (problem is null)
             return false;
+
+        // asp.net core does not log an exception a handler took
+        if (problem.Status >= StatusCodes.Status500InternalServerError)
+            _logger.LogWarning(exception, "Request {Method} {Path} answered {Status}", httpContext.Request.Method, httpContext.Request.Path, problem.Status);
 
         httpContext.Response.StatusCode = problem.Status!.Value;
         return await _problemDetails.TryWriteAsync(new ProblemDetailsContext

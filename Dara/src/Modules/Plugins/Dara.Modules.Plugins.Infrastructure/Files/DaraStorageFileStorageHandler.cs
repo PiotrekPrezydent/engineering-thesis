@@ -122,7 +122,7 @@ public sealed class DaraStorageFileStorageHandler : IFileStorageHandler
         }
         catch (HttpRequestException exception)
         {
-            throw new FileStorageUnavailableException(server.Name, exception.Message, exception);
+            throw new FileStorageUnavailableException(server.Name, "no connection", exception);
         }
         catch (TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested)
         {
@@ -134,7 +134,7 @@ public sealed class DaraStorageFileStorageHandler : IFileStorageHandler
     {
         if (!response.IsSuccessStatusCode)
         {
-            throw new FileStorageUnavailableException(server.Name, $"{action} answered {(int)response.StatusCode} {response.ReasonPhrase}");
+            throw new FileStorageUnavailableException(server.Name, $"{action} answered {(int)response.StatusCode}");
         }
     }
 

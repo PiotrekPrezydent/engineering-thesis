@@ -83,6 +83,6 @@ internal sealed class ResponseStream : Stream
 
     private FileStorageUnavailableException Unavailable(Exception exception)
     {
-        return new FileStorageUnavailableException(_serverName, $"download broke off: {exception.Message}", exception);
+        return new FileStorageUnavailableException(_serverName, "download broke off", exception);
     }
 }
