@@ -1,4 +1,5 @@
 using Dara.Measurements.Common;
+using Dara.Measurements.Plans;
 using Dara.Measurements.Series;
 
 // the measurements of the thesis: series of runs with raw results in csv files and the tables made of them, README.md
@@ -18,6 +19,9 @@ try
 {
     switch (args.FirstOrDefault())
     {
+        case "plans":
+            await PlansMode.RunAsync(rest, stopping.Token);
+            return 0;
         case "clean":
             await CleanMode.RunAsync(rest, stopping.Token);
             return 0;

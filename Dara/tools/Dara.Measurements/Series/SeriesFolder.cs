@@ -97,13 +97,13 @@ public sealed class SeriesFolder : IDisposable
     }
 
     // a session is one start of the program; a unit that was running when the last one ended goes to the interrupted ones
-    public void BeginSession(MachineInfo machine)
+    public void BeginSession(IReadOnlyList<string> command)
     {
         if (_state.Running is { } unit)
             _state.Interrupted.Add(unit);
 
         _state.Running = null;
-        _state.Sessions.Add(new Session(DateTime.UtcNow, machine));
+        _state.Sessions.Add(new Session(DateTime.UtcNow, string.Join(' ', command), MachineInfo.Read()));
         SaveState();
     }
 

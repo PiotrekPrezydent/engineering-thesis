@@ -14,6 +14,7 @@ public sealed class SeriesState
     public List<string> Done { get; set; } = [];
 }
 
-public sealed record Session(DateTime StartedAt, MachineInfo Machine);
+// Command has the options of the start, also those that do not shape a result, like the pause between prompts
+public sealed record Session(DateTime StartedAt, string Command, MachineInfo Machine);
 
 public sealed record InterruptedUnit(string Unit, DateTime StartedAt);

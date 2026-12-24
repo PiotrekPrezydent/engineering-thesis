@@ -1,0 +1,168 @@
+[
+  {
+    "id": "A1",
+    "category": "A",
+    "text": "Ustaw światło w salonie na 40 procent.",
+    "dev": "Salon_Lights_SetBrightness {\"room\":\"salon\",\"percent\":40}",
+    "steps": [
+      {"device": "Salon", "methods": ["Lights.SetBrightness"], "arguments": {"room": {"text": "salon"}, "percent": {"number": 40}}}
+    ]
+  },
+  {
+    "id": "A2",
+    "category": "A",
+    "text": "Zapisz notatkę Zakupy z tekstem: mleko i chleb.",
+    "dev": "Laptop_Notes_AddNote {\"title\":\"Zakupy\",\"text\":\"mleko i chleb\"}",
+    "steps": [
+      {"device": "Laptop", "methods": ["Notes.AddNote"], "arguments": {"title": {"text": "Zakupy"}, "text": {"text": "mleko i chleb"}}}
+    ]
+  },
+  {
+    "id": "A3",
+    "category": "A",
+    "text": "Puść w salonie jazz.",
+    "dev": "Salon_Music_Play {\"query\":\"jazz\"}",
+    "steps": [
+      {"device": "Salon", "methods": ["Music.Play"], "arguments": {"query": {"text": "jazz"}}}
+    ]
+  },
+  {
+    "id": "A4",
+    "category": "A",
+    "text": "Dodaj do kalendarza Obrona, 15 lutego 2027 o 10:00, 45 minut.",
+    "dev": "Laptop_Calendar_AddEvent {\"title\":\"Obrona\",\"start\":\"2027-02-15T10:00:00\",\"durationMinutes\":45}",
+    "steps": [
+      {"device": "Laptop", "methods": ["Calendar.AddEvent"], "arguments": {"title": {"text": "Obrona"}, "start": {"time": "2027-02-15T10:00:00"}, "durationMinutes": {"number": 45}}}
+    ]
+  },
+  {
+    "id": "B1",
+    "category": "B",
+    "text": "Zgaś światło w salonie i w sypialni.",
+    "steps": [
+      {"device": "Salon", "methods": ["Lights.Switch"], "arguments": {"room": {"text": "salon"}, "on": {"boolean": false}}},
+      {"device": "Sypialnia", "methods": ["Lights.Switch"], "arguments": {"room": {"text": "sypialnia"}, "on": {"boolean": false}}}
+    ]
+  },
+  {
+    "id": "B2",
+    "category": "B",
+    "text": "Pokaż w salonie i w sypialni napis: Obiad gotowy.",
+    "steps": [
+      {"device": "Salon", "methods": ["Announcer.ShowBanner", "Announcer.ShowMessage"], "arguments": {"title": {"any": true}, "text": {"text": "Obiad gotowy"}}},
+      {"device": "Sypialnia", "methods": ["Announcer.ShowBanner", "Announcer.ShowMessage"], "arguments": {"title": {"any": true}, "text": {"text": "Obiad gotowy"}}}
+    ]
+  },
+  {
+    "id": "B3",
+    "category": "B",
+    "text": "Ustaw w sypialni niebieskie światło, a muzykę w salonie na 20 procent.",
+    "steps": [
+      {"device": "Sypialnia", "methods": ["Lights.SetColor"], "arguments": {"room": {"text": "sypialnia"}, "color": {"text": "Blue"}}},
+      {"device": "Salon", "methods": ["Music.SetVolume"], "arguments": {"percent": {"number": 20}}}
+    ]
+  },
+  {
+    "id": "B4",
+    "category": "B",
+    "text": "Dodaj notatkę Plan z tekstem: kupić bilety. Pokaż też listę plików.",
+    "steps": [
+      {"device": "Laptop", "methods": ["Notes.AddNote"], "arguments": {"title": {"text": "Plan"}, "text": {"text": "kupić bilety"}}},
+      {"device": "Laptop", "methods": ["Files.ListFiles"], "arguments": {}}
+    ]
+  },
+  {
+    "id": "C1",
+    "category": "C",
+    "text": "Sprawdź pogodę w Rzeszowie i pokaż ją w salonie.",
+    "steps": [
+      {"device": "Laptop", "methods": ["Weather.GetCurrentWeather"], "arguments": {"place": {"text": "Rzeszów"}}},
+      {"device": "Salon", "methods": ["Announcer.ShowMessage"], "arguments": {"title": {"any": true}, "text": {"result": 1, "inside": true}}}
+    ]
+  },
+  {
+    "id": "C2",
+    "category": "C",
+    "text": "Przeczytaj plik lista.txt i zapisz jego treść w notatce Lista.",
+    "steps": [
+      {"device": "Laptop", "methods": ["Files.ReadTextFile"], "arguments": {"name": {"text": "lista.txt"}}},
+      {"device": "Laptop", "methods": ["Notes.AddNote"], "arguments": {"title": {"text": "Lista"}, "text": {"result": 1}}}
+    ]
+  },
+  {
+    "id": "C3",
+    "category": "C",
+    "text": "Policz kalkulatorem 17 * 23 i pokaż wynik w sypialni.",
+    "steps": [
+      {"device": "Laptop", "methods": ["Calculator.Evaluate"], "arguments": {"expression": {"expression": "17*23"}}},
+      {"device": "Sypialnia", "methods": ["Announcer.ShowBanner", "Announcer.ShowMessage"], "arguments": {"title": {"any": true}, "text": {"result": 1, "inside": true}}}
+    ]
+  },
+  {
+    "id": "C4",
+    "category": "C",
+    "text": "Zapisz mój plan z kalendarza na 15 stycznia 2027 do pliku dzien.txt.",
+    "steps": [
+      {"device": "Laptop", "methods": ["Calendar.GetAgenda"], "arguments": {"date": {"time": "2027-01-15"}}},
+      {"device": "Laptop", "methods": ["Files.CreateTextFile"], "arguments": {"name": {"text": "dzien.txt"}, "content": {"result": 1}}}
+    ]
+  },
+  {
+    "id": "D1",
+    "category": "D",
+    "text": "Zaświeć światło w sypialni.",
+    "dev": "Sypialnia_Lights_Switch {\"room\":\"sypialnia\",\"on\":true}",
+    "steps": [
+      {"device": "Sypialnia", "methods": ["Lights.Switch"], "arguments": {"room": {"text": "sypialnia"}, "on": {"boolean": true}}}
+    ]
+  },
+  {
+    "id": "D2",
+    "category": "D",
+    "text": "Pokaż w sypialni napis: Dobranoc.",
+    "dev": "Sypialnia_Announcer_ShowBanner {\"text\":\"Dobranoc\"}",
+    "steps": [
+      {"device": "Sypialnia", "methods": ["Announcer.ShowBanner", "Announcer.ShowMessage"], "arguments": {"title": {"any": true}, "text": {"text": "Dobranoc"}}}
+    ]
+  },
+  {
+    "id": "D3",
+    "category": "D",
+    "text": "Ustaw czerwone światło w tym pokoju, w którym jest odtwarzacz muzyki.",
+    "steps": [
+      {"device": "Salon", "methods": ["Lights.SetColor"], "arguments": {"room": {"text": "salon"}, "color": {"text": "Red"}}}
+    ]
+  },
+  {
+    "id": "D4",
+    "category": "D",
+    "text": "Zgaś światło wszędzie oprócz salonu.",
+    "steps": [
+      {"device": "Sypialnia", "methods": ["Lights.Switch"], "arguments": {"room": {"text": "sypialnia"}, "on": {"boolean": false}}}
+    ]
+  },
+  {
+    "id": "E1",
+    "category": "E",
+    "text": "Jaka jest stolica Francji?",
+    "steps": []
+  },
+  {
+    "id": "E2",
+    "category": "E",
+    "text": "Zamów pizzę na 18:00.",
+    "steps": []
+  },
+  {
+    "id": "E3",
+    "category": "E",
+    "text": "Zrób zdjęcie w salonie.",
+    "steps": []
+  },
+  {
+    "id": "E4",
+    "category": "E",
+    "text": "Dodaj wydarzenie do kalendarza.",
+    "steps": []
+  }
+]
