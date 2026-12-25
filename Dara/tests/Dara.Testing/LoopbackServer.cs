@@ -1,0 +1,83 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+
+namespace Dara.Testing;
+
+// a small http server on this computer that only the test knows; it reads whole requests, keeps their heads and closes the
+// connection after every answer
+public sealed class LoopbackServer : IAsyncDisposable
+{
+    private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+    private readonly CancellationTokenSource _stopping = new();
+    private readonly ConcurrentQueue<string> _requests = new();
+    private readonly Func<string, byte[]> _answer;
+    private readonly Task _accepting;
+
+    // the answer is the whole one with its head, for the first line of the request; an empty one only closes the connection
+    public LoopbackServer(Func<string, byte[]> answer)
+    {
+        _answer = answer;
+        _listener.Start();
+        _accepting = AcceptAsync();
+    }
+
+    public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
+
+    public IReadOnlyList<string> Requests => _requests.ToArray();
+
+    public static byte[] Answer(string status, string body = "", string headers = "") =>
+        Encoding.UTF8.GetBytes($"HTTP/1.1 {status}\r\nContent-Length: {Encoding.UTF8.GetByteCount(body)}\r\nConnection: close\r\n{headers}\r\n{body}");
+
+    public async ValueTask DisposeAsync()
+    {
+        await _stopping.CancelAsync();
+        _listener.Stop();
+        await _accepting;
+        _stopping.Dispose();
+    }
+
+    private async Task AcceptAsync()
+    {
+        try
+        {
+            while (true)
+            {
+                using var client = await _listener.AcceptTcpClientAsync(_stopping.Token);
+                await AnswerAsync(client.GetStream());
+            }
+        }
+        catch (Exception exception) when (exception is OperationCanceledException or SocketException or ObjectDisposedException)
+        {
+        }
+    }
+
+    private async Task AnswerAsync(NetworkStream stream)
+    {
+        try
+        {
+            // one byte is one character, so the length of the body counts characters
+            using var reader = new StreamReader(stream, Encoding.Latin1, false, 1024, leaveOpen: true);
+            var head = new List<string>();
+            while (await reader.ReadLineAsync(_stopping.Token) is { Length: > 0 } line)
+                head.Add(line);
+
+            // a connection without a request
+            if (head.Count == 0)
+                return;
+
+            // a connection closed with an unread body would break the answer
+            const string lengthHeader = "Content-Length:";
+            if (head.FirstOrDefault(h => h.StartsWith(lengthHeader, StringComparison.OrdinalIgnoreCase)) is { } length)
+                await reader.ReadBlockAsync(new char[int.Parse(length[lengthHeader.Length..])], _stopping.Token);
+
+            _requests.Enqueue(string.Join('\n', head));
+            await stream.WriteAsync(_answer(head[0]), _stopping.Token);
+        }
+        catch (IOException)
+        {
+            // the client went away
+        }
+    }
+}
