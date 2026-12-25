@@ -24,6 +24,9 @@ public class IdentityModuleHost : IAsyncDisposable
 {
     public const string Password = "test-password-1";
 
+    // the tests make many accounts, the real number only slows them down
+    private const int PasswordHashIterations = 1000;
+
     private readonly IReadOnlyList<IHostedService> _workers;
 
     // no connection string: the module keeps its state in memory
@@ -46,7 +49,7 @@ public class IdentityModuleHost : IAsyncDisposable
 
     public static async Task<IdentityModuleHost> StartAsync(CancellationToken cancellationToken, IdentityOptions? options = null)
     {
-        var host = new IdentityModuleHost(options ?? new IdentityOptions());
+        var host = new IdentityModuleHost((options ?? new IdentityOptions()) with { PasswordHashIterations = PasswordHashIterations });
         foreach (var worker in host._workers)
             await worker.StartAsync(cancellationToken);
 

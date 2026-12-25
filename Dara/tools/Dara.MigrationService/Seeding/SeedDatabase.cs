@@ -41,7 +41,7 @@ public sealed class SeedDatabase
     private readonly ModuleContexts _contexts;
     private readonly RelationGraph _graph;
     private readonly IApiKeyProtector? _protector;
-    private readonly IPasswordHasher _hasher = new AspNetPasswordHasher();
+    private readonly IPasswordHasher _hasher = new AspNetPasswordHasher(new IdentityOptions());
     private readonly DateTime _now;
 
     // what the seed made so far, for the methods that need it; keyed by the guid of the client or the account

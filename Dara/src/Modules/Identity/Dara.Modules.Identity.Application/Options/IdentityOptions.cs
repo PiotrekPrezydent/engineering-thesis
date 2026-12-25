@@ -16,4 +16,7 @@ public record IdentityOptions
 
     // how often the expired codes of both kinds are removed from the database
     public TimeSpan ExpiredClientCodesInterval { get; init; } = TimeSpan.FromMinutes(10);
+
+    // PBKDF2-HMAC-SHA512: 220 000 is what OWASP recommends; a hash with fewer is replaced when its account signs in
+    public int PasswordHashIterations { get; init; } = 220_000;
 }

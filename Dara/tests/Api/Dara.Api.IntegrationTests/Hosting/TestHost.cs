@@ -109,6 +109,8 @@ public sealed class TestHost : IAsyncDisposable
         ["ConnectionStrings:Authorization"] = "",
         ["Jwt:SigningKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48)),
         ["Modules:Groups:ApiKeyProtection:Key"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
+        // the tests make many accounts, the real number only slows them down
+        ["Modules:Identity:PasswordHashIterations"] = "1000",
         // a message that came too early is tried again at once
         ["Messaging:Retry:BaseDelay"] = "00:00:00.010",
         ["Messaging:Retry:MaxDelay"] = "00:00:00.200",
