@@ -127,6 +127,7 @@ public class AgentOwner : Entity, IAggregateRoot
         if (apiKeyId is null)
             return;
 
+        CheckRule(new ModelProviderMustBeValidRule(providerName));
         CheckRule(new ApiKeyProviderMustMatchRule(GetApiKey(apiKeyId), providerName));
     }
 }

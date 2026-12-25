@@ -122,6 +122,7 @@ public class GroupsCompositionRoot : ModuleCompositionRootBase
         services.AddOutbound(ModuleSection);
         services.AddSingleton<IEnumerable<IChatClientProvider>>(sp =>
             _chatClientProviders ?? SupportedChatClientProviders.Create(sp.GetRequiredService<OutboundHttpHandlerFactory>()));
+        services.AddSingleton<IModelProviders, ModelProviders>();
         services.AddScoped<IExecutionPlanGenerator, ExecutionPlanGenerator>();
 
         // created now, so a missing key stops the start of the module

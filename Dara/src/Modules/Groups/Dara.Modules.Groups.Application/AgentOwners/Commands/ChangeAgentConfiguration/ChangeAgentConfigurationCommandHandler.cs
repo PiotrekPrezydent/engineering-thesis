@@ -1,6 +1,7 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.Outbound;
 using Dara.Modules.Groups.Application.AgentOwners.Commands.AddAgentConfiguration;
+using Dara.Modules.Groups.Application.Ports;
 using Dara.Modules.Groups.Domain.AgentOwners;
 
 namespace Dara.Modules.Groups.Application.AgentOwners.Commands.ChangeAgentConfiguration;
@@ -9,11 +10,13 @@ namespace Dara.Modules.Groups.Application.AgentOwners.Commands.ChangeAgentConfig
 public class ChangeAgentConfigurationCommandHandler : ICommandHandler<ChangeAgentConfigurationCommand>
 {
     private readonly IAgentOwnerRepository _owners;
+    private readonly IModelProviders _providers;
     private readonly IOutboundAddressPolicy _outbound;
 
-    public ChangeAgentConfigurationCommandHandler(IAgentOwnerRepository owners, IOutboundAddressPolicy outbound)
+    public ChangeAgentConfigurationCommandHandler(IAgentOwnerRepository owners, IModelProviders providers, IOutboundAddressPolicy outbound)
     {
         _owners = owners;
+        _providers = providers;
         _outbound = outbound;
     }
 
@@ -27,6 +30,7 @@ public class ChangeAgentConfigurationCommandHandler : ICommandHandler<ChangeAgen
         owner.ChangeConfiguration(new AgentConfigurationId(command.AgentConfigurationId), command.Name, command.ProviderName,
             command.ModelName, AddAgentConfigurationCommandHandler.ToApiKeyId(command.ApiKeyId),
             endpoint, command.SystemPrompt);
+        _providers.EnsureKnown(command.ProviderName);
         if (endpoint is not null)
             _outbound.EnsureMayBeSaved(endpoint);
     }

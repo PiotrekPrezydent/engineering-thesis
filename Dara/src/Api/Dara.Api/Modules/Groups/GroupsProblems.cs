@@ -1,5 +1,6 @@
 using Dara.Api.Problems;
 using Dara.Contracts.Errors;
+using Dara.Modules.Groups.Application.AgentOwners;
 using Dara.Modules.Groups.Application.Members;
 using Dara.Modules.Groups.Domain.AgentOwners.Rules;
 using Dara.Modules.Groups.Domain.AgentRuns.Rules;
@@ -40,6 +41,7 @@ public static class GroupsProblems
             .Rule<PlanMustHaveNoStepInProgressRule>(StatusCodes.Status409Conflict, CommonErrorCodes.Conflict)
             .Rule<ToolCallMustBeWaitingRule>(StatusCodes.Status409Conflict, GroupsErrorCodes.ToolCallNotAwaiting)
             .Rule<ApiKeyInUseCannotBeRemovedRule>(StatusCodes.Status409Conflict, GroupsErrorCodes.AgentApiKeyInUse)
+            .Exception<UnknownModelProviderException>(StatusCodes.Status400BadRequest, GroupsErrorCodes.UnknownModelProvider)
             // a client right after its registration, before groups know it; it tries again shortly, without Retry-After
             .Exception<MemberNotYetRegisteredException>(StatusCodes.Status409Conflict, GroupsErrorCodes.MemberNotReady);
     }

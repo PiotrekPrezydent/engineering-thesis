@@ -20,6 +20,8 @@ public static class GroupsErrorCodes
     public const string AgentNotConfigured = "agent_not_configured";
     // 409, the model still plans as many prompts of the author in the group as one member may have, the message is not saved
     public const string TooManyRunsPlanning = "too_many_runs_planning";
+    // 400, an api key or an agent configuration names a provider the server does not have
+    public const string UnknownModelProvider = "unknown_model_provider";
     // 409, an agent configuration still uses the api key
     public const string AgentApiKeyInUse = "agent_api_key_in_use";
 

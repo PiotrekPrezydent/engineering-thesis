@@ -22,6 +22,8 @@ public class ApiKey : Entity
 
     private ApiKey(string name, string providerName, EncryptedApiKey encryptedKey)
     {
+        CheckRule(new ModelProviderMustBeValidRule(providerName));
+
         Id = new ApiKeyId(Guid.NewGuid());
         ProviderName = providerName.Trim();
         EncryptedKey = encryptedKey;
@@ -36,7 +38,7 @@ public class ApiKey : Entity
     [MemberNotNull(nameof(Name))]
     internal void Rename(string name)
     {
-        CheckRule(new NameMustBeProvidedRule(name));
+        CheckRule(new AgentSettingNameMustBeValidRule(name));
 
         Name = name.Trim();
     }

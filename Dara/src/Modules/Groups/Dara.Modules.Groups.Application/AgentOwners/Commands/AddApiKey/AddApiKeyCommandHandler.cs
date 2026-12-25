@@ -9,11 +9,13 @@ public class AddApiKeyCommandHandler : ICommandHandler<AddApiKeyCommand, Guid>
 {
     private readonly IAgentOwnerRepository _owners;
     private readonly IApiKeyProtector _protector;
+    private readonly IModelProviders _providers;
 
-    public AddApiKeyCommandHandler(IAgentOwnerRepository owners, IApiKeyProtector protector)
+    public AddApiKeyCommandHandler(IAgentOwnerRepository owners, IApiKeyProtector protector, IModelProviders providers)
     {
         _owners = owners;
         _protector = protector;
+        _providers = providers;
     }
 
     public async Task<Guid> HandleAsync(AddApiKeyCommand command)
@@ -27,6 +29,8 @@ public class AddApiKeyCommandHandler : ICommandHandler<AddApiKeyCommand, Guid>
         }
 
         var apiKey = owner.AddApiKey(command.Name, command.ProviderName, _protector.Protect(command.Key));
+        _providers.EnsureKnown(apiKey.ProviderName);
+
         return apiKey.Id.Value;
     }
 }

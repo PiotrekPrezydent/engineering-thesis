@@ -33,7 +33,7 @@ public class GroupAgentTests
         await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken);
         var scenario = await PlanningScenario.CreateAsync(host, withAgent: false);
         var eves = await host.ExecuteAsync<AddAgentConfigurationCommand, Guid>(
-            new AddAgentConfigurationCommand(scenario.EveId, "eve", "dev", "dev", null, null, ""));
+            new AddAgentConfigurationCommand(scenario.EveId, "eve", "google", "dev", null, null, ""));
 
         await AssertBrokenAsync<OnlyGroupOwnerCanChooseAgentRule>(() =>
             host.ExecuteAsync(new ChooseGroupAgentCommand(scenario.GroupId, scenario.LaptopId, scenario.ConfigurationId)));

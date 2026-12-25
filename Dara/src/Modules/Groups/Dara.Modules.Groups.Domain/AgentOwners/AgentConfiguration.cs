@@ -44,8 +44,11 @@ public class AgentConfiguration : Entity
     [MemberNotNull(nameof(Name), nameof(ProviderName), nameof(ModelName), nameof(SystemPrompt))]
     internal void Change(string name, string providerName, string modelName, ApiKeyId? apiKeyId, Uri? endpoint, string? systemPrompt)
     {
-        CheckRule(new NameMustBeProvidedRule(name));
+        CheckRule(new AgentSettingNameMustBeValidRule(name));
+        CheckRule(new ModelProviderMustBeValidRule(providerName));
+        CheckRule(new ModelNameMustBeValidRule(modelName));
         CheckRule(new EndpointMustBeAbsoluteHttpUriRule(endpoint));
+        CheckRule(new SystemPromptMustNotBeTooLongRule(systemPrompt));
 
         Name = name.Trim();
         ProviderName = providerName.Trim();

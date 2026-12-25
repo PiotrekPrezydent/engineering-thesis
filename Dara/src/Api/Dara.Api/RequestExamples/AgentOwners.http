@@ -10,7 +10,7 @@
 ### the keys of the account: name and provider, never the key
 GET {{host}}/users/{{userId}}/agent-api-keys
 
-### a new key; 201 with { apiKeyId }
+### a new key; 201 with { apiKeyId }; a provider the server does not have 400 unknown_model_provider
 POST {{host}}/users/{{userId}}/agent-api-keys
 Content-Type: application/json
 
@@ -25,7 +25,8 @@ Content-Type: application/json
 ### the configurations of the account
 GET {{host}}/users/{{userId}}/agent-configurations
 
-### a new configuration with a key; 201 with { agentConfigurationId }; a key of another provider 400
+### a new configuration with a key; 201 with { agentConfigurationId }; a key of another provider 400, a provider the server
+### does not have 400 unknown_model_provider, a field above AgentSettingsLimits 400
 POST {{host}}/users/{{userId}}/agent-configurations
 Content-Type: application/json
 
