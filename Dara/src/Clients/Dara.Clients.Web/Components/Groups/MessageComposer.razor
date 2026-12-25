@@ -1,7 +1,7 @@
 @inject MessagesApi Messages
 
 @* the field under the messages of one channel; a refused message keeps its text, with the reason under the field
-   (in the Agent channel 409 agent_not_configured or client_revoked) *@
+   (in the Agent channel also 409 agent_not_configured or too_many_runs_planning and 429) *@
 <form class="chat-composer" @onsubmit="SendAsync" @onsubmit:preventDefault>
     <div class="composer-row">
         <textarea class="input" rows="2" @bind="text" @bind:event="oninput" @onkeydown="KeyDownAsync" disabled="@Disabled"
@@ -52,6 +52,13 @@
         if (content.Length == 0)
         {
             problem = ApiProblem.Local("Write a message first.");
+            return;
+        }
+
+        // no maxlength on the field: it would cut a pasted text without a word
+        if (content.Length > GroupMessageLimits.MaxTextLength)
+        {
+            problem = ApiProblem.Local($"A message can have at most {GroupMessageLimits.MaxTextLength} characters, this one has {content.Length}.");
             return;
         }
 

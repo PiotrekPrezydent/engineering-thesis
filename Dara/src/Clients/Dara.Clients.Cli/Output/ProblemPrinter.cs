@@ -70,6 +70,8 @@ public sealed class ProblemPrinter(ConsoleOutput output)
             CommonErrorCodes.ConcurrencyConflict => "it changed in the meantime: read it again and repeat",
             GroupsErrorCodes.AgentNotConfigured =>
                 "the group has no agent: group agent set <groupId> <configurationId> (configurations are made in the panel)",
+            GroupsErrorCodes.TooManyRunsPlanning =>
+                "the model still plans your earlier prompts in this group: wait for a plan or stop one with run cancel <agentRunId>",
             GroupsErrorCodes.AgentApiKeyInUse => "an agent configuration uses this key: change the configuration in the panel",
             GroupsErrorCodes.MemberNotReady => "a member of the group is not ready yet: try again in a moment",
             GroupsErrorCodes.InvalidJoinCode => "the join code is wrong or expired: the owner makes a new one with group join-code",

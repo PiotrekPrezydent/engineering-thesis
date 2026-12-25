@@ -36,6 +36,8 @@ public static class ProblemMessages
         [GroupsErrorCodes.MemberNotReady] = "The client is not ready in groups yet. Try again in a moment.",
         [GroupsErrorCodes.InvalidChannel] = "This message channel is unknown.",
         [GroupsErrorCodes.AgentNotConfigured] = "Choose an agent configuration in the group settings first.",
+        [GroupsErrorCodes.TooManyRunsPlanning] = "The agent still plans your earlier prompts in this group. Wait for a plan or cancel a run.",
+        [GroupsErrorCodes.UnknownModelProvider] = "The server does not know this model provider.",
         [GroupsErrorCodes.AgentApiKeyInUse] = "A configuration still uses this key.",
 
         [PluginsErrorCodes.UnknownStorageType] = "The server does not support this storage type.",

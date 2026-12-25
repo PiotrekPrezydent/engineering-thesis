@@ -52,11 +52,11 @@ else
             <h3>New key</h3>
             <div class="field">
                 <label for="key-name">Name</label>
-                <input id="key-name" class="input" @bind="keyName" @bind:event="oninput" autocomplete="off" />
+                <input id="key-name" maxlength="@AgentSettingsLimits.MaxNameLength" class="input" @bind="keyName" @bind:event="oninput" autocomplete="off" />
             </div>
             <div class="field">
                 <label for="key-provider">Provider</label>
-                <input id="key-provider" class="input" @bind="keyProvider" @bind:event="oninput" list="agent-providers" autocomplete="off" />
+                <input id="key-provider" maxlength="@AgentSettingsLimits.MaxProviderNameLength" class="input" @bind="keyProvider" @bind:event="oninput" list="agent-providers" autocomplete="off" />
                 <span class="help">@ProviderHelp</span>
             </div>
         }
@@ -65,7 +65,7 @@ else
             <h3>Change @editingKey.Name (@editingKey.ProviderName)</h3>
             <div class="field">
                 <label for="key-name">Name</label>
-                <input id="key-name" class="input" @bind="keyName" @bind:event="oninput" autocomplete="off" />
+                <input id="key-name" maxlength="@AgentSettingsLimits.MaxNameLength" class="input" @bind="keyName" @bind:event="oninput" autocomplete="off" />
             </div>
         }
         <div class="field">
@@ -117,16 +117,16 @@ else
         <h3>@(editingConfiguration is null ? "New configuration" : $"Change {editingConfiguration.Name}")</h3>
         <div class="field">
             <label for="configuration-name">Name</label>
-            <input id="configuration-name" class="input" @bind="configurationName" @bind:event="oninput" autocomplete="off" />
+            <input id="configuration-name" maxlength="@AgentSettingsLimits.MaxNameLength" class="input" @bind="configurationName" @bind:event="oninput" autocomplete="off" />
         </div>
         <div class="field">
             <label for="configuration-provider">Provider</label>
-            <input id="configuration-provider" class="input" @bind="configurationProvider" @bind:event="oninput" list="agent-providers" autocomplete="off" />
+            <input id="configuration-provider" maxlength="@AgentSettingsLimits.MaxProviderNameLength" class="input" @bind="configurationProvider" @bind:event="oninput" list="agent-providers" autocomplete="off" />
             <span class="help">@ProviderHelp</span>
         </div>
         <div class="field">
             <label for="configuration-model">Model</label>
-            <input id="configuration-model" class="input mono" @bind="configurationModel" @bind:event="oninput" autocomplete="off" />
+            <input id="configuration-model" maxlength="@AgentSettingsLimits.MaxModelNameLength" class="input mono" @bind="configurationModel" @bind:event="oninput" autocomplete="off" />
         </div>
         <div class="field">
             <label for="configuration-key">Api key</label>
@@ -411,6 +411,8 @@ else
             return ApiResult.Fail(ApiProblem.Local("Enter a name, a provider and a model."));
         if (endpoint.Length > 0 && !(Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"))
             return ApiResult.Fail(ApiProblem.Local("The endpoint must be an absolute http or https address."));
+        if (configurationPrompt.Trim().Length > AgentSettingsLimits.MaxSystemPromptLength)
+            return ApiResult.Fail(ApiProblem.Local($"The system prompt can have at most {AgentSettingsLimits.MaxSystemPromptLength} characters."));
 
         Guid? apiKeyId = Guid.TryParse(configurationKey, out var keyId) ? keyId : null;
         if (apiKeyId is not null && !KeysOf(provider).Any(k => k.ApiKeyId == apiKeyId))

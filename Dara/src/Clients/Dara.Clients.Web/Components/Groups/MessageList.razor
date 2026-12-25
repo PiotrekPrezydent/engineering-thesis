@@ -43,7 +43,7 @@
                     </div>
                     @if (message.AgentRunId is { } runId)
                     {
-                        <AgentRunCard AgentRunId="runId" OwnMemberId="OwnMemberId" Disabled="Disabled" />
+                        <AgentRunCard AgentRunId="runId" OwnMemberId="OwnMemberId" IsGroupOwner="IsGroupOwner" Disabled="Disabled" />
                     }
                 </li>
             }
@@ -57,6 +57,8 @@
     [Parameter, EditorRequired] public string Channel { get; set; } = MessageChannels.Chat;
     // the client the panel acts as: its messages stand on the right
     [Parameter] public Guid? OwnMemberId { get; set; }
+    // that client owns the group, so it may cancel the runs of the others
+    [Parameter] public bool IsGroupOwner { get; set; }
     // the members of the group, for the names in the events of the chat
     [Parameter] public IReadOnlyList<GroupMemberResponse> Members { get; set; } = [];
     // a revoked client reads only

@@ -49,7 +49,7 @@ else
         {
             <p class="muted">The agent answered with text: the answer is a message in the Agent tab of the group.</p>
         }
-        @if (IsAuthor && !Revoked && (CanDecide || CanCancel))
+        @if (!Revoked && (CanDecide || CanCancel))
         {
             <div class="form-actions">
                 @if (CanDecide)
@@ -124,10 +124,11 @@ else
 
     private ClientResponse? Me => Acting.ActingClient ?? Account.MainClient;
     private bool Revoked => Me?.IsRevoked ?? false;
-    // only the author of the prompt decides on the plan and cancels the run
+    // only the author of the prompt decides on the plan, the owner of the group also cancels
     private bool IsAuthor => run is not null && run.AuthorId == Me?.ClientId;
-    private bool CanDecide => run?.Status == AgentRunStatuses.AwaitingApproval;
-    private bool CanCancel => run?.Status is AgentRunStatuses.PlanGenerating or AgentRunStatuses.AwaitingApproval or AgentRunStatuses.Executing;
+    private bool IsActive => run?.Status is AgentRunStatuses.PlanGenerating or AgentRunStatuses.AwaitingApproval or AgentRunStatuses.Executing;
+    private bool CanDecide => IsAuthor && run!.Status == AgentRunStatuses.AwaitingApproval;
+    private bool CanCancel => IsActive && (IsAuthor || group?.IsOwner == true);
 
     private string Times => run!.EndedAt is { } ended
         ? $"Started {run.StartedAt.ToLocalTime():yyyy-MM-dd HH:mm:ss}, ended {ended.ToLocalTime():yyyy-MM-dd HH:mm:ss}"

@@ -5,7 +5,8 @@ using Dara.Clients.Cli.Shell;
 
 namespace Dara.Clients.Cli.Commands.Groups;
 
-// the agent runs this client may read; only the author approves, rejects or cancels a plan
+// the agent runs this client may read; only the author approves or rejects a plan, the owner of the group also
+// cancels a run
 public sealed class AgentRunCommands(ActingContext acting, AgentRunPrinter printer, ConsoleOutput output) : ICommandSet
 {
     public IEnumerable<ConsoleCommand> Commands =>
@@ -21,7 +22,7 @@ public sealed class AgentRunCommands(ActingContext acting, AgentRunPrinter print
         {
             Aliases = ["rj"]
         },
-        new("run cancel", "run cancel <agentRunId>", "stops an approved plan, steps not sent yet never run", CancelAsync)
+        new("run cancel", "run cancel <agentRunId>", "stops a run of this client or of a group it owns, steps not sent yet never run", CancelAsync)
         {
             Aliases = ["cr"]
         }
