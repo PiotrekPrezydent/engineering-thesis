@@ -155,7 +155,7 @@ public class PluginAssemblyReaderTests
         var contents = ReadContents(FilesPlugin);
 
         var owner = new UserId(Guid.NewGuid());
-        var server = FileStorageServer.Register(owner, "Test storage", "memory", "http://memory.test", null);
+        var server = FileStorageServer.Register(new FileStorageServerId(Guid.NewGuid()), owner, "Test storage", "memory", "http://memory.test", null);
         var plugin = Plugin.Create(server, owner, [], "Files", null, contents, [new("Files.Save", "Saves text to a file", [])]);
 
         Assert.Equal(4, plugin.CurrentRelease.Methods.Count);

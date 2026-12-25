@@ -201,7 +201,7 @@ public class PersistenceTests
         await using var context = Context();
         var server = await new FileStorageServerRepository(context).GetDefaultAsync();
         Assert.Equal((savedServer.Id, savedServer.OwnerId), (server.Id, server.OwnerId));
-        Assert.Equal(("Test storage", "memory", "http://memory.test/dara-plugins", "{}"), (server.Name, server.ServerTypeName, server.Url, server.AuthConfig));
+        Assert.Equal(("Test storage", "memory", "http://memory.test/dara-plugins", false), (server.Name, server.ServerTypeName, server.Url, server.HasAuthConfig));
 
         var release = (await new PluginRepository(context).GetByIdAsync(saved.Id)).CurrentRelease;
         Assert.Equal($"users/{saved.OwnerId.Value}/{saved.Id.Value}/{release.Id.Value}.dll", release.FileKey);

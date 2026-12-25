@@ -177,8 +177,7 @@ namespace Dara.MigrationService.Migrations.Plugins
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<string>("AuthConfig")
-                        .IsRequired()
+                    b.Property<string>("EncryptedAuthConfig")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("IsDefault")

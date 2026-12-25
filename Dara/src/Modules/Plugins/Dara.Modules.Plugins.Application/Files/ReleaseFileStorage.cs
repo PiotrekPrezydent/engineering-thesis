@@ -1,4 +1,6 @@
 using System.Security.Cryptography;
+using Dara.BuildingBlocks.Application.Secrets;
+using Dara.Modules.Plugins.Application.FileStorageServers;
 using Dara.Modules.Plugins.Application.Options;
 using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Domain.Plugins;
@@ -12,13 +14,15 @@ public class ReleaseFileStorage
 {
     private readonly IFileStorageServerRepository _servers;
     private readonly IFileStorageHandlers _handlers;
+    private readonly ISecretProtector _protector;
     private readonly PluginsOptions _options;
     private readonly List<(Guid ServerId, string FileKey)> _sentFiles = [];
 
-    public ReleaseFileStorage(IFileStorageServerRepository servers, IFileStorageHandlers handlers, PluginsOptions options)
+    public ReleaseFileStorage(IFileStorageServerRepository servers, IFileStorageHandlers handlers, ISecretProtector protector, PluginsOptions options)
     {
         _servers = servers;
         _handlers = handlers;
+        _protector = protector;
         _options = options;
     }
 
@@ -31,7 +35,7 @@ public class ReleaseFileStorage
 
         _sentFiles.Add((server.Id.Value, release.FileKey));
         await using var stream = new MemoryStream(content, writable: false);
-        await _handlers.For(server.ServerTypeName).UploadAsync(FileStorageServerInfo.Of(server), release.FileKey, stream, cancellationToken);
+        await _handlers.For(server.ServerTypeName).UploadAsync(InfoOf(server), release.FileKey, stream, cancellationToken);
     }
 
     // the file of the release in a temporary file that goes when the stream is disposed, so the whole file is never in
@@ -84,19 +88,32 @@ public class ReleaseFileStorage
 
         foreach (var release in plugin.Releases)
         {
-            await handler.DeleteAsync(FileStorageServerInfo.Of(server), release.FileKey, cancellationToken);
+            await handler.DeleteAsync(InfoOf(server), release.FileKey, cancellationToken);
         }
     }
 
     // a file already gone is no error
     public async Task DeleteAsync(FileStorageServer server, string fileKey, CancellationToken cancellationToken = default)
     {
-        await _handlers.For(server.ServerTypeName).DeleteAsync(FileStorageServerInfo.Of(server), fileKey, cancellationToken);
+        await _handlers.For(server.ServerTypeName).DeleteAsync(InfoOf(server), fileKey, cancellationToken);
     }
 
     public async Task<IReadOnlyList<StoredFile>> ListAsync(FileStorageServer server, CancellationToken cancellationToken = default)
     {
-        return await _handlers.For(server.ServerTypeName).ListAsync(FileStorageServerInfo.Of(server), cancellationToken);
+        return await _handlers.For(server.ServerTypeName).ListAsync(InfoOf(server), cancellationToken);
+    }
+
+    // credentials of another key or of another server never become readable, their owner enters them again
+    private FileStorageServerInfo InfoOf(FileStorageServer server)
+    {
+        try
+        {
+            return new FileStorageServerInfo(server.Id.Value, server.Name, server.ServerTypeName, server.Url, _protector.UnprotectAuthConfig(server));
+        }
+        catch (CryptographicException exception)
+        {
+            throw new FileStorageUnavailableException(server.Name, "its saved credentials cannot be read, they must be entered again", exception);
+        }
     }
 
     // the only way a file of a server comes in; false when the server has no file with the key
@@ -106,7 +123,7 @@ public class ReleaseFileStorage
         timeout.CancelAfter(_options.FileReadTimeout);
         try
         {
-            await using var source = await _handlers.For(server.ServerTypeName).OpenAsync(FileStorageServerInfo.Of(server), fileKey, timeout.Token);
+            await using var source = await _handlers.For(server.ServerTypeName).OpenAsync(InfoOf(server), fileKey, timeout.Token);
             if (source is null)
             {
                 return false;

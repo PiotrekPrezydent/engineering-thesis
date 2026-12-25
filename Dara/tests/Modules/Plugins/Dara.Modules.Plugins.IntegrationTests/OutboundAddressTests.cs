@@ -296,7 +296,7 @@ public class OutboundAddressTests
     // past the check of a registration
     private static async Task<FileStorageServer> AddServerAsync(PluginsModuleHost host, string url)
     {
-        var server = FileStorageServer.Register(new UserId(Guid.NewGuid()), "Files", Type, url, null);
+        var server = FileStorageServer.Register(new FileStorageServerId(Guid.NewGuid()), new UserId(Guid.NewGuid()), "Files", Type, url, null);
         await host.AddServerAsync(server);
         return server;
     }

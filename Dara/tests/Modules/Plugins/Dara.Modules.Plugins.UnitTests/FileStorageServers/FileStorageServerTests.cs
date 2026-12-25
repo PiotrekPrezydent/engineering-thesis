@@ -13,24 +13,26 @@ public class FileStorageServerTests
         var owner = User();
 
         var server = FileStorageServer.CreateDefault(id, owner, " Dara storage ", " dara-storage ", " http://localhost:5290/dara-plugins/ ",
-            """{"apiKey":"key"}""");
+            new EncryptedAuthConfig("encrypted"));
 
         Assert.Equal(id, server.Id);
         Assert.Equal(owner, server.OwnerId);
         Assert.Equal("Dara storage", server.Name);
         Assert.Equal("dara-storage", server.ServerTypeName);
         Assert.Equal("http://localhost:5290/dara-plugins", server.Url);
-        Assert.Equal("""{"apiKey":"key"}""", server.AuthConfig);
+        Assert.Equal(new EncryptedAuthConfig("encrypted"), server.EncryptedAuthConfig);
         Assert.True(server.IsDefault);
         Assert.False(server.IsRemoved);
     }
 
     [Fact]
-    public void EmptyAuthConfigIsAnEmptyObject()
+    public void ServerWithoutCredentialsHasNoAuthConfig()
     {
-        var server = FileStorageServer.Register(User(), "Local", "memory", "http://localhost", null);
+        var server = FileStorageServer.Register(new FileStorageServerId(Guid.NewGuid()), User(), "Local", "memory", "http://localhost", null);
 
-        Assert.Equal("{}", server.AuthConfig);
+        Assert.Null(FileStorageServer.ReadAuthConfig(" {} "));
+        Assert.Null(FileStorageServer.ReadAuthConfig(null));
+        Assert.False(server.HasAuthConfig);
         Assert.NotEqual(Guid.Empty, server.Id.Value);
         Assert.False(server.IsDefault);
     }
@@ -38,8 +40,8 @@ public class FileStorageServerTests
     [Fact]
     public void NameAndTypeMustBeProvided()
     {
-        AssertBroken<StorageServerNameMustBeProvidedRule>(() => FileStorageServer.Register(User(), " ", "dara-storage", "http://localhost", null));
-        AssertBroken<StorageServerTypeMustBeProvidedRule>(() => FileStorageServer.Register(User(), "Local", "", "http://localhost", null));
+        AssertBroken<StorageServerNameMustBeProvidedRule>(() => FileStorageServer.Register(new FileStorageServerId(Guid.NewGuid()), User(), " ", "dara-storage", "http://localhost", null));
+        AssertBroken<StorageServerTypeMustBeProvidedRule>(() => FileStorageServer.Register(new FileStorageServerId(Guid.NewGuid()), User(), "Local", "", "http://localhost", null));
     }
 
     [Theory]
@@ -49,7 +51,7 @@ public class FileStorageServerTests
     [InlineData("ftp://localhost/dara-plugins")]
     public void UrlMustBeAbsoluteHttp(string url)
     {
-        AssertBroken<StorageServerUrlMustBeAbsoluteRule>(() => FileStorageServer.Register(User(), "Local", "dara-storage", url, null));
+        AssertBroken<StorageServerUrlMustBeAbsoluteRule>(() => FileStorageServer.Register(new FileStorageServerId(Guid.NewGuid()), User(), "Local", "dara-storage", url, null));
     }
 
     [Theory]
@@ -59,7 +61,7 @@ public class FileStorageServerTests
     public void AuthConfigMustBeJsonObject(string authConfig)
     {
         AssertBroken<StorageServerAuthConfigMustBeJsonObjectRule>(
-            () => FileStorageServer.Register(User(), "Local", "dara-storage", "http://localhost", authConfig));
+            () => FileStorageServer.ReadAuthConfig(authConfig));
     }
 
     [Fact]
@@ -67,10 +69,10 @@ public class FileStorageServerTests
     {
         var server = Server();
 
-        server.ChangeConnection("https://files.example/dara", """{"apiKey":"other"}""");
+        server.ChangeConnection("https://files.example/dara", new EncryptedAuthConfig("other"));
 
         Assert.Equal("https://files.example/dara", server.Url);
-        Assert.Equal("""{"apiKey":"other"}""", server.AuthConfig);
+        Assert.Equal(new EncryptedAuthConfig("other"), server.EncryptedAuthConfig);
         AssertBroken<StorageServerUrlMustBeAbsoluteRule>(() => server.ChangeConnection("files", null));
     }
 }

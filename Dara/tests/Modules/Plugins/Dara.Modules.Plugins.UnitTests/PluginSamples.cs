@@ -43,7 +43,7 @@ internal static class PluginSamples
         => new(name, description, isConfigurable, isHidden);
 
     public static FileStorageServer Server(string name = "Dara storage")
-        => FileStorageServer.Register(User(), name, "dara-storage", "http://localhost:5290/dara-plugins", @"{""apiKey"":""key""}");
+        => FileStorageServer.Register(new FileStorageServerId(Guid.NewGuid()), User(), name, "dara-storage", "http://localhost:5290/dara-plugins", new EncryptedAuthConfig("encrypted"));
 
     // the server a sample plugin was added to, so a test can upload a release without carrying it
     private static readonly ConditionalWeakTable<Plugin, FileStorageServer> Servers = new();

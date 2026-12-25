@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.Queries;
@@ -37,7 +38,8 @@ public class PluginsModuleHost : IAsyncDisposable
     private static readonly Dictionary<string, string?> DefaultSettings = new()
     {
         ["Messaging:Retry:BaseDelay"] = "00:00:00.010",
-        ["Messaging:Retry:MaxDelay"] = "00:00:00.200"
+        ["Messaging:Retry:MaxDelay"] = "00:00:00.200",
+        ["Modules:Groups:ApiKeyProtection:Key"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
     };
 
     public PluginsCompositionRoot Root { get; }

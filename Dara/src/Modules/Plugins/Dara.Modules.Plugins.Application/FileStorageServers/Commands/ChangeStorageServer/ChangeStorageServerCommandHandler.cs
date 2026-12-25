@@ -1,5 +1,6 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.Outbound;
+using Dara.BuildingBlocks.Application.Secrets;
 using Dara.Modules.Plugins.Application.FileStorageServers.InternalCommands.ScanStorageServer;
 using Dara.Modules.Plugins.Domain.FileStorageServers;
 
@@ -9,12 +10,15 @@ public class ChangeStorageServerCommandHandler : ICommandHandler<ChangeStorageSe
 {
     private readonly IFileStorageServerRepository _servers;
     private readonly IOutboundAddressPolicy _outbound;
+    private readonly ISecretProtector _protector;
     private readonly IInternalCommandScheduler _commandScheduler;
 
-    public ChangeStorageServerCommandHandler(IFileStorageServerRepository servers, IOutboundAddressPolicy outbound, IInternalCommandScheduler commandScheduler)
+    public ChangeStorageServerCommandHandler(IFileStorageServerRepository servers, IOutboundAddressPolicy outbound, ISecretProtector protector,
+        IInternalCommandScheduler commandScheduler)
     {
         _servers = servers;
         _outbound = outbound;
+        _protector = protector;
         _commandScheduler = commandScheduler;
     }
 
@@ -27,9 +31,18 @@ public class ChangeStorageServerCommandHandler : ICommandHandler<ChangeStorageSe
             server.Rename(command.Name);
         }
 
+        // a change without new credentials still moves the saved ones to the current key of the server
+        if (command.AuthConfig is null)
+        {
+            _protector.RenewAuthConfig(server);
+        }
+
         if (command.Url is not null || command.AuthConfig is not null)
         {
-            server.ChangeConnection(command.Url ?? server.Url, command.AuthConfig ?? server.AuthConfig);
+            var authConfig = command.AuthConfig is null
+                ? server.EncryptedAuthConfig
+                : _protector.ProtectAuthConfig(server.OwnerId, server.Id, command.AuthConfig);
+            server.ChangeConnection(command.Url ?? server.Url, authConfig);
             await _commandScheduler.EnqueueAsync(new ScanStorageServerCommand(command.ServerId));
         }
 

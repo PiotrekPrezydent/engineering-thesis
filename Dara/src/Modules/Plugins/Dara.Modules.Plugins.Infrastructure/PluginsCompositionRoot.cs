@@ -9,6 +9,7 @@ using Dara.BuildingBlocks.Infrastructure.Configuration.Processing;
 using Dara.BuildingBlocks.Infrastructure.Configuration.References;
 using Dara.BuildingBlocks.Infrastructure.Outbound;
 using Dara.BuildingBlocks.Infrastructure.Processing.DomainEvents;
+using Dara.BuildingBlocks.Infrastructure.Secrets;
 using Dara.Modules.Plugins.Application;
 using Dara.Modules.Plugins.Application.AccessControl;
 using Dara.Modules.Plugins.Application.Files;
@@ -103,6 +104,7 @@ public class PluginsCompositionRoot : ModuleCompositionRootBase
     {
         services.AddSingleton(ModuleSection.Get<PluginsOptions>() ?? new PluginsOptions());
         services.AddOutbound(ModuleSection);
+        services.AddSecretProtection(Configuration);
         services.AddSingleton<IFileStorageHandlers>(sp => new FileStorageHandlers(
             StorageHandlers ?? SupportedFileStorage.Create(sp.GetRequiredService<OutboundHttpHandlerFactory>())));
         services.AddScoped<ReleaseFileStorage>();

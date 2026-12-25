@@ -4,6 +4,8 @@ using Dara.BuildingBlocks.Infrastructure.Secrets;
 using Dara.Modules.Groups.Application.AgentOwners;
 using Dara.Modules.Groups.Domain.AgentOwners;
 using Dara.Modules.Groups.Infrastructure.Persistence;
+using Dara.Modules.Plugins.Application.FileStorageServers;
+using Dara.Modules.Plugins.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dara.MigrationService.Secrets;
@@ -44,6 +46,37 @@ public sealed class SecretUpdate
                     _logger.LogWarning("The api key {ApiKeyId} of the account {UserId} cannot be read, it must be entered again: {Reason}",
                         apiKey.Id.Value, owner.Id.Value, exception.Message);
                 }
+            }
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
+        return updated;
+    }
+
+    // the number of servers, also removed ones, whose credentials were encrypted now; before EncryptStorageServerAuthConfig they
+    // were plain json objects
+    public async Task<int> UpdateStorageServersAsync(PluginsContext context, CancellationToken cancellationToken)
+    {
+        var updated = 0;
+        foreach (var server in await context.FileStorageServers.ToListAsync(cancellationToken))
+        {
+            if (server.EncryptedAuthConfig is not { CipherText: var text })
+                continue;
+
+            try
+            {
+                var isPlain = text.StartsWith('{');
+                var authConfig = isPlain ? text : _protector.UnprotectAuthConfig(server);
+                if (!isPlain && !_protector.IsOutdated(text))
+                    continue;
+
+                server.RenewAuthConfig(_protector.ProtectAuthConfig(server.OwnerId, server.Id, authConfig));
+                updated++;
+            }
+            catch (CryptographicException exception)
+            {
+                _logger.LogWarning("The credentials of the file storage server {ServerId} cannot be read, they must be entered again: {Reason}",
+                    server.Id.Value, exception.Message);
             }
         }
 

@@ -116,11 +116,13 @@ try
     var protector = new AesGcmSecretProtector(keys);
     var secrets = new SecretUpdate(keys, protector, logger);
     var apiKeys = await secrets.UpdateApiKeysAsync(contexts.Groups, cancellationToken);
-    logger.LogInformation("Saved secrets encrypted again with the key version {Version}: {ApiKeys} api key(s)", keys.CurrentVersion, apiKeys);
+    var servers = await secrets.UpdateStorageServersAsync(contexts.Plugins, cancellationToken);
+    logger.LogInformation("Saved secrets encrypted with the key version {Version} now: {ApiKeys} api key(s), credentials of {Servers} file storage server(s)",
+        keys.CurrentVersion, apiKeys, servers);
 
     if (await contexts.Identity.Users.AnyAsync(cancellationToken))
     {
-        var server = await DefaultSeed.UpdateStorageServerAsync(contexts.Plugins, defaultSeed, cancellationToken);
+        var server = await DefaultSeed.UpdateStorageServerAsync(contexts.Plugins, defaultSeed, protector, cancellationToken);
         logger.LogInformation("The database has accounts, no seed (--reset starts from empty databases); default file storage server: {Result}", server);
         return 0;
     }

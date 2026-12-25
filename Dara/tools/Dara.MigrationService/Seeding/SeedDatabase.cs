@@ -19,6 +19,7 @@ using Dara.Modules.Identity.Domain.UserSessions;
 using Dara.Modules.Identity.Infrastructure.Users.Passwords;
 using Dara.Modules.Identity.Infrastructure.UserSessions;
 using Dara.Modules.Plugins.Application.AccessControl;
+using Dara.Modules.Plugins.Application.FileStorageServers;
 using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
 using Dara.Modules.Plugins.Domain.Plugins;
@@ -101,9 +102,11 @@ public sealed class SeedDatabase
         bool isDefault = false)
     {
         var ownerId = new PluginsUserId(owner.Id.Value);
+        var id = new FileStorageServerId(Guid.NewGuid());
+        var encrypted = _protector.ProtectAuthConfig(ownerId, id, authConfig);
         var server = isDefault
-            ? FileStorageServer.CreateDefault(new FileStorageServerId(Guid.NewGuid()), ownerId, name, serverTypeName, url, authConfig)
-            : FileStorageServer.Register(ownerId, name, serverTypeName, url, authConfig);
+            ? FileStorageServer.CreateDefault(id, ownerId, name, serverTypeName, url, encrypted)
+            : FileStorageServer.Register(id, ownerId, name, serverTypeName, url, encrypted);
         _contexts.Plugins.FileStorageServers.Add(server);
 
         // PublishStorageServerRegisteredRelationsHandler

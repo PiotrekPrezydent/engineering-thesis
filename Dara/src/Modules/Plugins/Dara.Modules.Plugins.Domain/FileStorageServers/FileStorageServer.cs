@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Plugins.Domain.Common;
 using Dara.Modules.Plugins.Domain.FileStorageServers.Events;
 using Dara.Modules.Plugins.Domain.FileStorageServers.Rules;
@@ -8,7 +9,8 @@ namespace Dara.Modules.Plugins.Domain.FileStorageServers;
 // a place where the files of releases physically lie, the type name picks the handler that talks to it
 public class FileStorageServer : Entity, IAggregateRoot
 {
-    private const string EmptyAuthConfig = "{}";
+    // the plain credentials of a server that needs none
+    public const string EmptyAuthConfig = "{}";
 
     public FileStorageServerId Id { get; private set; }
 
@@ -23,10 +25,10 @@ public class FileStorageServer : Entity, IAggregateRoot
     // the root of the server, for dara-storage with its bucket (http://localhost:5290/dara-plugins)
     public string Url { get; private set; }
 
-    // a json object only the handler of the type reads, for example the api key
-    public string AuthConfig { get; private set; }
+    // a json object only the handler of the type reads, for example the api key; null without credentials
+    public EncryptedAuthConfig? EncryptedAuthConfig { get; private set; }
 
-    public bool HasAuthConfig => AuthConfig != EmptyAuthConfig;
+    public bool HasAuthConfig => EncryptedAuthConfig is not null;
 
     // plugins added without a server go here
     public bool IsDefault { get; private set; }
@@ -45,8 +47,8 @@ public class FileStorageServer : Entity, IAggregateRoot
     private FileStorageServer() { }
 #pragma warning restore CS8618
 
-    private FileStorageServer(FileStorageServerId id, UserId ownerId, string name, string serverTypeName, string url, string? authConfig,
-        bool isDefault)
+    private FileStorageServer(FileStorageServerId id, UserId ownerId, string name, string serverTypeName, string url,
+        EncryptedAuthConfig? authConfig, bool isDefault)
     {
         CheckRule(new StorageServerTypeMustBeProvidedRule(serverTypeName));
 
@@ -60,16 +62,28 @@ public class FileStorageServer : Entity, IAggregateRoot
         AddDomainEvent(new StorageServerRegisteredDomainEvent(Id, OwnerId));
     }
 
-    public static FileStorageServer Register(UserId ownerId, string name, string serverTypeName, string url, string? authConfig)
+    // the caller gives the id, because the encrypted credentials are bound to it
+    public static FileStorageServer Register(FileStorageServerId id, UserId ownerId, string name, string serverTypeName, string url,
+        EncryptedAuthConfig? authConfig)
     {
-        return new FileStorageServer(new FileStorageServerId(Guid.NewGuid()), ownerId, name, serverTypeName, url, authConfig, isDefault: false);
+        return new FileStorageServer(id, ownerId, name, serverTypeName, url, authConfig, isDefault: false);
     }
 
     // only the seed, one per database
     public static FileStorageServer CreateDefault(FileStorageServerId id, UserId ownerId, string name, string serverTypeName, string url,
-        string? authConfig)
+        EncryptedAuthConfig? authConfig)
     {
         return new FileStorageServer(id, ownerId, name, serverTypeName, url, authConfig, isDefault: true);
+    }
+
+    // the plain credentials as they are encrypted; null when there are none
+    public static string? ReadAuthConfig(string? authConfig)
+    {
+        var rule = new StorageServerAuthConfigMustBeJsonObjectRule(authConfig);
+        if (rule.IsBroken())
+            throw new BusinessRuleValidationException(rule);
+
+        return string.IsNullOrWhiteSpace(authConfig) || authConfig.Trim() == EmptyAuthConfig ? null : authConfig.Trim();
     }
 
     public void Rename(string name)
@@ -80,7 +94,7 @@ public class FileStorageServer : Entity, IAggregateRoot
     }
 
     // the files stay where they are, so only the address and the credentials of the same server change
-    public void ChangeConnection(string url, string? authConfig)
+    public void ChangeConnection(string url, EncryptedAuthConfig? authConfig)
     {
         CheckRule(new StorageServerMustNotBeRemovedRule(IsRemoved));
 
@@ -88,6 +102,12 @@ public class FileStorageServer : Entity, IAggregateRoot
 
         // the last scan may have failed because of the old connection
         LastScannedAt = null;
+    }
+
+    // the same credentials encrypted with another key, also of a removed server; the connection is the same
+    public void RenewAuthConfig(EncryptedAuthConfig? authConfig)
+    {
+        EncryptedAuthConfig = authConfig;
     }
 
     // live plugins are counted by the handler, they are other aggregates
@@ -138,13 +158,12 @@ public class FileStorageServer : Entity, IAggregateRoot
         Name = name.Trim();
     }
 
-    [MemberNotNull(nameof(Url), nameof(AuthConfig))]
-    private void SetConnection(string url, string? authConfig)
+    [MemberNotNull(nameof(Url))]
+    private void SetConnection(string url, EncryptedAuthConfig? authConfig)
     {
         CheckRule(new StorageServerUrlMustBeAbsoluteRule(url));
-        CheckRule(new StorageServerAuthConfigMustBeJsonObjectRule(authConfig));
 
         Url = url.Trim().TrimEnd('/');
-        AuthConfig = string.IsNullOrWhiteSpace(authConfig) ? EmptyAuthConfig : authConfig.Trim();
+        EncryptedAuthConfig = authConfig;
     }
 }

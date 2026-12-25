@@ -82,7 +82,7 @@ public class AddPluginTests
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
         var userId = Guid.NewGuid();
-        var other = FileStorageServer.Register(new UserId(userId), "Elsewhere", "s3", "https://s3.example/dara", null);
+        var other = FileStorageServer.Register(new FileStorageServerId(Guid.NewGuid()), new UserId(userId), "Elsewhere", "s3", "https://s3.example/dara", null);
         await host.AddServerAsync(other);
 
         var exception = await Assert.ThrowsAsync<UnknownFileStorageTypeException>(() => host.ExecuteAsync<AddPluginCommand, Guid>(

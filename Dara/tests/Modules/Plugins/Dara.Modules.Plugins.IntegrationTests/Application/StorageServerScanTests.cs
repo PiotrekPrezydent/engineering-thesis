@@ -162,7 +162,7 @@ public class StorageServerScanTests
     public async Task ServerIsScannedAgainAfterAMinute(int secondsSinceTheLastScan, bool isScanned)
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
-        var server = FileStorageServer.Register(new UserId(Guid.NewGuid()), "Files", InMemoryFileStorageHandler.TypeName, Url, null);
+        var server = FileStorageServer.Register(new FileStorageServerId(Guid.NewGuid()), new UserId(Guid.NewGuid()), "Files", InMemoryFileStorageHandler.TypeName, Url, null);
         server.MarkScanned(TimeProvider.System.GetUtcNow().UtcDateTime.AddSeconds(-secondsSinceTheLastScan));
         await host.AddServerAsync(server);
 
@@ -191,7 +191,7 @@ public class StorageServerScanTests
     public async Task OnlyTheDefaultServerIsScannedInTheBackground()
     {
         var settings = new Dictionary<string, string?>(WithoutCooldown) { ["Modules:Plugins:StorageServerScanInterval"] = "00:00:00.020" };
-        var other = FileStorageServer.Register(new UserId(Guid.NewGuid()), "Files", InMemoryFileStorageHandler.TypeName, Url, null);
+        var other = FileStorageServer.Register(new FileStorageServerId(Guid.NewGuid()), new UserId(Guid.NewGuid()), "Files", InMemoryFileStorageHandler.TypeName, Url, null);
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token, settings, prepare: h => h.AddServerAsync(other));
         var defaultServer = host.DefaultServer;
         host.Files.Put(Url, "radio.dll", Radio);

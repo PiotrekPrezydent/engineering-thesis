@@ -18,6 +18,8 @@ public class FileStorageServerEntityTypeConfiguration : IEntityTypeConfiguration
         builder.HasIndex(s => s.OwnerId);
         // at most one default server; the in-memory provider does not check it
         builder.HasIndex(s => s.IsDefault).IsUnique().HasFilter("[IsDefault] = 1");
+        builder.Property(s => s.EncryptedAuthConfig)
+            .HasConversion(authConfig => authConfig!.CipherText, cipherText => new EncryptedAuthConfig(cipherText));
         builder.Ignore(s => s.HasAuthConfig);
 
         // concurrency token, the domain does not know it
