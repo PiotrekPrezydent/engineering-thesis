@@ -2,6 +2,7 @@ using Dara.Api.IntegrationTests.Hosting;
 using Dara.Contracts.Groups.Requests;
 using Dara.Contracts.Groups.Responses;
 using Dara.Contracts.Groups.Routes;
+using Dara.Contracts.Groups.Values;
 using Dara.Contracts.Identity.Requests;
 using Dara.Contracts.Identity.Routes;
 using Dara.Contracts.Identity.Values;
@@ -76,6 +77,32 @@ public class AttemptLimitTests
         (await JoinAsync(other.Panel, group.JoinCode)).ShouldBe(204);
 
         Task<Answer> JoinAsync(Caller caller, string code) => caller.PostAsync(GroupRoutes.Join(group.GroupId), new JoinGroupRequest(code));
+    }
+
+    // every prompt costs a call of the model; a chat message costs nothing
+    [Fact]
+    public async Task PromptsAreCountedForTheWholeAccount()
+    {
+        await using var host = await TestHost.StartWithAttemptLimitsAsync(TestContext.Current.CancellationToken);
+        var owner = await host.RegisterAccountAsync("anna");
+        var phone = await host.RegisterDeviceAsync(owner, "Phone");
+        var other = await host.RegisterAccountAsync("ben");
+        var group = await owner.Panel.CreateAsync<CreateGroupResponse>(GroupRoutes.Groups, new CreateGroupRequest("Holidays"));
+        foreach (var member in new[] { phone.Caller, other.Panel })
+            (await member.PostAsync(GroupRoutes.Join(group.GroupId), new JoinGroupRequest(group.JoinCode))).ShouldBe(204);
+        await host.Modules.WaitForEmptyQueuesAsync(TestContext.Current.CancellationToken);
+
+        // the group has no agent, so every prompt is refused, and a refused one is an attempt too
+        for (var attempt = 0; attempt < Limit; attempt++)
+            (await SendAsync(attempt % 2 == 0 ? owner.Panel : phone.Caller, MessageChannels.Agent)).ShouldBe(409, "agent_not_configured");
+
+        ShouldBeTooMany(await SendAsync(owner.Panel, MessageChannels.Agent));
+        ShouldBeTooMany(await SendAsync(phone.Caller, MessageChannels.Agent));
+        (await SendAsync(phone.Caller, MessageChannels.Chat)).ShouldBe(201);
+        (await SendAsync(other.Panel, MessageChannels.Agent)).ShouldBe(409, "agent_not_configured");
+
+        Task<Answer> SendAsync(Caller caller, string channel) =>
+            caller.PostAsync(GroupRoutes.Messages(group.GroupId), new SendGroupMessageRequest(channel, "What is the time?"));
     }
 
     private static void ShouldBeTooMany(Answer answer)
