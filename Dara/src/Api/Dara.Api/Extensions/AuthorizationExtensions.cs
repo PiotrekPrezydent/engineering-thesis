@@ -8,6 +8,7 @@ public static class AuthorizationExtensions
 {
     public static WebApplicationBuilder AddDaraAuthorization(this WebApplicationBuilder builder)
     {
+        builder.Services.AddSingleton<RelationMessages>();
         builder.Services.AddScoped<PermissionChecker>();
 
         return builder;

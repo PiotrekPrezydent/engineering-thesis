@@ -9,20 +9,22 @@ using Microsoft.AspNetCore.Http.HttpResults;
 namespace Dara.Api.Authorization;
 
 // may the acting client do this on that object: null when it may, otherwise the problem to answer with. A relation
-// is written a moment after the command of its module, so a refusal is asked once more after about 200 ms. Then the
-// read permission get_<resource> decides: without it the object does not exist for the caller (404 not_found), with
-// it the caller sees the object but may not do this (403 forbidden). A resource without a read permission is always
-// 404. In Groups the client c7 is checked as member:c7, the same id
+// is written a moment after the command of its module, so a refusal is asked once more: after 200 ms when messages are
+// still on their way to the graph, otherwise at once. Then the read permission get_<resource> decides: without it the
+// object does not exist for the caller (404 not_found), with it the caller sees the object but may not do this (403
+// forbidden). A resource without a read permission is always 404. In Groups the client c7 is checked as member:c7, the same id
 public sealed class PermissionChecker
 {
     private static readonly TimeSpan RecheckDelay = TimeSpan.FromMilliseconds(200);
 
     private readonly IAuthorizationModule _authorization;
+    private readonly RelationMessages _relationMessages;
     private readonly TimeProvider _timeProvider;
 
-    public PermissionChecker(IAuthorizationModule authorization, TimeProvider timeProvider)
+    public PermissionChecker(IAuthorizationModule authorization, RelationMessages relationMessages, TimeProvider timeProvider)
     {
         _authorization = authorization;
+        _relationMessages = relationMessages;
         _timeProvider = timeProvider;
     }
 
@@ -32,7 +34,10 @@ public sealed class PermissionChecker
         if (await IsAllowedAsync(acting, resource, permission, objectId))
             return null;
 
-        await Task.Delay(RecheckDelay, _timeProvider, cancellationToken);
+        if (await _relationMessages.AreWaitingAsync(cancellationToken))
+            await Task.Delay(RecheckDelay, _timeProvider, cancellationToken);
+
+        // asked also when nothing waits: the relation may have come between the first answer and the look at the queues
         if (await IsAllowedAsync(acting, resource, permission, objectId))
             return null;
 
