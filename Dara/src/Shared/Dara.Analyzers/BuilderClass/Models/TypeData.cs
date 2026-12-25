@@ -85,10 +85,3 @@ public abstract record TypeData(string Name, string Namespace, GenericConstraint
         return null;
     }
 }
-
-public record UnexpectedTypeData() : TypeData("ERROR","ERROR",GenericConstraints.None);
-
-public record SimpleTypeData(string Name, string Namespace, GenericConstraints SatisfiedGenericConstraints) : TypeData(Name, Namespace, SatisfiedGenericConstraints);
-
-
-
