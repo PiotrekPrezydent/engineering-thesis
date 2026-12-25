@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Dara.Modules.Groups.Application.AgentRuns.Planning;
 using Dara.Modules.Groups.Domain.Members.Tools;
 using Microsoft.Extensions.AI;
@@ -6,7 +7,7 @@ namespace Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
 
 // the fixed system prompt of the server: the whole plan in one response with result placeholders, then the answer template; the
 // system prompt of the configuration goes after it, never instead of it
-internal static class PlanningPrompt
+internal static partial class PlanningPrompt
 {
     public const string SystemPromptFormat =
         """
@@ -50,9 +51,10 @@ internal static class PlanningPrompt
             .Select(m => $"- {m.Name}: {string.Join(", ", m.Tools.Select(t => aliases[t.ToolId]))}")
             .ToList();
 
-        var systemPrompt = SystemPromptFormat
-            .Replace("{group}", request.Group.Name)
-            .Replace("{clients}", clients.Count == 0 ? "- none" : string.Join("\n", clients));
+        // in one pass, so a group named {clients} stays a name
+        var systemPrompt = Placeholder().Replace(SystemPromptFormat, m => m.Value == "{group}"
+            ? request.Group.Name
+            : clients.Count == 0 ? "- none" : string.Join("\n", clients));
 
         if (!string.IsNullOrWhiteSpace(request.Configuration.SystemPrompt))
             systemPrompt += "\n\n" + request.Configuration.SystemPrompt;
@@ -63,4 +65,7 @@ internal static class PlanningPrompt
             new ChatMessage(ChatRole.User, $"{request.AuthorName} : {request.PromptText}")
         ];
     }
+
+    [GeneratedRegex(@"\{(group|clients)\}")]
+    private static partial Regex Placeholder();
 }
