@@ -36,7 +36,7 @@ public sealed class PartProcess
     public bool IsRunning => !_ended.Task.IsCompleted;
     public Task Ended => _ended.Task;
 
-    // raised once after the end, before Ended completes, on a thread of the pool
+    // raised once after the end, before Ended completes, on a thread of the pool (or in Watch)
     public event Action<PartProcess>? Exited;
 
     public static PartProcess Start(string name, PartLaunch launch, string? logFile)
@@ -48,9 +48,7 @@ public sealed class PartProcess
             WindowStyle = launch.Mode == LaunchMode.Window ? ProcessWindowStyle.Normal : ProcessWindowStyle.Hidden
         };
         var process = Process.Start(info) ?? throw new InvalidOperationException($"{name} did not start");
-        var part = new PartProcess(name, process, process.StartTime.ToUniversalTime(), launch.Mode, logFile);
-        part.Watch();
-        return part;
+        return new PartProcess(name, process, process.StartTime.ToUniversalTime(), launch.Mode, logFile);
     }
 
     // null when the process of the entry ended or its number belongs to another process now (numbers come back, the
@@ -70,14 +68,36 @@ public sealed class PartProcess
                 return null;
             }
 
-            var part = new PartProcess(entry.Part, process, entry.StartedAtUtc, entry.Mode, entry.LogFile);
-            part.Watch();
-            return part;
+            return new PartProcess(entry.Part, process, entry.StartedAtUtc, entry.Mode, entry.LogFile);
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception)
         {
             process?.Dispose();
             return null;
+        }
+    }
+
+    // the process of the entry still runs
+    public static bool IsAlive(RunStateEntry entry)
+    {
+        using var process = Adopt(entry)?._process;
+        return process is not null;
+    }
+
+    // follows the process to its end; after the handlers of Exited are there and the entry is in the state, because a
+    // process that has ended by then raises Exited at once
+    public void Watch()
+    {
+        try
+        {
+            _process.EnableRaisingEvents = true;
+            _process.Exited += (_, _) => OnExited();
+            if (_process.HasExited)
+                OnExited();
+        }
+        catch (Exception e) when (e is InvalidOperationException or Win32Exception)
+        {
+            OnExited();
         }
     }
 
@@ -163,14 +183,6 @@ public sealed class PartProcess
             throw new ArgumentException("an argument or a variable with \" or % cannot go through cmd");
 
         return text;
-    }
-
-    private void Watch()
-    {
-        _process.EnableRaisingEvents = true;
-        _process.Exited += (_, _) => OnExited();
-        if (_process.HasExited)
-            OnExited();
     }
 
     private void OnExited()

@@ -76,6 +76,7 @@ public sealed class CommandRegistry
     {
         try
         {
+            _context.Supervisor.Refresh();
             return await command.RunAsync(line);
         }
         catch (ArgumentException e)

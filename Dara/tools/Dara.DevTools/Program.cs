@@ -27,7 +27,16 @@ class Program
         var supervisor = new ProcessSupervisor(new RunStateStore(paths.StateFile), new PartCatalog());
         var env = EnvFileSet.Read(paths);
         var context = new PartContext(paths, env, SecretRedactor.From(env), prompt, supervisor);
-        supervisor.Attach(context);
+        try
+        {
+            supervisor.Attach(context);
+        }
+        catch (InvalidOperationException e)
+        {
+            context.Say($"x {e.Message}");
+            return DevCommand.Failed;
+        }
+
         var registry = new CommandRegistry(context);
         if (args.Length > 0)
             return await registry.RunAsync(args);

@@ -19,8 +19,14 @@ public sealed class ProcessesMenu
 
     public async Task RunAsync()
     {
+        await new Menu("Processes", _context.Prompt, Items).RunAsync();
+    }
+
+    private IReadOnlyList<MenuItem> Items()
+    {
         var supervisor = _context.Supervisor;
-        var menu = new Menu("Processes", _context.Prompt, () =>
+        supervisor.TryRefresh();
+        return
         [
             .. supervisor.Entries.Select(e => new MenuItem(e.Part, Describe(e), () => PartAsync(e))),
             new MenuItem("stop-all", "Stop every part", () => supervisor.DownAsync(null)),
@@ -29,8 +35,7 @@ public sealed class ProcessesMenu
                 supervisor.ClearEnded();
                 return Task.CompletedTask;
             })
-        ]);
-        await menu.RunAsync();
+        ];
     }
 
     private string Describe(RunStateEntry entry)

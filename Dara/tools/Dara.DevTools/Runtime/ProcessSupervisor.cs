@@ -39,42 +39,35 @@ public sealed class ProcessSupervisor
         get
         {
             lock (_lock)
-                return _state.Parts.ToList();
+                return _state.Parts;
         }
     }
 
-    // reads state.json: a process still alive is adopted, the entry of an ended one goes away after the clean-up of
-    // its part (the folder of a client); the results of jobs stay
+    // reads state.json: a process still alive is adopted, the entry of an ended one goes away and its part cleans up
+    // (the folder of a client); the results of jobs stay
     public void Attach(PartContext context)
     {
         _context = context;
-        var state = _store.Load();
-        var kept = new List<RunStateEntry>();
-        foreach (var entry in state.Parts)
+        var ended = new List<RunStateEntry>();
+        Update(state =>
         {
-            if (entry.ProcessId is null || entry.Kind is PartKind.Job or PartKind.Container or PartKind.Served)
-            {
-                // a job of another call still running
-                if (entry.EndedAtUtc is null && PartProcess.Adopt(entry) is { } job)
-                    Track(job, entry);
-                kept.Add(entry);
-                continue;
-            }
+            ended.AddRange(state.Parts.Where(e => e.ProcessId is not null && e.Kind is PartKind.Service or PartKind.Interactive && !PartProcess.IsAlive(e)));
+            return ended.Count == 0 ? state : state with { Parts = state.Parts.Where(e => !ended.Contains(e)).ToList() };
+        });
+        foreach (var entry in ended)
+            CleanUp(entry);
+    }
 
-            if (PartProcess.Adopt(entry) is { } process)
-            {
-                Track(process, entry);
-                kept.Add(entry);
-            }
-            else
-            {
-                Catalog.Find(entry.Part, entry.Details)?.CleanUp(context);
-            }
-        }
+    // the parts other calls have started or stopped since the last read
+    public void Refresh()
+    {
+        Update(state => state);
+    }
 
-        lock (_lock)
-            _state = state with { Parts = kept };
-        Save();
+    // for a menu, which goes on with what it knows
+    public void TryRefresh()
+    {
+        Safely("state", Refresh);
     }
 
     public PartProcess? Running(string part)
@@ -86,7 +79,7 @@ public sealed class ProcessSupervisor
     public RunStateEntry? Entry(string part)
     {
         lock (_lock)
-            return _state.Parts.FirstOrDefault(e => e.Part.Equals(part, StringComparison.OrdinalIgnoreCase));
+            return _state.Parts.FirstOrDefault(e => IsOf(e, part));
     }
 
     // the check of the environment for the parts in this order
@@ -143,8 +136,15 @@ public sealed class ProcessSupervisor
     // one part, ready or ended with 0 before it returns; a running service or window stays as it is
     public async Task<bool> StartAsync(IPart part, LaunchOptions options)
     {
-        if (Running(part.Name) is { } running && part.Kind is PartKind.Service or PartKind.Interactive)
+        Refresh();
+        if (Running(part.Name) is { } running)
         {
+            if (part.Kind is not (PartKind.Service or PartKind.Interactive))
+            {
+                _context.Say($"x {part.Name}: {running.Describe()}, started by another call; wait for its end");
+                return false;
+            }
+
             _context.Say($"{part.Name}: already {running.Describe()}");
             return true;
         }
@@ -186,7 +186,20 @@ public sealed class ProcessSupervisor
         var entry = new RunStateEntry(part.Name, part.Kind, mode, options.StartedBy, process.ProcessId, process.StartedAtUtc,
             logFile) { Address = address, Details = DetailsOf(part) };
         Track(process, entry);
-        Record(entry);
+        try
+        {
+            Record(entry);
+        }
+        catch (InvalidOperationException e)
+        {
+            // without an entry no call could stop it
+            process.Watch();
+            await process.StopAsync();
+            _context.Say($"x {part.Name}: stopped again, {e.Message}");
+            return false;
+        }
+
+        process.Watch();
         _context.Say($"{part.Name}: started, pid {process.ProcessId}{(logFile is null ? ", own window" : $", log {_context.Paths.Show(logFile)}")}");
 
         switch (part.Kind)
@@ -235,6 +248,7 @@ public sealed class ProcessSupervisor
 
     public async Task StopStartedByMenuAsync()
     {
+        TryRefresh();
         var names = Entries.Where(e => e.StartedBy == StartedBy.Menu).Select(e => e.Part).ToList();
         foreach (var name in DependencyPlan.StopOrder(names, Catalog.All, Catalog.Get))
             await StopAsync(name);
@@ -254,21 +268,14 @@ public sealed class ProcessSupervisor
                 await process.Ended;
         }
 
-        lock (_lock)
-        {
-            _state.Parts.RemoveAll(e => e.Part.Equals(name, StringComparison.OrdinalIgnoreCase));
-            _processes.Remove(name);
-        }
-
-        Save();
+        // an entry with another process is a new start of another call
+        Update(state => state with { Parts = state.Parts.Where(e => !IsOf(e, name) || e.ProcessId != entry?.ProcessId).ToList() });
     }
 
     // forgets what has ended
     public void ClearEnded()
     {
-        lock (_lock)
-            _state.Parts.RemoveAll(e => Running(e.Part) is null);
-        Save();
+        Update(state => state with { Parts = state.Parts.Where(PartProcess.IsAlive).ToList() });
     }
 
     private async Task<IReadOnlyList<IPart>> StopDatabaseHoldersAsync()
@@ -283,53 +290,89 @@ public sealed class ProcessSupervisor
         return holders;
     }
 
-    private PartProcess Track(PartProcess process, RunStateEntry entry)
+    private void Track(PartProcess process, RunStateEntry entry)
     {
         lock (_lock)
             _processes[process.Name] = process;
 
         process.Exited += p => OnExited(p, entry);
-        return process;
     }
 
+    // on a thread of the pool, where an exception would end the tool
     private void OnExited(PartProcess process, RunStateEntry entry)
     {
-        lock (_lock)
-        {
-            var index = _state.Parts.FindIndex(e => e.Part.Equals(process.Name, StringComparison.OrdinalIgnoreCase) && e.ProcessId == process.ProcessId);
-            if (index >= 0)
-                _state.Parts[index] = _state.Parts[index] with { ExitCode = process.ExitCode, EndedAtUtc = DateTime.UtcNow };
-        }
+        Safely(process.Name, () => Update(state => state.Parts.FirstOrDefault(e => IsOf(e, process.Name) && e.ProcessId == process.ProcessId) is { } own
+            ? state with { Parts = state.Parts.Select(e => ReferenceEquals(e, own) ? e with { ExitCode = process.ExitCode, EndedAtUtc = DateTime.UtcNow } : e).ToList() }
+            : state));
 
-        Catalog.Find(entry.Part, entry.Details)?.CleanUp(_context);
+        // the folder of a client that runs again already is in use
+        if (Entry(process.Name) is not { } current || current.ProcessId == process.ProcessId || !PartProcess.IsAlive(current))
+            CleanUp(entry);
         if (ReportExits && entry.Kind is PartKind.Service or PartKind.Interactive)
             _context.Say($"{System.Environment.NewLine}[devtools] {process.Name}: {process.Describe()}");
-
-        Save();
     }
 
     private void Record(RunStateEntry entry)
     {
-        lock (_lock)
+        Update(state =>
         {
-            _state.Parts.RemoveAll(e => e.Part.Equals(entry.Part, StringComparison.OrdinalIgnoreCase));
-            _state.Parts.Add(entry);
-        }
+            if (state.Parts.FirstOrDefault(e => IsOf(e, entry.Part)) is { } other && PartProcess.IsAlive(other))
+                throw new InvalidOperationException($"another call started {entry.Part} in the meantime, pid {other.ProcessId}");
 
-        Save();
+            return state with { Parts = [.. state.Parts.Where(e => !IsOf(e, entry.Part)), entry] };
+        });
     }
 
     private void SetSeed(string? seed)
     {
-        lock (_lock)
-            _state = _state with { Seed = seed };
-        Save();
+        Update(state => state with { Seed = seed });
     }
 
-    private void Save()
+    // the one way to read and change the state: the change gets the state of the file now, with the entries of other
+    // calls; a process one of them started is adopted
+    private void Update(Func<RunState, RunState> change)
     {
+        var adopted = new List<PartProcess>();
         lock (_lock)
-            _store.Save(_state);
+        {
+            _state = _store.Update(change);
+            foreach (var entry in _state.Parts.Where(e => e.ProcessId is not null && e.EndedAtUtc is null))
+            {
+                if (_processes.TryGetValue(entry.Part, out var known) && known.ProcessId == entry.ProcessId)
+                    continue;
+
+                if (PartProcess.Adopt(entry) is not { } process)
+                    continue;
+
+                Track(process, entry);
+                adopted.Add(process);
+            }
+        }
+
+        foreach (var process in adopted)
+            process.Watch();
+    }
+
+    private void CleanUp(RunStateEntry entry)
+    {
+        Safely(entry.Part, () => Catalog.Find(entry.Part, entry.Details)?.CleanUp(_context));
+    }
+
+    private void Safely(string what, Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception e)
+        {
+            _context.Say($"x {what}: {e.Message}");
+        }
+    }
+
+    private static bool IsOf(RunStateEntry entry, string part)
+    {
+        return entry.Part.Equals(part, StringComparison.OrdinalIgnoreCase);
     }
 
     private void Fail(IPart part, string reason, string? logFile)
