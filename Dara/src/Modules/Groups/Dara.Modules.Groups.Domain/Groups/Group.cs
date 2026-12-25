@@ -144,6 +144,7 @@ public class Group : Entity, IAggregateRoot
     {
         CheckRule(new OnlyActualGroupMemberCanSendMessageRule(MemberIds, author.Id));
         CheckRule(new AuthorMustNotBeRevokedRule(author));
+        CheckRule(new MessageTextMustNotBeTooLongRule(text));
 
         if (channel == MessageChannel.Agent)
         {
