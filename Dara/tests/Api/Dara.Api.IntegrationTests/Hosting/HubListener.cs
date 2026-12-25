@@ -3,6 +3,7 @@ using Dara.Contracts.Hub;
 using Dara.Contracts.Notifications;
 using Dara.Testing;
 using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 
 namespace Dara.Api.IntegrationTests.Hosting;
@@ -49,6 +50,7 @@ public sealed class HubListener : IAsyncDisposable
         try
         {
             await listener._connection.StartAsync(TestContext.Current.CancellationToken);
+            await listener.WaitUntilTheHubKnowsItAsync();
             return listener;
         }
         catch
@@ -69,6 +71,13 @@ public sealed class HubListener : IAsyncDisposable
     }
 
     public ValueTask DisposeAsync() => _connection.DisposeAsync();
+
+    // the start ends with the handshake, while the hub may still be adding the connection. It answers calls only after
+    // that, also a call of a method it does not have
+    private async Task WaitUntilTheHubKnowsItAsync()
+    {
+        await Assert.ThrowsAsync<HubException>(() => _connection.InvokeAsync("NoSuchMethod", TestContext.Current.CancellationToken));
+    }
 
     private void Record<TNotification>(string method) where TNotification : notnull
     {

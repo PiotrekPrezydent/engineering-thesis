@@ -1,5 +1,7 @@
+using System.Net.WebSockets;
 using Dara.Api.IntegrationTests.Hosting;
 using Dara.Contracts.Groups.Routes;
+using Dara.Contracts.Hub;
 using Dara.Contracts.Identity.Requests;
 using Dara.Contracts.Identity.Routes;
 using Dara.Contracts.Notifications;
@@ -78,22 +80,26 @@ public class RevokedClientTests(World world)
         Assert.True(ordinary.IsOpen);
     }
 
-    // a connection that starts while the client is revoked must not slip through between the two
-    [Fact]
-    public async Task ConnectionsOpenedDuringTheRevocationDoNotStay()
+    // the hub learns about a connection only from its first message. A device that opened the socket before the
+    // revocation and speaks after it was not there to be closed, so the hub has to ask about its session again
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ConnectionOpenedBeforeTheRevocationCannotStartAfterIt(bool panelActsForTheDevice)
     {
-        var (account, phone) = await NewAccountAsync("revoked-race");
-        var before = await HubListener.ConnectAsync(phone.Caller);
+        var (account, phone) = await NewAccountAsync(panelActsForTheDevice ? "revoked-race-panel" : "revoked-race");
+        var other = await world.Host.RegisterDeviceAsync(account, "Other phone");
+        await using var panel = await HubListener.ConnectAsync(account.Panel);
+        using var socket = await OpenSocketAsync(panelActsForTheDevice ? account.Panel.ActingFor(phone.Id) : phone.Caller);
 
-        var connecting = Enumerable.Range(0, 30)
-            .Select(i => TryConnectAsync(i % 2 == 0 ? phone.Caller : account.Panel.ActingFor(phone.Id)))
-            .ToList();
         (await account.Panel.PostAsync(ClientRoutes.Revoke(phone.Id))).ShouldBe(204);
-        var connected = (await Task.WhenAll(connecting)).OfType<HubListener>().Append(before).ToList();
+        // the signals go in order, so after this one nothing of the revocation is left to do
+        (await account.Panel.PatchAsync(ClientRoutes.Client(other.Id), new RenameClientRequest("Renamed"))).ShouldBe(204);
+        await panel.WaitForAsync(new ClientRenamedNotification(other.Id, "Renamed"));
 
-        await Task.WhenAll(connected.Select(c => c.WaitUntilClosedAsync()));
-        foreach (var connection in connected)
-            await connection.DisposeAsync();
+        await socket.SendAsync("{\"protocol\":\"json\",\"version\":1}\u001e"u8.ToArray(), WebSocketMessageType.Text, true, TestContext.Current.CancellationToken);
+
+        await WaitUntilClosedAsync(socket);
     }
 
     private async Task<(Account Account, Device Phone)> NewAccountAsync(string login)
@@ -102,16 +108,36 @@ public class RevokedClientTests(World world)
         return (account, await world.Host.RegisterDeviceAsync(account, "Phone"));
     }
 
-    private static async Task<HubListener?> TryConnectAsync(Caller caller)
+    private static async Task<ClientWebSocket> OpenSocketAsync(Caller caller)
     {
+        var socket = new ClientWebSocket();
+        foreach (var (name, value) in caller.Headers())
+            socket.Options.SetRequestHeader(name, value);
+
+        var url = new UriBuilder(caller.Http.BaseAddress!) { Scheme = "ws", Path = HubSettings.Name }.Uri;
+        await socket.ConnectAsync(url, TestContext.Current.CancellationToken);
+        return socket;
+    }
+
+    // a hub that keeps the connection sends pings, so the end is a close or a broken socket and never only silence
+    private static async Task WaitUntilClosedAsync(ClientWebSocket socket)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(15));
+        var buffer = new byte[1024];
         try
         {
-            return await HubListener.ConnectAsync(caller);
+            while ((await socket.ReceiveAsync(buffer, timeout.Token)).MessageType != WebSocketMessageType.Close)
+            {
+            }
         }
-        // refused, or closed before the handshake ended
-        catch (Exception exception) when (exception is not OperationCanceledException || !TestContext.Current.CancellationToken.IsCancellationRequested)
+        catch (WebSocketException)
         {
-            return null;
+            // aborted without a goodbye
+        }
+        catch (OperationCanceledException) when (!TestContext.Current.CancellationToken.IsCancellationRequested)
+        {
+            Assert.Fail("the hub kept the connection of a revoked device");
         }
     }
 }
