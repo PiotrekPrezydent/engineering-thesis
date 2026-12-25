@@ -13,15 +13,19 @@ public class ModuleLoggerProvider : ILoggerProvider
     private readonly TimeSpan _interval = TimeSpan.FromSeconds(2);
     private DateTime _lastFlushTime;
     
-    private int _isFlushing = 0;
-    private bool _isExceptionCaused = false;
+    // one flush at a time, so the entries stay in order
+    private readonly object _flushLock = new();
+    // Change does nothing on a disposed timer, so the check and the change go together
+    private readonly object _timerLock = new();
+    private bool _isDisposed;
+
     public ModuleLoggerProvider(string moduleName)
     {
         _moduleName = moduleName;
         _logQueue = new ConcurrentQueue<ModuleLogEntry>();
         _lastFlushTime = DateTime.UtcNow;
         
-        _timer = new Timer(FlushLogs, null, _interval, _interval);
+        _timer = new Timer(_ => FlushOnTimer(), null, _interval, _interval);
     }
     
     public ILogger CreateLogger(string categoryName)
@@ -31,14 +35,47 @@ public class ModuleLoggerProvider : ILoggerProvider
     
     public void Dispose()
     {
-        _timer.Dispose();
-        FlushLogs(null);
+        lock (_timerLock)
+        {
+            _isDisposed = true;
+            _timer.Dispose();
+        }
+
+        // waits for a flush that still runs, then writes what came after it
+        lock (_flushLock)
+            FlushLogs();
     }
-    
+
     private void TriggerExceptionFlush()
     {
-        _isExceptionCaused = true;
-        _timer.Change(TimeSpan.Zero, _interval);
+        lock (_timerLock)
+        {
+            if (!_isDisposed)
+            {
+                _timer.Change(TimeSpan.Zero, _interval);
+                return;
+            }
+        }
+
+        // an error logged while the host stops, no timer writes it any more
+        lock (_flushLock)
+            FlushLogs();
+    }
+
+    private void FlushOnTimer()
+    {
+        // the running flush takes the new entries or the next tick does
+        if (!Monitor.TryEnter(_flushLock))
+            return;
+
+        try
+        {
+            FlushLogs();
+        }
+        finally
+        {
+            Monitor.Exit(_flushLock);
+        }
     }
     
     const string TimeColor = AnsiColors.Cyan;
@@ -50,11 +87,8 @@ public class ModuleLoggerProvider : ILoggerProvider
 
     public string InSquareBrackers(string text, string color) => $"{color}[{text}]{AnsiColors.Reset}";
     
-    private void FlushLogs(object? state)
+    private void FlushLogs()
     {
-        if (Interlocked.CompareExchange(ref _isFlushing, 1, 0) != 0) 
-            return;
-
         try
         {
             var sb = new StringBuilder();
@@ -106,12 +140,13 @@ public class ModuleLoggerProvider : ILoggerProvider
                         sb.Append(" ");
                         sb.AppendLine(log.Message.Substring(maxTextSize));
                         sb.AppendLine();
-                        continue;
                     }
-                    
-                    sb.Append(InSquareBrackers(log.EntryTime.ToString(".ffff"), TimeColor));
-                    sb.Append(" ");
-                    sb.AppendLine(log.Message);
+                    else
+                    {
+                        sb.Append(InSquareBrackers(log.EntryTime.ToString(".ffff"), TimeColor));
+                        sb.Append(" ");
+                        sb.AppendLine(log.Message);
+                    }
 
                     if (log.Exception != null)
                     {
@@ -129,28 +164,9 @@ public class ModuleLoggerProvider : ILoggerProvider
         finally
         {
             _lastFlushTime = DateTime.UtcNow;
-            Interlocked.Exchange(ref _isFlushing, 0);
         }
     }
-    string GetCategoryHeader(ModuleLogEntry logEntry) => GetTimeTextInColor(logEntry.EntryTime) + " " + GetLogLevelTextInColor(logEntry.LogLevel) + " " + GetModuleTextInColor() + " " + GetCategoryTextInColor(logEntry.Category);
-    
-    string GetTimeTextInColor(DateTime time) => $"{AnsiColors.Cyan}[{time:HH:mm:ss.fffff}]{AnsiColors.Reset}";
 
-    string GetLogLevelTextInColor(LogLevel logLevel) => $"{GetLogLevelColor(logLevel)}[{GetLogLevelText(logLevel)}]{AnsiColors.Reset}";
-
-    string GetModuleTextInColor() => AnsiColors.Yellow + "["+_moduleName+"]"+AnsiColors.Reset;
-    
-    string GetCategoryTextInColor(string category) => AnsiColors.BrightMagenta + "["+category+"]"+AnsiColors.Reset;
-    
-    string GetModuleTextHeader()
-    {
-        var str = AnsiColors.Yellow+"[ "+"MODULE :::::::: " +_moduleName;
-        str = str.PadRight(32) + "]" + AnsiColors.Reset;
-        
-        str += " LOG DATA FROM :::: " + GetTimeTextInColor(_lastFlushTime) + " TO "  + GetTimeTextInColor(DateTime.UtcNow);
-        return str;
-    }
-    
     string GetLogLevelColor(LogLevel logLevel)
     {
         return logLevel switch
