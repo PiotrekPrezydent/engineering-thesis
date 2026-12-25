@@ -58,6 +58,7 @@ public class ScriptedPlanningChatClient : IChatClient
         lock (_lock)
         {
             _requests.Add(new ScriptedRequest(messages.ToList(), options?.Tools?.ToList() ?? []));
+            // a script needs no last text, a model with nothing left to say ends the plan; Requests tells how many rounds there were
             round = _rounds.Count > 0 ? _rounds.Dequeue() : Text("The plan is complete.");
         }
 

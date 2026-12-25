@@ -76,13 +76,18 @@ public class TypeDescriptionValidateTests
     [InlineData("uri", "/relative/path", false)]
     [InlineData("email", "someone@example.com", true)]
     [InlineData("email", "someone@", false)]
+    [InlineData("email", "@example.com", false)]
     [InlineData("email", "a@b@c", false)]
     [InlineData("color", "anything", true)]
     public void FormatIsChecked(string format, string text, bool valid)
     {
         var problems = (Text with { Format = format }).Validate(JsonSerializer.Serialize(text));
 
-        Assert.Equal(valid, problems.Count == 0);
+        // a wrong answer shows the problems
+        if (valid)
+            Assert.Empty(problems);
+        else
+            Assert.Single(problems);
     }
 
     [Fact]
@@ -182,6 +187,7 @@ public class TypeDescriptionValidateTests
     {
         var numbers = new ArrayType(Integer with { Minimum = 0 }) { MinItems = 1, MaxItems = 2 };
 
+        Assert.Empty(numbers.Validate("[1]"));
         Assert.Empty(numbers.Validate("[1, 2]"));
         Assert.Equal(["must be an array"], numbers.Validate("1"));
         Assert.Equal(["must have at least 1 items"], numbers.Validate("[]"));

@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Dara.Modules.Groups.Application.AgentRuns.Planning;
 using Dara.Modules.Groups.Domain.AgentRuns.ToolCalls;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
@@ -36,22 +38,10 @@ public class ExecutionPlanGeneratorTests
         var (generator, model) = Create(
             Calls((GetLevelAlias, "{}")),
             Calls((NotifyAlias, """{"message":"battery {{result:1}}%"}"""),
-                (SaveFileAlias, """{"path":"/battery.txt","content":"{{result:1}}"}""")),
-            Text("The plan is ready."));
-
-        var result = await GenerateAsync(generator);
-
-        // the level is an integer, so the whole reference does not fit the content text and the model got an error
-        var failed = Assert.IsType<PlanGenerationFailed>(result);
-        Assert.Contains("content cannot take the result of call 1", failed.Reason);
-
-        var (fixedGenerator, _) = Create(
-            Calls((GetLevelAlias, "{}")),
-            Calls((NotifyAlias, """{"message":"battery {{result:1}}%"}"""),
                 (SaveFileAlias, """{"path":"/battery.txt","content":"level {{result:1}}"}""")),
             Text("The plan is ready."));
 
-        var generated = Assert.IsType<PlanGenerated>(await GenerateAsync(fixedGenerator));
+        var generated = Assert.IsType<PlanGenerated>(await GenerateAsync(generator));
 
         Assert.Equal([GetLevel.ToolId, Notify.ToolId, SaveFile.ToolId], generated.Calls.Select(c => c.ToolId));
         var message = Assert.IsType<TemplateSource>(generated.Calls[1].Arguments.Single().Source);
@@ -59,6 +49,20 @@ public class ExecutionPlanGeneratorTests
         Assert.Equal([1], message.Numbers);
         Assert.Equal(new LiteralSource("\"/battery.txt\""), generated.Calls[2].Arguments[0].Source);
         Assert.Single(model.CreatedClients);
+    }
+
+    // the level is an integer, the content of a file is a text
+    [Fact]
+    public async Task ResultThatDoesNotFitTheArgumentIsRefused()
+    {
+        var (generator, _) = Create(
+            Calls((GetLevelAlias, "{}")),
+            Calls((SaveFileAlias, """{"path":"/battery.txt","content":"{{result:1}}"}""")),
+            Text("The plan is ready."));
+
+        var failed = Assert.IsType<PlanGenerationFailed>(await GenerateAsync(generator));
+
+        Assert.Contains("content", failed.Reason);
     }
 
     [Fact]
@@ -71,15 +75,30 @@ public class ExecutionPlanGeneratorTests
         var request = model.Client.Requests[0];
         var tools = request.Tools.Cast<AIFunctionDeclaration>().ToDictionary(t => t.Name);
         Assert.Equal([NotifyAlias, GetLevelAlias, SaveFileAlias], tools.Keys.Order(StringComparer.Ordinal));
-        Assert.Equal("FileTools.SaveFile description (device: Bob's phone)", tools[SaveFileAlias].Description);
-        Assert.Equal(ToolJsonSchema.Build(SaveFile).GetRawText(), tools[SaveFileAlias].JsonSchema.GetRawText());
-        Assert.Equal("""{"type":"boolean"}""", tools[SaveFileAlias].ReturnJsonSchema!.Value.GetRawText());
+        var saveFile = tools[SaveFileAlias];
+        Assert.Contains("FileTools.SaveFile description", saveFile.Description);
+        Assert.Contains("Bob's phone", saveFile.Description);
+        AssertJson("""
+            {
+              "type": "object",
+              "properties": {
+                "path": { "type": "string", "pattern": "/.*", "description": "path description" },
+                "content": { "type": "string", "description": "content description" }
+              },
+              "required": ["path", "content"]
+            }
+            """, saveFile.JsonSchema);
+        AssertJson("""{ "type": "boolean" }""", saveFile.ReturnJsonSchema!.Value);
 
+        // each device stands in one line with its tools
         var system = request.Messages[0].Text;
-        Assert.Contains("the group \"Home\"", system);
-        Assert.Contains($"- Bob's phone: {SaveFileAlias}, {GetLevelAlias}", system);
-        Assert.Contains($"- Alice laptop: {NotifyAlias}", system);
-        Assert.Equal("Bob's phone : save my battery level", request.Messages[1].Text);
+        Assert.Contains("Home", system);
+        var phone = Assert.Single(system.Split('\n'), line => line.Contains("Bob's phone"));
+        Assert.Contains(SaveFileAlias, phone);
+        Assert.Contains(GetLevelAlias, phone);
+        Assert.Contains(NotifyAlias, Assert.Single(system.Split('\n'), line => line.Contains("Alice laptop")));
+        Assert.Contains("Bob's phone", request.Messages[1].Text);
+        Assert.Contains("save my battery level", request.Messages[1].Text);
         Assert.Equal(("test-key", "gemini-test", new Uri("http://localhost:11434")), model.CreatedClients.Single());
     }
 
@@ -108,7 +127,7 @@ public class ExecutionPlanGeneratorTests
 
         var failed = Assert.IsType<PlanGenerationFailed>(await GenerateAsync(generator));
 
-        Assert.Equal("the model left a call with an error: Error: level must be at most 3", failed.Reason);
+        Assert.Contains("level must be at most 3", failed.Reason);
         // both rounds reached the model
         Assert.Equal(2 * RoundInputTokens, failed.Usage?.InputTokens);
     }
@@ -120,7 +139,6 @@ public class ExecutionPlanGeneratorTests
 
         var failed = Assert.IsType<PlanGenerationFailed>(await GenerateAsync(generator));
 
-        Assert.StartsWith("the model left a call with an error:", failed.Reason);
         Assert.Contains("BobsPhone_Shell_Run", failed.Reason);
     }
 
@@ -155,20 +173,20 @@ public class ExecutionPlanGeneratorTests
 
         var failed = Assert.IsType<PlanGenerationFailed>(await GenerateAsync(generator));
 
-        Assert.Equal("the model did not finish the plan within 1 s", failed.Reason);
+        Assert.Contains("1 s", failed.Reason);
     }
 
     [Theory]
-    [InlineData("", "google", "gemini", "the agent configuration has no api key")]
-    [InlineData("key", "openai", "gpt", "unknown model provider 'openai'")]
-    [InlineData("key", "google", " ", "the agent configuration has no model name")]
-    public async Task MissingSettingsFailWithoutCallingTheModel(string apiKey, string provider, string modelName, string reason)
+    [InlineData("", "google", "gemini", "api key")]
+    [InlineData("key", "openai", "gpt", "openai")]
+    [InlineData("key", "google", " ", "model name")]
+    public async Task MissingSettingsFailWithoutCallingTheModel(string apiKey, string provider, string modelName, string setting)
     {
         var (generator, model) = Create(Calls((GetLevelAlias, "{}")));
 
         var failed = Assert.IsType<PlanGenerationFailed>(await GenerateAsync(generator, Request(apiKey, provider, modelName)));
 
-        Assert.Equal(reason, failed.Reason);
+        Assert.Contains(setting, failed.Reason);
         Assert.Empty(model.CreatedClients);
     }
 
@@ -182,5 +200,11 @@ public class ExecutionPlanGeneratorTests
 
         Assert.Equal("Nothing can run now.", answered.Text);
         Assert.Empty(model.Client.Requests.Single().Tools);
+    }
+
+    // the order of keywords means nothing to a model
+    private static void AssertJson(string expected, JsonElement actual)
+    {
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), JsonNode.Parse(actual.GetRawText())), actual.GetRawText());
     }
 }

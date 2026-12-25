@@ -1,7 +1,9 @@
 using Dara.Modules.Groups.Domain.AgentOwners;
 using Dara.Modules.Groups.Domain.Members;
+using Dara.Modules.Groups.Domain.Members.Rules;
 using Dara.Modules.Groups.Domain.Members.Tools;
 using static Dara.Modules.Groups.UnitTests.GroupsSamples;
+using static Dara.Testing.BusinessRuleAssert;
 
 namespace Dara.Modules.Groups.UnitTests.Members;
 
@@ -98,6 +100,27 @@ public class MemberTests
         Assert.True(member.IsRegistered);
         Assert.Equal((userId, "Bob's phone"), (member.UserId, member.Name));
         Assert.Single(ToolNames(member));
+    }
+
+    [Fact]
+    public void RepeatedRegistrationChangesNothing()
+    {
+        var member = NewMember();
+        var userId = member.UserId;
+
+        member.Register(new UserId(Guid.NewGuid()), ClientKind.Basic, "Another name");
+
+        Assert.Equal((userId, ClientKind.PluginHost, "Phone"), (member.UserId, member.Kind, member.Name));
+    }
+
+    [Fact]
+    public void OnlyAPluginHostHasTools()
+    {
+        var member = Member.Create(new MemberId(Guid.NewGuid()), new UserId(Guid.NewGuid()), ClientKind.Basic, "Browser");
+
+        AssertBroken<ToolsRequirePluginHostRule>(() => member.ReplaceInstallationTools(Files, 1, [ToolOf(SaveFile)]));
+
+        Assert.Empty(ToolNames(member));
     }
 
     [Fact]

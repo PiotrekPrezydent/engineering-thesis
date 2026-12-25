@@ -75,6 +75,8 @@ public class TypeDescriptionAcceptsTests
         var parameter = new NumberType { Minimum = 0.5m, Maximum = 2.5m };
 
         Assert.True(parameter.Accepts(new NumberType { Minimum = 1m, Maximum = 2m }));
+        Assert.True(parameter.Accepts(new NumberType { Minimum = 0.5m, Maximum = 2.5m }));
+        Assert.False(parameter.Accepts(new NumberType { Minimum = 1m, Maximum = 2.6m }));
         Assert.False(parameter.Accepts(new NumberType { Minimum = 0.1m, Maximum = 2m }));
         Assert.False(parameter.Accepts(new NumberType()));
     }

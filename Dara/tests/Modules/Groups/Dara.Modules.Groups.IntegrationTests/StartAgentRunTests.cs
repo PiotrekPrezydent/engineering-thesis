@@ -1,10 +1,9 @@
 using System.Text.Json;
-using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.Groups.Rules;
 using Dara.Modules.Groups.Integration.AgentRuns;
-using Microsoft.EntityFrameworkCore;
 using static Dara.Modules.Groups.IntegrationTests.Fakes.ScriptedPlanningChatClient;
+using static Dara.Testing.BusinessRuleAssert;
 
 namespace Dara.Modules.Groups.IntegrationTests;
 
@@ -54,26 +53,26 @@ public class StartAgentRunTests
         await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken);
         var scenario = await PlanningScenario.CreateAsync(host);
 
-        var exception = await Assert.ThrowsAsync<BusinessRuleValidationException>(() =>
+        await AssertBrokenAsync<OnlyActualGroupMemberCanSendMessageRule>(() =>
             scenario.SendAsync(host, scenario.StrangerId, MessageChannel.Agent, "take a photo"));
 
-        Assert.IsType<OnlyActualGroupMemberCanSendMessageRule>(exception.BrokenRule);
         Assert.Empty(await scenario.ReadRunsAsync(host));
     }
 
-    // the broken rule rolls the whole command back, so the prompt is not kept either
     [Fact]
     public async Task GroupWithoutAnAgentRefusesAPromptAndKeepsNoMessage()
     {
         await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken);
         var scenario = await PlanningScenario.CreateAsync(host, withAgent: false);
 
-        var exception = await Assert.ThrowsAsync<BusinessRuleValidationException>(() =>
+        var chat = await scenario.SendAsync(host, scenario.PhoneId, MessageChannel.Chat, "is anyone home?");
+        var before = (await scenario.GetMessagesAsync(host)).Items.Select(m => m.MessageId).ToList();
+
+        await AssertBrokenAsync<AgentMustBeConfiguredRule>(() =>
             scenario.SendAsync(host, scenario.PhoneId, MessageChannel.Agent, "take a photo"));
 
-        Assert.IsType<AgentMustBeConfiguredRule>(exception.BrokenRule);
+        Assert.Contains(chat.MessageId, before);
+        Assert.Equal(before, (await scenario.GetMessagesAsync(host)).Items.Select(m => m.MessageId));
         Assert.Empty(await scenario.ReadRunsAsync(host));
-        // the only message is the one about the laptop that joined
-        Assert.Equal(0, await host.ReadAsync(read => read.Query<GroupMessage>().CountAsync(m => m.Channel == MessageChannel.Agent)));
     }
 }

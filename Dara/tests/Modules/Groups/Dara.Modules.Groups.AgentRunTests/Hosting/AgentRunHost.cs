@@ -4,7 +4,6 @@ using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.Queries;
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
-using Dara.BuildingBlocks.Integration;
 using Dara.Modules.Authorization.Infrastructure;
 using Dara.Modules.Groups.Application;
 using Dara.Modules.Groups.Application.AgentRuns.Queries.Dtos;
@@ -15,6 +14,7 @@ using Dara.Modules.Groups.AgentRunTests.Providers;
 using Dara.Modules.Groups.Integration.AgentRuns;
 using Dara.Modules.Groups.Integration.GroupMessages;
 using Dara.Modules.Groups.Integration.MemberToolCalls;
+using Dara.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -41,7 +41,15 @@ public sealed class AgentRunHost : IAsyncDisposable
     {
         Root = new GroupsCompositionRoot(new ConnectedClients(), chatClientProviders: null, GeneratorOptions);
         Root.Initialize(CreateConfiguration(), EventBus, AuthorizationCompositionRoot.GetBuilder());
-        _published.SubscribeTo(EventBus);
+        _published
+            .Record<AgentRunStartedIntegrationEvent>(EventBus)
+            .Record<ExecutionPlanCreatedIntegrationEvent>(EventBus)
+            .Record<ExecutionPlanGenerationFailedIntegrationEvent>(EventBus)
+            .Record<AgentRunStatusChangedIntegrationEvent>(EventBus)
+            .Record<PlanStepStatusChangedIntegrationEvent>(EventBus)
+            .Record<AgentRunEndedIntegrationEvent>(EventBus)
+            .Record<ToolCallAssignedIntegrationEvent>(EventBus)
+            .Record<GroupMessageSentIntegrationEvent>(EventBus);
 
         using var scope = Root.CreateScope();
         _workers = scope.ServiceProvider.GetServices<IHostedService>().ToList();
@@ -137,7 +145,7 @@ public sealed class AgentRunHost : IAsyncDisposable
     }
 
     // every published event as json, for the check that no key leaves the module
-    public string PublishedJson() => string.Join("\n", _published.Snapshot().Select(e => JsonSerializer.Serialize(e, e.GetType())));
+    public string PublishedJson() => string.Join("\n", _published.All.Select(e => JsonSerializer.Serialize(e, e.GetType())));
 
     public async ValueTask DisposeAsync()
     {
@@ -145,55 +153,5 @@ public sealed class AgentRunHost : IAsyncDisposable
             await worker.StopAsync(CancellationToken.None);
 
         await Root.DisposeAsync();
-    }
-
-    // the outbox loop publishes on its own thread
-    private sealed class PublishedEvents :
-        IIntegrationEventHandler<AgentRunStartedIntegrationEvent>,
-        IIntegrationEventHandler<ExecutionPlanCreatedIntegrationEvent>,
-        IIntegrationEventHandler<ExecutionPlanGenerationFailedIntegrationEvent>,
-        IIntegrationEventHandler<AgentRunStatusChangedIntegrationEvent>,
-        IIntegrationEventHandler<PlanStepStatusChangedIntegrationEvent>,
-        IIntegrationEventHandler<AgentRunEndedIntegrationEvent>,
-        IIntegrationEventHandler<ToolCallAssignedIntegrationEvent>,
-        IIntegrationEventHandler<GroupMessageSentIntegrationEvent>
-    {
-        private readonly List<IIntegrationEvent> _events = new();
-        private readonly Lock _lock = new();
-
-        public void SubscribeTo(InMemoryEventBus eventBus)
-        {
-            eventBus.Subscribe<AgentRunStartedIntegrationEvent>(this);
-            eventBus.Subscribe<ExecutionPlanCreatedIntegrationEvent>(this);
-            eventBus.Subscribe<ExecutionPlanGenerationFailedIntegrationEvent>(this);
-            eventBus.Subscribe<AgentRunStatusChangedIntegrationEvent>(this);
-            eventBus.Subscribe<PlanStepStatusChangedIntegrationEvent>(this);
-            eventBus.Subscribe<AgentRunEndedIntegrationEvent>(this);
-            eventBus.Subscribe<ToolCallAssignedIntegrationEvent>(this);
-            eventBus.Subscribe<GroupMessageSentIntegrationEvent>(this);
-        }
-
-        public Task HandleAsync(AgentRunStartedIntegrationEvent integrationEvent) => Add(integrationEvent);
-        public Task HandleAsync(ExecutionPlanCreatedIntegrationEvent integrationEvent) => Add(integrationEvent);
-        public Task HandleAsync(ExecutionPlanGenerationFailedIntegrationEvent integrationEvent) => Add(integrationEvent);
-        public Task HandleAsync(AgentRunStatusChangedIntegrationEvent integrationEvent) => Add(integrationEvent);
-        public Task HandleAsync(PlanStepStatusChangedIntegrationEvent integrationEvent) => Add(integrationEvent);
-        public Task HandleAsync(AgentRunEndedIntegrationEvent integrationEvent) => Add(integrationEvent);
-        public Task HandleAsync(ToolCallAssignedIntegrationEvent integrationEvent) => Add(integrationEvent);
-        public Task HandleAsync(GroupMessageSentIntegrationEvent integrationEvent) => Add(integrationEvent);
-
-        public IReadOnlyList<IIntegrationEvent> Snapshot()
-        {
-            lock (_lock)
-                return _events.ToList();
-        }
-
-        private Task Add(IIntegrationEvent integrationEvent)
-        {
-            lock (_lock)
-                _events.Add(integrationEvent);
-
-            return Task.CompletedTask;
-        }
     }
 }

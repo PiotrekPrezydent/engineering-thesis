@@ -16,7 +16,7 @@ public class ScriptedChatClientProvider : IChatClientProvider
 
     public string ProviderName => GoogleChatClientProvider.Name;
 
-    public ScriptedPlanningChatClient Client { get; private set; }
+    public ScriptedPlanningChatClient Client { get; }
 
     public IReadOnlyList<(string? ApiKey, string ModelName, Uri? Endpoint)> CreatedClients
     {
@@ -25,12 +25,6 @@ public class ScriptedChatClientProvider : IChatClientProvider
             lock (_lock)
                 return _clients.ToList();
         }
-    }
-
-    // the next generation answers with these rounds
-    public void Script(params ScriptedRound[] rounds)
-    {
-        Client = new ScriptedPlanningChatClient(rounds);
     }
 
     public IChatClient Create(string? apiKey, string modelName, Uri? endpoint)

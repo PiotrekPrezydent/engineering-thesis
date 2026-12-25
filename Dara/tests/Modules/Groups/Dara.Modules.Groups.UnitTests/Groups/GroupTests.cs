@@ -1,13 +1,15 @@
+using System.Text.Json;
 using Dara.Modules.Groups.Domain.AgentOwners;
 using Dara.Modules.Groups.Domain.AgentOwners.Rules;
-using Dara.Modules.Groups.Domain.AgentRuns;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.GroupMessages.Authors;
 using Dara.Modules.Groups.Domain.GroupMessages.Contents;
+using Dara.Modules.Groups.Domain.GroupMessages.Events;
 using Dara.Modules.Groups.Domain.Groups;
 using Dara.Modules.Groups.Domain.Groups.Events;
 using Dara.Modules.Groups.Domain.Groups.Rules;
 using static Dara.Modules.Groups.UnitTests.GroupsSamples;
+using static Dara.Testing.BusinessRuleAssert;
 
 namespace Dara.Modules.Groups.UnitTests.Groups;
 
@@ -36,6 +38,34 @@ public class GroupTests
         Assert.Equal(8, group.JoinCode.Value.Length);
         Assert.Null(group.JoinCode.ExpiresAt);
         Assert.Null(group.AgentConfigurationId);
+        Assert.Equal("Home", Assert.IsType<GroupCreatedDomainEvent>(Assert.Single(group.DomainEvents)).Name);
+    }
+
+    public static TheoryData<string?> WrongNames => [(string?)null, "", "   ", "two\nlines", new string('a', 101)];
+
+    [Theory]
+    [MemberData(nameof(WrongNames))]
+    public void GroupWithoutAProperNameIsRefusedAndTheOldNameStays(string? name)
+    {
+        AssertBroken<GroupNameMustBeValidRule>(() => Group.Create(_owner.Id, name!));
+
+        var group = GroupOf(_owner);
+
+        AssertBroken<GroupNameMustBeValidRule>(() => group.Rename(name!));
+        Assert.Equal("Home", group.Name);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(100)]
+    public void NameOfOneToOneHundredCharactersIsKept(int length)
+    {
+        var group = GroupOf(_owner);
+
+        // spaces around the name are not a part of it
+        group.Rename($"  {new string('a', length)}  ");
+
+        Assert.Equal(new string('a', length), group.Name);
     }
 
     [Fact]
@@ -44,6 +74,9 @@ public class GroupTests
         var group = GroupOf(_owner, _member);
 
         Assert.Equal([_owner.Id, _member.Id], group.MemberIds);
+        var joined = Assert.IsType<MemberJoinedGroupDomainEvent>(group.DomainEvents.Last());
+        Assert.Equal(_member.Id, joined.MemberId);
+        Assert.Equal([_owner.Id, _member.Id], joined.MemberIds);
         AssertBroken<GroupMemberCannotBeAddedTwiceRule>(() => group.Join(_member.Member, group.JoinCode.Value));
 
         group.Leave(_member.Id);
@@ -104,6 +137,20 @@ public class GroupTests
     }
 
     [Fact]
+    public void ChoosingTheSameAgentAgainIsNoChange()
+    {
+        var group = GroupOf(_owner);
+        var configuration = AddConfiguration();
+        group.ChooseAgent(_owner.Id, _agentOwner, configuration.Id);
+        group.ClearDomainEvents();
+
+        group.ChooseAgent(_owner.Id, _agentOwner, configuration.Id);
+
+        Assert.Equal(configuration.Id, group.AgentConfigurationId);
+        Assert.Empty(group.DomainEvents);
+    }
+
+    [Fact]
     public void OnlyOwnerChoosesTheAgentAndOnlyFromItsConfigurations()
     {
         var group = GroupOf(_owner, _member);
@@ -154,6 +201,7 @@ public class GroupTests
         Assert.Equal(MessageChannel.Chat, chat.Channel);
         Assert.Equal(new MemberAuthor(_member.Id), chat.Author);
         Assert.Equal(new TextContent("hello"), chat.Content);
+        Assert.Equal([_owner.Id, _member.Id], Assert.IsType<GroupMessageSentDomainEvent>(Assert.Single(chat.DomainEvents)).MemberIds);
 
         AssertBroken<AgentMustBeConfiguredRule>(() => group.SendMessage(_member.Member, MessageChannel.Agent, "turn on the light"));
 
@@ -171,18 +219,18 @@ public class GroupTests
 
         var snapshot = _agentOwner.TakeSnapshot(configuration.Id)!;
 
-        Assert.Equal(nameof(AgentConfigurationSnapshot.ApiKeyId),
-            Assert.Single(typeof(AgentConfigurationSnapshot).GetProperties(), p => p.Name.Contains("Key")).Name);
         Assert.Equal(apiKey.Id, snapshot.ApiKeyId);
-        Assert.DoesNotContain("secret-key", snapshot.ToString());
+        Assert.DoesNotContain("secret-key", JsonSerializer.Serialize(snapshot));
     }
 
-    [Fact]
-    public void OnlyAMemberOfTheGroupIsAnAuthor()
+    [Theory]
+    [InlineData(MessageChannel.Chat)]
+    [InlineData(MessageChannel.Agent)]
+    public void StrangerCannotWriteToTheGroup(MessageChannel channel)
     {
         var group = GroupOf(_owner, _member);
+        group.ChooseAgent(_owner.Id, _agentOwner, AddConfiguration().Id);
 
-        Assert.False(new AuthorMustBeGroupMemberRule(group.MemberIds, _member.Id).IsBroken());
-        Assert.True(new AuthorMustBeGroupMemberRule(group.MemberIds, Client("Stranger").Id).IsBroken());
+        AssertBroken<OnlyActualGroupMemberCanSendMessageRule>(() => group.SendMessage(Client("Stranger").Member, channel, "hello"));
     }
 }

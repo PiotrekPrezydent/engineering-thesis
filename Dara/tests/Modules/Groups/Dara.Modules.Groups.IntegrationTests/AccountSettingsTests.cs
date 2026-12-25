@@ -82,7 +82,9 @@ public class AccountSettingsTests
         await host.ExecuteAsync(new GenerateExecutionPlanCommand(runId));
 
         var run = await PlanningScenario.GetRunAsync(host, runId);
-        Assert.Equal(("PlanGenerationFailed", "the api key of the agent configuration was removed"), (run.Status, run.FailureReason));
+        Assert.Equal("PlanGenerationFailed", run.Status);
+        Assert.Contains("api key", run.FailureReason);
+        Assert.Contains("removed", run.FailureReason);
         Assert.Empty(host.Model.CreatedClients);
     }
 

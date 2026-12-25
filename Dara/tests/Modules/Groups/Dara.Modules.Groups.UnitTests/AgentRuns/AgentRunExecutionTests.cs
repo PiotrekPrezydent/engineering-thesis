@@ -6,7 +6,7 @@ using Dara.Modules.Groups.Domain.MemberToolCalls;
 using Dara.Modules.Groups.Domain.MemberToolCalls.Events;
 using Dara.Modules.Groups.Domain.MemberToolCalls.Rules;
 using static Dara.Modules.Groups.UnitTests.AgentRuns.RunSamples;
-using static Dara.Modules.Groups.UnitTests.GroupsSamples;
+using static Dara.Testing.BusinessRuleAssert;
 
 namespace Dara.Modules.Groups.UnitTests.AgentRuns;
 
@@ -14,6 +14,14 @@ namespace Dara.Modules.Groups.UnitTests.AgentRuns;
 public class AgentRunExecutionTests
 {
     private readonly RunSamples _samples = new();
+
+    // the reason names the step, its function and what went wrong; the sentence around them may change
+    private static void AssertStoppedBy(AgentRun run, int stepNumber, string functionName, string problem)
+    {
+        Assert.Equal(AgentRunStatus.Failed, run.Status);
+        Assert.Contains($"{stepNumber} ({functionName})", run.FailureReason);
+        Assert.Contains(problem, run.FailureReason);
+    }
 
     [Fact]
     public void StepsRunOneByOneWithValuesFromEarlierResults()
@@ -109,12 +117,12 @@ public class AgentRunExecutionTests
 
         Assert.Equal(MemberToolCallStatus.Failed, call.Status);
         Assert.Null(call.ResultJson);
-        Assert.Equal("the result does not fit the return type: result must be an integer", call.FailureReason);
+        Assert.Contains("must be an integer", call.FailureReason);
+        Assert.Equal((call.Id, MemberToolCallStatus.Failed, call.FailureReason),
+            call.DomainEvents.OfType<MemberToolCallEndedDomainEvent>().Select(e => (e.ToolCallId, e.Status, e.FailureReason)).Single());
         Assert.Equal(PlanStepStatus.Failed, Step(run, 1).Status);
         Assert.Equal([PlanStepStatus.Cancelled, PlanStepStatus.Cancelled], new[] { Step(run, 2).Status, Step(run, 3).Status });
-        Assert.Equal(AgentRunStatus.Failed, run.Status);
-        Assert.Equal("step 1 (Battery.GetLevel) Failed: the result does not fit the return type: result must be an integer",
-            run.FailureReason);
+        AssertStoppedBy(run, 1, "Battery.GetLevel", "must be an integer");
         Assert.Equal(run.FailureReason, Assert.IsType<AgentRunFailedDomainEvent>(run.DomainEvents.Last()).Reason);
         Assert.Equal(3, run.DomainEvents.OfType<PlanStepChangedDomainEvent>().Count());
     }
@@ -130,8 +138,7 @@ public class AgentRunExecutionTests
 
         Assert.Equal(MemberToolCallStatus.Rejected, call.Status);
         Assert.Equal("the function is not available now", call.FailureReason);
-        Assert.Equal(AgentRunStatus.Failed, run.Status);
-        Assert.Equal("step 1 (Battery.GetLevel) Rejected: the function is not available now", run.FailureReason);
+        AssertStoppedBy(run, 1, "Battery.GetLevel", "the function is not available now");
         Assert.Equal(PlanStepStatus.Cancelled, Step(run, 3).Status);
         Assert.False(run.CanRequestStep(Step(run, 2).ToolCallId));
         AssertBroken<AgentRunMustBeInStatusRule>(() => Request(run, 2));
@@ -150,9 +157,7 @@ public class AgentRunExecutionTests
 
         Assert.Null(notify);
         Assert.Equal(PlanStepStatus.Failed, Step(run, 2).Status);
-        Assert.Equal(AgentRunStatus.Failed, run.Status);
-        Assert.Equal("step 2 (Notifications.Notify) Failed: values filled from results do not fit: message must have at most 200 characters",
-            run.FailureReason);
+        AssertStoppedBy(run, 2, "Notifications.Notify", "message must have at most 200 characters");
     }
 
     [Fact]
@@ -175,8 +180,22 @@ public class AgentRunExecutionTests
         Assert.Equal(MemberToolCallStatus.TimedOut, second.Status);
         Assert.Equal(PlanStepStatus.Failed, Step(run, 2).Status);
         Assert.Equal(PlanStepStatus.Cancelled, Step(run, 3).Status);
-        Assert.Equal(AgentRunStatus.Failed, run.Status);
-        Assert.StartsWith("step 2 (Notifications.Notify) TimedOut", run.FailureReason);
+        AssertStoppedBy(run, 2, "Notifications.Notify", second.FailureReason!);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("  ")]
+    public void CallThatEndsWithoutAReasonStillStopsThePlanWithOne(string? reason)
+    {
+        var run = _samples.ApprovedBatteryRun();
+        var call = Request(run, 1)!;
+
+        call.Complete(_samples.PhoneClient.Id, false, null, reason);
+        End(run, call);
+
+        Assert.False(string.IsNullOrWhiteSpace(call.FailureReason));
+        AssertStoppedBy(run, 1, "Battery.GetLevel", call.FailureReason);
     }
 
     [Fact]
@@ -203,7 +222,8 @@ public class AgentRunExecutionTests
         AssertBroken<ToolCallMustBeWaitingRule>(() => call.Complete(phone, true, "20", null));
         AssertBroken<ToolCallMustBeWaitingRule>(() => call.Complete(phone, false, null, "late error"));
         AssertBroken<ToolCallMustBeWaitingRule>(() => call.TimeOut());
-        Assert.Equal("10", call.ResultJson);
+        AssertBroken<ToolCallMustBeWaitingRule>(() => call.Cancel());
+        Assert.Equal((MemberToolCallStatus.Completed, "10"), (call.Status, call.ResultJson));
     }
 
     [Fact]

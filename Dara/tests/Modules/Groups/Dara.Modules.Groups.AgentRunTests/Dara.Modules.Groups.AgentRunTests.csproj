@@ -23,6 +23,7 @@
     <ItemGroup>
         <ProjectReference Include="..\..\..\..\src\Modules\Authorization\Dara.Modules.Authorization.Infrastructure\Dara.Modules.Authorization.Infrastructure.csproj" />
         <ProjectReference Include="..\..\..\..\src\Modules\Groups\Dara.Modules.Groups.Infrastructure\Dara.Modules.Groups.Infrastructure.csproj" />
+        <ProjectReference Include="..\..\..\Dara.Testing\Dara.Testing.csproj" />
     </ItemGroup>
 
     <!-- the slots of model providers come from Dara/.env, read by the test at run time the way the api reads its .env -->

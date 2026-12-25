@@ -19,8 +19,9 @@ public class PlanDecisionTests
 
         await host.ExecuteAsync(new ApproveExecutionPlanCommand(runId, scenario.PhoneId));
 
-        var approved = await host.Published.WaitForAsync<AgentRunStatusChangedIntegrationEvent>(e => e.AgentRunId == runId, "approved plan");
-        Assert.Equal((scenario.PhoneId, scenario.GroupId, "Executing"), (approved.AuthorId, approved.GroupId, approved.Status));
+        var approved = await host.Published.WaitForAsync<AgentRunStatusChangedIntegrationEvent>(e => e.AgentRunId == runId && e.Status == "Executing",
+            "approved plan");
+        Assert.Equal((scenario.PhoneId, scenario.GroupId), (approved.AuthorId, approved.GroupId));
         Assert.Equal("Executing", (await PlanningScenario.GetRunAsync(host, runId)).Status);
     }
 
@@ -33,8 +34,8 @@ public class PlanDecisionTests
 
         await host.ExecuteAsync(new RejectExecutionPlanCommand(runId, scenario.PhoneId));
 
-        var rejected = await host.Published.WaitForAsync<AgentRunStatusChangedIntegrationEvent>(e => e.AgentRunId == runId, "rejected plan");
-        Assert.Equal("Rejected", rejected.Status);
+        await host.Published.WaitForAsync<AgentRunStatusChangedIntegrationEvent>(e => e.AgentRunId == runId && e.Status == "Rejected",
+            "rejected plan");
         Assert.Equal("Rejected", (await PlanningScenario.GetRunAsync(host, runId)).Status);
     }
 

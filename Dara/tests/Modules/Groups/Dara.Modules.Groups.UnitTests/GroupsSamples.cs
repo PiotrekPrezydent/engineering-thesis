@@ -1,4 +1,3 @@
-using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Groups.Domain.AgentOwners;
 using Dara.Modules.Groups.Domain.AgentRuns;
 using Dara.Modules.Groups.Domain.Groups;
@@ -76,12 +75,5 @@ internal static class GroupsSamples
             group.Join(client.Member, group.JoinCode.Value);
 
         return group;
-    }
-
-    public static BusinessRuleValidationException AssertBroken<TRule>(Action action)
-    {
-        var exception = Assert.Throws<BusinessRuleValidationException>(action);
-        Assert.IsType<TRule>(exception.BrokenRule);
-        return exception;
     }
 }

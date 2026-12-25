@@ -6,6 +6,7 @@ using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.Groups.Rules;
 using static Dara.Modules.Groups.UnitTests.AgentRuns.RunSamples;
 using static Dara.Modules.Groups.UnitTests.GroupsSamples;
+using static Dara.Testing.BusinessRuleAssert;
 
 namespace Dara.Modules.Groups.UnitTests.AgentRuns;
 
@@ -67,6 +68,42 @@ public class AgentRunTests
             group.StartAgentRun(message, laptop.Member, _samples.AgentOwner.TakeSnapshot(_samples.Configuration.Id), [], 0));
     }
 
+    // the prompt was sent while the author was still a member
+    [Fact]
+    public void AuthorWhoLeftTheGroupStartsNoRun()
+    {
+        var group = _samples.Group;
+        var laptop = _samples.LaptopClient;
+        var message = group.SendMessage(laptop.Member, MessageChannel.Agent, "ping");
+        group.Leave(laptop.Id);
+
+        AssertBroken<AuthorMustBeGroupMemberRule>(() =>
+            group.StartAgentRun(message, laptop.Member, _samples.AgentOwner.TakeSnapshot(_samples.Configuration.Id), [], 0));
+    }
+
+    [Fact]
+    public void RunTakesOnlyAPromptOfItsAuthorFromThisGroup()
+    {
+        var phone = _samples.PhoneClient.Member;
+        var chat = _samples.Group.SendMessage(phone, MessageChannel.Chat, "ping");
+        var promptOfAnother = _samples.Group.SendMessage(_samples.LaptopClient.Member, MessageChannel.Agent, "ping");
+        var other = GroupOf(_samples.PhoneClient);
+        other.ChooseAgent(phone.Id, _samples.AgentOwner, _samples.Configuration.Id);
+        var promptOfAnotherGroup = other.SendMessage(phone, MessageChannel.Agent, "ping");
+
+        Assert.All(new[] { chat, promptOfAnother, promptOfAnotherGroup }, message => Assert.Throws<ArgumentException>(() =>
+            _samples.Group.StartAgentRun(message, phone, _samples.AgentOwner.TakeSnapshot(_samples.Configuration.Id), [], 0)));
+    }
+
+    [Fact]
+    public void RunTakesOnlyTheConfigurationOfItsGroup()
+    {
+        var other = _samples.AgentOwner.AddConfiguration("another agent", "google", "gemini-2.5-pro", null, null, null);
+
+        Assert.Throws<ArgumentException>(() => _samples.Group.StartAgentRun(_samples.Prompt(), _samples.PhoneClient.Member,
+            _samples.AgentOwner.TakeSnapshot(other.Id), [], 0));
+    }
+
     [Fact]
     public void RunWithoutConnectedDevicesStartsAndAnswersWithText()
     {
@@ -118,13 +155,28 @@ public class AgentRunTests
     {
         var run = _samples.Start();
 
-        var exception = AssertBroken<ToolCallMustFollowRulesRule>(() => run.CreatePlan([
+        var rule = AssertBroken<ToolCallMustFollowRulesRule>(() => run.CreatePlan([
             _samples.Call("Battery.GetLevel"),
-            _samples.Call("FileTools.SaveFile", ("path", "\"/a.txt\""), ("content", "\"{{result:2}}\""))
+            _samples.Call("FileTools.SaveFile", ("path", "\"/a.txt\""), ("content", "\"level {{result:2}}\""))
         ], TokenUsage.None));
 
-        Assert.Equal("content uses result 2, but only results 1-1 exist", exception.BrokenRule.Message);
+        // the call may use result 1 only, the second one is its own
+        Assert.Contains("content", rule.Message);
+        Assert.Contains("2", rule.Message);
         Assert.Null(run.Plan);
+    }
+
+    [Fact]
+    public void RefusedCallNamesEachOfItsProblems()
+    {
+        var run = _samples.Start();
+
+        var rule = AssertBroken<ToolCallMustFollowRulesRule>(() => run.CreatePlan([
+            _samples.Call("FileTools.SaveFile", ("path", "\"a.txt\""))
+        ], TokenUsage.None));
+
+        Assert.Contains("path", rule.Message);
+        Assert.Contains("content", rule.Message);
     }
 
     [Fact]
@@ -142,6 +194,28 @@ public class AgentRunTests
         var failed = Assert.IsType<PlanGenerationFailedDomainEvent>(Assert.Single(run.DomainEvents));
         Assert.Equal("the model did not answer in time", failed.Reason);
         AssertBroken<AgentRunMustBeInStatusRule>(() => run.CreatePlan([_samples.Call("Network.Ping")], TokenUsage.None));
+    }
+
+    [Fact]
+    public void FailedGenerationCountsTheTokensItUsed()
+    {
+        var run = _samples.Start();
+
+        run.FailPlanGeneration("the model provider failed", new TokenUsage(100, 10));
+
+        Assert.Equal(new TokenUsage(100, 10), run.TokenUsage);
+    }
+
+    [Fact]
+    public void RunWithAPlanTakesNoAnswerAndNoFailureOfTheModel()
+    {
+        var run = _samples.Start();
+        run.CreatePlan([_samples.Call("Network.Ping")], TokenUsage.None);
+
+        AssertBroken<AgentRunMustBeInStatusRule>(() => run.Answer("too late", TokenUsage.None));
+        AssertBroken<AgentRunMustBeInStatusRule>(() => run.FailPlanGeneration("too late", null));
+
+        Assert.Equal((AgentRunStatus.AwaitingApproval, null), (run.Status, run.FailureReason));
     }
 
     [Fact]

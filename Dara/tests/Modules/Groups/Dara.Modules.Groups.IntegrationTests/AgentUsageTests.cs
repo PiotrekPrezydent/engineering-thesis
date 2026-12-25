@@ -59,7 +59,8 @@ public class AgentUsageTests
         await host.WaitForEmptyQueuesAsync();
 
         var run = await PlanningScenario.GetRunAsync(host, runId);
-        Assert.Equal(("PlanGenerationFailed", "the model did not finish the plan within 1 s"), (run.Status, run.FailureReason));
+        Assert.Equal("PlanGenerationFailed", run.Status);
+        Assert.Contains("1 s", run.FailureReason);
         await AssertRoundsAsync(host, scenario, 1);
     }
 

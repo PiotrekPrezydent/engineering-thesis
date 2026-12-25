@@ -1,5 +1,4 @@
 using Dara.Modules.Groups.Domain.AgentRuns;
-using Dara.Modules.Groups.Domain.AgentRuns.Rules;
 using Dara.Modules.Groups.Domain.AgentRuns.ToolCalls;
 using Dara.Modules.Groups.Domain.Members.Tools;
 using static Dara.Modules.Groups.UnitTests.GroupsSamples;
@@ -210,17 +209,5 @@ public class ToolCallRulesTests
 
         Assert.Equal(["paths: {{result:N}} can be a whole argument or a part of a text argument, not a part of an object or an array"],
             problems);
-    }
-
-    [Fact]
-    public void RuleOfTheRunBreaksWithAllProblemsOfTheCall()
-    {
-        var call = Call("FileTools.SaveFile", ("path", "\"a.txt\""));
-
-        var rule = new ToolCallMustFollowRulesRule(Tools, call, []);
-
-        Assert.True(rule.IsBroken());
-        Assert.Equal("path must match pattern /.*; content is required", rule.Message);
-        Assert.False(new ToolCallMustFollowRulesRule(Tools, Call("Network.Ping"), []).IsBroken());
     }
 }
