@@ -100,7 +100,10 @@ public class Group : Entity, IAggregateRoot
     // the old code stops working at once
     public void RegenerateJoinCode(DateTime? expiresAt)
     {
-        JoinCode = JoinCode.New(expiresAt);
+        var joinCode = JoinCode.New(expiresAt);
+        CheckRule(new JoinCodeMustExpireInFutureRule(joinCode, DateTime.UtcNow));
+
+        JoinCode = joinCode;
     }
 
     public void Rename(string name)

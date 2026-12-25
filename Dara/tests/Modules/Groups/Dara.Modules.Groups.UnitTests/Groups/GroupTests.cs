@@ -73,12 +73,13 @@ public class GroupTests
         var group = GroupOf(_owner);
         var oldCode = group.JoinCode.Value;
 
-        group.RegenerateJoinCode(DateTime.UtcNow.AddMinutes(-1));
-
-        AssertBroken<ProvidedGroupJoiningCodeMustBeValidRule>(() => group.Join(_member.Member, oldCode));
-        AssertBroken<ProvidedGroupJoiningCodeMustBeValidRule>(() => group.Join(_member.Member, group.JoinCode.Value));
+        AssertBroken<JoinCodeMustExpireInFutureRule>(() => group.RegenerateJoinCode(DateTime.UtcNow.AddMinutes(-1)));
 
         group.RegenerateJoinCode(DateTime.UtcNow.AddHours(1));
+
+        AssertBroken<ProvidedGroupJoiningCodeMustBeValidRule>(() => group.Join(_member.Member, oldCode));
+        Assert.False(group.JoinCode.Matches(group.JoinCode.Value, DateTime.UtcNow.AddHours(1)));
+
         group.Join(_member.Member, group.JoinCode.Value);
 
         Assert.Contains(_member.Id, group.MemberIds);
