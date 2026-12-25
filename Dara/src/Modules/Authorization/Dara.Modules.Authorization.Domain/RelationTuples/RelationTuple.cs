@@ -16,7 +16,10 @@ public class RelationTuple : Entity, IAggregateRoot
     public string SubjectId { get; private set; }
     public string? SubjectRelation { get; private set; }
 
+    // ef core fills the properties
+#pragma warning disable CS8618
     private RelationTuple() { }
+#pragma warning restore CS8618
 
     public static RelationTuple Create(RelationGraph graph, string objectType, Guid objectId, string relation, SubjectReference subject)
     {

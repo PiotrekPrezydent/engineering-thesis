@@ -26,7 +26,10 @@ public class Client : Entity, IAggregateRoot
 
     public bool IsRevoked => RevokedAt != null;
 
+    // ef core fills the properties
+#pragma warning disable CS8618
     private Client() { }
+#pragma warning restore CS8618
 
     private Client(ClientId id, UserId userId, ClientKind kind, bool isMain, string name, ClientDeviceType deviceType, DateTime now)
     {

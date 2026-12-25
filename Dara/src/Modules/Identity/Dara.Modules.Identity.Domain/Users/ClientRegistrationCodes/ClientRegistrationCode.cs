@@ -9,7 +9,10 @@ public class ClientRegistrationCode : Entity
     public DateTime IssuedAt { get; private set; }
     public DateTime ExpiresAt { get; private set; }
 
+    // ef core fills the properties
+#pragma warning disable CS8618
     private ClientRegistrationCode() { }
+#pragma warning restore CS8618
 
     private ClientRegistrationCode(string hash, DateTime issuedAt, DateTime expiresAt)
     {

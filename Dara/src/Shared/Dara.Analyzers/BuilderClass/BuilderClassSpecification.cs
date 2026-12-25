@@ -1,3 +1,5 @@
+#nullable enable
+
 using System.Linq;
 using Dara.Analyzers.BuilderClass.Models;
 using Dara.Analyzers.Common;

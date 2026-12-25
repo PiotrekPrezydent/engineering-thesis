@@ -13,7 +13,10 @@ public class PanelSignIn : Entity
 
     public bool IsEnded => EndedAt != null;
 
+    // ef core fills the properties
+#pragma warning disable CS8618
     private PanelSignIn() { }
+#pragma warning restore CS8618
 
     private PanelSignIn(DateTime now)
     {

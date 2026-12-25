@@ -1,3 +1,5 @@
+#nullable enable
+
 namespace Dara.Analyzers.BuilderClass.Models;
 
 public record TypePlacementInfo(

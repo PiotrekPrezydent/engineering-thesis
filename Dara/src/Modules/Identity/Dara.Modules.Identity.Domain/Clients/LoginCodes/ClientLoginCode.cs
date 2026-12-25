@@ -9,7 +9,10 @@ public class ClientLoginCode : Entity
     public DateTime IssuedAt { get; private set; }
     public DateTime ExpiresAt { get; private set; }
 
+    // ef core fills the properties
+#pragma warning disable CS8618
     private ClientLoginCode() { }
+#pragma warning restore CS8618
 
     private ClientLoginCode(string hash, DateTime issuedAt, DateTime expiresAt)
     {

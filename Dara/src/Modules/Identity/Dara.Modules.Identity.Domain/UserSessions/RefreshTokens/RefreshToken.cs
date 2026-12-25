@@ -12,7 +12,10 @@ public class RefreshToken : Entity
     // set on sign-out, on a new sign-in of the client, on revocation and when a used token comes back
     public DateTime? RevokedAt { get; private set; }
 
+    // ef core fills the properties
+#pragma warning disable CS8618
     private RefreshToken() { }
+#pragma warning restore CS8618
 
     private RefreshToken(string tokenHash, DateTime issuedAt, DateTime expiresAt)
     {

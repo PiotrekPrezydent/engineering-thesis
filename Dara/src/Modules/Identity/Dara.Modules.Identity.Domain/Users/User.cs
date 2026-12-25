@@ -26,7 +26,10 @@ public class User : Entity, IAggregateRoot
     // cleanup in the background
     public IReadOnlyList<ClientRegistrationCode> ClientRegistrationCodes => _clientRegistrationCodes.AsReadOnly();
 
+    // ef core fills the properties
+#pragma warning disable CS8618
     private User() { }
+#pragma warning restore CS8618
 
     private User(string login, string email, string passwordHash, DateTime registeredAt)
     {

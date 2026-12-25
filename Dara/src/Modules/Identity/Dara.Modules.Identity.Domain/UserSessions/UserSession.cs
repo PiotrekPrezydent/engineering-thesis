@@ -43,7 +43,10 @@ public class UserSession : Entity, IAggregateRoot
 
     public bool IsRevoked => RevokedAt != null;
 
+    // ef core fills the properties
+#pragma warning disable CS8618
     private UserSession() { }
+#pragma warning restore CS8618
 
     private UserSession(ClientId clientId, UserId userId, SessionMode mode, DateTime now)
     {

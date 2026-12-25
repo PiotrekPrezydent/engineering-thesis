@@ -1,3 +1,5 @@
+#nullable enable
+
 using Dara.Analyzers.Common;
 
 namespace Dara.Analyzers.BuilderClass.Models;
