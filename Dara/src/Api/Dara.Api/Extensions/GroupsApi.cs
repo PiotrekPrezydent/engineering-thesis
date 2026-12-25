@@ -1,9 +1,10 @@
 using Dara.Api.Authorization;
+using Dara.Api.Modules.Groups;
 using Dara.Api.Modules.Groups.Endpoints;
 
 namespace Dara.Api.Extensions;
 
-// what the host adds for the groups module: the rate limit of the join codes and the http endpoints of groups, agent
+// what the host adds for the groups module: the rate limits of the join codes and the prompts, and the http endpoints of groups, agent
 // runs, tool calls, api keys and configurations of the agent
 public static class GroupsApi
 {
@@ -14,6 +15,10 @@ public static class GroupsApi
     {
         builder.AddAttemptLimit(JoinCodeRateLimit, "Auth:JoinCodePermitsPerMinute", 10,
             context => ActingClient.Of(context).UserId.ToString());
+
+        // a prompt spends the key of the group owner; messages in the channel Chat have no limit
+        var promptPermits = builder.GetPermits("Auth:PromptPermitsPerMinute", 10);
+        builder.Services.AddSingleton(_ => new PromptLimiter(promptPermits));
         return builder;
     }
 

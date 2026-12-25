@@ -59,7 +59,8 @@ public static class GroupEndpoints
         groups.MapGet(GroupRoutes.MessagesTemplate, GetGroupMessagesAsync)
             .RequirePermission(GroupsAuth.Group, GroupsAuth.Permissions.GetGroupMessages, "groupId");
         groups.MapPost(GroupRoutes.MessagesTemplate, SendGroupMessageAsync)
-            .RequirePermission(GroupsAuth.Group, GroupsAuth.Permissions.SendGroupMessage, "groupId");
+            .RequirePermission(GroupsAuth.Group, GroupsAuth.Permissions.SendGroupMessage, "groupId")
+            .AddEndpointFilter<LimitPromptsEndpointFilter>();
         groups.MapGet(GroupRoutes.AgentTemplate, GetGroupAgentAsync)
             .RequirePermission(GroupsAuth.Group, GroupsAuth.Permissions.GetGroupAgentSettings, "groupId");
         groups.MapPut(GroupRoutes.AgentTemplate, ChooseGroupAgentAsync)
@@ -160,7 +161,7 @@ public static class GroupEndpoints
     }
 
     // a prompt in the channel Agent starts a run in the same transaction; without a chosen configuration 409
-    // agent_not_configured, with too many plans still generated 409 too_many_runs_planning and nothing is saved. A single
+    // agent_not_configured, with too many plans still generated 409 too_many_runs_planning, above the prompts of an account per minute 429, and nothing is saved. A single
     // message has no route, so Location is the list
     private static async Task<Results<Created<SendGroupMessageResponse>, ProblemHttpResult>> SendGroupMessageAsync(Guid groupId,
         SendGroupMessageRequest request, ActingClient acting, IGroupsModule groups)

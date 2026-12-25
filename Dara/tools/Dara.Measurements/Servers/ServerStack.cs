@@ -20,6 +20,7 @@ public sealed class ServerStack : IAsyncDisposable
         ["Auth__ClientCodePermitsPerMinute"] = "100000",
         ["Auth__JoinCodePermitsPerMinute"] = "100000",
         ["Auth__PasswordPermitsPerMinute"] = "1000",
+        ["Auth__PromptPermitsPerMinute"] = "100000",
         ["Logging__LogLevel__Default"] = "Warning"
     };
 

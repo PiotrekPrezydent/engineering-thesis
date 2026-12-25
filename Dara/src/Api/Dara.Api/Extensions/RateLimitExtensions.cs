@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Threading.RateLimiting;
 using Dara.Api.Problems;
 using Dara.Contracts.Errors;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.RateLimiting;
 
 namespace Dara.Api.Extensions;
@@ -17,9 +18,7 @@ public static class RateLimitExtensions
     public static WebApplicationBuilder AddAttemptLimit(this WebApplicationBuilder builder, string policy, string permitsSetting,
         int defaultPermits, Func<HttpContext, string> countedBy)
     {
-        var permits = builder.Configuration.GetValue(permitsSetting, defaultPermits);
-        if (permits <= 0)
-            throw new InvalidOperationException($"{permitsSetting} must be positive");
+        var permits = builder.GetPermits(permitsSetting, defaultPermits);
 
         builder.Services.AddRateLimiter(options =>
         {
@@ -27,24 +26,43 @@ public static class RateLimitExtensions
             options.OnRejected = RefuseAsync;
             options.AddPolicy(policy, context => RateLimitPartition.GetFixedWindowLimiter(
                 countedBy(context),
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = permits,
-                    Window = Window,
-                    QueueLimit = 0
-                }));
+                _ => PerMinute(permits)));
         });
 
         return builder;
     }
 
+    public static int GetPermits(this WebApplicationBuilder builder, string permitsSetting, int defaultPermits)
+    {
+        var permits = builder.Configuration.GetValue(permitsSetting, defaultPermits);
+        if (permits <= 0)
+            throw new InvalidOperationException($"{permitsSetting} must be positive");
+
+        return permits;
+    }
+
+    public static FixedWindowRateLimiterOptions PerMinute(int permits)
+    {
+        return new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = permits,
+            Window = Window,
+            QueueLimit = 0
+        };
+    }
+
+    // the same answer for a limit of a route and for one an endpoint filter counts
+    public static ProblemHttpResult Refuse(HttpContext context, RateLimitLease lease)
+    {
+        if (lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+            context.Response.Headers.RetryAfter = Math.Ceiling(retryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+
+        return ApiProblems.Of(StatusCodes.Status429TooManyRequests, CommonErrorCodes.TooManyRequests, "too many attempts, try again later");
+    }
+
     private static async ValueTask RefuseAsync(OnRejectedContext context, CancellationToken cancellationToken)
     {
-        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
-            context.HttpContext.Response.Headers.RetryAfter = Math.Ceiling(retryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
-
-        await ApiProblems.Of(StatusCodes.Status429TooManyRequests, CommonErrorCodes.TooManyRequests, "too many attempts, try again later")
-            .ExecuteAsync(context.HttpContext);
+        await Refuse(context.HttpContext, context.Lease).ExecuteAsync(context.HttpContext);
     }
 
     // the address of the caller; behind a proxy of the section ForwardedHeaders the one the proxy gives
