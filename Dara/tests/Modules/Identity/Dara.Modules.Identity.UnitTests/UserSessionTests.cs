@@ -1,9 +1,9 @@
-using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.Clients.Rules;
 using Dara.Modules.Identity.Domain.UserSessions;
 using Dara.Modules.Identity.Domain.UserSessions.Rules;
 using Dara.Modules.Identity.Domain.Users;
+using static Dara.Testing.BusinessRuleAssert;
 
 namespace Dara.Modules.Identity.UnitTests;
 
@@ -33,7 +33,7 @@ public class UserSessionTests
     }
 
     [Fact]
-    public void AReusedTokenEndsTheSession()
+    public void ReusedTokenEndsTheSession()
     {
         var session = Start("t1", Now);
         session.Refresh("t1", "t2", Now, Lifetime);
@@ -48,14 +48,16 @@ public class UserSessionTests
 
     // every new token gets the full lifetime, so the session lives 30 days from the last refresh
     [Fact]
-    public void ATokenExpiresThirtyDaysAfterItWasIssued()
+    public void TokenExpiresThirtyDaysAfterItWasIssued()
     {
         var session = Start("t1", Now);
-        var refreshedAt = Now.AddDays(20);
-        session.Refresh("t1", "t2", refreshedAt, Lifetime);
+        var second = Now + Lifetime - TimeSpan.FromTicks(1);
+        var third = second + Lifetime - TimeSpan.FromTicks(1);
 
-        Assert.Equal(RefreshOutcome.Refreshed, session.Refresh("t2", "t3", refreshedAt.AddDays(29), Lifetime));
-        Assert.Equal(RefreshOutcome.Expired, session.Refresh("t3", "t4", refreshedAt.AddDays(29) + Lifetime, Lifetime));
+        Assert.Equal(RefreshOutcome.Refreshed, session.Refresh("t1", "t2", second, Lifetime));
+        Assert.Equal(RefreshOutcome.Refreshed, session.Refresh("t2", "t3", third, Lifetime));
+        Assert.Equal(RefreshOutcome.Expired, session.Refresh("t3", "t4", third + Lifetime, Lifetime));
+        Assert.DoesNotContain(session.Tokens, t => t.TokenHash == "t4");
     }
 
     [Fact]
@@ -71,7 +73,7 @@ public class UserSessionTests
     }
 
     [Fact]
-    public void AnUnknownTokenIsInvalid()
+    public void UnknownTokenIsInvalid()
     {
         var session = Start("t1", Now);
 
@@ -93,8 +95,20 @@ public class UserSessionTests
         Assert.Equal(RefreshOutcome.Reused, session.Refresh("t7", "y", Now.AddMinutes(9), Lifetime));
     }
 
+    // the app was copied to another computer: only the last copy stays signed in
     [Fact]
-    public void ASignInRevokesTheTokensOfTheEarlierCopyAndOpensTheSessionAgain()
+    public void SignInEndsTheTokensOfTheEarlierCopy()
+    {
+        var session = Start("t1", Now);
+
+        session.SignIn("t2", Now.AddMinutes(1), Lifetime);
+
+        Assert.Equal(RefreshOutcome.Revoked, session.Refresh("t1", "x", Now.AddMinutes(2), Lifetime));
+        Assert.Equal(RefreshOutcome.Refreshed, session.Refresh("t2", "t3", Now.AddMinutes(2), Lifetime));
+    }
+
+    [Fact]
+    public void SignInOpensASignedOutSessionAgain()
     {
         var session = Start("t1", Now);
         session.SignOut(Now);
@@ -107,7 +121,7 @@ public class UserSessionTests
     }
 
     [Fact]
-    public void ARevokedSessionEndsOnceAndCannotSignInAgain()
+    public void RevokedSessionEndsOnceAndCannotSignInAgain()
     {
         var session = Start("t1", Now);
 
@@ -116,23 +130,32 @@ public class UserSessionTests
 
         Assert.Equal(Now, session.RevokedAt);
         Assert.Equal(RefreshOutcome.Revoked, session.Refresh("t1", "t2", Now, Lifetime));
-        var refused = Assert.Throws<BusinessRuleValidationException>(() => session.SignIn("t2", Now, Lifetime));
-        Assert.IsType<ClientMustNotBeRevokedRule>(refused.BrokenRule);
+        AssertBroken<ClientMustNotBeRevokedRule>(() => session.SignIn("t2", Now, Lifetime));
     }
 
-    // a session with tokens has no sign-ins of browsers, the session of the panel has no refresh tokens
     [Fact]
-    public void ASessionTakesOnlyTheChangesOfItsMode()
+    public void SessionWithTokensTakesNoSignInOfTheBrowser()
     {
-        var tokens = Start("t1", Now);
-        var panel = UserSession.StartPanel(new ClientId(Guid.NewGuid()), UserId, Now);
+        var session = Start("t1", Now);
 
-        var refused = Assert.Throws<BusinessRuleValidationException>(() => tokens.StartPanelSignIn(Now, Lifetime));
-        Assert.IsType<SessionMustMatchSignInModeRule>(refused.BrokenRule);
-        refused = Assert.Throws<BusinessRuleValidationException>(() => panel.SignIn("t2", Now, Lifetime));
-        Assert.IsType<SessionMustMatchSignInModeRule>(refused.BrokenRule);
-        refused = Assert.Throws<BusinessRuleValidationException>(() => panel.Revoke(Now));
-        Assert.IsType<SessionMustMatchSignInModeRule>(refused.BrokenRule);
-        Assert.Empty(panel.Tokens);
+        AssertBroken<SessionMustMatchSignInModeRule>(() => session.StartPanelSignIn(Now, Lifetime));
+
+        Assert.Empty(session.PanelSignIns);
+        Assert.Equal(RefreshOutcome.Refreshed, session.Refresh("t1", "t2", Now, Lifetime));
+    }
+
+    [Fact]
+    public void PanelSessionTakesNoTokenAndNoRevocation()
+    {
+        var session = UserSession.StartPanel(new ClientId(Guid.NewGuid()), UserId, Now);
+        // a sign-in with a token opens an ended session, so the refused one must leave the end as it is
+        session.SignOut(Now);
+
+        AssertBroken<SessionMustMatchSignInModeRule>(() => session.SignIn("t1", Now.AddMinutes(1), Lifetime));
+        AssertBroken<SessionMustMatchSignInModeRule>(() => session.Revoke(Now.AddMinutes(1)));
+
+        Assert.Equal(Now, session.EndedAt);
+        Assert.False(session.IsRevoked);
+        Assert.Empty(session.Tokens);
     }
 }

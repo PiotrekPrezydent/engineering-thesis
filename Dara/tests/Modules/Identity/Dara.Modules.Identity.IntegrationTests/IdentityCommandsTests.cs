@@ -1,6 +1,5 @@
-using Dara.BuildingBlocks.Domain.Exceptions;
-using Dara.Modules.Identity.Application.Options;
 using Dara.Modules.Identity.Application.Results;
+using Dara.Modules.Identity.Application.UserSessions.Authentication;
 using Dara.Modules.Identity.Application.UserSessions.Commands.SignOutAccount;
 using Dara.Modules.Identity.Application.Users.Commands.RegisterUser;
 using Dara.Modules.Identity.Application.Users.Queries.Dtos;
@@ -8,13 +7,18 @@ using Dara.Modules.Identity.Application.Users.Queries.GetUser;
 using Dara.Modules.Identity.Application.Users.Queries.GetUsers;
 using Dara.Modules.Identity.Domain.UserSessions;
 using Dara.Modules.Identity.Domain.Users;
+using Dara.Modules.Identity.Domain.Users.Passwords;
 using Dara.Modules.Identity.Domain.Users.Rules;
+using Microsoft.Extensions.DependencyInjection;
+using static Dara.Testing.BusinessRuleAssert;
 
 namespace Dara.Modules.Identity.IntegrationTests;
 
 // accounts and the sessions of the account panel; clients are in ClientCommandsTests
 public class IdentityCommandsTests
 {
+    private static readonly TimeSpan Moment = TimeSpan.FromSeconds(1);
+
     [Fact]
     public async Task RegisterStoresANormalizedLoginAndOnlyAHashOfThePassword()
     {
@@ -34,7 +38,7 @@ public class IdentityCommandsTests
 
     // the account and its main client are two subjects with other ids; every sign-in of the panel acts as that client
     [Fact]
-    public async Task ANewAccountGetsItsMainClientWithItsOwnId()
+    public async Task NewAccountGetsItsMainClientWithItsOwnId()
     {
         await using var host = await IdentityModuleHost.StartAsync(TestContext.Current.CancellationToken);
         var userId = await host.RegisterAsync("alice");
@@ -58,13 +62,10 @@ public class IdentityCommandsTests
         await using var host = await IdentityModuleHost.StartAsync(TestContext.Current.CancellationToken);
         await host.RegisterAsync("alice");
 
-        var login = await Assert.ThrowsAsync<BusinessRuleValidationException>(() =>
+        await AssertBrokenAsync<LoginMustBeUniqueRule>(() =>
             host.ExecuteAsync<RegisterUserCommand, Guid>(new RegisterUserCommand("ALICE", "other@test.local", IdentityModuleHost.Password)));
-        Assert.IsType<LoginMustBeUniqueRule>(login.BrokenRule);
-
-        var email = await Assert.ThrowsAsync<BusinessRuleValidationException>(() =>
+        await AssertBrokenAsync<EmailMustBeUniqueRule>(() =>
             host.ExecuteAsync<RegisterUserCommand, Guid>(new RegisterUserCommand("bob", "ALICE@test.local", IdentityModuleHost.Password)));
-        Assert.IsType<EmailMustBeUniqueRule>(email.BrokenRule);
     }
 
     [Fact]
@@ -82,7 +83,7 @@ public class IdentityCommandsTests
     }
 
     [Fact]
-    public async Task APanelSignInIsValidUntilItsSignOut()
+    public async Task PanelSignInIsValidUntilItsSignOut()
     {
         await using var host = await IdentityModuleHost.StartAsync(TestContext.Current.CancellationToken);
         var userId = await host.RegisterAsync("alice");
@@ -100,32 +101,83 @@ public class IdentityCommandsTests
         Assert.Null(await host.AuthenticateAsync(Guid.NewGuid()));
     }
 
-    // the authentication saves the moved idle lifetime itself, outside the command pipeline
-    [Fact]
-    public async Task AnAuthenticatedRequestMovesTheIdleLifetimeOn()
+    // the time of the answer would tell which logins exist
+    [Theory]
+    [InlineData("nobody", IdentityModuleHost.Password)]
+    [InlineData("alice", "wrong-password")]
+    [InlineData("alice", null)]
+    [InlineData(null, IdentityModuleHost.Password)]
+    public async Task RefusedSignInAlwaysCostsOnePasswordCheck(string? login, string? password)
     {
-        var options = new IdentityOptions { PanelSignInIdleLifetime = TimeSpan.FromMilliseconds(600), PanelSignInUseInterval = TimeSpan.Zero };
-        await using var host = await IdentityModuleHost.StartAsync(TestContext.Current.CancellationToken, options);
-        var userId = await host.RegisterAsync("alice");
-        var account = await host.SignInAccountAsync("alice");
-        var signedInAt = await host.ReadAsync(r => r.Query<UserSession>().ToList().SelectMany(s => s.PanelSignIns).Single().LastUsedAt);
+        await using var host = IdentityModuleHost.Create();
+        await host.RegisterAsync("alice");
+        await using var scope = host.Root.CreateAsyncScope();
+        var hasher = new CountingHasher(scope.ServiceProvider.GetRequiredService<IPasswordHasher>());
+        var verifier = new CredentialsVerifier(scope.ServiceProvider.GetRequiredService<IUserRepository>(), hasher);
 
-        await Task.Delay(50, TestContext.Current.CancellationToken);
-        Assert.Equal(userId, await host.AuthenticateAsync(account.PanelSignInId));
+        Assert.Null(await verifier.VerifyAsync(login, password));
 
-        Assert.True(await host.ReadAsync(r => r.Query<UserSession>().ToList().SelectMany(s => s.PanelSignIns).Single().LastUsedAt) > signedInAt);
+        Assert.Equal(1, hasher.Checks);
+    }
+
+    // a request can name any sign-in, only the account it belongs to ends it
+    [Fact]
+    public async Task SignOutNamingTheSignInOfAnotherAccountLeavesIt()
+    {
+        await using var host = await IdentityModuleHost.StartAsync(TestContext.Current.CancellationToken);
+        var alice = await host.RegisterAsync("alice");
+        var bob = await host.RegisterAsync("bob");
+        var panel = await host.SignInAccountAsync("alice");
+
+        await host.ExecuteAsync(new SignOutAccountCommand(bob, panel.PanelSignInId));
+
+        Assert.Equal(alice, await host.AuthenticateAsync(panel.PanelSignInId));
     }
 
     [Fact]
-    public async Task AnIdlePanelSignInIsNotValid()
+    public async Task PanelSignInEndsAfterThirtyDaysWithoutARequest()
     {
-        var options = new IdentityOptions { PanelSignInIdleLifetime = TimeSpan.FromMilliseconds(300) };
-        await using var host = await IdentityModuleHost.StartAsync(TestContext.Current.CancellationToken, options);
+        await using var host = await IdentityModuleHost.StartAsync(TestContext.Current.CancellationToken);
+        var alice = await host.RegisterAsync("alice");
+        var used = await host.SignInAccountAsync("alice");
+        var forgotten = await host.SignInAccountAsync("alice");
+
+        host.Clock.Advance(TimeSpan.FromDays(30) - Moment);
+        Assert.Equal(alice, await host.AuthenticateAsync(used.PanelSignInId));
+
+        host.Clock.Advance(Moment);
+        Assert.Null(await host.AuthenticateAsync(forgotten.PanelSignInId));
+        Assert.Equal(alice, await host.AuthenticateAsync(used.PanelSignInId));
+    }
+
+    // a use is saved at most every five minutes, so the thirty days may count from up to five minutes before the last request
+    [Theory]
+    [InlineData(299, false)]
+    [InlineData(300, true)]
+    public async Task ThirtyDaysCountFromTheLastSavedRequest(int secondsUntilRequest, bool stillSignedIn)
+    {
+        await using var host = await IdentityModuleHost.StartAsync(TestContext.Current.CancellationToken);
         await host.RegisterAsync("alice");
-        var account = await host.SignInAccountAsync("alice");
+        var panel = await host.SignInAccountAsync("alice");
+        var signedInAt = host.Now;
 
-        await Task.Delay(500, TestContext.Current.CancellationToken);
+        host.Clock.Advance(TimeSpan.FromSeconds(secondsUntilRequest));
+        Assert.NotNull(await host.AuthenticateAsync(panel.PanelSignInId));
 
-        Assert.Null(await host.AuthenticateAsync(account.PanelSignInId));
+        host.Clock.Advance(signedInAt.AddDays(30) - host.Now);
+        Assert.Equal(stillSignedIn, await host.AuthenticateAsync(panel.PanelSignInId) != null);
+    }
+
+    private class CountingHasher(IPasswordHasher hasher) : IPasswordHasher
+    {
+        public int Checks { get; private set; }
+
+        public string Hash(string password) => hasher.Hash(password);
+
+        public PasswordCheck Verify(string passwordHash, string password)
+        {
+            Checks++;
+            return hasher.Verify(passwordHash, password);
+        }
     }
 }

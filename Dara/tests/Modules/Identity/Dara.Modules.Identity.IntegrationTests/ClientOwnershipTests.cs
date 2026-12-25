@@ -4,7 +4,6 @@ using Dara.Modules.Identity.Application.Clients.Queries.Dtos;
 using Dara.Modules.Identity.Application.Clients.Queries.GetAccountClients;
 using Dara.Modules.Identity.Application.Clients.Queries.GetRecentlyRevokedClients;
 using Dara.Modules.Identity.Application.Results;
-using Dara.Modules.Identity.Application.UserSessions.Commands.RefreshSession;
 using Dara.Modules.Identity.Application.Users.Queries.Dtos;
 using Dara.Modules.Identity.Application.Users.Queries.GetUser;
 using Dara.Modules.Identity.Domain.Clients.Rules;
@@ -34,7 +33,7 @@ public class ClientOwnershipTests
         }
 
         Assert.Equal(before, await GetClientsAsync(host, alice));
-        Assert.True((await host.ExecuteAsync<RefreshSessionCommand, ClientTokensResult>(new RefreshSessionCommand(phone.RefreshToken!))).Succeeded);
+        Assert.True((await host.RefreshAsync(phone.RefreshToken!)).Succeeded);
     }
 
     // the account would be left without its panel
@@ -58,7 +57,9 @@ public class ClientOwnershipTests
     {
         await using var host = await IdentityModuleHost.StartAsync(TestContext.Current.CancellationToken);
         var alice = await host.RegisterAsync("alice");
+        host.Clock.Advance(TimeSpan.FromSeconds(1));
         var phone = await host.RegisterClientAsync(alice, "phone", "Phone");
+        host.Clock.Advance(TimeSpan.FromSeconds(1));
         var computer = await host.RegisterClientAsync(alice, "pc", "Computer");
 
         await host.ExecuteAsync(new RevokeClientCommand(alice, phone.ClientId));

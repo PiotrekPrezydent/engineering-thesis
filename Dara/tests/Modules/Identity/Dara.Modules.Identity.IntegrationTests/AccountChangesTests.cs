@@ -1,5 +1,4 @@
 using Dara.Modules.Identity.Application.Results;
-using Dara.Modules.Identity.Application.UserSessions.Commands.RefreshSession;
 using Dara.Modules.Identity.Application.Users.Commands.ChangeAccountEmail;
 using Dara.Modules.Identity.Application.Users.Commands.ChangeAccountPassword;
 using Dara.Modules.Identity.Application.Users.Commands.RegisterUser;
@@ -48,7 +47,7 @@ public class AccountChangesTests
         Assert.Equal(alice, await host.AuthenticateAsync(current.PanelSignInId));
         Assert.Null(await host.AuthenticateAsync(other.PanelSignInId));
         Assert.Equal(bob, await host.AuthenticateAsync(bobsPanel.PanelSignInId));
-        Assert.True((await host.ExecuteAsync<RefreshSessionCommand, ClientTokensResult>(new RefreshSessionCommand(phone.RefreshToken!))).Succeeded);
+        Assert.True((await host.RefreshAsync(phone.RefreshToken!)).Succeeded);
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.Queries;
+using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 using Dara.Modules.Authorization.Infrastructure;
@@ -8,6 +9,7 @@ using Dara.Modules.Identity.Application.Clients.Commands.IssueClientLoginCode;
 using Dara.Modules.Identity.Application.Clients.Commands.RegisterClient;
 using Dara.Modules.Identity.Application.Options;
 using Dara.Modules.Identity.Application.Results;
+using Dara.Modules.Identity.Application.UserSessions.Commands.RefreshSession;
 using Dara.Modules.Identity.Application.UserSessions.Commands.SignInAccount;
 using Dara.Modules.Identity.Application.UserSessions.Commands.SignInClient;
 using Dara.Modules.Identity.Application.Users.Commands.CreateClientRegistrationCode;
@@ -15,11 +17,14 @@ using Dara.Modules.Identity.Application.Users.Commands.RegisterUser;
 using Dara.Modules.Identity.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Dara.Modules.Identity.IntegrationTests;
 
-// the identity module alone with its outbox loop
+// the identity module alone with its outbox loop and a stopped clock: only the test moves it, so a lifetime ends exactly when
+// it says. The queues of this module take the same clock, it keeps nothing in the ordered queue of internal commands
 public class IdentityModuleHost : IAsyncDisposable
 {
     public const string Password = "test-password-1";
@@ -28,32 +33,52 @@ public class IdentityModuleHost : IAsyncDisposable
     private const int PasswordHashIterations = 1000;
 
     private readonly IReadOnlyList<IHostedService> _workers;
-
-    // no connection string: the module keeps its state in memory
-    private static readonly IConfiguration Configuration = new ConfigurationBuilder().Build();
+    private bool _workersStarted;
 
     public InMemoryEventBus EventBus { get; } = new();
 
+    // years ahead: domain events carry the real time, and a message younger than the clock would wait in the outbox
+    public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2100, 1, 1, 12, 0, 0, TimeSpan.Zero));
+
+    public DateTime Now => Clock.GetUtcNow().UtcDateTime;
+
     public IdentityCompositionRoot Root { get; }
 
-    private IdentityModuleHost(IdentityOptions options)
+    private IdentityModuleHost(IdentityOptions options, string? clientCodesKey)
     {
-        Root = new IdentityCompositionRoot(options);
+        Root = new RootWithClock(options, Clock);
 
-        Root.Initialize(Configuration, EventBus, AuthorizationCompositionRoot.GetBuilder());
+        // no connection string: the module keeps its state in memory; the module names its settings after the assembly of
+        // its root, so they have another name here than in the module itself
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { [$"Modules:{Root.GetModuleName()}:ClientCodes:Key"] = clientCodesKey })
+            .Build();
 
-        // the outbox, inbox and internal commands workers of the module, started and stopped by this host
+        Root.Initialize(configuration, EventBus, AuthorizationCompositionRoot.GetBuilder());
+
+        // the queues of the module and the cleanup of expired codes, started and stopped by this host
         using (var scope = Root.CreateScope())
             _workers = scope.ServiceProvider.GetServices<IHostedService>().ToList();
     }
 
     public static async Task<IdentityModuleHost> StartAsync(CancellationToken cancellationToken, IdentityOptions? options = null)
     {
-        var host = new IdentityModuleHost((options ?? new IdentityOptions()) with { PasswordHashIterations = PasswordHashIterations });
-        foreach (var worker in host._workers)
-            await worker.StartAsync(cancellationToken);
-
+        var host = Create(options);
+        await host.StartWorkersAsync(cancellationToken);
         return host;
+    }
+
+    // without the workers, so nothing in the background touches the state until the test starts them
+    public static IdentityModuleHost Create(IdentityOptions? options = null, string? clientCodesKey = null)
+    {
+        return new IdentityModuleHost((options ?? new IdentityOptions()) with { PasswordHashIterations = PasswordHashIterations }, clientCodesKey);
+    }
+
+    public async Task StartWorkersAsync(CancellationToken cancellationToken)
+    {
+        _workersStarted = true;
+        foreach (var worker in _workers)
+            await worker.StartAsync(cancellationToken);
     }
 
     // every call has its own scope, like a call of the api
@@ -114,6 +139,11 @@ public class IdentityModuleHost : IAsyncDisposable
         return tokens;
     }
 
+    public Task<ClientTokensResult> RefreshAsync(string refreshToken)
+    {
+        return ExecuteAsync<RefreshSessionCommand, ClientTokensResult>(new RefreshSessionCommand(refreshToken));
+    }
+
     public Task<ClientCodeResult> IssueLoginCodeAsync(Guid userId, Guid clientId)
     {
         return ExecuteAsync<IssueClientLoginCodeCommand, ClientCodeResult>(new IssueClientLoginCodeCommand(userId, clientId));
@@ -139,9 +169,21 @@ public class IdentityModuleHost : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        foreach (var worker in _workers.Reverse())
-            await worker.StopAsync(CancellationToken.None);
+        if (_workersStarted)
+        {
+            foreach (var worker in _workers.Reverse())
+                await worker.StopAsync(CancellationToken.None);
+        }
 
         await Root.DisposeAsync();
+    }
+
+    private class RootWithClock(IdentityOptions options, TimeProvider clock) : IdentityCompositionRoot(options)
+    {
+        protected override void ConfigureServices(IServiceCollection services)
+        {
+            base.ConfigureServices(services);
+            services.Replace(ServiceDescriptor.Singleton(clock));
+        }
     }
 }

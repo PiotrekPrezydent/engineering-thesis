@@ -1,10 +1,10 @@
-using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.Users;
 using Dara.Modules.Identity.Domain.Users.Events;
 using Dara.Modules.Identity.Domain.Users.Passwords;
 using Dara.Modules.Identity.Domain.Users.Rules;
 using Dara.Modules.Identity.UnitTests.Fakes;
+using static Dara.Testing.BusinessRuleAssert;
 
 namespace Dara.Modules.Identity.UnitTests;
 
@@ -32,10 +32,20 @@ public class UserTests
     }
 
     [Theory]
-    [InlineData("ab")]
+    [InlineData(3)]
+    [InlineData(32)]
+    public void LoginHasThreeToThirtyTwoCharacters(int length)
+    {
+        var login = new string('a', length);
+
+        Assert.Equal(login, User.Register(login, "a@test.local", Password, MainClientId, Now, _hasher, _checker).Login);
+    }
+
+    [Theory]
+    [InlineData("aa")]
+    [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
     [InlineData("a b c")]
     [InlineData("alice!")]
-    [InlineData("a23456789012345678901234567890123")]
     public void RegisterRefusesALoginOfWrongFormat(string login)
     {
         AssertBroken<LoginMustHaveValidFormatRule>(() => User.Register(login, "a@test.local", Password, MainClientId, Now, _hasher, _checker));
@@ -51,10 +61,27 @@ public class UserTests
     }
 
     [Fact]
-    public void RegisterRefusesATooLongEMail()
+    public void EmailHasAtMostTwoHundredFiftyFourCharacters()
     {
-        var email = new string('a', 250) + "@t.pl";
-        AssertBroken<EmailMustHaveValidFormatRule>(() => User.Register("alice", email, Password, MainClientId, Now, _hasher, _checker));
+        var longest = new string('a', 249) + "@t.pl";
+        Assert.Equal(254, longest.Length);
+
+        Assert.Equal(longest, User.Register("alice", longest, Password, MainClientId, Now, _hasher, _checker).Email);
+        AssertBroken<EmailMustHaveValidFormatRule>(() => User.Register("alice", "a" + longest, Password, MainClientId, Now, _hasher, _checker));
+    }
+
+    [Theory]
+    [InlineData(8)]
+    [InlineData(128)]
+    public void PasswordHasEightToOneHundredTwentyEightCharacters(int length)
+    {
+        var password = new string('p', length);
+        var user = User.Register("alice", "a@test.local", password, MainClientId, Now, _hasher, _checker);
+        Assert.Equal(PasswordCheck.Success, user.VerifyPassword(password, _hasher));
+
+        var changed = new string('q', length);
+        user.ChangePassword(password, changed, _hasher);
+        Assert.Equal(PasswordCheck.Success, user.VerifyPassword(changed, _hasher));
     }
 
     [Theory]
@@ -78,8 +105,7 @@ public class UserTests
     [Fact]
     public void VerifyPasswordReplacesAnOldHash()
     {
-        var user = User.Register("alice", "a@test.local", Password, MainClientId, Now, _hasher, _checker);
-        typeof(User).GetProperty(nameof(User.PasswordHash))!.SetValue(user, "old:" + Password);
+        var user = User.Register("alice", "a@test.local", Password, MainClientId, Now, new FakePasswordHasher("old:"), _checker);
 
         Assert.Equal(PasswordCheck.Failed, user.VerifyPassword("wrong-password", _hasher));
         Assert.Equal("old:" + Password, user.PasswordHash);
@@ -163,11 +189,5 @@ public class UserTests
 
         AssertBroken<PasswordMustMeetPolicyRule>(() => user.ChangePassword(Password, new string('p', length), _hasher));
         Assert.Equal("hash:" + Password, user.PasswordHash);
-    }
-
-    private static void AssertBroken<TRule>(Action action)
-    {
-        var exception = Assert.Throws<BusinessRuleValidationException>(action);
-        Assert.IsType<TRule>(exception.BrokenRule);
     }
 }

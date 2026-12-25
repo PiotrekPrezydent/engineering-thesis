@@ -1,4 +1,3 @@
-using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 using Dara.BuildingBlocks.Integration.AccessControl;
 using Dara.Modules.Identity.Application.Clients.Commands.RenameClient;
 using Dara.Modules.Identity.Application.Clients.Commands.RevokeClient;
@@ -27,7 +26,7 @@ public class PublishedChangesTests
     {
         await using var host = await IdentityModuleHost.StartAsync(TestContext.Current.CancellationToken);
         var alice = await host.RegisterAsync("alice");
-        await WaitForEmptyQueuesAsync(host);
+        await host.Root.WaitForEmptyQueuesAsync(TestContext.Current.CancellationToken);
         var published = new PublishedEvents().Record<RelationTuplesChangedIntegrationEvent>(host.EventBus);
 
         var phone = (await host.RegisterClientAsync(alice, "phone")).ClientId;
@@ -48,11 +47,7 @@ public class PublishedChangesTests
 
     private static async Task<List<RelationChange>> ReadChangesAsync(IdentityModuleHost host, PublishedEvents published)
     {
-        await WaitForEmptyQueuesAsync(host);
+        await host.Root.WaitForEmptyQueuesAsync(TestContext.Current.CancellationToken);
         return published.Of<RelationTuplesChangedIntegrationEvent>().SelectMany(e => e.Changes).ToList();
     }
-
-    // after it the module publishes nothing more, so a test can also say what was not published
-    private static Task WaitForEmptyQueuesAsync(IdentityModuleHost host) => Eventually.WaitUntilAsync(async () =>
-        (await host.Root.ReadQueuesAsync(TestContext.Current.CancellationToken)).IsEmpty, "empty queues of the module");
 }

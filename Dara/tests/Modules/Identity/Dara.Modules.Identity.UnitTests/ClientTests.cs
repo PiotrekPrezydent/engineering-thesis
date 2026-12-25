@@ -1,10 +1,10 @@
-using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.Clients.Events;
 using Dara.Modules.Identity.Domain.Clients.Kinds;
 using Dara.Modules.Identity.Domain.Clients.Rules;
 using Dara.Modules.Identity.Domain.Users;
 using Dara.Modules.Identity.UnitTests.Fakes;
+using static Dara.Testing.BusinessRuleAssert;
 
 namespace Dara.Modules.Identity.UnitTests;
 
@@ -14,6 +14,7 @@ public class ClientTests
 {
     private static readonly DateTime Now = new(2026, 11, 26, 12, 0, 0, DateTimeKind.Utc);
     private static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan Moment = TimeSpan.FromTicks(1);
     private static readonly UserId UserId = new(Guid.NewGuid());
 
     private static User NewUser(string login = "alice")
@@ -30,14 +31,8 @@ public class ClientTests
         return client;
     }
 
-    private static void AssertBroken<TRule>(Action action) where TRule : IBusinessRule
-    {
-        var refused = Assert.Throws<BusinessRuleValidationException>(action);
-        Assert.IsType<TRule>(refused.BrokenRule);
-    }
-
     [Fact]
-    public void ARegistrationCodeIsUsedOnce()
+    public void RegistrationCodeIsUsedOnce()
     {
         var user = NewUser();
         user.CreateClientRegistrationCode("r1", Now, CodeLifetime);
@@ -48,17 +43,29 @@ public class ClientTests
     }
 
     [Fact]
-    public void AnUnknownOrExpiredRegistrationCodeIsRefused()
+    public void UnknownRegistrationCodeIsRefusedAndLeavesTheOpenOne()
     {
         var user = NewUser();
         user.CreateClientRegistrationCode("r1", Now, CodeLifetime);
 
         Assert.False(user.UseClientRegistrationCode("other", Now));
-        Assert.False(user.UseClientRegistrationCode("r1", Now + CodeLifetime));
+
+        Assert.True(user.UseClientRegistrationCode("r1", Now));
     }
 
     [Fact]
-    public void ANewRegistrationCodeRemovesExpiredOnesAndKeepsOpenOnes()
+    public void RegistrationCodeWorksUntilItsLifetimeIsOver()
+    {
+        var user = NewUser();
+        user.CreateClientRegistrationCode("r1", Now, CodeLifetime);
+        user.CreateClientRegistrationCode("r2", Now, CodeLifetime);
+
+        Assert.True(user.UseClientRegistrationCode("r1", Now + CodeLifetime - Moment));
+        Assert.False(user.UseClientRegistrationCode("r2", Now + CodeLifetime));
+    }
+
+    [Fact]
+    public void NewRegistrationCodeRemovesExpiredOnesAndKeepsOpenOnes()
     {
         var user = NewUser();
         user.CreateClientRegistrationCode("r1", Now, CodeLifetime);
@@ -70,7 +77,7 @@ public class ClientTests
     }
 
     [Fact]
-    public void ARegisteredClientRaisesItsEvent()
+    public void RegisteredClientRaisesItsEvent()
     {
         var client = Client.Register(UserId, ClientKind.Basic, ClientDeviceType.Phone, " My phone ", 0, Now);
 
@@ -85,21 +92,50 @@ public class ClientTests
 
     // the count of clients of the type in the account (revoked ones too) comes from the application
     [Fact]
-    public void AnEmptyNameGetsTheLabelOfTheTypeWithTheNextNumber()
+    public void EmptyNameGetsTheLabelOfTheTypeWithTheNextNumber()
     {
         Assert.Equal("PC 1", Register(ClientDeviceType.Pc).Name);
         Assert.Equal("PC 2", Register(ClientDeviceType.Pc, " ", sameTypeCount: 1).Name);
         Assert.Equal("Phone 1", Register(ClientDeviceType.Phone).Name);
     }
 
+    // the longest name is 50 characters without the spaces around it
     [Fact]
-    public void AnInvalidNameIsRefused()
+    public void NameAtRegistrationHasAtMostFiftyCharacters()
     {
-        AssertBroken<ClientNameMustBeValidRule>(() => Client.Register(UserId, ClientKind.PluginHost, ClientDeviceType.Pc, new string('n', 51), 0, Now));
+        Assert.Equal(new string('n', 50), Register(name: $" {new string('n', 50)} ").Name);
+        AssertBroken<ClientNameMustBeValidRule>(() => Register(name: new string('n', 51)));
+        AssertBroken<ClientNameMustBeValidRule>(() => Register(name: "two\nlines"));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(50)]
+    public void NewNameHasOneToFiftyCharacters(int length)
+    {
+        var client = Register();
+
+        client.Rename(new string('n', length));
+
+        Assert.Equal(new string('n', length), client.Name);
+    }
+
+    public static TheoryData<string> InvalidNames => new("", "   ", new string('n', 51), "two\nlines");
+
+    [Theory]
+    [MemberData(nameof(InvalidNames))]
+    public void InvalidNewNameLeavesTheOldOne(string name)
+    {
+        var client = Register(name: "Laptop");
+
+        AssertBroken<ClientNameMustBeValidRule>(() => client.Rename(name));
+
+        Assert.Equal("Laptop", client.Name);
+        Assert.Empty(client.DomainEvents);
     }
 
     [Fact]
-    public void ALoginCodeSignsInItsClientOnce()
+    public void LoginCodeSignsInItsClientOnce()
     {
         var client = Register();
         client.IssueLoginCode("l1", Now, CodeLifetime);
@@ -111,15 +147,26 @@ public class ClientTests
     }
 
     [Fact]
-    public void ANewLoginCodeReplacesTheOldOneAndACodeExpires()
+    public void NewLoginCodeReplacesTheOldOne()
     {
         var client = Register();
         client.IssueLoginCode("l1", Now, CodeLifetime);
         client.IssueLoginCode("l2", Now, CodeLifetime);
 
         Assert.False(client.ConsumeLoginCode("l1", Now));
-        Assert.False(client.ConsumeLoginCode("l2", Now + CodeLifetime));
-        Assert.NotNull(client.LoginCode);
+        Assert.True(client.ConsumeLoginCode("l2", Now));
+    }
+
+    [Fact]
+    public void LoginCodeWorksUntilItsLifetimeIsOver()
+    {
+        var early = Register();
+        var late = Register();
+        early.IssueLoginCode("l1", Now, CodeLifetime);
+        late.IssueLoginCode("l2", Now, CodeLifetime);
+
+        Assert.True(early.ConsumeLoginCode("l1", Now + CodeLifetime - Moment));
+        Assert.False(late.ConsumeLoginCode("l2", Now + CodeLifetime));
     }
 
     [Fact]
@@ -135,7 +182,7 @@ public class ClientTests
     }
 
     [Fact]
-    public void AClientOfAnotherAccountIsRefused()
+    public void ClientOfAnotherAccountIsRefused()
     {
         var bobsClient = Register(userId: new UserId(Guid.NewGuid()));
 
@@ -144,7 +191,7 @@ public class ClientTests
     }
 
     [Fact]
-    public void ARevokedClientLosesItsCodeAndTakesNoChange()
+    public void RevokedClientLosesItsCodeAndTakesNoChange()
     {
         var client = Register();
         client.IssueLoginCode("l1", Now, CodeLifetime);
@@ -158,11 +205,12 @@ public class ClientTests
         AssertBroken<ClientMustNotBeRevokedRule>(() => client.Revoke(Now));
         AssertBroken<ClientMustNotBeRevokedRule>(() => client.Rename("Other"));
         AssertBroken<ClientMustNotBeRevokedRule>(() => client.IssueLoginCode("l2", Now, CodeLifetime));
+        AssertBroken<ClientMustNotBeRevokedRule>(() => client.ConsumeLoginCode("l1", Now));
     }
 
     // the main client comes with the account, keeps its name and lives as long as the account
     [Fact]
-    public void TheMainClientTakesNoChange()
+    public void MainClientTakesNoChange()
     {
         var mainClientId = new ClientId(Guid.NewGuid());
         var main = Client.CreateMain(mainClientId, UserId, "owner", Now);
@@ -176,5 +224,6 @@ public class ClientTests
         AssertBroken<ClientMustNotBeMainRule>(() => main.Revoke(Now));
         AssertBroken<ClientMustNotBeMainRule>(() => main.Rename("Other"));
         AssertBroken<ClientMustNotBeMainRule>(() => main.IssueLoginCode("l1", Now, CodeLifetime));
+        AssertBroken<ClientMustNotBeMainRule>(() => main.ConsumeLoginCode("l1", Now));
     }
 }

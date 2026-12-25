@@ -29,17 +29,34 @@ public class PanelSignInTests
     }
 
     [Fact]
-    public void ASignInNotUsedForThirtyDaysIsNotValid()
+    public void SignInNotUsedForThirtyDaysIsNotValid()
     {
+        var session = NewPanelSession();
+        var used = session.StartPanelSignIn(Now, IdleLifetime);
+        var forgotten = session.StartPanelSignIn(Now, IdleLifetime);
+
+        Assert.True(session.UsePanelSignIn(used.Id, Now + IdleLifetime - TimeSpan.FromTicks(1), IdleLifetime));
+        Assert.False(session.UsePanelSignIn(forgotten.Id, Now + IdleLifetime, IdleLifetime));
+        Assert.Equal(Now, forgotten.LastUsedAt);
+    }
+
+    // most requests of the panel write nothing
+    [Fact]
+    public void UseIsSavedAtMostOncePerInterval()
+    {
+        var interval = TimeSpan.FromMinutes(5);
         var session = NewPanelSession();
         var signIn = session.StartPanelSignIn(Now, IdleLifetime);
 
-        Assert.False(session.UsePanelSignIn(signIn.Id, Now + IdleLifetime, IdleLifetime));
+        Assert.True(session.UsePanelSignIn(signIn.Id, Now + interval - TimeSpan.FromTicks(1), IdleLifetime, interval));
         Assert.Equal(Now, signIn.LastUsedAt);
+
+        Assert.True(session.UsePanelSignIn(signIn.Id, Now + interval, IdleLifetime, interval));
+        Assert.Equal(Now + interval, signIn.LastUsedAt);
     }
 
     [Fact]
-    public void ASignedOutSignInIsNotValidAndARepeatedSignOutChangesNothing()
+    public void SignedOutSignInIsNotValidAndARepeatedSignOutChangesNothing()
     {
         var session = NewPanelSession();
         var signIn = session.StartPanelSignIn(Now, IdleLifetime);
@@ -82,11 +99,17 @@ public class PanelSignInTests
     }
 
     [Fact]
-    public void AnUnknownSignInIsNotValid()
+    public void UnknownSignInIsNotTakenForAnotherOneOfTheSession()
     {
         var session = NewPanelSession();
+        var signIn = session.StartPanelSignIn(Now, IdleLifetime);
+        var unknown = new PanelSignInId(Guid.NewGuid());
 
-        Assert.False(session.UsePanelSignIn(new PanelSignInId(Guid.NewGuid()), Now, IdleLifetime));
+        Assert.False(session.UsePanelSignIn(unknown, Now.AddMinutes(1), IdleLifetime));
+        session.SignOutPanelSignIn(unknown, Now.AddMinutes(1));
+
+        Assert.Equal(Now, signIn.LastUsedAt);
+        Assert.True(session.UsePanelSignIn(signIn.Id, Now.AddMinutes(2), IdleLifetime));
     }
 
     [Fact]
