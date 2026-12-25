@@ -16,7 +16,10 @@ public class PlanStepEntityTypeConfiguration : IEntityTypeConfiguration<PlanStep
         builder.HasKey(s => s.ToolCallId);
         builder.Property(s => s.ToolCallId).ValueGeneratedNever();
 
+        // the index takes the place of the one of the foreign key alone; the plan makes the shadow property
         builder.Property(s => s.Number);
+        builder.Property<ExecutionPlanId>("ExecutionPlanId");
+        builder.HasIndex("ExecutionPlanId", nameof(PlanStep.Number)).IsUnique();
         builder.Property(s => s.Status).HasConversion<string>();
         builder.Ignore(s => s.IsInProgress);
 

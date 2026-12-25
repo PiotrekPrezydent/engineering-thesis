@@ -1,5 +1,6 @@
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.Modules.Groups.Domain.AgentOwners;
+using Dara.Modules.Groups.Domain.AgentOwners.Rules;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -15,9 +16,10 @@ public class AgentConfigurationEntityTypeConfiguration : IEntityTypeConfiguratio
         builder.HasKey(c => c.Id);
         builder.Property(c => c.Id).ValueGeneratedNever();
 
-        builder.Property(c => c.Name).IsRequired();
-        builder.Property(c => c.ProviderName).IsRequired();
-        builder.Property(c => c.ModelName).IsRequired();
+        builder.Property(c => c.Name).HasMaxLength(AgentSettingNameMustBeValidRule.MaxLength).IsRequired();
+        builder.Property(c => c.ProviderName).HasMaxLength(ModelProviderMustBeValidRule.MaxLength).IsRequired();
+        builder.Property(c => c.ModelName).HasMaxLength(ModelNameMustBeValidRule.MaxLength).IsRequired();
+        // no length here: one saved before its limit stays whole
         builder.Property(c => c.SystemPrompt).IsRequired();
 
         // no foreign key to the key: both are deleted with the owner, and a second cascade path to one table is an error of sql

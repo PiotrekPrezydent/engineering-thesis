@@ -1,6 +1,7 @@
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.BuildingBlocks.Infrastructure.DataAccess.Entities;
 using Dara.Modules.Groups.Domain.Groups;
+using Dara.Modules.Groups.Domain.Groups.Rules;
 using Dara.Modules.Groups.Domain.Members;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -16,7 +17,7 @@ public class GroupEntityTypeConfiguration : IEntityTypeConfiguration<Group>
         builder.HasKey(g => g.Id);
         builder.Property(g => g.Id).ValueGeneratedNever();
 
-        builder.Property(g => g.Name).IsRequired();
+        builder.Property(g => g.Name).HasMaxLength(GroupNameMustBeValidRule.MaxLength).IsRequired();
         builder.Property(g => g.OwnerId).IsRequired();
 
         // a json list of ids in one column, the groups of a member are found with Contains

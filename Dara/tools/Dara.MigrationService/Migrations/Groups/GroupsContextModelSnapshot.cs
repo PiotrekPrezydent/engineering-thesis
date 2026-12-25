@@ -188,15 +188,18 @@ namespace Dara.MigrationService.Migrations.Groups
 
                     b.Property<string>("ModelName")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("ProviderName")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.Property<string>("SystemPrompt")
                         .IsRequired()
@@ -241,11 +244,13 @@ namespace Dara.MigrationService.Migrations.Groups
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("ProviderName")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.HasKey("Id");
 
@@ -356,7 +361,8 @@ namespace Dara.MigrationService.Migrations.Groups
 
                     b.HasKey("ToolCallId");
 
-                    b.HasIndex("ExecutionPlanId");
+                    b.HasIndex("ExecutionPlanId", "Number")
+                        .IsUnique();
 
                     b.ToTable("PlanSteps", (string)null);
                 });
@@ -411,7 +417,8 @@ namespace Dara.MigrationService.Migrations.Groups
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uniqueidentifier");

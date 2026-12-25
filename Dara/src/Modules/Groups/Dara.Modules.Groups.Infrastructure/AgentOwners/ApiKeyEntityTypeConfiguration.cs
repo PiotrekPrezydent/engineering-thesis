@@ -1,4 +1,5 @@
 using Dara.Modules.Groups.Domain.AgentOwners;
+using Dara.Modules.Groups.Domain.AgentOwners.Rules;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -16,8 +17,8 @@ public class ApiKeyEntityTypeConfiguration : IEntityTypeConfiguration<ApiKey>
         builder.HasKey(k => k.Id);
         builder.Property(k => k.Id).ValueGeneratedNever();
 
-        builder.Property(k => k.Name).IsRequired();
-        builder.Property(k => k.ProviderName).IsRequired();
+        builder.Property(k => k.Name).HasMaxLength(AgentSettingNameMustBeValidRule.MaxLength).IsRequired();
+        builder.Property(k => k.ProviderName).HasMaxLength(ModelProviderMustBeValidRule.MaxLength).IsRequired();
 
         // only the cipher text, the plain key is never stored
         builder.Property(k => k.EncryptedKey)
