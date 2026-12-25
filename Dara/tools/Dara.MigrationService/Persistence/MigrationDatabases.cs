@@ -21,5 +21,5 @@ public static class MigrationDatabases
 
     // options without a server for dotnet ef (the factories of DesignTime/); nothing connects with them
     public static DbContextOptions DesignTimeOptions(string module) =>
-        SqlServerOptions($"Server=localhost,1433;Database={ModuleConnectionStrings.DatabasePrefix}{module};Integrated Security=False;TrustServerCertificate=True");
+        SqlServerOptions($"Server=127.0.0.1,1433;Database={ModuleConnectionStrings.DatabasePrefix}{module};Integrated Security=False;TrustServerCertificate=True");
 }

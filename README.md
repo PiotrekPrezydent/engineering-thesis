@@ -90,7 +90,7 @@ zapisu; DevTools woła go przez `setup`.
   kluczem `Sekcja__Klucz`, np. `Plugins__MaxUploadBytes=20971520`. Dane (konta, serwer plików, dostawcy modeli) są
   tylko w seedzie `Dara.MigrationService`.
 - Porty (profile `launchSettings.json`): API `http://localhost:5273` i `https://localhost:7105`, `Dara.Storage.Api`
-  `http://localhost:5290`, SQL Server `localhost,1433`. Panel serwuje API; własny profil projektu `Dara.Clients.Web`
+  `http://localhost:5290`, SQL Server `127.0.0.1,1433`. Panel serwuje API; własny profil projektu `Dara.Clients.Web`
   nie ma tras API ani sesji.
 - Wyniki builda są w `Dara/artifacts/` (`Directory.Build.props`), dane lokalnego uruchomienia w folderach `.data/`
   (pliki `Dara.Storage.Api` w `.data/storage` jego folderu roboczego, stan i logi DevTools w `Dara/.data/devtools/`);

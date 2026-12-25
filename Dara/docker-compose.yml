@@ -11,7 +11,8 @@ services:
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?MSSQL_SA_PASSWORD is empty, run scripts/setup-dev.ps1}
-    # only for this machine: without the address docker listens on every interface
+    # only for this machine (without the address docker listens on every interface); the server in ConnectionStrings__Dara
+    # is 127.0.0.1, because the driver takes the network addresses of the computer for localhost
     ports:
       - "127.0.0.1:1433:1433"
     volumes:

@@ -70,6 +70,13 @@ public static class EnvironmentCheck
                 $"{EnvKeys.ConnectionString} of {env.Server.Name} signs in as sa with another password than {EnvKeys.SaPassword} of {env.Compose.Name}",
                 $"give them the same password; setup-dev.ps1 builds {EnvKeys.ConnectionString} from {EnvKeys.SaPassword} only when it is empty"));
 
+        // the driver connects to the network addresses of the computer for localhost, compose publishes only 127.0.0.1
+        if (Requires(EnvKeys.SaPassword) && Requires(EnvKeys.ConnectionString)
+            && env.Server.Get(EnvKeys.ConnectionString) is { } database && NamesLocalhost(database))
+            findings.Add(new Finding(true,
+                $"{EnvKeys.ConnectionString} of {env.Server.Name} names localhost, SQL Server of docker compose answers only on 127.0.0.1",
+                $"write 127.0.0.1 for the server in {EnvKeys.ConnectionString}, the rest stays"));
+
         foreach (var group in required.Where(r => r.Optional).GroupBy(r => r.File))
         {
             var file = env[group.Key];
@@ -84,14 +91,33 @@ public static class EnvironmentCheck
     // the login of a connection string of SQL Server; nulls when it has none or cannot be read
     public static (string? User, string? Password) SqlLogin(string connectionString)
     {
+        return Read(connectionString) is { } builder
+            ? (ValueOf(builder, "User ID", "UID", "User"), ValueOf(builder, "Password", "PWD"))
+            : (null, null);
+    }
+
+    private static bool NamesLocalhost(string connectionString)
+    {
+        if (Read(connectionString) is not { } builder
+            || ValueOf(builder, "Server", "Data Source", "Address", "Addr", "Network Address") is not { } server)
+            return false;
+
+        var host = server.Split(',')[0].Trim();
+        if (host.StartsWith("tcp:", StringComparison.OrdinalIgnoreCase))
+            host = host[4..].Trim();
+
+        return host.ToLowerInvariant() is "localhost" or "(local)" or ".";
+    }
+
+    private static DbConnectionStringBuilder? Read(string connectionString)
+    {
         try
         {
-            var builder = new DbConnectionStringBuilder { ConnectionString = connectionString };
-            return (ValueOf(builder, "User ID", "UID", "User"), ValueOf(builder, "Password", "PWD"));
+            return new DbConnectionStringBuilder { ConnectionString = connectionString };
         }
         catch (ArgumentException)
         {
-            return (null, null);
+            return null;
         }
     }
 

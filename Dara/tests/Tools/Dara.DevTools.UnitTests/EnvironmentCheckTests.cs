@@ -5,7 +5,7 @@ namespace Dara.DevTools.UnitTests;
 public class EnvironmentCheckTests
 {
     private const string Key = "0123456789abcdef0123456789abcdef";
-    private static readonly string[] Database = ["ConnectionStrings__Dara=Server=localhost,1433"];
+    private static readonly string[] Database = ["ConnectionStrings__Dara=Server=127.0.0.1,1433"];
 
     // sql-server, migrations with the seed dev and the api
     private static readonly EnvRequirement[] Required =
@@ -46,7 +46,7 @@ public class EnvironmentCheckTests
     }
 
     [Theory]
-    [InlineData("MSSQL_SA_PASSWORD=", "ConnectionStrings__Dara=Server=localhost,1433")]
+    [InlineData("MSSQL_SA_PASSWORD=", "ConnectionStrings__Dara=Server=127.0.0.1,1433")]
     [InlineData("MSSQL_SA_PASSWORD=Secret123", "ConnectionStrings__Dara=")]
     public void AnEmptyServerBlocks(string saPassword, string server)
     {

@@ -177,6 +177,13 @@ function Show-RepeatedKeys($file) {
     if ($repeated.Count -gt 0) { Write-Host "keys set more than once in $($file.Name), only the last value counts: $($repeated -join ', ')" }
 }
 
+# the driver connects to the network addresses of the computer for localhost, compose publishes only 127.0.0.1
+function Show-LocalhostServer($file) {
+    if ((Get-Value $file 'ConnectionStrings__Dara') -match '(^|;)\s*(Server|Data Source|Address|Addr|Network Address)\s*=\s*(tcp:)?(localhost|\(local\)|\.)\s*(,|;|$)') {
+        Write-Host "ConnectionStrings__Dara of $($file.Name) names localhost, SQL Server of docker compose answers only on 127.0.0.1: write 127.0.0.1 for the server"
+    }
+}
+
 function Save-EnvFile($file) {
     if ($file.Changed -and -not $DryRun) {
         [IO.File]::WriteAllText($file.Path, (($file.Lines -join "`n") + "`n"), $utf8)
@@ -195,7 +202,7 @@ Set-IfEmpty $compose 'MSSQL_SA_PASSWORD' (New-SqlPassword)
 # the server of Dara/docker-compose.yml with the sa password of Dara/.env
 $saPassword = Get-Value $compose 'MSSQL_SA_PASSWORD'
 Set-IfEmpty $servers 'Jwt__SigningKey' (New-Base64Key 48)
-Set-IfEmpty $servers 'ConnectionStrings__Dara' "Server=localhost,1433;User Id=sa;Password=$saPassword;TrustServerCertificate=True"
+Set-IfEmpty $servers 'ConnectionStrings__Dara' "Server=127.0.0.1,1433;User Id=sa;Password=$saPassword;TrustServerCertificate=True"
 Set-IfEmpty $servers 'Modules__Groups__ApiKeyProtection__Key' (New-Base64Key 32)
 Set-IfEmpty $servers 'Modules__Identity__ClientCodes__Key' (New-Base64Key 32)
 Set-IfEmpty $servers 'Storage__ApiKeys__0' (New-RandomText 32)
@@ -210,6 +217,7 @@ foreach ($f in $files) {
     Show-RepeatedKeys $f
     Save-EnvFile $f
 }
+Show-LocalhostServer $servers
 
 if (@($files | Where-Object { $_.Changed }).Count -eq 0) {
     if ($DryRun) { Write-Host "the .env files are ready, nothing would change" } else { Write-Host "the .env files are ready, nothing changed" }
