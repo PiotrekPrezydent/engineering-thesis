@@ -33,7 +33,7 @@ public class IdentityQueriesTests(LocalDbInstance server)
     }
 
     // the api sends a time without its zone when it is not marked as utc, and a client then shows it as its local time
-    [Fact(Skip = "known bug: a time read from sql server is not marked as utc")]
+    [Fact]
     public async Task TimesReadFromTheDatabaseAreUtc()
     {
         await using var module = await SqlModule.CreateAsync(server, ModuleSchema.Identity);

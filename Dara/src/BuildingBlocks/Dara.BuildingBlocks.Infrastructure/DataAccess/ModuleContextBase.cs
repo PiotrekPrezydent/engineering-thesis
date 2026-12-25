@@ -34,6 +34,7 @@ public class ModuleContextBase : DbContext, IReadModel
             configurationBuilder.Properties(type).HaveConversion(converterType);
         }
 
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
