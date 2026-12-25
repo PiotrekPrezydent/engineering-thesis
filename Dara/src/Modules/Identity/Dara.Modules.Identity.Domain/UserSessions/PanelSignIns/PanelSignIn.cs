@@ -7,7 +7,7 @@ public class PanelSignIn : Entity
 {
     public PanelSignInId Id { get; private set; }
     public DateTime CreatedAt { get; private set; }
-    // the idle lifetime counts from here
+    // the idle lifetime counts from here; the last use may be later by up to the interval of Use
     public DateTime LastUsedAt { get; private set; }
     public DateTime? EndedAt { get; private set; }
 
@@ -32,13 +32,15 @@ public class PanelSignIn : Entity
         return LastUsedAt + idleLifetime <= now;
     }
 
-    // false when the sign-in ended or was not used for the idle lifetime; a valid use moves the idle lifetime on
-    internal bool Use(DateTime now, TimeSpan idleLifetime)
+    // false when the sign-in ended or was not used for the idle lifetime; a valid use moves the idle lifetime on, but not
+    // sooner than the interval after the last move, so most requests change nothing
+    internal bool Use(DateTime now, TimeSpan idleLifetime, TimeSpan interval)
     {
         if (IsEnded || IsIdle(now, idleLifetime))
             return false;
 
-        LastUsedAt = now;
+        if (now - LastUsedAt >= interval)
+            LastUsedAt = now;
         return true;
     }
 

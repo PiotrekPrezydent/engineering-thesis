@@ -26,9 +26,10 @@ public class PanelSignInAuthenticator
     {
         var signInId = new PanelSignInId(panelSignInId);
         var session = await _sessions.FindByPanelSignInIdAsync(signInId);
-        if (session == null || !session.UsePanelSignIn(signInId, _timeProvider.GetUtcNow().UtcDateTime, _options.PanelSignInIdleLifetime))
+        if (session == null || !session.UsePanelSignIn(signInId, _timeProvider.GetUtcNow().UtcDateTime, _options.PanelSignInIdleLifetime, _options.PanelSignInUseInterval))
             return null;
 
+        // nothing to write when the use came sooner than the interval
         await _unitOfWork.CommitAsync();
         return new PanelSignInResult(session.UserId.Value, session.ClientId.Value);
     }

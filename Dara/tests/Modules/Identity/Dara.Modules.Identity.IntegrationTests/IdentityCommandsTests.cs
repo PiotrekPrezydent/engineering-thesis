@@ -104,7 +104,7 @@ public class IdentityCommandsTests
     [Fact]
     public async Task AnAuthenticatedRequestMovesTheIdleLifetimeOn()
     {
-        var options = new IdentityOptions { PanelSignInIdleLifetime = TimeSpan.FromMilliseconds(600) };
+        var options = new IdentityOptions { PanelSignInIdleLifetime = TimeSpan.FromMilliseconds(600), PanelSignInUseInterval = TimeSpan.Zero };
         await using var host = await IdentityModuleHost.StartAsync(TestContext.Current.CancellationToken, options);
         var userId = await host.RegisterAsync("alice");
         var account = await host.SignInAccountAsync("alice");

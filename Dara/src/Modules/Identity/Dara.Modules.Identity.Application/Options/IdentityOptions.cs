@@ -8,6 +8,9 @@ public record IdentityOptions
     // a sign-in of the panel (the cookie of a browser) ends after this time without a request
     public TimeSpan PanelSignInIdleLifetime { get; init; } = TimeSpan.FromDays(30);
 
+    // a use of the panel sign-in is saved at most this often, not with every request; much shorter than the idle lifetime
+    public TimeSpan PanelSignInUseInterval { get; init; } = TimeSpan.FromMinutes(5);
+
     // a registration code of the panel registers one new client within this time
     public TimeSpan ClientRegistrationCodeLifetime { get; init; } = TimeSpan.FromMinutes(10);
 

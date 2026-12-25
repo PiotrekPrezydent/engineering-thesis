@@ -27,7 +27,8 @@ public class UserSession : Entity, IAggregateRoot
     public UserId UserId { get; private set; }
     public SessionMode Mode { get; private set; }
     public DateTime CreatedAt { get; private set; }
-    // tokens: the last one issued
+    // tokens: the last one issued. Nothing reads it, but it must stay: a new token has a row of its own, and only this
+    // change writes the row of the session, so its concurrency token stops the second of two parallel refreshes
     public DateTime LastRefreshedAt { get; private set; }
     // tokens: sign-out, revocation or a reused token
     public DateTime? EndedAt { get; private set; }
@@ -136,11 +137,12 @@ public class UserSession : Entity, IAggregateRoot
         return signIn;
     }
 
-    // false when the sign-in is unknown, ended or idle; a valid use moves its idle lifetime on
-    public bool UsePanelSignIn(PanelSignInId signInId, DateTime now, TimeSpan idleLifetime)
+    // false when the sign-in is unknown, ended or idle; a valid use moves its idle lifetime on, at most
+    // once per interval
+    public bool UsePanelSignIn(PanelSignInId signInId, DateTime now, TimeSpan idleLifetime, TimeSpan interval = default)
     {
         var signIn = _panelSignIns.FirstOrDefault(s => s.Id == signInId);
-        return signIn != null && signIn.Use(now, idleLifetime);
+        return signIn != null && signIn.Use(now, idleLifetime, interval);
     }
 
     // an unknown sign-in is left as it is; a repeated sign-out changes nothing
