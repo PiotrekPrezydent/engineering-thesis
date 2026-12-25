@@ -105,6 +105,26 @@ public class AttemptLimitTests
             caller.PostAsync(GroupRoutes.Messages(group.GroupId), new SendGroupMessageRequest(channel, "What is the time?"));
     }
 
+    // a refused question about a foreign group calls no model, so it takes nothing from the prompts of the account
+    [Fact]
+    public async Task PromptsToAForeignGroupAreNotCounted()
+    {
+        await using var host = await TestHost.StartWithAttemptLimitsAsync(TestContext.Current.CancellationToken);
+        var owner = await host.RegisterAccountAsync("anna");
+        var stranger = await host.RegisterAccountAsync("ben");
+        var foreign = await owner.Panel.CreateAsync<CreateGroupResponse>(GroupRoutes.Groups, new CreateGroupRequest("Holidays"));
+        var own = await stranger.Panel.CreateAsync<CreateGroupResponse>(GroupRoutes.Groups, new CreateGroupRequest("Work"));
+        await host.Modules.WaitForEmptyQueuesAsync(TestContext.Current.CancellationToken);
+
+        for (var attempt = 0; attempt < Limit + 1; attempt++)
+            (await AskAsync(foreign.GroupId)).ShouldBe(404, "not_found");
+
+        (await AskAsync(own.GroupId)).ShouldBe(409, "agent_not_configured");
+
+        Task<Answer> AskAsync(Guid groupId) =>
+            stranger.Panel.PostAsync(GroupRoutes.Messages(groupId), new SendGroupMessageRequest(MessageChannels.Agent, "What is the time?"));
+    }
+
     private static void ShouldBeTooMany(Answer answer)
     {
         answer.ShouldBe(429, "too_many_requests");
