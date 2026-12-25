@@ -30,27 +30,12 @@ public class AddAgentConfigurationCommandHandler : ICommandHandler<AddAgentConfi
             await _owners.AddAsync(owner);
         }
 
-        var configuration = owner.AddConfiguration(command.Name, command.ProviderName, command.ModelName, ToApiKeyId(command.ApiKeyId),
-            ToEndpoint(command.Endpoint), command.SystemPrompt);
+        var configuration = owner.AddConfiguration(command.Name, command.ProviderName, command.ModelName,
+            AgentConfigurationInput.ToApiKeyId(command.ApiKeyId), AgentConfigurationInput.ToEndpoint(command.Endpoint), command.SystemPrompt);
         _providers.EnsureKnown(configuration.ProviderName);
         if (configuration.Endpoint is { } endpoint)
             _outbound.EnsureMayBeSaved(endpoint);
 
         return configuration.Id.Value;
-    }
-
-    internal static ApiKeyId? ToApiKeyId(Guid? apiKeyId)
-    {
-        return apiKeyId is { } id ? new ApiKeyId(id) : null;
-    }
-
-    // a text that is not an absolute address becomes a relative one, so the rule of the endpoint refuses it
-    internal static Uri? ToEndpoint(string? endpoint)
-    {
-        if (string.IsNullOrWhiteSpace(endpoint))
-            return null;
-
-        var text = endpoint.Trim();
-        return Uri.TryCreate(text, UriKind.Absolute, out var uri) ? uri : new Uri(Uri.EscapeDataString(text), UriKind.Relative);
     }
 }

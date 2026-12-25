@@ -1,7 +1,7 @@
 using Dara.Contracts.Groups.Responses;
 using Dara.Modules.Groups.Application.Groups.Commands.CreateGroup;
+using Dara.Modules.Groups.Application.Groups.Commands.RegenerateJoinCode;
 using Dara.Modules.Groups.Application.Groups.Queries.Dtos;
-using Dara.Modules.Groups.Domain.Groups;
 
 namespace Dara.Api.Modules.Groups.Mapping;
 
@@ -38,9 +38,9 @@ public static class GroupResponses
         return new CreateGroupResponse(result.GroupId, result.JoinCode);
     }
 
-    public static JoinCodeResponse ToResponse(this JoinCode code)
+    public static JoinCodeResponse ToResponse(this RegenerateJoinCodeResult result)
     {
-        return new JoinCodeResponse(code.Value, code.ExpiresAt);
+        return new JoinCodeResponse(result.JoinCode, result.ExpiresAt);
     }
 
     // every field is null for a group without an agent

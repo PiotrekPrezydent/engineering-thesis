@@ -1,7 +1,6 @@
 using Dara.BuildingBlocks.Application.Commands;
-using Dara.Modules.Groups.Domain.Groups;
 
 namespace Dara.Modules.Groups.Application.Groups.Commands.RegenerateJoinCode;
 
-// without a date the new code does not expire; returns the new code
-public record RegenerateJoinCodeCommand(Guid GroupId, DateTime? ExpiresAt) : ICommand<JoinCode>;
+// without a date the new code does not expire
+public record RegenerateJoinCodeCommand(Guid GroupId, DateTime? ExpiresAt) : ICommand<RegenerateJoinCodeResult>;

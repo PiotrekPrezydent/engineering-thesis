@@ -25,7 +25,6 @@ using Dara.Modules.Groups.Application.Groups.Queries.GetGroup;
 using Dara.Modules.Groups.Application.Groups.Queries.GetGroupAgent;
 using Dara.Modules.Groups.Application.Groups.Queries.GetMemberGroups;
 using Dara.Modules.Groups.Domain.GroupMessages;
-using Dara.Modules.Groups.Domain.Groups;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Dara.Api.Modules.Groups.Endpoints;
@@ -136,7 +135,7 @@ public static class GroupEndpoints
     private static async Task<Ok<JoinCodeResponse>> RegenerateJoinCodeAsync(Guid groupId, RegenerateJoinCodeRequest request,
         IGroupsModule groups)
     {
-        var code = await groups.ExecuteCommandAsync<RegenerateJoinCodeCommand, JoinCode>(
+        var code = await groups.ExecuteCommandAsync<RegenerateJoinCodeCommand, RegenerateJoinCodeResult>(
             new RegenerateJoinCodeCommand(groupId, request.ExpiresAt));
 
         return TypedResults.Ok(code.ToResponse());

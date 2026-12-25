@@ -1,6 +1,5 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.Outbound;
-using Dara.Modules.Groups.Application.AgentOwners.Commands.AddAgentConfiguration;
 using Dara.Modules.Groups.Application.Ports;
 using Dara.Modules.Groups.Domain.AgentOwners;
 
@@ -26,10 +25,9 @@ public class ChangeAgentConfigurationCommandHandler : ICommandHandler<ChangeAgen
         var userId = new UserId(command.UserId);
         var owner = await _owners.FindByIdAsync(userId) ?? AgentOwner.Create(userId);
 
-        var endpoint = AddAgentConfigurationCommandHandler.ToEndpoint(command.Endpoint);
+        var endpoint = AgentConfigurationInput.ToEndpoint(command.Endpoint);
         owner.ChangeConfiguration(new AgentConfigurationId(command.AgentConfigurationId), command.Name, command.ProviderName,
-            command.ModelName, AddAgentConfigurationCommandHandler.ToApiKeyId(command.ApiKeyId),
-            endpoint, command.SystemPrompt);
+            command.ModelName, AgentConfigurationInput.ToApiKeyId(command.ApiKeyId), endpoint, command.SystemPrompt);
         _providers.EnsureKnown(command.ProviderName);
         if (endpoint is not null)
             _outbound.EnsureMayBeSaved(endpoint);
