@@ -19,7 +19,7 @@ public sealed class ProcessesMenu
 
     public async Task RunAsync()
     {
-        await new Menu("Processes", _context.Prompt, Items).RunAsync();
+        await new Menu("Processes", _context.Prompt, Items, redact: _context.Redact).RunAsync();
     }
 
     private IReadOnlyList<MenuItem> Items()

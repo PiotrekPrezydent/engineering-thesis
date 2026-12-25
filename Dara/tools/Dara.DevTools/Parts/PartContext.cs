@@ -39,6 +39,12 @@ public sealed class PartContext
     // every line of the tool about a part goes through the redactor
     public void Say(string text)
     {
-        Prompt.Say(Redactor.Redact(text));
+        Prompt.Say(Redact(text));
+    }
+
+    // with the secrets of the .env files as they are now
+    public string Redact(string text)
+    {
+        return Redactor.Redact(text);
     }
 }

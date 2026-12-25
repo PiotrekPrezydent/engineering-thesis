@@ -1,20 +1,23 @@
 namespace Dara.DevTools.Interaction;
 
 // a numbered menu shown until the user leaves it (0, or q in the main menu); the items are read again on every round,
-// so lists that change (the processes) stay current. A failing action is printed and the menu goes on
+// so lists that change (the processes) stay current. A failing action is printed, its message through redact, and
+// the menu goes on
 public sealed class Menu
 {
     private readonly string _title;
     private readonly Prompt _prompt;
     private readonly Func<IReadOnlyList<MenuItem>> _items;
     private readonly bool _isMain;
+    private readonly Func<string, string> _redact;
 
-    public Menu(string title, Prompt prompt, Func<IReadOnlyList<MenuItem>> items, bool isMain = false)
+    public Menu(string title, Prompt prompt, Func<IReadOnlyList<MenuItem>> items, bool isMain = false, Func<string, string>? redact = null)
     {
         _title = title;
         _prompt = prompt;
         _items = items;
         _isMain = isMain;
+        _redact = redact ?? (text => text);
     }
 
     public async Task RunAsync()
@@ -49,7 +52,7 @@ public sealed class Menu
             }
             catch (Exception e)
             {
-                _prompt.Say($"{item.Command} failed: {e.GetType().Name}: {e.Message}");
+                _prompt.Say(_redact($"{item.Command} failed: {e.GetType().Name}: {e.Message}"));
             }
         }
     }

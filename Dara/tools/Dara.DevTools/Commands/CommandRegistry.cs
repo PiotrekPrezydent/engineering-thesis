@@ -89,5 +89,11 @@ public sealed class CommandRegistry
             _context.Say($"x {e.Message}");
             return DevCommand.Failed;
         }
+        catch (Exception e)
+        {
+            // the runtime would print the message without the redactor
+            _context.Say($"x {command.Name} failed: {e.GetType().Name}: {e.Message}");
+            return DevCommand.Failed;
+        }
     }
 }

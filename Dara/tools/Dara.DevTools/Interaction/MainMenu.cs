@@ -24,7 +24,7 @@ public sealed class MainMenu
             .. _registry.Commands.Select(c => new MenuItem(c.Name, c.Summary, async () => await _registry.RunAsync(c, CommandLine.ForMenu(c.Name)))),
             new MenuItem("processes", "Processes: state, restart, stop, log", () => new ProcessesMenu(_context).RunAsync())
         ];
-        await new Menu("Dara DevTools", _context.Prompt, () => items, isMain: true).RunAsync();
+        await new Menu("Dara DevTools", _context.Prompt, () => items, isMain: true, _context.Redact).RunAsync();
         await StopAsync();
     }
 

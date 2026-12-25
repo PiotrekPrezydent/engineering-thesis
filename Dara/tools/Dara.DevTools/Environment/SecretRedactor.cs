@@ -1,8 +1,12 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
+
 namespace Dara.DevTools.Environment;
 
 // hides the values of the secrets of the three .env files (and of the variables of the process with their names) in every
-// line the tool prints: the logs, the errors of processes, the output of short commands. It catches only known values in
-// their literal form, as in GitHub Actions, so the tool never passes a secret a process does not need
+// line the tool prints: the logs, the errors of processes, the output of short commands. It catches only known values,
+// literally and the way json writes them (a + of base64 as \u002B), as in GitHub Actions, so the tool never passes a
+// secret a process does not need
 public sealed class SecretRedactor
 {
     public const string Mask = "***";
@@ -14,10 +18,8 @@ public sealed class SecretRedactor
 
     public SecretRedactor(IEnumerable<string> secrets)
     {
-        _secrets = secrets.Where(s => s.Length >= MinLength).Distinct().OrderByDescending(s => s.Length).ToArray();
+        _secrets = secrets.Where(s => s.Length >= MinLength).SelectMany(FormsOf).Distinct().OrderByDescending(s => s.Length).ToArray();
     }
-
-    public static SecretRedactor None { get; } = new([]);
 
     public static SecretRedactor From(EnvFileSet env)
     {
@@ -46,5 +48,10 @@ public sealed class SecretRedactor
             line = line.Replace(secret, Mask, StringComparison.Ordinal);
 
         return line;
+    }
+
+    private static string[] FormsOf(string secret)
+    {
+        return [secret, JsonEncodedText.Encode(secret).Value, JsonEncodedText.Encode(secret, JavaScriptEncoder.UnsafeRelaxedJsonEscaping).Value];
     }
 }
