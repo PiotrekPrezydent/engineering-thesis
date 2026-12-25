@@ -1,8 +1,8 @@
 namespace Dara.DevTools.Environment;
 
 // KEY=VALUE lines of one .env file the way the hosts read them (DotEnv of Dara.Api): blank lines and # comments are
-// skipped, the first value of a key wins, an empty value counts as missing, and a variable of the process wins over the
-// file. Values are only for the code that needs one; nothing here prints them
+// skipped, the case of a key does not matter, its last value that is not empty wins, and a variable of the process wins
+// over the file. Values are only for the code that needs one; nothing here prints them
 public sealed class EnvFile
 {
     private readonly IReadOnlyDictionary<string, string> _values;
@@ -26,7 +26,7 @@ public sealed class EnvFile
     {
         return File.Exists(path)
             ? new EnvFile(name, true, ParseLines(File.ReadAllLines(path)), processWins: true)
-            : new EnvFile(name, false, new Dictionary<string, string>(), processWins: true);
+            : new EnvFile(name, false, ParseLines([]), processWins: true);
     }
 
     // the lines only, without the variables of the process
@@ -42,7 +42,7 @@ public sealed class EnvFile
         if (!string.IsNullOrEmpty(fromProcess))
             return fromProcess;
 
-        return _values.TryGetValue(key, out var value) && value.Length > 0 ? value : null;
+        return _values.TryGetValue(key, out var value) ? value : null;
     }
 
     public bool Has(string key)
@@ -52,15 +52,15 @@ public sealed class EnvFile
 
     private static Dictionary<string, string> ParseLines(IEnumerable<string> lines)
     {
-        var values = new Dictionary<string, string>();
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var line in lines)
         {
             if (string.IsNullOrWhiteSpace(line) || line.TrimStart().StartsWith('#'))
                 continue;
 
             var parts = line.Split('=', 2, StringSplitOptions.TrimEntries);
-            if (parts.Length == 2)
-                values.TryAdd(parts[0], parts[1]);
+            if (parts.Length == 2 && parts[0].Length > 0 && parts[1].Length > 0)
+                values[parts[0]] = parts[1];
         }
 
         return values;

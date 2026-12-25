@@ -57,11 +57,11 @@ public class EnvironmentCheckTests
     }
 
     [Fact]
-    public void EnvFileSkipsCommentsKeepsTheFirstValueAndEqualsSignsInValues()
+    public void EnvFileSkipsCommentsKeepsTheLastValueAndEqualsSignsInValues()
     {
-        var env = EnvFile.Parse(["# comment", "", "A = 1", "A=2", "B=x=y"]);
+        var env = EnvFile.Parse(["# comment", "", "A = 1", "a=2", "A=", "B=x=y"]);
 
-        Assert.Equal("1", env.Get("A"));
+        Assert.Equal("2", env.Get("A"));
         Assert.Equal("x=y", env.Get("B"));
         Assert.Equal(2, env.Keys.Count);
     }

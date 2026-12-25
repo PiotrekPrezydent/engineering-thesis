@@ -80,17 +80,25 @@ function Open-EnvFile([string]$relative) {
     }
 }
 
+# the line of a key that counts for the hosts: the last one with a value, else the last one
 function Find-Key($file, [string]$key) {
-    for ($i = 0; $i -lt $file.Lines.Count; $i++) {
-        if ((Get-Key $file.Lines[$i]) -eq $key) { return $i }
+    $found = -1
+    for ($i = $file.Lines.Count - 1; $i -ge 0; $i--) {
+        if ((Get-Key $file.Lines[$i]) -ne $key) { continue }
+        if ((Get-LineValue $file.Lines[$i]).Length -gt 0) { return $i }
+        if ($found -lt 0) { $found = $i }
     }
-    return -1
+    return $found
+}
+
+function Get-LineValue([string]$line) {
+    return $line.Substring($line.IndexOf('=') + 1).Trim()
 }
 
 function Get-Value($file, [string]$key) {
     $index = Find-Key $file $key
     if ($index -lt 0) { return '' }
-    return $file.Lines[$index].Substring($file.Lines[$index].IndexOf('=') + 1).Trim()
+    return Get-LineValue $file.Lines[$index]
 }
 
 # a new file is the template; an existing one gets the keys of the template it lacks, each with the comment above it
@@ -158,6 +166,12 @@ function Show-OtherKeys($file, $files) {
     }
 }
 
+# a change of an earlier line of such a key has no effect
+function Show-RepeatedKeys($file) {
+    $repeated = @($file.Lines | ForEach-Object { Get-Key $_ } | Where-Object { $_ } | Group-Object | Where-Object { $_.Count -gt 1 } | ForEach-Object { $_.Name })
+    if ($repeated.Count -gt 0) { Write-Host "keys set more than once in $($file.Name), only the last value counts: $($repeated -join ', ')" }
+}
+
 function Save-EnvFile($file) {
     if ($file.Changed -and -not $DryRun) {
         [IO.File]::WriteAllText($file.Path, (($file.Lines -join "`n") + "`n"), $utf8)
@@ -188,6 +202,7 @@ Set-IfEmpty $seed 'Seed__Accounts__Password' (New-RandomText 16)
 
 foreach ($f in $files) {
     Show-OtherKeys $f $files
+    Show-RepeatedKeys $f
     Save-EnvFile $f
 }
 
