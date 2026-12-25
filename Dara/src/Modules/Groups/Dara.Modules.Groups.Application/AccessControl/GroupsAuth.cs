@@ -36,8 +36,6 @@ public static class GroupsAuth
         public static readonly PermissionName GetGroup = new("get_group");
         public static readonly PermissionName GetGroupMessages = new("get_group_messages");
         public static readonly PermissionName GetGroupAgentSettings = new("get_group_agent_settings");
-        // no route uses it yet
-        public static readonly PermissionName GetGroupMemberTools = new("get_group_member_tools");
         public static readonly PermissionName LeaveGroup = new("leave_group");
         public static readonly PermissionName SendGroupMessage = new("send_group_message");
         public static readonly PermissionName RemoveGroupMember = new("remove_group_member");

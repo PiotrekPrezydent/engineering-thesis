@@ -91,7 +91,6 @@ public class GroupsCompositionRoot : ModuleCompositionRootBase
             .AddPermission(GetGroup, p => p.AnyOf(p.Relation(Owner), p.Relation(Member)))
             .AddPermission(GetGroupMessages, p => p.AnyOf(p.Relation(Owner), p.Relation(Member)))
             .AddPermission(GetGroupAgentSettings, p => p.AnyOf(p.Relation(Owner), p.Relation(Member)))
-            .AddPermission(GetGroupMemberTools, p => p.AnyOf(p.Relation(Owner), p.Relation(Member)))
             .AddPermission(SendGroupMessage, p => p.AnyOf(p.Relation(Owner), p.Relation(Member)))
             .AddPermission(LeaveGroup, p => p.Relation(Member))
             .AddPermission(RemoveGroupMember, p => p.Relation(Owner))

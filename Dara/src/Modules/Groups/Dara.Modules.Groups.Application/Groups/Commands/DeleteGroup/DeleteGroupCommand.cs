@@ -2,4 +2,4 @@ using Dara.BuildingBlocks.Application.Commands;
 
 namespace Dara.Modules.Groups.Application.Groups.Commands.DeleteGroup;
 
-public record DeleteGroupCommand(Guid GroupId, Guid OwnerId) : ICommand;
+public record DeleteGroupCommand(Guid GroupId) : ICommand;

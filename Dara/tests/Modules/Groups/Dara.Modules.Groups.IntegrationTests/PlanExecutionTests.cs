@@ -185,7 +185,7 @@ public class PlanExecutionTests
         await run.ApproveAsync();
         var call = await run.WaitForCallAsync(run.LaptopId, "Camera.TakePhoto");
 
-        await run.Host.ExecuteAsync(new DeleteGroupCommand(run.Scenario.GroupId, run.PhoneId));
+        await run.Host.ExecuteAsync(new DeleteGroupCommand(run.Scenario.GroupId));
 
         await run.AssertStoppedAsync(call);
         // nobody of the group stopped it, so the run says why it ended

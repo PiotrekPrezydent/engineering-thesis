@@ -43,7 +43,6 @@ public class WhoMayDoWhatTests(AccessWorld world) : IClassFixture<AccessWorld>
         (AnnasGroup, "get_group", [AnnasPhone, BensPhone, CleosPhone, DansPhone]),
         (AnnasGroup, "get_group_messages", [AnnasPhone, BensPhone, CleosPhone, DansPhone]),
         (AnnasGroup, "get_group_agent_settings", [AnnasPhone, BensPhone, CleosPhone, DansPhone]),
-        (AnnasGroup, "get_group_member_tools", [AnnasPhone, BensPhone, CleosPhone, DansPhone]),
         (AnnasGroup, "send_group_message", [AnnasPhone, BensPhone, CleosPhone, DansPhone]),
         (AnnasGroup, "leave_group", [AnnasPhone, BensPhone, CleosPhone, DansPhone]),
         (AnnasGroup, "remove_group_member", [AnnasPhone]),
