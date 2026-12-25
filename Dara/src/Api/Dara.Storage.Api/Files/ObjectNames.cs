@@ -5,12 +5,16 @@ namespace Dara.Storage.Api.Files;
 // the names of buckets and keys and the files they mean
 public static class ObjectNames
 {
-    private static readonly Regex AllowedName = new("^[a-z0-9._/-]+$", RegexOptions.Compiled);
-    private static readonly Regex TemporaryFile = new(@"\.[0-9a-f]{32}\.tmp$", RegexOptions.Compiled);
+    // 255 characters of a file name less the ending of a temporary file
+    private const int MaxSegmentLength = 218;
+
+    // \z and not $, which also takes a new line at the end
+    private static readonly Regex AllowedName = new(@"^[a-z0-9._/-]+\z", RegexOptions.Compiled);
+    private static readonly Regex TemporaryFile = new(@"\.[0-9a-f]{32}\.tmp\z", RegexOptions.Compiled);
 
     public static bool IsSafeBucket(string bucket)
     {
-        return AllowedName.IsMatch(bucket) && !bucket.Contains('/') && bucket is not ("." or "..");
+        return AllowedName.IsMatch(bucket) && !bucket.Contains('/') && bucket is not ("." or "..") && bucket.Length <= MaxSegmentLength;
     }
 
     // null when the names are not safe; the file always lies inside the root
@@ -20,14 +24,16 @@ public static class ObjectNames
             return null;
 
         // empty segments also reject absolute paths and a trailing slash
-        if (key.Split('/').Any(segment => segment.Length == 0 || segment is "." or ".."))
+        if (key.Split('/').Any(segment => segment.Length is 0 or > MaxSegmentLength || segment is "." or ".."))
             return null;
 
         var rootFull = Path.GetFullPath(root);
         var full = Path.GetFullPath(Path.Combine(rootFull, bucket, key));
         var prefix = rootFull.EndsWith(Path.DirectorySeparatorChar) ? rootFull : rootFull + Path.DirectorySeparatorChar;
 
-        return full.StartsWith(prefix, StringComparison.Ordinal) ? full : null;
+        // the list hides temporary files, so no object may be named like one; the full path is checked, because windows
+        // drops a dot at the end of a name
+        return full.StartsWith(prefix, StringComparison.Ordinal) && !IsTemporary(full) ? full : null;
     }
 
     // the file an upload writes to, next to the object it becomes
