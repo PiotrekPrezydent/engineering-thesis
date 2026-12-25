@@ -1,7 +1,6 @@
 using Dara.Api.Hubs.Connections;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
-using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 using Dara.Modules.Authorization.Infrastructure;
 using Dara.Modules.Groups.Infrastructure;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
@@ -22,9 +21,6 @@ public sealed record HostModules(
     IModuleCompositionRoot Plugins,
     IModuleCompositionRoot Authorization)
 {
-    // an event goes from one queue to the next one, so a single look can miss it on its way
-    private const int EmptyLooksInARow = 3;
-
     // model: one more provider next to the dev one; without it the groups have the providers they are delivered with
     public static HostModules Create(IChatClientProvider? model = null)
     {
@@ -52,25 +48,6 @@ public sealed record HostModules(
     };
 
     // every module has heard of everything that happened so far
-    public async Task WaitForEmptyQueuesAsync(CancellationToken cancellationToken)
-    {
-        IModuleCompositionRoot[] modules = [Identity, Groups, Plugins, Authorization];
-        var looks = 0;
-
-        await Eventually.WaitUntilAsync(async () =>
-        {
-            foreach (var module in modules)
-            {
-                var queues = await module.ReadQueuesAsync(cancellationToken);
-                Assert.True(queues.Parked == 0, $"{module.GetType().Name} gave up a message: {queues.Failed}");
-                if (!queues.IsEmpty)
-                {
-                    looks = 0;
-                    return false;
-                }
-            }
-
-            return ++looks == EmptyLooksInARow;
-        }, "empty queues of every module");
-    }
+    public Task WaitForEmptyQueuesAsync(CancellationToken cancellationToken) =>
+        EmptyQueues.WaitUntilProcessedAsync([Identity, Groups, Plugins, Authorization], cancellationToken);
 }

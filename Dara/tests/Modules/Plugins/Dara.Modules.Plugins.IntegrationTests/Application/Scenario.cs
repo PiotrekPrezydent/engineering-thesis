@@ -13,6 +13,7 @@ using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Domain.Plugins;
 using Dara.Modules.Plugins.Domain.Plugins.Documentation;
 using Dara.Modules.Plugins.Domain.Subscribers;
+using Dara.Testing;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Plugins.IntegrationTests.Application;
@@ -43,7 +44,7 @@ internal static class Scenario
         var clientId = Guid.NewGuid();
         await host.EventBus.PublishAsync(new ClientRegisteredIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, clientId, userId, ClientKinds.PluginHost, "Pc", false));
 
-        await PluginsModuleHost.WaitUntilAsync(
+        await Eventually.WaitUntilAsync(
             () => host.ReadAsync(rm => rm.Query<PluginSubscriber>().AnyAsync(s => s.Id == new ClientId(clientId), Token)),
             "the subscriber exists");
 

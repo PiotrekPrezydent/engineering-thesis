@@ -2,6 +2,7 @@ using Dara.Modules.Plugins.Domain.Plugins.Events;
 using Dara.Modules.Plugins.Domain.Plugins.Rules;
 using Dara.Modules.Plugins.Domain.Plugins.Signatures;
 using static Dara.Modules.Plugins.UnitTests.PluginSamples;
+using static Dara.Testing.BusinessRuleAssert;
 
 namespace Dara.Modules.Plugins.UnitTests.Plugins;
 
@@ -117,16 +118,27 @@ public class PluginTests
     }
 
     [Fact]
-    public void OlderReleaseKeepsItsDocumentationAndOnlyTheCurrentOneIsDescribed()
+    public void OlderReleaseKeepsItsLastDocumentation()
     {
-        var plugin = Sample(Contents('a', [SaveFile, Method("Files", "Delete")]), [Describe("Files.Delete", "Deletes a file")]);
+        var plugin = Sample(Contents('a', [Method("Files", "Delete")]), [Describe("Files.Delete", "Deletes a file")]);
+        plugin.ChangeDocumentation([Describe("Files.Delete", "Deletes a file for good")]);
         var first = plugin.CurrentReleaseId;
+
+        plugin.Upload(Contents('b', [SaveFile]));
+
+        Assert.Equal("Deletes a file for good", Assert.Single(plugin.GetDocumentationFor(first).Methods).Description);
+    }
+
+    [Fact]
+    public void OnlyMethodsOfTheCurrentReleaseAreDescribed()
+    {
+        var plugin = Sample(Contents('a', [SaveFile, Method("Files", "Delete")]));
         plugin.Upload(Contents('b', [SaveFile]));
 
         plugin.ChangeDocumentation([Describe("Files.Save", "Saves a file")]);
 
-        Assert.Equal("Deletes a file", Assert.Single(plugin.GetDocumentationFor(first).Methods).Description);
         AssertBroken<MethodMustExistRule>(() => plugin.ChangeDocumentation([Describe("Files.Delete", "x")]));
+        Assert.Equal("Files.Save", Assert.Single(plugin.GetDocumentationFor(plugin.CurrentReleaseId).Methods).MethodKey);
     }
 
     [Fact]
@@ -155,10 +167,27 @@ public class PluginTests
         Assert.Equal("Files", plugin.Name);
     }
 
+    // 1 to 100 characters
+    [Theory]
+    [InlineData(0)]
+    [InlineData(101)]
+    public void EmptyAndTooLongNamesAreRefused(int length)
+    {
+        AssertBroken<PluginNameMustBeValidRule>(() => Server().AddSample(new string('a', length)));
+    }
+
     [Fact]
-    public void PluginNameMustBeValid()
+    public void NameOfSpacesIsEmpty()
     {
         AssertBroken<PluginNameMustBeValidRule>(() => Server().AddSample(" "));
+    }
+
+    [Fact]
+    public void LongestNameIsKeptWithoutTheSpacesAroundIt()
+    {
+        var name = new string('a', 100);
+
+        Assert.Equal(name, Server().AddSample($" {name} ").Name);
     }
 
     [Fact]

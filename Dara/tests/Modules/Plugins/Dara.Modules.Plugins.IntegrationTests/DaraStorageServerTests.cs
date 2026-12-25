@@ -3,7 +3,7 @@ using System.Net.Sockets;
 using System.Text;
 using Dara.Modules.Plugins.Application.Files;
 using Dara.Modules.Plugins.Infrastructure.Files;
-using Dara.Modules.Plugins.IntegrationTests.Fakes;
+using Dara.Testing;
 
 namespace Dara.Modules.Plugins.IntegrationTests;
 

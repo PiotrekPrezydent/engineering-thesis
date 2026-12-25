@@ -86,7 +86,7 @@ public class StorageServerScanTests
         var (_, serverId) = await RegisterAsync(host);
         var lamp = Assert.Single(await GetPluginsAsync(host, serverId));
         await host.ExecuteAsync(new RemovePluginCommand(lamp.Id));
-        await host.WaitForCascadesAsync();
+        await host.WaitForEmptyQueuesAsync();
 
         host.Files.Put(Url, "radio.dll", Radio);
         await ScanAsync(host, serverId);
@@ -135,7 +135,7 @@ public class StorageServerScanTests
         host.Files.Put(url ?? Url, "lamp.dll", Lamp);
 
         await host.ExecuteAsync(new ChangeStorageServerCommand(serverId, null, url, authConfig));
-        await host.WaitForCascadesAsync();
+        await host.WaitForEmptyQueuesAsync();
 
         Assert.Equal(["lamp"], (await GetPluginsAsync(host, serverId)).Select(p => p.Name));
     }
@@ -151,7 +151,7 @@ public class StorageServerScanTests
 
         // a new name is no reason to ask the server again either
         await host.ExecuteAsync(new ChangeStorageServerCommand(serverId, "Archive", null, null));
-        await host.WaitForCascadesAsync();
+        await host.WaitForEmptyQueuesAsync();
         Assert.Single(host.Files.Listed, Url);
     }
 
@@ -210,14 +210,14 @@ public class StorageServerScanTests
         var owner = Guid.NewGuid();
         var serverId = await host.ExecuteAsync<RegisterStorageServerCommand, Guid>(
             new RegisterStorageServerCommand(owner, "Files", InMemoryFileStorageHandler.TypeName, Url, null));
-        await host.WaitForCascadesAsync();
+        await host.WaitForEmptyQueuesAsync();
         return (owner, serverId);
     }
 
     private static async Task ScanAsync(PluginsModuleHost host, Guid serverId)
     {
         await host.ExecuteAsync(new RequestStorageServerScanCommand(serverId));
-        await host.WaitForCascadesAsync();
+        await host.WaitForEmptyQueuesAsync();
     }
 
     // also the removed ones, by name

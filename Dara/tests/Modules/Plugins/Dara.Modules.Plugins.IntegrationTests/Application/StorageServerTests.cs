@@ -84,7 +84,7 @@ public class StorageServerTests
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
         // the scan of the start changes the server too
-        await host.WaitForCascadesAsync();
+        await host.WaitForEmptyQueuesAsync();
 
         await BusinessRuleAssert.AssertBrokenAsync<DefaultServerCannotBeRemovedRule>(
             () => host.ExecuteAsync(new RemoveStorageServerCommand(host.DefaultServer.Id.Value)));

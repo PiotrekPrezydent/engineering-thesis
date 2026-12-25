@@ -1,5 +1,6 @@
 using Dara.Modules.Plugins.Application.Installations.Commands.ChangeInstallationTarget;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
+using Dara.Testing;
 
 namespace Dara.Modules.Plugins.IntegrationTests.Application;
 
@@ -15,7 +16,7 @@ public class AutoUpdateTests
 
         var releaseId = await Scenario.UploadReleaseAsync(host, pluginId, Scenario.Plugin("1.1.0"));
 
-        await PluginsModuleHost.WaitUntilAsync(
+        await Eventually.WaitUntilAsync(
             async () => (await Scenario.GetInstallationsAsync(host, clientId)).Single().TargetReleaseId == releaseId,
             "the target is the new release");
         var installation = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
@@ -35,7 +36,7 @@ public class AutoUpdateTests
 
         var releaseId = await Scenario.UploadReleaseAsync(host, pluginId, Scenario.Plugin("1.1.0"));
 
-        await host.WaitForCascadesAsync();
+        await host.WaitForEmptyQueuesAsync();
         var waiting = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
         Assert.Equal(InstallationStatus.Installed, waiting.Status);
         Assert.NotEqual(releaseId, waiting.TargetReleaseId);

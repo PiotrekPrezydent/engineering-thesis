@@ -44,7 +44,7 @@ public class ReleaseFileTests
         var (_, clientId, pluginId, _) = await Scenario.InstalledPluginAsync(host, first);
         var confirmed = (await Scenario.GetPluginAsync(host, pluginId)).Releases.Single();
         var nextReleaseId = await Scenario.UploadReleaseAsync(host, pluginId, Scenario.Plugin("2.0.0"));
-        await host.WaitForCascadesAsync();
+        await host.WaitForEmptyQueuesAsync();
 
         var entry = Assert.Single(await Scenario.GetManifestAsync(host, clientId));
         Assert.Equal((nextReleaseId, confirmed.Id), (entry.ReleaseId, entry.InstalledReleaseId));

@@ -22,7 +22,7 @@ public class PluginFileTests
         Assert.Equal(3, host.Files.Keys.Count);
 
         await host.ExecuteAsync(new RemovePluginCommand(removed));
-        await host.WaitForCascadesAsync();
+        await host.WaitForEmptyQueuesAsync();
 
         var kept = (await Scenario.GetPluginAsync(host, other)).CurrentReleaseId;
         Assert.Equal([$"users/{owner}/{other}/{kept}.dll"], host.Files.KeysOf(host.DefaultServer.Url));
@@ -36,12 +36,12 @@ public class PluginFileTests
         host.Files.Put(url, "tools.dll", Scenario.Plugin());
         var serverId = await host.ExecuteAsync<RegisterStorageServerCommand, Guid>(
             new RegisterStorageServerCommand(Guid.NewGuid(), "Files", InMemoryFileStorageHandler.TypeName, url, null));
-        await host.WaitForCascadesAsync();
+        await host.WaitForEmptyQueuesAsync();
         var pluginId = Assert.Single(await Scenario.GetPluginIdsAsync(host, serverId));
         Assert.Equal(2, host.Files.KeysOf(url).Count);
 
         await host.ExecuteAsync(new RemovePluginCommand(pluginId));
-        await host.WaitForCascadesAsync();
+        await host.WaitForEmptyQueuesAsync();
 
         Assert.Equal(["tools.dll"], host.Files.KeysOf(url));
     }
@@ -51,7 +51,7 @@ public class PluginFileTests
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
         var pluginId = await Scenario.AddPluginAsync(host, Guid.NewGuid(), "Tools", Scenario.Plugin());
-        await host.WaitForCascadesAsync();
+        await host.WaitForEmptyQueuesAsync();
         host.Files.IsDown = true;
 
         await host.ExecuteAsync(new RemovePluginCommand(pluginId));
@@ -72,7 +72,7 @@ public class PluginFileTests
 
         await Assert.ThrowsAsync<FileStorageUnavailableException>(() => Scenario.AddPluginAsync(host, Guid.NewGuid(), "Tools", Scenario.Plugin()));
 
-        await host.WaitForCascadesAsync();
+        await host.WaitForEmptyQueuesAsync();
         Assert.Empty(host.Files.Keys);
         Assert.Empty(await Scenario.GetPluginIdsAsync(host, host.DefaultServer.Id.Value));
     }
@@ -87,7 +87,7 @@ public class PluginFileTests
 
         await Assert.ThrowsAsync<FileStorageUnavailableException>(() => Scenario.UploadReleaseAsync(host, pluginId, Scenario.Plugin("2.0.0")));
 
-        await host.WaitForCascadesAsync();
+        await host.WaitForEmptyQueuesAsync();
         Assert.Equal([file], host.Files.Keys);
         Assert.Single((await Scenario.GetPluginAsync(host, pluginId)).Releases);
     }

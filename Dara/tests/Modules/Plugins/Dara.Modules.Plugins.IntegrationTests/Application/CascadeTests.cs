@@ -1,6 +1,7 @@
 using Dara.Modules.Identity.Integration.Clients;
 using Dara.Modules.Plugins.Application.Installations.Commands.InstallPlugin;
 using Dara.Modules.Plugins.Application.Plugins.Commands.RemovePlugin;
+using Dara.Testing;
 
 namespace Dara.Modules.Plugins.IntegrationTests.Application;
 
@@ -9,7 +10,7 @@ public class CascadeTests
 {
     private static Task WaitForNoInstallationsAsync(PluginsModuleHost host, Guid clientId)
     {
-        return PluginsModuleHost.WaitUntilAsync(
+        return Eventually.WaitUntilAsync(
             async () => (await Scenario.GetInstallationsAsync(host, clientId)).Count == 0,
             "the installation is gone");
     }

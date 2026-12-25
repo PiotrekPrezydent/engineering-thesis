@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Plugins.Application.Files;
 using Dara.Modules.Plugins.Application.Plugins.Commands.AddPlugin;
 using Dara.Modules.Plugins.Application.Plugins.Queries.Dtos;
@@ -9,7 +8,9 @@ using Dara.Modules.Plugins.Domain.Common;
 using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Domain.Plugins;
 using Dara.Modules.Plugins.Domain.Plugins.Documentation;
+using Dara.Modules.Plugins.Domain.Plugins.Rules;
 using Microsoft.EntityFrameworkCore;
+using static Dara.Testing.BusinessRuleAssert;
 
 namespace Dara.Modules.Plugins.IntegrationTests.Application;
 
@@ -64,16 +65,25 @@ public class AddPluginTests
     }
 
     [Fact]
-    public async Task DuplicateNameOfAnOwnerOnAServerThrows()
+    public async Task SecondPluginOfAnOwnerWithTheSameNameIsRefusedAndNotSaved()
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
         var userId = Guid.NewGuid();
         await Scenario.AddPluginAsync(host, userId, "Lights", Scenario.Sample("Lights"));
 
-        await Assert.ThrowsAsync<BusinessRuleValidationException>(() => Scenario.AddPluginAsync(host, userId, "Lights", Scenario.Sample("Music")));
+        await AssertBrokenAsync<PluginNameMustBeUniqueOnServerRule>(() => Scenario.AddPluginAsync(host, userId, "Lights", Scenario.Sample("Music")));
 
-        // the name is taken only for the account
+        Assert.Equal(1, await CountPluginsAsync(host));
+    }
+
+    [Fact]
+    public async Task NameOfAPluginOfAnotherOwnerIsFree()
+    {
+        await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
         await Scenario.AddPluginAsync(host, Guid.NewGuid(), "Lights", Scenario.Sample("Lights"));
+
+        await Scenario.AddPluginAsync(host, Guid.NewGuid(), "Lights", Scenario.Sample("Lights"));
+
         Assert.Equal(2, await CountPluginsAsync(host));
     }
 

@@ -4,11 +4,13 @@ using Dara.Modules.Plugins.Domain.PluginInstallations.Events;
 using Dara.Modules.Plugins.Domain.PluginInstallations.Rules;
 using Dara.Modules.Plugins.Domain.PluginInstallations.Settings;
 using Dara.Modules.Plugins.Domain.Plugins;
+using Dara.Modules.Plugins.Domain.Plugins.Documentation;
 using Dara.Modules.Plugins.Domain.Plugins.Releases;
 using Dara.Modules.Plugins.Domain.Plugins.Rules;
 using Dara.Modules.Plugins.Domain.Plugins.Signatures;
 using Dara.Modules.Plugins.Domain.Subscribers;
 using static Dara.Modules.Plugins.UnitTests.PluginSamples;
+using static Dara.Testing.BusinessRuleAssert;
 
 namespace Dara.Modules.Plugins.UnitTests.PluginInstallations;
 
@@ -75,13 +77,56 @@ public class PluginInstallationTests
         Assert.Throws<ArgumentException>(() => _installation.ConfirmInstalled(other, other.CurrentReleaseId, Hash('f')));
     }
 
-    [Fact]
-    public void EveryChangeIsOneEvent()
-    {
-        Confirm();
-        _installation.ChangeSettings(_plugin, [new DisableMethod("Files.Save")]);
+    public enum Change { Confirmation, Failure, Release, Documentation, Settings, Removal }
 
-        Assert.Equal(3, _installation.DomainEvents.OfType<PluginInstallationChangedDomainEvent>().Count());
+    // the handler of the event publishes the whole state, a change without it would never reach the model nor the client
+    [Theory]
+    [InlineData(Change.Confirmation)]
+    [InlineData(Change.Failure)]
+    [InlineData(Change.Release)]
+    [InlineData(Change.Documentation)]
+    [InlineData(Change.Settings)]
+    [InlineData(Change.Removal)]
+    public void EveryChangeIsAnnouncedOnce(Change change)
+    {
+        if (change == Change.Release)
+            _plugin.Upload(Contents('b'));
+        if (change == Change.Documentation)
+            _plugin.ChangeDocumentation([]);
+        _installation.ClearDomainEvents();
+
+        switch (change)
+        {
+            case Change.Confirmation:
+                Confirm();
+                break;
+            case Change.Failure:
+                _installation.ReportFailure(_installation.TargetReleaseId, "no disk space");
+                break;
+            case Change.Release or Change.Documentation:
+                _installation.ChangeTarget(_plugin, _plugin.CurrentReleaseId, _plugin.CurrentDocumentationId);
+                break;
+            case Change.Settings:
+                _installation.ChangeSettings(_plugin, [new DisableMethod("Files.Save")]);
+                break;
+            case Change.Removal:
+                _installation.Remove();
+                break;
+        }
+
+        AssertAnnouncedOnce();
+    }
+
+    [Fact]
+    public void NewInstallationIsAnnouncedOnce()
+    {
+        AssertAnnouncedOnce();
+    }
+
+    private void AssertAnnouncedOnce()
+    {
+        var changed = Assert.Single(_installation.DomainEvents.OfType<PluginInstallationChangedDomainEvent>());
+        Assert.Equal((_installation.Id, _installation.SubscriberId), (changed.InstallationId, changed.SubscriberId));
     }
 
     [Fact]
@@ -112,15 +157,37 @@ public class PluginInstallationTests
     }
 
     [Fact]
-    public void UpdateRules()
+    public void ReleaseTheInstallationAlreadyWaitsForIsNoNewTarget()
     {
-        AssertBroken<TargetMustChangeRule>(() => _installation.ChangeTarget(_plugin, _installation.TargetReleaseId, _installation.TargetDocumentationId));
-        AssertBroken<ReleaseMustBelongToPluginRule>(() => _installation.ChangeTarget(_plugin, new PluginReleaseId(Guid.NewGuid()), _plugin.CurrentDocumentationId));
+        AssertTargetRefused<TargetMustChangeRule>(_installation.TargetReleaseId, _installation.TargetDocumentationId);
+    }
 
+    [Fact]
+    public void ReleaseOfAnotherPluginCannotBeTheTarget()
+    {
+        var other = Sample(Contents('f'));
+
+        AssertTargetRefused<ReleaseMustBelongToPluginRule>(other.CurrentReleaseId, other.CurrentDocumentationId);
+    }
+
+    [Fact]
+    public void RemovedPluginGivesNoNewTarget()
+    {
         _plugin.Upload(Contents('b'));
         _plugin.Remove();
 
-        AssertBroken<PluginMustNotBeRemovedRule>(() => _installation.ChangeTarget(_plugin, _plugin.CurrentReleaseId, _plugin.CurrentDocumentationId));
+        AssertTargetRefused<PluginMustNotBeRemovedRule>(_plugin.CurrentReleaseId, _plugin.CurrentDocumentationId);
+    }
+
+    private void AssertTargetRefused<TRule>(PluginReleaseId releaseId, PluginDocumentationId documentationId) where TRule : IBusinessRule
+    {
+        var before = (_installation.TargetReleaseId, _installation.TargetDocumentationId, _installation.Status);
+        _installation.ClearDomainEvents();
+
+        AssertBroken<TRule>(() => _installation.ChangeTarget(_plugin, releaseId, documentationId));
+
+        Assert.Equal(before, (_installation.TargetReleaseId, _installation.TargetDocumentationId, _installation.Status));
+        Assert.Empty(_installation.DomainEvents);
     }
 
     [Fact]

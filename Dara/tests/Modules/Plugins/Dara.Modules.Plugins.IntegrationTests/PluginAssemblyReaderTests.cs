@@ -106,7 +106,7 @@ public class PluginAssemblyReaderTests
     }
 
     [Fact]
-    public void NullabilityEnumsAndDefaultsFollowMeai()
+    public void DescriptionSaysWhatMayBeNullTheNamesOfAnEnumAndTheDefaults()
     {
         var find = ReadContents(FilesPlugin).Methods.Single(m => m.Key == "Files.Find");
 
@@ -124,20 +124,33 @@ public class PluginAssemblyReaderTests
     }
 
     [Fact]
-    public void RangesAllowedValuesAndStructDefaults()
+    public void RangeAndAllowedValuesAttributesGoIntoTheDescription()
     {
         var dim = ReadContents(FilesPlugin).Methods.Single(m => m.Key == "Files.Dim");
 
-        Assert.Null(dim.ReturnType);
         Assert.Equal(new IntegerType { Minimum = 0, Maximum = 10 }, dim.FindParameter("level")!.Type);
         Assert.Equal(new NumberType { Minimum = 0.5m, Maximum = 2.5m }, dim.FindParameter("speed")!.Type);
         Assert.Equal(["low", "high"], Assert.IsType<StringType>(dim.FindParameter("mode")!.Type).Enum!);
-        Assert.Equal("\"low\"", dim.FindParameter("mode")!.DefaultJson);
-        Assert.Equal("1.5", dim.FindParameter("price")!.DefaultJson);
-        Assert.Equal(new StringType { Format = "date-time" }, dim.FindParameter("when")!.Type);
-        Assert.Equal("\"0001-01-01T00:00:00\"", dim.FindParameter("when")!.DefaultJson);
         Assert.Equal(new IntegerType { Minimum = 1, Maximum = 10 }, dim.FindParameter("step")!.Type);
         Assert.Equal(new NumberType { Minimum = 0.01m, Maximum = 99.99m }, dim.FindParameter("cost")!.Type);
+    }
+
+    [Fact]
+    public void DefaultsOfTextNumbersAndDatesAreReadAsJson()
+    {
+        var dim = ReadContents(FilesPlugin).Methods.Single(m => m.Key == "Files.Dim");
+
+        Assert.Equal("\"low\"", dim.FindParameter("mode")!.DefaultJson);
+        Assert.Equal("1.5", dim.FindParameter("price")!.DefaultJson);
+        Assert.Equal("5", dim.FindParameter("step")!.DefaultJson);
+        Assert.Equal(new StringType { Format = "date-time" }, dim.FindParameter("when")!.Type);
+        Assert.Equal("\"0001-01-01T00:00:00\"", dim.FindParameter("when")!.DefaultJson);
+    }
+
+    [Fact]
+    public void MethodWithoutAResultHasNoResultType()
+    {
+        Assert.Null(ReadContents(FilesPlugin).Methods.Single(m => m.Key == "Files.Dim").ReturnType);
     }
 
     [Fact]

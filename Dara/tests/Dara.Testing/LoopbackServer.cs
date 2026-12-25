@@ -67,10 +67,11 @@ public sealed class LoopbackServer : IAsyncDisposable
             if (head.Count == 0)
                 return;
 
-            // a connection closed with an unread body would break the answer
+            // a connection closed with an unread body would break the answer; reading an empty one would wait for the client
             const string lengthHeader = "Content-Length:";
-            if (head.FirstOrDefault(h => h.StartsWith(lengthHeader, StringComparison.OrdinalIgnoreCase)) is { } length)
-                await reader.ReadBlockAsync(new char[int.Parse(length[lengthHeader.Length..])], _stopping.Token);
+            var length = int.Parse(head.FirstOrDefault(h => h.StartsWith(lengthHeader, StringComparison.OrdinalIgnoreCase))?[lengthHeader.Length..] ?? "0");
+            if (length > 0)
+                await reader.ReadBlockAsync(new char[length], _stopping.Token);
 
             _requests.Enqueue(string.Join('\n', head));
             await stream.WriteAsync(_answer(head[0]), _stopping.Token);

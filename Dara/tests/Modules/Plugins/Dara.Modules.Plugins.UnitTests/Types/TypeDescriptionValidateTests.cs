@@ -76,13 +76,14 @@ public class TypeDescriptionValidateTests
     [InlineData("uri", "/relative/path", false)]
     [InlineData("email", "someone@example.com", true)]
     [InlineData("email", "someone@", false)]
+    [InlineData("email", "@example.com", false)]
     [InlineData("email", "a@b@c", false)]
     [InlineData("color", "anything", true)]
     public void FormatIsChecked(string format, string text, bool valid)
     {
         var problems = (Text with { Format = format }).Validate(JsonSerializer.Serialize(text));
 
-        Assert.Equal(valid, problems.Count == 0);
+        Assert.Equal(valid ? [] : [$"must be in format {format}"], problems);
     }
 
     [Fact]
@@ -177,15 +178,24 @@ public class TypeDescriptionValidateTests
         Assert.Equal(valid, new BooleanType().Validate(json).Count == 0);
     }
 
-    [Fact]
-    public void ArrayChecksCountsAndItemsWithTheirIndex()
+    [Theory]
+    [InlineData("[]", "must have at least 1 items")]
+    [InlineData("[1]", null)]
+    [InlineData("[1, 2]", null)]
+    [InlineData("[1, 2, 3]", "must have at most 2 items")]
+    public void ArrayHasFromTheLeastToTheMostItems(string json, string? problem)
     {
-        var numbers = new ArrayType(Integer with { Minimum = 0 }) { MinItems = 1, MaxItems = 2 };
+        var numbers = new ArrayType(Integer) { MinItems = 1, MaxItems = 2 };
 
-        Assert.Empty(numbers.Validate("[1, 2]"));
+        Assert.Equal(problem is null ? [] : [problem], numbers.Validate(json));
+    }
+
+    [Fact]
+    public void ProblemOfAnArrayItemHasItsIndex()
+    {
+        var numbers = new ArrayType(Integer with { Minimum = 0 });
+
         Assert.Equal(["must be an array"], numbers.Validate("1"));
-        Assert.Equal(["must have at least 1 items"], numbers.Validate("[]"));
-        Assert.Equal(["must have at most 2 items"], numbers.Validate("[1, 2, 3]"));
         Assert.Equal(["[1]: must be at least 0"], numbers.Validate("[1, -1]"));
         Assert.Equal(["[1]: must be an integer"], numbers.Validate("[1, \"x\"]"));
     }

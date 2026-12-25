@@ -4,6 +4,7 @@ using Dara.Modules.Plugins.Application.Plugins.Commands.ChangeDocumentation;
 using Dara.Modules.Plugins.Application.Plugins.Queries.Dtos;
 using Dara.Modules.Plugins.Domain.PluginInstallations.Rules;
 using Dara.Modules.Plugins.Domain.Plugins.Documentation;
+using Dara.Modules.Plugins.Integration.Installations;
 using Dara.Testing;
 
 namespace Dara.Modules.Plugins.IntegrationTests.Application;
@@ -19,7 +20,7 @@ public class DocumentationConsentTests
         var (_, clientId, pluginId, _) = await Scenario.InstalledPluginAsync(host, Scenario.Plugin(), Describe("First"));
 
         await host.ExecuteAsync(new ChangeDocumentationCommand(pluginId, [Describe("Second")]));
-        await host.WaitForCascadesAsync();
+        await host.WaitForEmptyQueuesAsync();
 
         var installation = await GetInstallationAsync(host, clientId);
         Assert.Equal(("Second", null), (DescriptionOf(installation.Methods), installation.Update));
@@ -33,14 +34,14 @@ public class DocumentationConsentTests
         var (clientId, pluginId) = await InstallForAnotherAccountAsync(host);
 
         await host.ExecuteAsync(new ChangeDocumentationCommand(pluginId, [Describe("Second")]));
-        await host.WaitForCascadesAsync();
+        await host.WaitForEmptyQueuesAsync();
 
         var waiting = await GetInstallationAsync(host, clientId);
         Assert.Equal(("First", "Second"), (DescriptionOf(waiting.Methods), DescriptionOf(waiting.Update!.Methods)));
         Assert.Equal("First", DescriptionForTheModel(host, waiting.Id));
 
         await AcceptAsync(host, waiting, waiting.Update.DocumentationId);
-        await host.WaitForCascadesAsync();
+        await host.WaitForEmptyQueuesAsync();
 
         var accepted = await GetInstallationAsync(host, clientId);
         Assert.Equal(("Second", null), (DescriptionOf(accepted.Methods), accepted.Update));
@@ -58,7 +59,7 @@ public class DocumentationConsentTests
         // the author writes again while the person reads
         await host.ExecuteAsync(new ChangeDocumentationCommand(pluginId, [Describe("Third")]));
         await AcceptAsync(host, shown, shown.Update!.DocumentationId);
-        await host.WaitForCascadesAsync();
+        await host.WaitForEmptyQueuesAsync();
 
         var installation = await GetInstallationAsync(host, clientId);
         Assert.Equal(("Second", "Third"), (DescriptionOf(installation.Methods), DescriptionOf(installation.Update!.Methods)));
@@ -108,7 +109,7 @@ public class DocumentationConsentTests
     // the last state other modules got
     private static string? DescriptionForTheModel(PluginsModuleHost host, Guid installationId)
     {
-        return host.Published.Where(e => e.PluginInstallationId == installationId).MaxBy(e => e.SourceSequence)!
+        return host.Published.Of<InstalledPluginFunctionsChangedIntegrationEvent>().Where(e => e.PluginInstallationId == installationId).MaxBy(e => e.SourceSequence)!
             .Functions.Single(f => f.MethodKey == "Tools.Run").Description;
     }
 }

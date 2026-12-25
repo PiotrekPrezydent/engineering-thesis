@@ -7,7 +7,9 @@ using Dara.Modules.Plugins.Application.Installations.Queries.Dtos;
 using Dara.Modules.Plugins.Application.Plugins.Queries.Dtos;
 using Dara.Modules.Plugins.Application.Plugins.Queries.GetPlugins;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
+using Dara.Modules.Plugins.Domain.PluginInstallations.Rules;
 using Dara.Modules.Plugins.Domain.PluginInstallations.Settings;
+using static Dara.Testing.BusinessRuleAssert;
 
 namespace Dara.Modules.Plugins.IntegrationTests.Application;
 
@@ -54,7 +56,7 @@ public class InstallationFlowTests
     }
 
     [Fact]
-    public async Task ConfirmationWithAWrongHashThrows()
+    public async Task ConfirmationOfAnotherFileIsRefusedAndTheInstallationWaits()
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
         var (userId, clientId) = await Scenario.RegisterAccountAsync(host);
@@ -62,10 +64,12 @@ public class InstallationFlowTests
         var installationId = await Scenario.InstallAsync(host, clientId, pluginId);
         var releaseId = (await Scenario.GetPluginAsync(host, pluginId)).CurrentReleaseId;
 
-        await Assert.ThrowsAsync<BusinessRuleValidationException>(
+        await AssertBrokenAsync<ReportedHashMustMatchReleaseRule>(
             () => host.ExecuteAsync(new ConfirmInstallationCommand(clientId, installationId, releaseId, new string('0', 64))));
 
-        Assert.Equal(InstallationStatus.Pending, Assert.Single(await Scenario.GetInstallationsAsync(host, clientId)).Status);
+        var waiting = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
+        Assert.Equal((InstallationStatus.Pending, null), (waiting.Status, waiting.InstalledReleaseId));
+        Assert.Empty(Assert.Single(await Scenario.GetManifestAsync(host, clientId)).Methods);
     }
 
     [Fact]

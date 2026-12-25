@@ -19,6 +19,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\..\..\src\Modules\Plugins\Dara.Modules.Plugins.Domain\Dara.Modules.Plugins.Domain.csproj" />
+        <ProjectReference Include="..\..\..\Dara.Testing\Dara.Testing.csproj" />
     </ItemGroup>
 
 </Project>

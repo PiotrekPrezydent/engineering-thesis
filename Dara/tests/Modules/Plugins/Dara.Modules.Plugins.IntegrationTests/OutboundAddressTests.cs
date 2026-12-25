@@ -15,6 +15,7 @@ using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Infrastructure.Files;
 using Dara.Modules.Plugins.IntegrationTests.Application;
 using Dara.Modules.Plugins.IntegrationTests.Fakes;
+using Dara.Testing;
 
 namespace Dara.Modules.Plugins.IntegrationTests;
 
@@ -216,7 +217,7 @@ public class OutboundAddressTests
 
         // the new server is scanned
         await RegisterAsync(host, $"http://127.0.0.1:{storage.Port}/bucket");
-        await host.WaitForCascadesAsync();
+        await host.WaitForEmptyQueuesAsync();
 
         Assert.StartsWith("GET /bucket ", Assert.Single(storage.Requests));
         Assert.Empty(target.Requests);
@@ -235,7 +236,7 @@ public class OutboundAddressTests
             await using var host = await PluginsModuleHost.StartAsync(Scenario.Token, Allow($"127.0.0.1:{storage.Port}", $"127.0.0.1:{proxy.Port}"), supportedStorage: true);
 
             await RegisterAsync(host, $"http://127.0.0.1:{storage.Port}/bucket");
-            await host.WaitForCascadesAsync();
+            await host.WaitForEmptyQueuesAsync();
 
             Assert.Empty(proxy.Requests);
             Assert.Single(storage.Requests);
@@ -265,7 +266,7 @@ public class OutboundAddressTests
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token, Allow($"127.0.0.1:{storage.Port}"), supportedStorage: true);
 
         var serverId = await RegisterAsync(host, $"http://127.0.0.1:{storage.Port}/bucket");
-        await host.WaitForCascadesAsync();
+        await host.WaitForEmptyQueuesAsync();
 
         Assert.Equal(pluginCount, (await Scenario.GetPluginIdsAsync(host, serverId)).Count);
     }

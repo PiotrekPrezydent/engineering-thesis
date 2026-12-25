@@ -86,13 +86,13 @@ public class PublishedRelationsTests
     // only what happens from now on
     private static async Task<PublishedEvents> RecordAsync(PluginsModuleHost host)
     {
-        await host.WaitForCascadesAsync();
+        await host.WaitForEmptyQueuesAsync();
         return new PublishedEvents().Record<RelationTuplesChangedIntegrationEvent>(host.EventBus);
     }
 
     private static async Task<List<RelationChange>> ReadAsync(PluginsModuleHost host, PublishedEvents published)
     {
-        await host.WaitForCascadesAsync();
+        await host.WaitForEmptyQueuesAsync();
         return published.Of<RelationTuplesChangedIntegrationEvent>().SelectMany(e => e.Changes).ToList();
     }
 }
