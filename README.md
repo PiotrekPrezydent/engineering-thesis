@@ -47,7 +47,8 @@ narzędzia, a każda inna dostaje w odpowiedzi oczekiwaną postać. Prawdziwy kl
 2. `docker compose up -d --wait` (SQL Server; dane zostają w wolumenie `dara_sqlserver-data`, kontener zatrzymuje
    `docker compose stop`).
 3. `dotnet run --project tools/Dara.MigrationService -- --seed dev`: migracje baz `Dara_<Moduł>` i seed; `--reset`
-   najpierw usuwa bazy. API nie migruje i bez aktualnych migracji nie startuje.
+   najpierw usuwa bazy. `--reset` i `--seed` działają tylko w środowisku `Development` (ustawia je `dotnet run`) i na
+   serwerze baz tego komputera; w innym wypadku program odmawia, chyba że dostanie `--force`. API nie migruje i bez aktualnych migracji nie startuje.
 4. `dotnet run --project src/Api/Dara.Storage.Api`, w drugim terminalu `dotnet run --project src/Api/Dara.Api`.
 5. Klient: `dotnet run --project src/Clients/Dara.Clients.Cli -- --instance bob-laptop --register-code <kod z panelu>
    --name Bob-Laptop`; kolejne starty tylko z `--instance bob-laptop` (sesja zapisana w `%LOCALAPPDATA%/Dara/<instancja>`).

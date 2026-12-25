@@ -12,11 +12,13 @@ using Microsoft.EntityFrameworkCore;
 // ConnectionStrings:Dara with the migrations of the module, then seeds an empty database with the account ServerAdmin
 // and the default file storage server (DefaultSeed) and, with --seed <name>, the seed data of that name (Seeders); a
 // database with accounts only gets the address and the key of that server updated. --reset drops the four databases
-// first. --retry-parked does none of that: it puts the parked messages of the modules back into their queues, also while
+// first. --reset and --seed run only in the environment Development and on servers of this machine, unless --force is
+// given. --retry-parked does none of that: it puts the parked messages of the modules back into their queues, also while
 // the api runs. Exit code 0 when done, 1 on any problem. The api never migrates.
 
 var reset = args.Contains("--reset");
 var retryParked = args.Contains("--retry-parked");
+var force = args.Contains("--force");
 var seedAt = Array.IndexOf(args, "--seed");
 var seedName = seedAt >= 0 && seedAt + 1 < args.Length ? args[seedAt + 1] : null;
 if (seedAt >= 0 && seedName is null)
@@ -31,7 +33,7 @@ if (retryParked && (reset || seedAt >= 0))
     return 1;
 }
 
-var hostArgs = args.Where((arg, i) => arg is not ("--reset" or "--retry-parked") && (seedAt < 0 || (i != seedAt && i != seedAt + 1))).ToArray();
+var hostArgs = args.Where((arg, i) => arg is not ("--reset" or "--retry-parked" or "--force") && (seedAt < 0 || (i != seedAt && i != seedAt + 1))).ToArray();
 var builder = Host.CreateApplicationBuilder(hostArgs);
 
 // both copied next to this program, both override appsettings.json: Dara/src/.env of the servers (connection string,
@@ -92,6 +94,12 @@ if (defaultSeed is null || problems.Count > 0)
 try
 {
     await using var contexts = new ModuleContexts(builder.Configuration);
+    if ((reset || seeder is not null) && !force && RefusalOf(contexts) is { } refusal)
+    {
+        Console.Error.WriteLine(refusal);
+        return 1;
+    }
+
     foreach (var context in contexts.All)
     {
         var database = context.Database.GetDbConnection().Database;
@@ -124,6 +132,19 @@ try
 catch (Exception exception) when (exception is not OperationCanceledException)
 {
     return Failed(exception, "Migration or seed");
+}
+
+// --reset drops the databases and --seed adds accounts with a known password: both are for the machine of a developer
+string? RefusalOf(ModuleContexts contexts)
+{
+    var environment = host.Services.GetRequiredService<IHostEnvironment>();
+    if (!environment.IsDevelopment())
+        return $"--reset and --seed run only in the environment Development, not in {environment.EnvironmentName} (--force runs them anyway)";
+
+    var remote = contexts.All.Select(c => c.Database.GetDbConnection()).FirstOrDefault(c => !LocalServer.Is(c.DataSource));
+    return remote is null
+        ? null
+        : $"--reset and --seed run only on a server of this machine, not on {remote.DataSource} of {remote.Database} (--force runs them anyway)";
 }
 
 int Failed(Exception exception, string work)
