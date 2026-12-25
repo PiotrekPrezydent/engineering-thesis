@@ -1,9 +1,10 @@
-using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.BuildingBlocks.Infrastructure.AccessControl;
 using Dara.Modules.Authorization.Domain.RelationGraphs;
 using Dara.Modules.Authorization.Domain.RelationTuples;
+using Dara.Modules.Authorization.Domain.RelationTuples.Events;
 using Dara.Modules.Authorization.Domain.RelationTuples.Rules;
 using static Dara.Modules.Authorization.UnitTests.TestGraph;
+using static Dara.Testing.BusinessRuleAssert;
 
 namespace Dara.Modules.Authorization.UnitTests;
 
@@ -13,42 +14,67 @@ public class RelationTupleTests
     private static readonly Guid ObjectId = Guid.NewGuid(), SubjectId = Guid.NewGuid();
 
     [Fact]
-    public void ATupleHasOnlyARelationTheGraphDeclaresWithItsSubjectType()
+    public void TupleSaysWhoIsInWhichRelationWithWhat()
     {
         var tuple = Grant(Folder, Viewer, Client);
-        var wrongSubject = Assert.Throws<BusinessRuleValidationException>(() => Grant(Folder, Viewer, User));
-        var unknown = Assert.Throws<BusinessRuleValidationException>(() => Grant(Folder, Member, Client));
 
         Assert.Equal(("folder", ObjectId.ToString(), "viewer"), (tuple.ObjectType, tuple.ObjectId, tuple.Relation));
         Assert.Equal(("client", SubjectId.ToString(), null), (tuple.SubjectType, tuple.SubjectId, tuple.SubjectRelation));
-        Assert.IsType<RelationMustBeDeclaredRule>(wrongSubject.BrokenRule);
-        Assert.IsType<RelationMustBeDeclaredRule>(unknown.BrokenRule);
     }
 
     [Fact]
-    public void ACallerGrantsOnlyAGrantableRelation()
+    public void TupleHasOnlyARelationTheGraphDeclaresWithItsSubjectType()
     {
-        var error = Assert.Throws<BusinessRuleValidationException>(() => Grant(Group, Member, Client));
-
-        Assert.IsType<RelationMustBeGrantableRule>(error.BrokenRule);
+        AssertBroken<RelationMustBeDeclaredRule>(() => Grant(Folder, Viewer, User));
+        AssertBroken<RelationMustBeDeclaredRule>(() => Grant(Folder, Member, Client));
     }
 
     [Fact]
-    public void AGranterNeedsToManageTheAccessToTheObject()
+    public void CallerGrantsOnlyAGrantableRelation()
     {
-        var refused = Assert.Throws<BusinessRuleValidationException>(() => Grant(Folder, Viewer, Client, managesAccess: false));
-
-        Assert.IsType<GranterMustManageAccessRule>(refused.BrokenRule);
+        AssertBroken<RelationMustBeGrantableRule>(() => Grant(Folder, Owner, Client));
     }
 
     [Fact]
-    public void ARevokeHasTheTermsOfAGrant()
+    public void GranterNeedsToManageTheAccessToTheObject()
     {
-        var owner = RelationTuple.Create(Graph, Folder.Value, ObjectId, Owner.Value, new SubjectReference(Client.Value, SubjectId));
+        AssertBroken<GranterMustManageAccessRule>(() => Grant(Folder, Viewer, Client, managesAccess: false));
+    }
 
-        var error = Assert.Throws<BusinessRuleValidationException>(() => owner.Revoke(Graph, managesAccess: true));
+    [Fact]
+    public void CallerTakesBackOnlyAGrantableRelation()
+    {
+        var owner = Existing(Owner);
 
-        Assert.IsType<RelationMustBeGrantableRule>(error.BrokenRule);
+        AssertBroken<RelationMustBeGrantableRule>(() => owner.Revoke(Graph, managesAccess: true));
+        Assert.Empty(owner.DomainEvents);
+    }
+
+    [Fact]
+    public void AccessIsTakenBackOnlyByWhoManagesIt()
+    {
+        var viewer = Existing(Viewer);
+
+        AssertBroken<GranterMustManageAccessRule>(() => viewer.Revoke(Graph, managesAccess: false));
+        Assert.Empty(viewer.DomainEvents);
+    }
+
+    [Fact]
+    public void TakenBackAccessIsAnnouncedWithItsSubject()
+    {
+        var viewer = Existing(Viewer);
+
+        viewer.Revoke(Graph, managesAccess: true);
+
+        var revoked = Assert.IsType<RelationRevokedDomainEvent>(Assert.Single(viewer.DomainEvents));
+        Assert.Equal(("folder", ObjectId.ToString(), "viewer"), (revoked.ObjectType, revoked.ObjectId, revoked.Relation));
+        Assert.Equal(("client", SubjectId.ToString(), null), (revoked.SubjectType, revoked.SubjectId, revoked.SubjectRelation));
+    }
+
+    // saved earlier by an event of a module, so it raised no event of its own
+    private static RelationTuple Existing(RelationName relation)
+    {
+        return RelationTuple.Create(Graph, Folder.Value, ObjectId, relation.Value, new SubjectReference(Client.Value, SubjectId));
     }
 
     private static RelationTuple Grant(ResourceType resource, RelationName relation, ResourceType subject, bool managesAccess = true)

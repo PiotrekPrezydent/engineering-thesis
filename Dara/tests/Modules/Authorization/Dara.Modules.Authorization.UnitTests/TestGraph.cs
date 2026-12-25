@@ -11,13 +11,15 @@ internal static class TestGraph
     public static readonly ResourceType Client = new("client"), User = new("user"), Group = new("group"), Folder = new("folder");
 
     public static readonly RelationName Account = new("account"), MainPanel = new("main_panel"), AuthorizedClient = new("authorized_client"),
-        Owner = new("owner"), Member = new("member"), Viewer = new("viewer"), Parent = new("parent");
+        Owner = new("owner"), Member = new("member"), Viewer = new("viewer"), Parent = new("parent"),
+        Editor = new("editor");
 
     public static readonly PermissionName ActAsClient = new("act_as_client"), GetUser = new("get_user"), ManageUser = new("manage_user"),
         GetGroup = new("get_group"), SendGroupMessage = new("send_group_message"), ManageGroup = new("manage_group"),
-        GetFolder = new("get_folder"), EditFolder = new("edit_folder"), GrantFolderViewer = new("grant_folder_viewer");
+        GetFolder = new("get_folder"), EditFolder = new("edit_folder"), GrantFolderViewer = new("grant_folder_viewer"),
+        Extra = new("extra");
 
-    // extra adds to the folders what a test needs
+    // extra adds to the folders what a test needs: the relation editor, the permission extra
     public static RelationGraph Create(Action<IResourceSchemaBuilder>? extra = null)
     {
         var builder = new RelationGraphBuilder();

@@ -91,14 +91,8 @@ public sealed class AuthorizationModuleHost : IAsyncDisposable
     // after it nothing more happens in the background, so a test can also say what did not happen
     public async Task<int> WaitForEmptyQueuesAsync()
     {
-        ModuleQueuesState? state = null;
-        await Eventually.WaitUntilAsync(async () =>
-        {
-            state = await _root.ReadQueuesAsync(TestContext.Current.CancellationToken);
-            return state.IsEmpty;
-        }, "empty queues of the module");
-
-        return state!.Parked;
+        await _root.WaitForEmptyQueuesAsync(TestContext.Current.CancellationToken);
+        return (await _root.ReadQueuesAsync(TestContext.Current.CancellationToken)).Parked;
     }
 
     public async ValueTask DisposeAsync()
