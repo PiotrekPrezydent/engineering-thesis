@@ -68,6 +68,8 @@ public sealed class ServerStack : IAsyncDisposable
             ["Storage__ApiKeys__0"] = secrets.StorageKey,
             ["Storage__Root"] = Path.Combine(WorkFolder, "storage"),
             ["Storage__DefaultServer__Url"] = storageUrl + "/dara-plugins",
+            // the storage server of the series is on this computer, a private address works only when it is listed
+            ["Modules__Plugins__Outbound__AllowedPrivateHosts__0"] = new Uri(storageUrl).Authority,
             ["ServerAdminLogin"] = AdminLogin,
             ["ServerAdminEmail"] = AdminLogin + "@dara.local",
             ["ServerAdminPassword"] = secrets.AdminPassword,
