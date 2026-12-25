@@ -95,6 +95,9 @@
   <Folder Name="/Tests/Clients/">
     <Project Path="tests/Clients/Dara.Clients.Sdk.UnitTests/Dara.Clients.Sdk.UnitTests.csproj" />
   </Folder>
+  <Folder Name="/Tests/Database/">
+    <Project Path="tests/Database/Dara.Database.IntegrationTests/Dara.Database.IntegrationTests.csproj" />
+  </Folder>
   <Folder Name="/Tests/Modules/">
     <File Path="tests/Modules/Directory.Build.props" />
   </Folder>
