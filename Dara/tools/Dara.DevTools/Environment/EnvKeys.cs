@@ -11,6 +11,7 @@ public static class EnvKeys
     public const string JwtSigningKey = "Jwt__SigningKey";
     public const string ConnectionString = "ConnectionStrings__Dara";
     public const string ApiKeyProtectionKey = "Modules__Groups__ApiKeyProtection__Key";
+    public const string ClientCodesKey = "Modules__Identity__ClientCodes__Key";
     public const string StorageApiKey = "Storage__ApiKeys__0";
 
     // Dara/tools/Dara.MigrationService/.env: the seed; the password of the accounts of --seed dev is the one value the
@@ -26,7 +27,7 @@ public static class EnvKeys
         ["AgentTests__Provider1__ApiKey", "AgentTests__Provider2__ApiKey", "AgentTests__Provider3__ApiKey"];
 
     public static readonly IReadOnlyList<string> Compose = [SaPassword, .. AgentTestApiKeys];
-    public static readonly IReadOnlyList<string> Server = [JwtSigningKey, ConnectionString, ApiKeyProtectionKey, StorageApiKey];
+    public static readonly IReadOnlyList<string> Server = [JwtSigningKey, ConnectionString, ApiKeyProtectionKey, ClientCodesKey, StorageApiKey];
     public static readonly IReadOnlyList<string> Migrations =
         [ServerAdminLogin, ServerAdminEmail, ServerAdminPassword, AccountsPassword, GeminiApiKey];
 

@@ -77,11 +77,11 @@ public class Client : Entity, IAggregateRoot
 
     public bool HasLoginCode(string codeHash)
     {
-        return LoginCode is not null && LoginCode.Hash == codeHash;
+        return LoginCode is not null && CodeHash.AreEqual(LoginCode.Hash, codeHash);
     }
 
-    // uses up the code; false when it is not the open code or it expired (an expired code stays until replaced); the
-    // application then signs in the session of this client in the same unit of work
+    // uses up the code; false when it is not the open code or it expired; the application then signs
+    // in the session of this client in the same unit of work
     public bool ConsumeLoginCode(string codeHash, DateTime now)
     {
         EnsureCanChange();
@@ -91,6 +91,13 @@ public class Client : Entity, IAggregateRoot
 
         LoginCode = null;
         return true;
+    }
+
+    // nobody can use it any more; a client without an expired code stays as it is
+    public void RemoveExpiredLoginCode(DateTime now)
+    {
+        if (LoginCode is not null && LoginCode.IsExpired(now))
+            LoginCode = null;
     }
 
     // the same name again is no change

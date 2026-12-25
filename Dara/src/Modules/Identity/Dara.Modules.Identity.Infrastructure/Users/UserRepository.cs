@@ -23,6 +23,12 @@ public class UserRepository : IUserRepository
         return await _context.Users.FirstOrDefaultAsync(u => u.ClientRegistrationCodes.Any(c => c.Hash == codeHash));
     }
 
+    public async Task<IReadOnlyList<User>> GetWithExpiredClientRegistrationCodesAsync(DateTime now, int limit)
+    {
+        return await _context.Users.Where(u => u.ClientRegistrationCodes.Any(c => c.ExpiresAt <= now))
+            .OrderBy(u => u.Id).Take(limit).ToListAsync();
+    }
+
     public async Task<User?> FindByLoginAsync(string login)
     {
         var normalized = User.NormalizeLogin(login);

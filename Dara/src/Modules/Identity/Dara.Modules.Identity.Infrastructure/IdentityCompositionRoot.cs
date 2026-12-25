@@ -20,6 +20,7 @@ using Dara.Modules.Identity.Infrastructure.Users;
 using Dara.Modules.Identity.Infrastructure.Users.Passwords;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using static Dara.Modules.Identity.Application.AccessControl.IdentityAuth.Permissions;
 using static Dara.Modules.Identity.Application.AccessControl.IdentityAuth.Relations;
 
@@ -94,7 +95,10 @@ public class IdentityCompositionRoot : ModuleCompositionRootBase
         services.AddSingleton(_options ?? ModuleSection.Get<IdentityOptions>() ?? new IdentityOptions());
         services.AddSingleton<IPasswordHasher, AspNetPasswordHasher>();
         services.AddSingleton<IRefreshTokenFactory, RefreshTokenFactory>();
-        services.AddSingleton<IClientCodeFactory, ClientCodeFactory>();
+        // created now, so a wrong key stops the start of the module
+        services.AddSingleton<IClientCodeFactory>(new ClientCodeFactory(ModuleSection.GetSection("ClientCodes").Get<ClientCodeOptions>() ?? new ClientCodeOptions()));
+        services.AddSingleton<ExpiredClientCodesWorker>();
+        services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<ExpiredClientCodesWorker>());
         services.AddScoped<IUserUniquenessChecker, UserUniquenessChecker>();
         services.AddScoped<CredentialsVerifier>();
         services.AddScoped<PanelSignInAuthenticator>();

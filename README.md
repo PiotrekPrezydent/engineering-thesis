@@ -72,8 +72,9 @@ zmienna procesu wygrywa z plikiem.
   `AgentTests__Provider{1,2,3}__*` testów przebiegu agenta, wpisywane ręcznie.
 - `Dara/src/.env`: oba serwery, `Dara.Api` i `Dara.Storage.Api` (kopia obok wyniku builda, ładowana przy starcie):
   `Jwt__SigningKey`, `ConnectionStrings__Dara` (serwer wszystkich modułów, każdy moduł ma na nim bazę
-  `Dara_<Moduł>`), `Modules__Groups__ApiKeyProtection__Key` (szyfruje klucze modeli trzymane przy koncie) i
-  `Storage__ApiKeys__0` (klucz serwera plików). Czyta go też `Dara.MigrationService`.
+  `Dara_<Moduł>`), `Modules__Groups__ApiKeyProtection__Key` (szyfruje klucze modeli trzymane przy koncie),
+  `Modules__Identity__ClientCodes__Key` (klucz skrótów kodów rejestracji i logowania klienta; bez niego serwer losuje klucz
+  przy każdym starcie) i `Storage__ApiKeys__0` (klucz serwera plików). Czyta go też `Dara.MigrationService`.
 - `Dara/tools/Dara.MigrationService/.env`: dane seeda, `ServerAdminLogin`, `ServerAdminEmail`, `ServerAdminPassword`,
   `Seed__Accounts__Password`, opcjonalnie `Seed__Providers__Gemini__ApiKey` i `Storage__DefaultServer__Url`.
 

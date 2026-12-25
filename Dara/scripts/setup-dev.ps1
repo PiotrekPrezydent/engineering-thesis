@@ -4,7 +4,7 @@
 #   Dara/.env                              docker compose: MSSQL_SA_PASSWORD
 #   Dara/src/.env                          Dara.Api and Dara.Storage.Api: Jwt__SigningKey, ConnectionStrings__Dara
 #                                          (built from MSSQL_SA_PASSWORD), Modules__Groups__ApiKeyProtection__Key,
-#                                          Storage__ApiKeys__0; Dara.MigrationService reads it too
+#                                          Modules__Identity__ClientCodes__Key, Storage__ApiKeys__0; Dara.MigrationService reads it too
 #   Dara/tools/Dara.MigrationService/.env  the seed: ServerAdmin*, Seed__Accounts__Password; the keys of model
 #                                          providers stay as written by hand
 # An older Dara/.env keeps its MSSQL_SA_PASSWORD (SQL Server in Docker knows it); its other keys are only named.
@@ -178,6 +178,7 @@ $saPassword = Get-Value $compose 'MSSQL_SA_PASSWORD'
 Set-IfEmpty $servers 'Jwt__SigningKey' (New-Base64Key 48)
 Set-IfEmpty $servers 'ConnectionStrings__Dara' "Server=localhost,1433;User Id=sa;Password=$saPassword;TrustServerCertificate=True"
 Set-IfEmpty $servers 'Modules__Groups__ApiKeyProtection__Key' (New-Base64Key 32)
+Set-IfEmpty $servers 'Modules__Identity__ClientCodes__Key' (New-Base64Key 32)
 Set-IfEmpty $servers 'Storage__ApiKeys__0' (New-RandomText 32)
 
 Set-IfEmpty $seed 'ServerAdminLogin' 'admin'

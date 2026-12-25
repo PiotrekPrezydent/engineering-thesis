@@ -22,7 +22,8 @@ public class User : Entity, IAggregateRoot
     public string PasswordHash { get; private set; }
     public DateTime RegisteredAt { get; private set; }
 
-    // open codes only: a used code is removed at once, an expired one when the next code is created
+    // open codes only: a used code is removed at once, an expired one when the next code is created or by the
+    // cleanup in the background
     public IReadOnlyList<ClientRegistrationCode> ClientRegistrationCodes => _clientRegistrationCodes.AsReadOnly();
 
     private User() { }
@@ -96,11 +97,16 @@ public class User : Entity, IAggregateRoot
     // user id; several codes may be open at once, expired ones are removed here
     public ClientRegistrationCode CreateClientRegistrationCode(string codeHash, DateTime now, TimeSpan lifetime)
     {
-        _clientRegistrationCodes.RemoveAll(c => c.IsExpired(now));
+        RemoveExpiredClientRegistrationCodes(now);
 
         var code = ClientRegistrationCode.Create(codeHash, now, lifetime);
         _clientRegistrationCodes.Add(code);
         return code;
+    }
+
+    public void RemoveExpiredClientRegistrationCodes(DateTime now)
+    {
+        _clientRegistrationCodes.RemoveAll(c => c.IsExpired(now));
     }
 
     // uses up the code; false when it is unknown, used or expired (a result, not an exception, like every refused
@@ -108,7 +114,7 @@ public class User : Entity, IAggregateRoot
     // of work, so a code is used once
     public bool UseClientRegistrationCode(string registrationCodeHash, DateTime now)
     {
-        var code = _clientRegistrationCodes.FirstOrDefault(c => c.Hash == registrationCodeHash);
+        var code = _clientRegistrationCodes.FirstOrDefault(c => CodeHash.AreEqual(c.Hash, registrationCodeHash));
         if (code is null || code.IsExpired(now))
             return false;
 

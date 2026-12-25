@@ -30,6 +30,12 @@ public class ClientRepository : IClientRepository
         return await _context.Clients.FirstOrDefaultAsync(c => c.LoginCode != null && c.LoginCode.Hash == codeHash);
     }
 
+    public async Task<IReadOnlyList<Client>> GetWithExpiredLoginCodeAsync(DateTime now, int limit)
+    {
+        return await _context.Clients.Where(c => c.LoginCode != null && c.LoginCode.ExpiresAt <= now)
+            .OrderBy(c => c.Id).Take(limit).ToListAsync();
+    }
+
     public async Task<Client> GetMainAsync(UserId userId)
     {
         return await _context.Clients.FirstAsync(c => c.UserId == userId && c.IsMain);

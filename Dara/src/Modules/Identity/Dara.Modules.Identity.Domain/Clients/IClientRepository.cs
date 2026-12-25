@@ -12,6 +12,9 @@ public interface IClientRepository : IRepository
     // the client whose open login code has this hash
     Task<Client?> FindByLoginCodeHashAsync(string codeHash);
 
+    // at most limit clients whose login code expired
+    Task<IReadOnlyList<Client>> GetWithExpiredLoginCodeAsync(DateTime now, int limit);
+
     // every account has exactly one, created with it
     Task<Client> GetMainAsync(UserId userId);
 

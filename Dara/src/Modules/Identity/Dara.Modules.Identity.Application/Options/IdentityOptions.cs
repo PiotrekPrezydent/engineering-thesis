@@ -13,4 +13,7 @@ public record IdentityOptions
 
     // a login code of the panel is used once within this time
     public TimeSpan ClientLoginCodeLifetime { get; init; } = TimeSpan.FromMinutes(10);
+
+    // how often the expired codes of both kinds are removed from the database
+    public TimeSpan ExpiredClientCodesInterval { get; init; } = TimeSpan.FromMinutes(10);
 }
