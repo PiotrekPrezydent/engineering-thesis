@@ -5,6 +5,7 @@
 @pluginId = paste-a-plugin-id
 @installationId = paste-an-installation-id
 @releaseId = paste-the-id-of-the-target-release
+@documentationId = paste-the-id-of-the-target-documentation
 @hash = paste-the-sha-256-of-the-target-release
 
 ### the view of the panel: every installation of the acting client with its settings
@@ -23,7 +24,7 @@ Content-Type: application/json
 
 { "pluginId": "{{pluginId}}" }
 
-### one installation: the settings with the outdated ones marked, isUpdateAvailable
+### one installation: the settings with the outdated ones marked, update (what an update would change, null when none)
 GET {{host}}/plugin-installations/{{installationId}}
 Authorization: Bearer {{accessToken}}
 
