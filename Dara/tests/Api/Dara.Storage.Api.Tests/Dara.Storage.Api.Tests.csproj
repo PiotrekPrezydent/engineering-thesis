@@ -7,8 +7,6 @@
         <Nullable>enable</Nullable>
         <RootNamespace>Dara.Storage.Api.Tests</RootNamespace>
         <IsPackable>false</IsPackable>
-        <!-- the requests are short and local, a test token adds nothing -->
-        <NoWarn>$(NoWarn);xUnit1051</NoWarn>
     </PropertyGroup>
 
     <ItemGroup>
@@ -23,5 +21,14 @@
     <ItemGroup>
         <ProjectReference Include="..\..\..\src\Api\Dara.Storage.Api\Dara.Storage.Api.csproj" />
     </ItemGroup>
+
+    <!-- the server copies the .env file of the developer next to itself and to every project that references it; the tests
+         must neither read nor keep it -->
+    <Target Name="SkipEnvFile" BeforeTargets="_CopyOutOfDateSourceItemsToOutputDirectory;_CopyOutOfDateSourceItemsToOutputDirectoryAlways">
+        <ItemGroup>
+            <_SourceItemsToCopyToOutputDirectory Remove="@(_SourceItemsToCopyToOutputDirectory)" Condition="'%(Filename)%(Extension)' == '.env'" />
+            <_SourceItemsToCopyToOutputDirectoryAlways Remove="@(_SourceItemsToCopyToOutputDirectoryAlways)" Condition="'%(Filename)%(Extension)' == '.env'" />
+        </ItemGroup>
+    </Target>
 
 </Project>
