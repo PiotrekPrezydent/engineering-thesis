@@ -6,7 +6,8 @@ using Dara.Modules.Authorization.Domain.RelationTuples;
 namespace Dara.Modules.Authorization.Application.RelationTuples.Events;
 
 // writes the relations of every module; the inbox saves them together with the processed message. A repeated change
-// changes nothing
+// changes nothing. The sender is not checked: every module runs in this process and publishes from its own code, so a
+// name of the module in the event would prove nothing; an undeclared type or relation is refused by the graph
 public class RelationTuplesChangedIntegrationEventHandler : IIntegrationEventHandler<RelationTuplesChangedIntegrationEvent>
 {
     private readonly IRelationTupleRepository _tuples;
