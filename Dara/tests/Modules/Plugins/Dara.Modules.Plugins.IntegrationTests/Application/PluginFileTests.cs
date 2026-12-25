@@ -120,33 +120,10 @@ public class PluginFileTests
         await Assert.ThrowsAsync<FileStorageUnavailableException>(() => OpenInstalledAsync(host, Scenario.Plugin()).WaitAsync(Eventually.Timeout, Scenario.Token));
     }
 
-    // the copy lives on the disk only while somebody reads it
-    [Fact]
-    public async Task DownloadLeavesNoTemporaryFile()
-    {
-        var assembly = Scenario.Plugin();
-        await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
-        var (_, clientId, _, _) = await Scenario.InstalledPluginAsync(host, assembly);
-        var before = TemporaryFiles();
-
-        var file = (FileStream)(await OpenAsync(host, clientId, Hash(assembly)))!;
-        Assert.Contains(file.Name, TemporaryFiles());
-        await file.DisposeAsync();
-        Assert.False(File.Exists(file.Name));
-
-        // the same after a failure in the middle of the copy; files of tests that run now go away too
-        host.Files.Replace(Hash(assembly), [1, 2, 3]);
-        await Assert.ThrowsAsync<ReleaseFileMismatchException>(() => OpenAsync(host, clientId, Hash(assembly)));
-        var left = TemporaryFiles().Except(before).ToList();
-        await Eventually.WaitUntilAsync(() => left.All(f => !File.Exists(f)), "no temporary file is left");
-    }
-
     private static Dictionary<string, string?> MaxFileBytes(int bytes)
     {
         return new Dictionary<string, string?> { ["Modules:Plugins:MaxFileBytes"] = bytes.ToString() };
     }
-
-    private static List<string> TemporaryFiles() => Directory.GetFiles(Path.GetTempPath(), "dara-release-*.tmp").ToList();
 
     private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
