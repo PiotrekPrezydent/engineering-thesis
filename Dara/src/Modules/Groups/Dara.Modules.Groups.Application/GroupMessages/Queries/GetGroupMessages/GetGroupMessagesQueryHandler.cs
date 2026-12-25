@@ -30,18 +30,14 @@ public class GetGroupMessagesQueryHandler : IQueryHandler<GetGroupMessagesQuery,
         if (query.Channel is { } channel)
             messages = messages.Where(m => m.Channel == channel);
 
-        // typed ids cannot be compared or ordered in sql, so the page starts at the time of the cursor and skips up to its message; two
-        // messages with the same time are only possible within one tick
-        var cursor = ParseCursor(query.Cursor);
-        if (cursor is { } c)
-            messages = messages.Where(m => m.SentAt <= c.SentAt);
+        if (ParseCursor(query.Cursor) is { } c)
+            messages = messages.Where(m => m.SentAt < c.SentAt || (m.SentAt == c.SentAt && m.Id.CompareTo(c.Id) < 0));
 
         var rows = await messages
             .OrderByDescending(m => m.SentAt)
-            .Take(limit + 2)
+            .ThenByDescending(m => m.Id)
+            .Take(limit + 1)
             .ToListAsync();
-        if (cursor is { } after)
-            rows = rows.SkipWhile(m => m.SentAt == after.SentAt && m.Id.Value != after.Id).SkipWhile(m => m.Id.Value == after.Id).ToList();
 
         var page = rows.Take(limit).ToList();
         var nextCursor = rows.Count > limit ? ToCursor(page[^1]) : null;
@@ -75,7 +71,7 @@ public class GetGroupMessagesQueryHandler : IQueryHandler<GetGroupMessagesQuery,
     }
 
     // a cursor that does not parse starts from the newest message
-    private static (DateTime SentAt, Guid Id)? ParseCursor(string? cursor)
+    private static (DateTime SentAt, GroupMessageId Id)? ParseCursor(string? cursor)
     {
         var parts = cursor?.Split('_');
         if (parts is not [var ticks, var id]
@@ -84,7 +80,7 @@ public class GetGroupMessagesQueryHandler : IQueryHandler<GetGroupMessagesQuery,
             || !Guid.TryParse(id, out var messageId))
             return null;
 
-        return (new DateTime(value, DateTimeKind.Utc), messageId);
+        return (new DateTime(value, DateTimeKind.Utc), new GroupMessageId(messageId));
     }
 
     private static string ToCursor(GroupMessage message)

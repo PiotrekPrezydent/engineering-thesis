@@ -32,14 +32,13 @@ public class GetAgentRunsQueryHandler : IQueryHandler<GetAgentRunsQuery, AgentRu
             runs = runs.Where(r => r.GroupId == groupId);
         }
 
-        // typed ids cannot be compared or ordered in sql, so the page starts at the time of the cursor and skips up to its run
-        var cursor = ParseCursor(query.Cursor);
-        if (cursor is { } c)
-            runs = runs.Where(r => r.StartedAt <= c.StartedAt);
+        if (ParseCursor(query.Cursor) is { } c)
+            runs = runs.Where(r => r.StartedAt < c.StartedAt || (r.StartedAt == c.StartedAt && r.Id.CompareTo(c.Id) < 0));
 
         var rows = await runs
             .OrderByDescending(r => r.StartedAt)
-            .Take(limit + 2)
+            .ThenByDescending(r => r.Id)
+            .Take(limit + 1)
             .Select(r => new
             {
                 r.Id,
@@ -53,8 +52,6 @@ public class GetAgentRunsQueryHandler : IQueryHandler<GetAgentRunsQuery, AgentRu
                 StepCount = r.Plan == null ? 0 : r.Plan.Steps.Count()
             })
             .ToListAsync();
-        if (cursor is { } after)
-            rows = rows.SkipWhile(r => r.StartedAt == after.StartedAt && r.Id.Value != after.Id).SkipWhile(r => r.Id.Value == after.Id).ToList();
 
         var page = rows.Take(limit).ToList();
         var nextCursor = rows.Count > limit ? ToCursor(page[^1].StartedAt, page[^1].Id.Value) : null;
@@ -74,7 +71,7 @@ public class GetAgentRunsQueryHandler : IQueryHandler<GetAgentRunsQuery, AgentRu
     }
 
     // a cursor that does not parse starts from the newest run
-    private static (DateTime StartedAt, Guid Id)? ParseCursor(string? cursor)
+    private static (DateTime StartedAt, AgentRunId Id)? ParseCursor(string? cursor)
     {
         var parts = cursor?.Split('_');
         if (parts is not [var ticks, var id]
@@ -83,7 +80,7 @@ public class GetAgentRunsQueryHandler : IQueryHandler<GetAgentRunsQuery, AgentRu
             || !Guid.TryParse(id, out var runId))
             return null;
 
-        return (new DateTime(value, DateTimeKind.Utc), runId);
+        return (new DateTime(value, DateTimeKind.Utc), new AgentRunId(runId));
     }
 
     private static string ToCursor(DateTime startedAt, Guid id)
