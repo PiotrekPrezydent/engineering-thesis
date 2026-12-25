@@ -18,7 +18,7 @@ public class GroupMessageEntityTypeConfiguration : IEntityTypeConfiguration<Grou
 
         builder.Property(m => m.Channel).HasConversion<string>();
 
-        // the author and the content carry their kind in json attributes of the domain
+        // the same json as in the queue: the kind comes from the attributes of the domain types
         builder.Property(m => m.Author).HasJsonConversion().IsRequired();
         builder.Property(m => m.Content).HasJsonConversion().IsRequired();
 

@@ -7,8 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Groups.Application.AgentOwners.Events.AgentConfigurationRemoved;
 
-// one transaction changes one aggregate, so every group that chose the configuration is cleared by its own command; such a
-// group has no agent until its owner chooses another configuration
+// a command for each group, so one that fails is repeated without the others
 public class ClearGroupAgentsNotificationHandler : IDomainEventNotificationHandler<AgentConfigurationRemovedNotification>
 {
     private readonly IReadModel _readModel;

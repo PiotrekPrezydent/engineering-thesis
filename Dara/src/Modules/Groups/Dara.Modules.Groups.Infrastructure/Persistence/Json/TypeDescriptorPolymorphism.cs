@@ -6,8 +6,8 @@ using Dara.Modules.Groups.Domain.Types;
 
 namespace Dara.Modules.Groups.Infrastructure.Persistence.Json;
 
-// the domain has no json attributes on types, so the subtypes of a type descriptor are declared here; the discriminator is
-// the json type the subtype describes, the same as in plugins
+// a type descriptor is only stored in columns, so its subtypes are declared here; types that wait in a queue have json attributes
+// in the domain. The discriminator is the json type the subtype describes, the same as in plugins
 internal static class TypeDescriptorPolymorphism
 {
     private const string DiscriminatorName = "kind";

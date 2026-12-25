@@ -12,9 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Groups.Application.AgentRuns.Commands.GenerateExecutionPlan;
 
-// no transaction is open while the model answers, the run changes once after it. The run is read again after the answer, so a
-// cancel in the meantime is seen; one between that read and the save fails the save on the row version, and the retry finds the
-// run no longer generating
+// the run is read again after the model answers, because it may be cancelled in the meantime
 public class GenerateExecutionPlanCommandHandler : ICommandHandler<GenerateExecutionPlanCommand>
 {
     private readonly IAgentRunRepository _agentRuns;

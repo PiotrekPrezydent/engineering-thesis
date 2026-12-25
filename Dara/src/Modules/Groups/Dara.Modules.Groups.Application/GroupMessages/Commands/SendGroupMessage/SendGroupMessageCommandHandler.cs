@@ -11,8 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Groups.Application.GroupMessages.Commands.SendGroupMessage;
 
-// a prompt and its run are saved in one transaction, so a broken rule of the run leaves no message either; the run starts
-// without connected devices too, the agent then answers with text; the model is called later from the outbox
+// a prompt and its run are saved in one transaction, so a broken rule of the run leaves no message either
 public class SendGroupMessageCommandHandler : ICommandHandler<SendGroupMessageCommand, SendGroupMessageResult>
 {
     private readonly IGroupRepository _groups;

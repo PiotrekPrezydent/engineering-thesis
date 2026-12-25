@@ -41,6 +41,7 @@ public class AgentRun : Entity, IAggregateRoot
 
     public DateTime StartedAt { get; private set; }
 
+    // this and the time of the decision are read in sql by the measurements, nothing in the module reads them
     public DateTime? PlanCreatedAt { get; private set; }
 
     public DateTime? DecidedAt { get; private set; }

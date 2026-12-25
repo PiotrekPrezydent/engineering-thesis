@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Groups.Application.AgentRuns.Events.GroupDeleted;
 
-// one transaction changes one aggregate, so every run of the group still in progress gets its own command
+// a command for each run in progress, so one that fails is repeated without the others
 public class AbortRunsOfDeletedGroupNotificationHandler : IDomainEventNotificationHandler<GroupDeletedNotification>
 {
     private const string Reason = "the group was deleted";

@@ -4,12 +4,10 @@ using Dara.Modules.Groups.Domain.MemberToolCalls;
 
 namespace Dara.Modules.Groups.Application.AgentRuns.Mapping;
 
-// the solver of a run without a model: after the last step the answer template of the planner filled with the results of the
-// steps, read only by those who may see the results; the results never go to the model provider
+// the server fills the answer template itself, so the results of the steps never go to the model provider
 public static class AgentRunAnswer
 {
-    // null before the end, after a failure, a reject or a cancel (the failure reason tells what happened) and for a text answer,
-    // which is a message of the group
+    // only a completed plan has it, an answer with text is a message of the group
     public static string? Of(AgentRun agentRun, IReadOnlyDictionary<Guid, MemberToolCall> calls)
     {
         var plan = agentRun.Plan;
