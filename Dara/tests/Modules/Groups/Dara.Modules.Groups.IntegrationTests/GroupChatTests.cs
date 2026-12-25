@@ -128,6 +128,7 @@ public class GroupChatTests
     [InlineData("nonsense")]
     [InlineData("12_34_56")]
     [InlineData("99999999999999999999_00000000000000000000000000000001")]
+    [InlineData("9000000000000000000_00000000000000000000000000000001")]
     [InlineData("638000000000000000_nonsense")]
     public async Task WrongCursorStartsFromTheNewest(string cursor)
     {
