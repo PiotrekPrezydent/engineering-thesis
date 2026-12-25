@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Dara.Storage.Api.Configuration;
 using Dara.Storage.Api.Files;
 using Dara.Storage.Api.Problems;
@@ -29,15 +28,11 @@ public static class ObjectEndpoints
         var files = new List<StoredFile>();
         foreach (var (key, path) in store.List(bucket).Concat(buildPlugins.List(bucket)))
         {
+            await using var stored = await store.OpenAsync(path, cancellationToken);
+
             // a file removed while the list is read is left out
-            try
-            {
-                await using var stream = File.OpenRead(path);
-                files.Add(new StoredFile(key, Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, cancellationToken))));
-            }
-            catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
-            {
-            }
+            if (stored is not null)
+                files.Add(new StoredFile(key, Convert.ToHexStringLower(stored.Hash)));
         }
 
         return Results.Ok(files);
@@ -52,6 +47,9 @@ public static class ObjectEndpoints
 
         if (context.Request.ContentLength > options.MaxObjectBytes)
             return StorageProblems.TooLarge();
+
+        if (store.IsTaken(path))
+            return StorageProblems.KeyConflict();
 
         var hash = await store.SaveAsync(path, context.Request.Body, context.RequestAborted);
         if (hash is null)
@@ -69,29 +67,16 @@ public static class ObjectEndpoints
             return InvalidKey();
 
         // a build file that is not there is a missing object, like any other key
-        if (!File.Exists(path))
+        await using var stored = path is null ? null : await store.OpenAsync(path, context.RequestAborted);
+        if (stored is null)
             return HttpMethods.IsHead(context.Request.Method) ? Results.NotFound() : StorageProblems.NoSuchKey();
 
-        // the etag is hashed from the file, simple and always matches the bytes served
-        string etag;
-        long length;
-        try
-        {
-            await using var stream = File.OpenRead(path);
-            length = stream.Length;
-            etag = Quote(await SHA256.HashDataAsync(stream, context.RequestAborted));
-        }
-        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
-        {
-            return Results.NotFound();
-        }
-
-        context.Response.Headers.ETag = etag;
+        context.Response.Headers.ETag = Quote(stored.Hash);
         context.Response.ContentType = "application/octet-stream";
-        context.Response.ContentLength = length;
+        context.Response.ContentLength = stored.Length;
 
         if (HttpMethods.IsGet(context.Request.Method))
-            await context.Response.SendFileAsync(path, context.RequestAborted);
+            await stored.CopyToAsync(context.Response.Body, context.RequestAborted);
 
         return Results.Empty;
     }

@@ -10,8 +10,9 @@ public sealed class ObjectStore
 
     private readonly StorageOptions _options;
 
-    // held while an upload makes its folder and first file and while a delete removes an empty folder
-    private readonly Lock _folderLock = new();
+    // held for every short step on names (open, create, replace, delete, list), never while bytes are read or written:
+    // a replaced object is missing for a moment and an upload needs its folder to stay
+    private readonly Lock _namesLock = new();
 
     public ObjectStore(StorageOptions options)
     {
@@ -25,21 +26,54 @@ public sealed class ObjectStore
     }
 
     // no folder is an empty list; the files of running uploads are left out
-    public IEnumerable<(string Key, string Path)> List(string bucket)
+    public IReadOnlyList<(string Key, string Path)> List(string bucket)
     {
         var folder = Path.Combine(_options.Root, bucket);
-        if (!Directory.Exists(folder))
-            yield break;
-
-        foreach (var path in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+        lock (_namesLock)
         {
-            if (!ObjectNames.IsTemporary(path))
-                yield return (Path.GetRelativePath(folder, path).Replace(Path.DirectorySeparatorChar, '/'), path);
+            if (!Directory.Exists(folder))
+                return [];
+
+            return Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+                .Where(path => !ObjectNames.IsTemporary(path))
+                .Select(path => (Path.GetRelativePath(folder, path).Replace(Path.DirectorySeparatorChar, '/'), path))
+                .ToList();
         }
     }
 
-    // sha-256 of the saved bytes; null when the content is over the limit, then nothing is saved. Written aside and
-    // moved, so a reader never sees half a file
+    // null when there is no such object
+    public async Task<StoredObject?> OpenAsync(string path, CancellationToken cancellationToken)
+    {
+        FileStream file;
+        lock (_namesLock)
+        {
+            if (!File.Exists(path))
+                return null;
+
+            // without sharing deletes windows refuses to replace or delete an object somebody downloads
+            file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, BufferBytes, useAsync: true);
+        }
+
+        return await StoredObject.ReadAsync(file, cancellationToken);
+    }
+
+    // a and a/b cannot both be objects: on the disk a would be a file and a folder
+    public bool IsTaken(string path)
+    {
+        if (Directory.Exists(path))
+            return true;
+
+        for (var folder = Path.GetDirectoryName(path); folder != null && folder.Length > _options.Root.Length; folder = Path.GetDirectoryName(folder))
+        {
+            if (File.Exists(folder))
+                return true;
+        }
+
+        return false;
+    }
+
+    // sha-256 of the saved bytes; null when the content is over the limit, then nothing is saved. Written aside and then
+    // put in place, so a reader never sees half a file
     public async Task<byte[]?> SaveAsync(string path, Stream content, CancellationToken cancellationToken)
     {
         var temporary = ObjectNames.TemporaryPath(path);
@@ -62,7 +96,7 @@ public sealed class ObjectStore
                 }
             }
 
-            File.Move(temporary, path, overwrite: true);
+            PutInPlace(temporary, path);
             return hash.GetHashAndReset();
         }
         finally
@@ -75,7 +109,7 @@ public sealed class ObjectStore
     // also removes the folder of the last object in it; the folder of the bucket itself stays
     public void Delete(string path)
     {
-        lock (_folderLock)
+        lock (_namesLock)
         {
             // the folder of a missing object may be missing too
             if (File.Exists(path))
@@ -90,10 +124,23 @@ public sealed class ObjectStore
     // the new file keeps its folder from being removed as empty
     private FileStream CreateWithFolder(string path)
     {
-        lock (_folderLock)
+        lock (_namesLock)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             return File.Create(path);
+        }
+    }
+
+    // a replace and not a move: windows refuses a move over a file that is being read, while after a replace the reader
+    // keeps the old content
+    private void PutInPlace(string temporary, string path)
+    {
+        lock (_namesLock)
+        {
+            if (File.Exists(path))
+                File.Replace(temporary, path, destinationBackupFileName: null, ignoreMetadataErrors: true);
+            else
+                File.Move(temporary, path);
         }
     }
 

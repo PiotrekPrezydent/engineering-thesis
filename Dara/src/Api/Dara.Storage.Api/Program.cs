@@ -2,6 +2,7 @@ using Dara.Storage.Api.Authentication;
 using Dara.Storage.Api.Configuration;
 using Dara.Storage.Api.Endpoints;
 using Dara.Storage.Api.Files;
+using Dara.Storage.Api.Problems;
 
 namespace Dara.Storage.Api;
 
@@ -21,9 +22,12 @@ public class Program
             services.GetRequiredService<IConfiguration>(), services.GetRequiredService<IWebHostEnvironment>()));
         builder.Services.AddSingleton<BuildPluginFiles>();
         builder.Services.AddSingleton<ObjectStore>();
+        builder.Services.AddProblemDetails();
+        builder.Services.AddExceptionHandler<DiskExceptionHandler>();
 
         var app = builder.Build();
 
+        app.UseExceptionHandler();
         app.UseMiddleware<ApiKeyMiddleware>();
         app.MapObjectEndpoints();
 
