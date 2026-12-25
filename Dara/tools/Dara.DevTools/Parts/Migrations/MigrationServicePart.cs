@@ -20,6 +20,7 @@ public sealed class MigrationServicePart : IPart
         List<EnvRequirement> keys =
         [
             new(EnvFileId.Server, EnvKeys.ConnectionString),
+            new(EnvFileId.Server, EnvKeys.ApiKeyProtectionKey),
             new(EnvFileId.Server, EnvKeys.StorageApiKey),
             new(EnvFileId.Migrations, EnvKeys.ServerAdminLogin),
             new(EnvFileId.Migrations, EnvKeys.ServerAdminEmail),
