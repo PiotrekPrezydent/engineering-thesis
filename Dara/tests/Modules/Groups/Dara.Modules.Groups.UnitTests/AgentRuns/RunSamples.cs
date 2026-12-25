@@ -42,7 +42,7 @@ internal sealed class RunSamples
     public AgentRun StartWith(params SampleClient[] connected)
     {
         return Group.StartAgentRun(Prompt(), PhoneClient.Member, AgentOwner.TakeSnapshot(Configuration.Id),
-            connected.Select(c => c.Snapshot).ToList());
+            connected.Select(c => c.Snapshot).ToList(), 0);
     }
 
     // a call as the model writes it, the tool by function name and arguments as json values

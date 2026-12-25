@@ -61,7 +61,8 @@ Content-Type: application/json
 { "channel": "Chat", "text": "hello" }
 
 ### a prompt in the channel Agent starts a run and returns its agentRunId (AgentRuns.http); without a chosen agent
-### 409 agent_not_configured and the message is not saved
+### 409 agent_not_configured, a fourth prompt while three still wait for the model 409 too_many_runs_planning; the message is
+### not saved then
 POST {{host}}/groups/{{groupId}}/messages
 Authorization: Bearer {{accessToken}}
 Content-Type: application/json

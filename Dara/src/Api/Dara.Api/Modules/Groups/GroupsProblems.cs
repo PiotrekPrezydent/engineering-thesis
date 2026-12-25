@@ -35,6 +35,7 @@ public static class GroupsProblems
             .Rule<AgentConfigurationMustExistRule>(StatusCodes.Status404NotFound, CommonErrorCodes.NotFound)
             .Rule<AgentConfigurationMustBelongToGroupOwnerRule>(StatusCodes.Status404NotFound, CommonErrorCodes.NotFound)
             .Rule<AgentMustBeConfiguredRule>(StatusCodes.Status409Conflict, GroupsErrorCodes.AgentNotConfigured)
+            .Rule<AuthorMustNotHaveTooManyPlannedRunsRule>(StatusCodes.Status409Conflict, GroupsErrorCodes.TooManyRunsPlanning)
             .Rule<AgentRunMustBeInStatusRule>(StatusCodes.Status409Conflict, CommonErrorCodes.Conflict)
             .Rule<PlanMustHaveNoStepInProgressRule>(StatusCodes.Status409Conflict, CommonErrorCodes.Conflict)
             .Rule<ToolCallMustBeWaitingRule>(StatusCodes.Status409Conflict, GroupsErrorCodes.ToolCallNotAwaiting)

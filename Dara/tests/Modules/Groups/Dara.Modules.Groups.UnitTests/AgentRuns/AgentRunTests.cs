@@ -23,7 +23,7 @@ public class AgentRunTests
         var message = _samples.Prompt("save my battery level");
 
         var run = _samples.Group.StartAgentRun(message, phone.Member, _samples.AgentOwner.TakeSnapshot(_samples.Configuration.Id),
-            [phone.Snapshot, laptop.Snapshot, laptop.Snapshot, stranger.Snapshot]);
+            [phone.Snapshot, laptop.Snapshot, laptop.Snapshot, stranger.Snapshot], 0);
 
         Assert.Equal(AgentRunStatus.PlanGenerating, run.Status);
         Assert.Equal(_samples.Group.Id, run.GroupId);
@@ -64,7 +64,7 @@ public class AgentRunTests
 
         AssertBroken<AuthorMustNotBeRevokedRule>(() => group.SendMessage(laptop.Member, MessageChannel.Agent, "ping"));
         AssertBroken<AuthorMustNotBeRevokedRule>(() =>
-            group.StartAgentRun(message, laptop.Member, _samples.AgentOwner.TakeSnapshot(_samples.Configuration.Id), []));
+            group.StartAgentRun(message, laptop.Member, _samples.AgentOwner.TakeSnapshot(_samples.Configuration.Id), [], 0));
     }
 
     [Fact]

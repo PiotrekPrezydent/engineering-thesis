@@ -1,4 +1,5 @@
 using Dara.BuildingBlocks.Application.Commands;
+using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.Modules.Groups.Application.Members;
 using Dara.Modules.Groups.Application.Members.Tools;
 using Dara.Modules.Groups.Domain.AgentOwners;
@@ -6,6 +7,7 @@ using Dara.Modules.Groups.Domain.AgentRuns;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.Groups;
 using Dara.Modules.Groups.Domain.Members;
+using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Groups.Application.GroupMessages.Commands.SendGroupMessage;
 
@@ -19,9 +21,10 @@ public class SendGroupMessageCommandHandler : ICommandHandler<SendGroupMessageCo
     private readonly IGroupMessageRepository _messages;
     private readonly IAgentRunRepository _runs;
     private readonly MemberToolsReader _toolsReader;
+    private readonly IReadModel _readModel;
 
     public SendGroupMessageCommandHandler(IGroupRepository groups, IMemberRepository members, IAgentOwnerRepository owners,
-        IGroupMessageRepository messages, IAgentRunRepository runs, MemberToolsReader toolsReader)
+        IGroupMessageRepository messages, IAgentRunRepository runs, MemberToolsReader toolsReader, IReadModel readModel)
     {
         _groups = groups;
         _members = members;
@@ -29,6 +32,7 @@ public class SendGroupMessageCommandHandler : ICommandHandler<SendGroupMessageCo
         _messages = messages;
         _runs = runs;
         _toolsReader = toolsReader;
+        _readModel = readModel;
     }
 
     public async Task<SendGroupMessageResult> HandleAsync(SendGroupMessageCommand command)
@@ -44,10 +48,17 @@ public class SendGroupMessageCommandHandler : ICommandHandler<SendGroupMessageCo
 
         var configuration = await FindConfigurationAsync(group);
         var members = await _toolsReader.ForRunAsync(group.MemberIds);
-        var run = group.StartAgentRun(message, author, configuration, members);
+        var run = group.StartAgentRun(message, author, configuration, members, await CountPlannedRunsAsync(group.Id, author.Id));
         await _runs.AddAsync(run);
 
         return new SendGroupMessageResult(message.Id.Value, run.Id.Value);
+    }
+
+    // two prompts at the same moment can pass the limit by one, the limit of prompts per minute still holds them
+    private Task<int> CountPlannedRunsAsync(GroupId groupId, MemberId authorId)
+    {
+        return _readModel.Query<AgentRun>()
+            .CountAsync(r => r.GroupId == groupId && r.AuthorId == authorId && r.Status == AgentRunStatus.PlanGenerating);
     }
 
     // the configuration of the account behind the owner of the group, null when the group has none or it is gone

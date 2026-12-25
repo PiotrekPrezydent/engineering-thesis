@@ -164,9 +164,10 @@ public class Group : Entity, IAggregateRoot
     }
 
     // in the command that sent the prompt; the configuration comes from the agent owner behind the owner of the group, members
-    // are the ones connected now with their tools; without any the agent still answers with text
+    // are the ones connected now with their tools; without any the agent still answers with text; planned runs are the ones of
+    // the author in this group that still wait for the model
     public AgentRun StartAgentRun(GroupMessage message, Member author, AgentConfigurationSnapshot? configuration,
-        IReadOnlyList<MemberSnapshot> members)
+        IReadOnlyList<MemberSnapshot> members, int plannedRunsOfAuthor)
     {
         if (message.GroupId != Id || message.Channel != MessageChannel.Agent || message.Author != new MemberAuthor(author.Id))
             throw new ArgumentException($"Message {message.Id.Value} is not a prompt of the author in this group", nameof(message));
@@ -174,6 +175,7 @@ public class Group : Entity, IAggregateRoot
         CheckRule(new AuthorMustBeGroupMemberRule(MemberIds, author.Id));
         CheckRule(new AuthorMustNotBeRevokedRule(author));
         CheckRule(new AgentMustBeConfiguredRule(configuration?.ConfigurationId));
+        CheckRule(new AuthorMustNotHaveTooManyPlannedRunsRule(plannedRunsOfAuthor));
 
         if (configuration!.ConfigurationId != AgentConfigurationId)
             throw new ArgumentException("The configuration is not the one the group uses", nameof(configuration));

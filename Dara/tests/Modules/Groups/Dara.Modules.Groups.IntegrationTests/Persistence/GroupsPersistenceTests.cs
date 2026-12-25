@@ -173,7 +173,7 @@ public class GroupsPersistenceTests
             group.ChooseAgent(phoneId, owner, configurationId);
             var prompt = group.SendMessage(phone, MessageChannel.Agent, "save my battery level");
             var tools = phone.Installations.SelectMany(i => i.Tools.Select(t => RunTool.From(i.Id, t))).ToList();
-            var run = group.StartAgentRun(prompt, phone, owner.TakeSnapshot(configurationId), [new MemberSnapshot(phoneId, Bob, phone.Name, tools)]);
+            var run = group.StartAgentRun(prompt, phone, owner.TakeSnapshot(configurationId), [new MemberSnapshot(phoneId, Bob, phone.Name, tools)], 0);
             runId = run.Id;
             await context.GroupMessages.AddAsync(prompt, TestContext.Current.CancellationToken);
             await new AgentRunRepository(context).AddAsync(run);
