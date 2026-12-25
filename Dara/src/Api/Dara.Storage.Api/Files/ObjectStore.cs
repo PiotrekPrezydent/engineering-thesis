@@ -101,17 +101,22 @@ public sealed class ObjectStore
         }
         finally
         {
-            if (File.Exists(temporary))
-                File.Delete(temporary);
+            // only there when the upload was refused or cut off
+            DeleteWithEmptyFolder(temporary);
         }
     }
 
-    // also removes the folder of the last object in it; the folder of the bucket itself stays
     public void Delete(string path)
+    {
+        DeleteWithEmptyFolder(path);
+    }
+
+    // also removes the folder of the last file in it; the folder of the bucket itself stays
+    private void DeleteWithEmptyFolder(string path)
     {
         lock (_namesLock)
         {
-            // the folder of a missing object may be missing too
+            // the folder of a missing file may be missing too
             if (File.Exists(path))
                 File.Delete(path);
 
