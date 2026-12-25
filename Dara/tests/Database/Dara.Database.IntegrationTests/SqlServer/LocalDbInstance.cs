@@ -16,6 +16,11 @@ public sealed class LocalDbInstance : IAsyncLifetime
 
     private static readonly TimeSpan OtherRunTimeout = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan OtherRunPollInterval = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan FilesInUseTimeout = TimeSpan.FromSeconds(30);
+
+    // the delete command leaves the system databases and logs of the instance here, about 60 MB
+    private static readonly string InstanceFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Microsoft", "Microsoft SQL Server Local DB", "Instances", Name);
 
     // the default place of the files is the profile of the user
     private readonly string _folder = Path.Combine(Path.GetTempPath(), $"dara-tests-database-{Guid.NewGuid():N}");
@@ -128,6 +133,20 @@ public sealed class LocalDbInstance : IAsyncLifetime
     {
         await LocalDbCommand.RunAsync("stop", Name, "-k");
         await LocalDbCommand.RunAsync("delete", Name);
+
+        // a stopped server closes its files a moment later
+        using var timeoutCts = new CancellationTokenSource(FilesInUseTimeout);
+        while (Directory.Exists(InstanceFolder))
+        {
+            try
+            {
+                Directory.Delete(InstanceFolder, recursive: true);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException && !timeoutCts.IsCancellationRequested)
+            {
+                await Task.Delay(OtherRunPollInterval, CancellationToken.None);
+            }
+        }
     }
 
     private static async Task ExecuteAsync(string sql)

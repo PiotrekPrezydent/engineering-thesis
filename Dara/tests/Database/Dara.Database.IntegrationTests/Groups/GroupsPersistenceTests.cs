@@ -1,9 +1,12 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.BuildingBlocks.Infrastructure.Secrets;
+using Dara.Database.IntegrationTests.SqlServer;
 using Dara.Modules.Groups.Application.AgentOwners;
 using Dara.Modules.Groups.Domain.AgentOwners;
 using Dara.Modules.Groups.Domain.AgentRuns;
+using Dara.Modules.Groups.Domain.AgentRuns.ExecutionPlans;
 using Dara.Modules.Groups.Domain.AgentRuns.ToolCalls;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.Groups;
@@ -19,14 +22,11 @@ using Dara.Modules.Groups.Infrastructure.MemberToolCalls;
 using Dara.Modules.Groups.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace Dara.Modules.Groups.IntegrationTests.Persistence;
+namespace Dara.Database.IntegrationTests.Groups;
 
-// every aggregate is saved in one context and read in a fresh one, like two commands in two scopes; the in-memory provider gives
-// no row version, so conflicts of parallel saves are not checked here
-public class GroupsPersistenceTests
+// every aggregate is saved in one context and read in a fresh one, like two commands in two scopes
+public class GroupsPersistenceTests(LocalDbInstance server)
 {
-    private readonly string _database = Guid.NewGuid().ToString();
-
     private static readonly InstallationId Files = new(Guid.NewGuid());
     private static readonly UserId Bob = new(Guid.NewGuid());
 
@@ -46,10 +46,7 @@ public class GroupsPersistenceTests
     private static readonly MemberTool SaveFile = new("FileTools.SaveFile", "Saves a file", SaveFileParameters, new BooleanType());
     private static readonly MemberTool GetLevel = new("Battery.GetLevel", "", [], new IntegerType { Minimum = 0, Maximum = 100 });
 
-    private GroupsContext NewContext()
-    {
-        return new GroupsContext(new DbContextOptionsBuilder<GroupsContext>().UseInMemoryDatabase(_database).Options);
-    }
+    private static GroupsContext NewContext(SqlDatabase database) => new(database.Options);
 
     private static Member Phone(MemberId id)
     {
@@ -61,14 +58,15 @@ public class GroupsPersistenceTests
     [Fact]
     public async Task MemberKeepsTheToolsOfItsInstallationsWithTheirTypes()
     {
+        await using var database = await server.CreateDatabaseAsync(ModuleSchema.Groups);
         var phoneId = new MemberId(Guid.NewGuid());
-        await using (var context = NewContext())
+        await using (var context = NewContext(database))
         {
             await new MemberRepository(context).AddAsync(Phone(phoneId));
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        await using (var context = NewContext())
+        await using (var context = NewContext(database))
         {
             var phone = await new MemberRepository(context).GetByIdAsync(phoneId);
             var installation = Assert.Single(phone.Installations);
@@ -81,7 +79,7 @@ public class GroupsPersistenceTests
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        await using (var context = NewContext())
+        await using (var context = NewContext(database))
         {
             var phone = await new MemberRepository(context).GetByIdAsync(phoneId);
             Assert.Equal(["Battery.GetLevel"], phone.Installations.Single().Tools.Select(t => t.MethodKey));
@@ -91,7 +89,7 @@ public class GroupsPersistenceTests
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        await using (var context = NewContext())
+        await using (var context = NewContext(database))
         {
             Assert.Empty((await new MemberRepository(context).GetByIdAsync(phoneId)).Installations);
             Assert.Equal(0, await context.Set<MemberInstallation>().CountAsync(TestContext.Current.CancellationToken));
@@ -101,9 +99,10 @@ public class GroupsPersistenceTests
     [Fact]
     public async Task AccountKeepsOnlyTheEncryptedKeyAndItsConfiguration()
     {
+        await using var database = await server.CreateDatabaseAsync(ModuleSchema.Groups);
         var protector = new AesGcmSecretProtector(new SecretKeyRing(new SecretProtectionOptions { Key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)) }));
         AgentConfigurationId configurationId;
-        await using (var context = NewContext())
+        await using (var context = NewContext(database))
         {
             var owner = AgentOwner.Create(Bob);
             var keyId = new ApiKeyId(Guid.NewGuid());
@@ -113,7 +112,7 @@ public class GroupsPersistenceTests
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        await using (var context = NewContext())
+        await using (var context = NewContext(database))
         {
             var owner = (await new AgentOwnerRepository(context).FindByIdAsync(Bob))!;
             var key = Assert.Single(owner.ApiKeys);
@@ -127,24 +126,29 @@ public class GroupsPersistenceTests
     [Fact]
     public async Task GroupKeepsItsMembersCodeAndAgentAndIsFoundByMember()
     {
+        await using var database = await server.CreateDatabaseAsync(ModuleSchema.Groups);
         var phoneId = new MemberId(Guid.NewGuid());
         var laptopId = new MemberId(Guid.NewGuid());
+        var owner = AgentOwner.Create(Bob);
+        var configurationId = owner.AddConfiguration("dev", "dev", "dev", null, null, null).Id;
         GroupId groupId;
-        await using (var context = NewContext())
+        await using (var context = NewContext(database))
         {
             var laptop = Member.Create(laptopId, Bob, ClientKind.Basic, "laptop");
             var group = Group.Create(phoneId, "Home");
             group.Join(laptop, group.JoinCode.Value);
+            group.ChooseAgent(phoneId, owner, configurationId);
             group.RegenerateJoinCode(new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc));
             groupId = group.Id;
             await new GroupRepository(context).AddAsync(group);
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        await using (var context = NewContext())
+        await using (var context = NewContext(database))
         {
             var group = await new GroupRepository(context).GetByIdAsync(groupId);
             Assert.Equal([phoneId, laptopId], group.MemberIds);
+            Assert.Equal(configurationId, group.AgentConfigurationId);
             Assert.Equal(new DateTime(2030, 1, 1), group.JoinCode.ExpiresAt);
             Assert.Equal(1, await context.Groups.CountAsync(g => g.MemberIds.Contains(laptopId), TestContext.Current.CancellationToken));
 
@@ -154,9 +158,9 @@ public class GroupsPersistenceTests
         }
 
         // the last member was the owner, the group is deleted softly
-        await using (var context = NewContext())
+        await using (var context = NewContext(database))
         {
-            await Assert.ThrowsAsync<Dara.BuildingBlocks.Domain.Exceptions.EntityNotFoundException>(() => new GroupRepository(context).GetByIdAsync(groupId));
+            await Assert.ThrowsAsync<EntityNotFoundException>(() => new GroupRepository(context).GetByIdAsync(groupId));
             Assert.NotNull((await context.Groups.SingleAsync(TestContext.Current.CancellationToken)).DeletedAt);
         }
     }
@@ -164,11 +168,12 @@ public class GroupsPersistenceTests
     [Fact]
     public async Task RunKeepsItsSnapshotsAndThePlanWithStepsAndSourcesAndItsCallIsSavedApart()
     {
+        await using var database = await server.CreateDatabaseAsync(ModuleSchema.Groups);
         var phoneId = new MemberId(Guid.NewGuid());
         var owner = AgentOwner.Create(Bob);
         var configurationId = owner.AddConfiguration("dev", "dev", "dev", null, null, null).Id;
         AgentRunId runId;
-        await using (var context = NewContext())
+        await using (var context = NewContext(database))
         {
             var phone = Phone(phoneId);
             var group = Group.Create(phoneId, "Home");
@@ -177,12 +182,13 @@ public class GroupsPersistenceTests
             var tools = phone.Installations.SelectMany(i => i.Tools.Select(t => RunTool.From(i.Id, t))).ToList();
             var run = group.StartAgentRun(prompt, phone, owner.TakeSnapshot(configurationId), [new MemberSnapshot(phoneId, Bob, phone.Name, tools)], 0);
             runId = run.Id;
+            await new GroupRepository(context).AddAsync(group);
             await context.GroupMessages.AddAsync(prompt, TestContext.Current.CancellationToken);
             await new AgentRunRepository(context).AddAsync(run);
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        await using (var context = NewContext())
+        await using (var context = NewContext(database))
         {
             var run = await new AgentRunRepository(context).GetByIdAsync(runId);
             Assert.Equal(Json(SaveFileParameters), Json(run.Group.GetTools().Single(t => t.ToolId.MethodKey == SaveFile.MethodKey).Parameters));
@@ -199,7 +205,7 @@ public class GroupsPersistenceTests
         }
 
         MemberToolCallId callId;
-        await using (var context = NewContext())
+        await using (var context = NewContext(database))
         {
             var run = await new AgentRunRepository(context).GetByIdAsync(runId);
             Assert.Equal((2, new TokenUsage(120, 30)), (run.Plan!.Steps.Count, run.TokenUsage));
@@ -214,7 +220,7 @@ public class GroupsPersistenceTests
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        await using (var context = NewContext())
+        await using (var context = NewContext(database))
         {
             var call = await new MemberToolCallRepository(context).GetByIdAsync(callId);
             Assert.True(call.IsWaiting);
@@ -223,16 +229,16 @@ public class GroupsPersistenceTests
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        await using (var context = NewContext())
+        await using (var context = NewContext(database))
         {
             var call = await new MemberToolCallRepository(context).GetByIdAsync(callId);
             Assert.Equal((MemberToolCallStatus.Completed, "87"), (call.Status, call.ResultJson));
             var run = await new AgentRunRepository(context).GetByIdAsync(runId);
-            Assert.Equal(PlanStepStatusOf(run, callId), Domain.AgentRuns.ExecutionPlans.PlanStepStatus.Requested);
+            Assert.Equal(PlanStepStatus.Requested, PlanStepStatusOf(run, callId));
         }
     }
 
-    private static Domain.AgentRuns.ExecutionPlans.PlanStepStatus PlanStepStatusOf(AgentRun run, MemberToolCallId callId)
+    private static PlanStepStatus PlanStepStatusOf(AgentRun run, MemberToolCallId callId)
     {
         return run.Plan!.Steps.Single(s => s.ToolCallId == callId).Status;
     }

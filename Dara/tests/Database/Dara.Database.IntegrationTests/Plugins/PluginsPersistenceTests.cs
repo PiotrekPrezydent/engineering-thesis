@@ -1,3 +1,4 @@
+using Dara.Database.IntegrationTests.SqlServer;
 using Dara.Modules.Plugins.Domain.Common;
 using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
@@ -13,12 +14,11 @@ using Dara.Modules.Plugins.Infrastructure.Persistence;
 using Dara.Modules.Plugins.Infrastructure.PluginInstallations;
 using Dara.Modules.Plugins.Infrastructure.Plugins;
 using Dara.Modules.Plugins.Infrastructure.Subscribers;
-using Microsoft.EntityFrameworkCore;
 
-namespace Dara.Modules.Plugins.IntegrationTests;
+namespace Dara.Database.IntegrationTests.Plugins;
 
 // the aggregates through their repositories and a fresh context each time, like separate requests
-public class PersistenceTests
+public class PluginsPersistenceTests(LocalDbInstance sqlServer)
 {
     private static readonly StringType Text = new();
 
@@ -39,25 +39,20 @@ public class PersistenceTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private readonly string _database = Guid.NewGuid().ToString();
-
-    private PluginsContext Context()
-    {
-        return new PluginsContext(new DbContextOptionsBuilder<PluginsContext>().UseInMemoryDatabase(_database).Options);
-    }
+    private static PluginsContext Context(SqlDatabase database) => new(database.Options);
 
     private static AssemblyContents Contents(char hash, params MethodSignature[] methods)
     {
         return new AssemblyContents(new string(hash, 64), methods);
     }
 
-    private async Task<(FileStorageServer Server, Plugin Plugin)> SavePluginAsync()
+    private static async Task<(FileStorageServer Server, Plugin Plugin)> SavePluginAsync(SqlDatabase database)
     {
         var server = FileStorageServer.CreateDefault(
             new FileStorageServerId(Guid.NewGuid()), new UserId(Guid.NewGuid()), "Test storage", "memory", "http://memory.test/dara-plugins", null);
         var plugin = Plugin.Create(server, new UserId(Guid.NewGuid()), [], "Files", null, Contents('a', Save, Delete), [SaveDocumentation]);
 
-        await using var context = Context();
+        await using var context = Context(database);
         await new FileStorageServerRepository(context).AddAsync(server);
         await new PluginRepository(context).AddAsync(plugin);
         await context.SaveChangesAsync(Token);
@@ -68,9 +63,10 @@ public class PersistenceTests
     [Fact]
     public async Task PluginKeepsReleasesSignaturesAndDocumentation()
     {
-        var (server, saved) = await SavePluginAsync();
+        await using var database = await sqlServer.CreateDatabaseAsync(ModuleSchema.Plugins);
+        var (server, saved) = await SavePluginAsync(database);
 
-        await using var context = Context();
+        await using var context = Context(database);
         var plugin = await new PluginRepository(context).GetByIdAsync(saved.Id);
 
         Assert.Equal((server.Id, saved.OwnerId), (plugin.ServerId, plugin.OwnerId));
@@ -94,9 +90,10 @@ public class PersistenceTests
     [Fact]
     public async Task ChangesOfPluginAreSaved()
     {
-        var (_, saved) = await SavePluginAsync();
+        await using var database = await sqlServer.CreateDatabaseAsync(ModuleSchema.Plugins);
+        var (_, saved) = await SavePluginAsync(database);
 
-        await using (var context = Context())
+        await using (var context = Context(database))
         {
             var plugin = await new PluginRepository(context).GetByIdAsync(saved.Id);
             plugin.ChangeDocumentation([SaveDocumentation with { Description = "Writes a file" }]);
@@ -105,7 +102,7 @@ public class PersistenceTests
             await context.SaveChangesAsync(Token);
         }
 
-        await using (var context = Context())
+        await using (var context = Context(database))
         {
             var plugins = new PluginRepository(context);
             var plugin = Assert.Single(await plugins.GetByOwnerOnServerAsync(saved.ServerId, saved.OwnerId));
@@ -122,11 +119,12 @@ public class PersistenceTests
     [Fact]
     public async Task SubscriberAndInstallationAreSavedTogetherAndRemovedTogether()
     {
-        var (_, plugin) = await SavePluginAsync();
+        await using var database = await sqlServer.CreateDatabaseAsync(ModuleSchema.Plugins);
+        var (_, plugin) = await SavePluginAsync(database);
         var clientId = new ClientId(Guid.NewGuid());
         var userId = new UserId(Guid.NewGuid());
 
-        await using (var context = Context())
+        await using (var context = Context(database))
         {
             var subscriber = PluginSubscriber.Register(clientId, userId);
             await new PluginSubscriberRepository(context).AddAsync(subscriber);
@@ -134,7 +132,7 @@ public class PersistenceTests
             await context.SaveChangesAsync(Token);
         }
 
-        await using (var context = Context())
+        await using (var context = Context(database))
         {
             var subscribers = new PluginSubscriberRepository(context);
             var installations = new PluginInstallationRepository(context);
@@ -150,7 +148,7 @@ public class PersistenceTests
             await context.SaveChangesAsync(Token);
         }
 
-        await using (var context = Context())
+        await using (var context = Context(database))
         {
             Assert.Null(await new PluginSubscriberRepository(context).FindByIdAsync(clientId));
             Assert.False(await new PluginInstallationRepository(context).ExistsAsync(clientId, plugin.Id));
@@ -160,7 +158,8 @@ public class PersistenceTests
     [Fact]
     public async Task InstallationKeepsItsReleasesAndSettings()
     {
-        var (_, plugin) = await SavePluginAsync();
+        await using var database = await sqlServer.CreateDatabaseAsync(ModuleSchema.Plugins);
+        var (_, plugin) = await SavePluginAsync(database);
         var installation = PluginInstallation.Create(PluginSubscriber.Register(new ClientId(Guid.NewGuid()), new UserId(Guid.NewGuid())), plugin);
         InstallationSetting[] settings =
         [
@@ -169,13 +168,13 @@ public class PersistenceTests
             new FixedParameterValue("Files.Save", "size", "4")
         ];
 
-        await using (var context = Context())
+        await using (var context = Context(database))
         {
             await new PluginInstallationRepository(context).AddAsync(installation);
             await context.SaveChangesAsync(Token);
         }
 
-        await using (var context = Context())
+        await using (var context = Context(database))
         {
             var loaded = await new PluginInstallationRepository(context).GetByIdAsync(installation.Id);
             loaded.ConfirmInstalled(plugin, loaded.TargetReleaseId, new string('a', 64));
@@ -183,7 +182,7 @@ public class PersistenceTests
             await context.SaveChangesAsync(Token);
         }
 
-        await using (var context = Context())
+        await using (var context = Context(database))
         {
             var loaded = await new PluginInstallationRepository(context).GetByIdAsync(installation.Id);
 
@@ -196,9 +195,10 @@ public class PersistenceTests
     [Fact]
     public async Task FileStorageServerAndPlacesOfFilesAreSaved()
     {
-        var (savedServer, saved) = await SavePluginAsync();
+        await using var database = await sqlServer.CreateDatabaseAsync(ModuleSchema.Plugins);
+        var (savedServer, saved) = await SavePluginAsync(database);
 
-        await using var context = Context();
+        await using var context = Context(database);
         var server = await new FileStorageServerRepository(context).GetDefaultAsync();
         Assert.Equal((savedServer.Id, savedServer.OwnerId), (server.Id, server.OwnerId));
         Assert.Equal(("Test storage", "memory", "http://memory.test/dara-plugins", false), (server.Name, server.ServerTypeName, server.Url, server.HasAuthConfig));

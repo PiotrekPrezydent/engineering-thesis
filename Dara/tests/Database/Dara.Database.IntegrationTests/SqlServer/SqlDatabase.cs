@@ -1,3 +1,4 @@
+using System.Data;
 using Dara.MigrationService.Persistence;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -52,7 +53,12 @@ public sealed class SqlDatabase : IAsyncDisposable
     {
         var command = new SqlCommand(sql, connection);
         foreach (var (name, value) in parameters)
-            command.Parameters.AddWithValue(name, value ?? DBNull.Value);
+        {
+            var parameter = command.Parameters.AddWithValue(name, value ?? DBNull.Value);
+            // the default type of a time is rounded to 3 ms
+            if (value is DateTime)
+                parameter.SqlDbType = SqlDbType.DateTime2;
+        }
 
         return command;
     }
