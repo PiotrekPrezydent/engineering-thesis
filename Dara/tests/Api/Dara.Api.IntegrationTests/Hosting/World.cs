@@ -51,16 +51,16 @@ public sealed class World : IAsyncLifetime
         Carol = await Host.RegisterAccountAsync("carol");
         CarolsPhone = await Host.RegisterDeviceAsync(Carol, "Watch");
 
-        var group = await CreateAsync<CreateGroupResponse>(AnnasPhone.Caller, GroupRoutes.Groups, new CreateGroupRequest("Holidays"));
+        var group = await AnnasPhone.Caller.CreateAsync<CreateGroupResponse>(GroupRoutes.Groups, new CreateGroupRequest("Holidays"));
         (await BensPhone.Caller.PostAsync(GroupRoutes.Join(group.GroupId), new JoinGroupRequest(group.JoinCode))).ShouldBe(204);
         (await AnnasLaptop.Caller.PostAsync(GroupRoutes.Join(group.GroupId), new JoinGroupRequest(group.JoinCode))).ShouldBe(204);
 
-        var apiKey = await CreateAsync<AddApiKeyResponse>(Anna.Panel, AgentOwnerRoutes.ApiKeys(Anna.Id), new AddApiKeyRequest("Key", "dev", "not-a-real-key"));
-        var configuration = await CreateAsync<AddAgentConfigurationResponse>(Anna.Panel, AgentOwnerRoutes.AgentConfigurations(Anna.Id),
+        var apiKey = await Anna.Panel.CreateAsync<AddApiKeyResponse>(AgentOwnerRoutes.ApiKeys(Anna.Id), new AddApiKeyRequest("Key", "dev", "not-a-real-key"));
+        var configuration = await Anna.Panel.CreateAsync<AddAgentConfigurationResponse>(AgentOwnerRoutes.AgentConfigurations(Anna.Id),
             new SaveAgentConfigurationRequest("Agent", "dev", "dev", null, null, ""));
         (await AnnasPhone.Caller.PutAsync(GroupRoutes.Agent(group.GroupId), new ChooseGroupAgentRequest(configuration.AgentConfigurationId))).ShouldBe(204);
 
-        var serverId = (await CreateAsync<CreatedResponse>(Anna.Panel, StorageServerRoutes.StorageServers,
+        var serverId = (await Anna.Panel.CreateAsync<CreatedResponse>(StorageServerRoutes.StorageServers,
             new RegisterStorageServerRequest("Files", MemoryFileStorage.TypeName, "http://files.example.test", null))).Id;
         await Host.Modules.WaitForEmptyQueuesAsync(cancellationToken);
         (await Anna.Panel.PostAsync(AuthorizationRoutes.Relations,
@@ -72,14 +72,14 @@ public sealed class World : IAsyncLifetime
         var pluginId = upload.Read<CreatedResponse>().Id;
         await Host.Modules.WaitForEmptyQueuesAsync(cancellationToken);
 
-        var (installationId, release) = await InstallAsync(AnnasPhone, pluginId);
-        await InstallAsync(AnnasLaptop, pluginId);
+        var (installationId, release) = await AnnasPhone.InstallAsync(pluginId);
+        await AnnasLaptop.InstallAsync(pluginId);
         await Host.Modules.WaitForEmptyQueuesAsync(cancellationToken);
 
         // the agent gives a call only to a device that is online
         _phoneOnline = await HubListener.ConnectAsync(AnnasPhone.Caller);
         _laptopOnline = await HubListener.ConnectAsync(AnnasLaptop.Caller);
-        var message = await CreateAsync<SendGroupMessageResponse>(BensPhone.Caller, GroupRoutes.Messages(group.GroupId),
+        var message = await BensPhone.Caller.CreateAsync<SendGroupMessageResponse>(GroupRoutes.Messages(group.GroupId),
             new SendGroupMessageRequest(MessageChannels.Agent, "Phone_Randomizer_FlipCoin {}"));
         var runId = message.AgentRunId!.Value;
         await WaitForStatusAsync(runId, AgentRunStatuses.AwaitingApproval);
@@ -101,23 +101,6 @@ public sealed class World : IAsyncLifetime
             await _laptopOnline.DisposeAsync();
         if (Host is not null)
             await Host.DisposeAsync();
-    }
-
-    private static async Task<(Guid InstallationId, ManifestEntryResponse Release)> InstallAsync(Device device, Guid pluginId)
-    {
-        var installationId = (await CreateAsync<CreatedResponse>(device.Caller, InstallationRoutes.Installations,
-            new InstallPluginRequest(pluginId))).Id;
-        var release = (await device.Caller.GetAsync<ListResponse<ManifestEntryResponse>>(InstallationRoutes.Manifest)).Items
-            .Single(e => e.PluginInstallationId == installationId);
-        (await device.Caller.PostAsync(InstallationRoutes.Confirm(installationId), new ConfirmInstallationRequest(release.ReleaseId, release.ReleaseHash))).ShouldBe(204);
-        return (installationId, release);
-    }
-
-    private static async Task<T> CreateAsync<T>(Caller caller, string path, object body)
-    {
-        var answer = await caller.PostAsync(path, body);
-        answer.ShouldBe(201);
-        return answer.Read<T>();
     }
 
     private Task WaitForStatusAsync(Guid runId, string status)

@@ -4,6 +4,8 @@ using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 using Dara.Modules.Authorization.Infrastructure;
 using Dara.Modules.Groups.Infrastructure;
+using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
+using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
 using Dara.Modules.Identity.Infrastructure;
 using Dara.Modules.Plugins.Infrastructure;
 using Dara.Testing;
@@ -14,6 +16,7 @@ namespace Dara.Api.IntegrationTests.Hosting;
 public sealed record HostModules(
     InMemoryEventBus EventBus,
     ClientConnections Connections,
+    MemoryFileStorage Files,
     IModuleCompositionRoot Identity,
     IModuleCompositionRoot Groups,
     IModuleCompositionRoot Plugins,
@@ -22,15 +25,20 @@ public sealed record HostModules(
     // an event goes from one queue to the next one, so a single look can miss it on its way
     private const int EmptyLooksInARow = 3;
 
-    public static HostModules Create()
+    // model: one more provider next to the dev one; without it the groups have the providers they are delivered with
+    public static HostModules Create(IChatClientProvider? model = null)
     {
         var connections = new ClientConnections();
+        var files = new MemoryFileStorage();
         return new HostModules(
             new InMemoryEventBus(),
             connections,
+            files,
             new IdentityCompositionRoot(),
-            new GroupsCompositionRoot(connections),
-            new PluginsCompositionRoot { StorageHandlers = [new MemoryFileStorage()] },
+            model is null
+                ? new GroupsCompositionRoot(connections)
+                : new GroupsCompositionRoot(connections, [new DevChatClientProvider(), model], new ExecutionPlanGeneratorOptions()),
+            new PluginsCompositionRoot { StorageHandlers = [files] },
             new AuthorizationCompositionRoot());
     }
 

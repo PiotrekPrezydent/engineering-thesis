@@ -1,0 +1,76 @@
+using System.Collections.Concurrent;
+using Dara.Clients.Sdk;
+using Dara.Clients.Sdk.Configuration;
+using Dara.Clients.Sdk.Events;
+using Dara.Clients.Sdk.Events.Connection;
+using Dara.Clients.Sdk.Events.ToolCalls;
+using Dara.Contracts.Identity.Responses;
+using Dara.Contracts.Identity.Routes;
+using Dara.Testing;
+
+namespace Dara.Api.IntegrationTests.Hosting;
+
+// a device that runs the real client library: it connects, downloads its plugins and runs its calls by itself
+public sealed class SdkDevice : IAsyncDisposable
+{
+    private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("dara-api-tests-");
+    private readonly ConcurrentQueue<DaraClientEvent> _events = new();
+    private readonly ManualResetEventSlim _mayRun = new(initialState: true);
+    private readonly DaraClient _client;
+
+    private SdkDevice(TestHost host, string name)
+    {
+        Name = name;
+        _client = new DaraClient(new DaraClientOptions(host.Http.BaseAddress!, _folder.FullName) { Name = name });
+        _client.EventRaised += clientEvent =>
+        {
+            _events.Enqueue(clientEvent);
+            // the library raises this event right before it runs the method, on the thread of the call
+            if (clientEvent is ToolCallStarted)
+                _mayRun.Wait(Eventually.Timeout * 2);
+        };
+    }
+
+    public string Name { get; }
+    public Guid Id => _client.ClientId!.Value;
+
+    public int TimesConnected => _events.OfType<ConnectionChanged>().Count(e => e.State == DaraConnectionState.Connected);
+
+    // a new device of the account, registered with a code of its panel
+    public static async Task<SdkDevice> RegisterAsync(TestHost host, Account account, string name)
+    {
+        var device = new SdkDevice(host, name);
+        try
+        {
+            var code = (await account.Panel.PostAsync(ClientRoutes.RegistrationCodes)).Read<ClientCodeResponse>().Code;
+            var result = await device._client.RegisterAsync(code, TestContext.Current.CancellationToken);
+            Assert.True(result.Succeeded, result.Error);
+            return device;
+        }
+        catch
+        {
+            await device.DisposeAsync();
+            throw;
+        }
+    }
+
+    public Task DisconnectAsync() => _client.DisconnectAsync(TestContext.Current.CancellationToken);
+
+    public Task ConnectAsync() => _client.ConnectAsync(TestContext.Current.CancellationToken);
+
+    // a call starts, but its method waits until the release
+    public void HoldCalls() => _mayRun.Reset();
+
+    public void ReleaseCalls() => _mayRun.Set();
+
+    public int TimesStarted(Guid toolCallId) => _events.OfType<ToolCallStarted>().Count(e => e.ToolCallId == toolCallId);
+
+    public Task WaitUntilStartedAsync(Guid toolCallId) => Eventually.WaitUntilAsync(() => TimesStarted(toolCallId) > 0, $"the start of the call {toolCallId}");
+
+    public async ValueTask DisposeAsync()
+    {
+        _mayRun.Set();
+        await _client.DisposeAsync();
+        _folder.Delete(recursive: true);
+    }
+}

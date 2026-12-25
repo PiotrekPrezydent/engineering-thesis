@@ -40,5 +40,8 @@ public sealed class MemoryFileStorage : IFileStorageHandler
         return Task.CompletedTask;
     }
 
+    // somebody else puts a file on the server, past Dara
+    public void Put(string url, string fileKey, byte[] file) => _files[$"{url}/{fileKey}"] = file;
+
     private static string PathOf(FileStorageServerInfo server, string fileKey) => $"{server.Url}/{fileKey}";
 }

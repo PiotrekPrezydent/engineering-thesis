@@ -8,6 +8,7 @@ using Dara.Contracts.Identity.Values;
 using Dara.Modules.Authorization.Application;
 using Dara.Modules.Authorization.Infrastructure;
 using Dara.Modules.Groups.Application;
+using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
 using Dara.Modules.Identity.Application;
 using Dara.Modules.Identity.Application.Users.Commands.RegisterUser;
 using Dara.Modules.Plugins.Application;
@@ -49,14 +50,18 @@ public sealed class TestHost : IAsyncDisposable
     // a caller without any session
     public Caller Anonymous => new(Http);
 
-    // a host whose limits of attempts never get in the way of a test
-    public static Task<TestHost> StartAsync(CancellationToken cancellationToken)
+    // a host whose limits of attempts never get in the way of a test; changes are settings of this host only
+    public static Task<TestHost> StartAsync(CancellationToken cancellationToken, IChatClientProvider? model = null,
+        IReadOnlyDictionary<string, string>? changes = null)
     {
         var settings = DefaultSettings();
         settings["Auth:ClientCodePermitsPerMinute"] = "100000";
         settings["Auth:JoinCodePermitsPerMinute"] = "100000";
         settings["Auth:PasswordPermitsPerMinute"] = "100000";
-        return StartAsync(HostModules.Create(), settings, null, cancellationToken);
+        settings["Auth:PromptPermitsPerMinute"] = "100000";
+        foreach (var (key, value) in changes ?? new Dictionary<string, string>())
+            settings[key] = value;
+        return StartAsync(HostModules.Create(model), settings, null, cancellationToken);
     }
 
     // a host with the limits it is delivered with

@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using Dara.Contracts.Hub;
-using Dara.Contracts.Notifications;
 using Dara.Testing;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR;
@@ -24,12 +23,13 @@ public sealed class HubListener : IAsyncDisposable
             return Task.CompletedTask;
         };
 
-        Record<ClientRegisteredNotification>(nameof(IAppHubClient.OnClientRegistered));
-        Record<ClientRenamedNotification>(nameof(IAppHubClient.OnClientRenamed));
-        Record<ClientRevokedNotification>(nameof(IAppHubClient.OnClientRevoked));
-        Record<GroupCreatedNotification>(nameof(IAppHubClient.OnGroupCreated));
-        Record<GroupMessageReceivedNotification>(nameof(IAppHubClient.OnGroupMessageReceived));
-        Record<ToolCallAssignedNotification>(nameof(IAppHubClient.OnToolCallAssigned));
+        // every signal has one argument, its notification
+        foreach (var signal in typeof(IAppHubClient).GetMethods())
+            _connection.On(signal.Name, [signal.GetParameters().Single().ParameterType], arguments =>
+            {
+                _signals.Enqueue(arguments[0]!);
+                return Task.CompletedTask;
+            });
     }
 
     public IReadOnlyList<object> Signals => _signals.ToArray();
@@ -65,6 +65,11 @@ public sealed class HubListener : IAsyncDisposable
         return Eventually.WaitUntilAsync(() => Task.FromResult(_signals.Contains(signal)), $"the signal {signal}");
     }
 
+    public Task WaitForAsync<TNotification>(Func<TNotification, bool> isIt)
+    {
+        return Eventually.WaitUntilAsync(() => _signals.OfType<TNotification>().Any(isIt), $"a signal {typeof(TNotification).Name}");
+    }
+
     public Task WaitUntilClosedAsync()
     {
         return _closed.Task.WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
@@ -77,10 +82,5 @@ public sealed class HubListener : IAsyncDisposable
     private async Task WaitUntilTheHubKnowsItAsync()
     {
         await Assert.ThrowsAsync<HubException>(() => _connection.InvokeAsync("NoSuchMethod", TestContext.Current.CancellationToken));
-    }
-
-    private void Record<TNotification>(string method) where TNotification : notnull
-    {
-        _connection.On<TNotification>(method, notification => _signals.Enqueue(notification));
     }
 }

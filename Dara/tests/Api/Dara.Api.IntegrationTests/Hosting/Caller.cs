@@ -29,6 +29,13 @@ public sealed record Caller(HttpClient Http)
 
     public Task<Answer> PostAsync(string path, object? body = null) => SendAsync(HttpMethod.Post, path, body);
 
+    public async Task<T> CreateAsync<T>(string path, object body)
+    {
+        var answer = await PostAsync(path, body);
+        answer.ShouldBe(201);
+        return answer.Read<T>();
+    }
+
     public Task<Answer> PutAsync(string path, object body) => SendAsync(HttpMethod.Put, path, body);
 
     public Task<Answer> PatchAsync(string path, object body) => SendAsync(HttpMethod.Patch, path, body);
