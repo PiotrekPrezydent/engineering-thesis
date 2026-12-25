@@ -1,5 +1,4 @@
 using Dara.BuildingBlocks.Application.Queries;
-using Dara.Modules.Identity.Domain.Clients;
 
 namespace Dara.Modules.Identity.Application.Clients.Queries.GetRecentlyRevokedClients;
 

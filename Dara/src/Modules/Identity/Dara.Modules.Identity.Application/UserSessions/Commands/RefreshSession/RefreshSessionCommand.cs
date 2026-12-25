@@ -1,6 +1,5 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.Modules.Identity.Application.Results;
-using Dara.Modules.Identity.Domain.UserSessions.RefreshTokens;
 
 namespace Dara.Modules.Identity.Application.UserSessions.Commands.RefreshSession;
 

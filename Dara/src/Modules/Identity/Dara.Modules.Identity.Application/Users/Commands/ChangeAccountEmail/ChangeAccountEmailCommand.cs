@@ -1,5 +1,4 @@
 using Dara.BuildingBlocks.Application.Commands;
-using Dara.Modules.Identity.Domain.Users;
 
 namespace Dara.Modules.Identity.Application.Users.Commands.ChangeAccountEmail;
 

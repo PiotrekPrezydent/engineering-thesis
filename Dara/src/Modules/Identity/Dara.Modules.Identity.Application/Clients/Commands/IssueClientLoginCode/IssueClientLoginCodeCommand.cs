@@ -1,7 +1,5 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.Modules.Identity.Application.Results;
-using Dara.Modules.Identity.Domain.Clients;
-using Dara.Modules.Identity.Domain.Users;
 
 namespace Dara.Modules.Identity.Application.Clients.Commands.IssueClientLoginCode;
 
