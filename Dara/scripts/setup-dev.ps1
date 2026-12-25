@@ -28,12 +28,17 @@ function Say([string]$text) { Write-Host "$prefix$text" }
 
 function New-RandomText([int]$length) {
     $chars = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-    $bytes = New-Object byte[] $length
+    # a byte from the limit up is drawn again, else the first characters would come more often (GetInt32 of the generator
+    # is missing in windows powershell)
+    $limit = 256 - 256 % $chars.Length
+    $byte = New-Object byte[] 1
     $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
-    $rng.GetBytes($bytes)
-    $rng.Dispose()
     $text = ''
-    foreach ($b in $bytes) { $text += $chars[$b % $chars.Length] }
+    while ($text.Length -lt $length) {
+        $rng.GetBytes($byte)
+        if ($byte[0] -lt $limit) { $text += $chars[$byte[0] % $chars.Length] }
+    }
+    $rng.Dispose()
     return $text
 }
 
