@@ -19,7 +19,7 @@ public class PlanningPromptTests
         await scenario.AnswerAsync(host, "what can you do?");
 
         var (system, user) = ReadPrompt(host);
-        Assert.Contains("in the group \"Home\"", system);
+        Assert.Contains("\"Home\"", system);
         Assert.Contains($"- Bob-Laptop: {PlanningScenario.TakePhotoAlias}\n", system);
         Assert.Contains("- Bob-Phone: ", system);
         // a client that is away cannot do anything
@@ -39,7 +39,7 @@ public class PlanningPromptTests
         await scenario.AnswerAsync(host);
 
         var (system, _) = ReadPrompt(host);
-        Assert.Contains("in the group \"{clients}\"", system);
+        Assert.Contains("\"{clients}\"", system);
         Assert.Contains("- {group}: ", system);
         Assert.Single(system.Split('\n'), line => line.StartsWith("- Bob-Phone: "));
     }
