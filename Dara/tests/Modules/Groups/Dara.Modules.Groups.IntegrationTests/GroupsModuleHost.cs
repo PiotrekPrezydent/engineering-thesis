@@ -5,17 +5,20 @@ using Dara.BuildingBlocks.Application.Queries;
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
-using Dara.BuildingBlocks.Integration;
+using Dara.BuildingBlocks.Integration.AccessControl;
 using Dara.Modules.Authorization.Infrastructure;
 using Dara.Modules.Groups.Application;
 using Dara.Modules.Groups.Application.Ports;
 using Dara.Modules.Groups.Infrastructure;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
+using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
 using Dara.Modules.Groups.Infrastructure.MemberToolCalls.Workers;
 using Dara.Modules.Groups.Integration.AgentRuns;
 using Dara.Modules.Groups.Integration.GroupMessages;
+using Dara.Modules.Groups.Integration.Groups;
 using Dara.Modules.Groups.Integration.MemberToolCalls;
 using Dara.Modules.Groups.IntegrationTests.Fakes;
+using Dara.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -23,51 +26,61 @@ using Microsoft.Extensions.Hosting;
 
 namespace Dara.Modules.Groups.IntegrationTests;
 
-// the groups module alone with its outbox, inbox and timeout loops and a scripted model, it keeps every event of a run it
-// publishes; the graph builder is the one of authorization, but nothing builds it, so the relations are not checked here
+// the groups module alone with its outbox, inbox and timeout loops and a scripted model, it keeps every event it publishes;
+// the graph builder is the one of authorization, but nothing builds it, so no permission is checked here
 public class GroupsModuleHost : IAsyncDisposable
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
-    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(25);
-
     private readonly IReadOnlyList<IHostedService> _workers;
-    private readonly PublishedEvents _published = new();
 
     // no connection string keeps the module in memory; retries in milliseconds, so a test with a failing handler does not
     // wait seconds; a random key for the api keys of the accounts
-    private static IConfiguration CreateConfiguration(GroupsCompositionRoot root) => new ConfigurationBuilder()
-        .AddInMemoryCollection(new Dictionary<string, string?>
+    private static IConfiguration CreateConfiguration(GroupsCompositionRoot root, string? allowedPrivateHost)
+    {
+        var section = $"Modules:{root.GetModuleName()}";
+        var settings = new Dictionary<string, string?>
         {
             ["Messaging:Retry:BaseDelay"] = "00:00:00.010",
             ["Messaging:Retry:MaxDelay"] = "00:00:00.200",
-            [$"Modules:{root.GetModuleName()}:ApiKeyProtection:Key"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
-        })
-        .Build();
+            [$"{section}:ApiKeyProtection:Key"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+        };
+        if (allowedPrivateHost is not null)
+            settings[$"{section}:Outbound:AllowedPrivateHosts:0"] = allowedPrivateHost;
+
+        return new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+    }
 
     public InMemoryEventBus EventBus { get; } = new();
     public GroupsCompositionRoot Root { get; }
     public ScriptedChatClientProvider Model { get; }
     public FakeClientConnections Connections { get; } = new();
+    public PublishedEvents Published { get; } = new();
 
-    public IReadOnlyList<IIntegrationEvent> Published => _published.Snapshot();
-
-    private GroupsModuleHost(ScriptedChatClientProvider model, TimeProvider? timeoutClock)
+    private GroupsModuleHost(ScriptedChatClientProvider model, GroupsHostSettings settings)
     {
         Model = model;
-        var generatorOptions = new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5);
-        Root = timeoutClock is null
-            ? new GroupsCompositionRoot(Connections, [model], generatorOptions)
-            : new RootWithTimeoutClock(Connections, model, generatorOptions, timeoutClock);
+        var generatorOptions = new ExecutionPlanGeneratorOptions(settings.ModelTimeoutSeconds);
+        IReadOnlyList<IChatClientProvider>? providers = settings.RealProviders ? null : [model];
+        Root = settings.TimeoutClock is null
+            ? new GroupsCompositionRoot(Connections, providers, generatorOptions)
+            : new RootWithTimeoutClock(Connections, providers, generatorOptions, settings.TimeoutClock);
 
-        Root.Initialize(CreateConfiguration(Root), EventBus, AuthorizationCompositionRoot.GetBuilder());
-        EventBus.Subscribe<AgentRunStartedIntegrationEvent>(_published);
-        EventBus.Subscribe<ExecutionPlanCreatedIntegrationEvent>(_published);
-        EventBus.Subscribe<ExecutionPlanGenerationFailedIntegrationEvent>(_published);
-        EventBus.Subscribe<AgentRunStatusChangedIntegrationEvent>(_published);
-        EventBus.Subscribe<PlanStepStatusChangedIntegrationEvent>(_published);
-        EventBus.Subscribe<AgentRunEndedIntegrationEvent>(_published);
-        EventBus.Subscribe<ToolCallAssignedIntegrationEvent>(_published);
-        EventBus.Subscribe<GroupMessageSentIntegrationEvent>(_published);
+        Root.Initialize(CreateConfiguration(Root, settings.AllowedPrivateHost), EventBus, AuthorizationCompositionRoot.GetBuilder());
+        Published
+            .Record<GroupCreatedIntegrationEvent>(EventBus)
+            .Record<GroupDeletedIntegrationEvent>(EventBus)
+            .Record<GroupAgentChangedIntegrationEvent>(EventBus)
+            .Record<MemberJoinedGroupIntegrationEvent>(EventBus)
+            .Record<MemberLeftGroupIntegrationEvent>(EventBus)
+            .Record<MemberRemovedFromGroupIntegrationEvent>(EventBus)
+            .Record<GroupMessageSentIntegrationEvent>(EventBus)
+            .Record<AgentRunStartedIntegrationEvent>(EventBus)
+            .Record<ExecutionPlanCreatedIntegrationEvent>(EventBus)
+            .Record<ExecutionPlanGenerationFailedIntegrationEvent>(EventBus)
+            .Record<AgentRunStatusChangedIntegrationEvent>(EventBus)
+            .Record<PlanStepStatusChangedIntegrationEvent>(EventBus)
+            .Record<AgentRunEndedIntegrationEvent>(EventBus)
+            .Record<ToolCallAssignedIntegrationEvent>(EventBus)
+            .Record<RelationTuplesChangedIntegrationEvent>(EventBus);
 
         // the outbox, inbox, internal commands and timeout workers of the module, started and stopped by this host
         using (var scope = Root.CreateScope())
@@ -75,17 +88,25 @@ public class GroupsModuleHost : IAsyncDisposable
     }
 
     public static Task<GroupsModuleHost> StartAsync(CancellationToken cancellationToken, params ScriptedRound[] rounds) =>
-        StartAsync(cancellationToken, null, rounds);
+        StartAsync(cancellationToken, new GroupsHostSettings(), rounds);
 
-    // the clock is only the one of the timeout worker, the queues of the module keep the real time
-    public static async Task<GroupsModuleHost> StartAsync(CancellationToken cancellationToken, TimeProvider? timeoutClock, params ScriptedRound[] rounds)
+    public static async Task<GroupsModuleHost> StartAsync(CancellationToken cancellationToken, GroupsHostSettings settings, params ScriptedRound[] rounds)
     {
-        var host = new GroupsModuleHost(new ScriptedChatClientProvider(rounds), timeoutClock);
+        var host = new GroupsModuleHost(new ScriptedChatClientProvider(rounds), settings);
         foreach (var worker in host._workers)
             await worker.StartAsync(cancellationToken);
 
         return host;
     }
+
+    // from now on commands still work, but nothing happens after them
+    public async Task StopWorkersAsync()
+    {
+        foreach (var worker in _workers.Reverse())
+            await worker.StopAsync(CancellationToken.None);
+    }
+
+    public Task WaitForEmptyQueuesAsync() => Root.WaitForEmptyQueuesAsync(TestContext.Current.CancellationToken);
 
     // every call has its own scope, like a call of the hub
     public async Task ExecuteAsync<TCommand>(TCommand command) where TCommand : ICommand
@@ -113,47 +134,15 @@ public class GroupsModuleHost : IAsyncDisposable
         return await read(scope.ServiceProvider.GetRequiredService<IReadModel>());
     }
 
-    public async Task<TEvent> WaitForPublishedAsync<TEvent>(Func<TEvent, bool> match, string description) where TEvent : IIntegrationEvent
-    {
-        TEvent? found = default;
-        await WaitUntilAsync(() =>
-        {
-            found = Published.OfType<TEvent>().FirstOrDefault(match);
-            return Task.FromResult(found is not null);
-        }, description);
-
-        return found!;
-    }
-
-    // polls the condition until it holds, fails with the description when the timeout passes
-    public static async Task WaitUntilAsync(Func<Task<bool>> condition, string description)
-    {
-        using var timeoutCts = new CancellationTokenSource(Timeout);
-
-        while (!await condition())
-        {
-            try
-            {
-                await Task.Delay(PollInterval, timeoutCts.Token);
-            }
-            catch (OperationCanceledException)
-            {
-                throw new TimeoutException($"not met within {Timeout.TotalSeconds} s: {description}");
-            }
-        }
-    }
-
     public async ValueTask DisposeAsync()
     {
-        foreach (var worker in _workers.Reverse())
-            await worker.StopAsync(CancellationToken.None);
-
+        await StopWorkersAsync();
         await Root.DisposeAsync();
     }
 
     // the module names its settings after the assembly of its root, so they have another name here than in the module itself
-    private class RootWithTimeoutClock(IClientConnections connections, ScriptedChatClientProvider model, ExecutionPlanGeneratorOptions generatorOptions,
-        TimeProvider clock) : GroupsCompositionRoot(connections, [model], generatorOptions)
+    private class RootWithTimeoutClock(IClientConnections connections, IReadOnlyList<IChatClientProvider>? providers,
+        ExecutionPlanGeneratorOptions generatorOptions, TimeProvider clock) : GroupsCompositionRoot(connections, providers, generatorOptions)
     {
         protected override void ConfigureServices(IServiceCollection services)
         {
@@ -176,43 +165,5 @@ public class GroupsModuleHost : IAsyncDisposable
         public void Disconnect(Guid clientId) => _connected.TryRemove(clientId, out _);
 
         public bool IsConnected(Guid clientId) => _connected.ContainsKey(clientId);
-    }
-
-    // the outbox loop publishes on its own thread
-    private class PublishedEvents :
-        IIntegrationEventHandler<AgentRunStartedIntegrationEvent>,
-        IIntegrationEventHandler<ExecutionPlanCreatedIntegrationEvent>,
-        IIntegrationEventHandler<ExecutionPlanGenerationFailedIntegrationEvent>,
-        IIntegrationEventHandler<AgentRunStatusChangedIntegrationEvent>,
-        IIntegrationEventHandler<PlanStepStatusChangedIntegrationEvent>,
-        IIntegrationEventHandler<AgentRunEndedIntegrationEvent>,
-        IIntegrationEventHandler<ToolCallAssignedIntegrationEvent>,
-        IIntegrationEventHandler<GroupMessageSentIntegrationEvent>
-    {
-        private readonly List<IIntegrationEvent> _events = new();
-        private readonly Lock _lock = new();
-
-        public Task HandleAsync(AgentRunStartedIntegrationEvent integrationEvent) => Add(integrationEvent);
-        public Task HandleAsync(ExecutionPlanCreatedIntegrationEvent integrationEvent) => Add(integrationEvent);
-        public Task HandleAsync(ExecutionPlanGenerationFailedIntegrationEvent integrationEvent) => Add(integrationEvent);
-        public Task HandleAsync(AgentRunStatusChangedIntegrationEvent integrationEvent) => Add(integrationEvent);
-        public Task HandleAsync(PlanStepStatusChangedIntegrationEvent integrationEvent) => Add(integrationEvent);
-        public Task HandleAsync(AgentRunEndedIntegrationEvent integrationEvent) => Add(integrationEvent);
-        public Task HandleAsync(ToolCallAssignedIntegrationEvent integrationEvent) => Add(integrationEvent);
-        public Task HandleAsync(GroupMessageSentIntegrationEvent integrationEvent) => Add(integrationEvent);
-
-        public IReadOnlyList<IIntegrationEvent> Snapshot()
-        {
-            lock (_lock)
-                return _events.ToList();
-        }
-
-        private Task Add(IIntegrationEvent integrationEvent)
-        {
-            lock (_lock)
-                _events.Add(integrationEvent);
-
-            return Task.CompletedTask;
-        }
     }
 }

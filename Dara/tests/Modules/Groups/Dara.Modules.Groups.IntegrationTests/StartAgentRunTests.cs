@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Dara.BuildingBlocks.Domain.Exceptions;
-using Dara.Modules.Groups.Application.GroupMessages.Commands.SendGroupMessage;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.Groups.Rules;
 using Dara.Modules.Groups.Integration.AgentRuns;
@@ -17,12 +16,12 @@ public class StartAgentRunTests
         await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, Text("nothing to do"));
         var scenario = await PlanningScenario.CreateAsync(host);
 
-        var chat = await SendAsync(host, scenario, scenario.PhoneId, MessageChannel.Chat, "talk, not a prompt");
-        var prompt = await SendAsync(host, scenario, scenario.PhoneId, MessageChannel.Agent, "  take a photo  ");
+        var chat = await scenario.SendAsync(host, scenario.PhoneId, MessageChannel.Chat, "talk, not a prompt");
+        var prompt = await scenario.SendAsync(host, scenario.PhoneId, MessageChannel.Agent, "  take a photo  ");
 
         Assert.Null(chat.AgentRunId);
         Assert.NotNull(prompt.AgentRunId);
-        var started = await host.WaitForPublishedAsync<AgentRunStartedIntegrationEvent>(e => e.MessageId == prompt.MessageId, "run of the prompt");
+        var started = await host.Published.WaitForAsync<AgentRunStartedIntegrationEvent>(e => e.MessageId == prompt.MessageId, "run of the prompt");
 
         var run = Assert.Single(await scenario.ReadRunsAsync(host));
         Assert.Equal((prompt.AgentRunId, started.AgentRunId), (run.Id.Value, run.Id.Value));
@@ -37,7 +36,7 @@ public class StartAgentRunTests
         var scenario = await PlanningScenario.CreateAsync(host);
         host.Connections.Disconnect(scenario.LaptopId);
 
-        await SendAsync(host, scenario, scenario.PhoneId, MessageChannel.Agent, "take a photo");
+        await scenario.SendAsync(host, scenario.PhoneId, MessageChannel.Agent, "take a photo");
 
         var run = Assert.Single(await scenario.ReadRunsAsync(host));
         Assert.Equal("Bob-Phone", run.AuthorName);
@@ -56,7 +55,7 @@ public class StartAgentRunTests
         var scenario = await PlanningScenario.CreateAsync(host);
 
         var exception = await Assert.ThrowsAsync<BusinessRuleValidationException>(() =>
-            SendAsync(host, scenario, scenario.StrangerId, MessageChannel.Agent, "take a photo"));
+            scenario.SendAsync(host, scenario.StrangerId, MessageChannel.Agent, "take a photo"));
 
         Assert.IsType<OnlyActualGroupMemberCanSendMessageRule>(exception.BrokenRule);
         Assert.Empty(await scenario.ReadRunsAsync(host));
@@ -70,17 +69,11 @@ public class StartAgentRunTests
         var scenario = await PlanningScenario.CreateAsync(host, withAgent: false);
 
         var exception = await Assert.ThrowsAsync<BusinessRuleValidationException>(() =>
-            SendAsync(host, scenario, scenario.PhoneId, MessageChannel.Agent, "take a photo"));
+            scenario.SendAsync(host, scenario.PhoneId, MessageChannel.Agent, "take a photo"));
 
         Assert.IsType<AgentMustBeConfiguredRule>(exception.BrokenRule);
         Assert.Empty(await scenario.ReadRunsAsync(host));
         // the only message is the one about the laptop that joined
         Assert.Equal(0, await host.ReadAsync(read => read.Query<GroupMessage>().CountAsync(m => m.Channel == MessageChannel.Agent)));
-    }
-
-    public static Task<SendGroupMessageResult> SendAsync(GroupsModuleHost host, PlanningScenario scenario, Guid authorId,
-        MessageChannel channel, string text)
-    {
-        return host.ExecuteAsync<SendGroupMessageCommand, SendGroupMessageResult>(new SendGroupMessageCommand(scenario.GroupId, authorId, channel, text));
     }
 }

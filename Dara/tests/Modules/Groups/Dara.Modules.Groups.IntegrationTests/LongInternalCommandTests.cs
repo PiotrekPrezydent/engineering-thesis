@@ -1,5 +1,6 @@
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands;
 using Dara.Modules.Groups.Integration.AgentRuns;
+using Dara.Testing;
 using Microsoft.EntityFrameworkCore;
 using static Dara.Modules.Groups.IntegrationTests.Fakes.ScriptedPlanningChatClient;
 
@@ -20,26 +21,26 @@ public class LongInternalCommandTests
         try
         {
             firstRunId = await StartRunAsync(host, first);
-            await GroupsModuleHost.WaitUntilAsync(() => Task.FromResult(host.Model.Client.Requests.Count == 1), "first generation waits for the model");
+            await Eventually.WaitUntilAsync(() => host.Model.Client.Requests.Count == 1, "first generation waits for the model");
 
             // another generation runs while the first one is still waiting for the model, the limit of model calls is two
             var secondRunId = await StartRunAsync(host, second);
             Assert.NotEqual(firstRunId, secondRunId);
             Assert.False(await IsGenerationProcessedAsync(host, firstRunId));
-            Assert.DoesNotContain(host.Published.OfType<ExecutionPlanCreatedIntegrationEvent>(), e => e.AgentRunId == firstRunId);
+            Assert.DoesNotContain(host.Published.Of<ExecutionPlanCreatedIntegrationEvent>(), e => e.AgentRunId == firstRunId);
         }
         finally
         {
             gate.TrySetResult();
         }
 
-        await host.WaitForPublishedAsync<ExecutionPlanCreatedIntegrationEvent>(e => e.AgentRunId == firstRunId, "plan of the first run after the model answers");
+        await host.Published.WaitForAsync<ExecutionPlanCreatedIntegrationEvent>(e => e.AgentRunId == firstRunId, "plan of the first run after the model answers");
     }
 
     private static async Task<Guid> StartRunAsync(GroupsModuleHost host, PlanningScenario scenario)
     {
-        var runId = await GenerateExecutionPlanTests.StartAsync(host, scenario, "take a photo on my laptop");
-        await host.WaitForPublishedAsync<AgentRunStartedIntegrationEvent>(e => e.AgentRunId == runId, "started run");
+        var runId = await scenario.StartRunAsync(host, "take a photo on my laptop");
+        await host.Published.WaitForAsync<AgentRunStartedIntegrationEvent>(e => e.AgentRunId == runId, "started run");
         return runId;
     }
 

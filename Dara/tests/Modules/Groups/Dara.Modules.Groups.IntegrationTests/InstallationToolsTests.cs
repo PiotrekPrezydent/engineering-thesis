@@ -5,6 +5,7 @@ using Dara.Modules.Groups.Domain.Types;
 using Dara.Modules.Plugins.Integration.Installations;
 using Dara.Modules.Plugins.Integration.Tools;
 using Dara.Modules.Plugins.Integration.Types;
+using Dara.Testing;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Groups.IntegrationTests;
@@ -39,7 +40,7 @@ public class InstallationToolsTests
         var tool = new ToolDto("Camera.TakePhoto", "Takes a photo", [quality], new TypeDto("string", true));
 
         await host.EventBus.PublishAsync(State(clientId, installationId, 1, tool));
-        await GroupsModuleHost.WaitUntilAsync(async () => (await ToolsAsync(host, clientId)).Count == 1, "the tool reaches the member");
+        await Eventually.WaitUntilAsync(async () => (await ToolsAsync(host, clientId)).Count == 1, "the tool reaches the member");
 
         // the client was not registered here yet, so the member waits for its name
         var member = (await ReadAsync(host, clientId))!;

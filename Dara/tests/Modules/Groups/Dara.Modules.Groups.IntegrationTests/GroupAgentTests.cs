@@ -1,4 +1,3 @@
-using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Groups.Application.AgentOwners.Commands.AddAgentConfiguration;
 using Dara.Modules.Groups.Application.AgentOwners.Commands.RemoveAgentConfiguration;
 using Dara.Modules.Groups.Application.AgentOwners.Queries.Dtos;
@@ -7,6 +6,8 @@ using Dara.Modules.Groups.Application.Groups.Commands.ChooseGroupAgent;
 using Dara.Modules.Groups.Application.Groups.Queries.Dtos;
 using Dara.Modules.Groups.Application.Groups.Queries.GetGroupAgent;
 using Dara.Modules.Groups.Domain.Groups.Rules;
+using Dara.Testing;
+using static Dara.Testing.BusinessRuleAssert;
 
 namespace Dara.Modules.Groups.IntegrationTests;
 
@@ -57,18 +58,12 @@ public class GroupAgentTests
 
         await host.ExecuteAsync(new RemoveAgentConfigurationCommand(scenario.BobId, scenario.ConfigurationId));
 
-        await GroupsModuleHost.WaitUntilAsync(async () => (await GetAsync(host, scenario.GroupId))!.AgentConfigurationId is null,
+        await Eventually.WaitUntilAsync(async () => (await GetAsync(host, scenario.GroupId))!.AgentConfigurationId is null,
             "the group lost its agent");
     }
 
     private static Task<GroupAgentDto?> GetAsync(GroupsModuleHost host, Guid groupId)
     {
         return host.QueryAsync<GetGroupAgentQuery, GroupAgentDto?>(new GetGroupAgentQuery(groupId));
-    }
-
-    private static async Task AssertBrokenAsync<TRule>(Func<Task> action)
-    {
-        var exception = await Assert.ThrowsAsync<BusinessRuleValidationException>(action);
-        Assert.IsType<TRule>(exception.BrokenRule);
     }
 }
