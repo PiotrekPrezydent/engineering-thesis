@@ -181,15 +181,6 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot, IDispo
             builder.WithConcurrencyLimits(limits);
     }
 
-    class InboxWriterIntegrationEventRegistrator(IModuleCompositionRoot compositionRoot, IEventBus eventBus) : ITypeKeyAction<IIntegrationEvent>
-    {
-        public void Execute<TType>(ITypeKey<IIntegrationEvent> typeKey) where TType : IIntegrationEvent
-        {
-            var handler = new InboxWriterIntegrationEventHandler<TType>(compositionRoot);
-            eventBus.Subscribe(handler);
-        }
-    }
-
     protected virtual void OnServiceProviderCreated(IServiceProvider serviceProvider)
     {
     }

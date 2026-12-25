@@ -36,7 +36,7 @@ public class InternalCommandsBackgroundWorker : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger.LogInformation("SERVICE STARTED");
+        _logger.LogInformation("Internal commands worker started");
 
         try
         {

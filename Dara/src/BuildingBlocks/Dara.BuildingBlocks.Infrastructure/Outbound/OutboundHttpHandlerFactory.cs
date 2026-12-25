@@ -46,7 +46,7 @@ public sealed class OutboundHttpHandlerFactory
         var addresses = await Dns.GetHostAddressesAsync(host, cancellationToken);
         if (_policy.FindRefused(host, port, addresses) is { } refused)
         {
-            _logger.LogWarning("CONNECTION TO {Host}:{Port} REFUSED, {Address} IS NOT PUBLIC AND NOT ALLOWED", host, port, refused);
+            _logger.LogWarning("Connection to {Host}:{Port} refused, {Address} is not public and not allowed", host, port, refused);
             throw new OutboundAddressRefusedException();
         }
 

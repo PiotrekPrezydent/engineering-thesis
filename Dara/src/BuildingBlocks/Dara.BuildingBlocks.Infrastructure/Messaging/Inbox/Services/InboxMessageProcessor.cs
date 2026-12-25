@@ -38,7 +38,7 @@ public class InboxMessageProcessor : IInboxMessageProcessor
         if (message == null || message.ProcessedDate != null || message.ParkedAt != null)
             return;
         
-        _logger.LogDebug($"STARTING PROCESSING MESSAGE: {messageId} \n\tWITH TYPE: {message.Type} \n\tWITH CONTENT: {message.Content}");
+        _logger.LogDebug("Processing message {MessageId} {MessageType}: {Content}", messageId, message.Type, message.Content);
         
         var integrationEvent = MessageContentReader.Read<IIntegrationEvent>(message.Type, message.Content, _typeMapper.GetTypeForMessageWithTypeName);
         
@@ -48,7 +48,7 @@ public class InboxMessageProcessor : IInboxMessageProcessor
         
         await _context.SaveChangesAsync(CancellationToken.None);
         
-        _logger.LogDebug($"PROCESSED MESSAGE {messageId} IN {(message.ProcessedDate! - message.OccurredOn).Value.TotalSeconds}");
+        _logger.LogDebug("Processed message {MessageId} {Seconds} s after its event", messageId, (message.ProcessedDate! - message.OccurredOn).Value.TotalSeconds);
     }
 
     public async Task RecordFailureAsync(Guid messageId, Exception error, CancellationToken ct)
@@ -61,9 +61,9 @@ public class InboxMessageProcessor : IInboxMessageProcessor
         await _context.SaveChangesAsync(ct);
 
         if (message.ParkedAt != null)
-            _logger.LogError(error, "MESSAGE {MessageId} {MessageType} FAILED {Attempts} TIME(S), IT IS PARKED", messageId, message.Type, message.Attempts);
+            _logger.LogError(error, "Message {MessageId} {MessageType} failed {Attempts} time(s), it is parked", messageId, message.Type, message.Attempts);
         else
-            _logger.LogWarning("MESSAGE {MessageId} {MessageType} FAILED {Attempts} TIME(S), NEXT ATTEMPT AT {NextAttemptAt:O}", messageId, message.Type, message.Attempts, message.NextAttemptAt);
+            _logger.LogWarning("Message {MessageId} {MessageType} failed {Attempts} time(s), next attempt at {NextAttemptAt:O}", messageId, message.Type, message.Attempts, message.NextAttemptAt);
     }
 
     async Task DispatchIntegrationEventAsync<TIntegrationEvent>(TIntegrationEvent integrationEvent) where TIntegrationEvent : IIntegrationEvent

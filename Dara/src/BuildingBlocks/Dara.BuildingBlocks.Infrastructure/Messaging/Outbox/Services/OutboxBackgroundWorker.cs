@@ -33,7 +33,7 @@ public class OutboxBackgroundWorker : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger.LogInformation("SERVICE STARTED");
+        _logger.LogInformation("Outbox worker started");
 
         try
         {
@@ -150,7 +150,8 @@ public class OutboxBackgroundWorker : BackgroundService
 
     public override void Dispose()
     {
-        _logger.LogDebug($"DISPOSING OUTBOX BACKGROUND WORKER \n\tMAIN LOOPS: {_outboxWorkerLoops} \n\tPROCESSOR CALLS: {_outboxProcessorCalls} \n\tTIMEOUTS: {_outboxTimeoutCount}");
+        _logger.LogDebug("Outbox worker stopped after {Loops} loops, {ProcessorCalls} processor calls and {Timeouts} timeouts",
+            _outboxWorkerLoops, _outboxProcessorCalls, _outboxTimeoutCount);
         base.Dispose();
     }
 }

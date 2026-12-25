@@ -74,7 +74,7 @@ public class ProcessedMessagesCleaner : BackgroundService
         var inbox = await DeleteAsync(context.Set<InboxMessage>(), now - _retention.Inbox, stoppingToken);
 
         if (outbox + commands + inbox > 0)
-            _logger.LogInformation("DELETED PROCESSED MESSAGES: {Outbox} outbox, {Inbox} inbox, {Commands} internal commands", outbox, inbox, commands);
+            _logger.LogInformation("Deleted processed messages: {Outbox} outbox, {Inbox} inbox, {Commands} internal commands", outbox, inbox, commands);
     }
 
     // the oldest first, in small batches, each in its own transaction, so the workers never wait long for the table; a

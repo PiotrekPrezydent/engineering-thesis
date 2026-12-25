@@ -37,7 +37,7 @@ public class InternalCommandProcessor : IInternalCommandProcessor
         if (command == null || command.ProcessedDate != null || command.ParkedAt != null)
             return;
 
-        _logger.LogDebug("STARTING INTERNAL COMMAND {CommandId} {CommandType}, attempt {Attempt}", commandId, command.Type, command.Attempts + 1);
+        _logger.LogDebug("Processing internal command {CommandId} {CommandType}, attempt {Attempt}", commandId, command.Type, command.Attempts + 1);
 
         var payload = MessageContentReader.Read<ICommand>(command.Type, command.Data, _typeMapper.GetTypeForCommandWithTypeName);
 
@@ -49,7 +49,7 @@ public class InternalCommandProcessor : IInternalCommandProcessor
         // a handler without the unit of work decorator; nothing to save after a committed handler
         await _context.SaveChangesAsync(CancellationToken.None);
 
-        _logger.LogDebug("PROCESSED INTERNAL COMMAND {CommandId} {CommandType}", commandId, command.Type);
+        _logger.LogDebug("Processed internal command {CommandId} {CommandType}", commandId, command.Type);
     }
 
     public async Task RecordFailureAsync(Guid commandId, Exception error, CancellationToken ct)
@@ -63,9 +63,9 @@ public class InternalCommandProcessor : IInternalCommandProcessor
 
         // the later commands with the ordering key of a parked one go on
         if (command.ParkedAt != null)
-            _logger.LogError(error, "INTERNAL COMMAND {CommandId} {CommandType} FAILED {Attempts} TIME(S), IT IS PARKED", commandId, command.Type, command.Attempts);
+            _logger.LogError(error, "Internal command {CommandId} {CommandType} failed {Attempts} time(s), it is parked", commandId, command.Type, command.Attempts);
         else
-            _logger.LogWarning("INTERNAL COMMAND {CommandId} {CommandType} FAILED {Attempts} TIME(S), NEXT ATTEMPT AT {NextAttemptAt:O}", commandId, command.Type, command.Attempts, command.NextAttemptAt);
+            _logger.LogWarning("Internal command {CommandId} {CommandType} failed {Attempts} time(s), next attempt at {NextAttemptAt:O}", commandId, command.Type, command.Attempts, command.NextAttemptAt);
     }
 
     // dynamic gives the runtime type of the command, so the container finds its handler
