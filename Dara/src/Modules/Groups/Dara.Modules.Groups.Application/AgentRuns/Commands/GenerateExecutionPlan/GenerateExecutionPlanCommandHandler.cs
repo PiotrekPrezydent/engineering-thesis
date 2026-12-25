@@ -12,8 +12,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Groups.Application.AgentRuns.Commands.GenerateExecutionPlan;
 
-// no transaction is open while the model answers, the run changes once after it; the author may cancel in the meantime, then the
-// save of this run fails on its row version and the retry finds the run no longer generating
+// no transaction is open while the model answers, the run changes once after it. The run is read again after the answer, so a
+// cancel in the meantime is seen; one between that read and the save fails the save on the row version, and the retry finds the
+// run no longer generating
 public class GenerateExecutionPlanCommandHandler : ICommandHandler<GenerateExecutionPlanCommand>
 {
     private readonly IAgentRunRepository _agentRuns;
@@ -34,45 +35,23 @@ public class GenerateExecutionPlanCommandHandler : ICommandHandler<GenerateExecu
 
     public async Task HandleAsync(GenerateExecutionPlanCommand command)
     {
-        var agentRun = await _agentRuns.GetByIdAsync(new AgentRunId(command.AgentRunId));
+        var id = new AgentRunId(command.AgentRunId);
+
+        // without tracking: a run tracked before the call would hide what was saved during it
+        var asked = await _readModel.Query<AgentRun>().SingleOrDefaultAsync(r => r.Id == id) ?? throw new EntityNotFoundException("AgentRun", id);
 
         // a repeated command does not call the model again
-        if (!agentRun.IsGeneratingPlan())
+        if (!asked.IsGeneratingPlan())
             return;
 
-        // the run keeps only the id of the key, a key removed since the start ends the run
-        var configuration = agentRun.Configuration;
-        string? apiKey = null;
-        if (configuration.ApiKeyId is { } apiKeyId)
+        var result = await GenerateAsync(asked);
+
+        var agentRun = await _agentRuns.GetByIdAsync(id);
+        if (!agentRun.IsGeneratingPlan())
         {
-            var agentOwner = await _agentOwners.FindByIdAsync(configuration.AgentOwnerId);
-            if (agentOwner?.FindApiKey(apiKeyId) is not { } key)
-            {
-                agentRun.FailPlanGeneration("the api key of the agent configuration was removed", usage: null);
-                return;
-            }
-
-            // a key encrypted with another server key never becomes readable, a retry would not help
-            try
-            {
-                apiKey = _apiKeyProtector.Unprotect(key.EncryptedKey);
-            }
-            catch (CryptographicException)
-            {
-                agentRun.FailPlanGeneration("the api key cannot be read, enter it again", usage: null);
-                return;
-            }
-        }
-
-        var request = new PlanGenerationRequest(await ReadPromptAsync(agentRun.MessageId), agentRun.AuthorName, configuration, apiKey,
-            agentRun.Group);
-
-        // the generator has its own time limit
-        var result = await _generator.GenerateAsync(request, CancellationToken.None);
-
-        // the object in memory does not see a cancel saved during the call, the row version does
-        if (!agentRun.IsGeneratingPlan())
+            agentRun.RecordUsage(result.Usage);
             return;
+        }
 
         switch (result)
         {
@@ -93,6 +72,35 @@ public class GenerateExecutionPlanCommandHandler : ICommandHandler<GenerateExecu
                 agentRun.FailPlanGeneration(failed.Reason, failed.Usage);
                 break;
         }
+    }
+
+    private async Task<PlanGenerationResult> GenerateAsync(AgentRun agentRun)
+    {
+        // the run keeps only the id of the key, a key removed since the start ends the run
+        var configuration = agentRun.Configuration;
+        string? apiKey = null;
+        if (configuration.ApiKeyId is { } apiKeyId)
+        {
+            var agentOwner = await _agentOwners.FindByIdAsync(configuration.AgentOwnerId);
+            if (agentOwner?.FindApiKey(apiKeyId) is not { } key)
+                return new PlanGenerationFailed("the api key of the agent configuration was removed", TokenUsage.None);
+
+            // a key encrypted with another server key never becomes readable, a retry would not help
+            try
+            {
+                apiKey = _apiKeyProtector.Unprotect(key.EncryptedKey);
+            }
+            catch (CryptographicException)
+            {
+                return new PlanGenerationFailed("the api key cannot be read, enter it again", TokenUsage.None);
+            }
+        }
+
+        var request = new PlanGenerationRequest(await ReadPromptAsync(agentRun.MessageId), agentRun.AuthorName, configuration, apiKey,
+            agentRun.Group);
+
+        // the generator has its own time limit
+        return await _generator.GenerateAsync(request, CancellationToken.None);
     }
 
     // the prompt is the text of the member in the agent channel, the message never changes

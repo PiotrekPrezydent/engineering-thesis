@@ -127,6 +127,12 @@ public class AgentRun : Entity, IAggregateRoot
         AddDomainEvent(new PlanGenerationFailedDomainEvent(Id, GroupId, AuthorId, reason));
     }
 
+    // the run ended while the model was still answering; nobody uses the answer, but the owner of the key pays for it
+    public void RecordUsage(TokenUsage usage)
+    {
+        TokenUsage = TokenUsage.Add(usage);
+    }
+
     public void ApprovePlan(MemberId deciderId)
     {
         CheckRule(new OnlyAuthorCanDecideAboutPlanRule(AuthorId, deciderId));

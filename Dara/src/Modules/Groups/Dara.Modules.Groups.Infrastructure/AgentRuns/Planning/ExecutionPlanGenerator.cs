@@ -62,55 +62,56 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(_options.TimeoutSeconds));
+        var usage = new UsageMeter();
         try
         {
             using var client = provider.Create(request.ApiKey, configuration.ModelName, configuration.Endpoint);
-            return await PlanAsync(client, PlanningPrompt.CreateMessages(request, aliases), options, tools, functions, timeout.Token);
+            return await PlanAsync(client, PlanningPrompt.CreateMessages(request, aliases), options, tools, functions, usage, timeout.Token);
         }
         catch (OperationCanceledException) when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
-            return Failed($"the model did not finish the plan within {_options.TimeoutSeconds} s");
+            return Failed($"the model did not finish the plan within {_options.TimeoutSeconds} s", usage.Total);
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             var reason = ProviderFailureReason.Of(exception);
             _logger.LogWarning("plan generation failed: {Reason} ({Failure})", reason, ProviderFailureReason.Describe(exception));
-            return Failed(reason);
+            return Failed(reason, usage.Total);
         }
     }
 
     // one response of the model per iteration; the calls of a response are numbered after the calls accepted before it
     private async Task<PlanGenerationResult> PlanAsync(IChatClient client, List<ChatMessage> messages, ChatOptions options,
-        IReadOnlyList<RunTool> tools, IReadOnlyDictionary<string, PlanningToolFunction> functions, CancellationToken cancellationToken)
+        IReadOnlyList<RunTool> tools, IReadOnlyDictionary<string, PlanningToolFunction> functions, UsageMeter usage,
+        CancellationToken cancellationToken)
     {
         var calls = new List<ToolCall>();
-        var usage = TokenUsage.None;
         string? lastError = null;
 
         for (var iteration = 0; iteration < _options.MaximumIterations; iteration++)
         {
             var response = await client.GetResponseAsync(messages, options, cancellationToken);
-            usage = usage.Add(new TokenUsage(response.Usage?.InputTokenCount ?? 0, response.Usage?.OutputTokenCount ?? 0));
+            usage.Add(response);
 
             var requested = response.Messages.SelectMany(m => m.Contents.OfType<FunctionCallContent>()).ToList();
             if (requested.Count == 0)
             {
                 // a model that gives up on an error does not get a plan without the call it could not fix
                 if (lastError is not null)
-                    return new PlanGenerationFailed($"the model left a call with an error: {Shorten(lastError)}", usage);
+                    return new PlanGenerationFailed($"the model left a call with an error: {Shorten(lastError)}", usage.Total);
 
                 // the handler decides about an empty text
                 if (calls.Count == 0)
-                    return new TextAnswered(response.Text, usage);
+                    return new TextAnswered(response.Text, usage.Total);
 
-                return new PlanGenerated(calls.ToList(), usage, AnswerTemplateOf(response.Text));
+                return new PlanGenerated(calls.ToList(), usage.Total, AnswerTemplateOf(response.Text));
             }
 
             messages.AddRange(response.Messages);
             messages.Add(new ChatMessage(ChatRole.Tool, Judge(requested, tools, functions, calls, out lastError)));
         }
 
-        return new PlanGenerationFailed($"the model did not finish the plan within {_options.MaximumIterations} responses", usage);
+        return new PlanGenerationFailed($"the model did not finish the plan within {_options.MaximumIterations} responses", usage.Total);
     }
 
     // every call of the response against the calls accepted before it and the calls before it in the response; one error rejects
@@ -153,9 +154,9 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
         return string.IsNullOrWhiteSpace(text) ? null : text.Trim();
     }
 
-    private static PlanGenerationFailed Failed(string reason)
+    private static PlanGenerationFailed Failed(string reason, TokenUsage? usage = null)
     {
-        return new PlanGenerationFailed(reason, Usage: null);
+        return new PlanGenerationFailed(reason, usage ?? TokenUsage.None);
     }
 
     private static string Shorten(string text)
