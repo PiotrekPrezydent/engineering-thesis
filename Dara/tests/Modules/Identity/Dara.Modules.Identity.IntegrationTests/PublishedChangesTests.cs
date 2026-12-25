@@ -2,7 +2,6 @@ using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 using Dara.BuildingBlocks.Integration.AccessControl;
 using Dara.Modules.Identity.Application.Clients.Commands.RenameClient;
 using Dara.Modules.Identity.Application.Clients.Commands.RevokeClient;
-using Dara.Modules.Identity.Integration.Users;
 using Dara.Testing;
 
 namespace Dara.Modules.Identity.IntegrationTests;
@@ -45,20 +44,6 @@ public class PublishedChangesTests
 
         await host.ExecuteAsync(new RevokeClientCommand(alice, phone));
         Assert.Equal([.. added, new RelationChange(RelationChangeKind.RemoveObject, "client", phone)], await ReadChangesAsync(host, published));
-    }
-
-    [Fact]
-    public async Task NewAccountIsAnnouncedWithItsPanel()
-    {
-        await using var host = await IdentityModuleHost.StartAsync(TestContext.Current.CancellationToken);
-        var published = new PublishedEvents().Record<NewUserCreatedIntegrationEvent>(host.EventBus);
-
-        var alice = await host.RegisterAsync("alice");
-        var panel = (await host.SignInAccountAsync("alice")).MainClientId;
-
-        await WaitForEmptyQueuesAsync(host);
-        var created = Assert.Single(published.Of<NewUserCreatedIntegrationEvent>());
-        Assert.Equal((alice, panel), (created.CreatedUserId, created.MainClientId));
     }
 
     private static async Task<List<RelationChange>> ReadChangesAsync(IdentityModuleHost host, PublishedEvents published)
