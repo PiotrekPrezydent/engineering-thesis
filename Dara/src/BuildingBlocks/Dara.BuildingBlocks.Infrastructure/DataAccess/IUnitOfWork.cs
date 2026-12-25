@@ -4,5 +4,5 @@ namespace Dara.BuildingBlocks.Infrastructure.DataAccess;
 
 public interface IUnitOfWork
 {
-    public Task<int> CommitAsync();
+    public Task CommitAsync();
 }

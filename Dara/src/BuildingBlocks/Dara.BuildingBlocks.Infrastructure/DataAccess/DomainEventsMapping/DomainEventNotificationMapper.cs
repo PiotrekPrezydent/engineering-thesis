@@ -15,9 +15,4 @@ public class DomainEventNotificationMapper : IDomainEventNotificationMapper
             ? notificationType 
             : null;
     }
-
-    public bool HasNotificationForDomainEvent(Type domainEventType)
-    {
-        return _map.ContainsKey(domainEventType);
-    }
 }

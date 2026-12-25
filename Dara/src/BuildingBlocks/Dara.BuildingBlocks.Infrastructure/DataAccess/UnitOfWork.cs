@@ -44,7 +44,7 @@ public class UnitOfWork : IUnitOfWork
     private const int DuplicateKeyInIndex = 2601;
     private const int DuplicateKeyInConstraint = 2627;
 
-    public async Task<int> CommitAsync()
+    public async Task CommitAsync()
     {
         var notifications = new List<IDomainEventNotification<IDomainEvent>>();
         for (var round = 0; ; round++)
@@ -96,8 +96,6 @@ public class UnitOfWork : IUnitOfWork
         //fix for too many outbox calls
         if (hasNewMessages)
             _outboxSignal.Notify();
-        
-        return 0;
     }
 
     // callers outside this project do not know ef core, so a lost race gets an exception of its own
