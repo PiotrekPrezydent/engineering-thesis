@@ -6,11 +6,12 @@ namespace Dara.Analyzers.BuilderClass.Models;
 
 public abstract record TypeData(string Name, string Namespace, GenericConstraints SatisfiedGenericConstraints)
 {
-    public virtual string FullName => $"{Namespace}.{Name}";
+    // Namespace is the containing type for a nested type and empty for a type of the global namespace or an array
+    public virtual string FullName => Namespace.Length == 0 ? Name : $"{Namespace}.{Name}";
     
     public bool Match(TypeData targetType)
     {
-        return Name == targetType.Name;
+        return FullName == targetType.FullName;
     }
 
     public bool TryReplaceDataAsGenericType(TypeData targetType, string parameterName, out string typeFullNameAsGeneric, out string whereStatement)

@@ -3,6 +3,7 @@
 using System.Linq;
 using Dara.Analyzers.Common;
 using Dara.Analyzers.Extensions;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace Dara.Analyzers.BuilderClass.Models;
 
@@ -11,7 +12,14 @@ public record PropertyData(
     TypeData Type,
     EquatableArray<PropertyAttributeData> Attributes)
 {
-    public string NameAsParameter => Name.FirstCharToLower();
+    public string NameAsParameter
+    {
+        get
+        {
+            var name = Name.FirstCharToLower();
+            return SyntaxFacts.GetKeywordKind(name) == SyntaxKind.None ? name : "@" + name;
+        }
+    }
     
     public virtual bool Equals(PropertyData? other)
     {

@@ -57,7 +57,7 @@ public class BuilderMethodFactory
             $$""""
             public {{_builderClassName}} {{baseData.MethodName}}(Action<{{baseData.ParameterType}}> {{baseData.ParameterName}})
             {
-                var list = new List<{{data.CollectionParameterName}}>();
+                var list = new List<{{data.CollectionParameterName}}>({{_instanceFieldName}}.{{baseData.PropertyName}});
                 var collectionBuilder = new {{baseData.ParameterType}}(list);
                 
                 {{baseData.ParameterName}}(collectionBuilder);

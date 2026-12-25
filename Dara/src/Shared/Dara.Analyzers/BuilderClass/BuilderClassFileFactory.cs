@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -48,7 +49,7 @@ public static class BuilderClassFileFactory
             }
             """";
         
-        return new FileDeclaration(specification.ClassName, text);
+        return new FileDeclaration($"{specification.Namespace}.{specification.ClassName}", text);
     }
 
     static StringBuilder CreateCollectionPropertiesInitializationCode(PropertyData[] properties, string classInstanceFieldName)
@@ -116,7 +117,9 @@ public static class BuilderClassFileFactory
             if (obsoleteMethod != null)
             {
                 var parameterName = "T" + obsoleteMethod.NonRepeatableTypeData.Name;
-                property.Type.TryReplaceDataAsGenericType(obsoleteMethod.NonRepeatableTypeData, parameterName, out string typeGenericName, out string whereStatement);
+                if (!property.Type.TryReplaceDataAsGenericType(obsoleteMethod.NonRepeatableTypeData, parameterName, out string typeGenericName, out string whereStatement))
+                    throw new InvalidOperationException($"{obsoleteMethod.NonRepeatableTypeData.FullName} is not a part of the type of {property.Name}");
+
                 var baseData = new BaseMethodData(methodName,  property.Name, typeGenericName, property.NameAsParameter);
                 
                 result.Add(new GenericMethodData($"<{parameterName}>",whereStatement, baseData));

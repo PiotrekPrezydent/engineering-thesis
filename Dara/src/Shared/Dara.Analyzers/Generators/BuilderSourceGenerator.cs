@@ -4,6 +4,7 @@ using Dara.Analyzers.Attributes;
 using Dara.Analyzers.BuilderClass;
 using Dara.Analyzers.BuilderCollections;
 using Dara.Analyzers.Common;
+using Dara.Analyzers.Diagnostics;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 
@@ -37,7 +38,7 @@ public class BuilderSourceGenerator : IIncrementalGenerator
                 ctx.AddSource(file.FileNameWithSuffix, SourceText.From(file.Text, Encoding.UTF8)));
         
         
-        var classDeclarations = context.SyntaxProvider
+        var results = context.SyntaxProvider
             .ForAttributeWithMetadataName(
                 AttributeNames.AttributesNamespace + "." + AttributeNames.GenerateBuilderAttributeName,
                 predicate: BuilderClassParser.IsClassTarget,
@@ -45,7 +46,12 @@ public class BuilderSourceGenerator : IIncrementalGenerator
             )
             .Where(static data => data is not null);
         
-        context.RegisterSourceOutput(classDeclarations, static (spc, source) =>
+        // apart, because an edit above the class moves its diagnostics and leaves the builder as it was
+        context.RegisterSourceOutput(results.SelectMany(static (result, _) => result.Diagnostics), static (spc, diagnostic) =>
+            spc.ReportDiagnostic(diagnostic.ToDiagnostic()));
+
+        var specifications = results.Select(static (result, _) => result.Specification).Where(static specification => specification is not null);
+        context.RegisterSourceOutput(specifications, static (spc, source) =>
         {
             try
             {
@@ -54,8 +60,8 @@ public class BuilderSourceGenerator : IIncrementalGenerator
             }
             catch (Exception ex)
             {
-                spc.AddSource(source.BuilderClassName + "_ERROR.g.cs",
-                    $"/* GENERATOR FAILED: {ex.Message} \n {ex.StackTrace} */");
+                spc.ReportDiagnostic(Diagnostic.Create(BuilderDiagnostics.GenerationFailed, Location.None,
+                    $"{source.Namespace}.{source.ClassName}", ex.Message));
             }
         });
     }
