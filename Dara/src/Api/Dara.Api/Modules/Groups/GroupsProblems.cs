@@ -26,6 +26,7 @@ public static class GroupsProblems
             .Rule<OnlyActualGroupMemberCanSendMessageRule>(StatusCodes.Status403Forbidden, CommonErrorCodes.Forbidden)
             .Rule<AuthorMustBeGroupMemberRule>(StatusCodes.Status403Forbidden, CommonErrorCodes.Forbidden)
             .Rule<OnlyAuthorCanDecideAboutPlanRule>(StatusCodes.Status403Forbidden, CommonErrorCodes.Forbidden)
+            .Rule<OnlyAuthorOrGroupOwnerCanCancelRunRule>(StatusCodes.Status403Forbidden, CommonErrorCodes.Forbidden)
             // what the caller may not know about looks like an unknown resource
             .Rule<NonActualMemberCannotLeaveGroupRule>(StatusCodes.Status404NotFound, CommonErrorCodes.NotFound)
             .Rule<OnlyExecutorCanAnswerToolCallRule>(StatusCodes.Status404NotFound, CommonErrorCodes.NotFound)

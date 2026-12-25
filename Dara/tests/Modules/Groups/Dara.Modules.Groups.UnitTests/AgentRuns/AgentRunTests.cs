@@ -204,14 +204,14 @@ public class AgentRunTests
     public void AuthorCancelsAlsoBeforeThePlanAndBeforeTheDecision()
     {
         var planning = _samples.Start();
-        planning.Cancel(_samples.PhoneClient.Id);
+        planning.Cancel(_samples.PhoneClient.Id, _samples.Group.OwnerId);
 
         Assert.Equal(AgentRunStatus.Cancelled, planning.Status);
         AssertBroken<AgentRunMustBeInStatusRule>(() => planning.CreatePlan([_samples.Call("Network.Ping")], TokenUsage.None));
 
         var waiting = _samples.Start();
         waiting.CreatePlan([_samples.Call("Network.Ping")], TokenUsage.None);
-        waiting.Cancel(_samples.PhoneClient.Id);
+        waiting.Cancel(_samples.PhoneClient.Id, _samples.Group.OwnerId);
 
         Assert.Equal(AgentRunStatus.Cancelled, waiting.Status);
         Assert.Equal(PlanStepStatus.Cancelled, Step(waiting, 1).Status);

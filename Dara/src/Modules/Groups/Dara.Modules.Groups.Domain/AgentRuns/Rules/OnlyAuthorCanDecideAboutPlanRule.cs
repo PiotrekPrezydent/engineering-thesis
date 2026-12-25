@@ -2,7 +2,7 @@ using Dara.Modules.Groups.Domain.Members;
 
 namespace Dara.Modules.Groups.Domain.AgentRuns.Rules;
 
-// the author approves or rejects the whole plan and is the only one who can stop it
+// only the author approves or rejects the whole plan
 public class OnlyAuthorCanDecideAboutPlanRule : IBusinessRule
 {
     private readonly MemberId _authorId;
@@ -14,7 +14,7 @@ public class OnlyAuthorCanDecideAboutPlanRule : IBusinessRule
         _deciderId = deciderId;
     }
 
-    public string Message => "Only the author of the prompt can approve, reject or cancel its plan";
+    public string Message => "Only the author of the prompt can approve or reject its plan";
 
     public bool IsBroken()
     {

@@ -13,6 +13,8 @@ namespace Dara.Modules.Groups.Domain.AgentRuns;
 // the start; the run keeps the order of the steps, what a device did with one is in its tool call
 public class AgentRun : Entity, IAggregateRoot
 {
+    private const string StoppedByGroupOwner = "the owner of the group stopped the run";
+
     public AgentRunId Id { get; private set; }
 
     public GroupId GroupId { get; private set; }
@@ -205,14 +207,14 @@ public class AgentRun : Entity, IAggregateRoot
             Complete(answer: null);
     }
 
-    // the author stops the run at any moment before its end
-    public void Cancel(MemberId deciderId)
+    // the author or the owner of the group stops the run at any moment before its end; the others learn that it was the owner
+    public void Cancel(MemberId requesterId, MemberId groupOwnerId)
     {
-        CheckRule(new OnlyAuthorCanDecideAboutPlanRule(AuthorId, deciderId));
+        CheckRule(new OnlyAuthorOrGroupOwnerCanCancelRunRule(AuthorId, groupOwnerId, requesterId));
         CheckRule(new AgentRunMustBeInStatusRule(Status, "cancel the run", AgentRunStatus.PlanGenerating, AgentRunStatus.AwaitingApproval,
             AgentRunStatus.Executing));
 
-        Stop(reason: null);
+        Stop(requesterId == AuthorId ? null : StoppedByGroupOwner);
     }
 
     // the server stops the run, for example with its group; a run that already ended stays as it is

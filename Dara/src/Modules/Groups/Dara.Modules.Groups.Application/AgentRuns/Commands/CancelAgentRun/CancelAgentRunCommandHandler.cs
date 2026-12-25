@@ -1,6 +1,9 @@
 using Dara.BuildingBlocks.Application.Commands;
+using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.Modules.Groups.Domain.AgentRuns;
+using Dara.Modules.Groups.Domain.Groups;
 using Dara.Modules.Groups.Domain.Members;
+using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Groups.Application.AgentRuns.Commands.CancelAgentRun;
 
@@ -8,15 +11,23 @@ namespace Dara.Modules.Groups.Application.AgentRuns.Commands.CancelAgentRun;
 public class CancelAgentRunCommandHandler : ICommandHandler<CancelAgentRunCommand>
 {
     private readonly IAgentRunRepository _repository;
+    private readonly IReadModel _readModel;
 
-    public CancelAgentRunCommandHandler(IAgentRunRepository repository)
+    public CancelAgentRunCommandHandler(IAgentRunRepository repository, IReadModel readModel)
     {
         _repository = repository;
+        _readModel = readModel;
     }
 
     public async Task HandleAsync(CancelAgentRunCommand command)
     {
         var agentRun = await _repository.GetByIdAsync(new AgentRunId(command.AgentRunId));
-        agentRun.Cancel(new MemberId(command.RequesterId));
+        agentRun.Cancel(new MemberId(command.RequesterId), await GetOwnerOfGroupAsync(agentRun.GroupId));
+    }
+
+    // also of a deleted group, its runs are aborted a moment later and can still be cancelled
+    private Task<MemberId> GetOwnerOfGroupAsync(GroupId groupId)
+    {
+        return _readModel.Query<Group>().Where(g => g.Id == groupId).Select(g => g.OwnerId).SingleAsync();
     }
 }

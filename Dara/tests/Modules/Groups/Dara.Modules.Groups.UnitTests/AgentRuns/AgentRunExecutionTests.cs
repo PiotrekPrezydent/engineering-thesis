@@ -213,16 +213,16 @@ public class AgentRunExecutionTests
         var phone = _samples.PhoneClient.Id;
         var call = Request(run, 1)!;
 
-        AssertBroken<OnlyAuthorCanDecideAboutPlanRule>(() => run.Cancel(_samples.LaptopClient.Id));
+        AssertBroken<OnlyAuthorOrGroupOwnerCanCancelRunRule>(() => run.Cancel(_samples.LaptopClient.Id, _samples.Group.OwnerId));
 
         run.ClearDomainEvents();
-        run.Cancel(phone);
+        run.Cancel(phone, _samples.Group.OwnerId);
 
         Assert.Equal(AgentRunStatus.Cancelled, run.Status);
         Assert.Equal(PlanStepStatus.Requested, Step(run, 1).Status);
         Assert.Equal([PlanStepStatus.Cancelled, PlanStepStatus.Cancelled], new[] { Step(run, 2).Status, Step(run, 3).Status });
         Assert.Equal(call.Id, Assert.IsType<AgentRunCancelledDomainEvent>(run.DomainEvents.Last()).InProgressToolCallId);
-        AssertBroken<AgentRunMustBeInStatusRule>(() => run.Cancel(phone));
+        AssertBroken<AgentRunMustBeInStatusRule>(() => run.Cancel(phone, _samples.Group.OwnerId));
 
         run.ClearDomainEvents();
         call.Cancel();
