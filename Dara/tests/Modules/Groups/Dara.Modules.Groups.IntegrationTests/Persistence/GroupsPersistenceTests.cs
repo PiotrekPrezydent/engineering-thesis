@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using Dara.BuildingBlocks.Infrastructure.Secrets;
+using Dara.Modules.Groups.Application.AgentOwners;
 using Dara.Modules.Groups.Domain.AgentOwners;
 using Dara.Modules.Groups.Domain.AgentRuns;
 using Dara.Modules.Groups.Domain.AgentRuns.ToolCalls;
@@ -10,7 +12,6 @@ using Dara.Modules.Groups.Domain.Members.Tools;
 using Dara.Modules.Groups.Domain.MemberToolCalls;
 using Dara.Modules.Groups.Domain.Types;
 using Dara.Modules.Groups.Infrastructure.AgentOwners;
-using Dara.Modules.Groups.Infrastructure.AgentOwners.ApiKeys;
 using Dara.Modules.Groups.Infrastructure.AgentRuns;
 using Dara.Modules.Groups.Infrastructure.Groups;
 using Dara.Modules.Groups.Infrastructure.Members;
@@ -100,12 +101,13 @@ public class GroupsPersistenceTests
     [Fact]
     public async Task AccountKeepsOnlyTheEncryptedKeyAndItsConfiguration()
     {
-        var protector = new AesGcmApiKeyProtector(new ApiKeyProtectionOptions { Key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)) });
+        var protector = new AesGcmSecretProtector(new SecretKeyRing(new SecretProtectionOptions { Key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)) }));
         AgentConfigurationId configurationId;
         await using (var context = NewContext())
         {
             var owner = AgentOwner.Create(Bob);
-            var key = owner.AddApiKey("main", "google", protector.Protect("secret-key"));
+            var keyId = new ApiKeyId(Guid.NewGuid());
+            var key = owner.AddApiKey(keyId, "main", "google", protector.ProtectApiKey(Bob, keyId, "secret-key"));
             configurationId = owner.AddConfiguration("default", "google", "gemini", key.Id, new Uri("http://localhost:11434"), "be short").Id;
             await new AgentOwnerRepository(context).AddAsync(owner);
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -116,7 +118,7 @@ public class GroupsPersistenceTests
             var owner = (await new AgentOwnerRepository(context).FindByIdAsync(Bob))!;
             var key = Assert.Single(owner.ApiKeys);
             Assert.DoesNotContain("secret-key", key.EncryptedKey.CipherText);
-            Assert.Equal("secret-key", protector.Unprotect(key.EncryptedKey));
+            Assert.Equal("secret-key", protector.UnprotectApiKey(Bob, key.Id, key.EncryptedKey));
             Assert.Equal(new AgentConfigurationSnapshot(Bob, configurationId, key.Id, "google", "gemini", new Uri("http://localhost:11434"), "be short"),
                 owner.TakeSnapshot(configurationId));
         }

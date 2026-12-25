@@ -14,7 +14,6 @@ public sealed class DevSeeder : ISeeder
 {
     private const string PasswordKey = "Seed:Accounts:Password";
     private const string GeminiKey = "Seed:Providers:Gemini:ApiKey";
-    private const string ProtectionKey = "Modules:Groups:ApiKeyProtection:Key";
     private const string GeminiModel = "gemini-2.5-flash";
 
     // the policy of passwords in Identity (PasswordMustMeetPolicyRule)
@@ -42,8 +41,6 @@ public sealed class DevSeeder : ISeeder
         _geminiKey = configuration[GeminiKey] is { Length: > 0 } key ? key : null;
         if (_geminiKey is null)
             logger.LogWarning("No {Variable}: the group Dom gets the dev provider", Variable(GeminiKey));
-        else if (string.IsNullOrWhiteSpace(configuration[ProtectionKey]))
-            problems.Add($"No {Variable(ProtectionKey)}: it encrypts {Variable(GeminiKey)}");
 
         return problems;
     }

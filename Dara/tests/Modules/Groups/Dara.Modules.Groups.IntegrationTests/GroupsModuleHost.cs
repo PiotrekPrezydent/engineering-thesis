@@ -41,7 +41,7 @@ public class GroupsModuleHost : IAsyncDisposable
         {
             ["Messaging:Retry:BaseDelay"] = "00:00:00.010",
             ["Messaging:Retry:MaxDelay"] = "00:00:00.200",
-            [$"{section}:ApiKeyProtection:Key"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+            ["Modules:Groups:ApiKeyProtection:Key"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
         };
         if (allowedPrivateHost is not null)
             settings[$"{section}:Outbound:AllowedPrivateHosts:0"] = allowedPrivateHost;

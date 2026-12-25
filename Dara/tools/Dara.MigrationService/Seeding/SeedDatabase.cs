@@ -1,10 +1,11 @@
+using Dara.BuildingBlocks.Application.Secrets;
 using Dara.BuildingBlocks.Infrastructure.AccessControl;
 using Dara.BuildingBlocks.Integration.AccessControl;
 using Dara.MigrationService.Persistence;
 using Dara.Modules.Authorization.Domain.RelationGraphs;
 using Dara.Modules.Authorization.Domain.RelationTuples;
 using Dara.Modules.Groups.Application.AccessControl;
-using Dara.Modules.Groups.Application.Ports;
+using Dara.Modules.Groups.Application.AgentOwners;
 using Dara.Modules.Groups.Domain.AgentOwners;
 using Dara.Modules.Groups.Domain.Groups;
 using Dara.Modules.Groups.Domain.Members;
@@ -40,7 +41,7 @@ public sealed class SeedDatabase
 {
     private readonly ModuleContexts _contexts;
     private readonly RelationGraph _graph;
-    private readonly IApiKeyProtector? _protector;
+    private readonly ISecretProtector _protector;
     private readonly IPasswordHasher _hasher = new AspNetPasswordHasher(new IdentityOptions());
     private readonly DateTime _now;
 
@@ -51,8 +52,8 @@ public sealed class SeedDatabase
     private readonly Dictionary<Guid, AgentOwner> _agentOwners = [];
     private readonly List<Plugin> _plugins = [];
 
-    // protector: the one of Groups with Modules:Groups:ApiKeyProtection; without it the seed has no keys of model providers
-    public SeedDatabase(ModuleContexts contexts, RelationGraph graph, IApiKeyProtector? protector, DateTime now)
+    // protector: with the keys of the api, which reads the secrets of the seed
+    public SeedDatabase(ModuleContexts contexts, RelationGraph graph, ISecretProtector protector, DateTime now)
     {
         _contexts = contexts;
         _graph = graph;
@@ -143,12 +144,12 @@ public sealed class SeedDatabase
         return installation;
     }
 
-    // a key of a model provider like AddApiKeyCommandHandler, encrypted by the protector of Groups
+    // a key of a model provider like AddApiKeyCommandHandler, encrypted for its account
     public ApiKey SeedApiKey(User owner, string name, string providerName, string key)
     {
-        var protector = _protector
-            ?? throw new InvalidOperationException("No Modules__Groups__ApiKeyProtection__Key: the seed cannot encrypt a key of a model provider");
-        return AgentOwnerOf(owner).AddApiKey(name, providerName, protector.Protect(key));
+        var agentOwner = AgentOwnerOf(owner);
+        var id = new ApiKeyId(Guid.NewGuid());
+        return agentOwner.AddApiKey(id, name, providerName, _protector.ProtectApiKey(agentOwner.Id, id, key));
     }
 
     // an agent configuration like AddAgentConfigurationCommandHandler; without a key for a local server or the dev provider

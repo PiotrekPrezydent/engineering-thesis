@@ -1,4 +1,5 @@
 using Dara.BuildingBlocks.Application.Commands;
+using Dara.BuildingBlocks.Application.Secrets;
 using Dara.Modules.Groups.Application.Ports;
 using Dara.Modules.Groups.Domain.AgentOwners;
 
@@ -8,10 +9,10 @@ namespace Dara.Modules.Groups.Application.AgentOwners.Commands.AddApiKey;
 public class AddApiKeyCommandHandler : ICommandHandler<AddApiKeyCommand, Guid>
 {
     private readonly IAgentOwnerRepository _owners;
-    private readonly IApiKeyProtector _protector;
+    private readonly ISecretProtector _protector;
     private readonly IModelProviders _providers;
 
-    public AddApiKeyCommandHandler(IAgentOwnerRepository owners, IApiKeyProtector protector, IModelProviders providers)
+    public AddApiKeyCommandHandler(IAgentOwnerRepository owners, ISecretProtector protector, IModelProviders providers)
     {
         _owners = owners;
         _protector = protector;
@@ -28,7 +29,8 @@ public class AddApiKeyCommandHandler : ICommandHandler<AddApiKeyCommand, Guid>
             await _owners.AddAsync(owner);
         }
 
-        var apiKey = owner.AddApiKey(command.Name, command.ProviderName, _protector.Protect(command.Key));
+        var id = new ApiKeyId(Guid.NewGuid());
+        var apiKey = owner.AddApiKey(id, command.Name, command.ProviderName, _protector.ProtectApiKey(userId, id, command.Key));
         _providers.EnsureKnown(apiKey.ProviderName);
 
         return apiKey.Id.Value;

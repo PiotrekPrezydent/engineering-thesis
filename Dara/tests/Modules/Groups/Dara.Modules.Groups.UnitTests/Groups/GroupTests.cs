@@ -214,7 +214,7 @@ public class GroupTests
     [Fact]
     public void ApiKeyStaysOutOfTheSnapshot()
     {
-        var apiKey = _agentOwner.AddApiKey("my key", "google", new EncryptedApiKey("secret-key"));
+        var apiKey = _agentOwner.AddApiKey(new ApiKeyId(Guid.NewGuid()), "my key", "google", new EncryptedApiKey("secret-key"));
         var configuration = _agentOwner.AddConfiguration("cloud", "google", "gemini-2.5-flash", apiKey.Id, null, null);
 
         var snapshot = _agentOwner.TakeSnapshot(configuration.Id)!;

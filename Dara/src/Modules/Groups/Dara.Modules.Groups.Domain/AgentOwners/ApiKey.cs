@@ -20,19 +20,19 @@ public class ApiKey : Entity
     private ApiKey() { }
 #pragma warning restore CS8618
 
-    private ApiKey(string name, string providerName, EncryptedApiKey encryptedKey)
+    private ApiKey(ApiKeyId id, string name, string providerName, EncryptedApiKey encryptedKey)
     {
         CheckRule(new ModelProviderMustBeValidRule(providerName));
 
-        Id = new ApiKeyId(Guid.NewGuid());
+        Id = id;
         ProviderName = providerName.Trim();
         EncryptedKey = encryptedKey;
         Rename(name);
     }
 
-    internal static ApiKey Create(string name, string providerName, EncryptedApiKey encryptedKey)
+    internal static ApiKey Create(ApiKeyId id, string name, string providerName, EncryptedApiKey encryptedKey)
     {
-        return new ApiKey(name, providerName, encryptedKey);
+        return new ApiKey(id, name, providerName, encryptedKey);
     }
 
     [MemberNotNull(nameof(Name))]

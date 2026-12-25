@@ -23,7 +23,7 @@ public class AgentOwnerTests
     [MemberData(nameof(WrongNames))]
     public void KeyAndConfigurationNeedANameOfAtMostOneHundredCharacters(string? name)
     {
-        AssertBroken<AgentSettingNameMustBeValidRule>(() => _owner.AddApiKey(name!, "google", Secret));
+        AssertBroken<AgentSettingNameMustBeValidRule>(() => _owner.AddApiKey(new ApiKeyId(Guid.NewGuid()), name!, "google", Secret));
         AssertBroken<AgentSettingNameMustBeValidRule>(() => AddConfiguration(name: name!));
 
         Assert.Empty(_owner.ApiKeys);
@@ -34,9 +34,9 @@ public class AgentOwnerTests
     [MemberData(nameof(WrongProviders))]
     public void KeyAndConfigurationNeedAProviderOfAtMostFiftyCharacters(string? provider)
     {
-        var key = _owner.AddApiKey("key", "google", Secret);
+        var key = _owner.AddApiKey(new ApiKeyId(Guid.NewGuid()), "key", "google", Secret);
 
-        AssertBroken<ModelProviderMustBeValidRule>(() => _owner.AddApiKey("another", provider!, Secret));
+        AssertBroken<ModelProviderMustBeValidRule>(() => _owner.AddApiKey(new ApiKeyId(Guid.NewGuid()), "another", provider!, Secret));
         AssertBroken<ModelProviderMustBeValidRule>(() => AddConfiguration(provider: provider!));
         AssertBroken<ModelProviderMustBeValidRule>(() => AddConfiguration(provider: provider!, apiKeyId: key.Id));
 
@@ -80,7 +80,7 @@ public class AgentOwnerTests
     {
         var (name, provider, model, prompt) = (new string('n', 100), new string('v', 50), new string('m', 200), new string('p', 4000));
 
-        var key = _owner.AddApiKey($" {name} ", $" {provider} ", Secret);
+        var key = _owner.AddApiKey(new ApiKeyId(Guid.NewGuid()), $" {name} ", $" {provider} ", Secret);
         var configuration = AddConfiguration($" {name} ", $" {provider} ", $" {model} ", key.Id, $" {prompt} ");
 
         Assert.Equal((name, provider), (key.Name, key.ProviderName));
@@ -91,7 +91,7 @@ public class AgentOwnerTests
     [Fact]
     public void KeyChangesOnlyInWhatIsGiven()
     {
-        var key = _owner.AddApiKey("old name", "google", Secret);
+        var key = _owner.AddApiKey(new ApiKeyId(Guid.NewGuid()), "old name", "google", Secret);
         var newSecret = new EncryptedApiKey("another");
 
         _owner.ChangeApiKey(key.Id, null, newSecret);
@@ -105,7 +105,7 @@ public class AgentOwnerTests
     [MemberData(nameof(WrongNames))]
     public void RefusedChangeLeavesTheOldSettings(string? name)
     {
-        var key = _owner.AddApiKey("key", "google", Secret);
+        var key = _owner.AddApiKey(new ApiKeyId(Guid.NewGuid()), "key", "google", Secret);
         var configuration = AddConfiguration(apiKeyId: key.Id, systemPrompt: "be short");
 
         AssertBroken<AgentSettingNameMustBeValidRule>(() =>
@@ -121,7 +121,7 @@ public class AgentOwnerTests
     [Fact]
     public void KeyFitsOnlyItsProviderInAnyLetterCase()
     {
-        var key = _owner.AddApiKey("key", "google", Secret);
+        var key = _owner.AddApiKey(new ApiKeyId(Guid.NewGuid()), "key", "google", Secret);
 
         AssertBroken<ApiKeyProviderMustMatchRule>(() => AddConfiguration(provider: "ollama", apiKeyId: key.Id));
         var configuration = AddConfiguration(provider: " Google ", apiKeyId: key.Id);
@@ -134,7 +134,7 @@ public class AgentOwnerTests
     [Fact]
     public void UsedKeyStaysUntilNoConfigurationNeedsIt()
     {
-        var key = _owner.AddApiKey("key", "google", Secret);
+        var key = _owner.AddApiKey(new ApiKeyId(Guid.NewGuid()), "key", "google", Secret);
         var configuration = AddConfiguration(apiKeyId: key.Id);
 
         AssertBroken<ApiKeyInUseCannotBeRemovedRule>(() => _owner.RemoveApiKey(key.Id));
@@ -164,7 +164,7 @@ public class AgentOwnerTests
     public void SettingsTheAccountDoesNotHaveAreRefused()
     {
         var stranger = AgentOwner.Create(new UserId(Guid.NewGuid()));
-        var key = stranger.AddApiKey("key", "google", Secret);
+        var key = stranger.AddApiKey(new ApiKeyId(Guid.NewGuid()), "key", "google", Secret);
         var configuration = stranger.AddConfiguration("home", "google", "gemini", key.Id, null, null);
 
         AssertBroken<ApiKeyMustExistRule>(() => AddConfiguration(apiKeyId: key.Id));

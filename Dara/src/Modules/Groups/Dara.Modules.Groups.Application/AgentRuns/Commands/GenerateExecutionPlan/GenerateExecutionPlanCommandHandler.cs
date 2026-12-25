@@ -1,7 +1,9 @@
 using System.Security.Cryptography;
 using Dara.BuildingBlocks.Application.Commands;
+using Dara.BuildingBlocks.Application.Secrets;
 using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
+using Dara.Modules.Groups.Application.AgentOwners;
 using Dara.Modules.Groups.Application.AgentRuns.Planning;
 using Dara.Modules.Groups.Application.Ports;
 using Dara.Modules.Groups.Domain.AgentOwners;
@@ -18,16 +20,16 @@ public class GenerateExecutionPlanCommandHandler : ICommandHandler<GenerateExecu
     private readonly IAgentRunRepository _agentRuns;
     private readonly IAgentOwnerRepository _agentOwners;
     private readonly IReadModel _readModel;
-    private readonly IApiKeyProtector _apiKeyProtector;
+    private readonly ISecretProtector _protector;
     private readonly IExecutionPlanGenerator _generator;
 
     public GenerateExecutionPlanCommandHandler(IAgentRunRepository agentRuns, IAgentOwnerRepository agentOwners, IReadModel readModel,
-        IApiKeyProtector apiKeyProtector, IExecutionPlanGenerator generator)
+        ISecretProtector protector, IExecutionPlanGenerator generator)
     {
         _agentRuns = agentRuns;
         _agentOwners = agentOwners;
         _readModel = readModel;
-        _apiKeyProtector = apiKeyProtector;
+        _protector = protector;
         _generator = generator;
     }
 
@@ -83,10 +85,10 @@ public class GenerateExecutionPlanCommandHandler : ICommandHandler<GenerateExecu
             if (agentOwner?.FindApiKey(apiKeyId) is not { } key)
                 return new PlanGenerationFailed("the api key of the agent configuration was removed", TokenUsage.None);
 
-            // a key encrypted with another server key never becomes readable, a retry would not help
+            // a key of another server key or of another account never becomes readable, a retry would not help
             try
             {
-                apiKey = _apiKeyProtector.Unprotect(key.EncryptedKey);
+                apiKey = _protector.UnprotectApiKey(agentOwner.Id, key.Id, key.EncryptedKey);
             }
             catch (CryptographicException)
             {

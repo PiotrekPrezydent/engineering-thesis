@@ -53,9 +53,10 @@ public class AgentOwner : Entity, IAggregateRoot
             : null;
     }
 
-    public ApiKey AddApiKey(string name, string providerName, EncryptedApiKey encryptedKey)
+    // the caller gives the id, because the encrypted key is bound to it
+    public ApiKey AddApiKey(ApiKeyId id, string name, string providerName, EncryptedApiKey encryptedKey)
     {
-        var apiKey = ApiKey.Create(name, providerName, encryptedKey);
+        var apiKey = ApiKey.Create(id, name, providerName, encryptedKey);
         _apiKeys.Add(apiKey);
         return apiKey;
     }

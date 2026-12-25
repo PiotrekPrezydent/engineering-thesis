@@ -1,15 +1,16 @@
 using Dara.Api.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Configuration.DataAccess;
+using Dara.BuildingBlocks.Infrastructure.Secrets;
 using Dara.MigrationService.Persistence;
 using Dara.MigrationService.Queues;
+using Dara.MigrationService.Secrets;
 using Dara.MigrationService.Seeding;
-using Dara.Modules.Groups.Application.Ports;
-using Dara.Modules.Groups.Infrastructure.AgentOwners.ApiKeys;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 // one run and exit: creates or updates the database Dara_<Module> of every module on the server of
-// ConnectionStrings:Dara with the migrations of the module, then seeds an empty database with the account ServerAdmin
+// ConnectionStrings:Dara with the migrations of the module, encrypts the saved secrets with the current key where they
+// still have an earlier one or an earlier format (SecretUpdate), then seeds an empty database with the account ServerAdmin
 // and the default file storage server (DefaultSeed) and, with --seed <name>, the seed data of that name (Seeders); a
 // database with accounts only gets the address and the key of that server updated. --reset drops the four databases
 // first. --reset and --seed run only in the environment Development and on servers of this machine, unless --force is
@@ -83,8 +84,8 @@ var problems = defaultProblems.ToList();
 if (seeder is not null)
     problems.AddRange(seeder.ReadSettings(builder.Configuration, logger));
 
-var protector = ApiKeyProtectorOf(builder.Configuration, problems);
-if (defaultSeed is null || problems.Count > 0)
+var keys = KeysOf(builder.Configuration, problems);
+if (defaultSeed is null || keys is null || problems.Count > 0)
 {
     foreach (var problem in problems)
         Console.Error.WriteLine(problem);
@@ -111,6 +112,11 @@ try
         logger.LogInformation("{Database}: {Count} migration(s) applied{List}", database, pending.Count,
             pending.Count == 0 ? "" : " (" + string.Join(", ", pending) + ")");
     }
+
+    var protector = new AesGcmSecretProtector(keys);
+    var secrets = new SecretUpdate(keys, protector, logger);
+    var apiKeys = await secrets.UpdateApiKeysAsync(contexts.Groups, cancellationToken);
+    logger.LogInformation("Saved secrets encrypted again with the key version {Version}: {ApiKeys} api key(s)", keys.CurrentVersion, apiKeys);
 
     if (await contexts.Identity.Users.AnyAsync(cancellationToken))
     {
@@ -160,21 +166,16 @@ int Failed(Exception exception, string work)
     return 1;
 }
 
-// the protector of Groups with the key of the api (Modules:Groups:ApiKeyProtection), so the api opens the keys of model
-// providers the seed encrypts; none without a key
-static IApiKeyProtector? ApiKeyProtectorOf(IConfiguration configuration, List<string> problems)
+// the keys of the api, so it opens what is encrypted here; null with a problem that names the wrong setting, never its value
+static SecretKeyRing? KeysOf(IConfiguration configuration, List<string> problems)
 {
-    var options = configuration.GetSection("Modules:Groups:ApiKeyProtection").Get<ApiKeyProtectionOptions>();
-    if (string.IsNullOrWhiteSpace(options?.Key))
-        return null;
-
     try
     {
-        return new AesGcmApiKeyProtector(options);
+        return new SecretKeyRing(SecretProtectionOptions.Read(configuration));
     }
-    catch (Exception)
+    catch (InvalidOperationException exception)
     {
-        problems.Add("Modules__Groups__ApiKeyProtection__Key is not a key of 32 bytes in base64");
+        problems.Add($"{exception.Message} (Modules__Groups__ApiKeyProtection__Key of Dara/src/.env, scripts/setup-dev.ps1 writes one)");
         return null;
     }
 }

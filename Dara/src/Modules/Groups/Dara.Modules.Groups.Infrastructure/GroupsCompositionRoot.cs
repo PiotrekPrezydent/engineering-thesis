@@ -7,11 +7,11 @@ using Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
 using Dara.BuildingBlocks.Infrastructure.Configuration.Processing;
 using Dara.BuildingBlocks.Infrastructure.Configuration.References;
 using Dara.BuildingBlocks.Infrastructure.Outbound;
+using Dara.BuildingBlocks.Infrastructure.Secrets;
 using Dara.Modules.Groups.Application;
 using Dara.Modules.Groups.Application.AccessControl;
 using Dara.Modules.Groups.Application.Members.Tools;
 using Dara.Modules.Groups.Application.Ports;
-using Dara.Modules.Groups.Infrastructure.AgentOwners.ApiKeys;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
 using Dara.Modules.Groups.Infrastructure.MemberToolCalls.Workers;
@@ -119,14 +119,11 @@ public class GroupsCompositionRoot : ModuleCompositionRootBase
     {
         services.AddSingleton(_generatorOptions ?? ModuleSection.GetSection("PlanGenerator").Get<ExecutionPlanGeneratorOptions>() ?? new ExecutionPlanGeneratorOptions());
         services.AddOutbound(ModuleSection);
+        services.AddSecretProtection(Configuration);
         services.AddSingleton<IEnumerable<IChatClientProvider>>(sp =>
             _chatClientProviders ?? SupportedChatClientProviders.Create(sp.GetRequiredService<OutboundHttpHandlerFactory>()));
         services.AddSingleton<IModelProviders, ModelProviders>();
         services.AddScoped<IExecutionPlanGenerator, ExecutionPlanGenerator>();
-
-        // created now, so a missing key stops the start of the module
-        var protection = ModuleSection.GetSection("ApiKeyProtection").Get<ApiKeyProtectionOptions>() ?? new ApiKeyProtectionOptions();
-        services.AddSingleton<IApiKeyProtector>(new AesGcmApiKeyProtector(protection));
 
         services.AddSingleton(_clientConnections);
         services.AddScoped<MemberToolsReader>();

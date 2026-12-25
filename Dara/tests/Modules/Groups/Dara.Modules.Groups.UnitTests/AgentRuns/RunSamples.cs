@@ -21,7 +21,7 @@ internal sealed class RunSamples
     public RunSamples()
     {
         AgentOwner = AgentOwner.Create(PhoneClient.Member.UserId);
-        var apiKey = AgentOwner.AddApiKey("my key", "google", new EncryptedApiKey("encrypted"));
+        var apiKey = AgentOwner.AddApiKey(new ApiKeyId(Guid.NewGuid()), "my key", "google", new EncryptedApiKey("encrypted"));
         Configuration = AgentOwner.AddConfiguration("home agent", "google", "gemini-2.5-flash", apiKey.Id, null, "be short");
 
         Group = GroupOf(PhoneClient, LaptopClient);
