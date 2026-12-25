@@ -121,6 +121,10 @@ public sealed class ProcessSupervisor
                 break;
 
             tried.Add(part.Name);
+            // a reset that fails half way leaves no seed data behind
+            if (DependencyPlan.IsMigrations(part) && options.Reset)
+                SetSeed(null);
+
             ready = await StartAsync(part, options);
             if (!ready)
                 break;

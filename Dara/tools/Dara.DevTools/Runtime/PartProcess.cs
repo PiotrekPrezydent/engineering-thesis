@@ -12,6 +12,7 @@ namespace Dara.DevTools.Runtime;
 public sealed class PartProcess
 {
     private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(500);
 
     private readonly Process _process;
     private readonly TaskCompletionSource _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -55,26 +56,9 @@ public sealed class PartProcess
     // start time does not)
     public static PartProcess? Adopt(RunStateEntry entry)
     {
-        if (entry.ProcessId is not { } id)
-            return null;
-
-        Process? process = null;
-        try
-        {
-            process = Process.GetProcessById(id);
-            if (Math.Abs((process.StartTime.ToUniversalTime() - entry.StartedAtUtc).TotalSeconds) > 1)
-            {
-                process.Dispose();
-                return null;
-            }
-
-            return new PartProcess(entry.Part, process, entry.StartedAtUtc, entry.Mode, entry.LogFile);
-        }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception)
-        {
-            process?.Dispose();
-            return null;
-        }
+        return entry.ProcessId is { } id && Find(id, entry.StartedAtUtc) is { } process
+            ? new PartProcess(entry.Part, process, entry.StartedAtUtc, entry.Mode, entry.LogFile)
+            : null;
     }
 
     // the process of the entry still runs
@@ -95,9 +79,14 @@ public sealed class PartProcess
             if (_process.HasExited)
                 OnExited();
         }
-        catch (Exception e) when (e is InvalidOperationException or Win32Exception)
+        catch (InvalidOperationException)
         {
             OnExited();
+        }
+        catch (Win32Exception)
+        {
+            // it runs, but gives this call no full access (another call started it as administrator)
+            _ = PollAsync();
         }
     }
 
@@ -186,6 +175,35 @@ public sealed class PartProcess
             throw new InvalidOperationException("an argument, a path or a variable with \" or % cannot go through cmd");
 
         return text;
+    }
+
+    // null when the process has ended or its number belongs to another one
+    private static Process? Find(int id, DateTime startedAtUtc)
+    {
+        Process? process = null;
+        try
+        {
+            process = Process.GetProcessById(id);
+            if (Math.Abs((process.StartTime.ToUniversalTime() - startedAtUtc).TotalSeconds) <= 1)
+                return process;
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception)
+        {
+        }
+
+        process?.Dispose();
+        return null;
+    }
+
+    private async Task PollAsync()
+    {
+        while (Find(ProcessId, StartedAtUtc) is { } process)
+        {
+            process.Dispose();
+            await Task.Delay(PollInterval);
+        }
+
+        OnExited();
     }
 
     private void OnExited()
