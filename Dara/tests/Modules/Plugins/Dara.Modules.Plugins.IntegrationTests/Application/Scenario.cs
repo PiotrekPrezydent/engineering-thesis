@@ -9,6 +9,8 @@ using Dara.Modules.Plugins.Application.Plugins.Commands.UploadRelease;
 using Dara.Modules.Plugins.Application.Plugins.Queries.Dtos;
 using Dara.Modules.Plugins.Application.Plugins.Queries.GetPlugin;
 using Dara.Modules.Plugins.Domain.Common;
+using Dara.Modules.Plugins.Domain.FileStorageServers;
+using Dara.Modules.Plugins.Domain.Plugins;
 using Dara.Modules.Plugins.Domain.Plugins.Documentation;
 using Dara.Modules.Plugins.Domain.Subscribers;
 using Microsoft.EntityFrameworkCore;
@@ -68,6 +70,21 @@ internal static class Scenario
     public static Task<PluginDetailsDto> GetPluginAsync(PluginsModuleHost host, Guid pluginId)
     {
         return host.QueryAsync<GetPluginQuery, PluginDetailsDto>(new GetPluginQuery(pluginId));
+    }
+
+    // every server the module keeps, also a removed one
+    public static async Task<List<Guid>> GetServerIdsAsync(PluginsModuleHost host)
+    {
+        var ids = await host.ReadAsync(read => read.Query<FileStorageServer>().Select(s => s.Id).ToListAsync(Token));
+        return ids.Select(id => id.Value).ToList();
+    }
+
+    // every plugin of a server, also a removed one
+    public static async Task<List<Guid>> GetPluginIdsAsync(PluginsModuleHost host, Guid serverId)
+    {
+        var id = new FileStorageServerId(serverId);
+        var ids = await host.ReadAsync(read => read.Query<Plugin>().Where(p => p.ServerId == id).Select(p => p.Id).ToListAsync(Token));
+        return ids.Select(i => i.Value).ToList();
     }
 
     public static Task<List<InstallationDto>> GetInstallationsAsync(PluginsModuleHost host, Guid clientId)

@@ -21,6 +21,7 @@
     <ItemGroup>
         <ProjectReference Include="..\..\..\..\src\Modules\Authorization\Dara.Modules.Authorization.Infrastructure\Dara.Modules.Authorization.Infrastructure.csproj" />
         <ProjectReference Include="..\..\..\..\src\Modules\Plugins\Dara.Modules.Plugins.Infrastructure\Dara.Modules.Plugins.Infrastructure.csproj" />
+        <ProjectReference Include="..\..\..\Dara.Testing\Dara.Testing.csproj" />
     </ItemGroup>
 
     <!-- the sample plugins are built and copied next to the tests, which read them as files and never run them -->

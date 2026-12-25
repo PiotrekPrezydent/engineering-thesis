@@ -11,14 +11,33 @@ public sealed class InMemoryFileStorageHandler : IFileStorageHandler
     public const string TypeName = "memory";
 
     private readonly ConcurrentDictionary<string, byte[]> _files = new();
+    private readonly ConcurrentQueue<string> _listed = new();
+    private int _refusedCalls;
 
     public string ServerTypeName => TypeName;
 
     // server url + key of every stored file
     public IReadOnlyCollection<string> Keys => _files.Keys.ToList();
 
+    // the url of the server for every time its files were listed
+    public IReadOnlyList<string> Listed => _listed.ToArray();
+
+    // no server answers
+    public bool IsDown { get; set; }
+
+    // a server stores the file, but its answer gets lost
+    public bool LosesAnswers { get; set; }
+
+    // a server sends no bytes of a file and keeps the connection
+    public bool StopsSending { get; set; }
+
+    public int RefusedCalls => _refusedCalls;
+
     public Task<IReadOnlyList<StoredFile>> ListAsync(FileStorageServerInfo server, CancellationToken cancellationToken = default)
     {
+        _listed.Enqueue(server.Url);
+        EnsureAnswers(server);
+
         var root = PathOf(server, "");
         return Task.FromResult<IReadOnlyList<StoredFile>>(_files
             .Where(f => f.Key.StartsWith(root, StringComparison.Ordinal))
@@ -28,20 +47,43 @@ public sealed class InMemoryFileStorageHandler : IFileStorageHandler
 
     public async Task UploadAsync(FileStorageServerInfo server, string fileKey, Stream content, CancellationToken cancellationToken = default)
     {
+        EnsureAnswers(server);
+
         using var buffer = new MemoryStream();
         await content.CopyToAsync(buffer, cancellationToken);
         _files[PathOf(server, fileKey)] = buffer.ToArray();
+
+        if (LosesAnswers)
+            throw new FileStorageUnavailableException(server.Name, "no answer in time");
     }
 
     public Task<Stream?> OpenAsync(FileStorageServerInfo server, string fileKey, CancellationToken cancellationToken = default)
     {
-        return Task.FromResult<Stream?>(_files.TryGetValue(PathOf(server, fileKey), out var bytes) ? new MemoryStream(bytes, writable: false) : null);
+        EnsureAnswers(server);
+
+        if (!_files.TryGetValue(PathOf(server, fileKey), out var bytes))
+            return Task.FromResult<Stream?>(null);
+
+        return Task.FromResult<Stream?>(StopsSending ? new SilentStream() : new MemoryStream(bytes, writable: false));
     }
 
     public Task DeleteAsync(FileStorageServerInfo server, string fileKey, CancellationToken cancellationToken = default)
     {
+        EnsureAnswers(server);
+
         _files.TryRemove(PathOf(server, fileKey), out _);
         return Task.CompletedTask;
+    }
+
+    // a file the owner of the server put there past the module
+    public void Put(string serverUrl, string fileKey, byte[] bytes) => _files[$"{serverUrl}/{fileKey}"] = bytes;
+
+    public void Remove(string serverUrl, string fileKey) => _files.TryRemove($"{serverUrl}/{fileKey}", out _);
+
+    // the keys of the files of one server
+    public IReadOnlyList<string> KeysOf(string serverUrl)
+    {
+        return Keys.Where(k => k.StartsWith($"{serverUrl}/", StringComparison.Ordinal)).Select(k => k[(serverUrl.Length + 1)..]).Order().ToList();
     }
 
     // the bytes stored for a release hash, wherever they lie
@@ -65,4 +107,23 @@ public sealed class InMemoryFileStorageHandler : IFileStorageHandler
     private static string HashOf(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
     private static string PathOf(FileStorageServerInfo server, string fileKey) => $"{server.Url}/{fileKey}";
+
+    private void EnsureAnswers(FileStorageServerInfo server)
+    {
+        if (!IsDown)
+            return;
+
+        Interlocked.Increment(ref _refusedCalls);
+        throw new FileStorageUnavailableException(server.Name, "no connection");
+    }
+
+    // a read ends only when the reader gives up
+    private sealed class SilentStream : MemoryStream
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return 0;
+        }
+    }
 }

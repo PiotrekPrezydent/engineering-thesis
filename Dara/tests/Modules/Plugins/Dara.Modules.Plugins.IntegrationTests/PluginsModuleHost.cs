@@ -34,13 +34,11 @@ public class PluginsModuleHost : IAsyncDisposable
     public InMemoryEventBus EventBus { get; } = new();
     // no connection string keeps the module in memory; retries in milliseconds, so a test with a failing handler does
     // not wait seconds
-    private static readonly IConfiguration Configuration = new ConfigurationBuilder()
-        .AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["Messaging:Retry:BaseDelay"] = "00:00:00.010",
-            ["Messaging:Retry:MaxDelay"] = "00:00:00.200"
-        })
-        .Build();
+    private static readonly Dictionary<string, string?> DefaultSettings = new()
+    {
+        ["Messaging:Retry:BaseDelay"] = "00:00:00.010",
+        ["Messaging:Retry:MaxDelay"] = "00:00:00.200"
+    };
 
     public PluginsCompositionRoot Root { get; }
 
@@ -54,10 +52,14 @@ public class PluginsModuleHost : IAsyncDisposable
 
     public IReadOnlyList<ClientPluginsChangedIntegrationEvent> PublishedClientChanges => _published.ClientChanges();
 
-    private PluginsModuleHost()
+    private PluginsModuleHost(IReadOnlyDictionary<string, string?>? settings, bool supportedStorage)
     {
-        Root = new() { StorageHandlers = [Files] };
-        Root.Initialize(Configuration, EventBus, AuthorizationCompositionRoot.GetBuilder());
+        Root = new() { StorageHandlers = supportedStorage ? null : [Files] };
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(DefaultSettings)
+            .AddInMemoryCollection(settings ?? new Dictionary<string, string?>())
+            .Build();
+        Root.Initialize(configuration, EventBus, AuthorizationCompositionRoot.GetBuilder());
         EventBus.Subscribe<InstalledPluginFunctionsChangedIntegrationEvent>(_published);
         EventBus.Subscribe<ClientPluginsChangedIntegrationEvent>(_published);
 
@@ -66,10 +68,16 @@ public class PluginsModuleHost : IAsyncDisposable
             _workers = scope.ServiceProvider.GetServices<IHostedService>().ToList();
     }
 
-    public static async Task<PluginsModuleHost> StartAsync(CancellationToken cancellationToken)
+    // supported storage: the handlers of a real host, which send requests, instead of the one in memory. Prepare runs before
+    // the workers
+    public static async Task<PluginsModuleHost> StartAsync(CancellationToken cancellationToken, IReadOnlyDictionary<string, string?>? settings = null,
+        bool supportedStorage = false, Func<PluginsModuleHost, Task>? prepare = null)
     {
-        var host = new PluginsModuleHost();
+        var host = new PluginsModuleHost(settings, supportedStorage);
         await host.AddServerAsync(host.DefaultServer);
+        if (prepare is not null)
+            await prepare(host);
+
         foreach (var worker in host._workers)
             await worker.StartAsync(cancellationToken);
 
