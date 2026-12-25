@@ -128,10 +128,11 @@ public sealed class PartProcess
             : $"\"{argument}\"";
     }
 
-    public async Task StopAsync()
+    // false when the process did not end in time
+    public async Task<bool> StopAsync()
     {
         if (!IsRunning)
-            return;
+            return true;
 
         // taskkill finds the tree before it ends the root; Kill(entireProcessTree) of a process adopted from state.json
         // ends the root only (it looks for children by the start time of a root that has ended by then)
@@ -157,15 +158,17 @@ public sealed class PartProcess
         }
         catch (Exception e) when (e is InvalidOperationException or Win32Exception or AggregateException)
         {
-            // it ended in the meantime
+            // it ended in the meantime, or the wait below runs out
         }
 
         try
         {
             await _ended.Task.WaitAsync(StopTimeout);
+            return true;
         }
         catch (TimeoutException)
         {
+            return false;
         }
     }
 
@@ -180,7 +183,7 @@ public sealed class PartProcess
     private static string Plain(string text)
     {
         if (text.Contains('"') || text.Contains('%'))
-            throw new ArgumentException("an argument or a variable with \" or % cannot go through cmd");
+            throw new InvalidOperationException("an argument, a path or a variable with \" or % cannot go through cmd");
 
         return text;
     }

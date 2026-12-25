@@ -22,7 +22,9 @@ public sealed class DownCommand : DevCommand
             return Done;
         }
 
-        await Supervisor.DownAsync(line.Positional.Count == 0 ? null : line.Positional.ToList());
+        if (!await Supervisor.DownAsync(line.Positional.Count == 0 ? null : line.Positional.ToList()))
+            return Failed;
+
         Context.Say("down: done");
         return Done;
     }

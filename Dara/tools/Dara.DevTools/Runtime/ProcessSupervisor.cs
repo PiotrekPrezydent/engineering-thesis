@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Dara.DevTools.Environment;
 using Dara.DevTools.Logs;
 using Dara.DevTools.Parts;
@@ -111,26 +112,29 @@ public sealed class ProcessSupervisor
             _context.Say($"i the databases have the seed data {last}; {seed} goes only to empty databases: add --reset for it");
 
         var stopped = new List<IPart>();
+        var tried = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var ready = true;
         foreach (var part in order)
         {
-            if (DependencyPlan.IsMigrations(part))
-                stopped.AddRange(await StopDatabaseHoldersAsync());
+            ready = !DependencyPlan.IsMigrations(part) || await StopDatabaseHoldersAsync(stopped);
+            if (!ready)
+                break;
 
-            if (!await StartAsync(part, options))
-                return false;
+            tried.Add(part.Name);
+            ready = await StartAsync(part, options);
+            if (!ready)
+                break;
 
             // the seed goes only to empty databases: after a reset, or the first time the tool sees one
             if (DependencyPlan.IsMigrations(part) && (options.Reset || (Seed is null && options.Seed is not null)))
                 SetSeed(options.Seed);
         }
 
-        foreach (var holder in stopped.Where(h => !order.Any(p => p.Name.Equals(h.Name, StringComparison.OrdinalIgnoreCase))))
-        {
-            if (!await StartAsync(holder, options))
-                return false;
-        }
+        // what stopped for the migrations runs again, after a failed start too
+        foreach (var holder in stopped.Where(h => !tried.Contains(h.Name)))
+            ready &= await StartAsync(holder, options);
 
-        return true;
+        return ready;
     }
 
     // one part, ready or ended with 0 before it returns; a running service or window stays as it is
@@ -181,8 +185,19 @@ public sealed class ProcessSupervisor
         }
 
         var mode = launch.Mode;
-        var logFile = mode == LaunchMode.Background ? LogFiles.Prepare(_context.Paths, part.Name) : null;
-        var process = PartProcess.Start(part.Name, launch, logFile);
+        string? logFile;
+        PartProcess process;
+        try
+        {
+            logFile = mode == LaunchMode.Background ? LogFiles.Prepare(_context.Paths, part.Name) : null;
+            process = PartProcess.Start(part.Name, launch, logFile);
+        }
+        catch (Exception e) when (e is InvalidOperationException or Win32Exception or IOException or UnauthorizedAccessException)
+        {
+            _context.Say($"x {part.Name}: not started, {e.Message}");
+            return false;
+        }
+
         var entry = new RunStateEntry(part.Name, part.Kind, mode, options.StartedBy, process.ProcessId, process.StartedAtUtc,
             logFile) { Address = address, Details = DetailsOf(part) };
         Track(process, entry);
@@ -231,19 +246,21 @@ public sealed class ProcessSupervisor
     // stops a part and starts it alone, without its dependencies; the migrations run again (with their stop of the api)
     public async Task<bool> RestartAsync(IPart part, LaunchOptions options)
     {
-        await StopAsync(part.Name);
-        return await UpAsync([part], options, withDependencies: false);
+        return await StopAsync(part.Name) && await UpAsync([part], options, withDependencies: false);
     }
 
     // the named parts (a name of a kind of part, client-cli, takes all of its instances) or everything in the state,
-    // dependent parts first
-    public async Task DownAsync(IReadOnlyCollection<string>? names)
+    // dependent parts first; false when one did not stop
+    public async Task<bool> DownAsync(IReadOnlyCollection<string>? names)
     {
         var entries = Entries.Select(e => e.Part)
             .Where(p => names is null || names.Any(n => p.Equals(n, StringComparison.OrdinalIgnoreCase)
                 || p.StartsWith(n + PartCatalog.InstanceSeparator, StringComparison.OrdinalIgnoreCase)));
+        var stopped = true;
         foreach (var name in DependencyPlan.StopOrder(entries, Catalog.All, Catalog.Get))
-            await StopAsync(name);
+            stopped &= await StopAsync(name);
+
+        return stopped;
     }
 
     public async Task StopStartedByMenuAsync()
@@ -251,11 +268,21 @@ public sealed class ProcessSupervisor
         TryRefresh();
         var names = Entries.Where(e => e.StartedBy == StartedBy.Menu).Select(e => e.Part).ToList();
         foreach (var name in DependencyPlan.StopOrder(names, Catalog.All, Catalog.Get))
-            await StopAsync(name);
+        {
+            try
+            {
+                await StopAsync(name);
+            }
+            catch (InvalidOperationException e)
+            {
+                // the others still have to stop
+                _context.Say($"x {name}: {e.Message}");
+            }
+        }
     }
 
-    // stops a part, cleans it up and forgets its entry
-    public async Task StopAsync(string name)
+    // stops a part, cleans it up and forgets its entry; false when its process did not end: the entry stays then
+    public async Task<bool> StopAsync(string name)
     {
         var entry = Entry(name);
         var part = entry is null ? Catalog.Find(name) : Catalog.Find(entry.Part, entry.Details);
@@ -264,12 +291,16 @@ public sealed class ProcessSupervisor
         {
             _context.Say($"{name}: stopping");
             await part.StopAsync(_context, process);
-            if (process is not null)
-                await process.Ended;
+            if (process is { IsRunning: true })
+            {
+                _context.Say($"x {name}: pid {process.ProcessId} did not end, end it by hand and try again");
+                return false;
+            }
         }
 
         // an entry with another process is a new start of another call
         Update(state => state with { Parts = state.Parts.Where(e => !IsOf(e, name) || e.ProcessId != entry?.ProcessId).ToList() });
+        return true;
     }
 
     // forgets what has ended
@@ -278,16 +309,20 @@ public sealed class ProcessSupervisor
         Update(state => state with { Parts = state.Parts.Where(PartProcess.IsAlive).ToList() });
     }
 
-    private async Task<IReadOnlyList<IPart>> StopDatabaseHoldersAsync()
+    // adds what it stopped to the list; false when one did not stop
+    private async Task<bool> StopDatabaseHoldersAsync(List<IPart> stopped)
     {
         var holders = Catalog.All.Where(p => p.HoldsDatabase && Running(p.Name) is not null).ToList();
         foreach (var holder in holders)
         {
             _context.Say($"{holder.Name}: stopping for the migrations (they need the databases without other connections)");
-            await StopAsync(holder.Name);
+            if (!await StopAsync(holder.Name))
+                return false;
+
+            stopped.Add(holder);
         }
 
-        return holders;
+        return true;
     }
 
     private void Track(PartProcess process, RunStateEntry entry)

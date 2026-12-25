@@ -22,7 +22,13 @@ public sealed class ReloadClientsCommand : DevCommand
             .Select(e => CliClientPart.FromDetails(e.Part, e.Details))
             .ToList();
         foreach (var client in clients)
-            await Supervisor.StopAsync(client.Name);
+        {
+            if (await Supervisor.StopAsync(client.Name))
+                continue;
+
+            Context.Say("x no build while a client runs, the stopped clients stay stopped");
+            return Failed;
+        }
 
         if (!await Context.Shell.BuildAsync(Context.Paths.ClientProject))
         {
