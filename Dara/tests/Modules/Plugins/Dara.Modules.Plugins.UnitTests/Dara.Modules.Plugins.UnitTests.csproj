@@ -17,6 +17,12 @@
         <Using Include="Xunit" />
     </ItemGroup>
 
+    <!-- the types of the module, the same tests for every module -->
+    <ItemGroup>
+        <Compile Include="..\..\Types\*.cs" Link="Types\%(Filename)%(Extension)" />
+        <Using Include="Dara.Modules.Plugins.Domain.Types" />
+    </ItemGroup>
+
     <ItemGroup>
         <ProjectReference Include="..\..\..\..\src\Modules\Plugins\Dara.Modules.Plugins.Domain\Dara.Modules.Plugins.Domain.csproj" />
         <ProjectReference Include="..\..\..\Dara.Testing\Dara.Testing.csproj" />

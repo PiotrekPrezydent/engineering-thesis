@@ -1,7 +1,6 @@
-using Dara.Modules.Groups.Domain.Types;
+namespace Dara.Modules.UnitTests.Types;
 
-namespace Dara.Modules.Groups.UnitTests.Types;
-
+// built into the unit tests of every module that has its own copy of the types, so no copy may behave differently
 public class TypeDescriptionAcceptsTests
 {
     private static readonly StringType Text = new();
@@ -76,8 +75,8 @@ public class TypeDescriptionAcceptsTests
 
         Assert.True(parameter.Accepts(new NumberType { Minimum = 1m, Maximum = 2m }));
         Assert.True(parameter.Accepts(new NumberType { Minimum = 0.5m, Maximum = 2.5m }));
-        Assert.False(parameter.Accepts(new NumberType { Minimum = 1m, Maximum = 2.6m }));
-        Assert.False(parameter.Accepts(new NumberType { Minimum = 0.1m, Maximum = 2m }));
+        Assert.False(parameter.Accepts(new NumberType { Minimum = 0.4m, Maximum = 2.5m }));
+        Assert.False(parameter.Accepts(new NumberType { Minimum = 0.5m, Maximum = 2.6m }));
         Assert.False(parameter.Accepts(new NumberType()));
     }
 

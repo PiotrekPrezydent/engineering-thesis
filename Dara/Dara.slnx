@@ -119,6 +119,10 @@
     <Project Path="tests/Modules/Plugins/Dara.Modules.Plugins.IntegrationTests/Dara.Modules.Plugins.IntegrationTests.csproj" />
     <Project Path="tests/Modules/Plugins/Dara.Modules.Plugins.UnitTests/Dara.Modules.Plugins.UnitTests.csproj" />
   </Folder>
+  <Folder Name="/Tests/Modules/Types/">
+    <File Path="tests/Modules/Types/TypeDescriptionAcceptsTests.cs" />
+    <File Path="tests/Modules/Types/TypeDescriptionValidateTests.cs" />
+  </Folder>
   <Folder Name="/Tests/Tools/">
     <Project Path="tests/Tools/Dara.DevTools.UnitTests/Dara.DevTools.UnitTests.csproj" />
   </Folder>
