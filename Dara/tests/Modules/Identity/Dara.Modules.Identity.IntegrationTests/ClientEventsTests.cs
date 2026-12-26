@@ -28,6 +28,24 @@ public class ClientEventsTests
         Assert.Equal([(phone, alice, "PluginHost")], published.Of<ClientRevokedIntegrationEvent>().Select(e => (e.ClientId, e.UserId, e.Kind)));
     }
 
+    // a client that gets an event reads when the change happened
+    [Fact]
+    public async Task EventCarriesTheTimeOfTheChange()
+    {
+        await using var host = await IdentityModuleHost.StartAsync(TestContext.Current.CancellationToken);
+        var published = Record(host);
+        var alice = await host.RegisterAsync("alice");
+        var phone = (await host.RegisterClientAsync(alice, "phone")).ClientId;
+
+        host.Clock.Advance(TimeSpan.FromDays(1));
+        await host.ExecuteAsync(new RenameClientCommand(alice, phone, "Alice-Phone"));
+        await host.Root.WaitForEmptyQueuesAsync(TestContext.Current.CancellationToken);
+
+        // an event is raised a moment before its save
+        var renamed = Assert.Single(published.Of<ClientRenamedIntegrationEvent>());
+        Assert.InRange(renamed.OccurredOn, host.Now.AddMinutes(-1), host.Now);
+    }
+
     [Fact]
     public async Task RenameToTheSameNameIsNotPublished()
     {

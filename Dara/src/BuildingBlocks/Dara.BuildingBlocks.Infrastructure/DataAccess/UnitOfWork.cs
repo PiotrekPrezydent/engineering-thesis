@@ -25,8 +25,9 @@ public class UnitOfWork : IUnitOfWork
     private readonly IOutboxMessagesTypeMapper _outboxMessagesTypeMapper;
     private readonly IOutboxRepository _outboxRepository;
     private readonly QueueSignal<OutboxMessage> _outboxSignal;
+    private readonly TimeProvider _timeProvider;
     
-    public UnitOfWork(DbContext context, IDomainEventsDispatcher domainEventsDispatcher, IOutboxMessagesTypeMapper outboxMessagesTypeMapper, IOutboxRepository outboxRepository, QueueSignal<OutboxMessage> outboxSignal, IDomainEventNotificationMapper domainEventNotificationMapper)
+    public UnitOfWork(DbContext context, IDomainEventsDispatcher domainEventsDispatcher, IOutboxMessagesTypeMapper outboxMessagesTypeMapper, IOutboxRepository outboxRepository, QueueSignal<OutboxMessage> outboxSignal, IDomainEventNotificationMapper domainEventNotificationMapper, TimeProvider timeProvider)
     {
         _domainEventsDispatcher = domainEventsDispatcher;
         _outboxMessagesTypeMapper = outboxMessagesTypeMapper;
@@ -34,6 +35,7 @@ public class UnitOfWork : IUnitOfWork
         _outboxSignal = outboxSignal;
         _domainEventNotificationMapper = domainEventNotificationMapper;
         _context = context;
+        _timeProvider = timeProvider;
     }
 
     // handlers of domain events run in the same save and may raise more events (a new collection subscribes its
@@ -46,6 +48,10 @@ public class UnitOfWork : IUnitOfWork
 
     public async Task CommitAsync()
     {
+        // an event takes the time of the system when it is raised; moved to the clock of the module, the events of one save
+        // keep their order
+        var clockShift = _timeProvider.GetUtcNow().UtcDateTime - DateTime.UtcNow;
+
         var notifications = new List<IDomainEventNotification<IDomainEvent>>();
         for (var round = 0; ; round++)
         {
@@ -56,7 +62,7 @@ public class UnitOfWork : IUnitOfWork
             if (round == MaxDomainEventRounds)
                 throw new InvalidOperationException($"domain event handlers kept raising events after {MaxDomainEventRounds} rounds");
 
-            var domainEvents = entities.SelectMany(e => e.Entity.DomainEvents).ToList();
+            var domainEvents = entities.SelectMany(e => e.Entity.DomainEvents).Select(e => MoveToModuleClock(e, clockShift)).ToList();
             foreach(var entity in entities)
                 entity.Entity.ClearDomainEvents();
 
@@ -96,6 +102,11 @@ public class UnitOfWork : IUnitOfWork
         //fix for too many outbox calls
         if (hasNewMessages)
             _outboxSignal.Notify();
+    }
+
+    private static IDomainEvent MoveToModuleClock(IDomainEvent domainEvent, TimeSpan clockShift)
+    {
+        return domainEvent is DomainEventBase raised ? raised with { OccurredOn = raised.OccurredOn + clockShift } : domainEvent;
     }
 
     // callers outside this project do not know ef core, so a lost race gets an exception of its own

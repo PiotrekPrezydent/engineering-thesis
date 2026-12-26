@@ -15,6 +15,7 @@ using Dara.Modules.Identity.Application.UserSessions.Commands.SignInClient;
 using Dara.Modules.Identity.Application.Users.Commands.CreateClientRegistrationCode;
 using Dara.Modules.Identity.Application.Users.Commands.RegisterUser;
 using Dara.Modules.Identity.Infrastructure;
+using Dara.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -37,8 +38,7 @@ public class IdentityModuleHost : IAsyncDisposable
 
     public InMemoryEventBus EventBus { get; } = new();
 
-    // years ahead: domain events carry the real time, and a message younger than the clock would wait in the outbox
-    public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2100, 1, 1, 12, 0, 0, TimeSpan.Zero));
+    public FakeTimeProvider Clock { get; } = new(TestTime.Now);
 
     public DateTime Now => Clock.GetUtcNow().UtcDateTime;
 

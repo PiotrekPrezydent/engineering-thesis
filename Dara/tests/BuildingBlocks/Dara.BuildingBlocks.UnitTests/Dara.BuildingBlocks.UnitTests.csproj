@@ -22,6 +22,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\..\src\BuildingBlocks\Dara.BuildingBlocks.Infrastructure\Dara.BuildingBlocks.Infrastructure.csproj" />
+        <ProjectReference Include="..\..\Dara.Testing\Dara.Testing.csproj" />
     </ItemGroup>
 
 </Project>

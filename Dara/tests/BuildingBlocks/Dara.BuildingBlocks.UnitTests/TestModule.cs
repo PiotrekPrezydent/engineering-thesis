@@ -3,6 +3,8 @@ using Dara.BuildingBlocks.Infrastructure.AccessControl;
 using Dara.BuildingBlocks.Infrastructure.Common;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
+using Dara.BuildingBlocks.Infrastructure.DataAccess;
+using Dara.BuildingBlocks.Infrastructure.DataAccess.DomainEventsMapping;
 using Dara.BuildingBlocks.Infrastructure.Mediation.HandlerResolving;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Mapping;
@@ -14,6 +16,7 @@ using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Persistence;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Services;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 using Dara.BuildingBlocks.Infrastructure.Processing.Commands;
+using Dara.BuildingBlocks.Infrastructure.Processing.DomainEvents;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Mapping;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Persistence;
@@ -59,6 +62,10 @@ public sealed class TestModule : IModuleCompositionRoot, IAsyncDisposable
         services.AddSingleton<Probe>();
 
         services.AddScoped<IHandlersResolver, HandlersResolver>();
+        services.AddScoped<IDomainEventsDispatcher, DomainEventsDispatcher>();
+        services.AddSingleton<IDomainEventNotificationMapper>(new DomainEventNotificationMapper(
+            new Dictionary<Type, Type> { [typeof(TestDomainEvent)] = typeof(TestNotification) }));
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<ICommandExecutor, CommandExecutor>();
 
         services.AddScoped<IInternalCommandScheduler, InternalCommandScheduler>();
