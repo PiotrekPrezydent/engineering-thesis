@@ -152,7 +152,7 @@ Moduły działają w~jednym procesie, ale nie korzystają nawzajem ze swoich kla
 	\label{fig:mapa_kontekstow}
 \end{figure}
 
-Moduł, który potrzebuje danych z~innego obszaru, przechowuje ich kopię zbudowaną na podstawie zdarzeń. Moduł \textit{Groups} zapisuje w~ten sposób nazwy urządzeń, informację o~ich odwołaniu oraz listę funkcji zainstalowanych wtyczek. Dzięki temu może przygotować zapytanie do modelu językowego bez odwoływania się do modułów \textit{Identity} i~\textit{Plugins}. Ceną tego rozwiązania jest spójność ostateczna (ang. \textit{eventual consistency}): przez krótki czas po zmianie kopia może być nieaktualna.
+Moduł, który potrzebuje danych z~innego obszaru, przechowuje ich kopię zbudowaną na podstawie zdarzeń. Moduł \textit{Groups} zapisuje w~ten sposób nazwy urządzeń, informację o~ich odwołaniu oraz listę funkcji zainstalowanych wtyczek. Dzięki temu może przygotować zapytanie do modelu językowego bez odwoływania się do modułów \textit{Identity} i~\textit{Plugins}. Skutkiem jest spójność ostateczna (ang. \textit{eventual consistency}): przez krótki czas po zmianie kopia może być nieaktualna.
 
 Odbiorcą zdarzeń jest również aplikacja \texttt{Dara.Api}, która przekształca je w~sygnały dla klientów. Zestawienie zdarzeń integracyjnych zawiera tabela~\ref{tab:zdarzenia}.
 
