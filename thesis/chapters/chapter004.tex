@@ -183,7 +183,8 @@ Po stronie klienta powstały trzy projekty. Biblioteka \texttt{Dara.Clients.Sdk}
 \label{subsec:refleksja}
 Aplikacja kliencka nie zna wtyczek w~chwili kompilacji. Poznaje je dopiero podczas działania, na podstawie pliku \texttt{.dll} i~listy funkcji otrzymanej z~serwera.
 
-% uzupełnić: synchronizacja instalacji po sygnale i~po połączeniu (lista instalacji, pobranie pliku, skrót SHA-256, potwierdzenie albo błąd)
+Synchronizację wtyczek rozpoczyna sygnał z~huba albo nawiązanie połączenia. Aplikacja pobiera wtedy przez HTTP manifest, czyli listę wtyczek, które powinny być na niej zainstalowane, wraz ze skrótami plików i~ustawieniami. Brakujący plik pobiera z~serwera i~porównuje jego skrót SHA-256 z~zapisanym w~manifeście. Następnie ładuje bibliotekę i~potwierdza instalację, a~jeżeli wtyczki nie da się uruchomić, zgłasza przyczynę. Błąd sieci nie świadczy o~wadliwej wtyczce, dlatego nie jest zgłaszany, a~aplikacja sama ponawia próbę. Jednocześnie trwa najwyżej jedna synchronizacja. Sygnały odebrane w~jej trakcie powodują tylko jedno dodatkowe powtórzenie, więc seria szybkich zmian nie uruchamia wielu pobrań naraz.
+
 Bibliotekę ładuje klasa \texttt{PluginLoadContext}, dziedzicząca po \texttt{AssemblyLoadContext}. Jej najważniejszą część zawiera listing~\ref{lst:kontekst_wtyczki}.
 
 % źródło: Dara/src/Clients/Dara.Clients.Sdk/Plugins/Loading/PluginLoadContext.cs:22-42
@@ -214,7 +215,40 @@ protected override Assembly? Load(AssemblyName assemblyName)
 Biblioteka ładowana jest z~pamięci, a~nie bezpośrednio z~pliku. Dzięki temu plik na dysku nie zostaje zablokowany i~można go usunąć, gdy wtyczka jeszcze działa. Wywołanie \texttt{GetTypes} odczytuje od razu wszystkie typy, więc uszkodzony plik powoduje błąd podczas instalacji, a~nie dopiero przy pierwszym poleceniu. Metoda \texttt{Load} zwraca \texttt{null}, co oznacza, że zależności wtyczki pochodzą z~domyślnego kontekstu aplikacji. Jest to wystarczające, ponieważ serwer przyjmuje tylko wtyczki odwołujące się do bibliotek .NET (podrozdział~\ref{subsec:rejestracja_wtyczek}).
 
 Następnie aplikacja odszukuje za pomocą refleksji~\cite{microsoft2026reflection} klasę i~metodę każdej funkcji z~listy. Sprawdza, czy klasa jest publiczna i~ma publiczny konstruktor bez parametrów oraz czy metoda o~danej nazwie jest dokładnie jedna. Znalezione metody zostają zapamiętane, dlatego wyszukiwanie nie powtarza się przy każdym wywołaniu.
-% uzupełnić: wykonanie wywołania (przydzielone wywołania, ustawienia instalacji, nowa instancja klasy, wyjątek jako wynik) z~listingiem wywołania funkcji
+
+Przydzielone wywołania aplikacja odczytuje przez HTTP, gdy otrzyma sygnał, połączy się z~serwerem lub zakończy synchronizację. Wywołanie funkcji nieznanej albo wyłączonej w~ustawieniach odrzuca. Wartość parametru wybierana jest w~stałej kolejności: wartość ustalona przez użytkownika dla tej instalacji, argument z~planu, wartość domyślna z~ustawień i~na końcu wartość domyślna z~kodu. Model nie może przez to zmienić wartości, którą ustalił użytkownik. Uruchomienie metody przedstawia listing~\ref{lst:wywolanie_funkcji}.
+
+% źródło: Dara/src/Clients/Dara.Clients.Sdk/Plugins/Execution/Invocation/FunctionInvoker.cs:29-56
+\begin{lstlisting}[style=csharp, float=htbp, caption={Wywołanie funkcji wtyczki (\texttt{FunctionInvoker.cs})}, label=lst:wywolanie_funkcji]
+public static async Task<FunctionOutcome> InvokeAsync(
+    Type type, MethodInfo method, object?[] arguments)
+{
+    object? instance = null;
+    try
+    {
+        instance = Activator.CreateInstance(type);
+        var returned = method.Invoke(instance, arguments);
+        var (value, valueType) =
+            await UnwrapAsync(method.ReturnType, returned);
+        // ...
+    }
+    catch (Exception e)
+    {
+        var thrown = e is TargetInvocationException
+            { InnerException: { } inner } ? inner : e;
+        return new FunctionOutcome(false, null,
+            $"{thrown.GetType().Name}: {thrown.Message}");
+    }
+    finally
+    {
+        // ...
+    }
+}
+\end{lstlisting}
+
+Każde wywołanie otrzymuje nowy obiekt klasy, dlatego funkcje wykonywane równolegle nie współdzielą jego pól. Metoda \texttt{UnwrapAsync} czeka na zakończenie funkcji asynchronicznej i~odczytuje jej wynik. Wyjątek zgłoszony przez wtyczkę nie przerywa pracy aplikacji, lecz staje się wynikiem z~opisem błędu. Czas wykonania jest ograniczony do 285 sekund. Po jego upływie aplikacja prosi funkcję o~przerwanie pracy za pomocą \texttt{CancellationToken}, a~po kolejnych pięciu sekundach zgłasza błąd, nawet jeżeli funkcja nie zareagowała.
+
+Skutku funkcji często nie da się cofnąć, dlatego nie powinna ona wykonać się dwa razy. Aplikacja zapisuje wywołanie na dysku, zanim uruchomi metodę. Jeżeli zostanie zamknięta w~trakcie jej działania, po ponownym uruchomieniu zgłasza wywołanie jako przerwane i~nie wykonuje go jeszcze raz.
 
 Biblioteka udostępnia dwa tryby wykonywania wtyczek, które przedstawia rysunek~\ref{fig:tryby_wtyczek}. Tryb wybiera aplikacja podczas uruchamiania. Klient konsolowy w~systemie Windows domyślnie używa osobnych procesów, a~w~pozostałych systemach własnego procesu.
 
@@ -284,9 +318,10 @@ Plik zostaje odrzucony, jeżeli:
 Odpowiedź zawiera listę problemów wraz z~nazwami metod i~parametrów, co pozwala autorowi poprawić kilka błędów naraz.
 
 Dla każdego parametru serwer zapisuje typ z~ograniczeniami, wartość domyślną oraz informację, czy jest on wymagany. Typ przechowywany jest jako obiekt \mbox{\texttt{TypeDescriptor}}, a~schemat JSON powstaje z~niego dopiero podczas planowania (podrozdział~\ref{subsec:budowa_kontekstu}). Opisów słownych serwer nie odczytuje z~biblioteki. Uzupełnia je właściciel w~panelu albo plik dokumentacji w~formacie JSON przesłany razem z~wtyczką. Dokumentacja wskazuje również parametry, które można ustawić osobno dla każdej instalacji, oraz parametry ukryte przed modelem. We wtyczce \texttt{Clock} takim parametrem jest \texttt{maxWaitSeconds}, dzięki czemu o~najdłuższym czasie oczekiwania decyduje użytkownik urządzenia, a~nie model.
-% uzupełnić: zmiana opisów funkcji po publikacji a~zgoda użytkowników innych kont
 
-Kolejny plik przesłany do istniejącej wtyczki tworzy jej nowe wydanie. Instalacja przechowuje dwa wydania: docelowe oraz ostatnie potwierdzone przez urządzenie. Instalacje na urządzeniach właściciela otrzymują nowe wydanie docelowe automatycznie, a~użytkownicy innych kont sami decydują o~aktualizacji. Powiadomione urządzenie pobiera manifest, czyli listę wtyczek, które powinny być na nim zainstalowane, wraz ze skrótami plików i~ustawieniami. Następnie pobiera brakujący plik, sprawdza jego skrót i~potwierdza instalację. Do tego czasu model korzysta z~funkcji poprzedniego wydania, więc nie otrzymuje opisu funkcji, których urządzenie jeszcze nie ma.
+Kolejny plik przesłany do istniejącej wtyczki tworzy jej nowe wydanie. Instalacja przechowuje dwa wydania: docelowe oraz ostatnie potwierdzone przez urządzenie. Instalacje na urządzeniach właściciela otrzymują nowe wydanie docelowe automatycznie, a~użytkownicy innych kont sami decydują o~aktualizacji. Powiadomione urządzenie pobiera plik i~potwierdza instalację podczas synchronizacji, opisanej w~podrozdziale~\ref{subsec:refleksja}. Do tego czasu model korzysta z~funkcji poprzedniego wydania, więc nie otrzymuje opisu funkcji, których urządzenie jeszcze nie ma.
+
+Podobnie traktowana jest zmiana samych opisów. Model wybiera funkcje na ich podstawie, dlatego autor wtyczki, który zmieniłby opis bez wiedzy użytkownika, wpływałby na działanie cudzego asystenta bez zmiany kodu. Instalacja zapamiętuje więc nie tylko wydanie, ale i~wersję dokumentacji. Nowe opisy trafiają od razu na urządzenia właściciela wtyczki, a~użytkownicy innych kont korzystają z~dotychczasowych, dopóki nie wyrażą zgody. Panel pokazuje im przed decyzją, co się zmieni. Jeżeli kod wtyczki pozostał ten sam, przyjęte opisy obowiązują natychmiast, ponieważ urządzenie nie musi niczego pobierać.
 
 Po każdej zmianie instalacji moduł \textit{Plugins} publikuje zdarzenie integracyjne z~pełną listą jej funkcji i~rosnącym numerem. Moduł \textit{Groups} zastępuje tą listą dotychczasowe funkcje członka grupy, a~stan o~niższym numerze pomija. Zdarzenie dostarczone z~opóźnieniem nie przywróci zatem nieaktualnych funkcji. Dodanie funkcji do systemu nie wymaga zmiany kodu serwera ani jego ponownego uruchomienia, co stanowi realizację wymagania N1.
 
@@ -408,7 +443,7 @@ protected override IEnumerable<HubDelivery> Deliveries(
 
 Metoda niczego nie wysyła, a~jedynie zwraca opis pracy do wykonania. Trafia on do kolejki w~pamięci, zbudowanej na klasie \texttt{Channel}. Kolejkę opróżnia jedna usługa w~tle, która korzysta z~interfejsu \mbox{\texttt{IHubContext}}, przeznaczonego do wysyłania wiadomości spoza huba~\cite{microsoft2026signalrhubcontext}. Zdarzenia dostarczane są w~wątku skrzynki nadawczej modułu, dlatego wysyłanie sygnałów bezpośrednio z~obsługi zdarzenia sprawiłoby, że powolne połączenie wstrzymałoby pracę całego modułu. Sygnały, które w~chwili zatrzymania serwera czekały w~kolejce, przepadają. Nie powoduje to utraty danych, ponieważ stan znajduje się w~bazie danych, a~klient odczytuje go po każdym połączeniu.
 
-Biblioteka kliencka wznawia połączenie własną pętlą. Wbudowany mechanizm \mbox{\texttt{WithAutomaticReconnect}} kończy domyślnie pracę po czterech nieudanych próbach i~nie ponawia pierwszego połączenia~\cite{microsoft2026signalrclient}. Nie wystarcza to dla programu, który działa na urządzeniu bez nadzoru i~może zostać uruchomiony wcześniej niż serwer. Przed kolejnymi próbami pętla czeka 0, 1, 2, 5 i~10 sekund, a~następnie ponawia je co 30 sekund. Jeżeli serwer odrzuci token, klient najpierw odnawia sesję, a~kończy próby dopiero wtedy, gdy sesja wygasła lub została odwołana. Po udanym połączeniu pobiera przez HTTP przydzielone wywołania funkcji i~wykonuje te, które przyszły w~czasie przerwy. Spełnia to wymaganie N5.
+Biblioteka kliencka wznawia połączenie własną pętlą. Wbudowany mechanizm \mbox{\texttt{WithAutomaticReconnect}} kończy domyślnie pracę po czterech nieudanych próbach i~nie ponawia pierwszego połączenia~\cite{microsoft2026signalrclient}. Nie wystarcza to dla programu, który działa na urządzeniu bez nadzoru i~może zostać uruchomiony wcześniej niż serwer. Przed kolejnymi próbami pętla czeka 0, 1, 2, 5 i~10 sekund, a~następnie ponawia je co 30 sekund. Odliczanie zaczyna się od nowa dopiero po połączeniu, które trwało co najmniej 30 sekund, dzięki czemu klient nie obciąża serwera, który przyjmuje połączenia i~od razu je zrywa. Jeżeli serwer odrzuci token, klient najpierw odnawia sesję, a~kończy próby dopiero wtedy, gdy sesja wygasła lub została odwołana. Po udanym połączeniu pobiera przez HTTP przydzielone wywołania funkcji i~wykonuje te, które przyszły w~czasie przerwy. Spełnia to wymaganie N5.
 
 Połączenie z~hubem wymaga zalogowania. Urządzenie przesyła w~nagłówku token dostępu w~formacie JWT, czyli podpisany zestaw informacji o~użytkowniku i~kliencie~\cite{jones2015jwt}, a~panel używa ciasteczka sesji. Token dostępu działa u~każdego, kto go posiada~\cite{jones2012bearer}, dlatego jest ważny tylko 15 minut. SignalR sprawdza jednak tożsamość wyłącznie podczas nawiązywania połączenia, które domyślnie działa dalej także po wygaśnięciu tokenu~\cite{microsoft2026signalrauth}. Zastosowano dwa zabezpieczenia.
 
