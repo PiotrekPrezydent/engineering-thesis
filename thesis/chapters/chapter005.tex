@@ -1,10 +1,10 @@
 \chapter{Testowanie i~walidacja}
 \label{cha:testowanie}
-Rozdział przedstawia sposób sprawdzenia, czy zbudowany system potwierdza tezy z~podrozdziału~\ref{sec:cele} i~spełnia wymagania z~podrozdziału~\ref{sec:wymagania}. Sformułowano pięć pytań, na które odpowiadają kolejne podrozdziały:
+Rozdział przedstawia sposób sprawdzenia, czy zbudowany system potwierdza założenia z~podrozdziału~\ref{sec:cele} i~spełnia wymagania z~podrozdziału~\ref{sec:wymagania}. Sformułowano pięć pytań, na które odpowiadają kolejne podrozdziały:
 \begin{enumerate}[label=P\arabic*.]
 	\item Czy zarządzanie grupami, uprawnienia, wykonanie polecenia i~zachowanie przy awariach są zgodne z~wymaganiami F1, F3-F6, N2, N5 i~N6 (podrozdział~\ref{subsec:testy_grupy})?
-	\item Czy nowa wtyczka działa bez zmiany kodu i~ponownego uruchomienia serwera, a~niepoprawny plik jest odrzucany (podrozdział~\ref{subsec:walidacja_wtyczek})? Pytanie dotyczy tezy głównej oraz wymagań F2 i~N1.
-	\item Jak często model językowy układa poprawny plan (podrozdział~\ref{sec:weryfikacja_fc})? Pytanie dotyczy tezy pomocniczej oraz wymagań F4, F5 i~N3.
+	\item Czy nowa wtyczka działa bez zmiany kodu i~ponownego uruchomienia serwera, a~niepoprawny plik jest odrzucany (podrozdział~\ref{subsec:walidacja_wtyczek})? Pytanie dotyczy pierwszego założenia oraz wymagań F2 i~N1.
+	\item Jak często model językowy układa poprawny plan (podrozdział~\ref{sec:weryfikacja_fc})? Pytanie dotyczy drugiego założenia oraz wymagań F4, F5 i~N3.
 	\item Ile trwa ułożenie planu i~ile tokenów zużywa (podrozdział~\ref{sec:weryfikacja_fc})?
 	\item Jak opóźnienie powiadomień zależy od liczby urządzeń i~tempa wiadomości (podrozdział~\ref{sec:analiza_signalr})? Pytanie dotyczy wymagania N2.
 \end{enumerate}
@@ -67,9 +67,9 @@ Testy automatyczne podzielono według zakresu. Test jednostkowy bada składnik w
 	\end{tabularx}
 \end{table}
 
-Ostatni wiersz tabeli dotyczy testów, które wywołują płatne usługi dostawców modeli. Oznaczono je jako jawne (ang. \textit{explicit}), dlatego zwykłe uruchomienie wszystkich testów je pomija~\cite{xunit2026v3whatsnew}.
+Ostatni wiersz tabeli dotyczy testów, które wywołują płatne usługi dostawców modeli. Uruchamia się je tylko na wyraźne żądanie, dlatego zwykłe uruchomienie wszystkich testów je pomija~\cite{xunit2026v3whatsnew}.
 
-Zakres testów automatycznych ma granicę, którą trzeba podać przy ich wyniku. Baza w~pamięci nie wykonuje zapytań SQL ani transakcji i~nie zna kolumny \texttt{rowversion}, a~dokumentacja Entity Framework Core odradza używanie jej w~miejsce prawdziwej bazy~\cite{microsoft2026eftesting}. Zaliczone testy nie dowodzą więc, że system działa poprawnie z~SQL Server. Sprawdzają to scenariusze wykonywane ręcznie przez autora na działającym systemie, zestawione w~tabeli~\ref{tab:scenariusze_grupy}. Każdy z~nich wykonywany jest raz na nowo utworzonej bazie. Kolumna „Test” informuje, czy tę samą regułę sprawdza również test automatyczny.
+Testy automatyczne mają jednak ograniczenie. Baza w~pamięci nie wykonuje zapytań SQL ani transakcji i~nie zna kolumny \texttt{rowversion}, a~dokumentacja Entity Framework Core odradza używanie jej w~miejsce prawdziwej bazy~\cite{microsoft2026eftesting}. Zaliczone testy nie dowodzą więc, że system działa poprawnie z~SQL Server. Sprawdzają to scenariusze wykonywane ręcznie przez autora na działającym systemie, zestawione w~tabeli~\ref{tab:scenariusze_grupy}. Każdy z~nich wykonywany jest raz na nowo utworzonej bazie. Kolumna „Test” informuje, czy tę samą regułę sprawdza również test automatyczny.
 
 \begin{table}[htbp]
 	\centering
@@ -100,9 +100,9 @@ Zakres testów automatycznych ma granicę, którą trzeba podać przy ich wyniku
 Scenariusze S1-S6 sprawdzają zarządzanie grupami i~urządzeniami, S7 i~S8 główny proces z~tabeli~\ref{tab:scenariusz}, a~S9-S12 częściowe awarie. Scenariusze S8-S11 nie zależą od jakości planu, dlatego model językowy zastępuje w~nich dostawca \texttt{dev}. Zamienia on polecenie w~ustalonym zapisie na jedno wywołanie funkcji i~nie łączy się z~siecią.
 % uzupełnić: akapit z~wnioskami po biegu (ile scenariuszy zaliczono, odstępstwa z~odwołaniem do 6.2)
 
-\subsection{Walidacja poprawności dynamicznego ładowania wtyczek}
+\subsection{Sprawdzenie dynamicznego ładowania wtyczek}
 \label{subsec:walidacja_wtyczek}
-Teza główna mówi, że funkcje asystenta można rozszerzać bez ingerencji w~kod serwera. Sprawdzenie polega na dodaniu wtyczki do działającego systemu i~użyciu jej na urządzeniu. Tezę potwierdzają łącznie scenariusze W1 i~W2 z~tabeli~\ref{tab:scenariusze_wtyczki}, jeżeli wersja kodu i~czas uruchomienia procesu serwera zapisane przed dodaniem wtyczki i~po pierwszym wywołaniu jej funkcji są takie same. Najsilniejszym dowodem jest wtyczka napisana już po zamknięciu wersji serwera, której serwer nie mógł znać w~chwili kompilacji.
+Według pierwszego założenia funkcje asystenta można rozszerzać bez ingerencji w~kod serwera. Sprawdzenie polega na dodaniu wtyczki do działającego systemu i~użyciu jej na urządzeniu. Założenie potwierdzają łącznie scenariusze W1 i~W2 z~tabeli~\ref{tab:scenariusze_wtyczki}, jeżeli wersja kodu i~czas uruchomienia procesu serwera zapisane przed dodaniem wtyczki i~po pierwszym wywołaniu jej funkcji są takie same. Najsilniejszym dowodem jest wtyczka napisana już po zamknięciu wersji serwera, której serwer nie mógł znać w~chwili kompilacji.
 
 \begin{table}[htbp]
 	\centering
@@ -133,9 +133,9 @@ Teza główna mówi, że funkcje asystenta można rozszerzać bez ingerencji w~k
 Scenariusze W6-W9 dotyczą plików, których serwer nie powinien przyjąć. Czyta on tylko metadane biblioteki (podrozdział~\ref{subsec:rejestracja_wtyczek}), dlatego odrzucenie następuje bez wykonania jej kodu. Zasady przyjęcia nie mogą być przy tym zbyt surowe. Sprawdza to osobny test automatyczny, który odczytuje metadane wszystkich 19 przykładowych wtyczek i~porównuje znalezione metody z~oczekiwaną listą.
 % uzupełnić: wynik testu przykładowych wtyczek (liczba przyjętych wtyczek i~metod) oraz wnioski ze scenariuszy W1-W12
 
-\section{Weryfikacja działania mechanizmu \textit{function calling}}
+\section{Weryfikacja mechanizmu wywoływania funkcji}
 \label{sec:weryfikacja_fc}
-Teza pomocnicza mówi, że model językowy potrafi przełożyć polecenie na plan wywołań, który system może sprawdzić. Modele bywają jednak niepowtarzalne: ta sama treść zapytania może dać różne odpowiedzi nawet przy ustawieniach, które powinny je ujednolicić~\cite{atil2024nondeterminism}. Pojedyncza udana próba niczego więc nie dowodzi. Mechanizm oceniany jest na zestawie 20 poleceń, z~których każde wykonywane jest dziesięć razy na dwóch modelach różnych dostawców. Daje to 200 prób na model i~400 łącznie. Oba modele obsługuje ten sam kod, a~zmienia się tylko konfiguracja agenta, co jednocześnie sprawdza wymaganie N3.
+Według drugiego założenia model językowy potrafi przełożyć polecenie na plan wywołań, który system może sprawdzić. Modele bywają jednak niepowtarzalne: ta sama treść zapytania może dać różne odpowiedzi nawet przy ustawieniach, które powinny je ujednolicić~\cite{atil2024nondeterminism}. Pojedyncza udana próba niczego więc nie dowodzi. Mechanizm oceniany jest na zestawie 20 poleceń, z~których każde wykonywane jest dziesięć razy na dwóch modelach różnych dostawców. Daje to 200 prób na model i~400 łącznie. Oba modele obsługuje ten sam kod, a~zmienia się tylko konfiguracja agenta, co jednocześnie sprawdza wymaganie N3.
 
 W~grupie testowej znajdują się trzy urządzenia z~wtyczkami oraz telefon autora poleceń, który nie udostępnia żadnych funkcji. Urządzenie \textit{Salon} steruje światłem, muzyką i~wyświetla komunikaty, \textit{Sypialnia} steruje światłem i~wyświetla komunikaty, a~\textit{Laptop} udostępnia pliki, notatki, kalkulator, kalendarz i~pogodę. Dwa urządzenia mają więc te same funkcje i~model musi wybrać właściwe. Polecenia podzielono na pięć kategorii, po cztery w~każdej (tabela~\ref{tab:kategorie_polecen}). Kategoria E sprawdza, czy model potrafi nie wywołać niczego, gdy żadna funkcja nie pasuje do polecenia. Taki przypadek ocenia się osobno także w~zestawie Berkeley Function Calling Leaderboard~\cite{patil2025berkeley}.
 
@@ -164,7 +164,7 @@ Plan uznaje się za poprawny, gdy zawiera dokładnie oczekiwane kroki: właściw
 Podstawową miarą jest odsetek poprawnych planów $\hat p$ w~$n$ próbach. Podawany jest z~95-procentowym przedziałem ufności Wilsona~\cite{nist2026proportion}, zalecanym przy małej liczbie prób~\cite{brown2001interval}:
 \begin{equation}
 	\label{eq:wilson}
-	\frac{\hat p + \frac{z^2}{2n} \pm z\sqrt{\frac{\hat p(1-\hat p)}{n} + \frac{z^2}{4n^2}}}{1 + \frac{z^2}{n}}, \qquad z~= 1{,}96.
+	\frac{\hat p + \frac{z^2}{2n} \pm z\sqrt{\frac{\hat p(1-\hat p)}{n} + \frac{z^2}{4n^2}}}{1 + \frac{z^2}{n}}, \qquad z=1{,}96.
 \end{equation}
 Odsetek nie mówi, czy to samo polecenie udaje się za każdym razem. Służy do tego miara pass\textsuperscript{$k$}, czyli szansa, że powiedzie się każda z~$k$ kolejnych prób~\cite{yao2024taubench}. Dla polecenia, które udało się $c$ razy w~$n$ próbach, szacuje się ją jako $\binom{c}{k} / \binom{n}{k}$, a~następnie uśrednia po poleceniach. Tabela~\ref{tab:wyniki_fc} zawiera obie miary oraz liczbę poleceń, dla których wszystkie dziesięć prób dało poprawny plan.
 
@@ -252,7 +252,7 @@ Opóźnienia nie muszą mieć rozkładu normalnego, dlatego wynik opisują media
 \end{table}
 % uzupełnić: wykres pudełkowy pierwszej serii (fig:rozklad_opoznien) i~wnioski
 
-Wnioski z~całego rozdziału mają granice, które wynikają z~przyjętej metody:
+Przy ocenie wyników trzeba uwzględnić ograniczenia przyjętej metody:
 \begin{itemize}
 	\item Wszystkie procesy działają na jednym komputerze. Wynik nie obejmuje opóźnień sieci, a~serwer, baza danych i~urządzenia dzielą ten sam procesor, więc przy 100 odbiorcach mierzony jest częściowo sam program pomiarowy.
 	\item LocalDB ma ograniczenia wydania Express~\cite{microsoft2026localdb}, a~serwer działa w~jednej instancji. Wyniku nie można przenosić na większe wdrożenie.

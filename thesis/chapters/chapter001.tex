@@ -3,33 +3,27 @@
 
 \section{Motywacja do podjęcia tematu}
 \label{sec:motywacja}
-Asystenci głosowi i~tekstowi, tacy jak Google Assistant, Amazon Alexa czy Apple Siri, umożliwiają interakcję z~urządzeniami za pomocą języka naturalnego. Większość dostępnych na rynku rozwiązań komercyjnych cechuje się jednak zamkniętością ekosystemu. Wprowadzenie obsługi nowego sprzętu lub rozszerzenie systemu o~niestandardowe funkcje wymaga użycia zestawu narzędzi (SDK) dostawcy, a~często także certyfikacji oraz utrzymywania własnej usługi, z~którą łączy się chmura producenta~\cite{amazon2026alexaplusapproach, amazon2026smarthome, google2026cloudtocloud}. Rozszerzenie zależy przy tym od decyzji producenta platformy: w~czerwcu 2023 roku firma Google wyłączyła mechanizm \textit{Conversational Actions}, za pomocą którego twórcy oprogramowania dodawali do asystenta własne rozmowy~\cite{google2023casunset}. Wyjątkiem pod względem miejsca wykonania kodu jest rozwiązanie firmy Apple, w~którym akcja działa w~aplikacji zainstalowanej na urządzeniu, ale tylko w~obrębie ekosystemu tego producenta~\cite{apple2026appintents}. Prowadzi to do zjawiska uzależnienia od jednego dostawcy (ang. \textit{vendor lock-in}).
+Asystenci głosowi i~tekstowi, tacy jak Google Assistant, Amazon Alexa czy Apple Siri, umożliwiają interakcję z~urządzeniami za pomocą języka naturalnego. Większość dostępnych na rynku rozwiązań komercyjnych cechuje się jednak zamkniętością ekosystemu. Wprowadzenie obsługi nowego sprzętu lub rozszerzenie systemu o~niestandardowe funkcje wymaga użycia zestawu narzędzi programistycznych dostawcy (SDK, ang. \textit{Software Development Kit}), a~często także certyfikacji oraz utrzymywania własnej usługi, z~którą łączy się chmura producenta~\cite{amazon2026alexaplusapproach, amazon2026smarthome, google2026cloudtocloud}. Rozszerzenie zależy przy tym od decyzji producenta platformy: w~czerwcu 2023 roku firma Google wyłączyła mechanizm \textit{Conversational Actions}, za pomocą którego twórcy oprogramowania dodawali do asystenta własne rozmowy~\cite{google2023casunset}. Wyjątkiem pod względem miejsca wykonania kodu jest rozwiązanie firmy Apple, w~którym akcja działa w~aplikacji zainstalowanej na urządzeniu, ale tylko w~obrębie ekosystemu tego producenta~\cite{apple2026appintents}. Prowadzi to do zjawiska uzależnienia od jednego dostawcy (ang. \textit{vendor lock-in}).
 
 Komercyjni asystenci opierają swoje działanie na chmurach obliczeniowych firm trzecich, co budzi obawy dotyczące prywatności użytkowników oraz bezpieczeństwa danych. W~badaniu ankietowym właścicieli inteligentnych głośników prawie połowa uczestników nie wiedziała, że nagrania ich głosu są przechowywane bezterminowo~\cite{malkin2019privacy}, a~osoby, które z~takich urządzeń nie korzystają, tłumaczyły to między innymi brakiem zaufania do ich producentów~\cite{lau2018alexa}. Asystenci potrafią grupować urządzenia inteligentnego domu w~pokoje~\cite{apple2026rooms, google2026homeapis}, brakuje w~nich natomiast mechanizmu, który pozwala swobodnie połączyć dowolne urządzenia (takie jak komputer osobisty, smartfon i~smartwatch), także należące do różnych osób, we wspólną przestrzeń roboczą i~zarządzać nią za pomocą jednego zapytania z~dowolnego urządzenia należącego do grupy. Powyższe ograniczenia stały się główną motywacją do podjęcia prac nad otwartym, rozszerzalnym i~zdecentralizowanym pod względem wykonawczym systemem asystenta AI, nazwanym w~pracy Dara.
 
 \section{Cel pracy i~oczekiwane rezultaty projektu}
 \label{sec:cele}
-Głównym celem niniejszej pracy inżynierskiej jest zaprojektowanie oraz implementacja rozproszonego, modularnego systemu asystenta AI, który umożliwi sterowanie wieloma różnorodnymi urządzeniami przy użyciu poleceń tekstowych w~języku naturalnym. System ma w~założeniu stanowić otwartą platformę, w~której dodawanie nowych urządzeń oraz wprowadzanie nowych funkcjonalności nie wymaga zmian w~kodzie serwera, dzięki zastosowaniu architektury opartej na wtyczkach (ang. \textit{plugins}).
+Głównym celem niniejszej pracy inżynierskiej jest zaprojektowanie oraz implementacja rozproszonego, modularnego systemu asystenta AI, który umożliwi sterowanie wieloma różnorodnymi urządzeniami przy użyciu poleceń tekstowych w~języku naturalnym. System ma w~założeniu stanowić otwartą platformę, w~której dodawanie nowych urządzeń oraz wprowadzanie nowych funkcjonalności nie wymaga zmian w~kodzie serwera, dzięki zastosowaniu architektury opartej na wtyczkach.
 
-W~ramach realizacji projektu oczekiwane jest stworzenie działającego prototypu, na który złożą się dwa główne komponenty. Pierwszym z~nich jest aplikacja kliencka instalowana na urządzeniach końcowych, posiadająca zdolność dynamicznego ładowania wtyczek. Drugim elementem jest serwer centralny oparty na architekturze modularnego monolitu (ang. \textit{Modular Monolith}), wykorzystujący podejście Domain-Driven Design (DDD). Serwer ma za zadanie zarządzać połączeniami, autoryzacją i~grupowaniem urządzeń oraz koordynować przetwarzanie zapytań użytkownika przy wykorzystaniu dużych modeli językowych (LLM). Oczekiwanym rezultatem jest również zestaw przykładowych wtyczek (np. dostęp do plików czy uruchamianie wybranych aplikacji), na których można sprawdzić rozszerzalność opracowanego rozwiązania.
+W~ramach realizacji projektu oczekiwane jest stworzenie działającego prototypu, na który złożą się dwa główne komponenty. Pierwszym z~nich jest aplikacja kliencka instalowana na urządzeniach końcowych, która dynamicznie ładuje wtyczki. Drugim elementem jest serwer centralny oparty na architekturze modularnego monolitu (ang. \textit{modular monolith}), wykorzystujący podejście projektowania sterowanego dziedziną (DDD, ang. \textit{Domain-Driven Design}). Serwer ma za zadanie zarządzać połączeniami, autoryzacją i~grupowaniem urządzeń oraz koordynować przetwarzanie zapytań użytkownika przy wykorzystaniu dużych modeli językowych (LLM, ang. \textit{Large Language Models}). Oczekiwanym rezultatem jest również zestaw przykładowych wtyczek (np. dostęp do plików czy uruchamianie wybranych aplikacji), na których można sprawdzić rozszerzalność opracowanego rozwiązania.
 
-Praca ma charakter inżynierski, dlatego zamiast hipotezy badawczej przyjęto tezę projektową, którą weryfikuje działanie zaimplementowanego systemu:
+Projekt opiera się na dwóch założeniach. Sposób ich sprawdzenia na działającym systemie opisano w~rozdziale~\ref{cha:testowanie}.
+\begin{enumerate}
+	\item Architektura, w~której serwer centralny jest modularnym monolitem, a~logika wykonawcza znajduje się w~dynamicznie ładowanych bibliotekach po stronie aplikacji klienckich, pozwala zbudować asystenta AI, którego funkcje można rozszerzać bez ingerencji w~kod źródłowy serwera.
+	\item Zebranie opisów funkcji z~wtyczek wszystkich urządzeń grupy i~przekazanie ich do dużego modelu językowego za pomocą mechanizmu wywoływania funkcji (ang. \textit{function calling}) pozwala przełożyć polecenie w~języku naturalnym na plan wywołań, który system może sprawdzić, a~użytkownik zatwierdzić przed wykonaniem.
+\end{enumerate}
 
-\begin{quote}
-Architektura, w~której serwer centralny jest modularnym monolitem, a~logika wykonawcza znajduje się w~dynamicznie ładowanych bibliotekach po stronie aplikacji klienckich, pozwala zbudować asystenta AI, którego funkcje można rozszerzać bez ingerencji w~kod źródłowy serwera.
-\end{quote}
-
-Uzupełnia ją teza pomocnicza, dotycząca roli modelu językowego:
-
-\begin{quote}
-Zebranie opisów funkcji z~wtyczek wszystkich urządzeń grupy i~przekazanie ich do dużego modelu językowego za pomocą mechanizmu wywoływania funkcji (ang. \textit{function calling}) pozwala przełożyć polecenie w~języku naturalnym na plan wywołań, który system może sprawdzić, a~użytkownik zatwierdzić przed wykonaniem.
-\end{quote}
-
-\section{Problem badawczy i~wyzwania techniczne}
+\section{Problem i~wyzwania techniczne}
 \label{sec:problem_badawczy}
 Problem podjęty w~pracy można sformułować jako pytanie: jak zbudować system, w~którym jedno polecenie w~języku naturalnym uruchamia funkcje na wielu urządzeniach, jeżeli serwer nie zna tych funkcji z~góry, a~ich kod wykonuje się poza nim. Odpowiedź wymaga rozwiązania problemów architektury oprogramowania, komunikacji sieciowej oraz współpracy z~modelami językowymi. Podzielono je na trzy grupy opisane poniżej. Przyjęte rozwiązania przedstawiają rozdziały \ref{cha:projektowanie} i~\ref{cha:implementacja}.
 
-\subsection{Kwestia zamkniętych ekosystemów i~zjawisko \textit{vendor lock-in}}
+\subsection{Zamknięte ekosystemy i~uzależnienie od dostawcy}
 \label{subsec:vendor_lock_in}
 Pierwszym wyzwaniem jest opracowanie mechanizmu rozszerzeń, który nie zależy od producenta urządzenia ani od dostawcy asystenta. Platforma .NET pozwala na dynamiczne ładowanie skompilowanych bibliotek (plików \texttt{.dll}) w~czasie działania programu~\cite{microsoft2026plugins}, co umożliwia dołączanie nowych funkcji bez ponownej kompilacji aplikacji klienckiej. Trzeba przy tym rozstrzygnąć, jak serwer ma poznać funkcje wtyczki, skoro nie uruchamia jej kodu, w~jaki sposób wtyczka i~jej kolejne wersje mają trafiać na urządzenia oraz jak ograniczyć skutki błędu w~obcym kodzie. Ostatnie pytanie jest istotne, ponieważ mechanizm ładowania bibliotek w~.NET nie stanowi granicy bezpieczeństwa: załadowany kod ma wszystkie uprawnienia procesu~\cite{microsoft2026alcapi}.
 
@@ -37,7 +31,7 @@ Pierwszym wyzwaniem jest opracowanie mechanizmu rozszerzeń, który nie zależy 
 \label{subsec:zarzadzanie_stanem}
 System wymaga utrzymywania dwukierunkowej komunikacji między serwerem a~wieloma klientami oraz obsługi dynamicznych zmian stanu, takich jak odłączenie urządzenia czy zmiana zestawu wtyczek. Wyzwaniem technicznym w~tym obszarze jest dobór protokołu czasu rzeczywistego, który pozwoli przekazać wywołanie funkcji z~serwera do konkretnego urządzenia, a~następnie odebrać wynik jego wykonania. W~systemie rozproszonym awarie są częściowe: jedno urządzenie może przestać odpowiadać, gdy pozostałe działają poprawnie~\cite{vansteen2023distributed}. Należało więc ustalić, co dzieje się z~poleceniem, gdy urządzenie straci połączenie w~trakcie wykonywania zadania, oraz jak zachować spójność danych między częściami serwera, które przetwarzają to samo polecenie w~różnym czasie.
 
-\subsection{Abstrakcja integracji z~dużymi modelami językowymi i~mechanizm \textit{function calling}}
+\subsection{Współpraca z~modelami językowymi różnych dostawców}
 \label{subsec:abstrakcja_llm}
 Współczesne duże modele językowe różnią się interfejsami API oraz formatami obsługi wywoływania funkcji~\cite{anthropic2026tool, google2026function, openai2026function}. Model nie wykonuje przy tym funkcji samodzielnie, lecz zwraca jej nazwę i~argumenty, a~wykonanie należy do aplikacji. Wyzwaniem jest stworzenie mechanizmu, który zbiera definicje funkcji ze wszystkich dostępnych urządzeń w~grupie, buduje na ich podstawie zapytanie, a~następnie przetwarza odpowiedź modelu na ustrukturyzowane polecenia niezależnie od konkretnego dostawcy.
 
@@ -45,7 +39,7 @@ Osobnym problemem jest zaufanie do odpowiedzi modelu. Modele językowe potrafią
 
 \section{Zakres pracy}
 \label{sec:zakres}
-Z~uwagi na szeroki kontekst dziedziny, w~której osadzony jest projekt, konieczne było precyzyjne określenie jego zakresu.
+Poniżej wymieniono elementy systemu wykonane w~ramach pracy oraz zagadnienia, których praca nie obejmuje.
 
 \subsection{Elementy systemu: serwer, klient oraz wtyczki}
 \label{subsec:elementy_systemu}
@@ -61,7 +55,7 @@ W~dalszej części pracy słowo „moduł” oznacza wyłącznie część serwer
 
 \subsection{Ograniczenia i~wykluczenia projektowe}
 \label{subsec:ograniczenia}
-Projekt nie obejmuje zamiany mowy na tekst (ang. \textit{Speech-to-Text}), polecenia wydawane są w~formie tekstowej. Praca nie obejmuje również trenowania ani dostrajania modeli językowych: system korzysta z~modeli udostępnianych przez zewnętrznych dostawców za pośrednictwem interfejsu API.
+Projekt nie obejmuje zamiany mowy na tekst, polecenia wydawane są w~formie tekstowej. Praca nie obejmuje również trenowania ani dostrajania modeli językowych: system korzysta z~modeli udostępnianych przez zewnętrznych dostawców za pośrednictwem interfejsu API.
 
 Serwer centralny nie został rozproszony na mikroserwisy. Mimo iż architektura modularnego monolitu narzuca ścisłe granice i~potencjalnie pozwala na taki podział w~przyszłości, mikroserwisy wprowadziłyby na tym etapie dodatkową złożoność operacyjną, której projekt o~tej skali nie uzasadnia~\cite{fowler2015monolithfirst}.
 
@@ -71,4 +65,4 @@ Prototyp ma także ograniczenia funkcjonalne. Konta użytkowników zakłada admi
 
 \section{Struktura pracy}
 \label{sec:struktura}
-Rozdział pierwszy pracy definiuje kontekst, cele i~zakres projektu oraz omawia problemy badawcze. W~rozdziale drugim przedstawiono przegląd istniejących rozwiązań w~dziedzinie asystentów AI oraz omówiono użyte w~projekcie technologie i~wzorce projektowe. Rozdział trzeci zawiera projekt systemu: wymagania, przypadki użycia, podział serwera na moduły, przebieg polecenia oraz model danych. Rozdział czwarty opisuje implementację serwera, mechanizmu wtyczek oraz integracji z~modelami LLM przy użyciu biblioteki Microsoft.Extensions.AI. Rozdział piąty prezentuje wyniki testów i~weryfikację założeń projektowych na podstawie działania prototypu. Pracę kończy rozdział szósty, zawierający podsumowanie osiągniętych rezultatów oraz wskazujący kierunki dalszego rozwoju systemu.
+Rozdział pierwszy pracy definiuje kontekst, cele i~zakres projektu oraz omawia problemy, które należało rozwiązać. W~rozdziale drugim przedstawiono przegląd istniejących rozwiązań w~dziedzinie asystentów AI oraz omówiono użyte w~projekcie technologie i~wzorce projektowe. Rozdział trzeci zawiera projekt systemu: wymagania, przypadki użycia, podział serwera na moduły, przebieg polecenia oraz model danych. Rozdział czwarty opisuje implementację serwera, mechanizmu wtyczek oraz integracji z~modelami LLM przy użyciu biblioteki Microsoft.Extensions.AI. Rozdział piąty prezentuje wyniki testów i~weryfikację założeń projektowych na podstawie działania prototypu. Pracę kończy rozdział szósty, zawierający podsumowanie osiągniętych rezultatów oraz wskazujący kierunki dalszego rozwoju systemu.
