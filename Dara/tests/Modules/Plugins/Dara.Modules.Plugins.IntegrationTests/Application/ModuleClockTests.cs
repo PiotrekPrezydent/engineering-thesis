@@ -7,6 +7,7 @@ using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Domain.FileStorageServers.Rules;
 using Dara.Modules.Plugins.Domain.Plugins.Documentation;
 using Dara.Modules.Plugins.IntegrationTests.Fakes;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Time.Testing;
 using static Dara.Testing.BusinessRuleAssert;
 using static Dara.Testing.TestTime;
@@ -43,18 +44,19 @@ public class ModuleClockTests
         Assert.Equal([Now, Now.AddDays(1)], (await Scenario.GetPluginAsync(host, pluginId)).Releases.Select(r => r.UploadedAt));
     }
 
-    // the newest documentation of a release is the one that counts
     [Fact]
-    public async Task ChangedDocumentationIsNewerThanTheOneOfTheUpload()
+    public async Task EveryReleaseShowsItsNewestDocumentation()
     {
         await using var host = await StartAsync();
         var pluginId = await Scenario.AddPluginAsync(host, Guid.NewGuid(), "Tools", Scenario.Plugin(), new MethodDocumentation("Tools.Dim", "Dims", []));
 
         _clock.Advance(TimeSpan.FromMinutes(1));
         await host.ExecuteAsync(new ChangeDocumentationCommand(pluginId, [new MethodDocumentation("Tools.Dim", "Dims the light", [])]));
+        _clock.Advance(TimeSpan.FromMinutes(1));
         await Scenario.UploadReleaseAsync(host, pluginId, Scenario.Plugin("1.1.0"));
 
-        Assert.Equal("Dims the light", (await Scenario.GetPluginAsync(host, pluginId)).Methods.Single(m => m.MethodKey == "Tools.Dim").Description);
+        var created = await host.ReadAsync(read => read.Query<PluginDocumentation>().ToDictionaryAsync(d => d.Id.Value, d => d.CreatedAt, Scenario.Token));
+        Assert.Equal([Now.AddMinutes(1), Now.AddMinutes(2)], (await Scenario.GetPluginAsync(host, pluginId)).Releases.Select(r => created[r.DocumentationId]));
     }
 
     [Fact]
