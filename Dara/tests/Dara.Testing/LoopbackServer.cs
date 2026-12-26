@@ -33,8 +33,9 @@ public sealed class LoopbackServer : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await _stopping.CancelAsync();
-        _listener.Stop();
+        // only then stop: the loop must not accept on a stopped listener
         await _accepting;
+        _listener.Stop();
         _stopping.Dispose();
     }
 
