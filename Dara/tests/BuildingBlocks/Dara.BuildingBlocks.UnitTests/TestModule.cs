@@ -35,9 +35,10 @@ namespace Dara.BuildingBlocks.UnitTests;
 // the internal commands, outbox and inbox services and test handlers driven by the Probe
 public sealed class TestModule : IModuleCompositionRoot, IAsyncDisposable
 {
-    // a new instance each time, so a test can change it
+    // a new instance each time, so a test can change it; a worker that misses a signal or the time of a retry sleeps longer
+    // than a test waits
     public static ModuleMessagingConfiguration FastOptions => ModuleMessagingConfiguration.GetBuilder()
-        .WithIdleTimeout(TimeSpan.FromSeconds(1))
+        .WithIdleTimeout(TimeSpan.FromMinutes(5))
         .WithRetry(new RetryPolicy(TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(100)))
         .Build();
 
@@ -48,7 +49,7 @@ public sealed class TestModule : IModuleCompositionRoot, IAsyncDisposable
 
     public Probe Probe { get; }
 
-    public TestModule(ModuleMessagingConfiguration? options = null, Action<IServiceCollection>? configure = null)
+    public TestModule(ModuleMessagingConfiguration? options = null, Action<IServiceCollection>? configure = null, TimeProvider? clock = null)
     {
         var services = new ServiceCollection();
         var databaseName = $"test-module-{Guid.NewGuid():N}";
@@ -57,7 +58,7 @@ public sealed class TestModule : IModuleCompositionRoot, IAsyncDisposable
         services.AddScoped<DbContext>(sp => sp.GetRequiredService<TestDbContext>());
         services.AddLogging();
         services.AddSingleton(options ?? FastOptions);
-        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(clock ?? TimeProvider.System);
         services.AddSingleton<IModuleCompositionRoot>(this);
         services.AddSingleton<Probe>();
 
@@ -88,10 +89,12 @@ public sealed class TestModule : IModuleCompositionRoot, IAsyncDisposable
         services.AddSingleton<IInboxMessagesTypeMapper>(new InboxMessagesTypeMapper(inboxMap));
         services.AddScoped<IInboxRepository, InboxRepository<TestDbContext>>();
         services.AddTransient<IInboxMessageProcessor, InboxMessageProcessor>();
+        services.AddSingleton<InboxBackgroundWorker>();
 
         services.AddScoped<ICommandHandler<EffectCommand>, EffectCommandHandler>();
         services.AddScoped<ICommandHandler<OrderedEffectCommand>, EffectCommandHandler>();
         services.AddScoped<ICommandHandler<GroupedEffectCommand>, EffectCommandHandler>();
+        services.AddScoped<ICommandHandler<NoEffectCommand>, NoEffectCommandHandler>();
 
         configure?.Invoke(services);
 
@@ -124,6 +127,12 @@ public sealed class TestModule : IModuleCompositionRoot, IAsyncDisposable
 
         await scope.ServiceProvider.GetRequiredService<TestDbContext>().SaveChangesAsync();
     }
+
+    public Task SaveAsync(params object[] rows) => ReadAsync(db =>
+    {
+        db.AddRange(rows);
+        return db.SaveChangesAsync();
+    });
 
     public async Task<T> ReadAsync<T>(Func<TestDbContext, Task<T>> query)
     {

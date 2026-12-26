@@ -1,0 +1,61 @@
+using System.Text.Json;
+using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Services;
+using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
+using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Services;
+using Dara.BuildingBlocks.UnitTests.Messages;
+using Microsoft.Extensions.Time.Testing;
+using static Dara.Testing.TestTime;
+
+namespace Dara.BuildingBlocks.UnitTests.Messaging;
+
+public class OutboxTests : StoredMessagesTests<OutboxMessage>
+{
+    protected override OutboxMessage NewMessage(Guid id, DateTime occurredOn, string type, string content) => new(id, occurredOn, type, content);
+
+    protected override OutboxMessage NewMessage(Guid id, DateTime occurredOn, string name) =>
+        NewMessage(id, occurredOn, nameof(TestNotification), JsonSerializer.Serialize(new TestNotification(id, new TestDomainEvent(name))));
+
+    protected override Task StartWorkerAsync(TestModule module) => module.StartAsync<OutboxBackgroundWorker>();
+
+    // the events of one save may have the same time; the database numbers their messages
+    [Fact]
+    public async Task MessagesOfOneMomentLeaveInTheOrderOfTheirNumbers()
+    {
+        await using var module = NewModule(new FakeTimeProvider(Now));
+        var last = Guid.NewGuid();
+        await StoreWithNumberAsync(module, NewMessage(last, Now, "third"), 3);
+        await StoreWithNumberAsync(module, NewMessage(Guid.NewGuid(), Now, "first"), 1);
+        await StoreWithNumberAsync(module, NewMessage(Guid.NewGuid(), Now, "second"), 2);
+
+        await StartWorkerAsync(module);
+        await WaitUntilHandledAsync(module, last);
+
+        Assert.Equal(["message first", "message second", "message third"], module.Probe.Finished);
+    }
+
+    [Fact]
+    public async Task LongCommandDoesNotHoldBackTheOutbox()
+    {
+        await using var module = NewModule();
+        module.Probe.Hold("long");
+        await StartWorkerAsync(module);
+        await module.StartAsync<InternalCommandsBackgroundWorker>();
+
+        await StoreAsync(module, NewMessage(Guid.NewGuid(), DateTime.UtcNow, "long"));
+        await module.WaitUntilAsync(() => Task.FromResult(module.Probe.Started.Contains("long")), "long command started");
+
+        await StoreAsync(module, NewMessage(Guid.NewGuid(), DateTime.UtcNow, "next"));
+        await module.WaitUntilAsync(() => Task.FromResult(module.Probe.Finished.Contains("next")), "next command finished");
+
+        Assert.Null((await module.GetCommandAsync("long")).ProcessedDate);
+
+        module.Probe.Release("long");
+        await module.WaitUntilProcessedAsync("long");
+    }
+
+    private static Task StoreWithNumberAsync(TestModule module, OutboxMessage message, long number) => module.ReadAsync(db =>
+    {
+        db.Add(message).Property(m => m.Sequence).CurrentValue = number;
+        return db.SaveChangesAsync();
+    });
+}

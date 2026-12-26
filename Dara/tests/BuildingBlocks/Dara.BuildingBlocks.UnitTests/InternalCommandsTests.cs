@@ -1,9 +1,15 @@
+using System.Text.Json;
 using Dara.BuildingBlocks.Application.Commands;
-using Dara.BuildingBlocks.Infrastructure.Configuration;
+using Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
+using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Services;
+using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
+using Dara.BuildingBlocks.UnitTests.DataAccess;
 using Dara.BuildingBlocks.UnitTests.Messages;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+using static Dara.Testing.TestTime;
 
 namespace Dara.BuildingBlocks.UnitTests;
 
@@ -45,24 +51,79 @@ public class InternalCommandsTests
     [Fact]
     public async Task FailedAttemptSavesNothingButTheError()
     {
-        await using var module = new TestModule();
+        await using var module = new TestModule(WithAttempts(1));
         module.Probe.FailFirst("broken", 1);
+        await module.StartAsync<InternalCommandsBackgroundWorker>();
+
         await module.EnqueueAsync(new EffectCommand("broken"));
-        var id = (await module.GetCommandAsync("broken")).Id;
-
-        await using (var scope = module.CreateAsyncScope())
-        {
-            var processor = scope.ServiceProvider.GetRequiredService<IInternalCommandProcessor>();
-            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => processor.ProcessAsync(id, CancellationToken.None));
-
-            await using var failureScope = module.CreateAsyncScope();
-            await failureScope.ServiceProvider.GetRequiredService<IInternalCommandProcessor>().RecordFailureAsync(id, error, CancellationToken.None);
-        }
+        await module.WaitUntilAsync(async () => (await module.GetCommandAsync("broken")).LastError != null, "the error saved");
 
         var command = await module.GetCommandAsync("broken");
         Assert.Null(command.ProcessedDate);
         Assert.Equal(1, command.Attempts);
         Assert.Equal(0, await module.CountEffectsAsync("broken"));
+    }
+
+    [Fact]
+    public async Task CommandsOfAKeyGoOnWhenTheFirstOneIsGivenUp()
+    {
+        await using var module = new TestModule(WithAttempts(2));
+        module.Probe.FailFirst("hopeless", 10);
+        await module.StartAsync<InternalCommandsBackgroundWorker>();
+
+        await module.EnqueueAsync(new OrderedEffectCommand("hopeless", "group:1"), new OrderedEffectCommand("next", "group:1"));
+        await module.WaitUntilProcessedAsync("next");
+
+        var hopeless = await module.GetCommandAsync("hopeless");
+        Assert.NotNull(hopeless.ParkedAt);
+        Assert.Null(hopeless.ProcessedDate);
+        Assert.Equal(["hopeless", "hopeless", "next"], module.Probe.Started);
+    }
+
+    [Theory]
+    [InlineData("NoSuchCommand", "{}")]
+    [InlineData(nameof(EffectCommand), "{")]
+    public async Task CommandThatCannotBeReadIsGivenUpAtOnce(string type, string data)
+    {
+        await using var module = new TestModule();
+        var id = Guid.NewGuid();
+        await module.SaveAsync(new InternalCommand(id, DateTime.UtcNow, type, data, null, null));
+
+        await module.StartAsync<InternalCommandsBackgroundWorker>();
+        await module.WaitUntilAsync(async () => (await ReadAsync()).Attempts > 0, "the unreadable command tried");
+
+        Assert.NotNull((await ReadAsync()).ParkedAt);
+
+        Task<InternalCommand> ReadAsync() => module.ReadAsync(db => db.InternalCommands.AsNoTracking().SingleAsync(c => c.Id == id));
+    }
+
+    [Fact]
+    public async Task CommandWithoutChangesIsDoneToo()
+    {
+        await using var module = new TestModule();
+        await module.StartAsync<InternalCommandsBackgroundWorker>();
+
+        await module.EnqueueAsync(new NoEffectCommand("nothing"));
+
+        await module.WaitUntilProcessedAsync("nothing");
+    }
+
+    [Fact]
+    public async Task StopWaitsForTheRunningCommandAndStartsNoOther()
+    {
+        await using var module = new TestModule();
+        module.Probe.Hold("running");
+        await module.StartAsync<InternalCommandsBackgroundWorker>();
+        await module.EnqueueAsync(new OrderedEffectCommand("running", "group:1"), new OrderedEffectCommand("next", "group:1"));
+        await module.WaitUntilAsync(() => Task.FromResult(module.Probe.Started.Contains("running")), "the command started");
+
+        var stopping = module.GetRequiredService<InternalCommandsBackgroundWorker>().StopAsync(CancellationToken.None);
+        Assert.False(stopping.IsCompleted);
+        module.Probe.Release("running");
+        await stopping;
+
+        Assert.NotNull((await module.GetCommandAsync("running")).ProcessedDate);
+        Assert.Equal(["running"], module.Probe.Started);
     }
 
     [Fact]
@@ -111,11 +172,11 @@ public class InternalCommandsTests
             module.Probe.Hold(name);
         await module.StartAsync<InternalCommandsBackgroundWorker>();
 
-        await module.EnqueueAsync(names.Select(n => (ICommand)new GroupedEffectCommand(n, "plan-generation")).ToArray());
-        await module.WaitUntilAsync(() => Task.FromResult(module.Probe.Started.Count == 2), "two commands of the group started");
-        await Task.Delay(200, TestContext.Current.CancellationToken);
+        // the last command may run only after the worker passed over the third one of the group
+        await module.EnqueueAsync([.. names.Select(n => new GroupedEffectCommand(n, "plan-generation")), new EffectCommand("outside")]);
+        await module.WaitUntilProcessedAsync("outside");
 
-        Assert.Equal(2, module.Probe.Started.Count);
+        Assert.DoesNotContain("c", module.Probe.Started);
 
         module.Probe.ReleaseAll();
         foreach (var name in names)
@@ -144,7 +205,11 @@ public class InternalCommandsTests
         await using var scope = module.CreateAsyncScope();
         var scheduler = scope.ServiceProvider.GetRequiredService<IInternalCommandScheduler>();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => scheduler.EnqueueAsync(new CommandWithResult("x")));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => scheduler.EnqueueAsync(new CommandWithResult("x")));
+        await scope.ServiceProvider.GetRequiredService<TestDbContext>().SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        Assert.Contains(nameof(CommandWithResult), error.Message);
+        Assert.Equal(0, await module.ReadAsync(db => db.InternalCommands.CountAsync()));
     }
 
     [Fact]
@@ -160,6 +225,26 @@ public class InternalCommandsTests
         Assert.Equal("plan-generation", grouped.ConcurrencyGroup);
         Assert.DoesNotContain("OrderingKey", keyed.Data);
         Assert.DoesNotContain("ConcurrencyGroup", grouped.Data);
-        Assert.True(keyed.EnqueuedAt < grouped.EnqueuedAt);
+    }
+
+    // the clock stands still, so only the queue itself can tell the commands apart
+    [Fact]
+    public async Task CommandsQueuedAtTheSameMomentKeepTheirOrder()
+    {
+        await using var module = new TestModule(clock: new FakeTimeProvider(Now));
+        var names = Enumerable.Range(1, 20).Select(i => $"command {i:00}").ToList();
+
+        await module.EnqueueAsync([.. names.Select(n => new EffectCommand(n))]);
+
+        var commands = await module.ReadAsync(db => db.InternalCommands.AsNoTracking().OrderBy(c => c.EnqueuedAt).ToListAsync());
+        Assert.Equal(names, commands.Select(c => JsonSerializer.Deserialize<EffectCommand>(c.Data)!.Name));
+        Assert.Equal(names.Count, commands.Select(c => c.EnqueuedAt).Distinct().Count());
+    }
+
+    private static ModuleMessagingConfiguration WithAttempts(int maxAttempts)
+    {
+        var options = TestModule.FastOptions;
+        options.Retry = new RetryPolicy(TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(100), maxAttempts);
+        return options;
     }
 }

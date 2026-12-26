@@ -4,7 +4,8 @@ using Dara.BuildingBlocks.UnitTests.Messages;
 
 namespace Dara.BuildingBlocks.UnitTests.Handlers;
 
-// stands for a command handler with its unit of work: the effect and ProcessedDate of the command in one SaveChanges
+// stands for a command handler with its unit of work: one SaveChanges for the effect and what else the scope tracks; the Probe
+// fails or holds the handler between its change and the save
 public class EffectCommandHandler :
     ICommandHandler<EffectCommand>,
     ICommandHandler<OrderedEffectCommand>,
@@ -19,15 +20,15 @@ public class EffectCommandHandler :
         _probe = probe;
     }
 
-    public Task HandleAsync(EffectCommand command) => _probe.RunAsync(command.Name, null, () => SaveEffectAsync(command.Name));
+    public Task HandleAsync(EffectCommand command) => AddEffectAsync(command.Name);
 
-    public Task HandleAsync(OrderedEffectCommand command) => _probe.RunAsync(command.Name, null, () => SaveEffectAsync(command.Name));
+    public Task HandleAsync(OrderedEffectCommand command) => AddEffectAsync(command.Name);
 
-    public Task HandleAsync(GroupedEffectCommand command) => _probe.RunAsync(command.Name, command.Group, () => SaveEffectAsync(command.Name));
+    public Task HandleAsync(GroupedEffectCommand command) => AddEffectAsync(command.Name, command.Group);
 
-    private async Task SaveEffectAsync(string name)
+    private Task AddEffectAsync(string name, string? group = null)
     {
         _context.Effects.Add(new Effect { Name = name });
-        await _context.SaveChangesAsync();
+        return _probe.RunAsync(name, group, () => _context.SaveChangesAsync());
     }
 }
