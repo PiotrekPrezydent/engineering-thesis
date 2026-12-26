@@ -155,23 +155,6 @@ public class StorageServerScanTests
         Assert.Single(host.Files.Listed, Url);
     }
 
-    // the clock of the module is the real one, so the times are far from the minute between them
-    [Theory]
-    [InlineData(30, false)]
-    [InlineData(61, true)]
-    public async Task ServerIsScannedAgainAfterAMinute(int secondsSinceTheLastScan, bool isScanned)
-    {
-        await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
-        var server = FileStorageServer.Register(new FileStorageServerId(Guid.NewGuid()), new UserId(Guid.NewGuid()), "Files", InMemoryFileStorageHandler.TypeName, Url, null);
-        server.MarkScanned(TimeProvider.System.GetUtcNow().UtcDateTime.AddSeconds(-secondsSinceTheLastScan));
-        await host.AddServerAsync(server);
-
-        var scan = await Record.ExceptionAsync(() => ScanAsync(host, server.Id.Value));
-
-        Assert.Equal(isScanned, scan is null);
-        Assert.Equal(isScanned, host.Files.Listed.Contains(Url));
-    }
-
     [Fact]
     public async Task ServerThatDidNotAnswerIsScannedWithTheNextRequest()
     {

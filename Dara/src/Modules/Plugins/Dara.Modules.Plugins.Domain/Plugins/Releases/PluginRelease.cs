@@ -28,18 +28,18 @@ public class PluginRelease : Entity
     private PluginRelease() { }
 #pragma warning restore CS8618
 
-    private PluginRelease(AssemblyContents contents, UserId ownerId, PluginId pluginId)
+    private PluginRelease(AssemblyContents contents, UserId ownerId, PluginId pluginId, DateTime now)
     {
         Id = new PluginReleaseId(Guid.NewGuid());
         Hash = contents.Hash.ToLowerInvariant();
         FileKey = $"{UploadsFolder}{ownerId.Value}/{pluginId.Value}/{Id.Value}.dll";
-        UploadedAt = DateTime.UtcNow;
+        UploadedAt = now;
         Methods = contents.Methods.ToList();
     }
 
-    internal static PluginRelease Create(AssemblyContents contents, UserId ownerId, PluginId pluginId)
+    internal static PluginRelease Create(AssemblyContents contents, UserId ownerId, PluginId pluginId, DateTime now)
     {
-        return new PluginRelease(contents, ownerId, pluginId);
+        return new PluginRelease(contents, ownerId, pluginId, now);
     }
 
     public MethodSignature? FindMethod(string key)

@@ -8,6 +8,7 @@ using Dara.Modules.Groups.Domain.GroupMessages.Events;
 using Dara.Modules.Groups.Domain.Groups;
 using Dara.Modules.Groups.Domain.Groups.Events;
 using Dara.Modules.Groups.Domain.Groups.Rules;
+using static Dara.Testing.TestTime;
 using static Dara.Modules.Groups.UnitTests.GroupsSamples;
 using static Dara.Testing.BusinessRuleAssert;
 
@@ -30,7 +31,7 @@ public class GroupTests
     [Fact]
     public void NewGroupHasItsNameItsOwnerAsMemberAndNoAgent()
     {
-        var group = Group.Create(_owner.Id, " Home ");
+        var group = Group.Create(_owner.Id, " Home ", Now);
 
         Assert.Equal("Home", group.Name);
         Assert.Equal(_owner.Id, group.OwnerId);
@@ -47,7 +48,7 @@ public class GroupTests
     [MemberData(nameof(WrongNames))]
     public void GroupWithoutAProperNameIsRefusedAndTheOldNameStays(string? name)
     {
-        AssertBroken<GroupNameMustBeValidRule>(() => Group.Create(_owner.Id, name!));
+        AssertBroken<GroupNameMustBeValidRule>(() => Group.Create(_owner.Id, name!, Now));
 
         var group = GroupOf(_owner);
 
@@ -77,13 +78,13 @@ public class GroupTests
         var joined = Assert.IsType<MemberJoinedGroupDomainEvent>(group.DomainEvents.Last());
         Assert.Equal(_member.Id, joined.MemberId);
         Assert.Equal([_owner.Id, _member.Id], joined.MemberIds);
-        AssertBroken<GroupMemberCannotBeAddedTwiceRule>(() => group.Join(_member.Member, group.JoinCode.Value));
+        AssertBroken<GroupMemberCannotBeAddedTwiceRule>(() => group.Join(_member.Member, group.JoinCode.Value, Now));
 
-        group.Leave(_member.Id);
+        group.Leave(_member.Id, Now);
 
         Assert.Equal([_owner.Id], group.MemberIds);
         Assert.Equal([_owner.Id], Assert.IsType<MemberLeftGroupDomainEvent>(group.DomainEvents.Last()).MemberIds);
-        AssertBroken<NonActualMemberCannotLeaveGroupRule>(() => group.Leave(_member.Id));
+        AssertBroken<NonActualMemberCannotLeaveGroupRule>(() => group.Leave(_member.Id, Now));
     }
 
     [Fact]
@@ -91,31 +92,75 @@ public class GroupTests
     {
         var group = GroupOf(_owner, _member);
 
-        AssertBroken<OwnerCannotLeaveNonEmptyGroupRule>(() => group.Leave(_owner.Id));
+        AssertBroken<OwnerCannotLeaveNonEmptyGroupRule>(() => group.Leave(_owner.Id, Now));
 
-        group.Leave(_member.Id);
-        group.Leave(_owner.Id);
+        group.Leave(_member.Id, Now);
+        group.Leave(_owner.Id, Now.AddMinutes(1));
 
-        Assert.NotNull(group.DeletedAt);
+        Assert.Equal((Now, Now.AddMinutes(1)), (group.CreatedAt, group.DeletedAt!.Value));
         Assert.IsType<GroupDeletedDomainEvent>(group.DomainEvents.Last());
     }
 
     [Fact]
-    public void ReplacedOrExpiredCodeWorksLikeAWrongOne()
+    public void DeletedGroupKeepsItsFirstEnd()
+    {
+        var group = GroupOf(_owner);
+
+        group.Delete(Now.AddMinutes(1));
+        group.Delete(Now.AddMinutes(2));
+
+        Assert.Equal(Now.AddMinutes(1), group.DeletedAt);
+    }
+
+    [Fact]
+    public void ReplacedCodeStopsWorkingAtOnce()
     {
         var group = GroupOf(_owner);
         var oldCode = group.JoinCode.Value;
 
-        AssertBroken<JoinCodeMustExpireInFutureRule>(() => group.RegenerateJoinCode(DateTime.UtcNow.AddMinutes(-1)));
+        group.RegenerateJoinCode(null, Now);
 
-        group.RegenerateJoinCode(DateTime.UtcNow.AddHours(1));
+        AssertBroken<ProvidedGroupJoiningCodeMustBeValidRule>(() => group.Join(_member.Member, oldCode, Now));
+        group.Join(_member.Member, group.JoinCode.Value, Now);
+        Assert.Contains(_member.Id, group.MemberIds);
+    }
 
-        AssertBroken<ProvidedGroupJoiningCodeMustBeValidRule>(() => group.Join(_member.Member, oldCode));
-        Assert.False(group.JoinCode.Matches(group.JoinCode.Value, DateTime.UtcNow.AddHours(1)));
+    [Fact]
+    public void CodeWorksUntilItsLastMomentAndNotWhenItExpires()
+    {
+        var group = GroupOf(_owner);
+        var expiresAt = Now.AddHours(1);
+        group.RegenerateJoinCode(expiresAt, Now);
+        var late = Client("Late phone");
 
-        group.Join(_member.Member, group.JoinCode.Value);
+        group.Join(_member.Member, group.JoinCode.Value, expiresAt.AddTicks(-1));
+
+        AssertBroken<ProvidedGroupJoiningCodeMustBeValidRule>(() => group.Join(late.Member, group.JoinCode.Value, expiresAt));
+        Assert.Equal([_owner.Id, _member.Id], group.MemberIds);
+    }
+
+    [Fact]
+    public void CodeWithoutADateNeverExpires()
+    {
+        var group = GroupOf(_owner);
+
+        group.Join(_member.Member, group.JoinCode.Value, DateTime.MaxValue);
 
         Assert.Contains(_member.Id, group.MemberIds);
+    }
+
+    [Fact]
+    public void NewCodeMustWorkAtLeastForAMoment()
+    {
+        var group = GroupOf(_owner);
+        var oldCode = group.JoinCode;
+
+        AssertBroken<JoinCodeMustExpireInFutureRule>(() => group.RegenerateJoinCode(Now.AddTicks(-1), Now));
+        AssertBroken<JoinCodeMustExpireInFutureRule>(() => group.RegenerateJoinCode(Now, Now));
+        Assert.Equal(oldCode, group.JoinCode);
+
+        group.RegenerateJoinCode(Now.AddTicks(1), Now);
+        Assert.Equal(Now.AddTicks(1), group.JoinCode.ExpiresAt);
     }
 
     [Fact]
@@ -197,16 +242,16 @@ public class GroupTests
     {
         var group = GroupOf(_owner, _member);
 
-        var chat = group.SendMessage(_member.Member, MessageChannel.Chat, "hello");
+        var chat = group.SendMessage(_member.Member, MessageChannel.Chat, "hello", Now);
         Assert.Equal(MessageChannel.Chat, chat.Channel);
         Assert.Equal(new MemberAuthor(_member.Id), chat.Author);
         Assert.Equal(new TextContent("hello"), chat.Content);
         Assert.Equal([_owner.Id, _member.Id], Assert.IsType<GroupMessageSentDomainEvent>(Assert.Single(chat.DomainEvents)).MemberIds);
 
-        AssertBroken<AgentMustBeConfiguredRule>(() => group.SendMessage(_member.Member, MessageChannel.Agent, "turn on the light"));
+        AssertBroken<AgentMustBeConfiguredRule>(() => group.SendMessage(_member.Member, MessageChannel.Agent, "turn on the light", Now));
 
         group.ChooseAgent(_owner.Id, _agentOwner, AddConfiguration().Id);
-        var prompt = group.SendMessage(_member.Member, MessageChannel.Agent, "turn on the light");
+        var prompt = group.SendMessage(_member.Member, MessageChannel.Agent, "turn on the light", Now);
 
         Assert.Equal(MessageChannel.Agent, prompt.Channel);
     }
@@ -231,6 +276,6 @@ public class GroupTests
         var group = GroupOf(_owner, _member);
         group.ChooseAgent(_owner.Id, _agentOwner, AddConfiguration().Id);
 
-        AssertBroken<OnlyActualGroupMemberCanSendMessageRule>(() => group.SendMessage(Client("Stranger").Member, channel, "hello"));
+        AssertBroken<OnlyActualGroupMemberCanSendMessageRule>(() => group.SendMessage(Client("Stranger").Member, channel, "hello", Now));
     }
 }

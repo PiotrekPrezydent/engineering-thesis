@@ -16,13 +16,14 @@ using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.Groups;
 using Dara.Modules.Groups.Domain.MemberToolCalls;
 using Microsoft.Extensions.DependencyInjection;
+using static Dara.Testing.TestTime;
 
 namespace Dara.Database.IntegrationTests.Groups;
 
 // the lists of the module as sql: another provider sorts ids and compares texts in its own way
 public class GroupsQueriesTests(LocalDbInstance server)
 {
-    private static readonly DateTime Noon = new(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime Noon = Now;
 
     // the ids of sql server have another order than those of .net, so a page may lose or repeat the messages of one moment
     [Theory]
@@ -33,7 +34,7 @@ public class GroupsQueriesTests(LocalDbInstance server)
     {
         await using var module = await SqlModule.CreateAsync(server, ModuleSchema.Groups);
         var home = await Home.SaveAsync(module);
-        var messages = Enumerable.Range(1, 7).Select(i => home.Group.SendMessage(home.Phone, MessageChannel.Chat, $"message {i}")).ToArray();
+        var messages = Enumerable.Range(1, 7).Select(i => home.Group.SendMessage(home.Phone, MessageChannel.Chat, $"message {i}", Now)).ToArray();
         await module.AddAsync([.. messages]);
         await module.Database.ExecuteAsync("UPDATE GroupMessages SET SentAt = @time", ("@time", Noon));
 
@@ -76,7 +77,7 @@ public class GroupsQueriesTests(LocalDbInstance server)
     {
         await using var module = await SqlModule.CreateAsync(server, ModuleSchema.Groups);
         var home = await Home.SaveAsync(module);
-        var messages = Enumerable.Range(1, 5).Select(i => home.Group.SendMessage(home.Phone, MessageChannel.Chat, $"{i}")).ToArray();
+        var messages = Enumerable.Range(1, 5).Select(i => home.Group.SendMessage(home.Phone, MessageChannel.Chat, $"{i}", Now)).ToArray();
         await module.AddAsync([.. messages]);
         for (var i = 0; i < messages.Length; i++)
             await SetTimeAsync(module, messages[i], Noon.AddTicks(i));
@@ -98,7 +99,7 @@ public class GroupsQueriesTests(LocalDbInstance server)
     {
         await using var module = await SqlModule.CreateAsync(server, ModuleSchema.Groups);
         var home = await Home.SaveAsync(module);
-        var (older, newer) = (home.Group.SendMessage(home.Phone, MessageChannel.Chat, "older"), home.Group.SendMessage(home.Phone, MessageChannel.Chat, "newer"));
+        var (older, newer) = (home.Group.SendMessage(home.Phone, MessageChannel.Chat, "older", Now), home.Group.SendMessage(home.Phone, MessageChannel.Chat, "newer", Now));
         await module.AddAsync(older, newer);
         await SetTimeAsync(module, older, Noon);
         await SetTimeAsync(module, newer, Noon.AddMinutes(1));
@@ -115,7 +116,7 @@ public class GroupsQueriesTests(LocalDbInstance server)
         var home = await Home.SaveAsync(module);
         var other = await Home.SaveAsync(module, "Other");
         var (prompt, run) = home.NewRun("check the battery");
-        await module.AddAsync(prompt, run, home.Group.SendMessage(home.Phone, MessageChannel.Chat, "hello"), other.Group.SendMessage(other.Phone, MessageChannel.Agent, "elsewhere"));
+        await module.AddAsync(prompt, run, home.Group.SendMessage(home.Phone, MessageChannel.Chat, "hello", Now), other.Group.SendMessage(other.Phone, MessageChannel.Agent, "elsewhere", Now));
 
         var page = await module.QueryAsync<GetGroupMessagesQuery, GroupMessagesPage>(new GetGroupMessagesQuery(home.Group.Id.Value, MessageChannel.Agent, null));
 
@@ -134,7 +135,7 @@ public class GroupsQueriesTests(LocalDbInstance server)
         var waiting = await home.SaveRunAsync(module, "turn on the light");
         var elsewhere = await other.SaveRunAsync(module);
         var hidden = await home.SaveRunAsync(module);
-        await module.Database.ExecuteAsync("UPDATE AgentRuns SET StartedAt = @time WHERE Id = @id", ("@time", Noon), ("@id", planned.Id.Value));
+        await module.Database.ExecuteAsync("UPDATE AgentRuns SET StartedAt = @time WHERE Id = @id", ("@time", Noon.AddMinutes(-1)), ("@id", planned.Id.Value));
 
         // the caller may see three runs, one of them in another group
         var page = await module.QueryAsync<GetAgentRunsQuery, AgentRunsPage>(
@@ -152,10 +153,10 @@ public class GroupsQueriesTests(LocalDbInstance server)
         await using var module = await SqlModule.CreateAsync(server, ModuleSchema.Groups);
         var home = await Home.SaveAsync(module, "Work");
         await Home.SaveAsync(module, "Not mine");
-        var (deleted, garden) = (Group.Create(home.Phone.Id, "Deleted"), Group.Create(home.Phone.Id, "Garden"));
+        var (deleted, garden) = (Group.Create(home.Phone.Id, "Deleted", Now), Group.Create(home.Phone.Id, "Garden", Now));
         var tablet = Home.NewMember("Tablet");
-        garden.Join(tablet, garden.JoinCode.Value);
-        deleted.Delete();
+        garden.Join(tablet, garden.JoinCode.Value, Now);
+        deleted.Delete(Now);
         await module.AddAsync(tablet, deleted, garden);
 
         var groups = await module.QueryAsync<GetMemberGroupsQuery, List<MemberGroupDto>>(new GetMemberGroupsQuery(home.Phone.Id.Value));
@@ -194,9 +195,9 @@ public class GroupsQueriesTests(LocalDbInstance server)
             await module.SaveAsync(async services =>
             {
                 var saved = await services.GetRequiredService<IAgentRunRepository>().GetByIdAsync(run.Id);
-                var call = saved.RequestStep(saved.Plan!.NextStep!.ToolCallId, new Dictionary<MemberToolCallId, string>())!;
+                var call = saved.RequestStep(saved.Plan!.NextStep!.ToolCallId, new Dictionary<MemberToolCallId, string>(), Now)!;
                 if (i == 3)
-                    call.Complete(home.Phone.Id, true, "87", null);
+                    call.Complete(home.Phone.Id, true, "87", null, Now);
                 calls.Add(call);
                 await services.GetRequiredService<IMemberToolCallRepository>().AddAsync(call);
             });

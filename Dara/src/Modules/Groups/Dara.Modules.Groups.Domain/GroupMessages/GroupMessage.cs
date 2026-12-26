@@ -27,22 +27,22 @@ public class GroupMessage : Entity, IAggregateRoot
 #pragma warning restore CS8618
 
     private GroupMessage(GroupMessageId id, GroupId groupId, MessageChannel channel, MessageAuthor author, MessageContent content,
-        IReadOnlyList<MemberId> memberIds)
+        IReadOnlyList<MemberId> memberIds, DateTime now)
     {
         Id = id;
         GroupId = groupId;
         Channel = channel;
         Author = author;
         Content = content;
-        SentAt = DateTime.UtcNow;
+        SentAt = now;
 
         AddDomainEvent(new GroupMessageSentDomainEvent(Id, GroupId, Channel, Author, Content, memberIds));
     }
 
     // member ids are the members now, they are told about the message
     internal static GroupMessage Create(GroupMessageId id, GroupId groupId, MessageChannel channel, MessageAuthor author,
-        MessageContent content, IReadOnlyList<MemberId> memberIds)
+        MessageContent content, IReadOnlyList<MemberId> memberIds, DateTime now)
     {
-        return new GroupMessage(id, groupId, channel, author, content, memberIds);
+        return new GroupMessage(id, groupId, channel, author, content, memberIds, now);
     }
 }

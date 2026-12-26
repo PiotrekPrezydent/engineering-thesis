@@ -3,6 +3,7 @@ using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Domain.Plugins;
 using Dara.Modules.Plugins.Domain.Plugins.Releases;
 using Dara.Modules.Plugins.Domain.Subscribers;
+using static Dara.Testing.TestTime;
 
 namespace Dara.Database.IntegrationTests.Plugins;
 
@@ -18,7 +19,7 @@ internal static class PluginsData
         FileStorageServer.Register(new FileStorageServerId(Guid.NewGuid()), NewUserId(), name, "memory", "http://memory.test/own", authConfig);
 
     public static Plugin Plugin(FileStorageServer server, string name = "Files", UserId? ownerId = null) =>
-        Dara.Modules.Plugins.Domain.Plugins.Plugin.Create(server, ownerId ?? NewUserId(), [], name, null, Contents('a'), []);
+        Dara.Modules.Plugins.Domain.Plugins.Plugin.Create(server, ownerId ?? NewUserId(), [], name, null, Contents('a'), Now, []);
 
     public static AssemblyContents Contents(char hash) => new(new string(hash, 64), []);
 

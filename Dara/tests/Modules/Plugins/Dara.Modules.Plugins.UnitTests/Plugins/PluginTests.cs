@@ -1,6 +1,8 @@
+using Dara.Modules.Plugins.Domain.Plugins;
 using Dara.Modules.Plugins.Domain.Plugins.Events;
 using Dara.Modules.Plugins.Domain.Plugins.Rules;
 using Dara.Modules.Plugins.Domain.Plugins.Signatures;
+using static Dara.Testing.TestTime;
 using static Dara.Modules.Plugins.UnitTests.PluginSamples;
 using static Dara.Testing.BusinessRuleAssert;
 
@@ -52,7 +54,7 @@ public class PluginTests
         var plugin = Sample(Contents('a', [SaveFile, Method("Files", "Delete")]));
         plugin.ChangeDocumentation([
             Describe("Files.Save", "Saves text to a file", DescribeParameter("path", "Where to save"), DescribeParameter("overwrite", "Replace")),
-            Describe("Files.Delete", "Deletes a file")]);
+            Describe("Files.Delete", "Deletes a file")], Now);
         var first = plugin.CurrentReleaseId;
 
         plugin.Upload(Contents('b', [Method("Files", "Save", Parameter("path")), Method("Files", "Copy")]));
@@ -98,7 +100,7 @@ public class PluginTests
         var first = plugin.CurrentDocumentationId;
         plugin.ClearDomainEvents();
 
-        plugin.ChangeDocumentation([Describe("Files.Save", "Saves text", DescribeParameter("content", "Text of the file"))]);
+        plugin.ChangeDocumentation([Describe("Files.Save", "Saves text", DescribeParameter("content", "Text of the file"))], Now);
 
         Assert.NotEqual(first, plugin.CurrentDocumentationId);
         var save = plugin.GetDocumentationFor(plugin.CurrentReleaseId).FindMethod("Files.Save")!;
@@ -113,15 +115,33 @@ public class PluginTests
     {
         var plugin = Sample();
 
-        AssertBroken<MethodMustExistRule>(() => plugin.ChangeDocumentation([Describe("Files.Load", "x")]));
-        AssertBroken<ParameterMustExistRule>(() => plugin.ChangeDocumentation([Describe("Files.Save", "x", DescribeParameter("size"))]));
+        AssertBroken<MethodMustExistRule>(() => plugin.ChangeDocumentation([Describe("Files.Load", "x")], Now));
+        AssertBroken<ParameterMustExistRule>(() => plugin.ChangeDocumentation([Describe("Files.Save", "x", DescribeParameter("size"))], Now));
+    }
+
+    // the page of a plugin shows when each release came; the default server is not marked, its plugins of different accounts must not
+    // conflict
+    [Fact]
+    public void ReleasesDocumentationAndServerKeepTheTimesOfTheirChanges()
+    {
+        var server = Server();
+        var plugin = Plugin.Create(server, server.OwnerId, [], "Files", null, Contents('a'), Now);
+        var first = plugin.CurrentReleaseId;
+
+        plugin.ChangeDocumentation([Describe("Files.Save", "Saves a file")], Now.AddMinutes(1));
+        plugin.UploadRelease(server, Contents('b'), Now.AddMinutes(2));
+
+        Assert.Equal([Now, Now.AddMinutes(2)], plugin.Releases.Select(r => r.UploadedAt));
+        Assert.Equal([(first, Now), (first, Now.AddMinutes(1)), (plugin.CurrentReleaseId, Now.AddMinutes(2))],
+            plugin.Documentations.Select(d => (d.ReleaseId, d.CreatedAt)));
+        Assert.Equal(Now, server.LastPluginAddedAt);
     }
 
     [Fact]
     public void OlderReleaseKeepsItsLastDocumentation()
     {
         var plugin = Sample(Contents('a', [Method("Files", "Delete")]), [Describe("Files.Delete", "Deletes a file")]);
-        plugin.ChangeDocumentation([Describe("Files.Delete", "Deletes a file for good")]);
+        plugin.ChangeDocumentation([Describe("Files.Delete", "Deletes a file for good")], Now.AddMinutes(1));
         var first = plugin.CurrentReleaseId;
 
         plugin.Upload(Contents('b', [SaveFile]));
@@ -135,9 +155,9 @@ public class PluginTests
         var plugin = Sample(Contents('a', [SaveFile, Method("Files", "Delete")]));
         plugin.Upload(Contents('b', [SaveFile]));
 
-        plugin.ChangeDocumentation([Describe("Files.Save", "Saves a file")]);
+        plugin.ChangeDocumentation([Describe("Files.Save", "Saves a file")], Now);
 
-        AssertBroken<MethodMustExistRule>(() => plugin.ChangeDocumentation([Describe("Files.Delete", "x")]));
+        AssertBroken<MethodMustExistRule>(() => plugin.ChangeDocumentation([Describe("Files.Delete", "x")], Now));
         Assert.Equal("Files.Save", Assert.Single(plugin.GetDocumentationFor(plugin.CurrentReleaseId).Methods).MethodKey);
     }
 
@@ -249,7 +269,7 @@ public class PluginTests
         Assert.Equal((plugin.Id, plugin.ServerId), (removed.PluginId, removed.ServerId));
         AssertBroken<PluginMustNotBeRemovedRule>(() => plugin.Remove());
         AssertBroken<PluginMustNotBeRemovedRule>(() => plugin.Upload(Contents('b')));
-        AssertBroken<PluginMustNotBeRemovedRule>(() => plugin.ChangeDocumentation([]));
+        AssertBroken<PluginMustNotBeRemovedRule>(() => plugin.ChangeDocumentation([], Now));
         AssertBroken<PluginMustNotBeRemovedRule>(() => plugin.ChangeDetails([], "x", null));
     }
 }

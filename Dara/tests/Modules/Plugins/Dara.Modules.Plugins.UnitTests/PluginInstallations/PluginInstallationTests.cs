@@ -9,6 +9,7 @@ using Dara.Modules.Plugins.Domain.Plugins.Releases;
 using Dara.Modules.Plugins.Domain.Plugins.Rules;
 using Dara.Modules.Plugins.Domain.Plugins.Signatures;
 using Dara.Modules.Plugins.Domain.Subscribers;
+using static Dara.Testing.TestTime;
 using static Dara.Modules.Plugins.UnitTests.PluginSamples;
 using static Dara.Testing.BusinessRuleAssert;
 
@@ -92,7 +93,7 @@ public class PluginInstallationTests
         if (change == Change.Release)
             _plugin.Upload(Contents('b'));
         if (change == Change.Documentation)
-            _plugin.ChangeDocumentation([]);
+            _plugin.ChangeDocumentation([], Now);
         _installation.ClearDomainEvents();
 
         switch (change)

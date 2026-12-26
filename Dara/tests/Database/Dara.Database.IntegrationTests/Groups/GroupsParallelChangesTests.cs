@@ -8,6 +8,7 @@ using Dara.Modules.Groups.Domain.Groups;
 using Dara.Modules.Groups.Domain.Members;
 using Dara.Modules.Groups.Domain.MemberToolCalls;
 using Microsoft.Extensions.DependencyInjection;
+using static Dara.Testing.TestTime;
 
 namespace Dara.Database.IntegrationTests.Groups;
 
@@ -74,8 +75,8 @@ public class GroupsParallelChangesTests(LocalDbInstance server)
         await module.SaveAsync(services => RequestStepAsync(services, run.Id));
 
         var refused = await module.RaceAsync(
-            async services => (await services.GetRequiredService<IMemberToolCallRepository>().GetByIdAsync(callId)).Complete(home.Phone.Id, true, "87", null),
-            async services => (await services.GetRequiredService<IMemberToolCallRepository>().GetByIdAsync(callId)).TimeOut());
+            async services => (await services.GetRequiredService<IMemberToolCallRepository>().GetByIdAsync(callId)).Complete(home.Phone.Id, true, "87", null, Now),
+            async services => (await services.GetRequiredService<IMemberToolCallRepository>().GetByIdAsync(callId)).TimeOut(Now));
 
         Assert.IsType<ConcurrencyConflictException>(refused);
         var call = await module.ReadAsync(services => services.GetRequiredService<IMemberToolCallRepository>().GetByIdAsync(callId));
@@ -105,7 +106,7 @@ public class GroupsParallelChangesTests(LocalDbInstance server)
         async Task JoinAsync(IServiceProvider services, Member member)
         {
             var group = await services.GetRequiredService<IGroupRepository>().GetByIdAsync(home.Group.Id);
-            group.Join(member, group.JoinCode.Value);
+            group.Join(member, group.JoinCode.Value, Now);
         }
     }
 
@@ -137,13 +138,13 @@ public class GroupsParallelChangesTests(LocalDbInstance server)
     private static async Task CancelAsync(IServiceProvider services, AgentRunId runId, Home home)
     {
         var run = await services.GetRequiredService<IAgentRunRepository>().GetByIdAsync(runId);
-        run.Cancel(home.Phone.Id, home.Phone.Id);
+        run.Cancel(home.Phone.Id, home.Phone.Id, Now);
     }
 
     private static async Task RequestStepAsync(IServiceProvider services, AgentRunId runId)
     {
         var run = await services.GetRequiredService<IAgentRunRepository>().GetByIdAsync(runId);
-        var call = run.RequestStep(run.Plan!.NextStep!.ToolCallId, new Dictionary<MemberToolCallId, string>());
+        var call = run.RequestStep(run.Plan!.NextStep!.ToolCallId, new Dictionary<MemberToolCallId, string>(), Now);
         await services.GetRequiredService<IMemberToolCallRepository>().AddAsync(call!);
     }
 }

@@ -8,15 +8,17 @@ namespace Dara.Modules.Groups.Application.AgentRuns.Commands.AbortAgentRun;
 public class AbortAgentRunCommandHandler : ICommandHandler<AbortAgentRunCommand>
 {
     private readonly IAgentRunRepository _repository;
+    private readonly TimeProvider _timeProvider;
 
-    public AbortAgentRunCommandHandler(IAgentRunRepository repository)
+    public AbortAgentRunCommandHandler(IAgentRunRepository repository, TimeProvider timeProvider)
     {
         _repository = repository;
+        _timeProvider = timeProvider;
     }
 
     public async Task HandleAsync(AbortAgentRunCommand command)
     {
         var agentRun = await _repository.GetByIdAsync(new AgentRunId(command.AgentRunId));
-        agentRun.Abort(command.Reason);
+        agentRun.Abort(command.Reason, _timeProvider.GetUtcNow().UtcDateTime);
     }
 }

@@ -21,6 +21,7 @@ using Dara.Modules.Groups.Infrastructure.Members;
 using Dara.Modules.Groups.Infrastructure.MemberToolCalls;
 using Dara.Modules.Groups.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using static Dara.Testing.TestTime;
 
 namespace Dara.Database.IntegrationTests.Groups;
 
@@ -135,10 +136,10 @@ public class GroupsPersistenceTests(LocalDbInstance server)
         await using (var context = NewContext(database))
         {
             var laptop = Member.Create(laptopId, Bob, ClientKind.Basic, "laptop");
-            var group = Group.Create(phoneId, "Home");
-            group.Join(laptop, group.JoinCode.Value);
+            var group = Group.Create(phoneId, "Home", Now);
+            group.Join(laptop, group.JoinCode.Value, Now);
             group.ChooseAgent(phoneId, owner, configurationId);
-            group.RegenerateJoinCode(new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+            group.RegenerateJoinCode(new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc), Now);
             groupId = group.Id;
             await new GroupRepository(context).AddAsync(group);
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -152,8 +153,8 @@ public class GroupsPersistenceTests(LocalDbInstance server)
             Assert.Equal(new DateTime(2030, 1, 1), group.JoinCode.ExpiresAt);
             Assert.Equal(1, await context.Groups.CountAsync(g => g.MemberIds.Contains(laptopId), TestContext.Current.CancellationToken));
 
-            group.Leave(laptopId);
-            group.Leave(phoneId);
+            group.Leave(laptopId, Now);
+            group.Leave(phoneId, Now.AddMinutes(1));
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
@@ -161,7 +162,8 @@ public class GroupsPersistenceTests(LocalDbInstance server)
         await using (var context = NewContext(database))
         {
             await Assert.ThrowsAsync<EntityNotFoundException>(() => new GroupRepository(context).GetByIdAsync(groupId));
-            Assert.NotNull((await context.Groups.SingleAsync(TestContext.Current.CancellationToken)).DeletedAt);
+            var group = await context.Groups.SingleAsync(TestContext.Current.CancellationToken);
+            Assert.Equal((Now, Now.AddMinutes(1)), (group.CreatedAt, group.DeletedAt!.Value));
         }
     }
 
@@ -176,11 +178,11 @@ public class GroupsPersistenceTests(LocalDbInstance server)
         await using (var context = NewContext(database))
         {
             var phone = Phone(phoneId);
-            var group = Group.Create(phoneId, "Home");
+            var group = Group.Create(phoneId, "Home", Now);
             group.ChooseAgent(phoneId, owner, configurationId);
-            var prompt = group.SendMessage(phone, MessageChannel.Agent, "save my battery level");
+            var prompt = group.SendMessage(phone, MessageChannel.Agent, "save my battery level", Now);
             var tools = phone.Installations.SelectMany(i => i.Tools.Select(t => RunTool.From(i.Id, t))).ToList();
-            var run = group.StartAgentRun(prompt, phone, owner.TakeSnapshot(configurationId), [new MemberSnapshot(phoneId, Bob, phone.Name, tools)], 0);
+            var run = group.StartAgentRun(prompt, phone, owner.TakeSnapshot(configurationId), [new MemberSnapshot(phoneId, Bob, phone.Name, tools)], 0, Now);
             runId = run.Id;
             await new GroupRepository(context).AddAsync(group);
             await context.GroupMessages.AddAsync(prompt, TestContext.Current.CancellationToken);
@@ -200,7 +202,7 @@ public class GroupsPersistenceTests(LocalDbInstance server)
                     new ToolCallArgument("path", new LiteralSource("\"/battery.txt\"")),
                     new ToolCallArgument("content", new TemplateSource("level {{result:1}}", [1]))
                 ])
-            ], new TokenUsage(120, 30));
+            ], new TokenUsage(120, 30), Now.AddMinutes(1));
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
@@ -213,8 +215,8 @@ public class GroupsPersistenceTests(LocalDbInstance server)
                 Assert.IsType<TemplateSource>(run.Plan.Steps.Single(s => s.Number == 2).Call.Arguments[1].Source).Text);
 
             // the step goes on after the reload, its call is an aggregate of its own
-            run.ApprovePlan(phoneId);
-            var call = run.RequestStep(run.Plan.NextStep!.ToolCallId, new Dictionary<MemberToolCallId, string>())!;
+            run.ApprovePlan(phoneId, Now.AddMinutes(2));
+            var call = run.RequestStep(run.Plan.NextStep!.ToolCallId, new Dictionary<MemberToolCallId, string>(), Now.AddMinutes(3))!;
             callId = call.Id;
             await new MemberToolCallRepository(context).AddAsync(call);
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -225,7 +227,8 @@ public class GroupsPersistenceTests(LocalDbInstance server)
             var call = await new MemberToolCallRepository(context).GetByIdAsync(callId);
             Assert.True(call.IsWaiting);
             Assert.Equal(new CalledTool(Files, GetLevel.MethodKey, GetLevel.Returns), call.Tool);
-            call.Complete(phoneId, true, "87", null);
+            call.Complete(phoneId, true, "87", null, Now.AddMinutes(4));
+            (await new AgentRunRepository(context).GetByIdAsync(runId)).Abort("the group was deleted", Now.AddMinutes(5));
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
@@ -233,8 +236,11 @@ public class GroupsPersistenceTests(LocalDbInstance server)
         {
             var call = await new MemberToolCallRepository(context).GetByIdAsync(callId);
             Assert.Equal((MemberToolCallStatus.Completed, "87"), (call.Status, call.ResultJson));
+            Assert.Equal((Now.AddMinutes(3), Now.AddMinutes(4)), (call.CreatedAt, call.EndedAt!.Value));
             var run = await new AgentRunRepository(context).GetByIdAsync(runId);
             Assert.Equal(PlanStepStatus.Requested, PlanStepStatusOf(run, callId));
+            Assert.Equal((Now, Now.AddMinutes(1), Now.AddMinutes(2), Now.AddMinutes(5)),
+                (run.StartedAt, run.PlanCreatedAt!.Value, run.DecidedAt!.Value, run.EndedAt!.Value));
         }
     }
 

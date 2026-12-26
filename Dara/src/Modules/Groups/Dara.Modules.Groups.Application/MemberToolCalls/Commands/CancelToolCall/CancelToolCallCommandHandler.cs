@@ -7,16 +7,18 @@ namespace Dara.Modules.Groups.Application.MemberToolCalls.Commands.CancelToolCal
 public class CancelToolCallCommandHandler : ICommandHandler<CancelToolCallCommand>
 {
     private readonly IMemberToolCallRepository _repository;
+    private readonly TimeProvider _timeProvider;
 
-    public CancelToolCallCommandHandler(IMemberToolCallRepository repository)
+    public CancelToolCallCommandHandler(IMemberToolCallRepository repository, TimeProvider timeProvider)
     {
         _repository = repository;
+        _timeProvider = timeProvider;
     }
 
     public async Task HandleAsync(CancelToolCallCommand command)
     {
         var toolCall = await _repository.GetByIdAsync(new MemberToolCallId(command.ToolCallId));
         if (toolCall.IsWaiting)
-            toolCall.Cancel();
+            toolCall.Cancel(_timeProvider.GetUtcNow().UtcDateTime);
     }
 }

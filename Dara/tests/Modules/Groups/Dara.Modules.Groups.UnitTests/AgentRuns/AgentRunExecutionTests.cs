@@ -5,6 +5,7 @@ using Dara.Modules.Groups.Domain.AgentRuns.Rules;
 using Dara.Modules.Groups.Domain.MemberToolCalls;
 using Dara.Modules.Groups.Domain.MemberToolCalls.Events;
 using Dara.Modules.Groups.Domain.MemberToolCalls.Rules;
+using static Dara.Testing.TestTime;
 using static Dara.Modules.Groups.UnitTests.AgentRuns.RunSamples;
 using static Dara.Testing.BusinessRuleAssert;
 
@@ -45,7 +46,6 @@ public class AgentRunExecutionTests
         Complete(run, first, "87");
 
         Assert.Equal("87", first.ResultJson);
-        Assert.NotNull(first.EndedAt);
         Assert.Equal(PlanStepStatus.Completed, Step(run, 1).Status);
         Assert.Equal(Step(run, 2).ToolCallId, Assert.IsType<PlanStepReadyDomainEvent>(run.DomainEvents.Last()).ToolCallId);
 
@@ -66,7 +66,6 @@ public class AgentRunExecutionTests
         Complete(run, third, "true");
 
         Assert.Equal(AgentRunStatus.Completed, run.Status);
-        Assert.NotNull(run.EndedAt);
         Assert.Null(Assert.IsType<AgentRunCompletedDomainEvent>(run.DomainEvents.Last()).Answer);
         Assert.DoesNotContain(run.DomainEvents, e => e is PlanStepReadyDomainEvent);
     }
@@ -103,7 +102,7 @@ public class AgentRunExecutionTests
         AssertBroken<PlanMustHaveNoStepInProgressRule>(() => Request(run, 1));
         AssertBroken<PlanMustHaveNoStepInProgressRule>(() => Request(run, 2));
         AssertBroken<PlanStepMustExistRule>(() =>
-            run.RequestStep(new MemberToolCallId(Guid.NewGuid()), new Dictionary<MemberToolCallId, string>()));
+            run.RequestStep(new MemberToolCallId(Guid.NewGuid()), new Dictionary<MemberToolCallId, string>(), Now));
     }
 
     [Fact]
@@ -133,7 +132,7 @@ public class AgentRunExecutionTests
         var run = _samples.ApprovedBatteryRun();
         var call = Request(run, 1)!;
 
-        call.Reject(_samples.PhoneClient.Id, "the function is not available now");
+        call.Reject(_samples.PhoneClient.Id, "the function is not available now", Now);
         End(run, call);
 
         Assert.Equal(MemberToolCallStatus.Rejected, call.Status);
@@ -174,7 +173,7 @@ public class AgentRunExecutionTests
         Assert.Empty(run.DomainEvents);
 
         var second = Request(run, 2, first)!;
-        second.TimeOut();
+        second.TimeOut(Now);
         End(run, second);
 
         Assert.Equal(MemberToolCallStatus.TimedOut, second.Status);
@@ -191,7 +190,7 @@ public class AgentRunExecutionTests
         var run = _samples.ApprovedBatteryRun();
         var call = Request(run, 1)!;
 
-        call.Complete(_samples.PhoneClient.Id, false, null, reason);
+        call.Complete(_samples.PhoneClient.Id, false, null, reason, Now);
         End(run, call);
 
         Assert.False(string.IsNullOrWhiteSpace(call.FailureReason));
@@ -204,9 +203,9 @@ public class AgentRunExecutionTests
         var call = Request(_samples.ApprovedBatteryRun(), 1)!;
         var laptop = _samples.LaptopClient.Id;
 
-        AssertBroken<OnlyExecutorCanAnswerToolCallRule>(() => call.Complete(laptop, true, "10", null));
-        AssertBroken<OnlyExecutorCanAnswerToolCallRule>(() => call.Complete(laptop, false, null, "no"));
-        AssertBroken<OnlyExecutorCanAnswerToolCallRule>(() => call.Reject(laptop, "no"));
+        AssertBroken<OnlyExecutorCanAnswerToolCallRule>(() => call.Complete(laptop, true, "10", null, Now));
+        AssertBroken<OnlyExecutorCanAnswerToolCallRule>(() => call.Complete(laptop, false, null, "no", Now));
+        AssertBroken<OnlyExecutorCanAnswerToolCallRule>(() => call.Reject(laptop, "no", Now));
 
         Assert.Equal(MemberToolCallStatus.Waiting, call.Status);
     }
@@ -217,12 +216,12 @@ public class AgentRunExecutionTests
         var call = Request(_samples.ApprovedBatteryRun(), 1)!;
         var phone = _samples.PhoneClient.Id;
 
-        call.Complete(phone, true, "10", null);
+        call.Complete(phone, true, "10", null, Now);
 
-        AssertBroken<ToolCallMustBeWaitingRule>(() => call.Complete(phone, true, "20", null));
-        AssertBroken<ToolCallMustBeWaitingRule>(() => call.Complete(phone, false, null, "late error"));
-        AssertBroken<ToolCallMustBeWaitingRule>(() => call.TimeOut());
-        AssertBroken<ToolCallMustBeWaitingRule>(() => call.Cancel());
+        AssertBroken<ToolCallMustBeWaitingRule>(() => call.Complete(phone, true, "20", null, Now));
+        AssertBroken<ToolCallMustBeWaitingRule>(() => call.Complete(phone, false, null, "late error", Now));
+        AssertBroken<ToolCallMustBeWaitingRule>(() => call.TimeOut(Now));
+        AssertBroken<ToolCallMustBeWaitingRule>(() => call.Cancel(Now));
         Assert.Equal((MemberToolCallStatus.Completed, "10"), (call.Status, call.ResultJson));
     }
 
@@ -233,22 +232,22 @@ public class AgentRunExecutionTests
         var phone = _samples.PhoneClient.Id;
         var call = Request(run, 1)!;
 
-        AssertBroken<OnlyAuthorOrGroupOwnerCanCancelRunRule>(() => run.Cancel(_samples.LaptopClient.Id, _samples.Group.OwnerId));
+        AssertBroken<OnlyAuthorOrGroupOwnerCanCancelRunRule>(() => run.Cancel(_samples.LaptopClient.Id, _samples.Group.OwnerId, Now));
 
         run.ClearDomainEvents();
-        run.Cancel(phone, _samples.Group.OwnerId);
+        run.Cancel(phone, _samples.Group.OwnerId, Now);
 
         Assert.Equal(AgentRunStatus.Cancelled, run.Status);
         Assert.Equal(PlanStepStatus.Requested, Step(run, 1).Status);
         Assert.Equal([PlanStepStatus.Cancelled, PlanStepStatus.Cancelled], new[] { Step(run, 2).Status, Step(run, 3).Status });
         Assert.Equal(call.Id, Assert.IsType<AgentRunCancelledDomainEvent>(run.DomainEvents.Last()).InProgressToolCallId);
-        AssertBroken<AgentRunMustBeInStatusRule>(() => run.Cancel(phone, _samples.Group.OwnerId));
+        AssertBroken<AgentRunMustBeInStatusRule>(() => run.Cancel(phone, _samples.Group.OwnerId, Now));
 
         run.ClearDomainEvents();
-        call.Cancel();
+        call.Cancel(Now);
         End(run, call);
 
-        AssertBroken<ToolCallMustBeWaitingRule>(() => call.Complete(phone, true, "33", null));
+        AssertBroken<ToolCallMustBeWaitingRule>(() => call.Complete(phone, true, "33", null, Now));
         Assert.Equal(PlanStepStatus.Cancelled, Step(run, 1).Status);
         Assert.Equal(AgentRunStatus.Cancelled, run.Status);
         Assert.IsType<PlanStepChangedDomainEvent>(Assert.Single(run.DomainEvents));

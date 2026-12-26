@@ -8,15 +8,17 @@ namespace Dara.Modules.Groups.Application.AgentRuns.Commands.RejectExecutionPlan
 public class RejectExecutionPlanCommandHandler : ICommandHandler<RejectExecutionPlanCommand>
 {
     private readonly IAgentRunRepository _repository;
+    private readonly TimeProvider _timeProvider;
 
-    public RejectExecutionPlanCommandHandler(IAgentRunRepository repository)
+    public RejectExecutionPlanCommandHandler(IAgentRunRepository repository, TimeProvider timeProvider)
     {
         _repository = repository;
+        _timeProvider = timeProvider;
     }
 
     public async Task HandleAsync(RejectExecutionPlanCommand command)
     {
         var agentRun = await _repository.GetByIdAsync(new AgentRunId(command.AgentRunId));
-        agentRun.RejectPlan(new MemberId(command.DeciderId));
+        agentRun.RejectPlan(new MemberId(command.DeciderId), _timeProvider.GetUtcNow().UtcDateTime);
     }
 }

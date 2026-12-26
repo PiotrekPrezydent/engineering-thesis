@@ -5,6 +5,7 @@ using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
 using Dara.Modules.Plugins.Domain.Plugins;
 using Microsoft.Extensions.DependencyInjection;
+using static Dara.Testing.TestTime;
 
 namespace Dara.Database.IntegrationTests.Plugins;
 
@@ -68,7 +69,7 @@ public class PluginsParallelChangesTests(LocalDbInstance sqlServer)
         var firstReleaseId = plugin.CurrentReleaseId;
         var subscriber = PluginsData.Subscriber();
         var saved = PluginInstallation.Create(subscriber, plugin);
-        plugin.UploadRelease(server, PluginsData.Contents('b'));
+        plugin.UploadRelease(server, PluginsData.Contents('b'), Now);
         await module.AddAsync(server, plugin, subscriber, saved);
 
         var refused = await module.RaceAsync(

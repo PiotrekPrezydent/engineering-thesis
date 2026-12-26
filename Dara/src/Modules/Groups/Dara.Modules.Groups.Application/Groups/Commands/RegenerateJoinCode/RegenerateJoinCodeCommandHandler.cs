@@ -7,16 +7,18 @@ namespace Dara.Modules.Groups.Application.Groups.Commands.RegenerateJoinCode;
 public class RegenerateJoinCodeCommandHandler : ICommandHandler<RegenerateJoinCodeCommand, RegenerateJoinCodeResult>
 {
     private readonly IGroupRepository _groups;
+    private readonly TimeProvider _timeProvider;
 
-    public RegenerateJoinCodeCommandHandler(IGroupRepository groups)
+    public RegenerateJoinCodeCommandHandler(IGroupRepository groups, TimeProvider timeProvider)
     {
         _groups = groups;
+        _timeProvider = timeProvider;
     }
 
     public async Task<RegenerateJoinCodeResult> HandleAsync(RegenerateJoinCodeCommand command)
     {
         var group = await _groups.GetByIdAsync(new GroupId(command.GroupId));
-        group.RegenerateJoinCode(command.ExpiresAt);
+        group.RegenerateJoinCode(command.ExpiresAt, _timeProvider.GetUtcNow().UtcDateTime);
         return new RegenerateJoinCodeResult(group.JoinCode.Value, group.JoinCode.ExpiresAt);
     }
 }

@@ -7,16 +7,18 @@ namespace Dara.Modules.Groups.Application.MemberToolCalls.Commands.TimeOutToolCa
 public class TimeOutToolCallCommandHandler : ICommandHandler<TimeOutToolCallCommand>
 {
     private readonly IMemberToolCallRepository _repository;
+    private readonly TimeProvider _timeProvider;
 
-    public TimeOutToolCallCommandHandler(IMemberToolCallRepository repository)
+    public TimeOutToolCallCommandHandler(IMemberToolCallRepository repository, TimeProvider timeProvider)
     {
         _repository = repository;
+        _timeProvider = timeProvider;
     }
 
     public async Task HandleAsync(TimeOutToolCallCommand command)
     {
         var toolCall = await _repository.GetByIdAsync(new MemberToolCallId(command.ToolCallId));
         if (toolCall.IsWaiting)
-            toolCall.TimeOut();
+            toolCall.TimeOut(_timeProvider.GetUtcNow().UtcDateTime);
     }
 }

@@ -8,15 +8,17 @@ namespace Dara.Modules.Groups.Application.Groups.Commands.LeaveGroup;
 public class LeaveGroupCommandHandler : ICommandHandler<LeaveGroupCommand>
 {
     private readonly IGroupRepository _groups;
+    private readonly TimeProvider _timeProvider;
 
-    public LeaveGroupCommandHandler(IGroupRepository groups)
+    public LeaveGroupCommandHandler(IGroupRepository groups, TimeProvider timeProvider)
     {
         _groups = groups;
+        _timeProvider = timeProvider;
     }
 
     public async Task HandleAsync(LeaveGroupCommand command)
     {
         var group = await _groups.GetByIdAsync(new GroupId(command.GroupId));
-        group.Leave(new MemberId(command.MemberId));
+        group.Leave(new MemberId(command.MemberId), _timeProvider.GetUtcNow().UtcDateTime);
     }
 }

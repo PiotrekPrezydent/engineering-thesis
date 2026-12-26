@@ -7,15 +7,17 @@ namespace Dara.Modules.Groups.Application.Groups.Commands.DeleteGroup;
 public class DeleteGroupCommandHandler : ICommandHandler<DeleteGroupCommand>
 {
     private readonly IGroupRepository _groups;
+    private readonly TimeProvider _timeProvider;
 
-    public DeleteGroupCommandHandler(IGroupRepository groups)
+    public DeleteGroupCommandHandler(IGroupRepository groups, TimeProvider timeProvider)
     {
         _groups = groups;
+        _timeProvider = timeProvider;
     }
 
     public async Task HandleAsync(DeleteGroupCommand command)
     {
         var group = await _groups.GetByIdAsync(new GroupId(command.GroupId));
-        group.Delete();
+        group.Delete(_timeProvider.GetUtcNow().UtcDateTime);
     }
 }

@@ -14,6 +14,7 @@ using Dara.Modules.Plugins.Domain.PluginInstallations;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using static Dara.Testing.TestTime;
 
 namespace Dara.Database.IntegrationTests;
 
@@ -51,7 +52,7 @@ public class TextLengthTests(LocalDbInstance server)
         var owner = AgentOwner.Create(phone.UserId!);
         var apiKey = owner.AddApiKey(new ApiKeyId(Guid.NewGuid()), name, provider, new EncryptedApiKey(encryptedKey));
         owner.AddConfiguration(name, provider, model, apiKey.Id, null, prompt);
-        await module.AddAsync(phone, owner, Group.Create(phone.Id, name));
+        await module.AddAsync(phone, owner, Group.Create(phone.Id, name, Now));
 
         await AssertFullAsync(module, "Groups", "Name", name);
         await AssertFullAsync(module, "AgentApiKeys", "Name", name);
@@ -71,7 +72,7 @@ public class TextLengthTests(LocalDbInstance server)
         var (message, run) = home.NewRun("check the battery");
         var answer = new string('ź', 2000);
         var tool = home.Phone.Installations.Single();
-        run.CreatePlan([new ToolCall(new ToolId(tool.Id, tool.Tools.Single().MethodKey), [])], new TokenUsage(1, 1), answer);
+        run.CreatePlan([new ToolCall(new ToolId(tool.Id, tool.Tools.Single().MethodKey), [])], new TokenUsage(1, 1), Now, answer);
         await module.AddAsync(message, run);
 
         await AssertFullAsync(module, "ExecutionPlans", "AnswerTemplate", answer);

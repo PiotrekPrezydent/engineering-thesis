@@ -10,11 +10,13 @@ public class JoinGroupCommandHandler : ICommandHandler<JoinGroupCommand>
 {
     private readonly IGroupRepository _groups;
     private readonly IMemberRepository _members;
+    private readonly TimeProvider _timeProvider;
 
-    public JoinGroupCommandHandler(IGroupRepository groups, IMemberRepository members)
+    public JoinGroupCommandHandler(IGroupRepository groups, IMemberRepository members, TimeProvider timeProvider)
     {
         _groups = groups;
         _members = members;
+        _timeProvider = timeProvider;
     }
 
     public async Task HandleAsync(JoinGroupCommand command)
@@ -22,6 +24,6 @@ public class JoinGroupCommandHandler : ICommandHandler<JoinGroupCommand>
         var group = await _groups.GetByIdAsync(new GroupId(command.GroupId));
         var member = await _members.GetRegisteredAsync(new MemberId(command.MemberId));
 
-        group.Join(member, command.JoinCode);
+        group.Join(member, command.JoinCode, _timeProvider.GetUtcNow().UtcDateTime);
     }
 }

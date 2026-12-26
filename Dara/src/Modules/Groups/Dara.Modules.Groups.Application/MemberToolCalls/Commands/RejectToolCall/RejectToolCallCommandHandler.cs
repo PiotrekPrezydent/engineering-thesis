@@ -8,15 +8,17 @@ namespace Dara.Modules.Groups.Application.MemberToolCalls.Commands.RejectToolCal
 public class RejectToolCallCommandHandler : ICommandHandler<RejectToolCallCommand>
 {
     private readonly IMemberToolCallRepository _repository;
+    private readonly TimeProvider _timeProvider;
 
-    public RejectToolCallCommandHandler(IMemberToolCallRepository repository)
+    public RejectToolCallCommandHandler(IMemberToolCallRepository repository, TimeProvider timeProvider)
     {
         _repository = repository;
+        _timeProvider = timeProvider;
     }
 
     public async Task HandleAsync(RejectToolCallCommand command)
     {
         var toolCall = await _repository.GetByIdAsync(new MemberToolCallId(command.ToolCallId));
-        toolCall.Reject(new MemberId(command.ExecutorId), command.Reason);
+        toolCall.Reject(new MemberId(command.ExecutorId), command.Reason, _timeProvider.GetUtcNow().UtcDateTime);
     }
 }

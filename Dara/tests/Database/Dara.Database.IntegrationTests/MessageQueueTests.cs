@@ -26,7 +26,7 @@ public class MessageQueueTests(LocalDbInstance server)
         events.Record<GroupCreatedIntegrationEvent>(module.EventBus);
         await module.StartWorkersAsync();
         var phone = Home.NewMember("Phone");
-        var group = Group.Create(phone.Id, "Home");
+        var group = Group.Create(phone.Id, "Home", Now.UtcDateTime);
 
         await module.AddAsync(phone, group);
         await events.WaitForAsync<GroupCreatedIntegrationEvent>(e => e.GroupId == group.Id.Value, "the created group");

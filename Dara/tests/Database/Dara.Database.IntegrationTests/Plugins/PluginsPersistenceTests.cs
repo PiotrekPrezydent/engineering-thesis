@@ -14,6 +14,7 @@ using Dara.Modules.Plugins.Infrastructure.Persistence;
 using Dara.Modules.Plugins.Infrastructure.PluginInstallations;
 using Dara.Modules.Plugins.Infrastructure.Plugins;
 using Dara.Modules.Plugins.Infrastructure.Subscribers;
+using static Dara.Testing.TestTime;
 
 namespace Dara.Database.IntegrationTests.Plugins;
 
@@ -50,7 +51,7 @@ public class PluginsPersistenceTests(LocalDbInstance sqlServer)
     {
         var server = FileStorageServer.CreateDefault(
             new FileStorageServerId(Guid.NewGuid()), new UserId(Guid.NewGuid()), "Test storage", "memory", "http://memory.test/dara-plugins", null);
-        var plugin = Plugin.Create(server, new UserId(Guid.NewGuid()), [], "Files", null, Contents('a', Save, Delete), [SaveDocumentation]);
+        var plugin = Plugin.Create(server, new UserId(Guid.NewGuid()), [], "Files", null, Contents('a', Save, Delete), Now, [SaveDocumentation]);
 
         await using var context = Context(database);
         await new FileStorageServerRepository(context).AddAsync(server);
@@ -96,8 +97,8 @@ public class PluginsPersistenceTests(LocalDbInstance sqlServer)
         await using (var context = Context(database))
         {
             var plugin = await new PluginRepository(context).GetByIdAsync(saved.Id);
-            plugin.ChangeDocumentation([SaveDocumentation with { Description = "Writes a file" }]);
-            plugin.UploadRelease(await new FileStorageServerRepository(context).GetByIdAsync(plugin.ServerId), Contents('b', Save));
+            plugin.ChangeDocumentation([SaveDocumentation with { Description = "Writes a file" }], Now.AddMinutes(1));
+            plugin.UploadRelease(await new FileStorageServerRepository(context).GetByIdAsync(plugin.ServerId), Contents('b', Save), Now.AddMinutes(2));
             plugin.ChangeDetails([], "My files", "Files of the house");
             await context.SaveChangesAsync(Token);
         }

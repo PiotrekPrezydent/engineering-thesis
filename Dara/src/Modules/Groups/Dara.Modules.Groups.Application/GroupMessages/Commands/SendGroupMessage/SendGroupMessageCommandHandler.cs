@@ -21,9 +21,11 @@ public class SendGroupMessageCommandHandler : ICommandHandler<SendGroupMessageCo
     private readonly IAgentRunRepository _runs;
     private readonly MemberToolsReader _toolsReader;
     private readonly IReadModel _readModel;
+    private readonly TimeProvider _timeProvider;
 
     public SendGroupMessageCommandHandler(IGroupRepository groups, IMemberRepository members, IAgentOwnerRepository owners,
-        IGroupMessageRepository messages, IAgentRunRepository runs, MemberToolsReader toolsReader, IReadModel readModel)
+        IGroupMessageRepository messages, IAgentRunRepository runs, MemberToolsReader toolsReader, IReadModel readModel,
+        TimeProvider timeProvider)
     {
         _groups = groups;
         _members = members;
@@ -32,6 +34,7 @@ public class SendGroupMessageCommandHandler : ICommandHandler<SendGroupMessageCo
         _runs = runs;
         _toolsReader = toolsReader;
         _readModel = readModel;
+        _timeProvider = timeProvider;
     }
 
     public async Task<SendGroupMessageResult> HandleAsync(SendGroupMessageCommand command)
@@ -39,7 +42,7 @@ public class SendGroupMessageCommandHandler : ICommandHandler<SendGroupMessageCo
         var group = await _groups.GetByIdAsync(new GroupId(command.GroupId));
         var author = await _members.GetRegisteredAsync(new MemberId(command.AuthorId));
 
-        var message = group.SendMessage(author, command.Channel, command.Text);
+        var message = group.SendMessage(author, command.Channel, command.Text, _timeProvider.GetUtcNow().UtcDateTime);
         await _messages.AddAsync(message);
 
         if (command.Channel != MessageChannel.Agent)
@@ -47,7 +50,9 @@ public class SendGroupMessageCommandHandler : ICommandHandler<SendGroupMessageCo
 
         var configuration = await FindConfigurationAsync(group);
         var members = await _toolsReader.ForRunAsync(group.MemberIds);
-        var run = group.StartAgentRun(message, author, configuration, members, await CountPlannedRunsAsync(group.Id, author.Id));
+        var plannedRuns = await CountPlannedRunsAsync(group.Id, author.Id);
+        var run = group.StartAgentRun(message, author, configuration, members, plannedRuns,
+            _timeProvider.GetUtcNow().UtcDateTime);
         await _runs.AddAsync(run);
 
         return new SendGroupMessageResult(message.Id.Value, run.Id.Value);

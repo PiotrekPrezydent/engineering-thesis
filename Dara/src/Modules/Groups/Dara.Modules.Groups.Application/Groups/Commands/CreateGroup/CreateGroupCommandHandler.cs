@@ -10,18 +10,20 @@ public class CreateGroupCommandHandler : ICommandHandler<CreateGroupCommand, Cre
 {
     private readonly IGroupRepository _groups;
     private readonly IMemberRepository _members;
+    private readonly TimeProvider _timeProvider;
 
-    public CreateGroupCommandHandler(IGroupRepository groups, IMemberRepository members)
+    public CreateGroupCommandHandler(IGroupRepository groups, IMemberRepository members, TimeProvider timeProvider)
     {
         _groups = groups;
         _members = members;
+        _timeProvider = timeProvider;
     }
 
     public async Task<CreateGroupResult> HandleAsync(CreateGroupCommand command)
     {
         var owner = await _members.GetRegisteredAsync(new MemberId(command.OwnerId));
 
-        var group = Group.Create(owner.Id, command.Name);
+        var group = Group.Create(owner.Id, command.Name, _timeProvider.GetUtcNow().UtcDateTime);
         await _groups.AddAsync(group);
         return new CreateGroupResult(group.Id.Value, group.JoinCode.Value);
     }

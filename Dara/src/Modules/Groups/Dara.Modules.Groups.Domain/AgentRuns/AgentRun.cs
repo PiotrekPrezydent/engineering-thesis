@@ -56,7 +56,8 @@ public class AgentRun : Entity, IAggregateRoot
     private AgentRun() { }
 #pragma warning restore CS8618
 
-    private AgentRun(GroupId groupId, GroupMessageId messageId, Member author, AgentConfigurationSnapshot configuration, GroupSnapshot group)
+    private AgentRun(GroupId groupId, GroupMessageId messageId, Member author, AgentConfigurationSnapshot configuration, GroupSnapshot group,
+        DateTime now)
     {
         Id = new AgentRunId(Guid.NewGuid());
         GroupId = groupId;
@@ -67,7 +68,7 @@ public class AgentRun : Entity, IAggregateRoot
         Group = group;
         Status = AgentRunStatus.PlanGenerating;
         TokenUsage = TokenUsage.None;
-        StartedAt = DateTime.UtcNow;
+        StartedAt = now;
 
         AddDomainEvent(new AgentRunStartedDomainEvent(Id, GroupId, MessageId, AuthorId, ParticipantIds));
         AddDomainEvent(new PlanGenerationRequestedDomainEvent(Id));
@@ -75,9 +76,9 @@ public class AgentRun : Entity, IAggregateRoot
 
     // only a group starts runs, it has checked the author and the agent
     internal static AgentRun Start(GroupId groupId, GroupMessageId messageId, Member author, AgentConfigurationSnapshot configuration,
-        GroupSnapshot group)
+        GroupSnapshot group, DateTime now)
     {
-        return new AgentRun(groupId, messageId, author, configuration, group);
+        return new AgentRun(groupId, messageId, author, configuration, group, now);
     }
 
     // a run that left plan generation was cancelled or handled by an earlier notification
@@ -88,7 +89,7 @@ public class AgentRun : Entity, IAggregateRoot
 
     // the calls the model left after its last round, each checked again against the calls before it; the answer template is
     // kept only when every reference points to a step with a result
-    public void CreatePlan(IReadOnlyList<ToolCall> calls, TokenUsage usage, string? answerTemplate = null)
+    public void CreatePlan(IReadOnlyList<ToolCall> calls, TokenUsage usage, DateTime now, string? answerTemplate = null)
     {
         CheckRule(new AgentRunMustBeInStatusRule(Status, "create the plan", AgentRunStatus.PlanGenerating));
         CheckRule(new ExecutionPlanMustHaveCallsRule(calls));
@@ -101,29 +102,29 @@ public class AgentRun : Entity, IAggregateRoot
         Plan = ExecutionPlan.Create(calls, answerTemplate, tools);
         Status = AgentRunStatus.AwaitingApproval;
         TokenUsage = TokenUsage.Add(usage);
-        PlanCreatedAt = DateTime.UtcNow;
+        PlanCreatedAt = now;
 
         AddDomainEvent(new ExecutionPlanCreatedDomainEvent(Id, GroupId, AuthorId, Plan.Id));
     }
 
     // the model needed no tools, the text becomes a message of the group and is not kept here
-    public void Answer(string text, TokenUsage usage)
+    public void Answer(string text, TokenUsage usage, DateTime now)
     {
         CheckRule(new AgentRunMustBeInStatusRule(Status, "answer the prompt", AgentRunStatus.PlanGenerating));
 
         TokenUsage = TokenUsage.Add(usage);
-        Complete(text);
+        Complete(text, now);
     }
 
     // a failure is a state, not an exception, so the queue does not call the model again
-    public void FailPlanGeneration(string reason, TokenUsage? usage)
+    public void FailPlanGeneration(string reason, TokenUsage? usage, DateTime now)
     {
         CheckRule(new AgentRunMustBeInStatusRule(Status, "fail the plan generation", AgentRunStatus.PlanGenerating));
 
         Status = AgentRunStatus.PlanGenerationFailed;
         FailureReason = reason;
         TokenUsage = TokenUsage.Add(usage ?? TokenUsage.None);
-        EndedAt = DateTime.UtcNow;
+        EndedAt = now;
 
         AddDomainEvent(new PlanGenerationFailedDomainEvent(Id, GroupId, AuthorId, reason));
     }
@@ -134,20 +135,20 @@ public class AgentRun : Entity, IAggregateRoot
         TokenUsage = TokenUsage.Add(usage);
     }
 
-    public void ApprovePlan(MemberId deciderId)
+    public void ApprovePlan(MemberId deciderId, DateTime now)
     {
         CheckRule(new OnlyAuthorCanDecideAboutPlanRule(AuthorId, deciderId));
         CheckRule(new AgentRunMustBeInStatusRule(Status, "approve the plan", AgentRunStatus.AwaitingApproval));
 
         Status = AgentRunStatus.Executing;
-        DecidedAt = DateTime.UtcNow;
+        DecidedAt = now;
 
         AddDomainEvent(new ExecutionPlanApprovedDomainEvent(Id, GroupId, AuthorId, ParticipantIds));
         // a plan has at least one step, so there is a first one
         AddDomainEvent(new PlanStepReadyDomainEvent(Id, Plan!.NextStep!.ToolCallId));
     }
 
-    public void RejectPlan(MemberId deciderId)
+    public void RejectPlan(MemberId deciderId, DateTime now)
     {
         CheckRule(new OnlyAuthorCanDecideAboutPlanRule(AuthorId, deciderId));
         CheckRule(new AgentRunMustBeInStatusRule(Status, "reject the plan", AgentRunStatus.AwaitingApproval));
@@ -155,8 +156,8 @@ public class AgentRun : Entity, IAggregateRoot
         CancelPendingSteps();
 
         Status = AgentRunStatus.Rejected;
-        DecidedAt = DateTime.UtcNow;
-        EndedAt = DecidedAt;
+        DecidedAt = now;
+        EndedAt = now;
 
         AddDomainEvent(new AgentRunRejectedDomainEvent(Id, GroupId, AuthorId, ParticipantIds));
     }
@@ -169,7 +170,7 @@ public class AgentRun : Entity, IAggregateRoot
 
     // results are the ones of the completed calls of this run; the handler saves the returned call together with the run, null
     // when a value filled from results does not fit and the run stopped without a call
-    public MemberToolCall? RequestStep(MemberToolCallId toolCallId, IReadOnlyDictionary<MemberToolCallId, string> results)
+    public MemberToolCall? RequestStep(MemberToolCallId toolCallId, IReadOnlyDictionary<MemberToolCallId, string> results, DateTime now)
     {
         CheckRule(new AgentRunMustBeInStatusRule(Status, "request a step", AgentRunStatus.Executing));
 
@@ -182,16 +183,16 @@ public class AgentRun : Entity, IAggregateRoot
 
         if (arguments is null)
         {
-            Fail(step, PlanStepStatus.Failed.ToString(), problem);
+            Fail(step, PlanStepStatus.Failed.ToString(), problem, now);
             return null;
         }
 
         return MemberToolCall.Request(step.ToolCallId, GroupId, executor.MemberId, Id,
-            new CalledTool(tool.ToolId.InstallationId, tool.ToolId.MethodKey, tool.Returns), arguments);
+            new CalledTool(tool.ToolId.InstallationId, tool.ToolId.MethodKey, tool.Returns), arguments, now);
     }
 
     // the call of the step ended; also after a cancel, then only the step changes
-    public void EndStep(MemberToolCallId toolCallId, MemberToolCallStatus status, string? reason)
+    public void EndStep(MemberToolCallId toolCallId, MemberToolCallStatus status, string? reason, DateTime now)
     {
         var step = FindStep(toolCallId);
 
@@ -207,28 +208,28 @@ public class AgentRun : Entity, IAggregateRoot
 
         // the first failure stops the plan, later steps may depend on its side effects
         if (step.Status != PlanStepStatus.Completed)
-            Fail(step, status.ToString(), reason);
+            Fail(step, status.ToString(), reason, now);
         else if (Plan!.NextStep is { } next)
             AddDomainEvent(new PlanStepReadyDomainEvent(Id, next.ToolCallId));
         else
-            Complete(answer: null);
+            Complete(answer: null, now);
     }
 
     // the author or the owner of the group stops the run at any moment before its end; the others learn that it was the owner
-    public void Cancel(MemberId requesterId, MemberId groupOwnerId)
+    public void Cancel(MemberId requesterId, MemberId groupOwnerId, DateTime now)
     {
         CheckRule(new OnlyAuthorOrGroupOwnerCanCancelRunRule(AuthorId, groupOwnerId, requesterId));
         CheckRule(new AgentRunMustBeInStatusRule(Status, "cancel the run", AgentRunStatus.PlanGenerating, AgentRunStatus.AwaitingApproval,
             AgentRunStatus.Executing));
 
-        Stop(requesterId == AuthorId ? null : StoppedByGroupOwner);
+        Stop(requesterId == AuthorId ? null : StoppedByGroupOwner, now);
     }
 
     // the server stops the run, for example with its group; a run that already ended stays as it is
-    public void Abort(string reason)
+    public void Abort(string reason, DateTime now)
     {
         if (EndedAt is null)
-            Stop(reason);
+            Stop(reason, now);
     }
 
     private PlanStep FindStep(MemberToolCallId toolCallId)
@@ -238,33 +239,33 @@ public class AgentRun : Entity, IAggregateRoot
         return step!;
     }
 
-    private void Complete(string? answer)
+    private void Complete(string? answer, DateTime now)
     {
         Status = AgentRunStatus.Completed;
-        EndedAt = DateTime.UtcNow;
+        EndedAt = now;
 
         AddDomainEvent(new AgentRunCompletedDomainEvent(Id, GroupId, AuthorId, ParticipantIds, answer));
     }
 
-    private void Fail(PlanStep step, string outcome, string? reason)
+    private void Fail(PlanStep step, string outcome, string? reason, DateTime now)
     {
         CancelPendingSteps();
 
         Status = AgentRunStatus.Failed;
         FailureReason = $"step {step.Number} ({step.Call.ToolId.MethodKey}) {outcome}: {reason ?? "no reason given"}";
-        EndedAt = DateTime.UtcNow;
+        EndedAt = now;
 
         AddDomainEvent(new AgentRunFailedDomainEvent(Id, GroupId, AuthorId, ParticipantIds, FailureReason));
     }
 
     // the step in progress ends with its call, which the event tells to cancel
-    private void Stop(string? reason)
+    private void Stop(string? reason, DateTime now)
     {
         CancelPendingSteps();
 
         Status = AgentRunStatus.Cancelled;
         FailureReason = reason;
-        EndedAt = DateTime.UtcNow;
+        EndedAt = now;
 
         AddDomainEvent(new AgentRunCancelledDomainEvent(Id, GroupId, AuthorId, ParticipantIds, reason, Plan?.StepInProgress?.ToolCallId));
     }

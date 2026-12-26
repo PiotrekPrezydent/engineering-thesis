@@ -44,7 +44,7 @@ public class MemberToolCall : Entity, IAggregateRoot
 #pragma warning restore CS8618
 
     private MemberToolCall(MemberToolCallId id, GroupId groupId, MemberId memberId, AgentRunId? agentRunId, CalledTool tool,
-        IReadOnlyList<ResolvedArgument> arguments)
+        IReadOnlyList<ResolvedArgument> arguments, DateTime now)
     {
         Id = id;
         GroupId = groupId;
@@ -53,26 +53,26 @@ public class MemberToolCall : Entity, IAggregateRoot
         Tool = tool;
         Arguments = arguments.ToList();
         Status = MemberToolCallStatus.Waiting;
-        CreatedAt = DateTime.UtcNow;
+        CreatedAt = now;
 
         AddDomainEvent(new MemberToolCallRequestedDomainEvent(Id, GroupId, MemberId, AgentRunId));
     }
 
     // the id comes from the plan, so a repeated command cannot make a second call
     public static MemberToolCall Request(MemberToolCallId id, GroupId groupId, MemberId memberId, AgentRunId? agentRunId, CalledTool tool,
-        IReadOnlyList<ResolvedArgument> arguments)
+        IReadOnlyList<ResolvedArgument> arguments, DateTime now)
     {
-        return new MemberToolCall(id, groupId, memberId, agentRunId, tool, arguments);
+        return new MemberToolCall(id, groupId, memberId, agentRunId, tool, arguments, now);
     }
 
     // the executor ran the method
-    public void Complete(MemberId executorId, bool succeeded, string? resultJson, string? error)
+    public void Complete(MemberId executorId, bool succeeded, string? resultJson, string? error, DateTime now)
     {
         CheckAnswer(executorId);
 
         if (!succeeded)
         {
-            End(MemberToolCallStatus.Failed, ReasonOrUnknown(error));
+            End(MemberToolCallStatus.Failed, ReasonOrUnknown(error), now);
             return;
         }
 
@@ -83,35 +83,35 @@ public class MemberToolCall : Entity, IAggregateRoot
         if (Tool.Returns?.Validate(result) is { Count: > 0 } problems)
         {
             End(MemberToolCallStatus.Failed,
-                $"the result does not fit the return type: {string.Join("; ", problems.Select(p => ToolCallRules.WithName("result", p)))}");
+                $"the result does not fit the return type: {string.Join("; ", problems.Select(p => ToolCallRules.WithName("result", p)))}", now);
             return;
         }
 
         ResultJson = result;
-        End(MemberToolCallStatus.Completed, reason: null);
+        End(MemberToolCallStatus.Completed, reason: null, now);
     }
 
     // the executor ran nothing, for example the method was disabled in the meantime
-    public void Reject(MemberId executorId, string reason)
+    public void Reject(MemberId executorId, string reason, DateTime now)
     {
         CheckAnswer(executorId);
 
-        End(MemberToolCallStatus.Rejected, ReasonOrUnknown(reason));
+        End(MemberToolCallStatus.Rejected, ReasonOrUnknown(reason), now);
     }
 
-    public void TimeOut()
+    public void TimeOut(DateTime now)
     {
         CheckRule(new ToolCallMustBeWaitingRule(Status));
 
-        End(MemberToolCallStatus.TimedOut, "the device did not answer in time");
+        End(MemberToolCallStatus.TimedOut, "the device did not answer in time", now);
     }
 
     // the device may have started already, its late result is refused
-    public void Cancel()
+    public void Cancel(DateTime now)
     {
         CheckRule(new ToolCallMustBeWaitingRule(Status));
 
-        End(MemberToolCallStatus.Cancelled, reason: null);
+        End(MemberToolCallStatus.Cancelled, reason: null, now);
     }
 
     // the executor goes first, another client learns nothing about the call
@@ -121,11 +121,11 @@ public class MemberToolCall : Entity, IAggregateRoot
         CheckRule(new ToolCallMustBeWaitingRule(Status));
     }
 
-    private void End(MemberToolCallStatus status, string? reason)
+    private void End(MemberToolCallStatus status, string? reason, DateTime now)
     {
         Status = status;
         FailureReason = reason;
-        EndedAt = DateTime.UtcNow;
+        EndedAt = now;
 
         AddDomainEvent(new MemberToolCallEndedDomainEvent(Id, GroupId, MemberId, AgentRunId, Status, FailureReason));
     }

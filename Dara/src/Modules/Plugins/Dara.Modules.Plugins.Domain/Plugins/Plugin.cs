@@ -48,7 +48,7 @@ public class Plugin : Entity, IAggregateRoot
 #pragma warning restore CS8618
 
     private Plugin(FileStorageServer server, UserId ownerId, IReadOnlyList<Plugin> ownerPlugins, string name, string? description,
-        AssemblyContents contents, IReadOnlyList<MethodDocumentation>? documentation)
+        AssemblyContents contents, DateTime now, IReadOnlyList<MethodDocumentation>? documentation)
     {
         Id = new PluginId(Guid.NewGuid());
         ServerId = server.Id;
@@ -57,8 +57,8 @@ public class Plugin : Entity, IAggregateRoot
         _documentations = [];
 
         SetDetails(ownerPlugins, name, description);
-        AddRelease(server, contents, documentation ?? []);
-        server.MarkPluginAdded(DateTime.UtcNow);
+        AddRelease(server, contents, documentation ?? [], now);
+        server.MarkPluginAdded(now);
 
         AddDomainEvent(new PluginCreatedDomainEvent(Id, ServerId, OwnerId));
     }
@@ -66,9 +66,9 @@ public class Plugin : Entity, IAggregateRoot
     // owner plugins are the plugins of the owner on this server the handler loaded, removed ones free their names; without
     // documentation the methods have no descriptions until someone writes them
     public static Plugin Create(FileStorageServer server, UserId ownerId, IReadOnlyList<Plugin> ownerPlugins, string name,
-        string? description, AssemblyContents contents, IReadOnlyList<MethodDocumentation>? documentation = null)
+        string? description, AssemblyContents contents, DateTime now, IReadOnlyList<MethodDocumentation>? documentation = null)
     {
-        return new Plugin(server, ownerId, ownerPlugins, name, description, contents, documentation);
+        return new Plugin(server, ownerId, ownerPlugins, name, description, contents, now, documentation);
     }
 
     public PluginRelease? FindRelease(PluginReleaseId releaseId)
@@ -90,12 +90,13 @@ public class Plugin : Entity, IAggregateRoot
     }
 
     // the new release becomes current; without documentation it gets a copy of the previous one that fits its methods
-    public void UploadRelease(FileStorageServer server, AssemblyContents contents, IReadOnlyList<MethodDocumentation>? documentation = null)
+    public void UploadRelease(FileStorageServer server, AssemblyContents contents, DateTime now,
+        IReadOnlyList<MethodDocumentation>? documentation = null)
     {
         CheckRule(new PluginMustNotBeRemovedRule(IsRemoved));
         CheckRule(new ReleaseMustBeStoredOnPluginServerRule(ServerId, server.Id));
 
-        AddRelease(server, contents, documentation ?? GetDocumentationFor(CurrentReleaseId).CopyFor(contents.Methods));
+        AddRelease(server, contents, documentation ?? GetDocumentationFor(CurrentReleaseId).CopyFor(contents.Methods), now);
 
         AddDomainEvent(new PluginReleasePublishedDomainEvent(Id, CurrentReleaseId));
     }
@@ -108,11 +109,11 @@ public class Plugin : Entity, IAggregateRoot
     }
 
     // the whole documentation of the current release, older releases keep theirs
-    public void ChangeDocumentation(IReadOnlyList<MethodDocumentation> methods)
+    public void ChangeDocumentation(IReadOnlyList<MethodDocumentation> methods, DateTime now)
     {
         CheckRule(new PluginMustNotBeRemovedRule(IsRemoved));
 
-        AddDocumentation(CurrentRelease, methods);
+        AddDocumentation(CurrentRelease, methods, now);
 
         AddDomainEvent(new PluginDocumentationChangedDomainEvent(Id));
     }
@@ -139,22 +140,22 @@ public class Plugin : Entity, IAggregateRoot
     }
 
     [MemberNotNull(nameof(CurrentReleaseId), nameof(CurrentDocumentationId))]
-    private void AddRelease(FileStorageServer server, AssemblyContents contents, IReadOnlyList<MethodDocumentation> documentation)
+    private void AddRelease(FileStorageServer server, AssemblyContents contents, IReadOnlyList<MethodDocumentation> documentation, DateTime now)
     {
         CheckRule(new StorageServerMustNotBeRemovedRule(server.IsRemoved));
         CheckRule(new PluginHashMustBeSha256Rule(contents.Hash));
         CheckRule(new ReleaseMustDifferFromEarlierRule(_releases, contents.Hash));
         CheckRule(new MethodKeysMustBeUniqueRule(contents.Methods));
 
-        var release = PluginRelease.Create(contents, OwnerId, Id);
-        AddDocumentation(release, documentation);
+        var release = PluginRelease.Create(contents, OwnerId, Id, now);
+        AddDocumentation(release, documentation, now);
 
         _releases.Add(release);
         CurrentReleaseId = release.Id;
     }
 
     [MemberNotNull(nameof(CurrentDocumentationId))]
-    private void AddDocumentation(PluginRelease release, IReadOnlyList<MethodDocumentation> methods)
+    private void AddDocumentation(PluginRelease release, IReadOnlyList<MethodDocumentation> methods, DateTime now)
     {
         foreach (var method in methods)
         {
@@ -165,7 +166,7 @@ public class Plugin : Entity, IAggregateRoot
             }
         }
 
-        var documentation = PluginDocumentation.Create(release.Id, methods);
+        var documentation = PluginDocumentation.Create(release.Id, methods, now);
         _documentations.Add(documentation);
         CurrentDocumentationId = documentation.Id;
     }

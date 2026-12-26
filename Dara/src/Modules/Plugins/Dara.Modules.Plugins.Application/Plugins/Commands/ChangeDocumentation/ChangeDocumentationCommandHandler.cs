@@ -6,16 +6,18 @@ namespace Dara.Modules.Plugins.Application.Plugins.Commands.ChangeDocumentation;
 public class ChangeDocumentationCommandHandler : ICommandHandler<ChangeDocumentationCommand>
 {
     private readonly IPluginRepository _plugins;
+    private readonly TimeProvider _timeProvider;
 
-    public ChangeDocumentationCommandHandler(IPluginRepository plugins)
+    public ChangeDocumentationCommandHandler(IPluginRepository plugins, TimeProvider timeProvider)
     {
         _plugins = plugins;
+        _timeProvider = timeProvider;
     }
 
     public async Task HandleAsync(ChangeDocumentationCommand command)
     {
         var plugin = await _plugins.GetByIdAsync(new PluginId(command.PluginId));
 
-        plugin.ChangeDocumentation(command.Methods);
+        plugin.ChangeDocumentation(command.Methods, _timeProvider.GetUtcNow().UtcDateTime);
     }
 }

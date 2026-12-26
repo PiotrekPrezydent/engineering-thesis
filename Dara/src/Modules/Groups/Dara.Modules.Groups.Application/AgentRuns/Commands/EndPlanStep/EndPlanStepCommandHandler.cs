@@ -9,15 +9,18 @@ namespace Dara.Modules.Groups.Application.AgentRuns.Commands.EndPlanStep;
 public class EndPlanStepCommandHandler : ICommandHandler<EndPlanStepCommand>
 {
     private readonly IAgentRunRepository _repository;
+    private readonly TimeProvider _timeProvider;
 
-    public EndPlanStepCommandHandler(IAgentRunRepository repository)
+    public EndPlanStepCommandHandler(IAgentRunRepository repository, TimeProvider timeProvider)
     {
         _repository = repository;
+        _timeProvider = timeProvider;
     }
 
     public async Task HandleAsync(EndPlanStepCommand command)
     {
         var agentRun = await _repository.GetByIdAsync(new AgentRunId(command.AgentRunId));
-        agentRun.EndStep(new MemberToolCallId(command.ToolCallId), command.Status, command.FailureReason);
+        agentRun.EndStep(new MemberToolCallId(command.ToolCallId), command.Status, command.FailureReason,
+            _timeProvider.GetUtcNow().UtcDateTime);
     }
 }

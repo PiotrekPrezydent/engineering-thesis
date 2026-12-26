@@ -60,9 +60,9 @@ public class GroupsModuleHost : IAsyncDisposable
         Model = model;
         var generatorOptions = new ExecutionPlanGeneratorOptions(settings.ModelTimeoutSeconds);
         IReadOnlyList<IChatClientProvider>? providers = settings.RealProviders ? null : [model];
-        Root = settings.TimeoutClock is null
+        Root = settings.TimeoutClock is null && settings.ModuleClock is null
             ? new GroupsCompositionRoot(Connections, providers, generatorOptions)
-            : new RootWithTimeoutClock(Connections, providers, generatorOptions, settings.TimeoutClock);
+            : new RootWithClocks(Connections, providers, generatorOptions, settings);
 
         Root.Initialize(CreateConfiguration(Root, settings.AllowedPrivateHost), EventBus, AuthorizationCompositionRoot.GetBuilder());
         Published
@@ -84,7 +84,7 @@ public class GroupsModuleHost : IAsyncDisposable
 
         // the outbox, inbox, internal commands and timeout workers of the module, started and stopped by this host
         using (var scope = Root.CreateScope())
-            _workers = scope.ServiceProvider.GetServices<IHostedService>().ToList();
+            _workers = settings.ModuleClock is null ? scope.ServiceProvider.GetServices<IHostedService>().ToList() : [];
     }
 
     public static Task<GroupsModuleHost> StartAsync(CancellationToken cancellationToken, params ScriptedRound[] rounds) =>
@@ -106,7 +106,9 @@ public class GroupsModuleHost : IAsyncDisposable
             await worker.StopAsync(CancellationToken.None);
     }
 
-    public Task WaitForEmptyQueuesAsync() => Root.WaitForEmptyQueuesAsync(TestContext.Current.CancellationToken);
+    // without loops nothing leaves the queues
+    public Task WaitForEmptyQueuesAsync() =>
+        _workers.Count == 0 ? Task.CompletedTask : Root.WaitForEmptyQueuesAsync(TestContext.Current.CancellationToken);
 
     // every call has its own scope, like a call of the hub
     public async Task ExecuteAsync<TCommand>(TCommand command) where TCommand : ICommand
@@ -141,13 +143,16 @@ public class GroupsModuleHost : IAsyncDisposable
     }
 
     // the module names its settings after the assembly of its root, so they have another name here than in the module itself
-    private class RootWithTimeoutClock(IClientConnections connections, IReadOnlyList<IChatClientProvider>? providers,
-        ExecutionPlanGeneratorOptions generatorOptions, TimeProvider clock) : GroupsCompositionRoot(connections, providers, generatorOptions)
+    private class RootWithClocks(IClientConnections connections, IReadOnlyList<IChatClientProvider>? providers,
+        ExecutionPlanGeneratorOptions generatorOptions, GroupsHostSettings settings) : GroupsCompositionRoot(connections, providers, generatorOptions)
     {
         protected override void ConfigureServices(IServiceCollection services)
         {
             base.ConfigureServices(services);
-            services.Replace(ServiceDescriptor.Singleton(sp => ActivatorUtilities.CreateInstance<ToolCallTimeoutWorker>(sp, clock)));
+            if (settings.ModuleClock is { } moduleClock)
+                services.Replace(ServiceDescriptor.Singleton(moduleClock));
+            if (settings.TimeoutClock is { } timeoutClock)
+                services.Replace(ServiceDescriptor.Singleton(sp => ActivatorUtilities.CreateInstance<ToolCallTimeoutWorker>(sp, timeoutClock)));
         }
     }
 

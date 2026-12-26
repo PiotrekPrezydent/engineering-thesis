@@ -13,13 +13,16 @@ public class AddPluginCommandHandler : ICommandHandler<AddPluginCommand, Guid>
     private readonly IPluginRepository _plugins;
     private readonly IPluginAssemblyReader _reader;
     private readonly ReleaseFileStorage _files;
+    private readonly TimeProvider _timeProvider;
 
-    public AddPluginCommandHandler(IFileStorageServerRepository servers, IPluginRepository plugins, IPluginAssemblyReader reader, ReleaseFileStorage files)
+    public AddPluginCommandHandler(IFileStorageServerRepository servers, IPluginRepository plugins, IPluginAssemblyReader reader, ReleaseFileStorage files,
+        TimeProvider timeProvider)
     {
         _servers = servers;
         _plugins = plugins;
         _reader = reader;
         _files = files;
+        _timeProvider = timeProvider;
     }
 
     public async Task<Guid> HandleAsync(AddPluginCommand command)
@@ -30,8 +33,9 @@ public class AddPluginCommandHandler : ICommandHandler<AddPluginCommand, Guid>
         var ownerId = new UserId(command.OwnerId);
         var contents = _reader.ReadOrThrow(command.Assembly);
 
-        var plugin = Plugin.Create(server, ownerId, await _plugins.GetByOwnerOnServerAsync(server.Id, ownerId), command.Name,
-            command.Description, contents, command.Documentation);
+        var ownerPlugins = await _plugins.GetByOwnerOnServerAsync(server.Id, ownerId);
+        var plugin = Plugin.Create(server, ownerId, ownerPlugins, command.Name, command.Description, contents,
+            _timeProvider.GetUtcNow().UtcDateTime, command.Documentation);
 
         // the file goes to the server before the release is saved, a failed save queues the removal of the file
         await _files.UploadAsync(plugin, plugin.CurrentRelease, command.Assembly);

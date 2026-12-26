@@ -5,6 +5,7 @@ using Dara.Modules.Groups.Domain.AgentRuns.ToolCalls;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.Groups;
 using Dara.Modules.Groups.Domain.MemberToolCalls;
+using static Dara.Testing.TestTime;
 using static Dara.Modules.Groups.UnitTests.GroupsSamples;
 
 namespace Dara.Modules.Groups.UnitTests.AgentRuns;
@@ -30,7 +31,7 @@ internal sealed class RunSamples
 
     public GroupMessage Prompt(string text = "tell me the battery level")
     {
-        return Group.SendMessage(PhoneClient.Member, MessageChannel.Agent, text);
+        return Group.SendMessage(PhoneClient.Member, MessageChannel.Agent, text, Now);
     }
 
     public AgentRun Start()
@@ -42,7 +43,7 @@ internal sealed class RunSamples
     public AgentRun StartWith(params SampleClient[] connected)
     {
         return Group.StartAgentRun(Prompt(), PhoneClient.Member, AgentOwner.TakeSnapshot(Configuration.Id),
-            connected.Select(c => c.Snapshot).ToList(), 0);
+            connected.Select(c => c.Snapshot).ToList(), 0, Now);
     }
 
     // a call as the model writes it, the tool by function name and arguments as json values
@@ -55,8 +56,8 @@ internal sealed class RunSamples
     public AgentRun ApprovedRun(params ToolCall[] calls)
     {
         var run = Start();
-        run.CreatePlan(calls, TokenUsage.None);
-        run.ApprovePlan(PhoneClient.Id);
+        run.CreatePlan(calls, TokenUsage.None, Now);
+        run.ApprovePlan(PhoneClient.Id, Now);
         run.ClearDomainEvents();
         return run;
     }
@@ -75,15 +76,15 @@ internal sealed class RunSamples
     // what the handler does with the results of the calls that completed before
     public static MemberToolCall? Request(AgentRun run, int number, params MemberToolCall[] completed)
     {
-        return run.RequestStep(Step(run, number).ToolCallId, completed.ToDictionary(c => c.Id, c => c.ResultJson!));
+        return run.RequestStep(Step(run, number).ToolCallId, completed.ToDictionary(c => c.Id, c => c.ResultJson!), Now);
     }
 
     // the device answers and the end of the call reaches the run
     public static void Complete(AgentRun run, MemberToolCall call, string? resultJson)
     {
-        call.Complete(call.MemberId, true, resultJson, null);
+        call.Complete(call.MemberId, true, resultJson, null, Now);
         End(run, call);
     }
 
-    public static void End(AgentRun run, MemberToolCall call) => run.EndStep(call.Id, call.Status, call.FailureReason);
+    public static void End(AgentRun run, MemberToolCall call) => run.EndStep(call.Id, call.Status, call.FailureReason, Now);
 }

@@ -121,7 +121,7 @@ public sealed class SeedDatabase
     {
         var ownerId = new PluginsUserId(owner.Id.Value);
         var ownerPlugins = _plugins.Where(p => p.ServerId == server.Id && p.OwnerId == ownerId).ToList();
-        var plugin = Plugin.Create(server, ownerId, ownerPlugins, name, description, contents, documentation);
+        var plugin = Plugin.Create(server, ownerId, ownerPlugins, name, description, contents, _now, documentation);
         _plugins.Add(plugin);
         _contexts.Plugins.Plugins.Add(plugin);
 
@@ -166,7 +166,7 @@ public sealed class SeedDatabase
     // agent is a configuration of the account of the owner
     public Group SeedGroup(Client owner, string name, AgentConfiguration? agent = null)
     {
-        var group = Group.Create(new MemberId(owner.Id.Value), name);
+        var group = Group.Create(new MemberId(owner.Id.Value), name, _now);
         _contexts.Groups.Groups.Add(group);
 
         // PublishGroupCreatedRelationsHandler
@@ -183,7 +183,7 @@ public sealed class SeedDatabase
     // a client joins a group with its join code, like JoinGroupCommandHandler
     public void SeedGroupMember(Group group, Client client)
     {
-        group.Join(_members[client.Id.Value], group.JoinCode.Value);
+        group.Join(_members[client.Id.Value], group.JoinCode.Value, _now);
 
         // PublishMemberJoinedGroupRelationsHandler
         AddTuples(RelationChanges.Add(GroupsAuth.Group, group.Id.Value, GroupsAuth.Relations.Member, GroupsAuth.Member, client.Id.Value));

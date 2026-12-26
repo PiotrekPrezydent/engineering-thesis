@@ -8,15 +8,17 @@ namespace Dara.Modules.Groups.Application.AgentRuns.Commands.ApproveExecutionPla
 public class ApproveExecutionPlanCommandHandler : ICommandHandler<ApproveExecutionPlanCommand>
 {
     private readonly IAgentRunRepository _repository;
+    private readonly TimeProvider _timeProvider;
 
-    public ApproveExecutionPlanCommandHandler(IAgentRunRepository repository)
+    public ApproveExecutionPlanCommandHandler(IAgentRunRepository repository, TimeProvider timeProvider)
     {
         _repository = repository;
+        _timeProvider = timeProvider;
     }
 
     public async Task HandleAsync(ApproveExecutionPlanCommand command)
     {
         var agentRun = await _repository.GetByIdAsync(new AgentRunId(command.AgentRunId));
-        agentRun.ApprovePlan(new MemberId(command.DeciderId));
+        agentRun.ApprovePlan(new MemberId(command.DeciderId), _timeProvider.GetUtcNow().UtcDateTime);
     }
 }

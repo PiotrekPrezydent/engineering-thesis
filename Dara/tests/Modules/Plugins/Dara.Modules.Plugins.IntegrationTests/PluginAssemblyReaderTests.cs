@@ -6,6 +6,7 @@ using Dara.Modules.Plugins.Domain.Plugins;
 using Dara.Modules.Plugins.Domain.Plugins.Releases;
 using Dara.Modules.Plugins.Domain.Types;
 using Dara.Modules.Plugins.Infrastructure.Releases;
+using static Dara.Testing.TestTime;
 
 namespace Dara.Modules.Plugins.IntegrationTests;
 
@@ -169,7 +170,7 @@ public class PluginAssemblyReaderTests
 
         var owner = new UserId(Guid.NewGuid());
         var server = FileStorageServer.Register(new FileStorageServerId(Guid.NewGuid()), owner, "Test storage", "memory", "http://memory.test", null);
-        var plugin = Plugin.Create(server, owner, [], "Files", null, contents, [new("Files.Save", "Saves text to a file", [])]);
+        var plugin = Plugin.Create(server, owner, [], "Files", null, contents, Now, [new("Files.Save", "Saves text to a file", [])]);
 
         Assert.Equal(4, plugin.CurrentRelease.Methods.Count);
         Assert.Equal("Saves text to a file", plugin.GetDocumentationFor(plugin.CurrentReleaseId).FindMethod("Files.Save")!.Description);

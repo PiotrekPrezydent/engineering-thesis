@@ -14,6 +14,7 @@ using Dara.Modules.Plugins.IntegrationTests.Fakes;
 using Dara.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 
 namespace Dara.Modules.Plugins.IntegrationTests;
@@ -45,9 +46,9 @@ public class PluginsModuleHost : IAsyncDisposable
     // every state of an installation and every notice to a client
     public PublishedEvents Published { get; } = new();
 
-    private PluginsModuleHost(IReadOnlyDictionary<string, string?>? settings, bool supportedStorage)
+    private PluginsModuleHost(IReadOnlyDictionary<string, string?>? settings, bool supportedStorage, TimeProvider? clock)
     {
-        Root = new() { StorageHandlers = supportedStorage ? null : [Files] };
+        Root = clock is null ? new PluginsCompositionRoot { StorageHandlers = supportedStorage ? null : [Files] } : new RootWithClock(clock) { StorageHandlers = [Files] };
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(DefaultSettings)
             .AddInMemoryCollection(settings ?? new Dictionary<string, string?>())
@@ -59,15 +60,16 @@ public class PluginsModuleHost : IAsyncDisposable
 
         // the outbox, inbox and internal commands workers of the module, started and stopped by this host
         using (var scope = Root.CreateScope())
-            _workers = scope.ServiceProvider.GetServices<IHostedService>().ToList();
+            _workers = clock is null ? scope.ServiceProvider.GetServices<IHostedService>().ToList() : [];
     }
 
     // supported storage: the handlers of a real host, which send requests, instead of the one in memory. Prepare runs before
-    // the workers
+    // the workers. With a clock the whole module takes it and runs no loops: the order of queued commands is shared by the process and
+    // needs a clock that runs
     public static async Task<PluginsModuleHost> StartAsync(CancellationToken cancellationToken, IReadOnlyDictionary<string, string?>? settings = null,
-        bool supportedStorage = false, Func<PluginsModuleHost, Task>? prepare = null)
+        bool supportedStorage = false, Func<PluginsModuleHost, Task>? prepare = null, TimeProvider? clock = null)
     {
-        var host = new PluginsModuleHost(settings, supportedStorage);
+        var host = new PluginsModuleHost(settings, supportedStorage, clock);
         await host.AddServerAsync(host.DefaultServer);
         if (prepare is not null)
             await prepare(host);
@@ -128,5 +130,15 @@ public class PluginsModuleHost : IAsyncDisposable
             await worker.StopAsync(CancellationToken.None);
 
         await Root.DisposeAsync();
+    }
+
+    // the module names its settings after the assembly of its root, so they have another name here than in the module itself
+    private class RootWithClock(TimeProvider clock) : PluginsCompositionRoot
+    {
+        protected override void ConfigureServices(IServiceCollection services)
+        {
+            base.ConfigureServices(services);
+            services.Replace(ServiceDescriptor.Singleton(clock));
+        }
     }
 }

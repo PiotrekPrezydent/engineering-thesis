@@ -19,15 +19,17 @@ public class ImportServerFileCommandHandler : ICommandHandler<ImportServerFileCo
     private readonly IPluginAssemblyReader _reader;
     private readonly ReleaseFileStorage _files;
     private readonly ILogger<ImportServerFileCommandHandler> _logger;
+    private readonly TimeProvider _timeProvider;
 
     public ImportServerFileCommandHandler(IFileStorageServerRepository servers, IPluginRepository plugins, IPluginAssemblyReader reader,
-        ReleaseFileStorage files, ILogger<ImportServerFileCommandHandler> logger)
+        ReleaseFileStorage files, ILogger<ImportServerFileCommandHandler> logger, TimeProvider timeProvider)
     {
         _servers = servers;
         _plugins = plugins;
         _reader = reader;
         _files = files;
         _logger = logger;
+        _timeProvider = timeProvider;
     }
 
     public async Task HandleAsync(ImportServerFileCommand command)
@@ -71,16 +73,17 @@ public class ImportServerFileCommandHandler : ICommandHandler<ImportServerFileCo
         }
 
         var documentation = await ReadDocumentationAsync(server, fileKey);
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
         var name = Path.GetFileNameWithoutExtension(fileKey);
 
         var plugin = ownerPlugins.FirstOrDefault(p => !p.IsRemoved && string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
         if (plugin is not null)
         {
-            plugin.UploadRelease(server, contents, documentation);
+            plugin.UploadRelease(server, contents, now, documentation);
             return plugin;
         }
 
-        plugin = Plugin.Create(server, server.OwnerId, ownerPlugins, name, null, contents, documentation);
+        plugin = Plugin.Create(server, server.OwnerId, ownerPlugins, name, null, contents, now, documentation);
         await _plugins.AddAsync(plugin);
         return plugin;
     }

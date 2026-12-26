@@ -20,17 +20,17 @@ public class PluginDocumentation : Entity
     private PluginDocumentation() { }
 #pragma warning restore CS8618
 
-    private PluginDocumentation(PluginReleaseId releaseId, IReadOnlyList<MethodDocumentation> methods)
+    private PluginDocumentation(PluginReleaseId releaseId, IReadOnlyList<MethodDocumentation> methods, DateTime now)
     {
         Id = new PluginDocumentationId(Guid.NewGuid());
         ReleaseId = releaseId;
-        CreatedAt = DateTime.UtcNow;
+        CreatedAt = now;
         Methods = methods.ToList();
     }
 
-    internal static PluginDocumentation Create(PluginReleaseId releaseId, IReadOnlyList<MethodDocumentation> methods)
+    internal static PluginDocumentation Create(PluginReleaseId releaseId, IReadOnlyList<MethodDocumentation> methods, DateTime now)
     {
-        return new PluginDocumentation(releaseId, methods);
+        return new PluginDocumentation(releaseId, methods, now);
     }
 
     public MethodDocumentation? FindMethod(string methodKey)

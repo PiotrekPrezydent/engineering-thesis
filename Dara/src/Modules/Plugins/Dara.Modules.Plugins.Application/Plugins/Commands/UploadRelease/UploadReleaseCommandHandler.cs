@@ -12,13 +12,16 @@ public class UploadReleaseCommandHandler : ICommandHandler<UploadReleaseCommand,
     private readonly IFileStorageServerRepository _servers;
     private readonly IPluginAssemblyReader _reader;
     private readonly ReleaseFileStorage _files;
+    private readonly TimeProvider _timeProvider;
 
-    public UploadReleaseCommandHandler(IPluginRepository plugins, IFileStorageServerRepository servers, IPluginAssemblyReader reader, ReleaseFileStorage files)
+    public UploadReleaseCommandHandler(IPluginRepository plugins, IFileStorageServerRepository servers, IPluginAssemblyReader reader, ReleaseFileStorage files,
+        TimeProvider timeProvider)
     {
         _plugins = plugins;
         _servers = servers;
         _reader = reader;
         _files = files;
+        _timeProvider = timeProvider;
     }
 
     public async Task<Guid> HandleAsync(UploadReleaseCommand command)
@@ -27,7 +30,7 @@ public class UploadReleaseCommandHandler : ICommandHandler<UploadReleaseCommand,
         var server = await _servers.GetByIdAsync(plugin.ServerId);
         var contents = _reader.ReadOrThrow(command.Assembly);
 
-        plugin.UploadRelease(server, contents, command.Documentation);
+        plugin.UploadRelease(server, contents, _timeProvider.GetUtcNow().UtcDateTime, command.Documentation);
 
         // the release is saved after the handler, so a failed upload leaves no release without a file, and a failed save
         // queues the removal of the file

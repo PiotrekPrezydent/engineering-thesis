@@ -13,12 +13,15 @@ public class RequestMemberToolCallCommandHandler : ICommandHandler<RequestMember
     private readonly IAgentRunRepository _agentRuns;
     private readonly IMemberToolCallRepository _toolCalls;
     private readonly IReadModel _readModel;
+    private readonly TimeProvider _timeProvider;
 
-    public RequestMemberToolCallCommandHandler(IAgentRunRepository agentRuns, IMemberToolCallRepository toolCalls, IReadModel readModel)
+    public RequestMemberToolCallCommandHandler(IAgentRunRepository agentRuns, IMemberToolCallRepository toolCalls, IReadModel readModel,
+        TimeProvider timeProvider)
     {
         _agentRuns = agentRuns;
         _toolCalls = toolCalls;
         _readModel = readModel;
+        _timeProvider = timeProvider;
     }
 
     public async Task HandleAsync(RequestMemberToolCallCommand command)
@@ -37,7 +40,8 @@ public class RequestMemberToolCallCommandHandler : ICommandHandler<RequestMember
             .ToListAsync();
 
         // null when a value filled from results did not fit, the run failed without a call
-        var toolCall = agentRun.RequestStep(toolCallId, results.ToDictionary(c => c.Id, c => c.ResultJson!));
+        var toolCall = agentRun.RequestStep(toolCallId, results.ToDictionary(c => c.Id, c => c.ResultJson!),
+            _timeProvider.GetUtcNow().UtcDateTime);
         if (toolCall is not null)
             await _toolCalls.AddAsync(toolCall);
     }

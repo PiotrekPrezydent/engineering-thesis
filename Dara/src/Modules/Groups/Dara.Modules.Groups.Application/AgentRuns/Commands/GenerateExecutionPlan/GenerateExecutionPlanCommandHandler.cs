@@ -22,15 +22,17 @@ public class GenerateExecutionPlanCommandHandler : ICommandHandler<GenerateExecu
     private readonly IReadModel _readModel;
     private readonly ISecretProtector _protector;
     private readonly IExecutionPlanGenerator _generator;
+    private readonly TimeProvider _timeProvider;
 
     public GenerateExecutionPlanCommandHandler(IAgentRunRepository agentRuns, IAgentOwnerRepository agentOwners, IReadModel readModel,
-        ISecretProtector protector, IExecutionPlanGenerator generator)
+        ISecretProtector protector, IExecutionPlanGenerator generator, TimeProvider timeProvider)
     {
         _agentRuns = agentRuns;
         _agentOwners = agentOwners;
         _readModel = readModel;
         _protector = protector;
         _generator = generator;
+        _timeProvider = timeProvider;
     }
 
     public async Task HandleAsync(GenerateExecutionPlanCommand command)
@@ -53,23 +55,25 @@ public class GenerateExecutionPlanCommandHandler : ICommandHandler<GenerateExecu
             return;
         }
 
+        // after the answer of the model, which may take minutes
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
         switch (result)
         {
             case PlanGenerated generated:
-                CreatePlan(agentRun, generated);
+                CreatePlan(agentRun, generated, now);
                 break;
 
             // a model that answers with nothing failed, an empty message would say nothing to the author
             case TextAnswered answered when string.IsNullOrWhiteSpace(answered.Text):
-                agentRun.FailPlanGeneration("the model answered with no text", answered.Usage);
+                agentRun.FailPlanGeneration("the model answered with no text", answered.Usage, now);
                 break;
 
             case TextAnswered answered:
-                agentRun.Answer(answered.Text.Trim(), answered.Usage);
+                agentRun.Answer(answered.Text.Trim(), answered.Usage, now);
                 break;
 
             case PlanGenerationFailed failed:
-                agentRun.FailPlanGeneration(failed.Reason, failed.Usage);
+                agentRun.FailPlanGeneration(failed.Reason, failed.Usage, now);
                 break;
         }
     }
@@ -111,15 +115,15 @@ public class GenerateExecutionPlanCommandHandler : ICommandHandler<GenerateExecu
     }
 
     // the generator checks calls with the same rules; a broken rule here ends the run instead of calling the model again
-    private static void CreatePlan(AgentRun agentRun, PlanGenerated generated)
+    private static void CreatePlan(AgentRun agentRun, PlanGenerated generated, DateTime now)
     {
         try
         {
-            agentRun.CreatePlan(generated.Calls, generated.Usage, generated.AnswerTemplate);
+            agentRun.CreatePlan(generated.Calls, generated.Usage, now, generated.AnswerTemplate);
         }
         catch (BusinessRuleValidationException exception)
         {
-            agentRun.FailPlanGeneration($"the plan broke a rule: {exception.BrokenRule.Message}", generated.Usage);
+            agentRun.FailPlanGeneration($"the plan broke a rule: {exception.BrokenRule.Message}", generated.Usage, now);
         }
     }
 }
