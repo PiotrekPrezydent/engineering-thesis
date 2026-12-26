@@ -83,10 +83,35 @@ Klasa \texttt{UnitOfWork} realizuje wzorzec jednostki pracy (ang. \textit{unit o
 
 Dwa żądania mogą zmieniać ten sam agregat równocześnie, na przykład gdy użytkownik anuluje przebieg w~chwili, w~której serwer zleca następny krok. Zastosowano optymistyczną kontrolę współbieżności~\cite{fowler2002optimisticlock} opartą na kolumnie \texttt{rowversion}, którą SQL Server zmienia przy każdym zapisie wiersza~\cite{microsoft2026efconcurrency}. Sama kolumna chroni jednak tylko wiersz, a~nie cały agregat. Krok planu ma własną tabelę, więc jego zmiana nie naruszyłaby wersji przebiegu. Z~tego powodu w~agregatach \texttt{AgentRun} i~\texttt{AgentOwner} każda zmiana obiektu podrzędnego zwiększa dodatkowo ukryty licznik w~wierszu głównym. Zapis drugiej z~równoczesnych operacji zostaje wtedy odrzucony, a~żądanie HTTP, które ją wywołało, kończy się odpowiedzią 409. Tak samo kończy się naruszenie unikalnego indeksu, na przykład przy dwóch wtyczkach o~tej samej nazwie dodanych w~tej samej chwili.
 
-% uzupełnić: listing z~regułami uprawnień przebiegu i~zdanie o~ponownym sprawdzeniu odmowy
 Reguły dostępu moduł opisuje w~kodzie przy starcie serwera, a~moduł \textit{Authorization} buduje z~nich graf. Reguła składa się z~relacji obiektu, przejścia do obiektu nadrzędnego oraz sumy, części wspólnej i~różnicy innych reguł, podobnie jak w~systemie Zanzibar~\cite{pang2019zanzibar}. Sprawdzenie uprawnienia to rekurencyjne przejście po tym grafie, w~którym krotki odczytywane są z~bazy danych dopiero wtedy, gdy są potrzebne. Wynik każdego pytania cząstkowego zostaje zapamiętany na czas sprawdzenia. Przejście, które trafiło na cykl albo przekroczyło głębokość 16, kończy się odmową, więc błędne dane mogą odebrać dostęp, ale nie mogą go przyznać.
 
-% uzupełnić: akapit o~ochronie haseł, kluczy API i~tokenów odświeżania
+Reguły dla przebiegu zawiera listing~\ref{lst:uprawnienia_przebiegu}. Relacja \texttt{Author} wskazuje autora polecenia, a~\texttt{Participant} członków, którzy należeli do grupy w~chwili jego wydania. Zapis \texttt{Traverse} oznacza przejście przez relację \texttt{Parent} do grupy i~sprawdzenie uprawnienia w~niej, przy czym \texttt{ConfigureGroupAgent} ma tylko właściciel grupy. Przebieg widzą więc jego autor, uczestnicy i~właściciel grupy, a~anulować go może autor lub właściciel. O~planie decyduje wyłącznie autor, i~to pod warunkiem, że nadal należy do grupy.
+
+% źródło: Dara/src/Modules/Groups/Dara.Modules.Groups.Infrastructure/GroupsCompositionRoot.cs:103-109
+\begin{lstlisting}[style=csharp, float=htbp, caption={Reguły dostępu do przebiegu (\texttt{GroupsCompositionRoot.cs})}, label=lst:uprawnienia_przebiegu]
+graphBuilder.DefineResource(GroupsAuth.AgentRun)
+    .AddRelation(Parent, GroupsAuth.Group)
+    .AddRelation(Author, GroupsAuth.Member)
+    .AddRelation(Participant, GroupsAuth.Member)
+    .AddPermission(GetAgentRun, p => p.AnyOf(
+        p.Relation(Author),
+        p.Relation(Participant),
+        p.Traverse(Parent, ConfigureGroupAgent)))
+    .AddPermission(DecideAgentRunPlan, p => p.AllOf(
+        p.Relation(Author),
+        p.Traverse(Parent, Member)))
+    .AddPermission(CancelAgentRun, p => p.AnyOf(
+        p.Relation(Author),
+        p.Traverse(Parent, ConfigureGroupAgent)));
+\end{lstlisting}
+
+Krotki powstają chwilę po wykonaniu komendy, ponieważ moduł \textit{Authorization} dowiaduje się o~zmianie ze zdarzenia integracyjnego. Użytkownik, który otworzy grupę zaraz po jej utworzeniu, mógłby zatem otrzymać odmowę. Z~tego powodu serwer każdą odmowę sprawdza ponownie, a~jeżeli w~kolejkach czekają jeszcze nieprzetworzone wiadomości, robi to po 200~ms. Dopiero druga odmowa kończy się odpowiedzią 404 lub 403.
+
+Sposób ochrony danych poufnych zależy od tego, czy serwer musi je później odczytać. Hasła nie musi, dlatego zapisuje tylko jego skrót. Oblicza go klasa \texttt{PasswordHasher} z~platformy ASP.NET Core, która używa algorytmu PBKDF2 z~losową solą i~konfigurowalną liczbą iteracji~\cite{microsoft2026passwordhasher}. W~projekcie jest ich 220 tysięcy, a~skrót obliczony z~mniejszą liczbą zostaje zastąpiony przy następnym logowaniu. Dla tokenu odświeżania, który jest długim ciągiem losowym, wystarcza skrót SHA-256. Token można wykorzystać tylko raz, a~przy odnowieniu sesji klient otrzymuje następny. Ponowne użycie starego może oznaczać kradzież~\cite{lodderstedt2025oauth}, dlatego kończy całą sesję.
+
+Klucz API dostawcy modelu trzeba natomiast odczytać przed każdym zapytaniem, więc jest on szyfrowany algorytmem AES-256 w~trybie GCM. Tryb ten ukrywa treść i~jednocześnie pozwala wykryć jej zmianę~\cite{dworkin2007gcm}. Tym samym mechanizmem zabezpieczono identyfikatory właściciela i~rekordu, dlatego szyfrogramu przeniesionego do wiersza innego użytkownika nie da się odszyfrować. Klucz szyfrujący znajduje się w~konfiguracji serwera, poza bazą danych, i~można go wymienić. Każdy szyfrogram zawiera numer wersji klucza, a~poprzednie wersje służą już wyłącznie do odczytu.
+
+Odgadywanie haseł i~kodów utrudnia limit prób. W~ciągu minuty z~jednego adresu można podać dziesięć haseł do tego samego konta oraz dziesięć kodów rejestracyjnych. Limit haseł obejmuje łącznie adres i~login. Gdyby dotyczył samego loginu, obca osoba mogłaby zablokować cudze konto, a~limit na sam adres objąłby wszystkich użytkowników jednej sieci. Po jego przekroczeniu serwer odpowiada kodem 429 i~podaje, kiedy można spróbować ponownie.
 
 \subsection{Przekazywanie zdarzeń integracyjnych}
 \label{subsec:event_driven}
