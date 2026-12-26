@@ -5,6 +5,7 @@ using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Services;
 using Dara.BuildingBlocks.UnitTests.DataAccess;
 using Dara.BuildingBlocks.UnitTests.Messages;
+using Dara.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -87,16 +88,17 @@ public class UnitOfWorkTests
     }
 
     // the worker sleeps after the first save, so the second one has to wake it
+    // a worker still busy with an event may see the next one without a signal, but not every time
     [Fact]
     public async Task EverySaveWithAnEventWakesTheOutbox()
     {
         await using var module = new TestModule();
         await module.StartAsync<OutboxBackgroundWorker>();
 
-        for (var saves = 1; saves <= 2; saves++)
+        for (var saves = 1; saves <= 10; saves++)
         {
             await CommitAsync(module, NewAggregate("event"));
-            await module.WaitUntilAsync(async () => await module.ReadAsync(db => db.OutboxMessages.CountAsync(m => m.ProcessedDate != null)) == saves,
+            await Eventually.WaitUntilAsync(async () => await module.ReadAsync(db => db.OutboxMessages.CountAsync(m => m.ProcessedDate != null)) == saves,
                 $"event {saves} left the outbox");
         }
     }

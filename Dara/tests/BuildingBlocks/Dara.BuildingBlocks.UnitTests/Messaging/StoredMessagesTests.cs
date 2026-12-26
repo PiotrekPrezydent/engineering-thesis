@@ -5,6 +5,7 @@ using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 using Dara.BuildingBlocks.Integration;
 using Dara.BuildingBlocks.UnitTests.Handlers;
 using Dara.BuildingBlocks.UnitTests.Messages;
+using Dara.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -22,11 +23,13 @@ public abstract class StoredMessagesTests<TMessage> where TMessage : RetryableMe
 
     protected abstract Task StartWorkerAsync(TestModule module);
 
-    protected static TestModule NewModule(TimeProvider? clock = null, RetryPolicy? retry = null)
+    protected static TestModule NewModule(TimeProvider? clock = null, RetryPolicy? retry = null, int? batchSize = null)
     {
         var options = TestModule.FastOptions;
         if (retry != null)
             options.Retry = retry;
+        if (batchSize != null)
+            options.BatchSize = batchSize.Value;
 
         return new TestModule(options, services =>
         {
@@ -46,7 +49,7 @@ public abstract class StoredMessagesTests<TMessage> where TMessage : RetryableMe
 
     protected static async Task<TMessage> WaitForAsync(TestModule module, Guid id, Func<TMessage, bool> condition, string description)
     {
-        await module.WaitUntilAsync(async () => condition(await GetAsync(module, id)), description);
+        await Eventually.WaitUntilAsync(async () => condition(await GetAsync(module, id)), description);
         return await GetAsync(module, id);
     }
 
@@ -131,10 +134,11 @@ public abstract class StoredMessagesTests<TMessage> where TMessage : RetryableMe
         Assert.Null(message.ProcessedDate);
     }
 
+    // one message in a batch: a message given up that still came with the batches would hold back every later one
     [Fact]
-    public async Task MessageIsGivenUpAfterItsLastAttemptAndLeavesNoCommand()
+    public async Task MessageIsGivenUpAfterItsLastAttemptAndHoldsBackNoOther()
     {
-        await using var module = NewModule(retry: new RetryPolicy(TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(10), 3));
+        await using var module = NewModule(retry: new RetryPolicy(TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(10), 3), batchSize: 1);
         module.Probe.FailFirst("message hopeless", 10);
         await StartWorkerAsync(module);
         Guid hopeless = Guid.NewGuid(), next = Guid.NewGuid();

@@ -6,6 +6,7 @@ using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Services;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 using Dara.BuildingBlocks.UnitTests.DataAccess;
 using Dara.BuildingBlocks.UnitTests.Messages;
+using Dara.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -56,7 +57,7 @@ public class InternalCommandsTests
         await module.StartAsync<InternalCommandsBackgroundWorker>();
 
         await module.EnqueueAsync(new EffectCommand("broken"));
-        await module.WaitUntilAsync(async () => (await module.GetCommandAsync("broken")).LastError != null, "the error saved");
+        await Eventually.WaitUntilAsync(async () => (await module.GetCommandAsync("broken")).LastError != null, "the error saved");
 
         var command = await module.GetCommandAsync("broken");
         Assert.Null(command.ProcessedDate);
@@ -90,7 +91,7 @@ public class InternalCommandsTests
         await module.SaveAsync(new InternalCommand(id, DateTime.UtcNow, type, data, null, null));
 
         await module.StartAsync<InternalCommandsBackgroundWorker>();
-        await module.WaitUntilAsync(async () => (await ReadAsync()).Attempts > 0, "the unreadable command tried");
+        await Eventually.WaitUntilAsync(async () => (await ReadAsync()).Attempts > 0, "the unreadable command tried");
 
         Assert.NotNull((await ReadAsync()).ParkedAt);
 
@@ -115,9 +116,17 @@ public class InternalCommandsTests
         module.Probe.Hold("running");
         await module.StartAsync<InternalCommandsBackgroundWorker>();
         await module.EnqueueAsync(new OrderedEffectCommand("running", "group:1"), new OrderedEffectCommand("next", "group:1"));
-        await module.WaitUntilAsync(() => Task.FromResult(module.Probe.Started.Contains("running")), "the command started");
+        await Eventually.WaitUntilAsync(() => module.Probe.Started.Contains("running"), "the command started");
 
         var stopping = module.GetRequiredService<InternalCommandsBackgroundWorker>().StopAsync(CancellationToken.None);
+
+        // a worker with nothing to do is long stopped, the one with the command still waits for it
+        await using (var idle = new TestModule())
+        {
+            await idle.StartAsync<InternalCommandsBackgroundWorker>();
+            await idle.GetRequiredService<InternalCommandsBackgroundWorker>().StopAsync(CancellationToken.None);
+        }
+
         Assert.False(stopping.IsCompleted);
         module.Probe.Release("running");
         await stopping;
@@ -175,6 +184,7 @@ public class InternalCommandsTests
         // the last command may run only after the worker passed over the third one of the group
         await module.EnqueueAsync([.. names.Select(n => new GroupedEffectCommand(n, "plan-generation")), new EffectCommand("outside")]);
         await module.WaitUntilProcessedAsync("outside");
+        await Eventually.WaitUntilAsync(() => module.Probe.Started.Intersect(["a", "b"]).Count() == 2, "two commands of the group run at once");
 
         Assert.DoesNotContain("c", module.Probe.Started);
 

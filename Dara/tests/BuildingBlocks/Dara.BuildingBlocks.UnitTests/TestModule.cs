@@ -24,6 +24,7 @@ using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Services;
 using Dara.BuildingBlocks.UnitTests.DataAccess;
 using Dara.BuildingBlocks.UnitTests.Handlers;
 using Dara.BuildingBlocks.UnitTests.Messages;
+using Dara.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -41,8 +42,6 @@ public sealed class TestModule : IModuleCompositionRoot, IAsyncDisposable
         .WithIdleTimeout(TimeSpan.FromMinutes(5))
         .WithRetry(new RetryPolicy(TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(100)))
         .Build();
-
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
 
     private readonly ServiceProvider _provider;
     private readonly List<IHostedService> _started = [];
@@ -145,24 +144,8 @@ public sealed class TestModule : IModuleCompositionRoot, IAsyncDisposable
     public Task<InternalCommand> GetCommandAsync(string name) =>
         ReadAsync(db => db.InternalCommands.AsNoTracking().SingleAsync(c => c.Data.Contains($"\"Name\":\"{name}\"")));
 
-    public async Task WaitUntilAsync(Func<Task<bool>> condition, string description)
-    {
-        using var timeoutCts = new CancellationTokenSource(Timeout);
-        while (!await condition())
-        {
-            try
-            {
-                await Task.Delay(10, timeoutCts.Token);
-            }
-            catch (OperationCanceledException)
-            {
-                throw new TimeoutException($"not met within {Timeout.TotalSeconds} s: {description}");
-            }
-        }
-    }
-
     public Task WaitUntilProcessedAsync(string commandName) =>
-        WaitUntilAsync(async () => (await GetCommandAsync(commandName)).ProcessedDate != null, $"command {commandName} processed");
+        Eventually.WaitUntilAsync(async () => (await GetCommandAsync(commandName)).ProcessedDate != null, $"command {commandName} processed");
 
     public async ValueTask DisposeAsync()
     {

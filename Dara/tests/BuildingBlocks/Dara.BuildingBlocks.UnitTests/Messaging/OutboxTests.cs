@@ -3,6 +3,7 @@ using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Services;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Services;
 using Dara.BuildingBlocks.UnitTests.Messages;
+using Dara.Testing;
 using Microsoft.Extensions.Time.Testing;
 using static Dara.Testing.TestTime;
 
@@ -42,10 +43,10 @@ public class OutboxTests : StoredMessagesTests<OutboxMessage>
         await module.StartAsync<InternalCommandsBackgroundWorker>();
 
         await StoreAsync(module, NewMessage(Guid.NewGuid(), DateTime.UtcNow, "long"));
-        await module.WaitUntilAsync(() => Task.FromResult(module.Probe.Started.Contains("long")), "long command started");
+        await Eventually.WaitUntilAsync(() => module.Probe.Started.Contains("long"), "long command started");
 
         await StoreAsync(module, NewMessage(Guid.NewGuid(), DateTime.UtcNow, "next"));
-        await module.WaitUntilAsync(() => Task.FromResult(module.Probe.Finished.Contains("next")), "next command finished");
+        await Eventually.WaitUntilAsync(() => module.Probe.Finished.Contains("next"), "next command finished");
 
         Assert.Null((await module.GetCommandAsync("long")).ProcessedDate);
 
