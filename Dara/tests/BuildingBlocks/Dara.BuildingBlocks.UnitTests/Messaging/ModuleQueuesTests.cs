@@ -73,15 +73,25 @@ public class ModuleQueuesTests
         Assert.Equal(expected, (await CheckAsync(module)).Status);
     }
 
-    [Fact]
-    public async Task MessageGivenUpIsReportedWithItsType()
+    // the messages that only wait are not named
+    [Theory]
+    [InlineData("outbox Sent")]
+    [InlineData("inbox Received")]
+    [InlineData("internal command Command")]
+    public async Task MessageGivenUpIsReportedWithItsType(string expected)
     {
         await using var module = NewModule();
-        await module.SaveAsync(GivenUp(Inbox(1)));
+        RetryableMessage givenUp = expected switch
+        {
+            "outbox Sent" => GivenUp(Outbox(1)),
+            "inbox Received" => GivenUp(Inbox(1)),
+            _ => GivenUp(Command(1))
+        };
+        await module.SaveAsync(givenUp, Outbox(1), Inbox(1), Command(1));
 
         var health = await CheckAsync(module);
 
         Assert.Equal(HealthStatus.Degraded, health.Status);
-        Assert.Equal((1, "inbox Received"), (health.Data["parked"], health.Data["failed"]));
+        Assert.Equal((1, expected), (health.Data["parked"], health.Data["failed"]));
     }
 }

@@ -170,6 +170,32 @@ public class InternalCommandsTests
         Assert.Equal(["first", "second"], module.Probe.Finished.Where(n => n != "other"));
     }
 
+    // every finished command makes room for one, never for more; the group only counts what runs, it has no limit
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task ModuleRunsNoMoreCommandsAtOnceThanItsLimit(int limit)
+    {
+        var options = TestModule.FastOptions;
+        options.InternalCommandsParallelism = limit;
+        await using var module = new TestModule(options);
+        string[] names = ["a", "b", "c", "d", "e", "f"];
+        foreach (var name in names)
+            module.Probe.Hold(name);
+        await module.StartAsync<InternalCommandsBackgroundWorker>();
+
+        await module.EnqueueAsync([.. names.Select(n => new GroupedEffectCommand(n, "all"))]);
+        for (var done = 0; done < names.Length; done++)
+        {
+            var started = Math.Min(done + limit, names.Length);
+            await Eventually.WaitUntilAsync(() => module.Probe.Started.Count >= started, $"{started} commands started");
+            module.Probe.Release(names[done]);
+            await module.WaitUntilProcessedAsync(names[done]);
+        }
+
+        Assert.Equal(limit, module.Probe.MaxRunningInGroup("all"));
+    }
+
     [Fact]
     public async Task GroupRunsNoMoreCommandsAtOnceThanItsLimit()
     {

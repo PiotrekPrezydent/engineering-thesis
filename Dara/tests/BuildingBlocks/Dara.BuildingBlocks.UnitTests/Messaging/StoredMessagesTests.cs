@@ -90,6 +90,23 @@ public abstract class StoredMessagesTests<TMessage> where TMessage : RetryableMe
         Assert.Equal(["message first", "message second", "message third"], module.Probe.Finished);
     }
 
+    // the messages are stored before the start and nothing wakes the worker, so it has to look again itself
+    [Fact]
+    public async Task FullBatchIsFollowedAtOnceByTheNextOne()
+    {
+        await using var module = NewModule(batchSize: 2);
+        var last = Guid.NewGuid();
+        await module.SaveAsync(
+            NewMessage(Guid.NewGuid(), Now.AddMinutes(-2), "first"),
+            NewMessage(Guid.NewGuid(), Now.AddMinutes(-1), "second"),
+            NewMessage(last, Now, "third"));
+
+        await StartWorkerAsync(module);
+        await WaitUntilHandledAsync(module, last);
+
+        Assert.Equal(["message first", "message second", "message third"], module.Probe.Finished);
+    }
+
     // the clock moves only when the test moves it; the second and the third message make the worker look at the queue
     [Fact]
     public async Task FailedMessageHoldsBackNoOtherAndIsTriedAgainExactlyAfterItsDelay()
