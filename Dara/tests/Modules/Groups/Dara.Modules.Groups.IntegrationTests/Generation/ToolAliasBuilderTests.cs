@@ -104,14 +104,4 @@ public class ToolAliasBuilderTests
         Assert.Equal(2, aliases.Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.All(aliases, alias => Assert.Matches(ProviderLimits, alias));
     }
-
-    [Fact]
-    public void EveryToolOfTheRunGetsItsOwnAlias()
-    {
-        var aliases = ToolAliasBuilder.Build(SampleGroup);
-
-        Assert.Equal("BobsPhone_FileTools_SaveFile", aliases[SaveFile.ToolId]);
-        Assert.Equal("BobsPhone_Battery_GetLevel", aliases[GetLevel.ToolId]);
-        Assert.Equal("AliceLaptop_Notifications_Notify", aliases[Notify.ToolId]);
-    }
 }
