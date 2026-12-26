@@ -124,13 +124,56 @@ Moduły wymieniają się informacjami wyłącznie przez zdarzenia. W~kodzie rozr
 	\label{fig:skrzynki}
 \end{figure}
 
-Pierwszy etap odbywa się u~nadawcy. Klasa \texttt{UnitOfWork} tworzy z~obsłużonych zdarzeń domenowych powiadomienia i~dodaje je do skrzynki nadawczej przed wywołaniem \texttt{SaveChanges}. Wiadomość i~zmiana agregatu trafiają więc do bazy danych w~jednej transakcji, zgodnie z~wzorcem opisanym w~podrozdziale~\ref{subsec:modular_monolith}. Nie wszystkie zdarzenia domenowe mają powiadomienie: te, których skutki kończą się w~tej samej transakcji, nie obciążają kolejki.
+Pierwszy etap odbywa się u~nadawcy. Klasa \texttt{UnitOfWork} tworzy z~obsłużonych zdarzeń domenowych powiadomienia i~dodaje je do skrzynki nadawczej przed zapisem (listing~\ref{lst:skrzynka_nadawcza}). Wiadomość i~zmiana agregatu trafiają więc do bazy danych w~jednej transakcji, zgodnie z~wzorcem opisanym w~podrozdziale~\ref{subsec:modular_monolith}. Nie wszystkie zdarzenia domenowe mają powiadomienie: te, których skutki kończą się w~tej samej transakcji, nie obciążają kolejki.
 
-Skrzynkę nadawczą opróżnia usługa działająca w~tle, zbudowana na klasie \mbox{\texttt{BackgroundService}}~\cite{microsoft2026workers}. Po udanym zapisie \texttt{UnitOfWork} wysyła jej sygnał przez kanał w~pamięci procesu (\texttt{Channel})~\cite{microsoft2026channels}, dzięki czemu wiadomość zostaje przetworzona od razu, bez częstego odpytywania bazy danych. Sygnał nie zawiera treści wiadomości i~jego utrata niczego nie psuje. Usługa sprawdza kolejkę także samodzielnie, co najmniej raz na 30 sekund. W~ten sposób odnajduje również wiadomości zapisane tuż przed zatrzymaniem serwera.
+% źródło: Dara/src/BuildingBlocks/Dara.BuildingBlocks.Infrastructure/DataAccess/UnitOfWork.cs:86-104
+\begin{lstlisting}[style=csharp, float=htbp, caption={Zapis agregatu i~wiadomości w~jednej transakcji (\texttt{UnitOfWork.cs})}, label=lst:skrzynka_nadawcza]
+foreach (var notification in notifications)
+{
+    var type = _outboxMessagesTypeMapper
+        .GetTypeNameForMessageWithType(notification.GetType());
+    var data = JsonSerializer.Serialize(
+        notification,notification.GetType());
+    var message = new OutboxMessage(notification.NotificationId,
+        notification.DomainEvent.OccurredOn,type,data);
+    await _outboxRepository.AddAsync(message, CancellationToken.None);
+}
+
+var hasNewMessages = _context.ChangeTracker
+    .Entries<OutboxMessage>().Any(e => e.State == EntityState.Added);
+
+AggregateRevision.RaiseForChangedChildren(_context);
+
+await SaveChangesAsync();
+if (hasNewMessages)
+    _outboxSignal.Notify();
+\end{lstlisting}
+
+Skrzynkę opróżnia działająca w~tle usługa, która dziedziczy po klasie \mbox{\texttt{BackgroundService}}~\cite{microsoft2026workers}. Po udanym zapisie \texttt{UnitOfWork} wysyła jej sygnał przez kanał w~pamięci procesu (\texttt{Channel})~\cite{microsoft2026channels}, dzięki czemu wiadomość zostaje przetworzona od razu, bez częstego odpytywania bazy danych. Sygnał nie zawiera treści wiadomości i~jego utrata niczego nie psuje. Usługa sprawdza kolejkę także samodzielnie, co najmniej raz na 30 sekund. W~ten sposób odnajduje również wiadomości zapisane tuż przed zatrzymaniem serwera.
 
 Usługa odczytuje jednorazowo do 20 wiadomości i~dla każdej uruchamia obsługę powiadomienia w~osobnym zakresie zależności. W~opisywanym przykładzie obsługa odczytuje aktualne ustawienia instalacji, składa z~nich listę funkcji i~publikuje zdarzenie integracyjne na szynie. Szyna działa w~pamięci jednego procesu i~wywołuje kolejno wszystkich odbiorców, a~błąd jednego z~nich nie przerywa powiadamiania pozostałych. Odbiorca nie wykonuje przy tym żadnych obliczeń. Moduł zapisuje zdarzenie w~swojej skrzynce odbiorczej, a~aplikacja \texttt{Dara.Api} odkłada sygnał do kolejki huba, opisanej w~podrozdziale~\ref{sec:obsluga_signalr}. Dopiero gdy wszyscy odbiorcy zakończą pracę, wiadomość zostaje oznaczona jako przetworzona.
 
-% uzupełnić: odbiór i~rozpoznawanie powtórek, ponawianie i~błędy trwałe, kolejność komend wewnętrznych, tabela kolejek, listing zapisu do skrzynki nadawczej
+To samo zdarzenie może dotrzeć do odbiorcy więcej niż raz. Dzieje się tak, gdy serwer zatrzyma się po przekazaniu zdarzenia, ale przed oznaczeniem wiadomości, albo gdy błąd jednego odbiorcy powoduje ponowienie całej obsługi. Odbiorca musi zatem rozpoznawać powtórki~\cite{richardson2026idempotent, woolf2003idempotent}. Identyfikator zdarzenia obliczany jest z~identyfikatora powiadomienia, więc przy każdej próbie jest taki sam. Skrzynka odbiorcza używa go jako klucza głównego i~pomija zdarzenie, które już zawiera. Jej własna usługa działa podobnie jak u~nadawcy. Najczęściej zamienia zdarzenie na komendę wewnętrzną, a~komenda i~data przetworzenia wiadomości zapisywane są razem. Zatrzymanie serwera nie powoduje przez to ani zgubienia komendy, ani dodania jej po raz drugi.
+
+Błąd obsługi nie zatrzymuje kolejki. Wiadomość otrzymuje termin następnej próby, a~usługa przechodzi do kolejnych. Przerwy między próbami wydłużają się od sekundy do pięciu minut, dzięki czemu przeciążony zasób ma czas wrócić do działania~\cite{microsoft2026retry}. Ponawianie pomaga jednak tylko wtedy, gdy przyczyna jest przejściowa, na przykład baza danych nie odpowiada. Złamana reguła domenowa dałaby za każdym razem ten sam wynik, dlatego taka wiadomość zostaje odłożona od razu. Pozostałe są odkładane po wyczerpaniu limitu, który domyślnie wynosi 20 prób i~odpowiada około godzinie. Moduł \textit{Plugins} ponawia próby przez około dobę, ponieważ zależy od serwerów plików. Odłożona wiadomość~\cite{woolf2003deadletter} pozostaje w~tabeli razem z~opisem błędu i~nie blokuje następnych. Jej obecność zgłasza kontrola stanu serwera, a~administrator może przywrócić ją do kolejki po usunięciu przyczyny.
+
+Skoro nieudana wiadomość wraca później, skrzynki nie gwarantują kolejności. Zapewniono ją tylko tam, gdzie jest potrzebna. Komenda wewnętrzna może mieć klucz kolejności, na przykład identyfikator przebiegu lub członka grupy. Komendy o~tym samym kluczu wykonywane są jedna po drugiej, także wtedy, gdy pierwsza czeka na ponowienie, a~komendy o~różnych kluczach działają równolegle~\cite{microsoft2026sequentialconvoy}. W~jednym module mogą trwać jednocześnie cztery. Różnice między kolejkami zestawiono w~tabeli~\ref{tab:kolejki}. Przetworzone wiadomości usuwane są po siedmiu dniach, a~ze skrzynki odbiorczej dopiero po trzydziestu, aby spóźniona powtórka nadal została rozpoznana.
+
+\begin{table}[htbp]
+	\centering
+	\small
+	\caption{Kolejki komunikatów w~module}
+	\label{tab:kolejki}
+	\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{25mm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{25mm}>{\raggedright\arraybackslash}X@{}}
+		\toprule
+		\textbf{Kolejka} & \textbf{Kto zapisuje} & \textbf{Skutek przetworzenia} & \textbf{Kolejność} & \textbf{Po błędzie} \\
+		\midrule
+		Skrzynka nadawcza & moduł, który zmienił swój stan & zdarzenie integracyjne na szynie & bez gwarancji & następne wiadomości nie czekają \\
+		Skrzynka odbiorcza & moduł, który odbiera zdarzenie & komenda wewnętrzna lub zmiana danych & bez gwarancji & następne wiadomości nie czekają \\
+		Komendy wewnętrzne & obsługa zdarzenia lub innej komendy & wykonanie komendy & według klucza & czekają komendy o~tym samym kluczu \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
 
 \section{Implementacja po stronie klienta}
 \label{sec:implementacja_klient}
