@@ -7,7 +7,7 @@ System napisano w~języku C\# na platformie .NET~10~\cite{microsoft2026dotnet}, 
 
 \section{Implementacja logiki serwera i~komunikacji między modułami}
 \label{sec:logika_serwera}
-Rozwiązanie składa się z~61 projektów. Szesnaście z~nich tworzy cztery moduły serwera, cztery zawierają kod wspólny modułów (\texttt{Dara.BuildingBlocks}), trzy to aplikacje klienckie, a~dwa to aplikacje sieciowe: serwer centralny \texttt{Dara.Api} i~serwer plików \texttt{Dara.Storage.Api}. Pozostałe projekty to 19 wtyczek, 12 projektów testów oraz pięć projektów pomocniczych, w~tym kontrakty HTTP i~program migracji baz danych. Najważniejsze odwołania między projektami przedstawia rysunek~\ref{fig:zaleznosci_projektow}. Pominięto na nim część odwołań, które wynikają pośrednio z~pozostałych.
+Rozwiązanie składa się z~66 projektów. Szesnaście z~nich tworzy cztery moduły serwera, cztery zawierają kod wspólny modułów (\texttt{Dara.BuildingBlocks}), trzy to aplikacje klienckie, a~dwa to aplikacje sieciowe: serwer centralny \texttt{Dara.Api} i~serwer plików \texttt{Dara.Storage.Api}. Pozostałe projekty to 19 wtyczek, 16 projektów testów oraz sześć projektów pomocniczych, w~tym kontrakty HTTP i~program migracji baz danych. Najważniejsze odwołania między projektami przedstawia rysunek~\ref{fig:zaleznosci_projektow}. Pominięto na nim część odwołań, które wynikają pośrednio z~pozostałych.
 
 \begin{figure}[htbp]
 	\centering
@@ -47,9 +47,9 @@ Budowę modułu najłatwiej prześledzić na przykładzie jednej operacji. Wybra
 
 Reguły biznesowe znajdują się w~agregacie. Metoda \texttt{ApprovePlan} klasy \texttt{AgentRun} (listing~\ref{lst:zatwierdzenie_planu}) najpierw sprawdza dwie reguły: decyzję podejmuje autor polecenia, a~przebieg oczekuje na zatwierdzenie. Dopiero potem zmienia stan i~dodaje dwa zdarzenia domenowe.
 
-% źródło: Dara/src/Modules/Groups/Dara.Modules.Groups.Domain/AgentRuns/AgentRun.cs:137-148
+% źródło: Dara/src/Modules/Groups/Dara.Modules.Groups.Domain/AgentRuns/AgentRun.cs:138-149
 \begin{lstlisting}[style=csharp, float=htbp, caption={Zatwierdzenie planu w~agregacie (\texttt{AgentRun.cs})}, label=lst:zatwierdzenie_planu]
-public void ApprovePlan(MemberId deciderId)
+public void ApprovePlan(MemberId deciderId, DateTime now)
 {
     CheckRule(new OnlyAuthorCanDecideAboutPlanRule(
         AuthorId, deciderId));
@@ -57,7 +57,7 @@ public void ApprovePlan(MemberId deciderId)
         Status, "approve the plan", AgentRunStatus.AwaitingApproval));
 
     Status = AgentRunStatus.Executing;
-    DecidedAt = DateTime.UtcNow;
+    DecidedAt = now;
 
     AddDomainEvent(new ExecutionPlanApprovedDomainEvent(
         Id, GroupId, AuthorId, ParticipantIds));
@@ -66,7 +66,7 @@ public void ApprovePlan(MemberId deciderId)
 }
 \end{lstlisting}
 
-Każda reguła jest osobną klasą z~warunkiem i~komunikatem, a~jej złamanie zgłasza wyjątek. Aplikacja \texttt{Dara.Api} zamienia go na odpowiedź HTTP w~formacie \textit{Problem Details}~\cite{nottingham2023problem}, z~kodem statusu i~polem \texttt{code}, po którym program kliencki rozpoznaje rodzaj błędu bez analizowania tekstu. Agregat nie zna ani protokołu HTTP, ani bazy danych: tylko opisuje, co się wydarzyło, a~skutki zdarzeń obsługują inne klasy.
+Każda reguła jest osobną klasą z~warunkiem i~komunikatem, a~jej złamanie zgłasza wyjątek. Aplikacja \texttt{Dara.Api} zamienia go na odpowiedź HTTP w~formacie \textit{Problem Details}~\cite{nottingham2023problem}, z~kodem statusu i~polem \texttt{code}, po którym program kliencki rozpoznaje rodzaj błędu bez analizowania tekstu. Agregat nie zna ani protokołu HTTP, ani bazy danych: tylko opisuje, co się wydarzyło, a~skutki zdarzeń obsługują inne klasy. Nie odczytuje też sam zegara systemowego. Bieżący czas otrzymuje jako argument, dzięki czemu test może sprawdzić regułę zależną od czasu bez czekania.
 
 Drogę komendy od żądania do zapisu przedstawia rysunek~\ref{fig:droga_komendy}. Trasy HTTP zdefiniowano w~stylu \textit{minimal API}~\cite{microsoft2026minimalapis}. Przed wykonaniem trasy filtr~\cite{microsoft2026minimalfilters} pyta moduł \textit{Authorization}, czy klient ma wymagane uprawnienie do wskazanego obiektu. Następnie trasa przekazuje komendę interfejsowi \texttt{IGroupsModule}, który uruchamia klasę obsługującą ją w~kontenerze zależności modułu.
 
@@ -277,7 +277,7 @@ Druga wiadomość zawiera polecenie w~postaci \texttt{[NAZWA] : [TEKST]}, gdzie 
 
 \subsection{Planowanie wywołań funkcji z~użyciem biblioteki Microsoft.Extensions.AI}
 \label{subsec:parsowanie_polecen}
-Plan przygotowywany jest w~tle przez komendę wewnętrzną, którą serwer dodaje do kolejki po zapisaniu nowego przebiegu. Wszystkie komendy jednego przebiegu mają wspólny klucz kolejności i~wykonywane są jedna po drugiej. Zapytanie do modelu może trwać wiele sekund, dlatego w~tym czasie nie jest otwarta żadna transakcja, a~stan przebiegu zapisywany jest raz, po otrzymaniu odpowiedzi. Domyślnie serwer prowadzi jednocześnie najwyżej dwie takie rozmowy, a~każda z~nich może trwać do 60 sekund. Jeżeli w~międzyczasie autor anulował polecenie, wersja wiersza w~bazie danych nie zgadza się i~spóźniony plan nie zostaje zapisany.
+Plan przygotowywany jest w~tle przez komendę wewnętrzną, którą serwer dodaje do kolejki po zapisaniu nowego przebiegu. Wszystkie komendy jednego przebiegu mają wspólny klucz kolejności i~wykonywane są jedna po drugiej. Zapytanie do modelu może trwać wiele sekund, dlatego w~tym czasie nie jest otwarta żadna transakcja, a~stan przebiegu zapisywany jest raz, po otrzymaniu odpowiedzi. Domyślnie serwer prowadzi jednocześnie najwyżej dwie takie rozmowy, a~każda z~nich może trwać do 60 sekund. Jeżeli w~międzyczasie polecenie anulowano, wersja wiersza w~bazie danych nie zgadza się i~spóźniony plan nie zostaje zapisany.
 
 Przebieg nie zawiera klucza API, a~jedynie jego identyfikator. Klucz odszyfrowywany jest bezpośrednio przed zapytaniem i~przekazywany do klasy, która tworzy klienta wybranego dostawcy. System zna trzech dostawców. Nazwa \texttt{google} oznacza modele Gemini, a~\texttt{openai} usługę OpenAI oraz zgodne z~nią serwery o~adresie podanym przez użytkownika. Trzeci, \texttt{dev}, nie łączy się z~siecią i~służy do prób bez klucza. Klasa każdego z~nich zwraca obiekt typu \texttt{IChatClient}~\cite{microsoft2026ichatclient}, więc pozostała część kodu nie zależy od dostawcy. Dodanie kolejnego wymaga napisania jednej klasy i~dopisania jej do listy, co spełnia wymaganie N3.
 
@@ -300,7 +300,7 @@ Rozmowa kończy się na jeden z~czterech sposobów. Pierwszym jest plan, który 
 
 Po zatwierdzeniu planu model nie bierze już udziału w~przebiegu. Przed wysłaniem każdego kroku serwer zastępuje znaczniki wynikami zakończonych wywołań. Tekst złożony z~wyników można sprawdzić dopiero w~tym momencie. Jeżeli nie spełnia on ograniczeń parametru, na przykład przekracza dozwoloną długość, krok kończy się niepowodzeniem, zanim cokolwiek zostanie wysłane na urządzenie. Odpowiedź końcowa powstaje tak samo. Klasa \texttt{AgentRunAnswer} wypełnia szablon podczas odczytu, a~gotowy tekst nie jest nigdzie zapisywany. Szablon odwołujący się do kroku, który nie istnieje lub niczego nie zwraca, jest pomijany, a~użytkownik widzi wtedy informację o~liczbie wykonanych kroków.
 
-Utworzenie całego planu przed wykonaniem oraz znaczniki wyników pochodzą z~podejścia ReWOO, opisanego w~podrozdziale~\ref{subsec:planowanie}. W~pierwowzorze odpowiedź układa jednak osobny moduł (\textit{Solver}), który przekazuje modelowi plan i~zebrane wyniki~\cite{xu2023rewoo}. W~projekcie zastąpiono go szablonem. Dzięki temu wyniki funkcji nie są przekazywane dostawcy modelu, a~polecenia ukryte w~odczytanych danych~\cite{greshake2023notwhat} nie docierają do modelu. Ceną jest prostsza odpowiedź: agent może podać odczytaną wartość, ale nie może jej streścić ani ocenić.
+Utworzenie całego planu przed wykonaniem oraz znaczniki wyników pochodzą z~podejścia ReWOO, opisanego w~podrozdziale~\ref{subsec:planowanie}. W~pierwowzorze odpowiedź układa jednak osobny moduł (\textit{Solver}), który przekazuje modelowi plan i~zebrane wyniki~\cite{xu2023rewoo}. W~projekcie zastąpiono go szablonem. Dzięki temu wyniki funkcji nie są przekazywane dostawcy modelu, a~polecenia ukryte w~odczytanych danych~\cite{greshake2023notwhat} nie docierają do modelu. Odpowiedź jest przez to prostsza: agent może podać odczytaną wartość, ale nie może jej streścić ani ocenić.
 
 \section{Obsługa dwukierunkowej komunikacji przy użyciu SignalR}
 \label{sec:obsluga_signalr}
@@ -338,7 +338,7 @@ protected override IEnumerable<HubDelivery> Deliveries(
 }
 \end{lstlisting}
 
-Metoda niczego nie wysyła, a~jedynie zwraca opis pracy do wykonania. Trafia on do kolejki w~pamięci, zbudowanej na klasie \texttt{Channel}. Kolejkę opróżnia jedna usługa w~tle, która korzysta z~interfejsu \mbox{\texttt{IHubContext}}, przeznaczonego do wysyłania wiadomości spoza huba~\cite{microsoft2026signalrhubcontext}. Zdarzenia dostarczane są w~wątku skrzynki nadawczej modułu, dlatego wysyłanie sygnałów bezpośrednio z~obsługi zdarzenia sprawiłoby, że powolne połączenie wstrzymałoby pracę całego modułu. Ceną takiego rozwiązania jest możliwość utraty sygnałów, które w~chwili zatrzymania serwera czekały w~kolejce. Nie powoduje to utraty danych, ponieważ stan znajduje się w~bazie danych, a~klient odczytuje go po każdym połączeniu.
+Metoda niczego nie wysyła, a~jedynie zwraca opis pracy do wykonania. Trafia on do kolejki w~pamięci, zbudowanej na klasie \texttt{Channel}. Kolejkę opróżnia jedna usługa w~tle, która korzysta z~interfejsu \mbox{\texttt{IHubContext}}, przeznaczonego do wysyłania wiadomości spoza huba~\cite{microsoft2026signalrhubcontext}. Zdarzenia dostarczane są w~wątku skrzynki nadawczej modułu, dlatego wysyłanie sygnałów bezpośrednio z~obsługi zdarzenia sprawiłoby, że powolne połączenie wstrzymałoby pracę całego modułu. Sygnały, które w~chwili zatrzymania serwera czekały w~kolejce, przepadają. Nie powoduje to utraty danych, ponieważ stan znajduje się w~bazie danych, a~klient odczytuje go po każdym połączeniu.
 
 Biblioteka kliencka wznawia połączenie własną pętlą. Wbudowany mechanizm \mbox{\texttt{WithAutomaticReconnect}} kończy domyślnie pracę po czterech nieudanych próbach i~nie ponawia pierwszego połączenia~\cite{microsoft2026signalrclient}. Nie wystarcza to dla programu, który działa na urządzeniu bez nadzoru i~może zostać uruchomiony wcześniej niż serwer. Przed kolejnymi próbami pętla czeka 0, 1, 2, 5 i~10 sekund, a~następnie ponawia je co 30 sekund. Jeżeli serwer odrzuci token, klient najpierw odnawia sesję, a~kończy próby dopiero wtedy, gdy sesja wygasła lub została odwołana. Po udanym połączeniu pobiera przez HTTP przydzielone wywołania funkcji i~wykonuje te, które przyszły w~czasie przerwy. Spełnia to wymaganie N5.
 
