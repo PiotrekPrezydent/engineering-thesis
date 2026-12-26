@@ -52,6 +52,15 @@
 
 \renewcommand{\lstlistlistingname}{Spis listingów}
 \renewcommand{\lstlistingname}{Listing}
+% nagłówki spisów rysunków, tabel i~listingów takie same jak nagłówki rozdziałów
+% (pakiet tocloft ustawia własne dopiero na początku dokumentu)
+\makeatletter
+\AtBeginDocument{%
+    \renewcommand{\listoffigures}{\chapter*{\listfigurename}\@starttoc{lof}}%
+    \renewcommand{\listoftables}{\chapter*{\listtablename}\@starttoc{lot}}%
+}
+\renewcommand{\lstlistoflistings}{\chapter*{\lstlistlistingname}\@starttoc{lol}}
+\makeatother
 
 
 \lstset{
