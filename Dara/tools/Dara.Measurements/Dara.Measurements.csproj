@@ -9,7 +9,7 @@
 
     <ItemGroup>
         <!-- the version that the servers resolve through Microsoft.EntityFrameworkCore.SqlServer -->
-        <PackageReference Include="Microsoft.Data.SqlClient" Version="6.1.8" />
+        <PackageReference Include="Microsoft.Data.SqlClient" />
     </ItemGroup>
 
     <ItemGroup>
