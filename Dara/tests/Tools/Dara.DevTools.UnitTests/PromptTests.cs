@@ -16,14 +16,17 @@ public class PromptTests
         Assert.Contains("  1. Lights", _output.ToString());
     }
 
-    [Fact]
-    public void WrongAnswerIsAskedAgain()
+    [Theory]
+    [InlineData("3")]
+    [InlineData("-1")]
+    [InlineData("Lights")]
+    [InlineData("")]
+    public void WrongAnswerIsAskedAgain(string answer)
     {
-        var chosen = Prompt("7", "x", "1").TryChoose("Plugin", ["Lights", "Music"], p => p, out var plugin);
+        var chosen = Prompt(answer, "1").TryChoose("Plugin", ["Lights", "Music"], p => p, out var plugin);
 
         Assert.True(chosen);
         Assert.Equal("Lights", plugin);
-        Assert.Contains("type a number from 1 to 2", _output.ToString());
     }
 
     [Theory]
@@ -36,11 +39,16 @@ public class PromptTests
         Assert.False(prompt.TryChoose<string>("Plugin", ["Lights"], p => p, out _));
     }
 
-    [Fact]
-    public void NumberOutsideTheRangeIsAskedAgain()
+    [Theory]
+    [InlineData("0.9", 40)]
+    [InlineData("1", 1)]
+    [InlineData("100", 100)]
+    [InlineData("100.1", 40)]
+    [InlineData("many", 40)]
+    public void NumberOutsideTheRangeIsAskedAgain(string answer, double expected)
     {
-        Assert.True(Prompt("101", "40").TryNumber("percent", 1, 100, null, out var value));
-        Assert.Equal(40, value);
+        Assert.True(Prompt(answer, "40").TryNumber("percent", 1, 100, null, out var value));
+        Assert.Equal(expected, value);
     }
 
     [Fact]

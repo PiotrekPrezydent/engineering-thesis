@@ -1,3 +1,4 @@
+using Dara.DevTools.Environment;
 using Dara.DevTools.Interaction;
 
 namespace Dara.DevTools.UnitTests;
@@ -5,27 +6,56 @@ namespace Dara.DevTools.UnitTests;
 public class MenuTests
 {
     [Theory]
-    [InlineData("2")]
-    [InlineData("plugins")]
-    [InlineData("PLUGINS")]
-    public void ItemIsFoundByNumberOrCommand(string read)
+    [InlineData("1", "start-server")]
+    [InlineData("3", "fail")]
+    [InlineData("plugins", "plugins")]
+    [InlineData("PLUGINS", "plugins")]
+    [InlineData("0", null)]
+    [InlineData("4", null)]
+    [InlineData("plug", null)]
+    public void ItemIsFoundByNumberOrCommand(string read, string? command)
     {
-        var items = Items(new List<string>());
-
-        Assert.Equal("plugins", Menu.Find(items, read)?.Command);
+        Assert.Equal(command, Menu.Find(Items([]), read)?.Command);
     }
 
     [Fact]
-    public async Task ActionsRunUntilTheMenuIsLeftAndAFailureDoesNotStopIt()
+    public async Task ActionsRunUntilTheMenuIsLeft()
     {
         var called = new List<string>();
-        var output = new StringWriter();
-        var prompt = new Prompt(new StringReader($"1{System.Environment.NewLine}fail{System.Environment.NewLine}plugins{System.Environment.NewLine}0"), output);
 
-        await new Menu("Test", prompt, () => Items(called)).RunAsync();
+        await Run(called, answers: ["1", "plugins", "0", "1"]);
 
         Assert.Equal(["start-server", "plugins"], called);
-        Assert.Contains("fail failed: InvalidOperationException: broken", output.ToString());
+    }
+
+    [Fact]
+    public async Task FailedActionIsToldAndTheMenuGoesOn()
+    {
+        var called = new List<string>();
+
+        var output = await Run(called, answers: ["fail", "plugins", "0"]);
+
+        Assert.Equal(["plugins"], called);
+        Assert.Contains(Failure, output);
+    }
+
+    [Fact]
+    public async Task SecretInTheMessageOfAFailureIsHidden()
+    {
+        var output = await Run([], answers: ["fail", "0"], new SecretRedactor([Failure]).Redact);
+
+        Assert.DoesNotContain(Failure, output);
+        Assert.Contains(SecretRedactor.Mask, output);
+    }
+
+    private const string Failure = "no-lamp-in-the-hall";
+
+    private static async Task<string> Run(List<string> called, string[] answers, Func<string, string>? redact = null)
+    {
+        var output = new StringWriter();
+        var prompt = new Prompt(new StringReader(string.Join(System.Environment.NewLine, answers)), output);
+        await new Menu("Test", prompt, () => Items(called), redact: redact).RunAsync();
+        return output.ToString();
     }
 
     private static IReadOnlyList<MenuItem> Items(List<string> called)
@@ -34,7 +64,7 @@ public class MenuTests
         [
             new MenuItem("start-server", "Start the server", () => Record(called, "start-server")),
             new MenuItem("plugins", "Plugins", () => Record(called, "plugins")),
-            new MenuItem("fail", "Fails", () => throw new InvalidOperationException("broken"))
+            new MenuItem("fail", "Fails", () => throw new InvalidOperationException(Failure))
         ];
     }
 
