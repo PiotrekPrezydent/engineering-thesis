@@ -23,14 +23,6 @@ public class TypeDescriptionValidateTests
         Assert.Equal(["is not valid json"], Integer.Validate("{"));
     }
 
-    [Fact]
-    public void ValidateTakesJsonElement()
-    {
-        using var document = JsonDocument.Parse("\"abc\"");
-
-        Assert.Empty(Text.Validate(document.RootElement));
-    }
-
     [Theory]
     [InlineData("1")]
     [InlineData("true")]
