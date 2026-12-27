@@ -1,10 +1,13 @@
 using Dara.Api.IntegrationTests.Hosting;
 using Dara.Api.IntegrationTests.Routes;
+using Dara.Contracts.Authorization.Requests;
 using Dara.Contracts.Authorization.Routes;
 using Dara.Contracts.Groups.Requests;
 using Dara.Contracts.Groups.Responses;
 using Dara.Contracts.Groups.Routes;
+using Dara.Contracts.Http;
 using Dara.Contracts.Plugins.Requests;
+using Dara.Contracts.Plugins.Responses;
 using Dara.Contracts.Plugins.Routes;
 
 namespace Dara.Api.IntegrationTests;
@@ -107,4 +110,41 @@ public class ResourceAccessTests(World world)
 
         answer.ShouldBe(201);
     }
+
+    // the device keeps what it has, but new code of the plugin comes only to those who may still install it
+    [Fact]
+    public async Task ReaderWhoLostTheServerCannotMoveToANewRelease()
+    {
+        var owner = await world.Host.RegisterAccountAsync("dora");
+        var reader = await world.Host.RegisterAccountAsync("emil");
+        var tablet = await world.Host.RegisterDeviceAsync(reader, "Tablet");
+        var serverId = (await owner.Panel.CreateAsync<CreatedResponse>(StorageServerRoutes.StorageServers,
+            new RegisterStorageServerRequest("Dora's files", MemoryFileStorage.TypeName, "http://dora.example.test", null))).Id;
+        await WaitForRelationsAsync();
+        (await owner.Panel.PostAsync(AuthorizationRoutes.Relations,
+            new GrantRelationRequest("storage_server", serverId, "reader", "user", reader.Id))).ShouldBe(204);
+        var plugin = await owner.Panel.SendFormAsync(PluginRoutes.Prefix, SamplePlugin.Form("Dora's plugin", serverId));
+        plugin.ShouldBe(201);
+        var pluginId = plugin.Read<CreatedResponse>().Id;
+        await WaitForRelationsAsync();
+        var (installationId, _) = await tablet.InstallAsync(pluginId);
+        (await owner.Panel.SendFormAsync(PluginRoutes.Releases(pluginId), SamplePlugin.Release(SamplePlugin.OtherFile))).ShouldBe(201);
+        await WaitForRelationsAsync();
+        var path = InstallationRoutes.Installation(installationId);
+        var before = await tablet.Caller.GetAsync<InstallationResponse>(path);
+        var update = new ChangeInstallationTargetRequest(before.Update!.ReleaseId, before.Update.DocumentationId);
+
+        (await owner.Panel.DeleteAsync(AuthorizationRoutes.RevokeRelation("storage_server", serverId, "reader", "user", reader.Id))).ShouldBe(204);
+
+        (await tablet.Caller.PatchAsync(path, update)).ShouldBe(404, "not_found");
+        Assert.Equal(before.TargetReleaseId, (await tablet.Caller.GetAsync<InstallationResponse>(path)).TargetReleaseId);
+        (await tablet.Caller.PutAsync(InstallationRoutes.Settings(installationId), new ChangeInstallationSettingsRequest([]))).ShouldBe(204);
+
+        // with the access back the same request goes through
+        (await owner.Panel.PostAsync(AuthorizationRoutes.Relations,
+            new GrantRelationRequest("storage_server", serverId, "reader", "user", reader.Id))).ShouldBe(204);
+        (await tablet.Caller.PatchAsync(path, update)).ShouldBe(204);
+    }
+
+    private Task WaitForRelationsAsync() => world.Host.Modules.WaitForEmptyQueuesAsync(TestContext.Current.CancellationToken);
 }

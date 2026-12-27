@@ -96,10 +96,19 @@ public static class InstallationEndpoints
         return TypedResults.Created(InstallationRoutes.Installation(installationId), new CreatedResponse(installationId));
     }
 
-    // the consent to an update: a release of the same plugin
-    private static async Task<NoContent> ChangeInstallationTargetAsync(Guid installationId, ChangeInstallationTargetRequest request,
-        ActingClient acting, IPluginsModule plugins)
+    // the consent to an update: a release of the same plugin. Another release is new code for the device, so it needs the
+    // same permission on the plugin as an install; another documentation of the release it already has does not
+    private static async Task<Results<NoContent, ProblemHttpResult>> ChangeInstallationTargetAsync(Guid installationId,
+        ChangeInstallationTargetRequest request, ActingClient acting, PermissionChecker checker, IPluginsModule plugins, CancellationToken cancellationToken)
     {
+        var installation = await plugins.ExecuteQueryAsync<GetInstallationQuery, InstallationDto?>(new GetInstallationQuery(installationId));
+        if (installation is null)
+            return ApiProblems.NotFound();
+
+        if (request.TargetReleaseId != installation.TargetReleaseId
+            && await checker.CheckAsync(acting, PluginsAuth.Plugin, PluginsAuth.Permissions.InstallPlugin, installation.PluginId, cancellationToken) is { } problem)
+            return problem;
+
         await plugins.ExecuteCommandAsync(new ChangeInstallationTargetCommand(installationId, acting.ClientId, request.TargetReleaseId,
             request.TargetDocumentationId));
         return TypedResults.NoContent();
