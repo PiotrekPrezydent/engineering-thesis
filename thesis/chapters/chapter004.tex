@@ -2,8 +2,7 @@
 \label{cha:implementacja}
 Rozdział pokazuje, jak projekt opisany w~rozdziale~\ref{cha:projektowanie} wygląda w~kodzie. Kolejność podrozdziałów odpowiada drodze polecenia przez system: najpierw przedstawiono serwer i~komunikację między jego modułami, następnie aplikację kliencką wykonującą wtyczki, przygotowanie planu przez model językowy oraz powiadamianie klientów przez hub SignalR.
 
-System napisano w~języku C\# na platformie .NET~10~\cite{microsoft2026dotnet}, która jest wydaniem o~wydłużonym wsparciu (ang. \textit{long-term support})~\cite{microsoft2026dotnetpolicy}. Aplikacje sieciowe korzystają z~ASP.NET Core~\cite{microsoft2026aspnetcore}, a~dane zapisywane są w~SQL Server za pomocą Entity Framework Core. Na listingach pominięto komentarze, a~miejsce, w~którym skrócono kod, oznaczono jako \texttt{// ...}.
-% uzupełnić: zdanie o~opisywanej wersji kodu ze skrótem commita
+System napisano w~języku C\# na platformie .NET~10~\cite{microsoft2026dotnet}, która jest wydaniem o~wydłużonym wsparciu (ang. \textit{long-term support})~\cite{microsoft2026dotnetpolicy}. Aplikacje sieciowe korzystają z~ASP.NET Core~\cite{microsoft2026aspnetcore}, a~dane zapisywane są w~SQL Server za pomocą Entity Framework Core. Na listingach pominięto komentarze, a~miejsce, w~którym skrócono kod, oznaczono jako \texttt{// ...}. Rozdziały~\ref{cha:implementacja}-\ref{cha:podsumowanie} opisują jedną wersję kodu, z~27~grudnia 2026 roku, której zapis w~repozytorium ma skrót \texttt{ceb536a1}.
 
 \section{Implementacja logiki serwera i~komunikacji między modułami}
 \label{sec:logika_serwera}
@@ -156,23 +155,7 @@ To samo zdarzenie może dotrzeć do odbiorcy więcej niż raz. Dzieje się tak, 
 
 Błąd obsługi nie zatrzymuje kolejki. Wiadomość otrzymuje termin następnej próby, a~usługa przechodzi do kolejnych. Przerwy między próbami wydłużają się od sekundy do pięciu minut, dzięki czemu przeciążony zasób ma czas wrócić do działania~\cite{microsoft2026retry}. Ponawianie pomaga jednak tylko wtedy, gdy przyczyna jest przejściowa, na przykład baza danych nie odpowiada. Złamana reguła domenowa dałaby za każdym razem ten sam wynik, dlatego taka wiadomość zostaje odłożona od razu. Pozostałe są odkładane po wyczerpaniu limitu, który domyślnie wynosi 20 prób i~odpowiada około godzinie. Moduł \textit{Plugins} ponawia próby przez około dobę, ponieważ zależy od serwerów plików. Odłożona wiadomość~\cite{woolf2003deadletter} pozostaje w~tabeli razem z~opisem błędu i~nie blokuje następnych. Jej obecność zgłasza kontrola stanu serwera, a~administrator może przywrócić ją do kolejki po usunięciu przyczyny.
 
-Skoro nieudana wiadomość wraca później, skrzynki nie gwarantują kolejności. Zapewniono ją tylko tam, gdzie jest potrzebna. Komenda wewnętrzna może mieć klucz kolejności, na przykład identyfikator przebiegu lub członka grupy. Komendy o~tym samym kluczu wykonywane są jedna po drugiej, także wtedy, gdy pierwsza czeka na ponowienie, a~komendy o~różnych kluczach działają równolegle~\cite{microsoft2026sequentialconvoy}. W~jednym module mogą trwać jednocześnie cztery. Różnice między kolejkami zestawiono w~tabeli~\ref{tab:kolejki}. Przetworzone wiadomości usuwane są po siedmiu dniach, a~ze skrzynki odbiorczej dopiero po trzydziestu, aby spóźniona powtórka nadal została rozpoznana.
-
-\begin{table}[htbp]
-	\centering
-	\small
-	\caption{Kolejki komunikatów w~module}
-	\label{tab:kolejki}
-	\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{25mm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{25mm}>{\raggedright\arraybackslash}X@{}}
-		\toprule
-		\textbf{Kolejka} & \textbf{Kto zapisuje} & \textbf{Skutek przetworzenia} & \textbf{Kolejność} & \textbf{Po błędzie} \\
-		\midrule
-		Skrzynka nadawcza & moduł, który zmienił swój stan & zdarzenie integracyjne na szynie & bez gwarancji & następne wiadomości nie czekają \\
-		Skrzynka odbiorcza & moduł, który odbiera zdarzenie & komenda wewnętrzna lub zmiana danych & bez gwarancji & następne wiadomości nie czekają \\
-		Komendy wewnętrzne & obsługa zdarzenia lub innej komendy & wykonanie komendy & według klucza & czekają komendy o~tym samym kluczu \\
-		\bottomrule
-	\end{tabularx}
-\end{table}
+Skoro nieudana wiadomość wraca później, skrzynki nie gwarantują kolejności. Zapewniono ją tylko tam, gdzie jest potrzebna. Komenda wewnętrzna może mieć klucz kolejności, na przykład identyfikator przebiegu lub członka grupy. Komendy o~tym samym kluczu wykonywane są jedna po drugiej, także wtedy, gdy pierwsza czeka na ponowienie, a~komendy o~różnych kluczach działają równolegle~\cite{microsoft2026sequentialconvoy}. W~jednym module mogą trwać jednocześnie cztery. Przetworzone wiadomości usuwane są po siedmiu dniach, a~ze skrzynki odbiorczej dopiero po trzydziestu, aby spóźniona powtórka nadal została rozpoznana.
 
 \section{Implementacja po stronie klienta}
 \label{sec:implementacja_klient}
@@ -318,7 +301,7 @@ Po każdej zmianie instalacji moduł \textit{Plugins} publikuje zdarzenie integr
 
 \section{Implementacja przetwarzania poleceń użytkownika}
 \label{sec:przeplyw_zapytan}
-Kolejność działań od wysłania polecenia do odczytu odpowiedzi opisano w~podrozdziale~\ref{subsec:przebieg_polecenia} i~przedstawiono na rysunku~\ref{fig:przebieg}. Poniżej omówiono implementację dwóch z~nich: budowy zapytania do modelu językowego oraz zamiany jego odpowiedzi na plan.
+Drogę polecenia od wysłania do odpowiedzi przedstawia rysunek~\ref{fig:przebieg}. Poniżej omówiono dwa jej etapy: budowę zapytania do modelu językowego oraz zamianę jego odpowiedzi na plan.
 
 \subsection{Agregacja metadanych i~budowa kontekstu zapytania}
 \label{subsec:budowa_kontekstu}

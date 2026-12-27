@@ -27,10 +27,10 @@ Wyniki pomiaru można ocenić i~powtórzyć tylko wtedy, gdy podano sprzęt, opr
 		\midrule
 		Procesor & AMD Ryzen~5 7640HS, 6 rdzeni, 12 wątków \\
 		Pamięć operacyjna & 15,2~GB dostępne dla systemu \\
-		System operacyjny & Windows~11 Education, kompilacja: \\ % uzupełnić: numer kompilacji w~dniu pomiaru
-		Platforma & .NET~10, wersja SDK i~środowiska uruchomieniowego: \\ % uzupełnić: wersje w~dniu pomiaru
-		Baza danych & SQL Server 2025 Express LocalDB (17.0.4025.3) \\ % uzupełnić: potwierdzić wersję w~dniu pomiaru
-		Wersja kodu systemu & \\ % uzupełnić: skrót commita zamkniętej wersji
+		System operacyjny & Windows~11 Education, kompilacja 26300.10251 \\
+		Platforma & .NET i~ASP.NET Core 10.0.16, kompilacja za pomocą SDK 11.0.101 \\
+		Baza danych & SQL Server 2025 Express LocalDB (17.0.4025.3) \\
+		Wersja kodu systemu & \texttt{ceb536a1} z~27~grudnia 2026 roku \\
 		Konfiguracja kompilacji & \texttt{Release}, bez dołączonego debuggera \\
 		Sieć & wszystkie procesy na jednym komputerze, interfejs pętli zwrotnej \\
 		\bottomrule
@@ -55,23 +55,24 @@ Testy automatyczne podzielono według zakresu. Test jednostkowy bada składnik w
 		\toprule
 		\textbf{Projekty testów} & \textbf{Sprawdzany zakres} & \textbf{Przypadki} & \textbf{Zaliczone} & \textbf{Pominięte} \\
 		\midrule
-		% uzupełnić: liczby z~jednego biegu na zamkniętej wersji
-		Moduły, testy jednostkowe & reguły agregatów, typy parametrów, graf uprawnień & & & \\
-		Moduły, testy integracyjne & komendy i~zapytania modułów, baza w~pamięci & & & \\
-		Moduły z~bazą SQL Server & zapytania, unikalne indeksy, równoczesne zmiany, migracje & & & \\
-		Serwer centralny & trasy HTTP, uprawnienia, logowanie, hub SignalR & & & \\
-		Kod wspólny modułów & skrzynki, ponawianie, kolejność, współbieżność & & & \\
-		Biblioteka kliencka & ładowanie i~wywoływanie wtyczek, sesja klienta & & & \\
-		Serwer plików & zapis i~odczyt plików przez HTTP & & & \\
-		Narzędzie programisty & kontrola środowiska, polecenia & & & \\
-		Przebieg z~modelem & polecenie wykonane z~prawdziwym modelem & & & \\
+		Moduły, testy jednostkowe & reguły agregatów, typy parametrów, graf uprawnień & 452 & 452 & 0 \\
+		Moduły, testy integracyjne & komendy i~zapytania modułów, baza w~pamięci & 602 & 602 & 0 \\
+		Moduły z~bazą SQL Server & zapytania, unikalne indeksy, równoczesne zmiany, migracje & 101 & 101 & 0 \\
+		Serwer centralny & trasy HTTP, uprawnienia, logowanie, hub SignalR & 437 & 437 & 0 \\
+		Kod wspólny modułów & skrzynki, ponawianie, kolejność, współbieżność & 89 & 89 & 0 \\
+		Biblioteka kliencka & ładowanie i~wywoływanie wtyczek, sesja klienta & 67 & 67 & 0 \\
+		Serwer plików & zapis i~odczyt plików przez HTTP & 80 & 80 & 0 \\
+		Narzędzie programisty & kontrola środowiska, polecenia & 61 & 61 & 0 \\
+		Przebieg z~modelem & polecenie wykonane z~prawdziwym modelem & 12 & 0 & 12 \\
+		\midrule
+		Razem & & 1901 & 1889 & 12 \\
 		\bottomrule
 	\end{tabularx}
 \end{table}
 
-Ostatni wiersz tabeli dotyczy testów, które wywołują płatne usługi dostawców modeli. Uruchamia się je tylko na wyraźne żądanie, dlatego zwykłe uruchomienie wszystkich testów je pomija~\cite{xunit2026v3whatsnew}.
+Żaden test nie zakończył się błędem. Pominięte przypadki wywołują płatne usługi dostawców modeli i~uruchamia się je tylko na wyraźne żądanie~\cite{xunit2026v3whatsnew}.
 
-Większość testów integracyjnych korzysta z~bazy w~pamięci, ponieważ uruchamia się ona szybko i~nie wymaga instalacji. Baza taka nie wykonuje jednak zapytań SQL ani transakcji i~nie zna kolumny \texttt{rowversion}, a~dokumentacja Entity Framework Core odradza używanie jej w~miejsce prawdziwej~\cite{microsoft2026eftesting}. Miejsca, w~których ta różnica ma znaczenie, sprawdza dlatego osobny projekt testów, który tworzy bazy w~LocalDB. Całość potwierdzają scenariusze wykonywane ręcznie przez autora na działającym systemie, zestawione w~tabeli~\ref{tab:scenariusze_grupy}. Każdy z~nich wykonywany jest raz na nowo utworzonej bazie. Kolumna „Test” informuje, czy tę samą regułę sprawdza również test automatyczny.
+Większość testów integracyjnych korzysta z~bazy w~pamięci, ponieważ uruchamia się ona szybko i~nie wymaga instalacji. Baza taka nie wykonuje jednak zapytań SQL ani transakcji i~nie zna kolumny \texttt{rowversion}, a~dokumentacja Entity Framework Core odradza używanie jej w~miejsce prawdziwej~\cite{microsoft2026eftesting}. Miejsca, w~których ta różnica ma znaczenie, sprawdza dlatego osobny projekt testów, który tworzy bazy w~LocalDB. Całość potwierdzają scenariusze na działającym systemie, zestawione w~tabeli~\ref{tab:scenariusze_grupy}. Wykonuje je po jednym razie skrypt, który uruchamia oba serwery i~klientów konsolowych na nowo utworzonych bazach. Czynności użytkownika panelu zastępują w~nim żądania HTTP do tych samych tras. Kolumna „Test” informuje, czy tę samą regułę sprawdza również test automatyczny.
 
 \begin{table}[htbp]
 	\centering
@@ -260,5 +261,5 @@ Przy ocenie wyników trzeba uwzględnić ograniczenia przyjętej metody:
 	\item LocalDB ma ograniczenia wydania Express~\cite{microsoft2026localdb}, a~serwer działa w~jednej instancji. Wyniku nie można przenosić na większe wdrożenie.
 	\item Dostawcy zmieniają modele bez zmiany ich nazwy, dlatego ocena planów opisuje dzień pomiaru.
 	\item Zestaw poleceń jest mały, w~jednym języku, a~napisał go autor systemu. Przedział ufności dotyczy tego zestawu, a~nie poleceń w~ogóle.
-	\item Scenariusze ułożył i~wykonuje autor, bez udziału drugiej osoby. Mogły więc zostać pominięte sytuacje, których nie przewidział.
+	\item Scenariusze powstały razem z~systemem, bez udziału drugiej osoby. Mogły więc zostać pominięte sytuacje, których nie przewidziano.
 \end{itemize}
