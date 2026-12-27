@@ -402,6 +402,15 @@ Zużycie tokenów sumowane jest po każdej odpowiedzi modelu i~zapisywane także
 
 Płatne zapytania ograniczono także od strony użytkownika. Z~jednego konta można wysłać dziesięć poleceń na minutę, a~na plan mogą czekać w~grupie najwyżej trzy przebiegi tego samego członka.
 
+Gotowy plan czeka w~panelu na decyzję autora polecenia (rys.~\ref{fig:plan_do_zatwierdzenia}). Przy każdym kroku widać urządzenie, metodę i~argumenty, a~pod krokami szablon odpowiedzi. Pozostałe widoki panelu opisuje załącznik~\ref{cha:podrecznik}.
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=0.6\textwidth]{figures/plan-approval.png}
+	\caption{Plan czekający na zatwierdzenie w~panelu (wywołania z~programu testowego, bez udziału prawdziwego modelu)}
+	\label{fig:plan_do_zatwierdzenia}
+\end{figure}
+
 Po zatwierdzeniu planu model nie bierze już udziału w~przebiegu. Przed wysłaniem każdego kroku serwer zastępuje znaczniki wynikami zakończonych wywołań. Tekst złożony z~wyników można sprawdzić dopiero w~tym momencie. Jeżeli nie spełnia on ograniczeń parametru, na przykład przekracza dozwoloną długość, krok kończy się niepowodzeniem, zanim cokolwiek zostanie wysłane na urządzenie. Odpowiedź końcowa powstaje tak samo. Klasa \texttt{AgentRunAnswer} wypełnia szablon podczas odczytu, a~gotowy tekst nie jest nigdzie zapisywany. Szablon odwołujący się do kroku, który nie istnieje lub niczego nie zwraca, jest pomijany, a~użytkownik widzi wtedy informację o~liczbie wykonanych kroków.
 
 Utworzenie całego planu przed wykonaniem oraz znaczniki wyników pochodzą z~podejścia ReWOO, opisanego w~podrozdziale~\ref{subsec:planowanie}. W~pierwowzorze odpowiedź układa jednak osobny moduł (\textit{Solver}), który przekazuje modelowi plan i~zebrane wyniki~\cite{xu2023rewoo}. W~projekcie zastąpiono go szablonem. Dzięki temu wyniki funkcji nie są przekazywane dostawcy modelu, a~polecenia ukryte w~odczytanych danych~\cite{greshake2023notwhat} nie docierają do modelu. Odpowiedź jest przez to prostsza: agent może podać odczytaną wartość, ale nie może jej streścić ani ocenić.
