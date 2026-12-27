@@ -102,7 +102,10 @@ public class DevChatClientProvider : IChatClientProvider
 
         private static string Expected(IReadOnlyList<string> tools)
         {
-            return $"The dev model understands only the prompt \"<tool> <json arguments>\", for example \"{tools.FirstOrDefault() ?? "Tool"} {{}}\". Tools: {string.Join(", ", tools)}.";
+            const string form = "The dev model understands only the prompt \"<tool> <json arguments>\"";
+            return tools.Count == 0
+                ? $"{form}, and no device in the group has a tool now."
+                : $"{form}, for example \"{tools[0]} {{}}\". Tools: {string.Join(", ", tools)}.";
         }
 
         private static string PromptOf(List<ChatMessage> messages)

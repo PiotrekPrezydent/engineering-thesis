@@ -66,6 +66,17 @@ public class DevChatClientProviderTests
     }
 
     [Fact]
+    public async Task WithoutToolsItSaysThatThereAreNone()
+    {
+        using var client = new DevChatClientProvider().Create("", "", null);
+
+        var response = await client.GetResponseAsync([new ChatMessage(ChatRole.User, "Bob : hello")], new ChatOptions(), TestContext.Current.CancellationToken);
+
+        Assert.Contains("no device in the group has a tool now", response.Text);
+        Assert.DoesNotContain("Tools:", response.Text);
+    }
+
+    [Fact]
     public async Task AfterTheResultOfTheCallItEndsWithAShortText()
     {
         using var client = new DevChatClientProvider().Create("", "", null);
