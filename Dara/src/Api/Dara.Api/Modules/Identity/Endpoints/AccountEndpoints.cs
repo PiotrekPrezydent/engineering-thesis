@@ -1,6 +1,7 @@
 using Dara.Api.Authentication;
 using Dara.Api.Authorization;
 using Dara.Api.Extensions;
+using Dara.Api.Hubs.Connections;
 using Dara.Api.Modules.Identity.Mapping;
 using Dara.Api.Problems;
 using Dara.Contracts.Identity.Requests;
@@ -55,12 +56,15 @@ public static class AccountEndpoints
         return TypedResults.NoContent();
     }
 
-    // only the panel: the module ends the other sign-ins of the panel, this one and the sessions of the clients stay
+    // only the panel: the module ends the other sign-ins of the panel and their open connections close, this one and the
+    // sessions of the clients stay
     private static async Task<NoContent> ChangeAccountPasswordAsync(ChangeAccountPasswordRequest request, ActingClient acting,
-        IIdentityModule identity, HttpContext context)
+        IIdentityModule identity, ClientConnections connections, HttpContext context)
     {
-        await identity.ExecuteCommandAsync(new ChangeAccountPasswordCommand(acting.UserId, context.User.PanelSignInId(),
+        var user = context.User;
+        await identity.ExecuteCommandAsync(new ChangeAccountPasswordCommand(acting.UserId, user.PanelSignInId(),
             request.CurrentPassword, request.NewPassword));
+        connections.AbortOtherPanelSignIns(user.ClientId(), user.PanelSignInId());
         return TypedResults.NoContent();
     }
 

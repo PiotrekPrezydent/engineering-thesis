@@ -149,5 +149,27 @@ public class SignInTests(World world)
         await world.Host.SignInPanelAsync("new-password", "another good password");
     }
 
+    // whoever knew the old password loses the browser and the signals it gets, the browser of the change and the devices stay
+    [Fact]
+    public async Task NewPasswordEndsTheOtherBrowsers()
+    {
+        var account = await world.Host.RegisterAccountAsync("ends-browsers");
+        var phone = await world.Host.RegisterDeviceAsync(account, "Phone");
+        var other = await world.Host.SignInPanelAsync("ends-browsers");
+        await using var hub = await HubListener.ConnectAsync(account.Panel);
+        await using var otherHub = await HubListener.ConnectAsync(other);
+        await using var actingHub = await HubListener.ConnectAsync(other, actAs: phone.Id);
+        await using var phoneHub = await HubListener.ConnectAsync(phone.Caller);
+
+        (await account.Panel.PutAsync(AccountRoutes.Password, new ChangeAccountPasswordRequest(TestHost.Password, "another good password"))).ShouldBe(204);
+
+        (await other.GetAsync(ClientRoutes.Me)).ShouldBe(401);
+        await otherHub.WaitUntilClosedAsync();
+        await actingHub.WaitUntilClosedAsync();
+        (await account.Panel.GetAsync(ClientRoutes.Me)).ShouldBe(200);
+        Assert.True(hub.IsOpen);
+        Assert.True(phoneHub.IsOpen);
+    }
+
     private Task<Answer> RefreshAsync(string token) => world.Host.Anonymous.PostAsync(AuthRoutes.Refresh, new RefreshSessionRequest(token));
 }

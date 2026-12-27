@@ -6,8 +6,9 @@ using Microsoft.AspNetCore.SignalR;
 namespace Dara.Api.Hubs.Connections;
 
 // the connections of the hub now: which client is connected (the port IClientConnections of Groups reads it) and
-// which connections to close when a client is revoked or the panel signs out. One instance per host, made by Program and given both to
-// GroupsCompositionRoot and to the container of the host; it knows only the connections of this host instance
+// which connections to close when a client is revoked, the panel signs out or the password changes. One instance per
+// host, made by Program and given both to GroupsCompositionRoot and to the container of the host; it knows only the
+// connections of this host instance
 public sealed class ClientConnections : IClientConnections
 {
     private readonly object _lock = new();
@@ -62,6 +63,12 @@ public sealed class ClientConnections : IClientConnections
     public int AbortPanelSignIn(Guid panelSignInId)
     {
         return Abort(c => c.PanelSignInId == panelSignInId);
+    }
+
+    // after a change of the password: the connections of every other browser of the account, clientId is its main client
+    public int AbortOtherPanelSignIns(Guid clientId, Guid keptPanelSignInId)
+    {
+        return Abort(c => c.ClientId == clientId && c.PanelSignInId != keptPanelSignInId);
     }
 
     private int Abort(Func<Connection, bool> matches)
