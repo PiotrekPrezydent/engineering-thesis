@@ -1,3 +1,4 @@
+using System.Text;
 using Dara.Clients.Cli.Commands.Authorization;
 using Dara.Clients.Cli.Commands.Core;
 using Dara.Clients.Cli.Commands.Groups;
@@ -22,6 +23,8 @@ public static class Program
 {
     public static async Task<int> Main(string[] args)
     {
+        UseUnicode();
+
         if (DaraPluginProcess.TryRun(args) is { } exitCode)
             return exitCode;
 
@@ -88,5 +91,16 @@ public static class Program
             new CommandRunner(client, output, problems), acting, new EventPrinter(output),
             new ExecutionPlanWatcher(client, runs, output), output);
         return await shell.RunAsync(stop);
+    }
+
+    // a Windows console starts in the code page of the system, which has no letters of many languages
+    private static void UseUnicode()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        Console.OutputEncoding = Encoding.UTF8;
+        // typed letters come whole only as utf-16, a pipe or a file is utf-8
+        Console.InputEncoding = Console.IsInputRedirected ? Encoding.UTF8 : Encoding.Unicode;
     }
 }
