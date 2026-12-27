@@ -22,6 +22,11 @@ public sealed class HubMode
     public const string QueueFile = "hub-queue.csv";
 
     private const int TextLength = 100;
+
+    // in time and not in messages, which would be over in a moment at a high rate. The runtime compiles a method again with
+    // optimizations after 30 calls, and at one message a second that takes 30 seconds
+    private const int WarmUpSeconds = 30;
+
     private static readonly TimeSpan LostAfter = TimeSpan.FromSeconds(10);
 
     private static readonly Dictionary<string, string> Headers = new()
@@ -41,19 +46,19 @@ public sealed class HubMode
 
         var runs = options.FindNumber("--runs") ?? 5;
         var messages = options.FindNumber("--messages");
-        var warmUp = options.FindNumber("--warm-up") ?? 30;
+        var warmUpSeconds = options.FindNumber("--warm-up") ?? WarmUpSeconds;
         if (runs == 0 || messages == 0)
             throw new Refusal("--runs and --messages are at least 1");
 
         var build = ServerBuild.Find();
-        var isMethod = points.ToHashSet().SetEquals(LoadPoint.Method) && runs == 5 && messages is null && warmUp == 30;
-        TrialRule.Check(options.Has("--trial"), build, isMethod ? [] : ["other points, runs or numbers of messages than in the method"]);
+        var isMethod = points.ToHashSet().SetEquals(LoadPoint.Method) && runs == 5 && messages is null && warmUpSeconds == WarmUpSeconds;
+        TrialRule.Check(options.Has("--trial"), build, isMethod ? [] : ["other points, runs, numbers of messages or warm-up than in the method"]);
 
         var sql = SqlServer.FromEnvironment();
         var settings = SeriesSettings.Common(build, await sql.VersionAsync(cancellationToken));
         settings["points"] = new JsonObject(points.Select(p => KeyValuePair.Create(p.Name, (JsonNode?)(messages ?? p.DefaultMessages))));
         settings["runs"] = runs;
-        settings["warmUp"] = warmUp;
+        settings["warmUpSeconds"] = warmUpSeconds;
         settings["textLength"] = TextLength;
         settings["lostAfterSeconds"] = LostAfter.TotalSeconds;
 
@@ -72,7 +77,7 @@ public sealed class HubMode
             var watch = Stopwatch.StartNew();
             await using var stack = new ServerStack(sql, build, series.Definition.Id);
             var (rows, summary) = await MeasureAsync(sql, stack, series.Definition.Id, point, int.Parse(parts[1], CultureInfo.InvariantCulture),
-                warmUp, messages ?? point.DefaultMessages, cancellationToken);
+                warmUpSeconds * point.Rate, messages ?? point.DefaultMessages, cancellationToken);
             series.Complete(unit, rows);
             Console.WriteLine($"{series.DoneCount}/{series.Definition.Units.Count} {unit}: {summary}, {watch.Elapsed.TotalSeconds:0} s");
         }
