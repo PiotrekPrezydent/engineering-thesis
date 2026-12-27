@@ -31,6 +31,10 @@ public class ExecutionPlan : Entity
     // at most one step waits for its call at a time
     public PlanStep? StepInProgress => _steps.FirstOrDefault(s => s.IsInProgress);
 
+    // the step in progress and the ones after it; a method, ef core would map a property as a second list of steps
+    public IReadOnlyList<PlanStep> GetUnfinishedSteps() =>
+        _steps.Where(s => s.Status is PlanStepStatus.Pending or PlanStepStatus.Requested).OrderBy(s => s.Number).ToList();
+
     // ef core fills the properties
 #pragma warning disable CS8618
     private ExecutionPlan() { }

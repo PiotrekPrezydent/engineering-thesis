@@ -7,6 +7,7 @@ using Dara.Modules.Groups.Application.MemberToolCalls.Queries.GetToolCall;
 using Dara.Modules.Groups.Domain.MemberToolCalls.Rules;
 using Dara.Modules.Groups.Integration.AgentRuns;
 using Dara.Modules.Groups.Integration.MemberToolCalls;
+using Dara.Modules.Groups.IntegrationTests.Fakes;
 using Dara.Testing;
 using static Dara.Testing.BusinessRuleAssert;
 
@@ -22,9 +23,10 @@ public sealed class PlannedRun : IAsyncDisposable
     public Guid PhoneId => Scenario.PhoneId;
     public Guid LaptopId => Scenario.LaptopId;
 
-    public static async Task<PlannedRun> CreateAsync(TimeProvider? timeoutClock = null)
+    public static async Task<PlannedRun> CreateAsync(TimeProvider? timeoutClock = null, ScriptedRound[]? plan = null)
     {
-        var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, new GroupsHostSettings(timeoutClock), PlanningScenario.PhotoPlan);
+        var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, new GroupsHostSettings(timeoutClock),
+            plan ?? PlanningScenario.PhotoPlan);
         var scenario = await PlanningScenario.CreateAsync(host);
         return new PlannedRun { Host = host, Scenario = scenario, Id = await scenario.PlanAsync(host) };
     }

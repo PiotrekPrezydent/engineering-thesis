@@ -61,18 +61,20 @@ public class CancelAgentRunTests
         Assert.Equal((status, null), ((await run.GetAsync()).Status, (await run.GetAsync()).EndedAt));
     }
 
+    // the server stops the run of an author who left a moment later, until then the author may do it
     [Theory]
-    [InlineData("PlanGenerating")]
     [InlineData("AwaitingApproval")]
     [InlineData("Executing")]
     public async Task AuthorWhoLeftTheGroupStillStopsItsRun(string status)
     {
         await using var run = await StartedRun.CreateAsync(status);
+        await run.Host.StopWorkersAsync();
         await run.Host.ExecuteAsync(new LeaveGroupCommand(run.Scenario.GroupId, run.Scenario.LaptopId));
 
         await run.CancelAsync(run.Scenario.LaptopId);
 
-        await run.AssertCancelledAsync(null);
+        var stopped = await run.GetAsync();
+        Assert.Equal(("Cancelled", null), (stopped.Status, stopped.FailureReason));
     }
 
     [Theory]

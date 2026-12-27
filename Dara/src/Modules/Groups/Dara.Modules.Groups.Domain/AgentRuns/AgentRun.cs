@@ -232,6 +232,27 @@ public class AgentRun : Entity, IAggregateRoot
             Stop(reason, now);
     }
 
+    // the run may not work for a member that is gone or on its device: it stops without its author, who alone decides about the
+    // plan, and without the executor of a step that has not ended; a member whose steps all ended is not needed any more
+    public void AbortWithoutMembers(IReadOnlyCollection<MemberId> memberIds, DateTime now)
+    {
+        if (!memberIds.Contains(AuthorId))
+        {
+            Abort($"the author {AuthorName} is no longer in the group", now);
+            return;
+        }
+
+        foreach (var step in Plan?.GetUnfinishedSteps() ?? [])
+        {
+            var executor = Group.GetExecutor(step.Call.ToolId);
+            if (memberIds.Contains(executor.MemberId))
+                continue;
+
+            Abort($"step {step.Number} ({step.Call.ToolId.MethodKey}) cannot run: {executor.Name} is no longer in the group", now);
+            return;
+        }
+    }
+
     private PlanStep FindStep(MemberToolCallId toolCallId)
     {
         var step = Plan?.Steps.FirstOrDefault(s => s.ToolCallId == toolCallId);

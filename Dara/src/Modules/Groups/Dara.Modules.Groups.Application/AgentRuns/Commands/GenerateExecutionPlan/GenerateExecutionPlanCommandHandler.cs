@@ -5,6 +5,7 @@ using Dara.BuildingBlocks.Application.Secrets;
 using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Groups.Application.AgentOwners;
 using Dara.Modules.Groups.Application.AgentRuns.Planning;
+using Dara.Modules.Groups.Application.Groups;
 using Dara.Modules.Groups.Application.Ports;
 using Dara.Modules.Groups.Domain.AgentOwners;
 using Dara.Modules.Groups.Domain.AgentRuns;
@@ -61,6 +62,9 @@ public class GenerateExecutionPlanCommandHandler : ICommandHandler<GenerateExecu
         {
             case PlanGenerated generated:
                 CreatePlan(agentRun, generated, now);
+                // a device removed while the model was answering; without the group the run is stopped by its own command
+                if (await _readModel.FindMemberIdsAsync(agentRun.GroupId) is { } memberIds)
+                    agentRun.AbortWithoutMembers(memberIds, now);
                 break;
 
             // a model that answers with nothing failed, an empty message would say nothing to the author
