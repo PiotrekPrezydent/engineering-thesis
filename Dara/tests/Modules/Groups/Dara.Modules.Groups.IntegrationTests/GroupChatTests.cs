@@ -2,6 +2,8 @@ using Dara.Modules.Groups.Application.GroupMessages.Commands.RecordGroupMessage;
 using Dara.Modules.Groups.Application.GroupMessages.Queries.Dtos;
 using Dara.Modules.Groups.Application.GroupMessages.Queries.GetGroupMessages;
 using Dara.Modules.Groups.Application.Groups.Commands.CreateGroup;
+using Dara.Modules.Groups.Application.Groups.Commands.RemoveMember;
+using Dara.Modules.Groups.Application.Groups.Commands.LeaveGroup;
 using Dara.Modules.Groups.Application.Groups.Commands.DeleteGroup;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.GroupMessages.Authors;
@@ -39,6 +41,28 @@ public class GroupChatTests
         var joined = Assert.Single(messages.Skip(3));
         Assert.Equal((new MessageAuthorDto("Member", scenario.LaptopId, "Bob-Laptop"), new MessageContentDto("MemberJoined", null, scenario.LaptopId, null, null)),
             (joined.Author, joined.Content));
+    }
+
+    // a removed member did not write it, so the server is the author; the name stays readable after the member is gone
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ChatTellsThatAMemberIsGone(bool removed)
+    {
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken);
+        var scenario = await PlanningScenario.CreateAsync(host);
+
+        if (removed)
+            await host.ExecuteAsync(new RemoveMemberCommand(scenario.GroupId, scenario.LaptopId));
+        else
+            await host.ExecuteAsync(new LeaveGroupCommand(scenario.GroupId, scenario.LaptopId));
+        await host.WaitForEmptyQueuesAsync();
+
+        var newest = (await scenario.GetMessagesAsync(host, MessageChannel.Chat)).Items[0];
+        Assert.Equal(removed
+                ? (new MessageAuthorDto("Server", null, "Server"), new MessageContentDto("MemberRemoved", null, scenario.LaptopId, null, null))
+                : (new MessageAuthorDto("Member", scenario.LaptopId, "Bob-Laptop"), new MessageContentDto("MemberLeft", null, scenario.LaptopId, null, null)),
+            (newest.Author, newest.Content));
     }
 
     [Fact]

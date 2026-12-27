@@ -7,6 +7,10 @@ public static class MessageContentKinds
     public const string Text = "Text";
     // MemberId
     public const string MemberJoined = "MemberJoined";
+    // MemberId
+    public const string MemberLeft = "MemberLeft";
+    // MemberId, the owner of the group removed it
+    public const string MemberRemoved = "MemberRemoved";
     // AgentRunId
     public const string PlanProposed = "PlanProposed";
     // ToolCallId
