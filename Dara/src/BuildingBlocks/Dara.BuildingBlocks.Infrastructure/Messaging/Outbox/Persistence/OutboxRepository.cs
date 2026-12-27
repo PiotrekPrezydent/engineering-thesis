@@ -11,10 +11,10 @@ public class OutboxRepository<TDbcontext> : IOutboxRepository where TDbcontext :
         _dbContext = dbContext;
     }
 
-    public async Task<IReadOnlyList<Guid>> GetPendingMessagesAsync(int batchSize, DateTime now, CancellationToken ct)
+    public async Task<IReadOnlyList<Guid>> GetPendingMessagesAsync(int batchSize, DateTime now, IReadOnlyCollection<Guid> except, CancellationToken ct)
     {
         return await _dbContext.Set<OutboxMessage>()
-            .Where(m => m.ProcessedDate == null && m.ParkedAt == null && m.NextAttemptAt <= now)
+            .Where(m => m.ProcessedDate == null && m.ParkedAt == null && m.NextAttemptAt <= now && !except.Contains(m.Id))
             .OrderBy(m => m.OccurredOn)
             .ThenBy(m => m.Sequence)
             .Select(m=>m.Id)
@@ -22,10 +22,10 @@ public class OutboxRepository<TDbcontext> : IOutboxRepository where TDbcontext :
             .ToListAsync(ct);
     }
 
-    public async Task<DateTime?> GetNextAttemptAtAsync(CancellationToken ct)
+    public async Task<DateTime?> GetNextAttemptAtAsync(IReadOnlyCollection<Guid> except, CancellationToken ct)
     {
         return await _dbContext.Set<OutboxMessage>()
-            .Where(m => m.ProcessedDate == null && m.ParkedAt == null)
+            .Where(m => m.ProcessedDate == null && m.ParkedAt == null && !except.Contains(m.Id))
             .Select(m => (DateTime?)m.NextAttemptAt)
             .MinAsync(ct);
     }

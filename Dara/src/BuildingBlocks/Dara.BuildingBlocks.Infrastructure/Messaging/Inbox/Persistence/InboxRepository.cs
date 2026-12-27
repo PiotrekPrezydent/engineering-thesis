@@ -11,20 +11,20 @@ public class InboxRepository<TDbcontext> : IInboxRepository where TDbcontext : D
         _context = context;
     }
 
-    public async Task<IReadOnlyList<Guid>> GetPendingMessagesAsync(int batchSize, DateTime now, CancellationToken ct)
+    public async Task<IReadOnlyList<Guid>> GetPendingMessagesAsync(int batchSize, DateTime now, IReadOnlyCollection<Guid> except, CancellationToken ct)
     {
         return await _context.Set<InboxMessage>()
-            .Where(m => m.ProcessedDate == null && m.ParkedAt == null && m.NextAttemptAt <= now)
+            .Where(m => m.ProcessedDate == null && m.ParkedAt == null && m.NextAttemptAt <= now && !except.Contains(m.Id))
             .OrderBy(m => m.OccurredOn)
             .Select(m=>m.Id)
             .Take(batchSize)
             .ToListAsync(ct);
     }
 
-    public async Task<DateTime?> GetNextAttemptAtAsync(CancellationToken ct)
+    public async Task<DateTime?> GetNextAttemptAtAsync(IReadOnlyCollection<Guid> except, CancellationToken ct)
     {
         return await _context.Set<InboxMessage>()
-            .Where(m => m.ProcessedDate == null && m.ParkedAt == null)
+            .Where(m => m.ProcessedDate == null && m.ParkedAt == null && !except.Contains(m.Id))
             .Select(m => (DateTime?)m.NextAttemptAt)
             .MinAsync(ct);
     }

@@ -131,6 +131,46 @@ public abstract class StoredMessagesTests<TMessage> where TMessage : RetryableMe
         Assert.Equal(Now + delay, (await GetAsync(module, failed)).ProcessedDate);
     }
 
+    // the table still says that the message is ready, and one message fills a batch; the other messages make the worker look again
+    [Fact]
+    public async Task MessageWhoseFailureWasNotRecordedWaitsForItsDelayToo()
+    {
+        var clock = new FakeTimeProvider(Now);
+        var delay = TimeSpan.FromMinutes(1);
+        await using var module = NewModule(clock, new RetryPolicy(delay, TimeSpan.FromMinutes(5)), batchSize: 1);
+        module.Probe.FailureRecordsLost = true;
+        module.Probe.FailFirst("message failed", 1);
+        await StartWorkerAsync(module);
+        Guid failed = Guid.NewGuid(), second = Guid.NewGuid(), third = Guid.NewGuid();
+        await StoreAsync(module, NewMessage(failed, Now, "failed"));
+        await Eventually.WaitUntilAsync(() => module.Probe.Started.Contains("message failed"), "the first attempt");
+
+        await StoreAsync(module, NewMessage(second, Now, "second"));
+        await WaitUntilHandledAsync(module, second);
+        Assert.Equal(["message failed", "message second"], module.Probe.Started);
+
+        clock.Advance(delay);
+        await StoreAsync(module, NewMessage(third, Now.AddSeconds(2), "third"));
+        await WaitUntilHandledAsync(module, third);
+        Assert.Equal(Now + delay, (await GetAsync(module, failed)).ProcessedDate);
+    }
+
+    // nothing wakes the worker but the time of the attempt it remembers
+    [Fact]
+    public async Task MessageWhoseFailuresWereNotRecordedIsStillTriedAgain()
+    {
+        await using var module = NewModule();
+        module.Probe.FailureRecordsLost = true;
+        module.Probe.FailFirst("message lamp", 3);
+        await StartWorkerAsync(module);
+        var id = Guid.NewGuid();
+
+        await StoreAsync(module, NewMessage(id, DateTime.UtcNow, "lamp"));
+
+        Assert.Equal(0, (await WaitUntilHandledAsync(module, id)).Attempts);
+        Assert.Equal(4, module.Probe.Started.Count);
+    }
+
     [Theory]
     [InlineData("NoSuchType", "{}")]
     [InlineData(null, "{")]

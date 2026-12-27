@@ -17,6 +17,7 @@ public class OutboxBackgroundWorker : BackgroundService
     private readonly ModuleMessagingConfiguration _options;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<OutboxBackgroundWorker> _logger;
+    private readonly UnrecordedFailures _unrecorded;
 
     private int _outboxWorkerLoops = 0;
     private int _outboxProcessorCalls = 0;
@@ -29,6 +30,7 @@ public class OutboxBackgroundWorker : BackgroundService
         _options = options;
         _timeProvider = timeProvider;
         _logger = logger;
+        _unrecorded = new UnrecordedFailures(options.Retry);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -63,11 +65,12 @@ public class OutboxBackgroundWorker : BackgroundService
     // processes one batch and returns how long the loop may sleep without a signal
     private async Task<TimeSpan> ProcessReadyMessagesAsync(CancellationToken stoppingToken)
     {
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
         IReadOnlyList<Guid> pendingIds;
         await using (var fetchScope = _compositionRoot.CreateAsyncScope())
         {
             var repository = fetchScope.ServiceProvider.GetRequiredService<IOutboxRepository>();
-            pendingIds = await repository.GetPendingMessagesAsync(_options.BatchSize, _timeProvider.GetUtcNow().UtcDateTime, stoppingToken);
+            pendingIds = await repository.GetPendingMessagesAsync(_options.BatchSize, now, _unrecorded.GetWaiting(now).Keys.ToList(), stoppingToken);
         }
 
         foreach (var messageId in pendingIds)
@@ -80,17 +83,22 @@ public class OutboxBackgroundWorker : BackgroundService
         if (pendingIds.Count >= _options.BatchSize)
             return TimeSpan.Zero;
 
+        now = _timeProvider.GetUtcNow().UtcDateTime;
+        var waiting = _unrecorded.GetWaiting(now);
         DateTime? nextAttemptAt;
         await using (var fetchScope = _compositionRoot.CreateAsyncScope())
         {
             var repository = fetchScope.ServiceProvider.GetRequiredService<IOutboxRepository>();
-            nextAttemptAt = await repository.GetNextAttemptAtAsync(stoppingToken);
+            nextAttemptAt = await repository.GetNextAttemptAtAsync(waiting.Keys.ToList(), stoppingToken);
         }
+
+        foreach (var attemptAt in waiting.Values)
+            nextAttemptAt = nextAttemptAt < attemptAt ? nextAttemptAt : attemptAt;
 
         if (nextAttemptAt == null)
             return _options.IdleTimeout;
 
-        return Min(nextAttemptAt.Value - _timeProvider.GetUtcNow().UtcDateTime, _options.IdleTimeout);
+        return Min(nextAttemptAt.Value - now, _options.IdleTimeout);
     }
 
     private async Task ProcessMessageAsync(Guid messageId, CancellationToken stoppingToken)
@@ -101,6 +109,7 @@ public class OutboxBackgroundWorker : BackgroundService
             await using var messageScope = _compositionRoot.CreateAsyncScope();
             var messageProcessor = messageScope.ServiceProvider.GetRequiredService<IOutboxMessageProcessor>();
             await messageProcessor.ProcessSingleMessageAsync(messageId, stoppingToken);
+            _unrecorded.Remove(messageId);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -121,9 +130,11 @@ public class OutboxBackgroundWorker : BackgroundService
             await using var failureScope = _compositionRoot.CreateAsyncScope();
             var messageProcessor = failureScope.ServiceProvider.GetRequiredService<IOutboxMessageProcessor>();
             await messageProcessor.RecordFailureAsync(messageId, error, CancellationToken.None);
+            _unrecorded.Remove(messageId);
         }
         catch (Exception ex)
         {
+            _unrecorded.Add(messageId, _timeProvider.GetUtcNow().UtcDateTime);
             _logger.LogError(ex, "Could not record the failure of message {MessageId}", messageId);
         }
     }

@@ -54,7 +54,9 @@ public sealed class TestModule : IModuleCompositionRoot, IAsyncDisposable
         var services = new ServiceCollection();
         var databaseName = $"test-module-{Guid.NewGuid():N}";
 
-        services.AddDbContext<TestDbContext>(o => o.UseInMemoryDatabase(databaseName));
+        services.AddDbContext<TestDbContext>((sp, o) => o
+            .UseInMemoryDatabase(databaseName)
+            .AddInterceptors(new FailingRecordsInterceptor(sp.GetRequiredService<Probe>())));
         services.AddScoped<DbContext>(sp => sp.GetRequiredService<TestDbContext>());
         services.AddLogging();
         services.AddSingleton(options ?? FastOptions);

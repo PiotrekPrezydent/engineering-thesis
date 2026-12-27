@@ -32,6 +32,53 @@ public class InternalCommandsTests
         Assert.Contains("failure 3 of flaky", command.LastError);
     }
 
+    // the table still says that the command is ready, and a command may call a paid model; the clock moves only with the test
+    [Fact]
+    public async Task CommandWhoseFailureWasNotRecordedWaitsForItsDelayAndHoldsItsKey()
+    {
+        var clock = new FakeTimeProvider(Now);
+        var delay = TimeSpan.FromMinutes(1);
+        var options = TestModule.FastOptions;
+        options.Retry = new RetryPolicy(delay, TimeSpan.FromMinutes(5));
+        // one at a time, so a later command starts after the failure of the first one is handled
+        options.InternalCommandsParallelism = 1;
+        await using var module = new TestModule(options, clock: clock);
+        module.Probe.FailureRecordsLost = true;
+        module.Probe.FailFirst("failed", 1);
+        await module.StartAsync<InternalCommandsBackgroundWorker>();
+        await module.EnqueueAsync(new OrderedEffectCommand("failed", "group:1"), new OrderedEffectCommand("next", "group:1"));
+        await Eventually.WaitUntilAsync(() => module.Probe.Started.Contains("failed"), "the first attempt");
+
+        // each of these makes the worker look at the queue again
+        foreach (var name in new[] { "second", "third" })
+        {
+            await module.EnqueueAsync(new EffectCommand(name));
+            await module.WaitUntilProcessedAsync(name);
+        }
+
+        Assert.Equal(["failed", "second", "third"], module.Probe.Started);
+
+        clock.Advance(delay);
+        await module.EnqueueAsync(new EffectCommand("fourth"));
+        await module.WaitUntilProcessedAsync("next");
+        Assert.Equal(["failed", "next"], module.Probe.Finished.Where(n => n is "failed" or "next"));
+        Assert.Equal(Now + delay, (await module.GetCommandAsync("failed")).ProcessedDate);
+    }
+
+    [Fact]
+    public async Task CommandWhoseFailuresWereNotRecordedIsStillTriedAgain()
+    {
+        await using var module = new TestModule();
+        module.Probe.FailureRecordsLost = true;
+        module.Probe.FailFirst("flaky", 3);
+        await module.StartAsync<InternalCommandsBackgroundWorker>();
+
+        await module.EnqueueAsync(new EffectCommand("flaky"));
+        await module.WaitUntilProcessedAsync("flaky");
+
+        Assert.Equal(4, module.Probe.Started.Count);
+    }
+
     [Fact]
     public async Task ProcessedCommandProcessedAgainHasNoSecondEffect()
     {

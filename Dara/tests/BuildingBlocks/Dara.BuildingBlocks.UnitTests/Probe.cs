@@ -13,6 +13,9 @@ public class Probe
     private readonly ConcurrentQueue<string> _started = new();
     private readonly ConcurrentQueue<string> _finished = new();
 
+    // the error of a failed message cannot be stored
+    public bool FailureRecordsLost { get; set; }
+
     public IReadOnlyList<string> Started => _started.ToList();
     public IReadOnlyList<string> Finished => _finished.ToList();
 

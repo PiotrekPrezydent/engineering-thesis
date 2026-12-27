@@ -18,6 +18,7 @@ public class InternalCommandsBackgroundWorker : BackgroundService
     private readonly ModuleMessagingConfiguration _options;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<InternalCommandsBackgroundWorker> _logger;
+    private readonly UnrecordedFailures _unrecorded;
 
     // touched only by the loop; a finished command only signals the loop
     private readonly Dictionary<Guid, (RunningInternalCommand Command, Task Task)> _running = new();
@@ -32,6 +33,7 @@ public class InternalCommandsBackgroundWorker : BackgroundService
         _options = options;
         _timeProvider = timeProvider;
         _logger = logger;
+        _unrecorded = new UnrecordedFailures(options.Retry);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -84,7 +86,7 @@ public class InternalCommandsBackgroundWorker : BackgroundService
 
         var now = _timeProvider.GetUtcNow().UtcDateTime;
         var selection = InternalCommandSelector.Select(
-            pending,
+            pending.Select(WithUnrecordedFailure).ToList(),
             _running.Values.Select(r => r.Command).ToList(),
             now,
             freeSlots,
@@ -103,6 +105,12 @@ public class InternalCommandsBackgroundWorker : BackgroundService
         return Min(selection.NextAttemptAt.Value - now, _options.IdleTimeout);
     }
 
+    // the command still waits in its place, so it holds its ordering key like after a recorded failure
+    private PendingInternalCommand WithUnrecordedFailure(PendingInternalCommand command)
+    {
+        return _unrecorded.FindNextAttemptAt(command.Id) is { } nextAttemptAt ? command with { NextAttemptAt = nextAttemptAt } : command;
+    }
+
     private async Task RunCommandAsync(Guid commandId, CancellationToken stoppingToken)
     {
         try
@@ -110,6 +118,7 @@ public class InternalCommandsBackgroundWorker : BackgroundService
             await using var scope = _compositionRoot.CreateAsyncScope();
             var processor = scope.ServiceProvider.GetRequiredService<IInternalCommandProcessor>();
             await processor.ProcessAsync(commandId, stoppingToken);
+            _unrecorded.Remove(commandId);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -134,10 +143,11 @@ public class InternalCommandsBackgroundWorker : BackgroundService
             await using var scope = _compositionRoot.CreateAsyncScope();
             var processor = scope.ServiceProvider.GetRequiredService<IInternalCommandProcessor>();
             await processor.RecordFailureAsync(commandId, error, CancellationToken.None);
+            _unrecorded.Remove(commandId);
         }
         catch (Exception ex)
         {
-            // the command stays ready and is tried again at once; a failure to store the error is rare
+            _unrecorded.Add(commandId, _timeProvider.GetUtcNow().UtcDateTime);
             _logger.LogError(ex, "Could not record the failure of internal command {CommandId}", commandId);
         }
     }
