@@ -19,6 +19,12 @@
         <Compile Include="..\..\Modules\Plugins\Dara.Modules.Plugins.IntegrationTests\TestAssemblies.cs" LinkBase="Plugins" />
     </ItemGroup>
 
+    <!-- the panel is a WebAssembly app without tests of its own; its plain classes compile here -->
+    <ItemGroup>
+        <Compile Include="..\..\..\src\Clients\Dara.Clients.Web\Components\Plugins\InstallationSettingsDraft.cs" LinkBase="Panel" />
+        <Compile Include="..\..\..\src\Clients\Dara.Clients.Web\Components\Plugins\TypeText.cs" LinkBase="Panel" />
+    </ItemGroup>
+
     <ItemGroup>
         <Using Include="Xunit" />
     </ItemGroup>
