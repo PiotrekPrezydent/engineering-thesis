@@ -1,0 +1,73 @@
+\chapter{Wdrożenie systemu}
+\label{cha:wdrozenie}
+Załącznik zawiera informacje potrzebne do uruchomienia serwera i~pierwszego urządzenia. Pełny opis poleceń i~ustawień znajduje się w~pliku \texttt{README.md} w~repozytorium projektu. Podane polecenia wykonuje się w~folderze \texttt{Dara}.
+
+\section{Wymagania i~części systemu}
+\label{sec:wdrozenie_czesci}
+Do zbudowania i~uruchomienia systemu potrzebne są .NET SDK w~wersji 10 lub nowszej, serwer bazy danych SQL Server oraz Windows PowerShell 5.1 lub nowszy. Repozytorium zawiera plik \texttt{docker-compose.yml} z~bazą SQL Server 2022, do którego użycia potrzebny jest Docker. Części systemu i~domyślne adresy zestawia tabela~\ref{tab:wdrozenie_czesci}.
+
+\begin{table}[htbp]
+	\centering
+	\small
+	\caption{Części systemu i~ich domyślne adresy}
+	\label{tab:wdrozenie_czesci}
+	\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}Xl@{}}
+		\toprule
+		Część & Zadanie & Adres \\
+		\midrule
+		SQL Server & bazy danych czterech modułów & \texttt{127.0.0.1,1433} \\
+		\texttt{Dara.MigrationService} & przygotowanie baz i~pierwszego konta; kończy działanie po wykonaniu zadania & brak \\
+		\texttt{Dara.Storage.Api} & przechowywanie plików wtyczek & \texttt{http://localhost:5290} \\
+		\texttt{Dara.Api} & serwer centralny i~panel & \texttt{http://localhost:5273} \\
+		\texttt{Dara.Clients.Cli} & klient na urządzeniu, sam łączy się z~serwerem & brak \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+Serwer centralny może działać tylko w~jednej instancji, ponieważ spis połączonych urządzeń przechowuje w~pamięci.
+
+\section{Ustawienia i~sekrety}
+\label{sec:wdrozenie_sekrety}
+Haseł i~kluczy nie zapisano w~kodzie. Programy odczytują je ze zmiennych środowiska albo z~trzech plików \texttt{.env}, których nie obejmuje system kontroli wersji. Jeżeli ta sama wartość występuje w~obu miejscach, pierwszeństwo ma zmienna środowiska. Pliki tworzy skrypt \texttt{scripts/setup-dev.ps1}. Losuje on brakujące sekrety i~nie zmienia wartości już ustawionych. Najważniejsze ustawienia zawiera tabela~\ref{tab:wdrozenie_ustawienia}.
+
+\begin{table}[htbp]
+	\centering
+	\small
+	\caption{Ustawienia, które trzeba podać przed uruchomieniem}
+	\label{tab:wdrozenie_ustawienia}
+	\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+		\toprule
+		Zmienna & Znaczenie \\
+		\midrule
+		\texttt{ConnectionStrings\_\_Dara} & połączenie z~serwerem bazy danych \\
+		\texttt{Jwt\_\_SigningKey} & klucz podpisujący tokeny dostępu \\
+		\texttt{Modules\_\_Groups\_\_ApiKeyProtection\_\_Key} & klucz szyfrujący klucze dostawców modeli \\
+		\texttt{Modules\_\_Identity\_\_ClientCodes\_\_Key} & klucz skrótów kodów rejestracji i~logowania \\
+		\texttt{Storage\_\_ApiKeys\_\_0} & klucz dostępu do serwera plików \\
+		\texttt{ServerAdminLogin}, \texttt{ServerAdminEmail}, \texttt{ServerAdminPassword} & dane pierwszego konta \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+Klucz szyfrujący należy zachować razem z~kopią zapasową bazy. Bez niego nie da się odczytać zapisanych kluczy dostawców.
+
+\section{Kolejność uruchamiania}
+\label{sec:wdrozenie_kolejnosc}
+\begin{enumerate}
+	\item Utworzyć pliki z~ustawieniami:\\ \texttt{powershell -ExecutionPolicy Bypass -File scripts/setup-dev.ps1}
+	\item Uruchomić bazę danych albo wskazać w~ustawieniach istniejący serwer SQL Server:\\ \texttt{docker compose up -d -{}-wait}
+	\item Przygotować bazy i~pierwsze konto:\\ \texttt{dotnet run -{}-project tools/Dara.MigrationService}\\ Serwer centralny nie zmienia struktury baz i~nie uruchomi się, jeżeli jest ona nieaktualna.
+	\item Uruchomić serwer plików:\\ \texttt{dotnet run -{}-project src/Api/Dara.Storage.Api}
+	\item W~drugim oknie uruchomić serwer centralny:\\ \texttt{dotnet run -{}-project src/Api/Dara.Api}\\ Panel jest dostępny pod adresem \texttt{http://localhost:5273}.
+	\item Na urządzeniu uruchomić klienta:\\ {\small\texttt{dotnet run -{}-project src/Clients/Dara.Clients.Cli -{}- -{}-name Kuchnia}}\\ Dalsze czynności opisuje podrozdział~\ref{sec:podrecznik_urzadzenie}.
+\end{enumerate}
+
+Pierwsze konto ma domyślnie nazwę \texttt{admin} i~nie daje szczególnych praw do danych innych użytkowników. Do samych prób można w~trzecim kroku dodać \texttt{-{}- -{}-seed dev}, co tworzy przykładowe konta i~grupę.
+
+Podczas przygotowywania podręcznika system działał na lokalnej bazie SQL Server LocalDB i~przez połączenie HTTP w~obrębie jednego komputera. Bazy z~pliku \texttt{docker-compose.yml} ani połączenia HTTPS wtedy nie sprawdzano.
+
+\section{Połączenie szyfrowane}
+\label{sec:wdrozenie_https}
+Połączenie HTTP wystarcza tylko do prób na jednym komputerze. Hasła, tokeny i~treść poleceń przesyłane są w~nim jawnie, więc serwer dostępny dla innych urządzeń powinien używać HTTPS. Klient konsolowy domyślnie odrzuca adres HTTP innego komputera, a~adres serwera przyjmuje w~parametrze \mbox{\texttt{-{}-server}}. Profil \texttt{https} serwera centralnego udostępnia adres \texttt{https://localhost:7105} i~wymaga wcześniejszego zaufania certyfikatowi deweloperskiemu poleceniem \texttt{dotnet dev-certs https} \mbox{\texttt{-{}-trust}}. Taki certyfikat służy wyłącznie do pracy lokalnej. W~docelowym środowisku potrzebny jest certyfikat wystawiony dla używanej nazwy serwera.
+
+\addtocontents{toc}{\protect\setcounter{tocdepth}{2}}

@@ -1,0 +1,90 @@
+% W~spisie treści tylko tytuły załączników, bez podrozdziałów (koniec w~deployment.tex).
+\addtocontents{toc}{\protect\setcounter{tocdepth}{0}}
+\chapter{Podręcznik użytkownika}
+\label{cha:podrecznik}
+Podręcznik prowadzi przez kolejne czynności: od zalogowania, przez podłączenie urządzenia i~wydanie polecenia, do odwołania urządzenia. Panel działa w~przeglądarce, a~jego napisy są w~języku angielskim, dlatego nazwy przycisków i~pól podano w~takim brzmieniu, w~jakim widać je na ekranie. Wszystkie opisane czynności wykonano na serwerze uruchomionym lokalnie, z~przykładowymi danymi. Zamiast prawdziwego modelu językowego użyto programu testowego, który zwraca przygotowane wcześniej wywołania. Plany widoczne na zrzutach nie pokazują więc możliwości żadnego modelu.
+
+\section{Logowanie}
+\label{sec:podrecznik_logowanie}
+Po otwarciu adresu serwera należy wpisać nazwę konta (\textit{Login}) i~hasło (\textit{Password}), a~następnie wybrać \textit{Sign in}. Konta nie można założyć samodzielnie w~panelu. Pierwsze powstaje podczas wdrożenia, które opisuje załącznik~\ref{cha:wdrozenie}.
+
+Menu po lewej stronie prowadzi do grup (\textit{Groups}), urządzeń i~innych programów korzystających z~konta (\textit{Clients}), wtyczek (\textit{Plugins}), serwerów plików (\textit{Storage}), innych użytkowników (\textit{Users}), uprawnień (\textit{Access}) oraz ustawień konta (\textit{Account}). Przycisk \textit{Log out} kończy sesję.
+
+\section{Dodanie urządzenia}
+\label{sec:podrecznik_urzadzenie}
+Urządzenie wykonuje polecenia za pośrednictwem klienta konsolowego. Aby je dodać:
+\begin{enumerate}
+	\item W~panelu otworzyć \textit{Clients} i~wybrać \textit{Add client}. Pojawi się kod rejestracji (\textit{Registration code}), który działa tylko raz i~traci ważność po 10 minutach.
+	\item Na urządzeniu uruchomić klienta i~nadać mu nazwę, na przykład parametrem \texttt{-{}-name Kuchnia}.
+	\item W~konsoli klienta wpisać \texttt{register} i~kod skopiowany z~panelu.
+\end{enumerate}
+
+Konsola potwierdza zalogowanie i~połączenie, a~na liście w~panelu pojawia się urządzenie w~stanie \textit{Connected}. Jeżeli lista była już otwarta, można ją odświeżyć przyciskiem \textit{Refresh}. Przy następnym uruchomieniu klient loguje się sam. Gdy konsola systemu Windows błędnie wyświetla polskie znaki, przed uruchomieniem klienta należy wykonać w~niej polecenie \texttt{chcp 65001}.
+
+\section{Dodanie i~instalacja wtyczki}
+\label{sec:podrecznik_wtyczka}
+Wtyczkę wystarczy dodać do serwera raz, a~potem można ją instalować na wielu urządzeniach. W~widoku \textit{Plugins} należy wybrać \textit{Upload plugin}, podać nazwę, wskazać serwer plików i~plik \texttt{.dll}. Po przesłaniu pliku otwiera się strona wtyczki z~listą jej metod. Do każdej metody i~każdego parametru można dopisać opis, z~którego korzysta model podczas układania planu. Opisy zapisuje przycisk \textit{Save documentation}.
+
+Instalacja odbywa się na stronie urządzenia. Po wybraniu go w~widoku \textit{Clients} trzeba przejść do \textit{Plugins of this client} i~użyć przycisku \textit{Install} przy wtyczce. Stan \textit{Pending} oznacza, że urządzenie pobiera plik, a~\textit{Installed}, że wtyczka jest gotowa. Kod wtyczki działa z~uprawnieniami użytkownika urządzenia, dlatego należy instalować tylko wtyczki z~zaufanego źródła.
+
+W~tym samym miejscu ustala się, z~czego może korzystać model (rys.~\ref{fig:podrecznik_ustawienia}). Wyłączona metoda nie jest mu w~ogóle przedstawiana. Dla każdego parametru do wyboru są trzy możliwości: wartość dobiera model (\textit{The model decides}), model dostaje wartość domyślną i~może ją zmienić (\textit{Default, the model may change it}) albo wartość jest stała i~niewidoczna dla modelu (\textit{Fixed, the model does not see it}). Parametr oznaczony jako ukryty (\textit{hidden}) przyjmuje wartość z~kodu wtyczki, chyba że użytkownik poda własną. Zmiany zatwierdza \textit{Save settings}.
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=0.8\textwidth]{figures/plugin-settings.png}
+	\caption{Ustawienia wtyczki sterującej światłem: dwie metody włączone, dwie wyłączone, a~lista pomieszczeń ustalona przez użytkownika}
+	\label{fig:podrecznik_ustawienia}
+\end{figure}
+
+\section{Utworzenie grupy i~wybór modelu}
+\label{sec:podrecznik_grupa}
+Polecenia wydaje się w~grupie, a~plan może obejmować tylko urządzenia, które do niej należą. Najpierw trzeba podać dane modelu językowego. W~widoku \textit{Account}, w~części \textit{Agent settings}, dodaje się klucz dostawcy (\textit{Add key}), a~następnie konfigurację z~nazwą modelu i~tym kluczem (\textit{Add configuration}). Dalsze kroki to:
+\begin{enumerate}
+	\item W~widoku \textit{Groups} wpisać nazwę i~wybrać \textit{Create group}. W~ustawieniach grupy (\textit{Settings}) znajdują się jej identyfikator (\textit{Group id}) i~kod dołączenia (\textit{Join code}).
+	\item W~tych samych ustawieniach wskazać konfigurację modelu i~wybrać \textit{Choose agent}.
+	\item W~konsoli urządzenia wpisać \texttt{group join}, identyfikator grupy i~kod dołączenia, oddzielone spacjami.
+\end{enumerate}
+
+Inna osoba dołącza do grupy w~panelu. W~widoku \textit{Groups} wpisuje otrzymany identyfikator i~kod, a~następnie wybiera \textit{Join group}. Kod dołączenia warto przekazywać tylko zaufanym osobom. Jeżeli trafił w~niepowołane ręce, właściciel grupy tworzy nowy przyciskiem \textit{New join code}. Może też usunąć członka (\textit{Remove}), a~każdy inny członek może sam opuścić grupę (\textit{Leave group}). Oba zdarzenia widać w~rozmowie grupy.
+
+\section{Polecenie i~decyzja o~planie}
+\label{sec:podrecznik_polecenie}
+Strona grupy ma dwie karty. Wiadomości z~karty \textit{Chat} trafiają tylko do członków grupy, a~tekst wysłany z~karty \textit{Agent} jest poleceniem dla modelu. Po wysłaniu polecenia przyciskiem \textit{Send} pod jego treścią pojawia się plan (rys.~\ref{fig:podrecznik_plan}). Stan \textit{AwaitingApproval} oznacza, że nic nie zostało jeszcze wykonane.
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\textwidth]{figures/panel-plan.png}
+	\caption{Panel z~planem trzech kroków, który czeka na decyzję autora polecenia (plan z~programu testowego)}
+	\label{fig:podrecznik_plan}
+\end{figure}
+
+Każdy krok zawiera nazwę urządzenia i~metody, a~po rozwinięciu \textit{Planned arguments} także wartości, które zostaną do niej przekazane. Zapis \texttt{\{\{result:1\}\}} zostanie zastąpiony wynikiem pierwszego kroku. Przed podjęciem decyzji warto sprawdzić zwłaszcza urządzenia i~argumenty. Decyzję podejmuje autor polecenia:
+\begin{itemize}
+	\item \textit{Approve} uruchamia wykonywanie kroków po kolei,
+	\item \textit{Reject} odrzuca plan; przebieg otrzymuje stan \textit{Rejected}, a~żaden krok nie zostaje wykonany,
+	\item \textit{Cancel} po potwierdzeniu przyciskiem \textit{Yes, cancel} przerywa cały przebieg.
+\end{itemize}
+
+Odrzuconego planu nie można poprawić. Należy wysłać nowe polecenie, sformułowane dokładniej.
+
+\section{Wynik polecenia}
+\label{sec:podrecznik_wynik}
+Stany kroków zmieniają się w~panelu na bieżąco. Po ostatnim z~nich pod planem pojawia się odpowiedź, a~przebieg otrzymuje stan \textit{Completed}. Przycisk \textit{Details} otwiera stronę z~pełnym zapisem (rys.~\ref{fig:podrecznik_wynik}). Przy każdym kroku można tam sprawdzić przesłane argumenty (\textit{Arguments sent}) i~zwrócony wynik (\textit{Result}). Te same kroki wypisuje konsola urządzenia, które je wykonało (rys.~\ref{fig:podrecznik_konsola}).
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=0.8\textwidth]{figures/run-completed.png}
+	\caption{Zakończony przebieg: polecenie, odpowiedź i~trzy wykonane kroki}
+	\label{fig:podrecznik_wynik}
+\end{figure}
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=0.9\textwidth]{figures/device-console.png}
+	\caption{Konsola urządzenia podczas wykonywania pierwszego kroku planu}
+	\label{fig:podrecznik_konsola}
+\end{figure}
+
+\section{Odwołanie urządzenia}
+\label{sec:podrecznik_odwolanie}
+Urządzenie zgubione, sprzedane lub nieużywane należy odwołać. Na jego stronie w~widoku \textit{Clients} służy do tego przycisk \textit{Revoke client}, a~potem \textit{Yes, revoke}. Klient zostaje rozłączony i~nie może się ponownie zalogować. Operacji nie można cofnąć: aby wrócić do korzystania z~urządzenia, trzeba je zarejestrować od nowa. Odwołane urządzenia nie są widoczne na liście, dopóki nie zaznaczy się \textit{Show revoked}.
