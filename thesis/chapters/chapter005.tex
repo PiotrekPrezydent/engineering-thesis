@@ -201,7 +201,7 @@ Przedział zakłada niezależne próby, a~tutaj powtarza się tych samych 20 pol
 \end{table}
 % uzupełnić: wykres klas błędów (fig:wyniki_fc) i~wnioski; różnicy między modelami, których przedziały się pokrywają, nie nazywać lepszym wynikiem
 
-Czas i~zużycie tokenów odczytywane są z~danych, które system zapisuje przy każdym przebiegu. Czas planowania liczony jest od utworzenia przebiegu do zapisania planu lub odpowiedzi tekstowej. Czas, w~którym użytkownik podejmuje decyzję, nie jest właściwością systemu i~nie wchodzi do pomiaru. Aby oddzielić narzut samego systemu od czasu pracy modelu, 30 poleceń wykonywanych jest także na dostawcy \texttt{dev}, który odpowiada bez połączenia z~siecią. Tabela~\ref{tab:koszt_planowania} zawiera medianę i~95.~percentyl, ponieważ przy opóźnieniach średnia nie pokazuje najwolniejszych przypadków~\cite{hoefler2015scientific}. Próba przerwana po 60 sekundach wchodzi do obu tych miar z~czasem do przerwania. Średnie tokenów jej nie obejmują, ponieważ serwer nie zna zużycia przerwanej odpowiedzi.
+Czas i~zużycie tokenów odczytywane są z~danych, które system zapisuje przy każdym przebiegu. Czas planowania liczony jest od utworzenia przebiegu do zapisania planu lub odpowiedzi tekstowej. Czas, w~którym użytkownik podejmuje decyzję, nie jest właściwością systemu i~nie wchodzi do pomiaru. Aby oddzielić narzut samego systemu od czasu pracy modelu, 30 prób (sześć poleceń po pięć razy) wykonywanych jest także na dostawcy \texttt{dev}, który odpowiada bez połączenia z~siecią. Tabela~\ref{tab:koszt_planowania} zawiera medianę i~95.~percentyl, ponieważ przy opóźnieniach średnia nie pokazuje najwolniejszych przypadków~\cite{hoefler2015scientific}. Próba przerwana po 60 sekundach wchodzi do obu tych miar z~czasem do przerwania. Średnie tokenów jej nie obejmują, ponieważ serwer nie zna zużycia przerwanej odpowiedzi.
 
 \begin{table}[htbp]
 	\centering
@@ -214,13 +214,14 @@ Czas i~zużycie tokenów odczytywane są z~danych, które system zapisuje przy k
 		\textbf{Model} & \textbf{Próby} & \textbf{Po czasie} & \textbf{mediana} & \textbf{95. percentyl} & \textbf{wejście} & \textbf{wyjście} \\
 		\midrule
 		% uzupełnić: wyniki; liczba prób bez zapisanych tokenów
-		Dostawca \texttt{dev} (narzut systemu) & & & & & & \\
+		Dostawca \texttt{dev} (narzut systemu) & 30 & 0 & 0,05 & 0,07 & brak & brak \\
 		Model 1 & & & & & & \\
 		Model 2 & & & & & & \\
 		\bottomrule
 	\end{tabularx}
 \end{table}
-% uzupełnić: wnioski o~czasie i~tokenach oraz przebiegi kategorii B i~C wykonane do końca
+Narzut samego systemu jest mały. Na dostawcy \texttt{dev} plan powstawał zwykle w~0,05~s, a~95.~percentyl wyniósł 0,07~s.
+% uzupełnić: wnioski o~czasie i~tokenach modeli oraz przebiegi kategorii B i~C wykonane do końca
 
 \section{Analiza wydajności rozgłaszania wiadomości za pomocą \mbox{SignalR}}
 \label{sec:analiza_signalr}
@@ -239,27 +240,39 @@ Opóźnienia nie muszą mieć rozkładu normalnego, dlatego wynik opisują media
 	\label{tab:opoznienia_rozglaszania}
 	\begin{tabularx}{\textwidth}{@{}r r >{\raggedleft\arraybackslash}X r r r r@{}}
 		\toprule
-		\textbf{Odbiorcy} & \textbf{Tempo [1/s]} & \textbf{Mediana [ms] (zakres z~5 biegów)} & \textbf{95. perc. [ms]} & \textbf{Maks. [ms]} & \textbf{Utracone} & \textbf{Kolejka} \\
+		\textbf{Odbiorcy} & \textbf{Tempo [1/s]} & \textbf{Mediana [ms] (zakres z~5~biegów)} & \textbf{95. perc. [ms]} & \textbf{Maks. [ms]} & \textbf{Utracone} & \textbf{Kolejka} \\
 		\midrule
-		% uzupełnić: wyniki obu serii
-		2 & 1 & & & & & \\
-		10 & 1 & & & & & \\
-		25 & 1 & & & & & \\
-		50 & 1 & & & & & \\
-		100 & 1 & & & & & \\
+		2 & 1 & 17,4 (16,7 do 17,6) & 19,2 & 36,2 & 0 & 0 \\
+		10 & 1 & 17,3 (16,4 do 17,9) & 19,3 & 34,9 & 0 & 0 \\
+		25 & 1 & 17,7 (16,9 do 18,0) & 20,4 & 40,6 & 0 & 0 \\
+		50 & 1 & 17,7 (17,3 do 17,8) & 20,4 & 41,2 & 0 & 1 \\
+		100 & 1 & 18,7 (18,3 do 18,7) & 24,4 & 84,7 & 0 & 1 \\
 		\midrule
-		25 & 5 & & & & & \\
-		25 & 10 & & & & & \\
-		25 & 20 & & & & & \\
-		25 & 50 & & & & & \\
+		25 & 5 & 8,7 (7,9 do 9,1) & 10,6 & 34,1 & 0 & 0 \\
+		25 & 10 & 8,8 (7,8 do 9,3) & 11,2 & 34,1 & 0 & 1 \\
+		25 & 20 & 8,3 (7,8 do 8,4) & 10,8 & 286,4 & 0 & 1 \\
+		25 & 50 & 7,1 (7,1 do 7,2) & 9,4 & 40,9 & 0 & 1 \\
 		\bottomrule
 	\end{tabularx}
 \end{table}
-% uzupełnić: wykres pudełkowy pierwszej serii (fig:rozklad_opoznien), liczba biegów stabilnych, czas oczekiwania w~skrzynce nadawczej w~drugiej serii i~wnioski
+
+Mediana i~95.~percentyl w~tabeli są medianami z~wartości pięciu biegów, a~maksimum i~kolejka to największe wartości ze wszystkich biegów. Wszystkie 45 biegów wykonano bez przerwania i~wszystkie były stabilne. Serwer przyjął każdą wiadomość, a~z~824~500 oczekiwanych sygnałów nie zaginął żaden.
+
+Wymaganie N2 jest spełnione. W~pierwszej serii najwyższy 95.~percentyl pojedynczego biegu wyniósł 31,2~ms, a~najdłuższe opóźnienie 84,7~ms, w~obu przypadkach przy 100 odbiorcach. Są to wartości dużo mniejsze od progu 1~s i~mieszczą się także w~granicy 0,1~s. Liczba odbiorców ma niewielki wpływ na wynik: między 2 a~100 urządzeniami mediana wzrosła o~1,3~ms. Rozkład opóźnień przedstawia rysunek~\ref{fig:rozklad_opoznien}. Pudełko obejmuje środkową połowę wiadomości, kreska w~środku oznacza medianę, a~punkty to wartości odległe od pudełka o~więcej niż półtorej jego długości.
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\textwidth]{figures/latency-distribution.pdf}
+	\caption{Rozkład opóźnienia wiadomości przy jednej wiadomości na sekundę}
+	\label{fig:rozklad_opoznien}
+\end{figure}
+
+Druga seria nie wykazała tempa, przy którym serwer przestaje nadążać. Przy 50 wiadomościach na sekundę kolejka sygnałów miała najwyżej jeden element, a~mediana opóźnienia była najniższa. Największa wartość, 286,4~ms, pochodzi z~krótkiego zatoru, który w~jednym biegu objął kilka kolejnych wiadomości. Przy jednej wiadomości na sekundę opóźnienie jest około dwa razy większe niż przy wyższym tempie. Różnica powstaje głównie w~skrzynce nadawczej, w~której wiadomość czeka wtedy 12,7~ms, a~przy tempie od 5 do 50 wiadomości na sekundę od 3,4 do 3,9~ms (mediany dla 25 odbiorców). Przyczyny nie zbadano. Może nią być oszczędzanie energii przez procesor w~przerwach między wiadomościami.
 
 Przy ocenie wyników trzeba uwzględnić ograniczenia przyjętej metody:
 \begin{itemize}
 	\item Wszystkie procesy działają na jednym komputerze. Wynik nie obejmuje opóźnień sieci, a~serwer, baza danych i~urządzenia dzielą ten sam procesor, więc przy 100 odbiorcach mierzony jest częściowo sam program pomiarowy.
+	\item W~czasie pomiaru rozgłaszania ekran komputera kilka razy się wygasił, a~system przechodził wtedy w~tryb wstrzymania, w~którym programy nadal działają. Pomiar nie został zatrzymany: przerwa między odczytami kolejki nie przekroczyła 135~ms, a~mediany opóźnień w~tym trybie i~poza nim różniły się najwyżej o~1,2~ms. W~czasie pomiaru narzutu na dostawcy \texttt{dev} działały też inne programy, między innymi przeglądarka.
 	\item LocalDB ma ograniczenia wydania Express~\cite{microsoft2026localdb}, a~serwer działa w~jednej instancji. Wyniku nie można przenosić na większe wdrożenie.
 	\item Dostawcy zmieniają modele bez zmiany ich nazwy, dlatego ocena planów opisuje dzień pomiaru.
 	\item Zestaw poleceń jest mały, w~jednym języku, a~napisał go autor systemu. Przedział ufności dotyczy tego zestawu, a~nie poleceń w~ogóle.
