@@ -156,7 +156,7 @@ code, kbd, samp, .mono { font-family: var(--font-mono); font-size: 0.9em; }
 /* page header */
 .page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-m); flex-wrap: wrap; }
 .page-header .muted { margin-top: var(--space-xs); }
-.page-actions { display: flex; flex-wrap: wrap; gap: var(--space-s); }
+.page-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-s); }
 
 /* cards and sections */
 .card {
