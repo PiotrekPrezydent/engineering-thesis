@@ -6,11 +6,14 @@ namespace Dara.Clients.Sdk.Plugins.Execution.Isolated;
 
 // a Windows job object that kills its processes when its last handle closes: one per client, every plugin process goes in
 // right after its start, so the end of the app leaves no plugin window behind, a crash of the app too (Windows closes the
-// handle then)
+// handle then). The programs a plugin opened for the user are not in it and stay open
 internal sealed class KillOnCloseJob : IDisposable
 {
     private const int ExtendedLimitInformation = 9;
     private const uint LimitKillOnJobClose = 0x2000;
+
+    // a process that a plugin process starts does not join the job; the plugin process itself cannot leave it
+    private const uint LimitSilentBreakaway = 0x1000;
 
     private IntPtr _handle;
 
@@ -28,7 +31,7 @@ internal sealed class KillOnCloseJob : IDisposable
         if (handle == IntPtr.Zero)
             throw new Win32Exception(Marshal.GetLastPInvokeError());
 
-        var limits = new ExtendedLimits { Basic = new BasicLimits { LimitFlags = LimitKillOnJobClose } };
+        var limits = new ExtendedLimits { Basic = new BasicLimits { LimitFlags = LimitKillOnJobClose | LimitSilentBreakaway } };
         if (!SetInformationJobObject(handle, ExtendedLimitInformation, ref limits, Marshal.SizeOf<ExtendedLimits>()))
         {
             var error = Marshal.GetLastPInvokeError();
