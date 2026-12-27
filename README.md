@@ -1,8 +1,106 @@
-# engineering-thesis
+# Dara
 
+Dara to rozproszony asystent AI: jednym poleceniem w języku naturalnym steruje wieloma urządzeniami naraz. Urządzenia
+łączy się w grupy, a to, co potrafią, dokładają wtyczki, czyli zwykłe biblioteki `.dll` na platformie .NET. Dodanie
+nowej wtyczki nie wymaga zmiany ani ponownego uruchomienia serwera.
+
+To repozytorium pracy inżynierskiej „Projekt i implementacja rozproszonego asystenta AI z modularną architekturą
+wtyczek” (Uniwersytet Rzeszowski). Kod jest w folderze [`Dara`](Dara), tekst pracy w pliku
+[`thesis/praca.pdf`](thesis/praca.pdf) (wersja robocza).
+
+- [Jak działa polecenie](#jak-działa-polecenie)
+- [Architektura](#architektura)
+- [Projekty](#projekty)
+- [Ograniczenia](#ograniczenia)
+- [Uruchomienie lokalne](#uruchomienie-lokalne)
+- [Konfiguracja](#konfiguracja)
+
+## Jak działa polecenie
+
+Przykład: w grupie jest komputer w kuchni z wtyczkami `Weather`, `Lights` i `Announcer`. Ktoś z grupy pisze do agenta:
+„Sprawdź pogodę w Rzeszowie, pokaż ją na ekranie w kuchni i zapal tam światło”.
+
+1. Serwer wysyła do modelu językowego polecenie razem z opisami funkcji urządzeń tej grupy.
+2. Model odpowiada wywołaniami funkcji. Serwer składa z nich cały plan i sprawdza, czy funkcje istnieją, a argumenty do
+   nich pasują:
+
+   | Krok | Urządzenie | Funkcja | Argumenty |
+   |---|---|---|---|
+   | 1 | komputer w kuchni | `Weather.GetCurrentWeather` | miejscowość: Rzeszów |
+   | 2 | komputer w kuchni | `Announcer.ShowMessage` | tekst: wynik kroku 1 |
+   | 3 | komputer w kuchni | `Lights.Switch` | pokój: kuchnia, włączone |
+
+3. Autor polecenia widzi plan w panelu i zatwierdza go albo odrzuca. Przed zatwierdzeniem żadna funkcja nie działa.
+4. Serwer zleca kroki po kolei, a urządzenie wykonuje je u siebie. Wynik kroku może być argumentem następnego, ale nie
+   wraca do modelu, więc treść odczytana z urządzenia nie dołoży do planu nowych wywołań.
+5. Panel na bieżąco pokazuje stan kroków, a na końcu odpowiedź z wynikami.
+
+## Architektura
+
+```mermaid
+flowchart TB
+    web["Panel w przeglądarce<br/>Blazor WebAssembly"]
+    subgraph device["Urządzenie użytkownika"]
+        cli["Klient konsolowy<br/>biblioteka Dara.Clients.Sdk"]
+        plugins["Wtyczki<br/>pliki .dll"]
+        cli -->|wywołuje| plugins
+    end
+    subgraph server["Serwer centralny"]
+        api["Dara.Api<br/>HTTP i hub SignalR"]
+        identity["Identity"]
+        authorization["Authorization"]
+        groups["Groups"]
+        pluginsModule["Plugins"]
+        api --> identity & authorization & groups & pluginsModule
+    end
+    storage["Serwer plików<br/>Dara.Storage.Api"]
+    llm["Model językowy<br/>usługa dostawcy"]
+    sql[("SQL Server<br/>osobna baza każdego modułu")]
+    web <-->|HTTP, SignalR| api
+    cli <-->|HTTP, SignalR| api
+    groups -->|HTTP| llm
+    pluginsModule -->|HTTP| storage
+    identity & authorization & groups & pluginsModule --> sql
+```
+
+- Serwer to modularny monolit na .NET 10: cztery moduły w jednym procesie, każdy z własną bazą. Moduły porozumiewają się
+  zdarzeniami i małymi projektami `Integration`, nie sięgają do cudzych baz.
+- Moduł ma warstwy `Domain` (reguły), `Application` (przypadki użycia), `Infrastructure` (baza, usługi zewnętrzne) i
+  `Integration` (to, co widzą inne moduły). `Infrastructure` odwołuje się do `Application`, a `Application` do `Domain`,
+  nigdy odwrotnie.
+- Serwer czyta z wtyczki tylko opis jej funkcji. Kod wtyczki działa wyłącznie na urządzeniu, w osobnym procesie.
+- SignalR przenosi sygnały o zmianach, a dane klient pobiera przez HTTP, więc zgubiony sygnał nie gubi danych.
+
+## Projekty
+
+| Folder w `Dara` | Co zawiera |
+|---|---|
+| `src/Api` | `Dara.Api` (serwer centralny, serwuje też panel) i `Dara.Storage.Api` (serwer plików wtyczek) |
+| `src/Modules` | moduły `Identity` (konta i urządzenia), `Authorization` (uprawnienia), `Groups` (grupy, agent, plany), `Plugins` (wtyczki, wydania, instalacje) |
+| `src/BuildingBlocks` | wspólne części modułów: warstwy, kolejki wiadomości, kontrola dostępu |
+| `src/Clients` | `Dara.Clients.Sdk` (biblioteka kliencka), `Dara.Clients.Cli` (klient konsolowy), `Dara.Clients.Web` (panel) |
+| `src/Shared` | `Dara.Contracts` (kontrakty HTTP i huba) i `Dara.Analyzers` (generatory kodu) |
+| `plugins` | 19 przykładowych wtyczek |
+| `tests` | testy jednostkowe i integracyjne, także na prawdziwym SQL Server LocalDB |
+| `tools` | `Dara.DevTools` (uruchamianie środowiska), `Dara.MigrationService` (migracje i dane startowe), `Dara.Measurements` (pomiary do pracy) |
+| `samples/ToolCalling` | wczesna próba wywoływania funkcji przez model, niezależna od aplikacji |
+
+## Ograniczenia
+
+- **Nie ma rejestracji kont.** Pierwsze konto powstaje przy przygotowaniu bazy przez `Dara.MigrationService`: login z
+  `ServerAdminLogin` (domyślnie `admin`), hasło z `ServerAdminPassword` w `Dara/tools/Dara.MigrationService/.env`. To
+  zwykłe konto, bez szczególnych praw. Do prób służą konta z seeda `dev`, na przykład `alice`.
+- **Wtyczka ma prawa użytkownika**, na którego koncie działa klient. Osobny proces chroni przed awarią wtyczki, a nie
+  przed złośliwym kodem, dlatego instaluj tylko wtyczki, którym ufasz.
+- **Serwer działa w jednej instancji**, bo spis połączeń i część stanu trzyma w pamięci.
+- Plan powstaje w całości przed wykonaniem i nie zmienia się w trakcie, a kroki idą po kolei.
+- Tekst odczytany z jednego urządzenia może trafić do argumentu na innym. Zatwierdzenie planu nie sprawdza tej treści.
+- Prawdziwy model językowy wymaga klucza dostawcy. Bez klucza działa dostawca `dev`, który tylko powtarza podane
+  wywołanie (opis w sekcji [Uruchomienie lokalne](#uruchomienie-lokalne)).
 ## Uruchomienie lokalne
 
-Wymagania: .NET SDK 10, Docker (Docker Desktop z kontenerami Linux) i Windows PowerShell 5.1 lub nowszy. Polecenia
+Wymagania: .NET SDK 10 lub nowszy (z nowszym także środowisko uruchomieniowe ASP.NET Core 10), Docker (Docker Desktop
+z kontenerami Linux) i Windows PowerShell 5.1 lub nowszy. Polecenia
 `dotnet` i `docker compose` poniżej działają z folderu `Dara`; skrypty w `Dara/scripts` działają z dowolnego folderu.
 Gdy Windows blokuje niepodpisane skrypty (domyślna polityka `Restricted`), uruchamiaj je przez
 `powershell -ExecutionPolicy Bypass -File Dara/scripts/<skrypt>.ps1 <argumenty>`; polityka systemu się nie zmienia.
