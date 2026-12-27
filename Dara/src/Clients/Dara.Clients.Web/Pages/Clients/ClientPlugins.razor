@@ -68,7 +68,7 @@ else
                                 <td class="tabular">@item.CurrentReleaseUploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
                                 <td class="actions">
                                     <button type="button" class="btn btn-primary btn-small" disabled="@client.IsRevoked"
-                                            @onclick="() => InstallAsync(item)">Install</button>
+                                            aria-label="@($"Install {item.Name}")" @onclick="() => InstallAsync(item)">Install</button>
                                 </td>
                             </tr>
                         }
