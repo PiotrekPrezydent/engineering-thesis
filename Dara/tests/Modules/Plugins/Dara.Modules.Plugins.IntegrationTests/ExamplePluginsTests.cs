@@ -47,4 +47,13 @@ public class ExamplePluginsTests
         var contents = Assert.IsType<AssemblyRead>(result).Contents;
         Assert.Equal(methodKeys.Order(), contents.Methods.Select(m => m.Key).Order());
     }
+
+    // the model and the person who approves the call read only the description of the method
+    [Fact]
+    public void RoomComputerTellsThatItOnlySimulatesByDefault()
+    {
+        var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Dara.Plugins.RoomComputer.documentation.json"));
+
+        Assert.All(PluginDocumentationFile.Read(bytes).Methods, method => Assert.Contains("simulated by default", method.Description));
+    }
 }
