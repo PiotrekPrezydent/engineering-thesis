@@ -213,7 +213,10 @@ internal sealed class IsolatedPluginExecutor : IPluginExecutor
             throw new TimeoutException($"the plugin process did not load the release within {LoadTimeout.TotalSeconds:0} s");
         }
 
-        return answer.Error is null ? answer.Problems : throw new InvalidDataException(answer.Error);
+        if (answer.Error is null)
+            return answer.Problems;
+
+        throw answer.IsTransient ? new IOException(answer.Error) : new InvalidDataException(answer.Error);
     }
 
     // reads the answers until the pipe ends; then the process is stopped, everything that waits for it fails and an end

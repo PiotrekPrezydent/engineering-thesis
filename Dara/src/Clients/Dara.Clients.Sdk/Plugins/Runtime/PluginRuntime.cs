@@ -321,8 +321,8 @@ internal sealed class PluginRuntime : IAsyncDisposable
     }
 
     // the target is loaded in the executor of the installation (it has no methods in the manifest before its
-    // confirmation); Confirmed when the server took it, otherwise the reason. A file that could not be fetched is no
-    // failure of the release: the server hears nothing and the next synchronization tries again
+    // confirmation); Confirmed when the server took it, otherwise the reason. A file that could not be fetched or a load
+    // that took too long is no failure of the release: the server hears nothing and the next synchronization tries again
     private async Task<(bool Confirmed, string? Error)> InstallTargetAsync(ManifestEntryResponse entry, Installation installation,
         string? knownError, CancellationToken cancellationToken)
     {
@@ -391,7 +391,7 @@ internal sealed class PluginRuntime : IAsyncDisposable
 
     // the release in the executor of the installation, after its file (the local one when its hash matches, otherwise a
     // download checked against the hash); the problems of the methods, or the reason why the release cannot run, transient
-    // when the file could not be fetched this time
+    // when the file could not be fetched or loaded this time
     private async Task<(IReadOnlyDictionary<string, string> Problems, string? Error, bool IsTransient)> LoadAsync(Installation installation,
         ManifestEntryResponse entry, string hash, IReadOnlyList<ManifestMethodResponse> methods, CancellationToken cancellationToken)
     {
@@ -419,6 +419,14 @@ internal sealed class PluginRuntime : IAsyncDisposable
                 new PluginRelease(entry.PluginInstallationId, entry.PluginName, hash, _files.PathOf(hash), methods), cancellationToken);
             installation.LoadedHash = hash;
             return (problems, null, false);
+        }
+        catch (Exception e) when (!cancellationToken.IsCancellationRequested && LoadFailure.IsTransient(e))
+        {
+            _logger.LogWarning("{Plugin} could not be loaded: {Message}", entry.PluginName, e.Message);
+            // the next try checks the file again
+            installation.LoadedHash = null;
+            AskForRetry(e);
+            return (NoProblems, $"the release could not be loaded, trying again: {e.Message}", true);
         }
         catch (Exception e) when (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {

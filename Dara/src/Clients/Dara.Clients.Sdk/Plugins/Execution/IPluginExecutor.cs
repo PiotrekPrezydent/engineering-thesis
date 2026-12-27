@@ -6,7 +6,8 @@ namespace Dara.Clients.Sdk.Plugins.Execution;
 internal interface IPluginExecutor : IAsyncDisposable
 {
     // the problems of the methods by method key (empty when all of them run); a release that cannot be loaded at all
-    // (a broken file, a process that does not start) throws and the release loaded before stays
+    // (a broken file, a process that does not start) throws and the release loaded before stays;
+    // LoadFailure says which of these errors are worth another try
     Task<IReadOnlyDictionary<string, string>> LoadAsync(PluginRelease release, CancellationToken cancellationToken);
 
     // a method that is not loaded is a failed call

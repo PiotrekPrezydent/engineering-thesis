@@ -146,7 +146,7 @@ internal sealed class PluginWorker
         catch (Exception e)
         {
             Console.WriteLine($"{Now} the release could not be loaded: {e.Message}");
-            return new ReleaseLoadedMessage(new Dictionary<string, string>(), e.Message);
+            return new ReleaseLoadedMessage(new Dictionary<string, string>(), e.Message, LoadFailure.IsTransient(e));
         }
     }
 
