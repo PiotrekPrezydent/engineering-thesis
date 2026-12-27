@@ -80,6 +80,8 @@ public sealed class GroupPrinter(ConsoleOutput output)
         {
             MessageContentKinds.Text => content.Text ?? "",
             MessageContentKinds.MemberJoined => $"member {content.MemberId} joined",
+            MessageContentKinds.MemberLeft => $"member {content.MemberId} left",
+            MessageContentKinds.MemberRemoved => $"member {content.MemberId} was removed",
             MessageContentKinds.PlanProposed => $"plan proposed: run show {content.AgentRunId}",
             MessageContentKinds.ToolCallEnded => $"tool call ended: call show {content.ToolCallId}",
             MessageContentKinds.RunEnded => $"agent run ended: run show {content.AgentRunId}",

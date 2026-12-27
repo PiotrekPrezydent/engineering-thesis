@@ -224,12 +224,17 @@
     {
         MessageContentKinds.Text => content.Text ?? "",
         MessageContentKinds.MemberJoined => $"{MemberName(content.MemberId)} joined the group.",
+        MessageContentKinds.MemberLeft => $"{MemberName(content.MemberId)} left the group.",
+        MessageContentKinds.MemberRemoved => $"{MemberName(content.MemberId)} was removed from the group.",
         MessageContentKinds.PlanProposed => "Proposed a plan. Its author approves or rejects it.",
         MessageContentKinds.ToolCallEnded => "A tool call ended.",
         MessageContentKinds.RunEnded => "The run ended.",
         _ => content.Kind
     };
 
+    // a member that is gone keeps its name only as the author of its messages
     private string MemberName(Guid? memberId) =>
-        Members.FirstOrDefault(m => m.MemberId == memberId)?.Name ?? "A member";
+        Members.FirstOrDefault(m => m.MemberId == memberId)?.Name
+        ?? messages.FirstOrDefault(m => m.Author.Name != "" && m.Author.MemberId is not null && m.Author.MemberId == memberId)?.Author.Name
+        ?? "A member";
 }
