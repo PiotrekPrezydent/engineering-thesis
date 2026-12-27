@@ -1,9 +1,9 @@
 namespace Dara.Measurements.Plans;
 
-// one class for every attempt, the first that fits from the top
+// one class for every run, the first that fits from the top; all but the first are the classes of an attempt
 public static class PlanClass
 {
-    // network, rate limit or a fault of the provider: says nothing about the model, so it is counted apart from the attempts
+    // network, rate limit or a fault of the provider: says nothing about the model, so it is no attempt and the prompt is sent again
     public const string ProviderError = "provider_error";
 
     // no plan within the time limit of the server: the user got nothing, so it is a failed attempt
@@ -15,5 +15,5 @@ public static class PlanClass
     public const string WrongArgument = "wrong_argument";
     public const string Correct = "correct";
 
-    public static readonly string[] All = [ProviderError, Timeout, NoPlan, WrongDevice, WrongFunction, StepCount, WrongArgument, Correct];
+    public static readonly string[] All = [Timeout, NoPlan, WrongDevice, WrongFunction, StepCount, WrongArgument, Correct];
 }

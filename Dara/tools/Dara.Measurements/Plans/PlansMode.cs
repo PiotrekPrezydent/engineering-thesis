@@ -20,8 +20,16 @@ public sealed class PlansMode
     public const string TimesFile = "plan-times.csv";
     public const string ExecutionsFile = "executions.csv";
 
+    public const string ErrorsFile = "provider-errors.csv";
+
     private const string ExecutionUnit = "execute";
+    public const string WarmUp = "warm-up";
+    private const int ModelCount = 2;
+    private const int Repetitions = 10;
+
+    // the limits of requests a minute are over after one wait
     private const int ProviderErrorLimit = 5;
+    private static readonly TimeSpan ProviderErrorWait = TimeSpan.FromMinutes(1);
 
     // longer than the limits of the server, ten minutes for a plan and five for a call, so the server says what went wrong
     private static readonly TimeSpan RunLimit = TimeSpan.FromMinutes(11);
@@ -31,7 +39,8 @@ public sealed class PlansMode
     {
         [PlansFile] = "run_id,provider,model,prompt_id,repetition,status,steps_json,class,started_at",
         [TimesFile] = "run_id,provider,model,prompt_id,repetition,status,failure_reason,planning_ms,input_tokens,output_tokens",
-        [ExecutionsFile] = "run_id,provider,model,prompt_id,status,failure_reason,steps_json,class,answer,planning_ms,execution_ms,started_at"
+        [ExecutionsFile] = "run_id,provider,model,prompt_id,status,failure_reason,steps_json,class,answer,planning_ms,execution_ms,started_at",
+        [ErrorsFile] = "run_id,provider,model,prompt_id,repetition,failure_reason,started_at"
     };
 
     private readonly SqlServer _sql;
@@ -39,19 +48,22 @@ public sealed class PlansMode
     private readonly SeriesFolder _series;
     private readonly AnswerKey _key;
     private readonly IReadOnlyList<ModelChoice> _models;
+    private readonly IReadOnlyList<ProviderKey> _keys;
     private readonly TimeSpan _pause;
     private readonly Dictionary<ModelChoice, Guid> _configurations = [];
     private PlanWorld _world = null!;
     private PlanJudge _judge = null!;
     private ModelChoice? _chosen;
 
-    private PlansMode(SqlServer sql, ServerStack stack, SeriesFolder series, AnswerKey key, IReadOnlyList<ModelChoice> models, TimeSpan pause)
+    private PlansMode(SqlServer sql, ServerStack stack, SeriesFolder series, AnswerKey key, IReadOnlyList<ModelChoice> models,
+        IReadOnlyList<ProviderKey> keys, TimeSpan pause)
     {
         _sql = sql;
         _stack = stack;
         _series = series;
         _key = key;
         _models = models;
+        _keys = keys;
         _pause = pause;
     }
 
@@ -64,27 +76,25 @@ public sealed class PlansMode
             throw new Refusal("--model is missing");
         if (models.Select(m => m.Name).Distinct().Count() < models.Count)
             throw new Refusal("a model is given twice");
-        if (models.Any(m => m.IsDev) && models.Count > 1)
-            throw new Refusal("dev is not a model, it goes alone and only measures the time of the server");
 
-        var isDev = models[0].IsDev;
-        var allowed = key.Prompts.Where(p => !isDev || p.Dev is not null).Select(p => p.Id).ToList();
+        var allowed = key.Prompts.Select(p => p.Id).ToList();
         var prompts = options.FindList("--prompts") ?? allowed;
         if (prompts.Except(allowed).ToList() is { Count: > 0 } unknown)
-            throw new Refusal($"no prompt {string.Join(", ", unknown)}{(isDev ? " for dev" : "")}");
+            throw new Refusal($"no prompt {string.Join(", ", unknown)}");
         if (prompts.Count == 0 || prompts.Distinct().Count() < prompts.Count)
             throw new Refusal("--prompts is empty or names a prompt twice");
 
-        var repetitions = options.FindNumber("--repetitions") ?? (isDev ? 5 : 10);
+        var repetitions = options.FindNumber("--repetitions") ?? Repetitions;
         if (repetitions == 0)
             throw new Refusal("--repetitions is at least 1");
 
         // the steps of B and C really depend on each other or on more devices, so these are the prompts worth executing
-        var executed = options.Has("--no-execute") || isDev ? [] : prompts.Where(p => key.Prompt(p).Category is "B" or "C").ToList();
+        var executed = options.Has("--no-execute") ? [] : prompts.Where(p => key.Prompt(p).Category is "B" or "C").ToList();
         var build = ServerBuild.Find();
-        var isWhole = prompts.Count == allowed.Count && repetitions == (isDev ? 5 : 10) && (isDev || models.Select(m => m.Provider).Distinct().Count() == 2 && models.Count == 2);
-        TrialRule.Check(options.Has("--trial"), build, isWhole ? [] : ["not all prompts, repetitions or two models of different providers"]);
+        var isWhole = prompts.Count == allowed.Count && repetitions == Repetitions && models.Count == ModelCount;
+        TrialRule.Check(options.Has("--trial"), build, isWhole ? [] : ["not all prompts, repetitions or two models"]);
 
+        var keys = ProviderKey.Take(models);
         var sql = SqlServer.FromEnvironment();
         var settings = SeriesSettings.Common(build, await sql.VersionAsync(cancellationToken));
         settings["models"] = new JsonArray(models.Select(m => (JsonNode)new JsonObject { ["provider"] = m.Provider, ["model"] = m.Model, ["endpoint"] = m.Endpoint }).ToArray());
@@ -101,7 +111,7 @@ public sealed class PlansMode
         series.BeginSession(args);
         await using var stack = new ServerStack(sql, build, series.Definition.Id);
         await stack.StartAsync(keepData: true, null, cancellationToken);
-        await using (var mode = new Lifetime(new PlansMode(sql, stack, series, key, models, TimeSpan.FromMilliseconds(options.FindNumber("--pause") ?? 0))))
+        await using (var mode = new Lifetime(new PlansMode(sql, stack, series, key, models, keys, TimeSpan.FromMilliseconds(options.FindNumber("--pause") ?? 0))))
             await mode.Value.MeasureAsync(cancellationToken);
 
         await stack.RemoveAsync(cancellationToken);
@@ -123,7 +133,6 @@ public sealed class PlansMode
         await PrepareModelsAsync(cancellationToken);
         await WarmUpAsync(cancellationToken);
 
-        var providerErrors = 0;
         foreach (var unit in _series.Remaining)
         {
             var parts = unit.Split(' ', 3);
@@ -134,8 +143,7 @@ public sealed class PlansMode
             if (isExecution)
                 _world.ResetData();
 
-            var run = await PlanAsync(prompt, model, cancellationToken);
-            var result = Judge(prompt, run);
+            var (run, result) = await PlanUntilAnsweredAsync(prompt, parts[1], model, cancellationToken);
             if (isExecution)
                 run = await ExecuteAsync(run, cancellationToken);
             else if (run.Status == AgentRunStatuses.AwaitingApproval)
@@ -143,10 +151,6 @@ public sealed class PlansMode
 
             await SaveAsync(unit, prompt, model, isExecution ? null : parts[1], run, result, cancellationToken);
             Console.WriteLine($"{_series.DoneCount}/{_series.Definition.Units.Count} {unit}: {run.Status}, {result}");
-
-            providerErrors = result == PlanClass.ProviderError ? providerErrors + 1 : 0;
-            if (providerErrors == ProviderErrorLimit)
-                throw new InvalidOperationException($"{providerErrors} errors of the provider in a row, the last one: {run.FailureReason}");
             if (_pause > TimeSpan.Zero)
                 await Task.Delay(_pause, cancellationToken);
         }
@@ -154,52 +158,64 @@ public sealed class PlansMode
 
     private async Task PrepareModelsAsync(CancellationToken cancellationToken)
     {
-        var keys = await WaitForKeysAsync(cancellationToken);
+        var keys = await SaveKeysAsync(cancellationToken);
         var saved = (await _world.Panel.ConfigurationsAsync(_world.UserId, cancellationToken)).Items;
-        foreach (var model in _models.Append(ModelChoice.Parse(ModelChoice.Dev)).Distinct())
+        foreach (var model in _models)
             _configurations[model] = saved.FirstOrDefault(c => c.Name == model.Name)?.AgentConfigurationId
                 ?? await _world.Panel.AddConfigurationAsync(_world.UserId, new SaveAgentConfigurationRequest(model.Name, model.Provider, model.Model,
-                    keys.GetValueOrDefault(model.Provider), model.Endpoint, ""), cancellationToken);
+                    keys.TryGetValue(model.Provider, out var key) ? key : null, model.Endpoint, ""), cancellationToken);
     }
 
-    // the first runs after a start of the server are slower and they show whether every function is there, so they cost
-    // nothing and are not saved
+    // the first run after a start of the server is slower, so every model plans one prompt that is not saved
     private async Task WarmUpAsync(CancellationToken cancellationToken)
     {
-        var dev = ModelChoice.Parse(ModelChoice.Dev);
-        foreach (var prompt in _key.Prompts.Where(p => p.Dev is not null))
+        foreach (var model in _models)
         {
-            var run = await PlanAsync(prompt, dev, cancellationToken);
-            if (Judge(prompt, run) is not PlanClass.Correct and var result)
-                throw new InvalidOperationException($"the answer key does not fit the server, {prompt.Id} on dev is {result}: {run.FailureReason}");
-
-            await _world.Author.Api.AgentRuns.RejectAsync(run.AgentRunId, cancellationToken);
+            var (run, _) = await PlanUntilAnsweredAsync(_key.Prompts[0], WarmUp, model, cancellationToken);
+            if (run.Status == AgentRunStatuses.AwaitingApproval)
+                await _world.Author.Api.AgentRuns.RejectAsync(run.AgentRunId, cancellationToken);
         }
     }
 
-    // the owner of a key types it into the panel of the measured server, so this program never sees it
-    private async Task<Dictionary<string, Guid?>> WaitForKeysAsync(CancellationToken cancellationToken)
+    // a start of the program brings the key again, so a changed one replaces the key of the start before
+    private async Task<Dictionary<string, Guid>> SaveKeysAsync(CancellationToken cancellationToken)
     {
-        var providers = _models.Where(m => !m.IsDev).Select(m => m.Provider).Distinct().ToList();
-        var keys = new Dictionary<string, Guid?>();
-        var asked = false;
-        await Wait.UntilAsync("api key in the panel", TimeSpan.FromMinutes(30), async () =>
+        var saved = (await _world.Panel.ApiKeysAsync(_world.UserId, cancellationToken)).Items;
+        var ids = new Dictionary<string, Guid>();
+        foreach (var key in _keys)
         {
-            foreach (var key in (await _world.Panel.ApiKeysAsync(_world.UserId, cancellationToken)).Items)
-                keys[key.ProviderName.ToLowerInvariant()] = key.ApiKeyId;
-
-            var missing = providers.Where(p => !keys.ContainsKey(p)).ToList();
-            if (missing.Count > 0 && !asked)
+            if (saved.FirstOrDefault(k => k.ProviderName == key.Provider) is { } old)
             {
-                var path = Path.Combine(_stack.WorkFolder, "panel.txt");
-                await File.WriteAllTextAsync(path, $"http://localhost:{_stack.Url.Port}/my/account/agent\nlogin: {ServerStack.AdminLogin}\npassword: {_stack.AdminPassword}\n", cancellationToken);
-                Console.WriteLine($"waiting up to 30 minutes for api keys of {string.Join(", ", missing)}: add them in the panel, its address and account are in {path}");
-                asked = true;
+                await _world.Panel.ChangeApiKeyAsync(_world.UserId, old.ApiKeyId, new ChangeApiKeyRequest(null, key.Value), cancellationToken);
+                ids[key.Provider] = old.ApiKeyId;
             }
+            else
+            {
+                ids[key.Provider] = await _world.Panel.AddApiKeyAsync(_world.UserId, new AddApiKeyRequest(key.Provider, key.Provider, key.Value), cancellationToken);
+            }
+        }
 
-            return missing.Count == 0;
-        }, cancellationToken, TimeSpan.FromSeconds(1));
-        return keys;
+        return ids;
+    }
+
+    // an error of the provider is not an answer of the model: it goes to a file of its own and the same prompt is sent again.
+    // Errors that do not stop, like the limit of requests a day, end the program and the unit stays for the next start
+    private async Task<(AgentRunResponse Run, string Result)> PlanUntilAnsweredAsync(PromptKey prompt, string repetition, ModelChoice model, CancellationToken cancellationToken)
+    {
+        for (var errors = 1; ; errors++)
+        {
+            var run = await PlanAsync(prompt, model, cancellationToken);
+            var result = Judge(prompt, run);
+            if (result != PlanClass.ProviderError)
+                return (run, result);
+
+            _series.Add(ErrorsFile, Csv.Row(run.AgentRunId, model.Provider, model.Model, prompt.Id, repetition, run.FailureReason, run.StartedAt));
+            Console.WriteLine($"{prompt.Id} {repetition} {model.Name}: {run.FailureReason}");
+            if (errors == ProviderErrorLimit)
+                throw new InvalidOperationException($"{errors} errors of the provider in a row, the last one: {run.FailureReason}. Start the same command again later, it goes on from here");
+
+            await Task.Delay(ProviderErrorWait, cancellationToken);
+        }
     }
 
     private async Task<AgentRunResponse> PlanAsync(PromptKey prompt, ModelChoice model, CancellationToken cancellationToken)
@@ -209,7 +225,7 @@ public sealed class PlansMode
             await api.Groups.ChooseAgentAsync(_world.GroupId, _configurations[model], cancellationToken);
         _chosen = model;
 
-        var sent = await api.Groups.SendMessageAsync(_world.GroupId, MessageChannels.Agent, model.IsDev ? prompt.Dev! : prompt.Text, cancellationToken);
+        var sent = await api.Groups.SendMessageAsync(_world.GroupId, MessageChannels.Agent, prompt.Text, cancellationToken);
         var id = sent.AgentRunId ?? throw new InvalidOperationException("a message for the agent started no run");
         var run = await WaitForAsync(id, s => s is AgentRunStatuses.AwaitingApproval or AgentRunStatuses.Completed or AgentRunStatuses.PlanGenerationFailed or AgentRunStatuses.Cancelled, cancellationToken);
         if (run.Status == AgentRunStatuses.Cancelled)

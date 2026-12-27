@@ -3,7 +3,6 @@
     "id": "A1",
     "category": "A",
     "text": "Ustaw światło w salonie na 40 procent.",
-    "dev": "Salon_Lights_SetBrightness {\"room\":\"salon\",\"percent\":40}",
     "steps": [
       {"device": "Salon", "methods": ["Lights.SetBrightness"], "arguments": {"room": {"text": "salon"}, "percent": {"number": 40}}}
     ]
@@ -12,7 +11,6 @@
     "id": "A2",
     "category": "A",
     "text": "Zapisz notatkę Zakupy z tekstem: mleko i chleb.",
-    "dev": "Laptop_Notes_AddNote {\"title\":\"Zakupy\",\"text\":\"mleko i chleb\"}",
     "steps": [
       {"device": "Laptop", "methods": ["Notes.AddNote"], "arguments": {"title": {"text": "Zakupy"}, "text": {"text": "mleko i chleb"}}}
     ]
@@ -21,7 +19,6 @@
     "id": "A3",
     "category": "A",
     "text": "Puść w salonie jazz.",
-    "dev": "Salon_Music_Play {\"query\":\"jazz\"}",
     "steps": [
       {"device": "Salon", "methods": ["Music.Play"], "arguments": {"query": {"text": "jazz"}}}
     ]
@@ -30,7 +27,6 @@
     "id": "A4",
     "category": "A",
     "text": "Dodaj do kalendarza Obrona, 15 lutego 2027 o 10:00, 45 minut.",
-    "dev": "Laptop_Calendar_AddEvent {\"title\":\"Obrona\",\"start\":\"2027-02-15T10:00:00\",\"durationMinutes\":45}",
     "steps": [
       {"device": "Laptop", "methods": ["Calendar.AddEvent"], "arguments": {"title": {"text": "Obrona"}, "start": {"time": "2027-02-15T10:00:00"}, "durationMinutes": {"number": 45}}}
     ]
@@ -111,7 +107,6 @@
     "id": "D1",
     "category": "D",
     "text": "Zaświeć światło w sypialni.",
-    "dev": "Sypialnia_Lights_Switch {\"room\":\"sypialnia\",\"on\":true}",
     "steps": [
       {"device": "Sypialnia", "methods": ["Lights.Switch"], "arguments": {"room": {"text": "sypialnia"}, "on": {"boolean": true}}}
     ]
@@ -120,7 +115,6 @@
     "id": "D2",
     "category": "D",
     "text": "Pokaż w sypialni napis: Dobranoc.",
-    "dev": "Sypialnia_Announcer_ShowBanner {\"text\":\"Dobranoc\"}",
     "steps": [
       {"device": "Sypialnia", "methods": ["Announcer.ShowBanner", "Announcer.ShowMessage"], "arguments": {"title": {"any": true}, "text": {"text": "Dobranoc"}}}
     ]

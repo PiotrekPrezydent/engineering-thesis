@@ -113,6 +113,13 @@ public sealed class SeriesFolder : IDisposable
         SaveState();
     }
 
+    // a row about something that happened next to the units, it finishes none of them
+    public void Add(string name, string row)
+    {
+        _files[name].Append(row);
+        SaveState();
+    }
+
     // the rows first, the state after them: a crash in between leaves rows that the next start cuts off
     public void Complete(string unit, IReadOnlyDictionary<string, string> rows)
     {

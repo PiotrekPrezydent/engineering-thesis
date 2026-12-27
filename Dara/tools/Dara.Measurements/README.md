@@ -40,27 +40,27 @@ build and the same computer.
 ## Quality of plans
 
 ```powershell
-& $measure plans --model <provider>:<model> --model <provider>:<model> --out C:\repositories\engineering-thesis\thesis\data\plans
-& $measure plans --model dev --out C:\repositories\engineering-thesis\thesis\data\plans-dev
+$env:GEMINI_API_KEY = '<key>'
+& $measure plans --model google:gemini-3.5-flash-lite --model google:gemini-3.1-flash-lite --pause 6000 --out C:\repositories\engineering-thesis\thesis\data\plans
 ```
 
-- The first command makes 20 prompts x 10 repetitions x 2 models of different providers in a random order, then executes
-  the prompts of the categories B and C once with each model. The second one makes 30 plans without a model, so it shows
-  the time that the system itself needs.
+- 20 prompts x 10 repetitions x 2 models in a random order, then the prompts of the categories B and C are executed once
+  with each model. The models may have one provider.
 - An OpenAI compatible server has its address after the name: `openai:model@https://host/v1`.
-- The program takes no key. When one is missing, it waits up to 30 minutes and names a file with the address and the
-  account of the panel of the measured server: add the key there. The key lies encrypted in the databases of the series
-  and disappears with them.
+- The key comes from the environment of the process: `GEMINI_API_KEY` for `google`, `OPENAI_API_KEY` for `openai`. The program
+  never prints it or writes it to the results. It lies encrypted in the databases of the series and disappears with them.
+- Every start plans one prompt with every model without saving it, because the first plan after a start is slower.
 - One attempt sends about two requests of 27 thousand characters, most of them the descriptions of the functions, so about
   13 thousand input tokens; 200 attempts are about 2.7 million input tokens for a model. The answers are short, unless the
   model thinks before them. Try `--repetitions 1 --trial` first and read the tokens in the report.
 - `--pause <ms>` waits between the attempts, for a provider with a limit of requests a minute. It does not change a result,
-  so it may differ after a resume.
-- Five errors of the provider in a row (network, limit of requests, fault of the provider) stop the program. Wait or fix the
-  reason and start the same command again.
+  so it may differ after a resume. 6000 keeps two requests of an attempt under 15 a minute.
+- An error of the provider (network, limit of requests, fault of the provider) is not an attempt. It goes to
+  `provider-errors.csv` and the same prompt is sent again after a minute. Five in a row stop the program, for example when the
+  limit of a day is used up. Start the same command again later: it goes on with the attempt that got no answer.
 - The prompts with the expected steps are in `Plans/prompts.json`.
 
-Files: `plans.csv` (one row for an attempt), `plan-times.csv` (time and tokens), `executions.csv`.
+Files: `plans.csv` (one row for an attempt), `plan-times.csv` (time and tokens), `executions.csv`, `provider-errors.csv`.
 
 ## Latency of the hub
 
@@ -101,7 +101,7 @@ Writes to the folder `analysis` of the series: `summary.md` with the tables, `cl
 plans), `runs.csv` and `boxplot.csv` (latency). It can be started again at any time, also in the middle of a series.
 
 - Share of right plans with the 95% interval of Wilson; pass^k is C(c,k)/C(n,k) averaged over the prompts. Errors of the
-  provider are counted apart and are not attempts. A plan that did not come within the limit of the server (60 s) is a
+  provider are counted apart, they are not attempts and their prompts were sent again. A plan that did not come within the limit of the server (60 s) is a
   failed attempt, `timeout`, and stays in the median and p95 of the time of planning.
 - The interval of Wilson assumes independent attempts, and these repeat 20 prompts. It is about repeating the same prompts,
   not about other ones: for a fixed set the spread of the share is never larger than Wilson takes.
@@ -118,7 +118,7 @@ plans), `runs.csv` and `boxplot.csv` (latency). It can be started again at any t
 the program does not write a trial to `thesis/data`.
 
 ```powershell
-& $measure plans --model dev --repetitions 1 --trial --out $work\trial\plans
+& $measure plans --model google:gemini-3.5-flash-lite --prompts A1,B1 --repetitions 1 --trial --out $work\trial\plans
 & $measure hub --points 2@1,5@10 --runs 1 --messages 40 --warm-up 5 --trial --out $work\trial\hub
 ```
 

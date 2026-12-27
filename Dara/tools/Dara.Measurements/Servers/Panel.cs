@@ -7,8 +7,8 @@ using Dara.Contracts.Identity.Routes;
 
 namespace Dara.Measurements.Servers;
 
-// what the server allows only to a person signed in to the panel and never to a device: codes for new devices, the list
-// of api keys and the models of the account. The cookie of the panel is Secure, so over http it is sent by hand
+// what the server allows only to a person signed in to the panel and never to a device: codes for new devices, the api
+// keys and the models of the account. The cookie of the panel is Secure, so over http it is sent by hand
 public sealed class Panel : IDisposable
 {
     private readonly HttpClient _http;
@@ -34,6 +34,17 @@ public sealed class Panel : IDisposable
     public Task<ListResponse<ApiKeyResponse>> ApiKeysAsync(Guid userId, CancellationToken cancellationToken)
     {
         return GetAsync<ApiKeyResponse>(AgentOwnerRoutes.ApiKeys(userId), cancellationToken);
+    }
+
+    public async Task<Guid> AddApiKeyAsync(Guid userId, AddApiKeyRequest key, CancellationToken cancellationToken)
+    {
+        return (await PostAsync<AddApiKeyResponse>(AgentOwnerRoutes.ApiKeys(userId), key, cancellationToken)).ApiKeyId;
+    }
+
+    public async Task ChangeApiKeyAsync(Guid userId, Guid apiKeyId, ChangeApiKeyRequest key, CancellationToken cancellationToken)
+    {
+        using var response = await _http.PatchAsJsonAsync(AgentOwnerRoutes.ApiKey(userId, apiKeyId), key, cancellationToken);
+        await CheckAsync(response, cancellationToken);
     }
 
     public Task<ListResponse<AgentConfigurationResponse>> ConfigurationsAsync(Guid userId, CancellationToken cancellationToken)

@@ -20,8 +20,7 @@ public sealed record AnswerKey(IReadOnlyList<PromptKey> Prompts, string Hash)
     public PromptKey Prompt(string id) => Prompts.FirstOrDefault(p => p.Id == id) ?? throw new Refusal($"no prompt {id} in the answer key");
 }
 
-// Dev: the same request in the form of the dev provider, which makes one call at most
-public sealed record PromptKey(string Id, string Category, string Text, IReadOnlyList<StepKey> Steps, string? Dev = null);
+public sealed record PromptKey(string Id, string Category, string Text, IReadOnlyList<StepKey> Steps);
 
 // any of Methods is correct; an argument outside Arguments must be absent or have its default value
 public sealed record StepKey(string Device, IReadOnlyList<string> Methods, IReadOnlyDictionary<string, ArgumentKey> Arguments);
