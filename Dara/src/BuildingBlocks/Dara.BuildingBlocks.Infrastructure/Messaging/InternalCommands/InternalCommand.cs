@@ -16,7 +16,7 @@ public class InternalCommand : RetryableMessage
     // ReSharper disable once EntityFramework.ModelValidation.UnlimitedStringLength
     public string Data { get; private set; }
 
-    // order of the queue; unique and increasing in a process
+    // order of the queue; unique and increasing in a process, so it is not always the time of the clock
     public DateTime EnqueuedAt { get; private set; }
 
     // commands with the same key run one after another (IOrderedInternalCommand), null = no order
@@ -25,8 +25,9 @@ public class InternalCommand : RetryableMessage
     // commands of one group share its limit (IConcurrencyLimitedInternalCommand), null = no group
     public string? ConcurrencyGroup { get; private set; }
 
-    public InternalCommand(Guid id, DateTime enqueuedAt, string type, string data, string? orderingKey, string? concurrencyGroup)
-        : base(enqueuedAt)
+    // ready at once by the clock; the place in the queue may be ahead of it when the clock went back
+    public InternalCommand(Guid id, DateTime now, DateTime enqueuedAt, string type, string data, string? orderingKey, string? concurrencyGroup)
+        : base(now)
     {
         Id = id;
         EnqueuedAt = enqueuedAt;

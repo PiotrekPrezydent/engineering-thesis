@@ -40,7 +40,8 @@ public class InternalCommandScheduler : IInternalCommandScheduler
         var orderingKey = (command as IOrderedInternalCommand)?.OrderingKey;
         var concurrencyGroup = (command as IConcurrencyLimitedInternalCommand)?.ConcurrencyGroup;
 
-        var internalCommand = new InternalCommand(Guid.NewGuid(), NextEnqueuedAt(), typeName, data, orderingKey, concurrencyGroup);
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var internalCommand = new InternalCommand(Guid.NewGuid(), now, NextEnqueuedAt(now), typeName, data, orderingKey, concurrencyGroup);
         _context.Set<InternalCommand>().Add(internalCommand);
 
         // a signal before the save would wake a worker that finds nothing and sleeps until its timeout
@@ -58,14 +59,12 @@ public class InternalCommandScheduler : IInternalCommandScheduler
         _signal.Notify();
     }
 
-    private DateTime NextEnqueuedAt()
+    private static DateTime NextEnqueuedAt(DateTime now)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime.Ticks;
-
         while (true)
         {
             var last = Interlocked.Read(ref _lastEnqueuedTicks);
-            var next = Math.Max(now, last + 1);
+            var next = Math.Max(now.Ticks, last + 1);
 
             if (Interlocked.CompareExchange(ref _lastEnqueuedTicks, next, last) == last)
                 return new DateTime(next, DateTimeKind.Utc);

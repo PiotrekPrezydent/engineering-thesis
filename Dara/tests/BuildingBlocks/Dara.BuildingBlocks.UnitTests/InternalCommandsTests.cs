@@ -88,7 +88,7 @@ public class InternalCommandsTests
     {
         await using var module = new TestModule();
         var id = Guid.NewGuid();
-        await module.SaveAsync(new InternalCommand(id, DateTime.UtcNow, type, data, null, null));
+        await module.SaveAsync(new InternalCommand(id, DateTime.UtcNow, DateTime.UtcNow, type, data, null, null));
 
         await module.StartAsync<InternalCommandsBackgroundWorker>();
         await Eventually.WaitUntilAsync(async () => (await ReadAsync()).Attempts > 0, "the unreadable command tried");
@@ -275,6 +275,20 @@ public class InternalCommandsTests
         var commands = await module.ReadAsync(db => db.InternalCommands.AsNoTracking().OrderBy(c => c.EnqueuedAt).ToListAsync());
         Assert.Equal(names, commands.Select(c => JsonSerializer.Deserialize<EffectCommand>(c.Data)!.Name));
         Assert.Equal(names.Count, commands.Select(c => c.EnqueuedAt).Distinct().Count());
+    }
+
+    // the order of the queue never goes back in a process, the time of a command does
+    [Fact]
+    public async Task CommandQueuedAfterTheClockWentBackDoesNotWaitForTheOldTime()
+    {
+        await using var ahead = new TestModule(clock: new FakeTimeProvider(DateTimeOffset.UtcNow.AddDays(1)));
+        await ahead.EnqueueAsync(new EffectCommand("queued tomorrow"));
+        await using var module = new TestModule(clock: new FakeTimeProvider(DateTimeOffset.UtcNow));
+        await module.StartAsync<InternalCommandsBackgroundWorker>();
+
+        await module.EnqueueAsync(new EffectCommand("queued now"));
+
+        await module.WaitUntilProcessedAsync("queued now");
     }
 
     private static ModuleMessagingConfiguration WithAttempts(int maxAttempts)
