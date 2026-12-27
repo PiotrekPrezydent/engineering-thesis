@@ -97,6 +97,7 @@ flowchart TB
 - Tekst odczytany z jednego urządzenia może trafić do argumentu na innym. Zatwierdzenie planu nie sprawdza tej treści.
 - Prawdziwy model językowy wymaga klucza dostawcy. Bez klucza działa dostawca `dev`, który tylko powtarza podane
   wywołanie (opis w sekcji [Uruchomienie lokalne](#uruchomienie-lokalne)).
+
 ## Uruchomienie lokalne
 
 Wymagania: .NET SDK 10 lub nowszy (z nowszym także środowisko uruchomieniowe ASP.NET Core 10), Docker (Docker Desktop
