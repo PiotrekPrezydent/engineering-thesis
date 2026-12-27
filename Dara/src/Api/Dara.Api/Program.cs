@@ -74,6 +74,7 @@ public class Program
     {
         // first: the address and the scheme of the caller count in everything below
         app.UseForwardedHeaders();
+        app.UseSecurityHeaders();
         app.UseExceptionHandler();
         app.UseStatusCodePages();
         app.UseAuthentication();
