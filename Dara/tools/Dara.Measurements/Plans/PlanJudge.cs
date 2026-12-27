@@ -9,18 +9,27 @@ public sealed record PlannedStep(int Number, string Device, string Method, JsonE
 // wrong reference
 public sealed class PlanJudge(IReadOnlyDictionary<(string Device, string Method, string Parameter), string?> defaults)
 {
-    // the reasons of the server that come from the provider, everything else says that the model made no valid plan
-    public static bool IsProviderError(string reason)
+    // the class of a run without a plan, by the reason of the server; what is not named here is a fault of the model
+    public static string ClassOfFailure(string reason)
     {
-        return reason.StartsWith("the model provider failed", StringComparison.Ordinal)
-            || reason.StartsWith("the model did not finish the plan within", StringComparison.Ordinal) && reason.EndsWith(" s", StringComparison.Ordinal);
+        if (reason is "the model provider failed" or "the model provider cannot be reached" or "the model provider refused the request because of its limits")
+            return PlanClass.ProviderError;
+
+        // the other limit of the server, of responses, ends with that word
+        return reason.StartsWith("the model did not finish the plan within", StringComparison.Ordinal) && reason.EndsWith(" s", StringComparison.Ordinal)
+            ? PlanClass.Timeout
+            : PlanClass.NoPlan;
     }
 
-    // a mistake of the setup and not a result: a missing key, a name nobody knows
+    // not a result: a missing or refused key, a name nobody knows, tools that the server cannot describe or a server that
+    // gave up on the run itself
     public static bool IsSetupError(string reason)
     {
-        return reason.StartsWith("unknown model provider", StringComparison.Ordinal) || reason.Contains("api key", StringComparison.OrdinalIgnoreCase)
-            && !IsProviderError(reason) || reason.Contains("has no model name", StringComparison.Ordinal);
+        return reason.StartsWith("unknown model provider", StringComparison.Ordinal)
+            || reason.Contains("api key", StringComparison.OrdinalIgnoreCase)
+            || reason.Contains("has no model name", StringComparison.Ordinal)
+            || reason.Contains("cannot be described to the model", StringComparison.Ordinal)
+            || reason == "the server did not get a plan in time";
     }
 
     public string Judge(PromptKey prompt, IReadOnlyList<PlannedStep> plan)

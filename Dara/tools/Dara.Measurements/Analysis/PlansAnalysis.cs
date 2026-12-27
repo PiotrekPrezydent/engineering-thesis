@@ -5,7 +5,7 @@ using Dara.Measurements.Plans;
 namespace Dara.Measurements.Analysis;
 
 // how often the plan is right, for every model and category. An error of the provider says nothing about the plan, so
-// it is not an attempt in the shares; the reports count it in a column of its own
+// it is not an attempt in the shares; the reports count it in a column of its own. A plan that came too late is a failed attempt
 public static class PlansAnalysis
 {
     private static readonly (string Id, string Name)[] Categories =
@@ -28,10 +28,11 @@ public static class PlansAnalysis
                 .Select(c => QualityRow(c.Name, own.Where(a => a.Category == c.Id).ToList()))
                 .Append(QualityRow("Razem", own));
             report.Table($"Poprawność planów: {model}",
-                ["Kategoria", "Próby", "Poprawne", "Odsetek i przedział 95%", "pass^1", "pass^3", "pass^5", "Polecenia zawsze poprawne", "Błędy dostawcy"], rows);
+                ["Kategoria", "Próby", "Poprawne", "Odsetek i przedział 95%", "pass^1", "pass^3", "pass^5", "Polecenia zawsze poprawne", "Przekroczony czas", "Błędy dostawcy"], rows);
         }
 
-        report.Line("Próby nie obejmują błędów dostawcy. pass^k liczą tylko polecenia z co najmniej k próbami.");
+        report.Line("Przekroczony czas to brak planu w limicie serwera i liczy się jako nieudana próba. Błędy dostawcy (sieć, limit zapytań, awaria) są poza próbami. pass^k liczą tylko polecenia z co najmniej k próbami.");
+        report.Line("Przedział Wilsona zakłada niezależne próby, a próby to powtórzenia tych samych poleceń. Dotyczy więc powtarzania tego zestawu poleceń, a nie innych poleceń; różnice między poleceniami pokazują pass^k i kolumna poleceń zawsze poprawnych.");
 
         var classes = new StringBuilder("model,category,class,count,attempts\n");
         foreach (var model in models)
@@ -45,7 +46,7 @@ public static class PlansAnalysis
         report.Table("Klasy prób (dane wykresu są w classes.csv)", ["Model", .. PlanClass.All],
             models.Select(m => new[] { m }.Concat(PlanClass.All.Select(c => $"{attempts.Count(a => a.Model == m && a.Class == c)}")).ToArray()));
 
-        WriteTimes(report, read, models, attempts.Where(a => a.Class == PlanClass.ProviderError).Select(a => a.RunId).ToHashSet());
+        WriteTimes(report, read, models, attempts.ToDictionary(a => a.RunId, a => a.Class));
         WriteExecutions(report, read);
         return [("classes.csv", classes.ToString())];
     }
@@ -66,7 +67,7 @@ public static class PlansAnalysis
             share = $"{Percent(value)}% ({Percent(low)}-{Percent(high)})";
         }
 
-        return [name, $"{attempts.Count}", $"{correct}", share, Pass(1), Pass(3), Pass(5), $"{always} z {all.Select(a => a.Prompt).Distinct().Count()}", $"{all.Count - attempts.Count}"];
+        return [name, $"{attempts.Count}", $"{correct}", share, Pass(1), Pass(3), Pass(5), $"{always} z {all.Select(a => a.Prompt).Distinct().Count()}", $"{attempts.Count(a => a.Class == PlanClass.Timeout)}", $"{all.Count - attempts.Count}"];
 
         string Percent(double value) => Report.Number(value * 100);
 
@@ -77,28 +78,30 @@ public static class PlansAnalysis
         }
     }
 
-    private static void WriteTimes(Report report, Func<string, IEnumerable<IReadOnlyDictionary<string, string>>> read, List<string> models, HashSet<string> providerErrors)
+    private static void WriteTimes(Report report, Func<string, IEnumerable<IReadOnlyDictionary<string, string>>> read, List<string> models, Dictionary<string, string> classes)
     {
         var rows = read(PlansMode.TimesFile).ToList();
-        report.Table("Koszt planowania", ["Model", "Próby", "Planowanie, mediana [s]", "Planowanie, p95 [s]", "Tokeny wejścia, średnia", "Tokeny wyjścia, średnia", "Błędy dostawcy (poza statystyką)"],
+        report.Table("Koszt planowania", ["Model", "Próby", "Planowanie, mediana [s]", "Planowanie, p95 [s]", "Tokeny wejścia, średnia", "Tokeny wyjścia, średnia", "Przekroczony czas", "Błędy dostawcy (poza statystyką)"],
             models.Select(model =>
             {
                 var own = rows.Where(r => $"{r["provider"]}:{r["model"]}" == model).ToList();
-                var counted = own.Where(r => !providerErrors.Contains(r["run_id"])).ToList();
+                var counted = own.Where(r => classes[r["run_id"]] != PlanClass.ProviderError).ToList();
+                var finished = counted.Where(r => classes[r["run_id"]] != PlanClass.Timeout).ToList();
                 var times = counted.Select(r => Csv.Number(r["planning_ms"])).OfType<double>().Order().ToList();
                 return new[]
                 {
                     model, $"{times.Count}", times.Count == 0 ? "-" : Report.Number(Statistics.Median(times) / 1000, "0.000"),
                     times.Count == 0 ? "-" : Report.Number(Statistics.NearestRank(times, 95) / 1000, "0.000"),
-                    Mean("input_tokens"), Mean("output_tokens"), $"{own.Count - counted.Count}"
+                    Mean("input_tokens"), Mean("output_tokens"), $"{counted.Count - finished.Count}", $"{own.Count - counted.Count}"
                 };
 
                 string Mean(string column)
                 {
-                    var values = counted.Select(r => Csv.Number(r[column])).OfType<double>().ToList();
+                    var values = finished.Select(r => Csv.Number(r[column])).OfType<double>().ToList();
                     return values.Count == 0 || model.StartsWith("dev:", StringComparison.Ordinal) ? "nie dotyczy" : Report.Number(values.Average(), "0");
                 }
             }));
+        report.Line("Próba z przekroczonym czasem wchodzi do mediany i p95 z czasem do przerwania, więc jej prawdziwy czas byłby dłuższy. Średnie tokenów jej nie obejmują, bo serwer nie zna tokenów przerwanej odpowiedzi.");
     }
 
     private static void WriteExecutions(Report report, Func<string, IEnumerable<IReadOnlyDictionary<string, string>>> read)

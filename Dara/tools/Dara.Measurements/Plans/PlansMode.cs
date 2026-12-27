@@ -22,7 +22,9 @@ public sealed class PlansMode
 
     private const string ExecutionUnit = "execute";
     private const int ProviderErrorLimit = 5;
-    private static readonly TimeSpan RunLimit = TimeSpan.FromMinutes(3);
+
+    // longer than the limits of the server, ten minutes for a plan and five for a call, so the server says what went wrong
+    private static readonly TimeSpan RunLimit = TimeSpan.FromMinutes(11);
     private static readonly JsonSerializerOptions StepsJson = new(JsonSerializerDefaults.Web) { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     private static readonly Dictionary<string, string> Headers = new()
@@ -209,7 +211,9 @@ public sealed class PlansMode
 
         var sent = await api.Groups.SendMessageAsync(_world.GroupId, MessageChannels.Agent, model.IsDev ? prompt.Dev! : prompt.Text, cancellationToken);
         var id = sent.AgentRunId ?? throw new InvalidOperationException("a message for the agent started no run");
-        var run = await WaitForAsync(id, s => s is AgentRunStatuses.AwaitingApproval or AgentRunStatuses.Completed or AgentRunStatuses.PlanGenerationFailed, cancellationToken);
+        var run = await WaitForAsync(id, s => s is AgentRunStatuses.AwaitingApproval or AgentRunStatuses.Completed or AgentRunStatuses.PlanGenerationFailed or AgentRunStatuses.Cancelled, cancellationToken);
+        if (run.Status == AgentRunStatuses.Cancelled)
+            throw new InvalidOperationException($"the server cancelled the run: {run.FailureReason}");
         _world.CheckTools(run);
         if (run.ModelName != model.Model || !string.Equals(run.ProviderName, model.Provider, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException($"the run went to {run.ProviderName}:{run.ModelName} instead of {model.Name}");
@@ -244,7 +248,7 @@ public sealed class PlansMode
     private string Judge(PromptKey prompt, AgentRunResponse run)
     {
         if (run.Status == AgentRunStatuses.PlanGenerationFailed)
-            return PlanJudge.IsProviderError(run.FailureReason ?? "") ? PlanClass.ProviderError : PlanClass.NoPlan;
+            return PlanJudge.ClassOfFailure(run.FailureReason ?? "");
 
         return _judge.Judge(prompt, _world.StepsOf(run));
     }
