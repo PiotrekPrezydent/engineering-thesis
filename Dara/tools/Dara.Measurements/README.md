@@ -56,7 +56,8 @@ build and the same computer.
   model thinks before them. Try `--repetitions 1 --trial` first and read the tokens in the report.
 - `--pause <ms>` waits between the attempts, for a provider with a limit of requests a minute. It does not change a result,
   so it may differ after a resume.
-- Five errors of the provider in a row stop the program. Wait or fix the reason and start the same command again.
+- Five errors of the provider in a row (network, limit of requests, fault of the provider) stop the program. Wait or fix the
+  reason and start the same command again.
 - The prompts with the expected steps are in `Plans/prompts.json`.
 
 Files: `plans.csv` (one row for an attempt), `plan-times.csv` (time and tokens), `executions.csv`.
@@ -67,10 +68,10 @@ Files: `plans.csv` (one row for an attempt), `plan-times.csv` (time and tokens),
 & $measure hub --out C:\repositories\engineering-thesis\thesis\data\hub
 ```
 
-- About 2.5 hours: 2 hours of messages and 45 starts of the server.
+- About 2.5 hours: 2.1 hours of messages with their warm-up and 45 starts of the server.
 - 9 settings x 5 runs in a random order: 2, 10, 25, 50 and 100 clients at 1 message a second, then 25 clients at 5, 10, 20
-  and 50 a second. Every run has a fresh start of the server and fresh databases, 30 messages of warm-up that are not
-  saved, and 200 measured ones or as many as one minute has.
+  and 50 a second. Every run has a fresh start of the server and fresh databases, 30 seconds of warm-up at its own rate
+  whose messages are not saved, and 200 measured messages or as many as one minute has.
 - The moments of sending are planned before the first message. A slow answer does not move the next message, and latency
   counts from the planned moment.
 - A signal that did not come within 10 s after the last message is lost: an empty `received_ms`. A message that the server
@@ -100,9 +101,15 @@ Writes to the folder `analysis` of the series: `summary.md` with the tables, `cl
 plans), `runs.csv` and `boxplot.csv` (latency). It can be started again at any time, also in the middle of a series.
 
 - Share of right plans with the 95% interval of Wilson; pass^k is C(c,k)/C(n,k) averaged over the prompts. Errors of the
-  provider are counted apart and are not attempts.
+  provider are counted apart and are not attempts. A plan that did not come within the limit of the server (60 s) is a
+  failed attempt, `timeout`, and stays in the median and p95 of the time of planning.
+- The interval of Wilson assumes independent attempts, and these repeat 20 prompts. It is about repeating the same prompts,
+  not about other ones: for a fixed set the spread of the share is never larger than Wilson takes.
 - A message is as late as its last receiver. A lost one is infinitely late. p95 is the nearest rank. A setting has the median
   of the medians and of the p95 of its runs, and the largest maximum and queue.
+- The medians of the first and the last quarter of the messages of a run show whether the latency was steady: at most 20%
+  apart is. A fall in all runs of a setting says that the warm-up was too short, a rise that the server does not keep up, and
+  a change in one run usually that the computer was busy with something else.
 - The whiskers of the box plot end at the last value within 1.5 of the height of the box.
 
 ## Trials
@@ -112,10 +119,10 @@ the program does not write a trial to `thesis/data`.
 
 ```powershell
 & $measure plans --model dev --repetitions 1 --trial --out $work\trial\plans
-& $measure hub --points 2@1,5@10 --runs 1 --messages 30 --warm-up 5 --trial --out $work\trial\hub
+& $measure hub --points 2@1,5@10 --runs 1 --messages 40 --warm-up 5 --trial --out $work\trial\hub
 ```
 
-`--points` are clients@messages a second.
+`--points` are clients@messages a second, `--warm-up` is in seconds.
 
 ## What it does not measure
 
