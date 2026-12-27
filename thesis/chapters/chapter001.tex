@@ -21,31 +21,31 @@ Projekt opiera się na dwóch założeniach. Sposób ich sprawdzenia na działaj
 
 \section{Problem i~wyzwania techniczne}
 \label{sec:problem_badawczy}
-Problem podjęty w~pracy można sformułować jako pytanie: jak zbudować system, w~którym jedno polecenie w~języku naturalnym uruchamia funkcje na wielu urządzeniach, jeżeli serwer nie zna tych funkcji z~góry, a~ich kod wykonuje się poza nim. Odpowiedź wymaga rozwiązania problemów architektury oprogramowania, komunikacji sieciowej oraz współpracy z~modelami językowymi. Podzielono je na trzy grupy opisane poniżej. Przyjęte rozwiązania przedstawiają rozdziały \ref{cha:projektowanie} i~\ref{cha:implementacja}.
+Problem podjęty w~pracy można sformułować jako pytanie: jak zbudować system, w~którym jedno polecenie w~języku naturalnym uruchamia funkcje na wielu urządzeniach, jeżeli serwer nie zna tych funkcji z~góry, a~ich kod wykonuje się poza nim. Odpowiedź dotyczy architektury oprogramowania, komunikacji sieciowej i~współpracy z~modelami językowymi, a~przyjęte rozwiązania opisują rozdziały \ref{cha:projektowanie} i~\ref{cha:implementacja}.
 
 \subsection{Zamknięte ekosystemy i~uzależnienie od dostawcy}
 \label{subsec:vendor_lock_in}
-Pierwszym wyzwaniem jest opracowanie mechanizmu rozszerzeń, który nie zależy od producenta urządzenia ani od dostawcy asystenta. Platforma .NET pozwala na dynamiczne ładowanie skompilowanych bibliotek (plików \texttt{.dll}) w~czasie działania programu~\cite{microsoft2026plugins}, co umożliwia dołączanie nowych funkcji bez ponownej kompilacji aplikacji klienckiej. Trzeba przy tym rozstrzygnąć, jak serwer ma poznać funkcje wtyczki, skoro nie uruchamia jej kodu, w~jaki sposób wtyczka i~jej kolejne wersje mają trafiać na urządzenia oraz jak ograniczyć skutki błędu w~obcym kodzie. Ostatnie pytanie jest istotne, ponieważ mechanizm ładowania bibliotek w~.NET nie stanowi granicy bezpieczeństwa: załadowany kod ma wszystkie uprawnienia procesu~\cite{microsoft2026alcapi}.
+Pierwszym wyzwaniem jest opracowanie mechanizmu rozszerzeń, który nie zależy od producenta urządzenia ani od dostawcy asystenta. Platforma .NET pozwala na dynamiczne ładowanie skompilowanych bibliotek (plików \texttt{.dll}) w~czasie działania programu~\cite{microsoft2026plugins}, co umożliwia dołączanie nowych funkcji bez ponownej kompilacji aplikacji klienckiej. Trzeba przy tym rozstrzygnąć, jak serwer ma poznać funkcje wtyczki, skoro nie uruchamia jej kodu, w~jaki sposób wtyczka i~jej kolejne wersje mają trafiać na urządzenia oraz jak ograniczyć skutki błędu w~obcym kodzie. Mechanizm ładowania bibliotek w~.NET nie stanowi bowiem granicy bezpieczeństwa: załadowany kod ma wszystkie uprawnienia procesu~\cite{microsoft2026alcapi}.
 
 \subsection{Zarządzanie rozproszonym stanem i~komunikacją w~czasie rzeczywistym}
 \label{subsec:zarzadzanie_stanem}
-System wymaga utrzymywania dwukierunkowej komunikacji między serwerem a~wieloma klientami oraz obsługi dynamicznych zmian stanu, takich jak odłączenie urządzenia czy zmiana zestawu wtyczek. Wyzwaniem technicznym w~tym obszarze jest dobór protokołu czasu rzeczywistego, który pozwoli przekazać wywołanie funkcji z~serwera do konkretnego urządzenia, a~następnie odebrać wynik jego wykonania. W~systemie rozproszonym awarie są częściowe: jedno urządzenie może przestać odpowiadać, gdy pozostałe działają poprawnie~\cite{vansteen2023distributed}. Należało więc ustalić, co dzieje się z~poleceniem, gdy urządzenie straci połączenie w~trakcie wykonywania zadania, oraz jak zachować spójność danych między częściami serwera, które przetwarzają to samo polecenie w~różnym czasie.
+System wymaga utrzymywania dwukierunkowej komunikacji między serwerem a~wieloma klientami oraz obsługi dynamicznych zmian stanu, takich jak odłączenie urządzenia czy zmiana zestawu wtyczek. Wyzwaniem jest dobór protokołu czasu rzeczywistego, który pozwoli przekazać wywołanie funkcji do konkretnego urządzenia i~odebrać jego wynik. W~systemie rozproszonym awarie są częściowe: jedno urządzenie może przestać odpowiadać, gdy pozostałe działają poprawnie~\cite{vansteen2023distributed}. Należało więc ustalić, co dzieje się z~poleceniem, gdy urządzenie straci połączenie w~trakcie wykonywania zadania, oraz jak zachować spójność danych między częściami serwera, które przetwarzają to samo polecenie w~różnym czasie.
 
 \subsection{Współpraca z~modelami językowymi różnych dostawców}
 \label{subsec:abstrakcja_llm}
 Współczesne duże modele językowe różnią się interfejsami API oraz formatami obsługi wywoływania funkcji~\cite{anthropic2026tool, google2026function, openai2026function}. Model nie wykonuje przy tym funkcji samodzielnie, lecz zwraca jej nazwę i~argumenty, a~wykonanie należy do aplikacji. Wyzwaniem jest stworzenie mechanizmu, który zbiera definicje funkcji ze wszystkich dostępnych urządzeń w~grupie, buduje na ich podstawie zapytanie, a~następnie przetwarza odpowiedź modelu na ustrukturyzowane polecenia niezależnie od konkretnego dostawcy.
 
-Osobnym problemem jest zaufanie do odpowiedzi modelu. Modele językowe potrafią generować treści niezgodne z~faktami lub z~poleceniem~\cite{huang2025survey}, a~polecenia obejmujące wiele urządzeń są dla nich szczególnie trudne. W~zestawie testowym HomeBench model GPT-4o nie rozpoznał poprawnie żadnego polecenia dla wielu urządzeń, którego nie dało się wykonać~\cite{li2025homebench}. Wywołania zaproponowane przez model muszą być zatem sprawdzone przez system, a~użytkownik powinien mieć możliwość ich odrzucenia, zanim trafią do urządzeń.
+Osobnym problemem jest zaufanie do odpowiedzi modelu. Modele językowe potrafią generować treści niezgodne z~faktami lub z~poleceniem~\cite{huang2025survey}, a~polecenia obejmujące wiele urządzeń są dla nich szczególnie trudne. W~zestawie testowym HomeBench model GPT-4o nie rozpoznał poprawnie żadnego polecenia dla wielu urządzeń, którego nie dało się wykonać~\cite{li2025homebench}. Wywołania zaproponowane przez model muszą być zatem sprawdzone przez system, a~użytkownik powinien móc je odrzucić, zanim trafią do urządzeń.
 
 \section{Zakres pracy}
 \label{sec:zakres}
-Poniżej wymieniono elementy systemu wykonane w~ramach pracy oraz zagadnienia, których praca nie obejmuje.
+Poniżej wymieniono wykonane elementy systemu oraz zagadnienia, których praca nie obejmuje.
 
 \subsection{Elementy systemu: serwer, klient oraz wtyczki}
 \label{subsec:elementy_systemu}
-W~zakres realizacji projektu wchodzi zaprojektowanie od podstaw architektury systemu oraz implementacja następujących elementów:
+W~ramach pracy zaprojektowano architekturę systemu i~wykonano następujące elementy:
 \begin{itemize}
-	\item \textbf{Serwer centralny} podzielony na cztery moduły: tożsamość kont i~urządzeń (\textit{Identity}), uprawnienia (\textit{Authorization}), grupy urządzeń wraz z~agentem AI i~wykonaniem poleceń (\textit{Groups}) oraz wtyczki (\textit{Plugins}).
+	\item \textbf{Serwer centralny} podzielony na cztery moduły: konta i~urządzenia (\textit{Identity}), uprawnienia (\textit{Authorization}), grupy urządzeń z~agentem AI i~wykonaniem poleceń (\textit{Groups}) oraz wtyczki (\textit{Plugins}).
 	\item \textbf{Oprogramowanie klienckie}, na które składają się biblioteka łącząca urządzenie z~serwerem i~zarządzająca wtyczkami, konsolowa aplikacja kliencka uruchamiana na urządzeniu oraz panel użytkownika działający w~przeglądarce.
 	\item \textbf{Serwer plików}, który przechowuje pliki wtyczek i~udostępnia je serwerowi centralnemu.
 	\item \textbf{Zestaw przykładowych wtyczek}, między innymi do pracy z~plikami, uruchamiania aplikacji, odczytu parametrów systemu operacyjnego czy pobierania prognozy pogody.
@@ -55,14 +55,14 @@ W~dalszej części pracy słowo „moduł” oznacza wyłącznie część serwer
 
 \subsection{Ograniczenia i~wykluczenia projektowe}
 \label{subsec:ograniczenia}
-Projekt nie obejmuje zamiany mowy na tekst, polecenia wydawane są w~formie tekstowej. Praca nie obejmuje również trenowania ani dostrajania modeli językowych: system korzysta z~modeli udostępnianych przez zewnętrznych dostawców za pośrednictwem interfejsu API.
+Projekt nie obejmuje zamiany mowy na tekst ani trenowania modeli językowych. Polecenia wydawane są w~formie tekstowej, a~modele udostępniają zewnętrzni dostawcy przez interfejs API.
 
-Serwer centralny nie został rozproszony na mikroserwisy. Mimo iż architektura modularnego monolitu narzuca ścisłe granice i~potencjalnie pozwala na taki podział w~przyszłości, mikroserwisy wprowadziłyby na tym etapie dodatkową złożoność operacyjną, której projekt o~tej skali nie uzasadnia~\cite{fowler2015monolithfirst}.
+Serwer centralny nie został rozproszony na mikroserwisy. Architektura modularnego monolitu pozwala na taki podział w~przyszłości, ale na tym etapie wprowadziłby on złożoność operacyjną, której projekt o~tej skali nie uzasadnia~\cite{fowler2015monolithfirst}.
 
-Kod wtyczek nie jest uruchamiany w~środowisku izolowanym (ang. \textit{sandbox}). Przyjęto model zaufanego środowiska, w~którym użytkownik sam decyduje, jakie wtyczki instaluje na swoich urządzeniach. Praca nie skupia się również na tworzeniu bogatego zbioru wtyczek gotowych do dystrybucji komercyjnej ani na sterowaniu sprzętem inteligentnego domu.
+Kod wtyczek nie jest uruchamiany w~środowisku izolowanym (ang. \textit{sandbox}). Przyjęto model zaufanego środowiska, w~którym użytkownik sam decyduje, jakie wtyczki instaluje na swoich urządzeniach. Praca nie obejmuje też wtyczek gotowych do dystrybucji komercyjnej ani sterowania sprzętem inteligentnego domu.
 
-Prototyp ma także ograniczenia funkcjonalne. Konta użytkowników zakłada administrator podczas przygotowania bazy danych, system nie udostępnia samodzielnej rejestracji. Właściciel grupy nie może przekazać jej innemu kontu. Aplikacja kliencka wykonująca wtyczki przeznaczona jest dla urządzeń, na których działa platforma .NET, natomiast z~pozostałych urządzeń można korzystać z~systemu przez panel w~przeglądarce.
+Prototyp ma także ograniczenia funkcjonalne. Konta użytkowników zakłada administrator podczas przygotowania bazy danych. Właściciel grupy nie może przekazać jej innemu kontu. Aplikacja kliencka wykonująca wtyczki wymaga platformy .NET, a~z~pozostałych urządzeń można korzystać z~systemu przez panel w~przeglądarce.
 
 \section{Struktura pracy}
 \label{sec:struktura}
-Rozdział pierwszy pracy definiuje kontekst, cele i~zakres projektu oraz omawia problemy, które należało rozwiązać. W~rozdziale drugim przedstawiono przegląd istniejących rozwiązań w~dziedzinie asystentów AI oraz omówiono użyte w~projekcie technologie i~wzorce projektowe. Rozdział trzeci zawiera projekt systemu: wymagania, przypadki użycia, podział serwera na moduły, przebieg polecenia oraz model danych. Rozdział czwarty opisuje implementację serwera, mechanizmu wtyczek oraz integracji z~modelami LLM przy użyciu biblioteki Microsoft.Extensions.AI. Rozdział piąty prezentuje wyniki testów i~weryfikację założeń projektowych na podstawie działania prototypu. Pracę kończy rozdział szósty, zawierający podsumowanie osiągniętych rezultatów oraz wskazujący kierunki dalszego rozwoju systemu.
+Rozdział drugi zawiera przegląd asystentów AI, technologii i~wzorców projektowych, trzeci projekt systemu, czwarty opis implementacji, a~piąty sposób i~wyniki sprawdzenia systemu. Rozdział szósty podsumowuje pracę i~wskazuje kierunki rozwoju. Załączniki zawierają podręcznik użytkownika i~opis wdrożenia.
