@@ -3,16 +3,22 @@
 <div class="copy">
     <code class="code">@Text</code>
     <button type="button" class="btn btn-secondary btn-small" @onclick="CopyAsync">@(copied ? "Copied" : "Copy")</button>
+    @if (refused)
+    {
+        <span class="help" role="status">The browser did not let the panel copy. Select the text and copy it yourself.</span>
+    }
 </div>
 
 @code {
     [Parameter, EditorRequired] public string Text { get; set; } = "";
 
     private bool copied;
+    private bool refused;
 
     private async Task CopyAsync()
     {
         copied = await Js.InvokeAsync<bool>("daraCopy", Text);
+        refused = !copied;
         StateHasChanged();
         if (!copied)
             return;

@@ -54,14 +54,17 @@ else
         else if (plugins.Count > 0)
         {
             <table class="compact">
-                <thead><tr><th>Name</th><th>Current release</th><th>Description</th></tr></thead>
+                <thead><tr><th>Name</th><th>Current release</th>@if (Described) { <th>Description</th> }</tr></thead>
                 <tbody>
                     @foreach (var plugin in plugins)
                     {
                         <tr>
                             <td><a href="/my/plugins/@plugin.Id">@plugin.Name</a></td>
                             <td class="tabular">@plugin.CurrentReleaseUploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
-                            <td class="muted">@plugin.Description</td>
+                            @if (Described)
+                            {
+                                <td class="muted">@plugin.Description</td>
+                            }
                         </tr>
                     }
                 </tbody>
@@ -139,6 +142,9 @@ else
 
     private bool Allowed(string permission) => allowed.Contains(permission);
     // a plugin without a server goes to the default one, so anybody may upload there
+    // the plugins found by a scan have no description
+    private bool Described => plugins.Any(p => !string.IsNullOrWhiteSpace(p.Description));
+
     private bool CanUpload => server is not null && (server.IsDefault || Allowed(StorePlugin));
 
     protected override void OnInitialized()

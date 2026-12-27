@@ -176,7 +176,7 @@ code, kbd, samp, .mono { font-family: var(--font-mono); font-size: 0.9em; }
 .card-actions { display: flex; flex-wrap: wrap; gap: var(--space-s); }
 .card-body { padding: var(--space-m) var(--space-l) var(--space-l); display: flex; flex-direction: column; gap: var(--space-m); }
 /* two forms side by side, one under the other on a narrow screen */
-.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: var(--space-m); align-items: start; }
+.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: var(--space-m); align-items: start; }
 
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-s) var(--space-l); margin: 0; }
 .facts dt { color: var(--color-text-2); }
@@ -302,6 +302,7 @@ textarea.input { resize: vertical; }
 .badge-danger { background: var(--color-danger-soft); color: var(--color-danger-text); }
 .badge-neutral { background: var(--color-neutral-soft); color: var(--color-neutral-text); }
 .badge-accent { background: var(--color-accent-soft); color: var(--color-accent); }
+td .badge-after { margin-left: var(--space-xs); }
 .badge-gap { margin: 0 var(--space-xs) var(--space-xs) 0; }
 
 /* problems and notices */
@@ -439,7 +440,7 @@ textarea.input { resize: vertical; }
 .chat-rail { border-right: var(--line-width) solid var(--color-line); }
 .chat-aside { border-left: var(--line-width) solid var(--color-line); }
 .chat-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.chat-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-m); padding: var(--space-m) var(--space-l) 0; }
+.chat-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-m); padding: var(--space-m) var(--space-l) 0; }
 .chat-toggles { display: none; gap: var(--space-s); }
 .chat-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-m) var(--space-l); }
 .chat-composer { padding: var(--space-m) var(--space-l); border-top: var(--line-width) solid var(--color-line); background: var(--color-surface); }
@@ -448,11 +449,11 @@ textarea.input { resize: vertical; }
 .rail-link:hover { background: var(--color-frost); color: var(--color-text); text-decoration: none; }
 .rail-link.is-active { background: var(--color-accent-soft); border-left-color: var(--color-accent); font-weight: 600; }
 
-.rail-link-name { display: block; overflow-wrap: anywhere; }
+.rail-link-name { display: block; overflow-wrap: break-word; }
 .rail-link .small { font-weight: 400; }
 .rail-note { padding: 0 var(--space-m) var(--space-m); }
-.chat-title { min-width: 0; }
-.chat-title h1 { font-size: var(--font-size-h2); overflow-wrap: anywhere; }
+.chat-title { flex: 1 1 14rem; min-width: 0; }
+.chat-title h1 { font-size: var(--font-size-h2); overflow-wrap: break-word; }
 .chat-head-actions { display: flex; align-items: center; gap: var(--space-s); }
 .chat-tabs { padding: 0 var(--space-l); margin-top: var(--space-s); }
 .chat-notice { padding: var(--space-s) var(--space-l) 0; }
@@ -533,7 +534,7 @@ textarea.input { resize: vertical; }
 
 /* narrow screens: the navigation becomes a menu above the content */
 @media (max-width: 800px) {
-    .shell { grid-template-columns: minmax(0, 1fr); }
+    .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
     .app-nav { position: static; height: auto; border-right: 0; border-bottom: var(--line-width) solid var(--color-line); }
     .app-nav-top { border-bottom: 0; padding: 0 var(--space-m); }
     .app-nav .app-nav-toggle { display: inline-flex; }
@@ -541,7 +542,13 @@ textarea.input { resize: vertical; }
     .app-nav.is-open .app-nav-links, .app-nav.is-open .app-nav-bottom { display: flex; }
     .app-nav.is-open .app-nav-links { padding-top: 0; }
     .topbar, .acting-bar { padding-left: var(--space-m); padding-right: var(--space-m); }
+    .breadcrumb { flex-wrap: nowrap; }
+    .crumb { flex: none; }
+    .crumb-current { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .content { padding: var(--space-m); }
+    /* a wide table scrolls in its card, the page keeps the width of the screen */
+    table { display: block; overflow-x: auto; }
+    th, td { padding-left: var(--space-s); padding-right: var(--space-s); }
     .shell.is-wide .main { height: auto; }
     .shell.is-wide .content { height: calc(100vh - var(--topbar-height)); }
     .facts { grid-template-columns: minmax(0, 1fr); }

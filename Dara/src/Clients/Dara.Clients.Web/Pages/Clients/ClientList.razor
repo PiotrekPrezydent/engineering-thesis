@@ -16,7 +16,7 @@
         @* a new code starts a new countdown *@
         <CodeBox @key="code.Code" Code="code">
             <p class="muted small">
-                DevTools: <code>client --new --name &lt;name&gt;</code>, or in the Dara CLI: <code>register @(code.Code)</code>.
+                In the Dara console of the device type <code>register @(code.Code)</code>.
             </p>
         </CodeBox>
         <div><button type="button" class="btn btn-ghost btn-small" @onclick="() => code = null">Close</button></div>
@@ -51,7 +51,7 @@ else
                                 <a href="/my/clients/@client.ClientId" @onclick:stopPropagation>@client.Name</a>
                                 @if (client.IsMain)
                                 {
-                                    <span class="badge badge-accent">main</span>
+                                    <span class="badge badge-accent badge-after">main</span>
                                 }
                             </td>
                             <td>@client.Kind</td>

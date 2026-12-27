@@ -31,6 +31,8 @@ else
         </div>
     }
 
+    <p class="muted">To add a plugin, upload its .dll file at the bottom of this page. The owner of a storage server adds the files that are already on it on the page of that server, under <a href="/my/storage">Storage</a>.</p>
+
     <ProblemView Problem="problem" />
     @if (plugins.Count == 0 && problem is null)
     {
@@ -40,7 +42,7 @@ else
     {
         <Card>
             <table>
-                <thead><tr><th>Name</th><th>Storage server</th><th>Current release</th><th>Description</th></tr></thead>
+                <thead><tr><th>Name</th><th>Storage server</th><th>Current release</th>@if (Described) { <th>Description</th> }</tr></thead>
                 <tbody>
                     @foreach (var plugin in plugins)
                     {
@@ -48,7 +50,10 @@ else
                             <td><a href="/my/plugins/@plugin.Id">@plugin.Name</a></td>
                             <td><a href="/my/storage/@plugin.ServerId">@plugin.ServerName</a></td>
                             <td class="tabular">@plugin.CurrentReleaseUploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
-                            <td class="muted">@plugin.Description</td>
+                            @if (Described)
+                            {
+                                <td class="muted">@plugin.Description</td>
+                            }
                         </tr>
                     }
                 </tbody>
@@ -77,6 +82,9 @@ else
     // a later read wins over an earlier one that answers late, per list
     private int serverReads;
     private int reads;
+
+    // the plugins found on a server by a scan have no description
+    private bool Described => plugins.Any(p => !string.IsNullOrWhiteSpace(p.Description));
 
     protected override async Task OnInitializedAsync()
     {
