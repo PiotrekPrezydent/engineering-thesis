@@ -1,5 +1,6 @@
 using Dara.BuildingBlocks.Infrastructure.Common.Types;
 using Dara.BuildingBlocks.Infrastructure.Common.Visitors;
+using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.Analyzers.Attributes;
 using Microsoft.EntityFrameworkCore;

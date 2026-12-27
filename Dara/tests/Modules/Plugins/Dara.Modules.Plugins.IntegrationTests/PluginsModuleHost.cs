@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using Dara.BuildingBlocks.Application.Commands;
+using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Application.Queries;
-using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 using Dara.Modules.Authorization.Infrastructure;
 using Dara.Modules.Plugins.Application;

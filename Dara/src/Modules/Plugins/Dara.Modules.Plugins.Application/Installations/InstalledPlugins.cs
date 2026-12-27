@@ -1,4 +1,4 @@
-using Dara.BuildingBlocks.Infrastructure.DataAccess;
+using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
 using Dara.Modules.Plugins.Domain.Plugins;
 using Microsoft.EntityFrameworkCore;

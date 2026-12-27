@@ -1,5 +1,5 @@
 using Dara.BuildingBlocks.Application.Commands;
-using Dara.BuildingBlocks.Infrastructure.DataAccess;
+using Dara.BuildingBlocks.Application.DataAccess;
 
 namespace Dara.BuildingBlocks.Infrastructure.Mediation.Decorators;
 

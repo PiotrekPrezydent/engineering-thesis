@@ -1,6 +1,6 @@
+using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Application.Queries;
 using Dara.BuildingBlocks.Domain.Exceptions;
-using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.Modules.Plugins.Application.Plugins.Queries.Dtos;
 using Dara.Modules.Plugins.Domain.Plugins;
 using Dara.Modules.Plugins.Domain.Plugins.Documentation;

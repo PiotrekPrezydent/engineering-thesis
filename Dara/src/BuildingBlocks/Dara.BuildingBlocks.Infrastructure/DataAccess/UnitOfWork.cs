@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Application.Events;
 using Dara.BuildingBlocks.Application.Exceptions;
 using Dara.BuildingBlocks.Domain.Entities;

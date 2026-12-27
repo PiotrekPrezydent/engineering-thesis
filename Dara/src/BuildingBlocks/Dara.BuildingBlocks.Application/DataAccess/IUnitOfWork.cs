@@ -1,4 +1,4 @@
-namespace Dara.BuildingBlocks.Infrastructure.DataAccess;
+namespace Dara.BuildingBlocks.Application.DataAccess;
 
 //commits changes to module
 

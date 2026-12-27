@@ -3,6 +3,7 @@ using Dara.BuildingBlocks.Application.AccessControl;
 using Dara.BuildingBlocks.Infrastructure.Common;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
+using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.BuildingBlocks.Infrastructure.DataAccess.DomainEventsMapping;
 using Dara.BuildingBlocks.Infrastructure.Mediation.HandlerResolving;

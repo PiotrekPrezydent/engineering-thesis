@@ -1,5 +1,5 @@
+using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Application.Events;
-using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 using Dara.Modules.Groups.Application.GroupMessages.Queries.Dtos;
 using Dara.Modules.Groups.Domain.AgentRuns;

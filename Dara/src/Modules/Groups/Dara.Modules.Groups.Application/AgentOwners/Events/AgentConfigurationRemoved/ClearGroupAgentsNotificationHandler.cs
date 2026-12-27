@@ -1,6 +1,6 @@
 using Dara.BuildingBlocks.Application.Commands;
+using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Application.Events;
-using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.Modules.Groups.Application.Groups.Commands.ClearGroupAgent;
 using Dara.Modules.Groups.Domain.Groups;
 using Microsoft.EntityFrameworkCore;

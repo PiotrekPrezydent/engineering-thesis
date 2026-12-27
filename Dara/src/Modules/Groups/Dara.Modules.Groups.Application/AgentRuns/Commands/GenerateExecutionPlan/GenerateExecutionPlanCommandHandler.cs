@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 using Dara.BuildingBlocks.Application.Commands;
+using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Application.Secrets;
 using Dara.BuildingBlocks.Domain.Exceptions;
-using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.Modules.Groups.Application.AgentOwners;
 using Dara.Modules.Groups.Application.AgentRuns.Planning;
 using Dara.Modules.Groups.Application.Ports;

@@ -1,5 +1,5 @@
 using Dara.BuildingBlocks.Application.Commands;
-using Dara.BuildingBlocks.Infrastructure.DataAccess;
+using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.Modules.Groups.Domain.AgentRuns;
 using Dara.Modules.Groups.Domain.Groups;
 using Dara.Modules.Groups.Domain.Members;

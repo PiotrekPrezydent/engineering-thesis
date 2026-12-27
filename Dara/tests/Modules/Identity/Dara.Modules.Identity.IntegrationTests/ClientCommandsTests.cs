@@ -1,5 +1,5 @@
+using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Application.Exceptions;
-using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.Modules.Identity.Application.Clients.Commands.RenameClient;
 using Dara.Modules.Identity.Application.Clients.Commands.RevokeClient;
 using Dara.Modules.Identity.Application.Clients.Queries.Dtos;

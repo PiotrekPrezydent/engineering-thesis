@@ -1,6 +1,6 @@
 using System.Globalization;
+using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Application.Queries;
-using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.Modules.Groups.Application.GroupMessages.Queries.Dtos;
 using Dara.Modules.Groups.Domain.AgentRuns;
 using Dara.Modules.Groups.Domain.GroupMessages;

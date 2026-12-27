@@ -1,5 +1,5 @@
+using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Application.Queries;
-using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.Modules.Groups.Application.Groups.Queries.Dtos;
 using Dara.Modules.Groups.Application.Ports;
 using Dara.Modules.Groups.Domain.Groups;

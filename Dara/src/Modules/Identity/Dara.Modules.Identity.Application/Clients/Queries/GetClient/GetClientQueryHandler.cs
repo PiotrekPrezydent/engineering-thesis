@@ -1,5 +1,5 @@
+using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Application.Queries;
-using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.Modules.Identity.Application.Clients.Queries.Dtos;
 using Dara.Modules.Identity.Domain.Clients;
 using Microsoft.EntityFrameworkCore;

@@ -1,4 +1,4 @@
-using Dara.BuildingBlocks.Infrastructure.DataAccess;
+using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.Modules.Identity.Application.Options;
 using Dara.Modules.Identity.Domain.UserSessions;
 using Dara.Modules.Identity.Domain.UserSessions.PanelSignIns;

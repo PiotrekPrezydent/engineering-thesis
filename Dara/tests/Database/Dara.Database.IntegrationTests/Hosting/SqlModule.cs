@@ -1,10 +1,10 @@
 using System.Security.Cryptography;
 using Dara.BuildingBlocks.Application;
 using Dara.BuildingBlocks.Application.Commands;
+using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Application.Exceptions;
 using Dara.BuildingBlocks.Application.Queries;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
-using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 using Dara.Database.IntegrationTests.SqlServer;
 using Dara.Modules.Authorization.Application;
