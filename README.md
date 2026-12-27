@@ -36,7 +36,7 @@ Przykład: w grupie jest komputer w kuchni z wtyczkami `Weather`, `Lights` i `An
    wraca do modelu, więc treść odczytana z urządzenia nie dołoży do planu nowych wywołań.
 5. Panel na bieżąco pokazuje stan kroków, a na końcu odpowiedź z wynikami.
 
-Plan z tego przykładu w panelu, przed decyzją autora (wywołania podał program testowy, a nie prawdziwy model):
+Plan z tego przykładu w panelu, przed decyzją autora (wywołania i liczbę tokenów podał program testowy, a nie prawdziwy model):
 
 ![Panel grupy Dom: plan trzech kroków czeka na zatwierdzenie, pod nim przyciski Approve, Reject i Cancel](thesis/figures/panel-plan.png)
 

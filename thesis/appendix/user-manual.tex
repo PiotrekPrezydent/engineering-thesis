@@ -2,7 +2,7 @@
 \addtocontents{toc}{\protect\setcounter{tocdepth}{0}}
 \chapter{Podręcznik użytkownika}
 \label{cha:podrecznik}
-Podręcznik prowadzi przez kolejne czynności: od zalogowania, przez podłączenie urządzenia i~wydanie polecenia, do odwołania urządzenia. Panel działa w~przeglądarce, a~jego napisy są w~języku angielskim, dlatego nazwy przycisków i~pól podano w~takim brzmieniu, w~jakim widać je na ekranie. Wszystkie opisane czynności wykonano na serwerze uruchomionym lokalnie, z~przykładowymi danymi. Zamiast prawdziwego modelu językowego użyto programu testowego, który zwraca przygotowane wcześniej wywołania. Plany widoczne na zrzutach nie pokazują więc możliwości żadnego modelu.
+Podręcznik prowadzi przez kolejne czynności: od zalogowania, przez podłączenie urządzenia i~wydanie polecenia, do odwołania urządzenia. Panel działa w~przeglądarce, a~jego napisy są w~języku angielskim, dlatego nazwy przycisków i~pól podano w~takim brzmieniu, w~jakim widać je na ekranie. Wszystkie opisane czynności wykonano na serwerze uruchomionym lokalnie, z~przykładowymi danymi. Zamiast prawdziwego modelu językowego użyto programu testowego, który zwraca przygotowane wcześniej wywołania. Plany widoczne na zrzutach nie pokazują więc możliwości żadnego modelu, a~liczba tokenów jest tylko oszacowana na podstawie długości tekstu.
 
 \section{Logowanie}
 \label{sec:podrecznik_logowanie}
@@ -19,7 +19,7 @@ Urządzenie wykonuje polecenia za pośrednictwem klienta konsolowego. Aby je dod
 	\item W~konsoli klienta wpisać \texttt{register} i~kod skopiowany z~panelu.
 \end{enumerate}
 
-Konsola potwierdza zalogowanie i~połączenie, a~na liście w~panelu pojawia się urządzenie w~stanie \textit{Connected}. Jeżeli lista była już otwarta, można ją odświeżyć przyciskiem \textit{Refresh}. Przy następnym uruchomieniu klient loguje się sam. Gdy konsola systemu Windows błędnie wyświetla polskie znaki, przed uruchomieniem klienta należy wykonać w~niej polecenie \texttt{chcp 65001}.
+Konsola potwierdza zalogowanie i~połączenie, a~na liście w~panelu pojawia się urządzenie w~stanie \textit{Connected}. Jeżeli lista była już otwarta, można ją odświeżyć przyciskiem \textit{Refresh}. Przy następnym uruchomieniu klient loguje się sam.
 
 \section{Dodanie i~instalacja wtyczki}
 \label{sec:podrecznik_wtyczka}
@@ -49,7 +49,7 @@ Inna osoba dołącza do grupy w~panelu. W~widoku \textit{Groups} wpisuje otrzyma
 
 \section{Polecenie i~decyzja o~planie}
 \label{sec:podrecznik_polecenie}
-Strona grupy ma dwie karty. Wiadomości z~karty \textit{Chat} trafiają tylko do członków grupy, a~tekst wysłany z~karty \textit{Agent} jest poleceniem dla modelu. Po wysłaniu polecenia przyciskiem \textit{Send} pod jego treścią pojawia się plan (rys.~\ref{fig:podrecznik_plan}). Stan \textit{AwaitingApproval} oznacza, że nic nie zostało jeszcze wykonane.
+Strona grupy ma dwie karty. Wiadomości z~karty \textit{Chat} trafiają tylko do członków grupy, a~tekst wysłany z~karty \textit{Agent} jest poleceniem dla modelu. Po wysłaniu polecenia przyciskiem \textit{Send} pod jego treścią pojawia się plan (rys.~\ref{fig:podrecznik_plan}). Stan \textit{Waiting for approval} oznacza, że nic nie zostało jeszcze wykonane.
 
 \begin{figure}[htbp]
 	\centering
