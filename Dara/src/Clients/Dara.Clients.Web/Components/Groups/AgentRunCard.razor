@@ -49,9 +49,9 @@
             <p class="pre muted">@run.AnswerTemplate</p>
         }
 
-        @if (run.InputTokens > 0 || run.OutputTokens > 0)
+        @if (TokenText.IsReported(run.InputTokens, run.OutputTokens))
         {
-            <p class="muted small tabular">Tokens: @run.InputTokens.ToString("N0") in, @run.OutputTokens.ToString("N0") out</p>
+            <p class="muted small tabular">Tokens: @TokenText.Of(run.InputTokens, run.OutputTokens)</p>
         }
 
         <ProblemView Problem="problem" />
@@ -79,6 +79,8 @@
     [Parameter] public Guid? OwnMemberId { get; set; }
     [Parameter] public bool IsGroupOwner { get; set; }
     [Parameter] public bool Disabled { get; set; }
+    // after every read, for the names of the steps in the messages around the card
+    [Parameter] public EventCallback<AgentRunResponse> OnLoaded { get; set; }
 
     private AgentRunResponse? run;
     private ApiProblem? problem;
@@ -134,6 +136,8 @@
         if (result.Ok)
             run = result.Value;
         problem = result.Ok ? null : result.Problem;
+        if (run is not null && result.Ok)
+            await OnLoaded.InvokeAsync(run);
     }
 
     private void Touch(Guid agentRunId)

@@ -30,7 +30,7 @@ else
         <dl class="facts">
             <dt>Author</dt><dd>@NameOf(run.AuthorId)@(IsAuthor ? " (you)" : "")</dd>
             <dt>Agent</dt><dd>@run.ProviderName, @run.ModelName</dd>
-            <dt>Tokens</dt><dd class="tabular">@run.InputTokens.ToString("N0") in, @run.OutputTokens.ToString("N0") out</dd>
+            <dt>Tokens</dt><dd class="tabular">@(run.Status == AgentRunStatuses.PlanGenerating ? "-" : TokenText.Of(run.InputTokens, run.OutputTokens))</dd>
         </dl>
         @if (!string.IsNullOrWhiteSpace(run.FailureReason))
         {

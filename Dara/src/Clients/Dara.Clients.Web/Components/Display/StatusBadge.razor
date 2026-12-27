@@ -36,7 +36,7 @@
     {
         true => "Connected",
         false => "Offline",
-        null => Status ?? ""
+        null => StatusText.Of(Status)
     };
 
     // moss for done, ochre for waiting or running, lingonberry for failed, birch for cancelled, offline and anything

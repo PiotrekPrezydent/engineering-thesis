@@ -52,7 +52,7 @@ public sealed class AgentRunPrinter(ConsoleOutput output)
         {
             $"agent run {run.AgentRunId} in group {run.GroupId}: {run.Status}{failure}",
             $"  prompt: {run.Prompt}",
-            $"  model {run.ProviderName} {run.ModelName}, tokens {run.InputTokens} in, {run.OutputTokens} out"
+            $"  model {run.ProviderName} {run.ModelName}, tokens {Tokens(run)}"
         };
         foreach (var step in run.Steps)
         {
@@ -70,6 +70,12 @@ public sealed class AgentRunPrinter(ConsoleOutput output)
             lines.Add($"  {next}");
 
         output.Lines(lines);
+    }
+
+    // a model always reads something, so two zeros mean that the provider gave no numbers
+    private static string Tokens(AgentRunResponse run)
+    {
+        return run is { InputTokens: 0, OutputTokens: 0 } ? "not reported" : $"{run.InputTokens} in, {run.OutputTokens} out";
     }
 
     private static string? NextCommand(AgentRunResponse run)

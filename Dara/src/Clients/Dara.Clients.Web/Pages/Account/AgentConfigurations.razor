@@ -179,8 +179,8 @@ else
                                 <td>@KeyName(row.ApiKeyId)</td>
                                 <td>@row.ProviderName, <span class="mono">@row.ModelName</span></td>
                                 <td class="num">@Number(row.RunCount)</td>
-                                <td class="num">@Number(row.InputTokens)</td>
-                                <td class="num">@Number(row.OutputTokens)</td>
+                                <td class="num">@Tokens(row.InputTokens, row)</td>
+                                <td class="num">@Tokens(row.OutputTokens, row)</td>
                             </tr>
                         }
                         @if (usage.Count > 1)
@@ -263,6 +263,9 @@ else
     private string KeyName(Guid? apiKeyId) => apiKeyId is null
         ? "no key"
         : keys.FirstOrDefault(k => k.ApiKeyId == apiKeyId)?.Name ?? "removed key";
+
+    private static string Tokens(long value, AgentUsageResponse row) =>
+        TokenText.IsReported(row.InputTokens, row.OutputTokens) ? Number(value) : TokenText.NotReported;
 
     private static string Number(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
 

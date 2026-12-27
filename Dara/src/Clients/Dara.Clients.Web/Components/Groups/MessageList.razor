@@ -43,7 +43,7 @@
                     </div>
                     @if (message.AgentRunId is { } runId)
                     {
-                        <AgentRunCard AgentRunId="runId" OwnMemberId="OwnMemberId" IsGroupOwner="IsGroupOwner" Disabled="Disabled" />
+                        <AgentRunCard AgentRunId="runId" OwnMemberId="OwnMemberId" IsGroupOwner="IsGroupOwner" Disabled="Disabled" OnLoaded="KeepSteps" />
                     }
                 </li>
             }
@@ -68,6 +68,8 @@
 
     // oldest first, as shown
     private List<GroupMessageResponse> messages = [];
+    // the steps of the runs shown here by their tool call: a message about an ended step has only the id of the call
+    private readonly Dictionary<Guid, PlanStepResponse> steps = [];
     private string? olderCursor;
     private ApiProblem? problem;
     private bool loading = true;
@@ -227,10 +229,21 @@
         MessageContentKinds.MemberLeft => $"{MemberName(content.MemberId)} left the group.",
         MessageContentKinds.MemberRemoved => $"{MemberName(content.MemberId)} was removed from the group.",
         MessageContentKinds.PlanProposed => "Proposed a plan. Its author approves or rejects it.",
-        MessageContentKinds.ToolCallEnded => "A tool call ended.",
+        MessageContentKinds.ToolCallEnded => StepEnded(content.ToolCallId),
         MessageContentKinds.RunEnded => "The run ended.",
         _ => content.Kind
     };
+
+    // the run of the step is on an older page or not read yet: the sentence goes without the name
+    private string StepEnded(Guid? toolCallId) => toolCallId is { } id && steps.TryGetValue(id, out var step)
+        ? $"Step {step.Number}, {step.MethodKey}, ended."
+        : "A step of the plan ended.";
+
+    private void KeepSteps(AgentRunResponse run)
+    {
+        foreach (var step in run.Steps)
+            steps[step.ToolCallId] = step;
+    }
 
     // a member that is gone keeps its name only as the author of its messages
     private string MemberName(Guid? memberId) =>
