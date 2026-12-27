@@ -25,22 +25,33 @@ public static class EmptyQueues
         return WaitAsync(roots, queues => Assert.True(queues.Parked == 0, $"a module gave up a message: {queues.Failed}"), cancellationToken);
     }
 
-    private static Task WaitAsync(IReadOnlyList<IModuleCompositionRoot> roots, Action<ModuleQueuesState> check, CancellationToken cancellationToken)
+    private static async Task WaitAsync(IReadOnlyList<IModuleCompositionRoot> roots, Action<ModuleQueuesState> check, CancellationToken cancellationToken)
     {
-        return Eventually.WaitUntilAsync(async () =>
+        ModuleQueuesState? last = null;
+        try
+        {
+            await Eventually.WaitUntilAsync(IsEverythingProcessedAsync, "empty queues");
+        }
+        catch (TimeoutException timeout)
+        {
+            throw new TimeoutException($"{timeout.Message}; the last queues read: {last}", timeout);
+        }
+
+        async Task<bool> IsEverythingProcessedAsync()
         {
             // the queues are read one after another, so work may move to one that was already read; then a message was added
             var before = await CountMessagesAsync(roots, cancellationToken);
             foreach (var root in roots)
             {
                 var queues = await root.ReadQueuesAsync(cancellationToken);
+                last = queues;
                 check(queues);
                 if (!queues.IsEmpty)
                     return false;
             }
 
             return await CountMessagesAsync(roots, cancellationToken) == before;
-        }, "empty queues");
+        }
     }
 
     private static async Task<int> CountMessagesAsync(IReadOnlyList<IModuleCompositionRoot> roots, CancellationToken cancellationToken)

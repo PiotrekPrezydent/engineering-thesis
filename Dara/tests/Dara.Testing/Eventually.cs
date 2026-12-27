@@ -1,10 +1,10 @@
 namespace Dara.Testing;
 
 // waits for the effect of work in the background, never for an amount of time; the limit is one for all tests and only a
-// failing test reaches it
+// failing test reaches it. It is long because many tests share the computer: a simple one on a database takes over ten seconds
 public static class Eventually
 {
-    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
+    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
 
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(20);
 
