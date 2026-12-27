@@ -34,6 +34,12 @@ public class ScriptedPlanningChatClient : IChatClient
         return new ScriptedRound(calls, null, null);
     }
 
+    // some providers give a call no id
+    public static ScriptedRound CallsWithoutIds(params (string Tool, string ArgumentsJson)[] calls)
+    {
+        return Calls(calls) with { WithoutCallIds = true };
+    }
+
     public static ScriptedRound Text(string text)
     {
         return new ScriptedRound([], text, null);
@@ -70,7 +76,7 @@ public class ScriptedPlanningChatClient : IChatClient
 
         var message = round.Text is not null
             ? new ChatMessage(ChatRole.Assistant, round.Text)
-            : new ChatMessage(ChatRole.Assistant, round.Calls.Select(c => (AIContent)ToCall(c.Tool, c.ArgumentsJson)).ToList());
+            : new ChatMessage(ChatRole.Assistant, round.Calls.Select(c => (AIContent)ToCall(c.Tool, c.ArgumentsJson, round.WithoutCallIds)).ToList());
 
         return new ChatResponse(message)
         {
@@ -98,11 +104,11 @@ public class ScriptedPlanningChatClient : IChatClient
     }
 
     // arguments as json elements, like the provider adapters give them
-    private FunctionCallContent ToCall(string tool, string argumentsJson)
+    private FunctionCallContent ToCall(string tool, string argumentsJson, bool withoutId)
     {
         var arguments = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(argumentsJson)!
             .ToDictionary(a => a.Key, a => (object?)a.Value);
 
-        return new FunctionCallContent($"call_{Interlocked.Increment(ref _callCounter)}", tool, arguments);
+        return new FunctionCallContent(withoutId ? "" : $"call_{Interlocked.Increment(ref _callCounter)}", tool, arguments);
     }
 }

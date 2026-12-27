@@ -133,6 +133,23 @@ public class ExecutionPlanGeneratorTests
         Assert.Equal(2 * RoundInputTokens, failed.Usage?.InputTokens);
     }
 
+    // the google adapter names the answer of a call by its id, so without ids every answer gets the name of the last tool
+    [Fact]
+    public async Task EveryCallWithoutAnIdGetsItsOwnAnswer()
+    {
+        var (generator, model) = Create(
+            CallsWithoutIds((GetLevelAlias, "{}"), (NotifyAlias, """{"message":"hi"}""")),
+            CallsWithoutIds((GetLevelAlias, "{}")),
+            Text("done"));
+
+        Assert.IsType<PlanGenerated>(await GenerateAsync(generator));
+
+        var sent = model.Client.Requests[^1].Messages.SelectMany(m => m.Contents).ToList();
+        var tools = sent.OfType<FunctionCallContent>().ToDictionary(c => c.CallId, c => c.Name);
+        Assert.Equal([(GetLevelAlias, "{{result:1}}"), (NotifyAlias, "{{result:2}}"), (GetLevelAlias, "{{result:3}}")],
+            sent.OfType<FunctionResultContent>().Select(r => (tools[r.CallId], r.Result?.ToString())));
+    }
+
     [Fact]
     public async Task UnknownToolIsAFailure()
     {

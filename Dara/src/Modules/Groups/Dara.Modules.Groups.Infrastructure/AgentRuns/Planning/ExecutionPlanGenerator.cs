@@ -118,6 +118,7 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
         {
             var response = await client.GetResponseAsync(messages, options, cancellationToken);
             usage.Add(response);
+            GiveMissingCallIds(response, iteration);
 
             var requested = response.Messages.SelectMany(m => m.Contents.OfType<FunctionCallContent>()).ToList();
             if (requested.Count == 0)
@@ -138,6 +139,21 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
         }
 
         return new PlanGenerationFailed($"the model did not finish the plan within {_options.MaximumIterations} responses", usage.Total);
+    }
+
+    // an adapter finds the tool of an answer by the id of its call, and gemini may send calls without one. The new content has no
+    // raw part of the provider: the adapter would send that one, still without the id
+    private static void GiveMissingCallIds(ChatResponse response, int iteration)
+    {
+        var number = 0;
+        foreach (var contents in response.Messages.Select(m => m.Contents))
+        {
+            for (var i = 0; i < contents.Count; i++)
+            {
+                if (contents[i] is FunctionCallContent call && string.IsNullOrEmpty(call.CallId))
+                    contents[i] = new FunctionCallContent($"dara_{iteration + 1}_{++number}", call.Name, call.Arguments) { AdditionalProperties = call.AdditionalProperties };
+            }
+        }
     }
 
     // every call of the response against the calls accepted before it and the calls before it in the response; one error rejects
