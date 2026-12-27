@@ -4,19 +4,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Dara.Clients.Cli.Startup;
 
-// the arguments of the command line, as --key value or --key=value:
-//   --instance <name>          the folder of the client (%LOCALAPPDATA%/Dara/<name>, "default" without it), so two
-//                              clients run on one computer
-//   --server <url>             another server than http://127.0.0.1:5273; https, or http on this computer
-//   --allow-http               accepts http to another computer: the tokens and the plugins go as plain text (a closed
-//                              test network)
-//   --login-code <code>        sign in at start with a login code (the saved session is replaced); - reads it from stdin
-//   --register-code <code>     register a new client at start with a registration code; - reads it from stdin
-//   --name <name>              the name a new client registers with (the server picks one without it)
-//   --isolated-console         every plugin installation in a process with its own console (the default on Windows)
-//   --no-isolated-console      the plugins in this process, they write to this console (the default elsewhere)
-//   --log-level <level>        Trace, Debug, Information, Warning (the default), Error, Critical or None
-//   --verbose                  the level Debug
+// the arguments of the command line, as --key value or --key=value; HelpText describes them
 public sealed record LaunchOptions(
     string Instance,
     Uri? ServerUrl,
@@ -38,8 +26,40 @@ public sealed record LaunchOptions(
     private const string NameKey = "--name";
     private const string LogLevelKey = "--log-level";
 
+    // 80 columns at most, so it fits a console that was never resized
+    public const string HelpText = """
+        Dara.Clients.Cli: the console of this device and the host of its plugins.
+
+        Arguments, as --key value or --key=value:
+          --instance <name>       folder of the client, %LOCALAPPDATA%/Dara/<name>, so two
+                                  clients run on one computer (default: default)
+          --server <url>          server address, https or http on this computer
+                                  (default: http://127.0.0.1:5273)
+          --allow-http            accept http to another computer: the tokens and the
+                                  plugins go as plain text (a closed test network)
+          --login-code <code>     sign in with a login code, drops the saved session;
+                                  - reads the code from the standard input
+          --register-code <code>  register a new client with a registration code;
+                                  - reads the code from the standard input
+          --name <name>           name of a new client (default: the server picks one)
+          --isolated-console      every plugin in a process with its own console
+                                  (the default on Windows)
+          --no-isolated-console   the plugins in this process (the default elsewhere)
+          --log-level <level>     Trace, Debug, Information, Warning (the default), Error,
+                                  Critical or None
+          --verbose               the same as --log-level Debug
+          --help, -h              show this text
+
+        Type help in the running client to see its commands.
+        """;
+
     private static readonly string[] Switches = [Isolated, NotIsolated, Verbose, AllowHttpKey];
     private static readonly string[] Valued = [InstanceKey, Server, LoginCodeKey, RegisterCodeKey, NameKey, LogLevelKey];
+
+    public static bool AsksForHelp(IReadOnlyList<string> args)
+    {
+        return args.Any(a => a is "--help" or "-h");
+    }
 
     // a code given as - comes as the next line of stdin, so it does not show in the list of processes
     public static bool TryParse(IReadOnlyList<string> args, TextReader stdin, [NotNullWhen(true)] out LaunchOptions? options,
@@ -80,7 +100,7 @@ public sealed record LaunchOptions(
             }
             else
             {
-                return Fail($"unknown argument {args[i]}; known: {string.Join(", ", Valued.Concat(Switches))}", out error);
+                return Fail($"unknown argument {args[i]}; --help lists the known ones", out error);
             }
         }
 

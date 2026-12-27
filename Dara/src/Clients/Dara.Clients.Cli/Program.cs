@@ -17,13 +17,19 @@ using Microsoft.Extensions.Logging;
 namespace Dara.Clients.Cli;
 
 // the console of one device and the host of its plugins; the same executable is also the process of one plugin
-// installation in the isolated console mode. The arguments are described in LaunchOptions
+// installation in the isolated console mode. LaunchOptions describes the arguments
 public static class Program
 {
     public static async Task<int> Main(string[] args)
     {
         if (DaraPluginProcess.TryRun(args) is { } exitCode)
             return exitCode;
+
+        if (LaunchOptions.AsksForHelp(args))
+        {
+            Console.WriteLine(LaunchOptions.HelpText);
+            return ExitCodes.Done;
+        }
 
         if (!LaunchOptions.TryParse(args, Console.In, out var launch, out var error))
         {
