@@ -5,8 +5,10 @@ using Dara.Modules.Groups.Application.AgentRuns.Queries.Dtos;
 using Dara.Modules.Groups.Application.AgentRuns.Queries.GetAgentRun;
 using Dara.Modules.Groups.Domain.AgentOwners;
 using Dara.Modules.Groups.Domain.GroupMessages;
+using Dara.Modules.Groups.Infrastructure.AgentRuns.Workers;
 using Dara.Modules.Groups.Integration.AgentRuns;
 using Dara.Modules.Groups.IntegrationTests.Fakes;
+using Dara.Testing;
 using Microsoft.EntityFrameworkCore;
 using static Dara.Modules.Groups.IntegrationTests.Fakes.ScriptedPlanningChatClient;
 
@@ -71,6 +73,33 @@ public class GenerateExecutionPlanTests
 
         Assert.Single(host.Model.CreatedClients);
         Assert.Single(host.Published.Of<ExecutionPlanCreatedIntegrationEvent>());
+    }
+
+    // whatever keeps the plan away, the author learns that it will not come and gets the place of the run back
+    [Fact]
+    public async Task RunWithoutAPlanForTenMinutesFailsAndItsLatePlanChangesNothing()
+    {
+        var model = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var clock = new WorkerClock(new PlanGenerationTimeoutOptions().CheckInterval);
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken,
+            new GroupsHostSettings(ModelTimeoutSeconds: 60, PlanClock: clock), WaitsFor(model.Task, Calls((PlanningScenario.GetFolderAlias, "{}"))));
+        var scenario = await PlanningScenario.CreateAsync(host);
+        var runId = await scenario.StartRunAsync(host);
+        await Eventually.WaitUntilAsync(() => host.Model.Client.Requests.Count == 1, "the generation waits for the model");
+
+        await clock.AdvancePastCheckAsync(TimeSpan.FromMinutes(9.5));
+        Assert.Equal("PlanGenerating", (await PlanningScenario.GetRunAsync(host, runId)).Status);
+
+        await clock.AdvancePastCheckAsync(TimeSpan.FromMinutes(1));
+        await host.Published.WaitForAsync<ExecutionPlanGenerationFailedIntegrationEvent>(e => e.AgentRunId == runId, "the failure of the plan");
+        model.SetResult();
+        await host.WaitForEmptyQueuesAsync();
+
+        var run = await PlanningScenario.GetRunAsync(host, runId);
+        Assert.Equal(("PlanGenerationFailed", "the server did not get a plan in time"), (run.Status, run.FailureReason));
+        Assert.Empty(run.Steps);
+        // the owner of the key pays for the late answer
+        Assert.NotEqual(0, run.InputTokens);
     }
 
     [Fact]

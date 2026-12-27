@@ -2,6 +2,7 @@ using Dara.Modules.Groups.Application.AgentRuns.Planning;
 using Dara.Modules.Groups.Application.Ports;
 using Dara.Modules.Groups.Domain.AgentRuns;
 using Dara.Modules.Groups.Domain.AgentRuns.ToolCalls;
+using Dara.Modules.Groups.Domain.Members.Tools;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
@@ -47,11 +48,31 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
         if (provider.RequiresCredentials && string.IsNullOrWhiteSpace(configuration.ModelName))
             return Failed("the agent configuration has no model name");
 
-        // aliases are built on the fly and every function keeps its own tool id, so nothing is stored; without tools the model
-        // can only answer with text
+        // aliases are built on the fly and every function keeps its own tool id, so nothing is stored
         var tools = request.Group.GetTools();
-        var aliases = ToolAliasBuilder.Build(request.Group);
-        var functions = tools.ToDictionary(t => aliases[t.ToolId], t => new PlanningToolFunction(t, request.Group.GetExecutor(t.ToolId), aliases[t.ToolId]));
+        var functions = new Dictionary<string, PlanningToolFunction>();
+        IReadOnlyDictionary<ToolId, string> aliases;
+        string? described = null;
+        try
+        {
+            aliases = ToolAliasBuilder.Build(request.Group);
+            foreach (var tool in tools)
+            {
+                var executor = request.Group.GetExecutor(tool.ToolId);
+                described = $"{tool.ToolId.MethodKey} of {executor.Name}";
+                functions.Add(aliases[tool.ToolId], new PlanningToolFunction(tool, executor, aliases[tool.ToolId]));
+            }
+        }
+        catch (Exception exception)
+        {
+            // the tools are frozen in the run, so another try would end the same way
+            _logger.LogWarning(exception, "Tool {Tool} cannot be described to the model", described);
+            return Failed(described is null
+                ? "the tools of the group cannot be described to the model"
+                : $"the tool {described} cannot be described to the model");
+        }
+
+        // without tools the model can only answer with text
         var options = new ChatOptions();
         if (functions.Count > 0)
         {

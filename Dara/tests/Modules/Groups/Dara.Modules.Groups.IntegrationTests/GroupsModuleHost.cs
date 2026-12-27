@@ -12,6 +12,7 @@ using Dara.Modules.Groups.Application.Ports;
 using Dara.Modules.Groups.Infrastructure;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
+using Dara.Modules.Groups.Infrastructure.AgentRuns.Workers;
 using Dara.Modules.Groups.Infrastructure.MemberToolCalls.Workers;
 using Dara.Modules.Groups.Integration.AgentRuns;
 using Dara.Modules.Groups.Integration.GroupMessages;
@@ -60,7 +61,7 @@ public class GroupsModuleHost : IAsyncDisposable
         Model = model;
         var generatorOptions = new ExecutionPlanGeneratorOptions(settings.ModelTimeoutSeconds);
         IReadOnlyList<IChatClientProvider>? providers = settings.RealProviders ? null : [model];
-        Root = settings.TimeoutClock is null && settings.ModuleClock is null
+        Root = settings.TimeoutClock is null && settings.PlanClock is null && settings.ModuleClock is null
             ? new GroupsCompositionRoot(Connections, providers, generatorOptions)
             : new RootWithClocks(Connections, providers, generatorOptions, settings);
 
@@ -153,6 +154,8 @@ public class GroupsModuleHost : IAsyncDisposable
                 services.Replace(ServiceDescriptor.Singleton(moduleClock));
             if (settings.TimeoutClock is { } timeoutClock)
                 services.Replace(ServiceDescriptor.Singleton(sp => ActivatorUtilities.CreateInstance<ToolCallTimeoutWorker>(sp, timeoutClock)));
+            if (settings.PlanClock is { } planClock)
+                services.Replace(ServiceDescriptor.Singleton(sp => ActivatorUtilities.CreateInstance<PlanGenerationTimeoutWorker>(sp, planClock)));
         }
     }
 

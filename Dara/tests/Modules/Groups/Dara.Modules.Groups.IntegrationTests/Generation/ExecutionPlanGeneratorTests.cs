@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Dara.Modules.Groups.Application.AgentRuns.Planning;
 using Dara.Modules.Groups.Domain.AgentRuns.ToolCalls;
+using Dara.Modules.Groups.Domain.Types;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
 using Dara.Modules.Groups.IntegrationTests.Fakes;
@@ -187,6 +188,19 @@ public class ExecutionPlanGeneratorTests
         var failed = Assert.IsType<PlanGenerationFailed>(await GenerateAsync(generator, Request(apiKey, provider, modelName)));
 
         Assert.Contains(setting, failed.Reason);
+        Assert.Empty(model.CreatedClients);
+    }
+
+    // the tools are frozen in the run, so an exception here would only repeat with every retry of the command
+    [Fact]
+    public async Task ToolThatCannotBeDescribedIsAFailureThatNamesIt()
+    {
+        var broken = Tool(PhoneId, "Bob's phone", "Lamp.Dim", [Optional("level", new IntegerType(), "not json")]);
+        var (generator, model) = Create(Calls((GetLevelAlias, "{}")));
+
+        var failed = Assert.IsType<PlanGenerationFailed>(await GenerateAsync(generator, Request(group: GroupOf([GetLevel, broken]))));
+
+        Assert.Equal("the tool Lamp.Dim of Bob's phone cannot be described to the model", failed.Reason);
         Assert.Empty(model.CreatedClients);
     }
 

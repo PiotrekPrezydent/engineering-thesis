@@ -14,6 +14,7 @@ using Dara.Modules.Groups.Application.Members.Tools;
 using Dara.Modules.Groups.Application.Ports;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
+using Dara.Modules.Groups.Infrastructure.AgentRuns.Workers;
 using Dara.Modules.Groups.Infrastructure.MemberToolCalls.Workers;
 using Dara.Modules.Groups.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
@@ -131,5 +132,9 @@ public class GroupsCompositionRoot : ModuleCompositionRootBase
         services.AddSingleton(ModuleSection.GetSection("ToolCalls").Get<ToolCallTimeoutOptions>() ?? new ToolCallTimeoutOptions());
         services.AddSingleton<ToolCallTimeoutWorker>();
         services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<ToolCallTimeoutWorker>());
+
+        services.AddSingleton(ModuleSection.GetSection("PlanGenerator").Get<PlanGenerationTimeoutOptions>() ?? new PlanGenerationTimeoutOptions());
+        services.AddSingleton<PlanGenerationTimeoutWorker>();
+        services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<PlanGenerationTimeoutWorker>());
     }
 }
