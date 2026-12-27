@@ -31,8 +31,8 @@ public sealed record LaunchOptions(
         Dara.Clients.Cli: the console of this device and the host of its plugins.
 
         Arguments, as --key value or --key=value:
-          --instance <name>       folder of the client, %LOCALAPPDATA%/Dara/<name>, so two
-                                  clients run on one computer (default: default)
+          --instance <name>       folder of the client, %LOCALAPPDATA%/Dara/<name>, so
+                                  two clients run on one computer (default: default)
           --server <url>          server address, https or http on this computer
                                   (default: http://127.0.0.1:5273)
           --allow-http            accept http to another computer: the tokens and the
@@ -45,8 +45,8 @@ public sealed record LaunchOptions(
           --isolated-console      every plugin in a process with its own console
                                   (the default on Windows)
           --no-isolated-console   the plugins in this process (the default elsewhere)
-          --log-level <level>     Trace, Debug, Information, Warning (the default), Error,
-                                  Critical or None
+          --log-level <level>     Trace, Debug, Information, Warning (the default),
+                                  Error, Critical or None
           --verbose               the same as --log-level Debug
           --help, -h              show this text
 
