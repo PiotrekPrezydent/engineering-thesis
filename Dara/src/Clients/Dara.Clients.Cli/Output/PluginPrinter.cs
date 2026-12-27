@@ -30,9 +30,15 @@ public sealed class PluginPrinter(ConsoleOutput output)
 
     public void PrintPlugins(IReadOnlyList<PluginSummaryResponse> plugins)
     {
-        output.Table("no plugins", ["plugin", "name", "server", "release uploaded", "installed", "description"], plugins.Select(p =>
-            (IReadOnlyList<string?>)[p.Id.ToString(), p.Name, p.ServerName, ConsoleOutput.Time(p.CurrentReleaseUploadedAt),
-                p.IsInstalled is { } installed ? installed ? "yes" : "no" : null, p.Description]));
+        // the server says what is installed only in the list of installable plugins, elsewhere the column would say nothing
+        var withInstalled = plugins.Any(p => p.IsInstalled is not null);
+        string[] installedHeader = withInstalled ? ["installed"] : [];
+        output.Table("no plugins", ["plugin", "name", "server", "release uploaded", .. installedHeader, "description"], plugins.Select(p =>
+        {
+            string?[] installed = withInstalled ? [p.IsInstalled is true ? "yes" : "no"] : [];
+            return (IReadOnlyList<string?>)[p.Id.ToString(), p.Name, p.ServerName, ConsoleOutput.Time(p.CurrentReleaseUploadedAt),
+                .. installed, p.Description];
+        }));
     }
 
     public void PrintPlugin(PluginDetailsResponse plugin)
