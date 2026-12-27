@@ -1,4 +1,5 @@
 using Dara.BuildingBlocks.Application.Commands;
+using Dara.BuildingBlocks.Application.Messaging;
 using Dara.BuildingBlocks.Infrastructure.Common;
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.BuildingBlocks.Infrastructure.Common.Visitors;
@@ -39,6 +40,7 @@ public class ModuleMessagingVisitor : IVisitor<ModuleMessagingConfiguration>
 
         _services.AddScoped(typeof(IOutboxRepository),instance.OutboxRepository.Value);
         _services.AddScoped<OutboxMessageContext>();
+        _services.AddScoped<IOutboxMessageContext>(sp => sp.GetRequiredService<OutboxMessageContext>());
         _services.AddTransient(typeof(IOutboxMessageProcessor),instance.OutboxProcessor.Value);
 
         _services.AddScoped(typeof(IInboxRepository),instance.InboxRepository.Value);

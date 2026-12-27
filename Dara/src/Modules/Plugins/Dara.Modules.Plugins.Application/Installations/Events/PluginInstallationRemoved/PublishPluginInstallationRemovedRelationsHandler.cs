@@ -1,6 +1,6 @@
 using Dara.BuildingBlocks.Application.AccessControl;
 using Dara.BuildingBlocks.Application.Events;
-using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
+using Dara.BuildingBlocks.Application.Messaging;
 using Dara.BuildingBlocks.Integration.AccessControl;
 using Dara.Modules.Plugins.Application.AccessControl;
 

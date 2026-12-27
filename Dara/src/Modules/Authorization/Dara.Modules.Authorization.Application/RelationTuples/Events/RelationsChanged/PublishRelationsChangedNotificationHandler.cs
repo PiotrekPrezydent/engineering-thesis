@@ -1,5 +1,5 @@
 using Dara.BuildingBlocks.Application.Events;
-using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
+using Dara.BuildingBlocks.Application.Messaging;
 using Dara.Modules.Authorization.Integration.RelationTuples;
 
 namespace Dara.Modules.Authorization.Application.RelationTuples.Events.RelationsChanged;

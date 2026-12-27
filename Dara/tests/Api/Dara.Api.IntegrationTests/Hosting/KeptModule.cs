@@ -1,6 +1,6 @@
 using Dara.BuildingBlocks.Application.AccessControl;
+using Dara.BuildingBlocks.Application.Messaging;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
-using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 

@@ -1,6 +1,5 @@
 using Dara.BuildingBlocks.Application.Events;
 using Dara.BuildingBlocks.Domain.Events;
-using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.BuildingBlocks.Infrastructure.Mediation.HandlerResolving;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Mapping;

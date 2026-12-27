@@ -1,7 +1,8 @@
+using Dara.BuildingBlocks.Application.Messaging;
+
 namespace Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
 
-// the outbox message processed in the current scope, for notification handlers that need more than its content
-public class OutboxMessageContext
+public class OutboxMessageContext : IOutboxMessageContext
 {
     OutboxMessage? _message;
 

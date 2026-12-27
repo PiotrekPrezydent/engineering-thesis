@@ -1,3 +1,4 @@
+using Dara.BuildingBlocks.Application.Messaging;
 using Dara.BuildingBlocks.Infrastructure.Common.Types;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Services;

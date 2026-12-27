@@ -1,5 +1,5 @@
 using Dara.BuildingBlocks.Application.Events;
-using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
+using Dara.BuildingBlocks.Application.Messaging;
 using Dara.Modules.Groups.Integration.Groups;
 
 namespace Dara.Modules.Groups.Application.Groups.Events.MemberLeftGroup;

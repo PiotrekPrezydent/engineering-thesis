@@ -1,4 +1,4 @@
-using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
+using Dara.BuildingBlocks.Application.Messaging;
 using Dara.BuildingBlocks.Integration;
 
 namespace Dara.Testing;

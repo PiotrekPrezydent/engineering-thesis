@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using Dara.Api.Extensions;
-using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
+using Dara.BuildingBlocks.Application.Messaging;
 using Dara.Contracts.Identity.Requests;
 using Dara.Contracts.Identity.Responses;
 using Dara.Contracts.Identity.Routes;

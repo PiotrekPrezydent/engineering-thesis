@@ -1,6 +1,6 @@
 using Dara.BuildingBlocks.Integration;
 
-namespace Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
+namespace Dara.BuildingBlocks.Application.Messaging;
 
 public interface IEventBus
 {

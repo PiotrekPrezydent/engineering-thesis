@@ -7,7 +7,7 @@ using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.BuildingBlocks.Infrastructure.DataAccess.DomainEventsMapping;
 using Dara.BuildingBlocks.Infrastructure.Mediation.HandlerResolving;
-using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
+using Dara.BuildingBlocks.Application.Messaging;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Mapping;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Persistence;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Services;

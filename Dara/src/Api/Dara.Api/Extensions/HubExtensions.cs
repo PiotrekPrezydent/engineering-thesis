@@ -2,7 +2,7 @@ using Dara.Api.Authentication;
 using Dara.Api.Hubs;
 using Dara.Api.Hubs.Connections;
 using Dara.Api.Hubs.Delivery;
-using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
+using Dara.BuildingBlocks.Application.Messaging;
 using Dara.Contracts.Hub;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Options;

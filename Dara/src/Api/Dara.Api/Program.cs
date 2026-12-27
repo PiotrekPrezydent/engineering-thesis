@@ -1,6 +1,7 @@
 using Dara.Api.Configuration;
 using Dara.Api.Extensions;
 using Dara.Api.Hubs.Connections;
+using Dara.BuildingBlocks.Application.Messaging;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 using Dara.Modules.Authorization.Application;
 using Dara.Modules.Authorization.Infrastructure;

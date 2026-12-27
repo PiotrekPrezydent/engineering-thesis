@@ -1,3 +1,4 @@
+using Dara.BuildingBlocks.Application.Messaging;
 using Dara.BuildingBlocks.Integration;
 
 namespace Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;

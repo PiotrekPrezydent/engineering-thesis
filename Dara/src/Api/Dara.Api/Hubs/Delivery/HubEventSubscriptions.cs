@@ -2,7 +2,7 @@ using Dara.Api.Modules.Authorization.Notifications;
 using Dara.Api.Modules.Groups.Notifications;
 using Dara.Api.Modules.Identity.Notifications;
 using Dara.Api.Modules.Plugins.Notifications;
-using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
+using Dara.BuildingBlocks.Application.Messaging;
 
 namespace Dara.Api.Hubs.Delivery;
 

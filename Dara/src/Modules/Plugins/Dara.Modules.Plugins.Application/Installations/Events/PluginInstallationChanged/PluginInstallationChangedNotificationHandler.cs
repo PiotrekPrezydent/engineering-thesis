@@ -1,7 +1,6 @@
 using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Application.Events;
-using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
-using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
+using Dara.BuildingBlocks.Application.Messaging;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
 using Dara.Modules.Plugins.Integration.Installations;
 using Dara.Modules.Plugins.Integration.Tools;
@@ -14,9 +13,9 @@ public class PluginInstallationChangedNotificationHandler : IDomainEventNotifica
 {
     private readonly IReadModel _readModel;
     private readonly IEventBus _eventBus;
-    private readonly OutboxMessageContext _messageContext;
+    private readonly IOutboxMessageContext _messageContext;
 
-    public PluginInstallationChangedNotificationHandler(IReadModel readModel, IEventBus eventBus, OutboxMessageContext messageContext)
+    public PluginInstallationChangedNotificationHandler(IReadModel readModel, IEventBus eventBus, IOutboxMessageContext messageContext)
     {
         _readModel = readModel;
         _eventBus = eventBus;
