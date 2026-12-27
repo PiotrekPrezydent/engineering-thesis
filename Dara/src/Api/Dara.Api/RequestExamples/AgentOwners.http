@@ -33,17 +33,11 @@ Content-Type: application/json
 {
   "name": "Home assistant",
   "providerName": "google",
-  "modelName": "gemini-2.5-flash",
+  "modelName": "gemini-3.5-flash-lite",
   "apiKeyId": "{{apiKeyId}}",
   "endpoint": null,
   "systemPrompt": "You control the devices of a home."
 }
-
-### a configuration of the dev provider, without a key, for checks without a model
-POST {{host}}/users/{{userId}}/agent-configurations
-Content-Type: application/json
-
-{ "name": "Dev", "providerName": "dev", "modelName": "dev", "apiKeyId": null, "endpoint": null, "systemPrompt": "" }
 
 ### the whole configuration at once
 PUT {{host}}/users/{{userId}}/agent-configurations/{{configurationId}}
@@ -52,7 +46,7 @@ Content-Type: application/json
 {
   "name": "Home assistant",
   "providerName": "google",
-  "modelName": "gemini-2.5-pro",
+  "modelName": "gemini-3.1-flash-lite",
   "apiKeyId": "{{apiKeyId}}",
   "endpoint": null,
   "systemPrompt": "You control the devices of a home."

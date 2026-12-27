@@ -74,7 +74,7 @@
                 {
                     @* siblings need keys of their own: a shared key breaks the diff of the renderer *@
                     <MessageList @key="(nameof(MessageList), tab)" @ref="messages" GroupId="GroupId" Channel="@tab" OwnMemberId="Me?.ClientId" IsGroupOwner="group.IsOwner" Members="group.Members" Disabled="Revoked" />
-                    <MessageComposer @key="(nameof(MessageComposer), tab)" GroupId="GroupId" Channel="@tab" Disabled="Revoked" Hint="@ComposerHint" OnSent="SentAsync" />
+                    <MessageComposer @key="(nameof(MessageComposer), tab)" GroupId="GroupId" Channel="@tab" Disabled="Revoked" OnSent="SentAsync" />
                 }
             </div>
         }
@@ -132,11 +132,6 @@
     private string NoAgentText => group?.IsOwner == true
         ? "Choose an agent configuration of your account in the group settings, then write prompts here."
         : "The owner of the group has not chosen an agent configuration yet.";
-
-    // the offline dev provider of the server takes a tool and its arguments in place of a prompt
-    private string? ComposerHint => tab == MessageChannels.Agent && agent?.ProviderName == "dev"
-        ? "Dev provider: write a tool and its json arguments, like <tool> {}; any other prompt is answered with the list of tools."
-        : null;
 
     protected override void OnInitialized()
     {

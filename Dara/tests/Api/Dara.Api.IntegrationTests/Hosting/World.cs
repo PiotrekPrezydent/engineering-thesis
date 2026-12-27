@@ -41,7 +41,7 @@ public sealed class World : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        Host = await TestHost.StartAsync(cancellationToken);
+        Host = await TestHost.StartAsync(cancellationToken, new ScriptModel());
 
         Anna = await Host.RegisterAccountAsync("anna");
         AnnasPhone = await Host.RegisterDeviceAsync(Anna, "Phone");
@@ -55,9 +55,9 @@ public sealed class World : IAsyncLifetime
         (await BensPhone.Caller.PostAsync(GroupRoutes.Join(group.GroupId), new JoinGroupRequest(group.JoinCode))).ShouldBe(204);
         (await AnnasLaptop.Caller.PostAsync(GroupRoutes.Join(group.GroupId), new JoinGroupRequest(group.JoinCode))).ShouldBe(204);
 
-        var apiKey = await Anna.Panel.CreateAsync<AddApiKeyResponse>(AgentOwnerRoutes.ApiKeys(Anna.Id), new AddApiKeyRequest("Key", "dev", "not-a-real-key"));
+        var apiKey = await Anna.Panel.CreateAsync<AddApiKeyResponse>(AgentOwnerRoutes.ApiKeys(Anna.Id), new AddApiKeyRequest("Key", ScriptModel.Name, "not-a-real-key"));
         var configuration = await Anna.Panel.CreateAsync<AddAgentConfigurationResponse>(AgentOwnerRoutes.AgentConfigurations(Anna.Id),
-            new SaveAgentConfigurationRequest("Agent", "dev", "dev", null, null, ""));
+            new SaveAgentConfigurationRequest("Agent", ScriptModel.Name, ScriptModel.Name, null, null, ""));
         (await AnnasPhone.Caller.PutAsync(GroupRoutes.Agent(group.GroupId), new ChooseGroupAgentRequest(configuration.AgentConfigurationId))).ShouldBe(204);
 
         var serverId = (await Anna.Panel.CreateAsync<CreatedResponse>(StorageServerRoutes.StorageServers,
@@ -80,7 +80,7 @@ public sealed class World : IAsyncLifetime
         _phoneOnline = await HubListener.ConnectAsync(AnnasPhone.Caller);
         _laptopOnline = await HubListener.ConnectAsync(AnnasLaptop.Caller);
         var message = await BensPhone.Caller.CreateAsync<SendGroupMessageResponse>(GroupRoutes.Messages(group.GroupId),
-            new SendGroupMessageRequest(MessageChannels.Agent, "Phone_Randomizer_FlipCoin {}"));
+            new SendGroupMessageRequest(MessageChannels.Agent, "Phone_Randomizer_FlipCoin {}\nanswer: done"));
         var runId = message.AgentRunId!.Value;
         await WaitForStatusAsync(runId, AgentRunStatuses.AwaitingApproval);
         (await BensPhone.Caller.PostAsync(AgentRunRoutes.Approve(runId))).ShouldBe(204);

@@ -21,7 +21,7 @@ public sealed record HostModules(
     IModuleCompositionRoot Plugins,
     IModuleCompositionRoot Authorization)
 {
-    // model: one more provider next to the dev one; without it the groups have the providers they are delivered with
+    // model: the only provider of the groups, so no test calls a real one; without it they have the providers they are delivered with
     public static HostModules Create(IChatClientProvider? model = null)
     {
         var connections = new ClientConnections();
@@ -33,7 +33,7 @@ public sealed record HostModules(
             new IdentityCompositionRoot(),
             model is null
                 ? new GroupsCompositionRoot(connections)
-                : new GroupsCompositionRoot(connections, [new DevChatClientProvider(), model], new ExecutionPlanGeneratorOptions()),
+                : new GroupsCompositionRoot(connections, [model], new ExecutionPlanGeneratorOptions()),
             new PluginsCompositionRoot { StorageHandlers = [files] },
             new AuthorizationCompositionRoot());
     }

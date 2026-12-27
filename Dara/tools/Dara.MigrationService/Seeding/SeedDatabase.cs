@@ -155,7 +155,7 @@ public sealed class SeedDatabase
         return agentOwner.AddApiKey(id, name, providerName, _protector.ProtectApiKey(agentOwner.Id, id, key));
     }
 
-    // an agent configuration like AddAgentConfigurationCommandHandler; without a key for a local server or the dev provider
+    // an agent configuration like AddAgentConfigurationCommandHandler; without a key for a local server or an account that adds its key later
     public AgentConfiguration SeedAgentConfiguration(User owner, string name, string providerName, string modelName,
         ApiKey? apiKey = null, Uri? endpoint = null, string? systemPrompt = null)
     {

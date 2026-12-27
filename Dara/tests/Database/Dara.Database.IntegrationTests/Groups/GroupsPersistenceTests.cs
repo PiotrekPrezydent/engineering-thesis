@@ -131,7 +131,7 @@ public class GroupsPersistenceTests(LocalDbInstance server)
         var phoneId = new MemberId(Guid.NewGuid());
         var laptopId = new MemberId(Guid.NewGuid());
         var owner = AgentOwner.Create(Bob);
-        var configurationId = owner.AddConfiguration("dev", "dev", "dev", null, null, null).Id;
+        var configurationId = owner.AddConfiguration("default", "google", "gemini", null, null, null).Id;
         GroupId groupId;
         await using (var context = NewContext(database))
         {
@@ -173,7 +173,7 @@ public class GroupsPersistenceTests(LocalDbInstance server)
         await using var database = await server.CreateDatabaseAsync(ModuleSchema.Groups);
         var phoneId = new MemberId(Guid.NewGuid());
         var owner = AgentOwner.Create(Bob);
-        var configurationId = owner.AddConfiguration("dev", "dev", "dev", null, null, null).Id;
+        var configurationId = owner.AddConfiguration("default", "google", "gemini", null, null, null).Id;
         AgentRunId runId;
         await using (var context = NewContext(database))
         {

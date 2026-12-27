@@ -1,6 +1,6 @@
 namespace Dara.Modules.Groups.Domain.AgentOwners.Rules;
 
-// may be empty, the dev provider needs no model
+// may be empty, a run then fails and says that the model name is missing
 public class ModelNameMustBeValidRule : IBusinessRule
 {
     public const int MaxLength = 200;

@@ -236,7 +236,7 @@ else
 
     private Guid UserId => Account.Current!.UserId;
 
-    private const string ProviderHelp = "The name of a provider the server supports, like openai, google or dev.";
+    private const string ProviderHelp = "The name of a provider the server supports, google or openai.";
 
     // the providers this account already uses, as suggestions for the provider fields
     private IEnumerable<string> KnownProviders => keys.Select(k => k.ProviderName)

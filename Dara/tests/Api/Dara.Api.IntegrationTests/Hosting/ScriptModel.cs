@@ -6,7 +6,7 @@ using Microsoft.Extensions.AI;
 namespace Dara.Api.IntegrationTests.Hosting;
 
 // a model that does what the prompt says: every line "<tool> <json arguments>" is the next call, the last line
-// "answer: <text>" is the template of the answer. The dev model of the product makes one call only
+// "answer: <text>" is the template of the answer
 public sealed class ScriptModel : IChatClientProvider
 {
     public const string Name = "script";

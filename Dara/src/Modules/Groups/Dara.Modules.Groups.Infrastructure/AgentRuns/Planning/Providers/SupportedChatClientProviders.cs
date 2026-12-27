@@ -7,6 +7,6 @@ public static class SupportedChatClientProviders
 {
     public static IReadOnlyList<IChatClientProvider> Create(OutboundHttpHandlerFactory outbound)
     {
-        return [new GoogleChatClientProvider(), new OpenAiChatClientProvider(outbound), new DevChatClientProvider()];
+        return [new GoogleChatClientProvider(), new OpenAiChatClientProvider(outbound)];
     }
 }

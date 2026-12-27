@@ -14,7 +14,7 @@ public class AgentConfiguration : Entity
 
     public string ModelName { get; private set; }
 
-    // null for a local model server and the dev provider
+    // null for a local model server
     public ApiKeyId? ApiKeyId { get; private set; }
 
     // the address of an own model server, null for a cloud provider, which knows its own

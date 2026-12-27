@@ -100,8 +100,8 @@ flowchart TB
 - **Serwer działa w jednej instancji**, bo spis połączeń i część stanu trzyma w pamięci.
 - Plan powstaje w całości przed wykonaniem i nie zmienia się w trakcie, a kroki idą po kolei.
 - Tekst odczytany z jednego urządzenia może trafić do argumentu na innym. Zatwierdzenie planu nie sprawdza tej treści.
-- Prawdziwy model językowy wymaga klucza dostawcy. Bez klucza działa dostawca `dev`, który tylko powtarza podane
-  wywołanie (opis w sekcji [Uruchomienie lokalne](#uruchomienie-lokalne)).
+- Agent potrzebuje modelu językowego: klucza dostawcy (Google Gemini albo OpenAI) lub własnego serwera zgodnego z API
+  OpenAI. Bez klucza reszta systemu działa, a przebieg agenta kończy się komunikatem o jego braku.
 
 ## Uruchomienie lokalne
 
@@ -140,10 +140,10 @@ części działają dalej po końcu polecenia; stan jest w `Dara/.data/devtools/
 6. `status [--json]` pokazuje części, `logs <część> [--follow]` ich log bez sekretów, `restart <część>` uruchamia
    jedną od nowa, `down` zatrzymuje wszystko, co narzędzie uruchomiło.
 
-Plan bez klucza modelu: bez `Seed__Providers__Gemini__ApiKey` agent grupy `Dom` używa dostawcy `dev`, który działa
-bez sieci i klucza. Wiadomość do agenta w postaci `<nazwa narzędzia> <obiekt json>` staje się jednym wywołaniem tego
-narzędzia, a każda inna dostaje w odpowiedzi oczekiwaną postać. Prawdziwy klucz modelu dodajesz w panelu przy koncie
-(klucze i konfiguracje agenta) albo w `Seed__Providers__Gemini__ApiKey` przed seedem.
+Klucz modelu: agent grupy `Dom` to Gemini (`gemini-3.5-flash-lite`). Klucz z Google AI Studio, wystarczy darmowy,
+wpisujesz w `Seed__Providers__Gemini__ApiKey` przed seedem albo dodajesz później w panelu konta `alice` (klucze i
+konfiguracje agenta) i wybierasz w konfiguracji `Gemini`. Bez klucza przebieg kończy się komunikatem
+`the agent configuration has no api key`.
 
 ### Bez DevTools
 

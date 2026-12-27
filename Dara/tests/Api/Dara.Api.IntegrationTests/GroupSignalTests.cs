@@ -30,7 +30,7 @@ public class GroupSignalTests(World world)
             (await device.Caller.PostAsync(GroupRoutes.Join(group.GroupId), new JoinGroupRequest(group.JoinCode))).ShouldBe(204);
         await world.Host.Modules.WaitForEmptyQueuesAsync(TestContext.Current.CancellationToken);
         var configuration = await owner.CreateAsync<AddAgentConfigurationResponse>(AgentOwnerRoutes.AgentConfigurations(account.Id),
-            new SaveAgentConfigurationRequest("Agent", "dev", "dev", null, null, ""));
+            new SaveAgentConfigurationRequest("Agent", ScriptModel.Name, ScriptModel.Name, null, null, ""));
         (await owner.PutAsync(GroupRoutes.Agent(group.GroupId), new ChooseGroupAgentRequest(configuration.AgentConfigurationId))).ShouldBe(204);
         await world.Host.Modules.WaitForEmptyQueuesAsync(TestContext.Current.CancellationToken);
         (await leaves.Caller.PostAsync(GroupRoutes.Leave(group.GroupId))).ShouldBe(204);

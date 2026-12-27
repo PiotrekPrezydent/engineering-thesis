@@ -8,13 +8,13 @@ namespace Dara.MigrationService.Seeding;
 
 // --seed dev: five accounts with one password, a computer of alice that runs plugins, her agent configurations and her
 // group "Dom" with bob and that computer. No plugins and installations: Dara.Api scans the default server in the
-// background and adds the plugins of the build to ServerAdmin. The agent is Gemini with Seed__Providers__Gemini__ApiKey,
-// else the dev provider, which answers without a model and a key
+// background and adds the plugins of the build to ServerAdmin. The agent is Gemini with the key of
+// Seed__Providers__Gemini__ApiKey; without one its runs fail with the reason until alice adds a key in the panel
 public sealed class DevSeeder : ISeeder
 {
     private const string PasswordKey = "Seed:Accounts:Password";
     private const string GeminiKey = "Seed:Providers:Gemini:ApiKey";
-    private const string GeminiModel = "gemini-2.5-flash";
+    private const string GeminiModel = "gemini-3.5-flash-lite";
 
     // the policy of passwords in Identity (PasswordMustMeetPolicyRule)
     private const int MinPasswordLength = 8;
@@ -40,7 +40,7 @@ public sealed class DevSeeder : ISeeder
 
         _geminiKey = configuration[GeminiKey] is { Length: > 0 } key ? key : null;
         if (_geminiKey is null)
-            logger.LogWarning("No {Variable}: the group Dom gets the dev provider", Variable(GeminiKey));
+            logger.LogWarning("No {Variable}: the agent of the group Dom has no key, add one in the panel of alice", Variable(GeminiKey));
 
         return problems;
     }
@@ -61,11 +61,7 @@ public sealed class DevSeeder : ISeeder
 
     public void SeedAgents(SeedDatabase database)
     {
-        _homeAgent = database.SeedAgentConfiguration(_alice, "Dev", DevChatClientProvider.Name, DevChatClientProvider.Name);
-        if (_geminiKey is null)
-            return;
-
-        var key = database.SeedApiKey(_alice, "Gemini", GoogleChatClientProvider.Name, _geminiKey);
+        var key = _geminiKey is null ? null : database.SeedApiKey(_alice, "Gemini", GoogleChatClientProvider.Name, _geminiKey);
         _homeAgent = database.SeedAgentConfiguration(_alice, "Gemini", GoogleChatClientProvider.Name, GeminiModel, key);
     }
 

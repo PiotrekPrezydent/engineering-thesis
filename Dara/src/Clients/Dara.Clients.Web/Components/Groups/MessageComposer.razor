@@ -14,7 +14,7 @@
     }
     else
     {
-        <p class="help">@(Hint ?? DefaultHint) Ctrl+Enter sends.</p>
+        <p class="help">@Hint Ctrl+Enter sends.</p>
     }
 </form>
 
@@ -23,8 +23,6 @@
     // one of MessageChannels
     [Parameter, EditorRequired] public string Channel { get; set; } = MessageChannels.Chat;
     [Parameter] public bool Disabled { get; set; }
-    // a sentence under the field in place of the default one
-    [Parameter] public string? Hint { get; set; }
     [Parameter] public EventCallback<SendGroupMessageResponse> OnSent { get; set; }
 
     private string text = "";
@@ -33,7 +31,7 @@
 
     private string Placeholder => Channel == MessageChannels.Agent ? "Write a prompt for the agent" : "Write to the members";
 
-    private string DefaultHint => Channel == MessageChannels.Agent
+    private string Hint => Channel == MessageChannels.Agent
         ? "A message here is a prompt: it starts an agent run, and you decide on its plan."
         : "A message here goes to the members only.";
 

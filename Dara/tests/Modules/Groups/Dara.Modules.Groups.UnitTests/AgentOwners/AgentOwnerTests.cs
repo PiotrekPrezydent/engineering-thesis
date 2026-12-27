@@ -53,7 +53,7 @@ public class AgentOwnerTests
         Assert.Empty(_owner.Configurations);
     }
 
-    // the model of the dev provider has no name
+    // a run without a model name fails and says so, the configuration itself may wait for it
     [Fact]
     public void ModelNameMayBeEmpty()
     {

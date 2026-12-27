@@ -8,7 +8,7 @@ public interface IChatClientProvider
 {
     string ProviderName { get; }
 
-    // false for a provider that can work without an api key (the offline dev provider, servers compatible with openai)
+    // false for a provider that can work without an api key (servers compatible with openai)
     bool RequiresCredentials => true;
 
     IChatClient Create(string? apiKey, string modelName, Uri? endpoint);

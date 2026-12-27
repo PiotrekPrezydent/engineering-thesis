@@ -65,7 +65,7 @@ public static class ApiRoutes
         },
         new("POST", "/users/{userId:guid}/agent-api-keys", Session, i => $"/users/{i.User}/agent-api-keys")
         {
-            Body = _ => new AddApiKeyRequest("Second", "dev", "not-a-real-key"), Stranger = NotFound, Viewer = w => w.AnnasPhone.Caller
+            Body = _ => new AddApiKeyRequest("Second", ScriptModel.Name, "not-a-real-key"), Stranger = NotFound, Viewer = w => w.AnnasPhone.Caller
         },
         new("PATCH", "/users/{userId:guid}/agent-api-keys/{apiKeyId:guid}", Session, i => $"/users/{i.User}/agent-api-keys/{i.ApiKey}")
         {
@@ -218,7 +218,7 @@ public static class ApiRoutes
         }
     ];
 
-    private static SaveAgentConfigurationRequest Configuration(string name) => new(name, "dev", "dev", null, null, "");
+    private static SaveAgentConfigurationRequest Configuration(string name) => new(name, ScriptModel.Name, ScriptModel.Name, null, null, "");
 
     // rows of a theory; xunit shows and runs every route alone
     public static TheoryData<string> Names(Func<ApiRoute, bool> filter) => new(All.Where(filter).Select(r => r.ToString()));

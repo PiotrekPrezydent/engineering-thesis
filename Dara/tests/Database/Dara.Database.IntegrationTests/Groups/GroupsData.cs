@@ -21,7 +21,7 @@ public sealed record Home(Member Phone, AgentOwner Owner, AgentConfigurationId C
         var phone = NewMember("Phone");
         phone.ReplaceInstallationTools(new InstallationId(Guid.NewGuid()), 1, [GetLevel]);
         var owner = AgentOwner.Create(phone.UserId!);
-        var configurationId = owner.AddConfiguration("dev", "dev", "dev", null, null, null).Id;
+        var configurationId = owner.AddConfiguration("default", "google", "gemini", null, null, null).Id;
         var group = Group.Create(phone.Id, name, Now);
         group.ChooseAgent(phone.Id, owner, configurationId);
 
