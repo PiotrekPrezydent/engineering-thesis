@@ -18,12 +18,11 @@ Rozwiązanie składa się z~66 projektów. Szesnaście z~nich tworzy cztery modu
 
 Każdy moduł ma tę samą budowę: cztery projekty odpowiadające warstwom z~podrozdziału~\ref{subsec:ddd_cqrs}. Projekt domeny odwołuje się wyłącznie do wspólnej domeny, w~której znajdują się klasy bazowe encji, reguł i~zdarzeń domenowych, dlatego nie zna bazy danych ani platformy sieciowej. Inny moduł jest widoczny tylko przez swój projekt \texttt{Integration}: moduły \textit{Groups} i~\textit{Plugins} znają zdarzenia modułu \textit{Identity}, a~\textit{Groups} także zdarzenia modułu \textit{Plugins}. Granica modułu jest więc sprawdzana przez kompilator, a~nie tylko przez umowę między programistami, co wskazuje się jako warunek zachowania modularności w~jednym procesie~\cite{su2024modular}. Osobny projekt \texttt{Dara.Contracts} zawiera typy żądań i~odpowiedzi HTTP, z~których korzystają zarówno serwer, jak i~aplikacje klienckie.
 
-% uzupełnić: sprawdzić, czy odwołanie warstwy aplikacyjnej do Dara.BuildingBlocks.Infrastructure nadal istnieje (rysunek i~zdanie niżej)
-Od zasady, że infrastruktura zależy od rdzenia aplikacji, a~nie odwrotnie~\cite{microsoft2026commonarch}, występuje w~projekcie jeden wyjątek. Warstwa aplikacyjna modułów odwołuje się także do projektu \texttt{Dara.BuildingBlocks.Infrastructure}, ponieważ znajdują się w~nim interfejsy odczytu danych, zapisu i~szyny zdarzeń.
+Wewnątrz modułu infrastruktura zależy od rdzenia aplikacji, a~nie odwrotnie~\cite{microsoft2026commonarch}. Pilnuje tego dodatkowy krok kompilacji, który kończy ją błędem, gdy projekt innej warstwy odwoła się do infrastruktury albo do dostawcy bazy danych. Warstwa aplikacyjna zapisuje zapytania za pomocą biblioteki Entity Framework Core, ale nie zależy od tego, jaka baza je wykona.
 
 Zależności między obiektami łączone są w~jednym miejscu, blisko punktu wejścia aplikacji (ang. \textit{composition root})~\cite{seemann2011compositionroot}. Ponieważ moduły mają być od siebie niezależne, każdy z~nich ma własną klasę tego rodzaju, dziedziczącą po \texttt{ModuleCompositionRootBase}. Tworzy ona osobny kontener zależności modułu, odczytuje ciąg połączenia z~jego bazą danych i~zgłasza na szynie zdarzeń te zdarzenia, które moduł odbiera. Aplikacja \texttt{Dara.Api} zna tylko interfejs modułu i~jego klasę konfigurującą, co pokazuje listing~\ref{lst:rejestracja_modulow}.
 
-% źródło: Dara/src/Api/Dara.Api/Program.cs:58-63
+% źródło: Dara/src/Api/Dara.Api/Program.cs:59-64
 \begin{lstlisting}[style=csharp, float=htbp, caption={Dodanie modułów do serwera centralnego (\texttt{Program.cs})}, label=lst:rejestracja_modulow]
 var graphBuilder = AuthorizationCompositionRoot.GetBuilder();
 builder.Services
@@ -87,7 +86,7 @@ Reguły dostępu moduł opisuje w~kodzie przy starcie serwera, a~moduł \textit{
 
 Reguły dla przebiegu zawiera listing~\ref{lst:uprawnienia_przebiegu}. Relacja \texttt{Author} wskazuje autora polecenia, a~\texttt{Participant} członków, którzy należeli do grupy w~chwili jego wydania. Zapis \texttt{Traverse} oznacza przejście przez relację \texttt{Parent} do grupy i~sprawdzenie uprawnienia w~niej, przy czym \texttt{ConfigureGroupAgent} ma tylko właściciel grupy. Przebieg widzą więc jego autor, uczestnicy i~właściciel grupy, a~anulować go może autor lub właściciel. O~planie decyduje wyłącznie autor, i~to pod warunkiem, że nadal należy do grupy.
 
-% źródło: Dara/src/Modules/Groups/Dara.Modules.Groups.Infrastructure/GroupsCompositionRoot.cs:103-109
+% źródło: Dara/src/Modules/Groups/Dara.Modules.Groups.Infrastructure/GroupsCompositionRoot.cs:105-111
 \begin{lstlisting}[style=csharp, float=htbp, caption={Reguły dostępu do przebiegu (\texttt{GroupsCompositionRoot.cs})}, label=lst:uprawnienia_przebiegu]
 graphBuilder.DefineResource(GroupsAuth.AgentRun)
     .AddRelation(Parent, GroupsAuth.Group)
@@ -107,11 +106,11 @@ graphBuilder.DefineResource(GroupsAuth.AgentRun)
 
 Krotki powstają chwilę po wykonaniu komendy, ponieważ moduł \textit{Authorization} dowiaduje się o~zmianie ze zdarzenia integracyjnego. Użytkownik, który otworzy grupę zaraz po jej utworzeniu, mógłby zatem otrzymać odmowę. Z~tego powodu serwer każdą odmowę sprawdza ponownie, a~jeżeli w~kolejkach czekają jeszcze nieprzetworzone wiadomości, robi to po 200~ms. Dopiero druga odmowa kończy się odpowiedzią 404 lub 403.
 
-Sposób ochrony danych poufnych zależy od tego, czy serwer musi je później odczytać. Hasła nie musi, dlatego zapisuje tylko jego skrót. Oblicza go klasa \texttt{PasswordHasher} z~platformy ASP.NET Core, która używa algorytmu PBKDF2 z~losową solą i~konfigurowalną liczbą iteracji~\cite{microsoft2026passwordhasher}. W~projekcie jest ich 220 tysięcy, a~skrót obliczony z~mniejszą liczbą zostaje zastąpiony przy następnym logowaniu. Dla tokenu odświeżania, który jest długim ciągiem losowym, wystarcza skrót SHA-256. Token można wykorzystać tylko raz, a~przy odnowieniu sesji klient otrzymuje następny. Ponowne użycie starego może oznaczać kradzież~\cite{lodderstedt2025oauth}, dlatego kończy całą sesję.
+Sposób ochrony danych poufnych zależy od tego, czy serwer musi je później odczytać. Hasła nie musi, dlatego zapisuje tylko jego skrót. Oblicza go klasa \texttt{PasswordHasher} z~platformy ASP.NET Core, która używa algorytmu PBKDF2 z~losową solą i~konfigurowalną liczbą iteracji~\cite{microsoft2026passwordhasher}. W~projekcie jest ich 220 tysięcy, a~skrót obliczony z~mniejszą liczbą zostaje zastąpiony przy następnym logowaniu. Dla tokenu odświeżania, który jest długim ciągiem losowym, wystarcza skrót SHA-256. Token można wykorzystać tylko raz, a~przy odnowieniu sesji klient otrzymuje następny. Ponowne użycie starego może oznaczać kradzież~\cite{lodderstedt2025oauth}, dlatego kończy całą sesję. Wyjątek dotyczy klienta, do którego nie dotarła odpowiedź z~nowym tokenem. Przez dwie minuty może on jeden raz powtórzyć żądanie z~poprzednim, o~ile nowy nie został jeszcze użyty.
 
 Klucz API dostawcy modelu trzeba natomiast odczytać przed każdym zapytaniem, więc jest on szyfrowany algorytmem AES-256 w~trybie GCM. Tryb ten ukrywa treść i~jednocześnie pozwala wykryć jej zmianę~\cite{dworkin2007gcm}. Tym samym mechanizmem zabezpieczono identyfikatory właściciela i~rekordu, dlatego szyfrogramu przeniesionego do wiersza innego użytkownika nie da się odszyfrować. Klucz szyfrujący znajduje się w~konfiguracji serwera, poza bazą danych, i~można go wymienić. Każdy szyfrogram zawiera numer wersji klucza, a~poprzednie wersje służą już wyłącznie do odczytu.
 
-Odgadywanie haseł i~kodów utrudnia limit prób. W~ciągu minuty z~jednego adresu można podać dziesięć haseł do tego samego konta oraz dziesięć kodów rejestracyjnych. Limit haseł obejmuje łącznie adres i~login. Gdyby dotyczył samego loginu, obca osoba mogłaby zablokować cudze konto, a~limit na sam adres objąłby wszystkich użytkowników jednej sieci. Po jego przekroczeniu serwer odpowiada kodem 429 i~podaje, kiedy można spróbować ponownie.
+Odgadywanie haseł i~kodów utrudnia limit prób. W~ciągu minuty z~jednego adresu można podać dziesięć haseł do tego samego konta oraz dziesięć kodów rejestracyjnych. Limit haseł obejmuje łącznie adres i~login. Gdyby dotyczył samego loginu, obca osoba mogłaby zablokować cudze konto, a~tak niski limit na sam adres objąłby wszystkich użytkowników jednej sieci. Próby na wielu kontach ogranicza osobny limit 50 haseł na minutę z~jednego adresu. Dziesięć razy na minutę można też podać bieżące hasło przy zmianie hasła lub adresu e-mail. Po przekroczeniu limitu serwer odpowiada kodem 429 i~podaje, kiedy można spróbować ponownie.
 
 \subsection{Przekazywanie zdarzeń integracyjnych}
 \label{subsec:event_driven}
@@ -126,7 +125,7 @@ Moduły wymieniają się informacjami wyłącznie przez zdarzenia. W~kodzie rozr
 
 Pierwszy etap odbywa się u~nadawcy. Klasa \texttt{UnitOfWork} tworzy z~obsłużonych zdarzeń domenowych powiadomienia i~dodaje je do skrzynki nadawczej przed zapisem (listing~\ref{lst:skrzynka_nadawcza}). Wiadomość i~zmiana agregatu trafiają więc do bazy danych w~jednej transakcji, zgodnie z~wzorcem opisanym w~podrozdziale~\ref{subsec:modular_monolith}. Nie wszystkie zdarzenia domenowe mają powiadomienie: te, których skutki kończą się w~tej samej transakcji, nie obciążają kolejki.
 
-% źródło: Dara/src/BuildingBlocks/Dara.BuildingBlocks.Infrastructure/DataAccess/UnitOfWork.cs:86-104
+% źródło: Dara/src/BuildingBlocks/Dara.BuildingBlocks.Infrastructure/DataAccess/UnitOfWork.cs:87-105
 \begin{lstlisting}[style=csharp, float=htbp, caption={Zapis agregatu i~wiadomości w~jednej transakcji (\texttt{UnitOfWork.cs})}, label=lst:skrzynka_nadawcza]
 foreach (var notification in notifications)
 {
@@ -183,7 +182,7 @@ Po stronie klienta powstały trzy projekty. Biblioteka \texttt{Dara.Clients.Sdk}
 \label{subsec:refleksja}
 Aplikacja kliencka nie zna wtyczek w~chwili kompilacji. Poznaje je dopiero podczas działania, na podstawie pliku \texttt{.dll} i~listy funkcji otrzymanej z~serwera.
 
-Synchronizację wtyczek rozpoczyna sygnał z~huba albo nawiązanie połączenia. Aplikacja pobiera wtedy przez HTTP manifest, czyli listę wtyczek, które powinny być na niej zainstalowane, wraz ze skrótami plików i~ustawieniami. Brakujący plik pobiera z~serwera i~porównuje jego skrót SHA-256 z~zapisanym w~manifeście. Następnie ładuje bibliotekę i~potwierdza instalację, a~jeżeli wtyczki nie da się uruchomić, zgłasza przyczynę. Błąd sieci nie świadczy o~wadliwej wtyczce, dlatego nie jest zgłaszany, a~aplikacja sama ponawia próbę. Jednocześnie trwa najwyżej jedna synchronizacja. Sygnały odebrane w~jej trakcie powodują tylko jedno dodatkowe powtórzenie, więc seria szybkich zmian nie uruchamia wielu pobrań naraz.
+Synchronizację wtyczek rozpoczyna sygnał z~huba albo nawiązanie połączenia. Aplikacja pobiera wtedy przez HTTP manifest, czyli listę wtyczek, które powinny być na niej zainstalowane, wraz ze skrótami plików i~ustawieniami. Brakujący plik pobiera z~serwera i~porównuje jego skrót SHA-256 z~zapisanym w~manifeście. Następnie ładuje bibliotekę i~potwierdza instalację, a~jeżeli wtyczki nie da się uruchomić, zgłasza przyczynę. Błąd sieci, zajęty plik lub zbyt długie ładowanie nie świadczą o~wadliwej wtyczce, dlatego nie są zgłaszane, a~aplikacja sama ponawia próbę. Jednocześnie trwa najwyżej jeden odczyt manifestu, a~sygnały odebrane w~jego trakcie powodują tylko jedno powtórzenie. Każda wtyczka jest pobierana i~ładowana niezależnie od pozostałych, najwyżej cztery naraz są ładowane. Wolne pobieranie jednego pliku nie wstrzymuje więc wywołań funkcji z~innych wtyczek.
 
 Bibliotekę ładuje klasa \texttt{PluginLoadContext}, dziedzicząca po \texttt{AssemblyLoadContext}. Jej najważniejszą część zawiera listing~\ref{lst:kontekst_wtyczki}.
 
@@ -255,7 +254,7 @@ W~trybie działającym w~procesie aplikacji jeden kontekst ładowania przypada n
 
 W~drugim trybie każda instalacja działa w~osobnym procesie. Jest to ta sama aplikacja, uruchomiona z~dodatkowym argumentem, który już w~pierwszej instrukcji programu przekazuje sterowanie do biblioteki. Nie trzeba zatem dostarczać oddzielnego programu do obsługi wtyczek. Procesy wymieniają komunikaty przez potok nazwany~\cite{microsoft2026namedpipe}, utworzony z~opcją \texttt{CurrentUserOnly}, która dopuszcza tylko połączenia procesów tego samego użytkownika~\cite{microsoft2026pipeoptions}. Proces wtyczki otrzymuje ścieżkę do pliku, ustawienia funkcji i~kolejne wywołania. Nie dostaje tokenu ani nie łączy się z~serwerem, a~wynik zawsze odsyła aplikacja.
 
-Rozdzielenie procesów służy przede wszystkim izolowaniu awarii~\cite{reis2009isolating}. Gdy proces wtyczki nieoczekiwanie się zakończy, trwające w~nim wywołania otrzymują wynik z~błędem, a~aplikacja i~pozostałe wtyczki działają dalej. Następne wywołanie uruchamia proces ponownie, lecz najwyżej trzy razy w~ciągu minuty, aby wadliwa wtyczka nie była uruchamiana bez końca. Nowe wydanie ładowane jest w~nowym procesie, a~dotychczasowy zostaje zatrzymany dopiero wtedy, gdy ładowanie się powiodło. Uszkodzone wydanie nie usuwa działającej wersji. W~systemie Windows procesy wtyczek należą do obiektu zadania (ang. \textit{job object}), dzięki czemu system kończy je razem z~aplikacją, także po jej awarii. W~pozostałych systemach proces wtyczki sam okresowo sprawdza, czy aplikacja nadal działa. Tryb ten nie zmienia modelu zaufania z~podrozdziału~\ref{subsec:ograniczenia}, ponieważ proces wtyczki ma takie same uprawnienia jak użytkownik.
+Rozdzielenie procesów służy przede wszystkim izolowaniu awarii~\cite{reis2009isolating}. Gdy proces wtyczki nieoczekiwanie się zakończy, trwające w~nim wywołania otrzymują wynik z~błędem, a~aplikacja i~pozostałe wtyczki działają dalej. Następne wywołanie uruchamia proces ponownie, lecz najwyżej trzy razy w~ciągu minuty, aby wadliwa wtyczka nie była uruchamiana bez końca. Nowe wydanie ładowane jest w~nowym procesie, a~dotychczasowy zostaje zatrzymany dopiero wtedy, gdy ładowanie się powiodło. Uszkodzone wydanie nie usuwa działającej wersji. W~systemie Windows procesy wtyczek należą do obiektu zadania (ang. \textit{job object}), dzięki czemu system kończy je razem z~aplikacją, także po jej awarii. Programy, które wtyczka otworzyła dla użytkownika, pozostają uruchomione. W~pozostałych systemach proces wtyczki sam okresowo sprawdza, czy aplikacja nadal działa. Tryb ten nie zmienia modelu zaufania z~podrozdziału~\ref{subsec:ograniczenia}, ponieważ proces wtyczki ma takie same uprawnienia jak użytkownik.
 
 \subsection{Rejestracja metadanych wtyczek na serwerze}
 \label{subsec:rejestracja_wtyczek}
@@ -355,13 +354,13 @@ Druga wiadomość zawiera polecenie w~postaci \texttt{[NAZWA] : [TEKST]}, gdzie 
 
 \subsection{Planowanie wywołań funkcji z~użyciem biblioteki Microsoft.Extensions.AI}
 \label{subsec:parsowanie_polecen}
-Plan przygotowywany jest w~tle przez komendę wewnętrzną, którą serwer dodaje do kolejki po zapisaniu nowego przebiegu. Wszystkie komendy jednego przebiegu mają wspólny klucz kolejności i~wykonywane są jedna po drugiej. Zapytanie do modelu może trwać wiele sekund, dlatego w~tym czasie nie jest otwarta żadna transakcja, a~stan przebiegu zapisywany jest raz, po otrzymaniu odpowiedzi. Domyślnie serwer prowadzi jednocześnie najwyżej dwie takie rozmowy, a~każda z~nich może trwać do 60 sekund. Jeżeli w~międzyczasie polecenie anulowano, wersja wiersza w~bazie danych nie zgadza się i~spóźniony plan nie zostaje zapisany.
+Plan przygotowywany jest w~tle przez komendę wewnętrzną, którą serwer dodaje do kolejki po zapisaniu nowego przebiegu. Przygotowanie planu i~kolejne kroki przebiegu mają wspólny klucz kolejności, więc wykonywane są jedno po drugim. Zapytanie do modelu może trwać wiele sekund, dlatego w~tym czasie nie jest otwarta żadna transakcja, a~stan przebiegu zapisywany jest raz, po otrzymaniu odpowiedzi. Domyślnie serwer prowadzi jednocześnie najwyżej dwie takie rozmowy, a~każda z~nich może trwać do 60 sekund. Komendy, które kończą przebieg, nie czekają w~tej kolejce. Po anulowaniu polecenia serwer przerywa więc zapytanie, a~wersja wiersza w~bazie danych nie pozwala zapisać spóźnionego planu. Serwer sam kończy przebieg, który po dziesięciu minutach nadal nie ma planu, oraz taki, którego autor albo urządzenie z~niewykonanym krokiem nie należy już do grupy.
 
 Przebieg nie zawiera klucza API, a~jedynie jego identyfikator. Klucz odszyfrowywany jest bezpośrednio przed zapytaniem i~przekazywany do klasy, która tworzy klienta wybranego dostawcy. System zna trzech dostawców. Nazwa \texttt{google} oznacza modele Gemini, a~\texttt{openai} usługę OpenAI oraz zgodne z~nią serwery o~adresie podanym przez użytkownika. Trzeci, \texttt{dev}, nie łączy się z~siecią i~służy do prób bez klucza. Klasa każdego z~nich zwraca obiekt typu \texttt{IChatClient}~\cite{microsoft2026ichatclient}, więc pozostała część kodu nie zależy od dostawcy. Dodanie kolejnego wymaga napisania jednej klasy i~dopisania jej do listy, co spełnia wymaganie N3.
 
 Klasa \texttt{ExecutionPlanGenerator} prowadzi z~modelem krótką rozmowę, której przebieg przedstawia rysunek~\ref{fig:sprawdzanie_planu}. W~opcjach zapytania dopuszczono wiele wywołań w~jednej odpowiedzi~\cite{microsoft2026allowmultiple}. Pętlę napisano samodzielnie (listing~\ref{lst:petla_planowania}), ponieważ serwer nie wykonuje funkcji, a~jedynie ocenia żądania. Każde z~nich biblioteka przekazuje jako obiekt \mbox{\texttt{FunctionCallContent}} z~nazwą funkcji i~argumentami~\cite{microsoft2026functioncallcontent}.
 
-% źródło: Dara/src/Modules/Groups/Dara.Modules.Groups.Infrastructure/AgentRuns/Planning/ExecutionPlanGenerator.cs:91-112
+% źródło: Dara/src/Modules/Groups/Dara.Modules.Groups.Infrastructure/AgentRuns/Planning/ExecutionPlanGenerator.cs:117-139
 \begin{lstlisting}[style=csharp, float=htbp, caption={Pętla planowania (\texttt{ExecutionPlanGenerator.cs})}, label=lst:petla_planowania]
 for (var iteration = 0; iteration < _options.MaximumIterations;
     iteration++)
@@ -369,6 +368,7 @@ for (var iteration = 0; iteration < _options.MaximumIterations;
     var response = await client.GetResponseAsync(
         messages, options, cancellationToken);
     usage.Add(response);
+    GiveMissingCallIds(response, iteration);
 
     var requested = response.Messages.SelectMany(m =>
         m.Contents.OfType<FunctionCallContent>()).ToList();
@@ -398,7 +398,7 @@ Model otrzymuje ocenę w~miejscu, w~którym spodziewa się wyniku funkcji. Dla p
 
 Rozmowa może zakończyć się planem, tekstem albo niepowodzeniem. Plan sprawdzany jest przed zapisaniem ponownie, za pomocą tych samych reguł, przez agregat \texttt{AgentRun}. Zwykły tekst oznacza, że polecenie nie wymaga użycia funkcji, i~trafia do grupy jako wiadomość agenta. Niepowodzenie następuje wtedy, gdy model zrezygnował z~niepoprawnego wywołania, wykorzystał limit odpowiedzi lub czasu albo dostawca zwrócił błąd. Plan bez wywołania, którego model nie zdołał poprawić, nie jest przyjmowany, ponieważ użytkownik zobaczyłby tylko część działań potrzebnych do wykonania polecenia. Niepowodzenie zapisywane jest jako stan przebiegu, a~nie zgłaszane jako wyjątek, więc kolejka nie ponawia płatnego zapytania.
 
-Zużycie tokenów sumowane jest po każdej odpowiedzi modelu i~zapisywane także wtedy, gdy plan nie powstał, ponieważ dostawca nalicza opłatę również za nieudane próby. Liczba ta nie obejmuje jedynie odpowiedzi przerwanej po upływie limitu czasu. Treści błędu dostawcy serwer nie pokazuje użytkownikom ani nie zapisuje w~dzienniku, gdyż mogłaby zawierać fragment zapytania lub klucza. Zamienia ją na jeden z~czterech stałych komunikatów: dostawca odrzucił klucz, przekroczono jego limit, nie można się z~nim połączyć albo zgłosił inny błąd. Użytkownik wie dzięki temu, czy powinien poprawić ustawienia, czy spróbować później.
+Zużycie tokenów sumowane jest po każdej odpowiedzi modelu i~zapisywane także wtedy, gdy plan nie powstał, ponieważ dostawca nalicza opłatę również za nieudane próby. Liczba ta nie obejmuje jedynie odpowiedzi przerwanej przez limit czasu, anulowanie polecenia albo zatrzymanie serwera. Treści błędu dostawcy serwer nie pokazuje użytkownikom ani nie zapisuje w~dzienniku, gdyż mogłaby zawierać fragment zapytania lub klucza. Zamienia ją na jeden z~czterech stałych komunikatów: dostawca odrzucił klucz, przekroczono jego limit, nie można się z~nim połączyć albo zgłosił inny błąd. Użytkownik wie dzięki temu, czy powinien poprawić ustawienia, czy spróbować później.
 
 Płatne zapytania ograniczono także od strony użytkownika. Z~jednego konta można wysłać dziesięć poleceń na minutę, a~na plan mogą czekać w~grupie najwyżej trzy przebiegi tego samego członka.
 
