@@ -8,10 +8,12 @@
         <DaraCopyPlugins>true</DaraCopyPlugins>
     </PropertyGroup>
 
-    <!-- Dara/src/.env (Storage__ApiKeys__0, template Dara/src/.env.example), loaded at startup by Program -->
+    <!-- Dara/src/.env (Storage__ApiKeys__0, template Dara/src/.env.example), loaded at startup by Program; only next
+         to the build, a published server gets its secrets where it runs -->
     <ItemGroup>
         <None Include="..\..\.env" Link=".env" Condition="Exists('..\..\.env')">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+            <CopyToPublishDirectory>Never</CopyToPublishDirectory>
         </None>
     </ItemGroup>
 

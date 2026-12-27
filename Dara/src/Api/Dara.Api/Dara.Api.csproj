@@ -7,10 +7,12 @@
         <Nullable>enable</Nullable>
     </PropertyGroup>
 
-    <!-- Dara/src/.env (secrets of a local run of both servers, template Dara/src/.env.example), loaded at startup by DotEnv -->
+    <!-- Dara/src/.env (secrets of a local run of both servers, template Dara/src/.env.example), loaded at startup by DotEnv;
+         only next to the build, a published server gets its secrets where it runs -->
     <ItemGroup>
         <None Include="..\..\.env" Link=".env" Condition="Exists('..\..\.env')">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+            <CopyToPublishDirectory>Never</CopyToPublishDirectory>
         </None>
     </ItemGroup>
 
