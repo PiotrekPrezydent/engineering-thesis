@@ -30,14 +30,14 @@ Wyniki pomiaru można ocenić i~powtórzyć tylko wtedy, gdy podano sprzęt, opr
 		System operacyjny & Windows~11 Education, kompilacja 26300.10251 \\
 		Platforma & .NET i~ASP.NET Core 10.0.16, kompilacja za pomocą SDK 11.0.101 \\
 		Baza danych & SQL Server 2025 Express LocalDB (17.0.4025.3) \\
-		Wersja kodu systemu & \texttt{ceb536a1} z~27~grudnia 2026 roku \\
+		Wersja kodu systemu & \texttt{16c721b0}, pomiar rozgłaszania: \texttt{ceb536a1} (obie z~27~grudnia 2026 roku) \\
 		Konfiguracja kompilacji & \texttt{Release}, bez dołączonego debuggera \\
 		Sieć & wszystkie procesy na jednym komputerze, interfejs pętli zwrotnej \\
 		\bottomrule
 	\end{tabularx}
 \end{table}
 
-Dla wszystkich pomiarów przyjęto te same zasady. Komputer jest podłączony do zasilania, a~inne programy są zamknięte. Cały rozdział dotyczy jednej wersji kodu, dlatego zmiana kodu oznacza powtórzenie pomiaru, którego dotyczy. Surowe wyniki zapisywane są w~plikach CSV, a~wartości odstających nie usuwa się~\cite{hoefler2015scientific}. Domyślne limity żądań, które chronią serwer przed odgadywaniem kodów i~nadmiarem poleceń, na czas pomiarów są podniesione. Wszystkie urządzenia łączą się wtedy z~jednego adresu, a~polecenia wysyła jedno konto, więc limity zatrzymałyby sam pomiar.
+Dla wszystkich pomiarów przyjęto te same zasady. Komputer jest podłączony do zasilania, a~inne programy są zamknięte. Zmiana kodu oznacza powtórzenie pomiaru, którego dotyczy. Dwie wersje kodu z~tabeli różnią się obsługą dostawców modeli, z~której pomiar rozgłaszania nie korzysta, dlatego go nie powtórzono. Surowe wyniki zapisywane są w~plikach CSV, a~wartości odstających nie usuwa się~\cite{hoefler2015scientific}. Domyślne limity żądań, które chronią serwer przed odgadywaniem kodów i~nadmiarem poleceń, na czas pomiarów są podniesione. Wszystkie urządzenia łączą się wtedy z~jednego adresu, a~polecenia wysyła jedno konto, więc limity zatrzymałyby sam pomiar.
 
 \section{Scenariusze testowe}
 \label{sec:scenariusze_testowe}
@@ -56,7 +56,7 @@ Testy automatyczne podzielono według zakresu. Test jednostkowy bada składnik w
 		\textbf{Projekty testów} & \textbf{Sprawdzany zakres} & \textbf{Przypadki} & \textbf{Zaliczone} & \textbf{Pominięte} \\
 		\midrule
 		Moduły, testy jednostkowe & reguły agregatów, typy parametrów, graf uprawnień & 452 & 452 & 0 \\
-		Moduły, testy integracyjne & komendy i~zapytania modułów, baza w~pamięci & 602 & 602 & 0 \\
+		Moduły, testy integracyjne & komendy i~zapytania modułów, baza w~pamięci & 590 & 590 & 0 \\
 		Moduły z~bazą SQL Server & zapytania, unikalne indeksy, równoczesne zmiany, migracje & 101 & 101 & 0 \\
 		Serwer centralny & trasy HTTP, uprawnienia, logowanie, hub SignalR & 437 & 437 & 0 \\
 		Kod wspólny modułów & skrzynki, ponawianie, kolejność, współbieżność & 89 & 89 & 0 \\
@@ -65,12 +65,12 @@ Testy automatyczne podzielono według zakresu. Test jednostkowy bada składnik w
 		Narzędzie programisty & kontrola środowiska, polecenia & 61 & 61 & 0 \\
 		Przebieg z~modelem & polecenie wykonane z~prawdziwym modelem & 12 & 0 & 12 \\
 		\midrule
-		Razem & & 1901 & 1889 & 12 \\
+		Razem & & 1889 & 1877 & 12 \\
 		\bottomrule
 	\end{tabularx}
 \end{table}
 
-Żaden test nie zakończył się błędem. Pominięte przypadki wywołują płatne usługi dostawców modeli i~uruchamia się je tylko na wyraźne żądanie~\cite{xunit2026v3whatsnew}.
+Żaden test nie zakończył się błędem. Pominięte przypadki łączą się z~usługą dostawcy modelu i~wymagają klucza API, dlatego uruchamia się je tylko na wyraźne żądanie~\cite{xunit2026v3whatsnew}.
 
 Większość testów integracyjnych korzysta z~bazy w~pamięci, ponieważ uruchamia się ona szybko i~nie wymaga instalacji. Baza taka nie wykonuje jednak zapytań SQL ani transakcji i~nie zna kolumny \texttt{rowversion}, a~dokumentacja Entity Framework Core odradza używanie jej w~miejsce prawdziwej~\cite{microsoft2026eftesting}. Miejsca, w~których ta różnica ma znaczenie, sprawdza dlatego osobny projekt testów, który tworzy bazy w~LocalDB. Całość potwierdzają scenariusze na działającym systemie, zestawione w~tabeli~\ref{tab:scenariusze_grupy}. Wykonuje je po jednym razie skrypt, który uruchamia oba serwery i~klientów konsolowych na nowo utworzonych bazach. Czynności użytkownika panelu zastępują w~nim żądania HTTP do tych samych tras. Kolumna „Test” informuje, czy tę samą regułę sprawdza również test automatyczny.
 
@@ -89,7 +89,7 @@ Większość testów integracyjnych korzysta z~bazy w~pamięci, ponieważ urucha
 		S4 & Członek zmienia nazwę grupy, obce urządzenie ją odczytuje & Odpowiedź 403 dla członka, 404 dla obcego urządzenia & N6 & tak & zaliczony \\
 		S5 & Usunięcie członka przez właściciela & Usunięte urządzenie nie widzi grupy, nie dostaje jej sygnałów ani kroków trwającego przebiegu & F1, N6 & tak & zaliczony \\
 		S6 & Odwołanie połączonego urządzenia w~panelu & Połączenie zerwane, ponowne odrzucone, funkcje znikają z~grupy & N6 & tak & zaliczony \\
-		S7 & Polecenie, zatwierdzenie planu, wykonanie & Przebieg ukończony, odpowiedź zawiera wyniki & F3-F6 & tak & niewykonany \\
+		S7 & Polecenie, zatwierdzenie planu, wykonanie & Przebieg ukończony, odpowiedź zawiera wyniki & F3-F6 & tak & zaliczony \\
 		S8 & Odrzucenie planu, próba decyzji innego członka & Żadna funkcja nie działa, decyzja innego członka odrzucona & F5, N6 & tak & zaliczony \\
 		S9 & Odłączenie urządzenia po zatwierdzeniu planu i~powrót przed upływem limitu czasu & Urządzenie po powrocie odbiera wywołanie, przebieg ukończony & N2, N5 & tak & zaliczony \\
 		S10 & Odłączenie urządzenia na stałe & Krok nieudany po upływie limitu czasu, podana przyczyna & N5 & tak & zaliczony \\
@@ -99,10 +99,9 @@ Większość testów integracyjnych korzysta z~bazy w~pamięci, ponieważ urucha
 	\end{tabularx}
 \end{table}
 
-Scenariusze S1-S6 sprawdzają zarządzanie grupami i~urządzeniami, S7 i~S8 główny proces z~tabeli~\ref{tab:scenariusz}, a~S9-S12 częściowe awarie. Scenariusze S8-S11 nie zależą od jakości planu, dlatego model językowy zastępuje w~nich dostawca \texttt{dev}. Zamienia on polecenie w~ustalonym zapisie na jedno wywołanie funkcji i~nie łączy się z~siecią. W~S12 usługę dostawcy zastępuje atrapa, czyli lokalny program, który odrzuca każdy klucz.
+Scenariusze S1-S6 sprawdzają zarządzanie grupami i~urządzeniami, S7 i~S8 główny proces z~tabeli~\ref{tab:scenariusz}, a~S9-S12 częściowe awarie. We wszystkich scenariuszach, w~których powstaje plan, układał go prawdziwy model, Gemini~3.5 Flash-Lite. Scenariusze S8-S11 nie sprawdzają jakości planu, dlatego polecenie wskazuje w~nich wprost jedną funkcję i~jej argumenty. W~S12 konfiguracja agenta zawiera zmyślony klucz, który odrzuca usługa dostawcy.
 
-Zaliczono wszystkie jedenaście wykonanych scenariuszy. Scenariusz S7 nie został wykonany, ponieważ wymaga prawdziwego modelu i~klucza API. W~S5 usunięto członka przed zatwierdzeniem planu oraz w~chwili, gdy krok czekał na jego urządzenie. W~obu przypadkach funkcja się nie uruchomiła, a~przebieg został anulowany z~podaną przyczyną. W~S10 krok zakończył się niepowodzeniem po 314~sekundach, czyli po upływie pięciominutowego limitu. W~S11 serwer zatrzymano podczas działania funkcji i~uruchomiono ponownie raz przed jej końcem, a~raz po nim. Za każdym razem funkcja wykonała się raz, a~przebieg został ukończony.
-% uzupełnić: S7 z~prawdziwym modelem, po otrzymaniu kluczy API
+Zaliczono wszystkie dwanaście scenariuszy. W~S7 model ułożył z~jednego polecenia plan dwóch kroków, a~odpowiedź końcowa zawierała oba wyniki. W~S5 usunięto członka przed zatwierdzeniem planu oraz w~chwili, gdy krok czekał na jego urządzenie. W~obu przypadkach funkcja się nie uruchomiła, a~przebieg został anulowany z~podaną przyczyną. W~S10 krok zakończył się niepowodzeniem po 303~sekundach, czyli po upływie pięciominutowego limitu. W~S11 serwer zatrzymano podczas działania funkcji i~uruchomiono ponownie raz przed jej końcem, a~raz po nim. Za każdym razem funkcja wykonała się raz, a~przebieg został ukończony.
 
 \subsection{Sprawdzenie dynamicznego ładowania wtyczek}
 \label{subsec:walidacja_wtyczek}
@@ -140,7 +139,7 @@ Zaliczono wszystkie jedenaście scenariuszy wykonanych na działającym systemie
 
 \section{Weryfikacja mechanizmu wywoływania funkcji}
 \label{sec:weryfikacja_fc}
-Według drugiego założenia model językowy potrafi przełożyć polecenie na plan wywołań, który system może sprawdzić. Modele bywają jednak niepowtarzalne: ta sama treść zapytania może dać różne odpowiedzi nawet przy ustawieniach, które powinny je ujednolicić~\cite{atil2024nondeterminism}. Pojedyncza udana próba niczego więc nie dowodzi. Mechanizm oceniany jest na zestawie 20 poleceń, z~których każde wykonywane jest dziesięć razy na dwóch modelach różnych dostawców. Daje to 200 prób na model i~400 łącznie. Oba modele obsługuje ten sam kod, a~zmienia się tylko konfiguracja agenta, co jednocześnie sprawdza wymaganie N3.
+Według drugiego założenia model językowy potrafi przełożyć polecenie na plan wywołań, który system może sprawdzić. Modele bywają jednak niepowtarzalne: ta sama treść zapytania może dać różne odpowiedzi nawet przy ustawieniach, które powinny je ujednolicić~\cite{atil2024nondeterminism}. Pojedyncza udana próba niczego więc nie dowodzi. Mechanizm oceniany jest na zestawie 20 poleceń, z~których każde wykonywane jest dziesięć razy na dwóch modelach firmy Google: Gemini~3.5 Flash-Lite i~Gemini~3.1 Flash-Lite. Daje to 200 prób na model i~400 łącznie. Oba modele obsługuje ten sam kod, a~zmienia się tylko konfiguracja agenta. Pomiar wykonano w~darmowym planie dostawcy, który ogranicza liczbę zapytań na minutę i~na dobę, dlatego między próbami program robił przerwę. Obie konfiguracje używają jednego dostawcy, więc niezależność od dostawcy (N3) wynika z~budowy systemu, a~nie z~tego pomiaru.
 
 W~grupie testowej znajdują się trzy urządzenia z~wtyczkami oraz telefon autora poleceń, który nie udostępnia żadnych funkcji. Urządzenie \textit{Salon} steruje światłem, muzyką i~wyświetla komunikaty, \textit{Sypialnia} steruje światłem i~wyświetla komunikaty, a~\textit{Laptop} udostępnia pliki, notatki, kalkulator, kalendarz i~pogodę. Dwa urządzenia mają więc te same funkcje i~model musi wybrać właściwe. Polecenia podzielono na pięć kategorii, po cztery w~każdej (tabela~\ref{tab:kategorie_polecen}). Kategoria E sprawdza, czy model potrafi nie wywołać niczego, gdy żadna funkcja nie pasuje do polecenia. Taki przypadek ocenia się osobno także w~zestawie Berkeley Function Calling Leaderboard~\cite{patil2025berkeley}.
 
@@ -164,7 +163,7 @@ W~grupie testowej znajdują się trzy urządzenia z~wtyczkami oraz telefon autor
 
 Program pomiarowy wysyła polecenie, czeka na zakończenie planowania, zapisuje kroki planu i~odrzuca go. Żadna funkcja się nie wykonuje, więc jedna próba nie wpływa na następną. Kolejność prób jest losowa, a~polecenia wysyłane są pojedynczo, ponieważ serwer dopuszcza najwyżej dwie równoległe rozmowy z~modelem i~oczekiwanie w~kolejce zafałszowałoby czas. Polecenia kategorii B i~C wykonywane są dodatkowo po jednym razie do końca, jako sprawdzenie wymagania F6. Te przebiegi nie wchodzą do wyniku.
 
-Plan uznaje się za poprawny, gdy zawiera dokładnie oczekiwane kroki: właściwe urządzenie, właściwą funkcję i~argumenty ze zbioru dopuszczalnych wartości, a~krok korzystający z~wyniku stoi po kroku, który go zwraca. Kolejność kroków niezależnych nie ma znaczenia. Ten sposób oceny, czyli porównanie wywołań bez ich wykonania, przyjęto za zestawem Berkeley~\cite{patil2025berkeley}. Ocenia program według klucza zapisanego przed pomiarem, a~nie człowiek ani drugi model. Próba niepoprawna otrzymuje jedną z~klas: przekroczony czas, brak planu, złe urządzenie, zła funkcja, brakujący lub zbędny krok, zły argument. Brak planu w~ciągu 60 sekund jest nieudaną próbą, ponieważ użytkownik go nie otrzymał. Błędy dostawcy, czyli błąd sieci, limit zapytań i~awaria usługi, nie są próbami i~podawane są osobno. Wynik opisuje cały system, a~nie sam model, ponieważ serwer odrzuca błędne wywołania i~pozwala modelowi je poprawić (podrozdział~\ref{subsec:parsowanie_polecen}).
+Plan uznaje się za poprawny, gdy zawiera dokładnie oczekiwane kroki: właściwe urządzenie, właściwą funkcję i~argumenty ze zbioru dopuszczalnych wartości, a~krok korzystający z~wyniku stoi po kroku, który go zwraca. Kolejność kroków niezależnych nie ma znaczenia. Ten sposób oceny, czyli porównanie wywołań bez ich wykonania, przyjęto za zestawem Berkeley~\cite{patil2025berkeley}. Ocenia program według klucza zapisanego przed pomiarem, a~nie człowiek ani drugi model. Próba niepoprawna otrzymuje jedną z~klas: przekroczony czas, brak planu, złe urządzenie, zła funkcja, brakujący lub zbędny krok, zły argument. Brak planu w~ciągu 60 sekund jest nieudaną próbą, ponieważ użytkownik go nie otrzymał. Błędy dostawcy, czyli błąd sieci, limit zapytań i~awaria usługi, nie są próbami: program wysyła wtedy to samo polecenie ponownie, a~liczbę błędów podaje osobno. Wynik opisuje cały system, a~nie sam model, ponieważ serwer odrzuca błędne wywołania i~pozwala modelowi je poprawić (podrozdział~\ref{subsec:parsowanie_polecen}).
 
 Podstawową miarą jest odsetek poprawnych planów $\hat p$ w~$n$ próbach. Podawany jest z~95-procentowym przedziałem ufności Wilsona~\cite{nist2026proportion}, zalecanym przy małej liczbie prób~\cite{brown2001interval}:
 \begin{equation}
@@ -201,7 +200,7 @@ Przedział zakłada niezależne próby, a~tutaj powtarza się tych samych 20 pol
 \end{table}
 % uzupełnić: wykres klas błędów (fig:wyniki_fc) i~wnioski; różnicy między modelami, których przedziały się pokrywają, nie nazywać lepszym wynikiem
 
-Czas i~zużycie tokenów odczytywane są z~danych, które system zapisuje przy każdym przebiegu. Czas planowania liczony jest od utworzenia przebiegu do zapisania planu lub odpowiedzi tekstowej. Czas, w~którym użytkownik podejmuje decyzję, nie jest właściwością systemu i~nie wchodzi do pomiaru. Aby oddzielić narzut samego systemu od czasu pracy modelu, 30 prób (sześć poleceń po pięć razy) wykonywanych jest także na dostawcy \texttt{dev}, który odpowiada bez połączenia z~siecią. Tabela~\ref{tab:koszt_planowania} zawiera medianę i~95.~percentyl, ponieważ przy opóźnieniach średnia nie pokazuje najwolniejszych przypadków~\cite{hoefler2015scientific}. Próba przerwana po 60 sekundach wchodzi do obu tych miar z~czasem do przerwania. Średnie tokenów jej nie obejmują, ponieważ serwer nie zna zużycia przerwanej odpowiedzi.
+Czas i~zużycie tokenów odczytywane są z~danych, które system zapisuje przy każdym przebiegu. Czas planowania liczony jest od utworzenia przebiegu do zapisania planu lub odpowiedzi tekstowej. Czas, w~którym użytkownik podejmuje decyzję, nie jest właściwością systemu i~nie wchodzi do pomiaru. Tabela~\ref{tab:koszt_planowania} zawiera medianę i~95.~percentyl, ponieważ przy opóźnieniach średnia nie pokazuje najwolniejszych przypadków~\cite{hoefler2015scientific}. Próba przerwana po 60 sekundach wchodzi do obu tych miar z~czasem do przerwania. Średnie tokenów jej nie obejmują, ponieważ serwer nie zna zużycia przerwanej odpowiedzi.
 
 \begin{table}[htbp]
 	\centering
@@ -214,13 +213,11 @@ Czas i~zużycie tokenów odczytywane są z~danych, które system zapisuje przy k
 		\textbf{Model} & \textbf{Próby} & \textbf{Po czasie} & \textbf{mediana} & \textbf{95. percentyl} & \textbf{wejście} & \textbf{wyjście} \\
 		\midrule
 		% uzupełnić: wyniki; liczba prób bez zapisanych tokenów
-		Dostawca \texttt{dev} (narzut systemu) & 30 & 0 & 0,05 & 0,07 & brak & brak \\
 		Model 1 & & & & & & \\
 		Model 2 & & & & & & \\
 		\bottomrule
 	\end{tabularx}
 \end{table}
-Narzut samego systemu jest mały. Na dostawcy \texttt{dev} plan powstawał zwykle w~0,05~s, a~95.~percentyl wyniósł 0,07~s.
 % uzupełnić: wnioski o~czasie i~tokenach modeli oraz przebiegi kategorii B i~C wykonane do końca
 
 \section{Analiza wydajności rozgłaszania wiadomości za pomocą \mbox{SignalR}}
@@ -272,7 +269,7 @@ Druga seria nie wykazała tempa, przy którym serwer przestaje nadążać. Przy 
 Przy ocenie wyników trzeba uwzględnić ograniczenia przyjętej metody:
 \begin{itemize}
 	\item Wszystkie procesy działają na jednym komputerze. Wynik nie obejmuje opóźnień sieci, a~serwer, baza danych i~urządzenia dzielą ten sam procesor, więc przy 100 odbiorcach mierzony jest częściowo sam program pomiarowy.
-	\item W~czasie pomiaru rozgłaszania ekran komputera kilka razy się wygasił, a~system przechodził wtedy w~tryb wstrzymania, w~którym programy nadal działają. Pomiar nie został zatrzymany: przerwa między odczytami kolejki nie przekroczyła 135~ms, a~mediany opóźnień w~tym trybie i~poza nim różniły się najwyżej o~1,2~ms. W~czasie pomiaru narzutu na dostawcy \texttt{dev} działały też inne programy, między innymi przeglądarka.
+	\item W~czasie pomiaru rozgłaszania ekran komputera kilka razy się wygasił, a~system przechodził wtedy w~tryb wstrzymania, w~którym programy nadal działają. Pomiar nie został zatrzymany: przerwa między odczytami kolejki nie przekroczyła 135~ms, a~mediany opóźnień w~tym trybie i~poza nim różniły się najwyżej o~1,2~ms.
 	\item LocalDB ma ograniczenia wydania Express~\cite{microsoft2026localdb}, a~serwer działa w~jednej instancji. Wyniku nie można przenosić na większe wdrożenie.
 	\item Dostawcy zmieniają modele bez zmiany ich nazwy, dlatego ocena planów opisuje dzień pomiaru.
 	\item Zestaw poleceń jest mały, w~jednym języku, a~napisał go autor systemu. Przedział ufności dotyczy tego zestawu, a~nie poleceń w~ogóle.
