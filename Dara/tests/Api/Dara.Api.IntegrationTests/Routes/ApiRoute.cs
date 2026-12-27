@@ -21,9 +21,6 @@ public sealed record ApiRoute(string Method, string Pattern, Access Access, Func
     // what the same request gets for an id of nothing, when it is not the same as for a foreign resource
     public (int Status, string Code)? Missing { get; init; }
 
-    // the text of the refusal tells a foreign resource from a missing one, only the status and the code are the same
-    public bool TextTellsForeign { get; init; }
-
     // what an account that has nothing to do with the resource gets; null for a route without a resource
     public (int Status, string Code)? Stranger { get; init; }
 

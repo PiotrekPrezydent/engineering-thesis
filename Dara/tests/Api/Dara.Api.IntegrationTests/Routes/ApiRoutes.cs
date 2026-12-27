@@ -136,11 +136,11 @@ public static class ApiRoutes
         new("GET", "/tool-calls/{toolCallId:guid}", Session, i => $"/tool-calls/{i.ToolCall}") { Stranger = NotFound, Reader = w => w.AnnasPhone.Caller },
         new("POST", "/tool-calls/{toolCallId:guid}/result", Session, i => $"/tool-calls/{i.ToolCall}/result")
         {
-            Body = _ => new ReportToolCallResultRequest(true, "\"heads\"", null), Stranger = NotFound, TextTellsForeign = true
+            Body = _ => new ReportToolCallResultRequest(true, "\"heads\"", null), Stranger = NotFound
         },
         new("POST", "/tool-calls/{toolCallId:guid}/reject", Session, i => $"/tool-calls/{i.ToolCall}/reject")
         {
-            Body = _ => new RejectToolCallRequest("no"), Stranger = NotFound, TextTellsForeign = true
+            Body = _ => new RejectToolCallRequest("no"), Stranger = NotFound
         },
 
         new("GET", "/storage-servers", Session, _ => "/storage-servers"),

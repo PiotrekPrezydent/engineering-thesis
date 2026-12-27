@@ -20,7 +20,7 @@ public class StrangerAccessTests(World world)
 
         answers[0].ShouldBe(stranger.Status, stranger.Code);
         answers[1].ShouldBe(nobody.Status, nobody.Code);
-        if (route.Missing is null && !route.TextTellsForeign)
+        if (route.Missing is null)
             Assert.Equal(answers[1].BodyWithoutTraceId(), answers[0].BodyWithoutTraceId());
     }
 }

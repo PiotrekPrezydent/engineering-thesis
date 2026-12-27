@@ -57,7 +57,8 @@ public sealed class DomainExceptionHandler : IExceptionHandler
                 return entry is null
                     ? Create(StatusCodes.Status400BadRequest, CommonErrorCodes.RuleBroken, rule.Message,
                         new Dictionary<string, object?> { [ProblemFields.Rule] = rule.GetType().Name })
-                    : Create(entry.Status, entry.Code, rule.Message);
+                    // the message would tell a resource the caller may not know about from one that does not exist
+                    : Create(entry.Status, entry.Code, entry.Code == CommonErrorCodes.NotFound ? null : rule.Message);
             }
             case EntityNotFoundException:
                 return Create(StatusCodes.Status404NotFound, CommonErrorCodes.NotFound, null);
