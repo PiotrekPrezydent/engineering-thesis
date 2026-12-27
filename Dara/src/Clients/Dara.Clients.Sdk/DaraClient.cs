@@ -97,28 +97,17 @@ public sealed class DaraClient : IAsyncDisposable
         return _session.UserId is not null;
     }
 
-    // a registration code of the account panel makes this device a new client of the account; then it connects
-    public async Task<SignInResult> RegisterAsync(string code, CancellationToken cancellationToken = default)
+    // a registration code of the account panel makes this device a new client of the account; then it connects. A refused
+    // code changes nothing: the session and the connection from before stay
+    public Task<SignInResult> RegisterAsync(string code, CancellationToken cancellationToken = default)
     {
-        _instance.Acquire();
-        await _hub.DisconnectAsync(cancellationToken);
-        var result = await _session.RegisterAsync(code, Options.Kind, Options.AppType, Options.Name, cancellationToken);
-        if (result.Succeeded)
-            await ConnectOrKeepTryingAsync(cancellationToken);
-
-        return result;
+        return SwitchSessionAsync(() => _session.RegisterAsync(code, Options.Kind, Options.AppType, Options.Name, cancellationToken), cancellationToken);
     }
 
-    // a login code of the account panel for a client registered before; then it connects
-    public async Task<SignInResult> LoginAsync(string code, CancellationToken cancellationToken = default)
+    // a login code of the account panel for a client registered before; then it connects. A refused code changes nothing
+    public Task<SignInResult> LoginAsync(string code, CancellationToken cancellationToken = default)
     {
-        _instance.Acquire();
-        await _hub.DisconnectAsync(cancellationToken);
-        var result = await _session.LoginAsync(code, cancellationToken);
-        if (result.Succeeded)
-            await ConnectOrKeepTryingAsync(cancellationToken);
-
-        return result;
+        return SwitchSessionAsync(() => _session.LoginAsync(code, cancellationToken), cancellationToken);
     }
 
     // the plugins stop (their processes too) and nothing stays loaded; the files stay for the next session
@@ -219,6 +208,20 @@ public sealed class DaraClient : IAsyncDisposable
             _plugins?.MarkFailed(exited.InstallationId, $"the plugin process ended too often (last exit code {exited.ExitCode})");
 
         Raise(exited);
+    }
+
+    // the code first, the connection only after the server took it
+    private async Task<SignInResult> SwitchSessionAsync(Func<Task<SignInResult>> signIn, CancellationToken cancellationToken)
+    {
+        _instance.Acquire();
+        var result = await signIn();
+        if (!result.Succeeded)
+            return result;
+
+        // the code is spent, so a cancel no longer keeps the connection of the old session
+        await _hub.DisconnectAsync(CancellationToken.None);
+        await ConnectOrKeepTryingAsync(cancellationToken);
+        return result;
     }
 
     // a failed first try is already an event, the connection loop goes on in the background

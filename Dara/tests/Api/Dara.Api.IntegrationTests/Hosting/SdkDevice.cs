@@ -4,6 +4,7 @@ using Dara.Clients.Sdk.Configuration;
 using Dara.Clients.Sdk.Events;
 using Dara.Clients.Sdk.Events.Connection;
 using Dara.Clients.Sdk.Events.ToolCalls;
+using Dara.Clients.Sdk.Session;
 using Dara.Contracts.Identity.Responses;
 using Dara.Contracts.Identity.Routes;
 using Dara.Testing;
@@ -34,7 +35,11 @@ public sealed class SdkDevice : IAsyncDisposable
     public string Name { get; }
     public Guid Id => _client.ClientId!.Value;
 
+    public bool IsConnected => _client.IsConnected;
+
     public int TimesConnected => _events.OfType<ConnectionChanged>().Count(e => e.State == DaraConnectionState.Connected);
+
+    public int TimesDisconnected => _events.OfType<ConnectionChanged>().Count(e => e.State == DaraConnectionState.Disconnected);
 
     // a new device of the account, registered with a code of its panel
     public static async Task<SdkDevice> RegisterAsync(TestHost host, Account account, string name)
@@ -53,6 +58,10 @@ public sealed class SdkDevice : IAsyncDisposable
             throw;
         }
     }
+
+    public Task<SignInResult> RegisterAgainAsync(string code) => _client.RegisterAsync(code, TestContext.Current.CancellationToken);
+
+    public Task<SignInResult> LoginAsync(string code) => _client.LoginAsync(code, TestContext.Current.CancellationToken);
 
     public Task DisconnectAsync() => _client.DisconnectAsync(TestContext.Current.CancellationToken);
 
