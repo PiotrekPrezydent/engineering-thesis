@@ -63,7 +63,7 @@ public class ScriptedPlanningChatClient : IChatClient
         }
 
         if (round.Gate is not null)
-            await round.Gate.WaitAsync(cancellationToken);
+            await round.Gate.WaitAsync(round.OnItsWay ? CancellationToken.None : cancellationToken);
 
         if (round.Exception is not null)
             throw round.Exception;

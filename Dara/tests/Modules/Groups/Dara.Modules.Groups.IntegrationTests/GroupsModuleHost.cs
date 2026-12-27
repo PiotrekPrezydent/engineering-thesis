@@ -94,10 +94,14 @@ public class GroupsModuleHost : IAsyncDisposable
     public static async Task<GroupsModuleHost> StartAsync(CancellationToken cancellationToken, GroupsHostSettings settings, params ScriptedRound[] rounds)
     {
         var host = new GroupsModuleHost(new ScriptedChatClientProvider(rounds), settings);
-        foreach (var worker in host._workers)
-            await worker.StartAsync(cancellationToken);
-
+        await host.StartWorkersAsync();
         return host;
+    }
+
+    public async Task StartWorkersAsync()
+    {
+        foreach (var worker in _workers)
+            await worker.StartAsync(TestContext.Current.CancellationToken);
     }
 
     // from now on commands still work, but nothing happens after them

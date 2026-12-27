@@ -69,7 +69,7 @@ public class AgentUsageTests
     {
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, new GroupsHostSettings(ModelTimeoutSeconds: 60),
-            WaitsFor(gate.Task, Text("too late")));
+            WaitsFor(gate.Task, Text("too late")) with { OnItsWay = true });
         var scenario = await PlanningScenario.CreateAsync(host);
         var runId = await scenario.StartRunAsync(host);
         await Eventually.WaitUntilAsync(() => host.Model.Client.Requests.Count == 1, "the question to the model");

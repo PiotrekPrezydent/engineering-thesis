@@ -7,6 +7,7 @@ using Dara.BuildingBlocks.Infrastructure.Configuration.References;
 using Dara.BuildingBlocks.Infrastructure.DataAccess.DomainEventsMapping;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Persistence;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Services;
+using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Mapping;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Persistence;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Services;
@@ -64,6 +65,8 @@ public class ModuleMessagingVisitor : IVisitor<ModuleMessagingConfiguration>
         _services.AddSingleton<IDomainEventNotificationMapper>(new DomainEventNotificationMapper(notificationsMap));
 
         _services.AddScoped(typeof(IInternalCommandScheduler), instance.InternalCommandScheduler.Value);
+        _services.AddScoped<CommandCancellation>();
+        _services.AddScoped<ICommandCancellation>(sp => sp.GetRequiredService<CommandCancellation>());
         _services.AddScoped(typeof(IInternalCommandProcessor), instance.InternalCommandProcessor.Value);
         _services.AddScoped<IInternalCommandRepository, InternalCommandRepository>();
         _services.AddSingleton<IInternalCommandsTypeMapper>(InternalCommandsTypeMapper.FromAssembly(_referencesConfiguration.ApplicationAssembly));

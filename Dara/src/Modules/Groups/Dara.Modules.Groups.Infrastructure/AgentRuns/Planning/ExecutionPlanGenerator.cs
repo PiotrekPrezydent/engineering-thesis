@@ -89,11 +89,16 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
             using var client = provider.Create(request.ApiKey, configuration.ModelName, configuration.Endpoint);
             return await PlanAsync(client, PlanningPrompt.CreateMessages(request, aliases), options, tools, functions, usage, timeout.Token);
         }
-        catch (OperationCanceledException) when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        // whatever a provider throws then, the reason is the cancel
+        catch (Exception) when (cancellationToken.IsCancellationRequested)
+        {
+            return new PlanGenerationCancelled(usage.Total);
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
         {
             return Failed($"the model did not finish the plan within {_options.TimeoutSeconds} s", usage.Total);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        catch (Exception exception)
         {
             var reason = ProviderFailureReason.Of(exception);
             _logger.LogWarning("plan generation failed: {Reason} ({Failure})", reason, ProviderFailureReason.Describe(exception));

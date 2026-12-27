@@ -1,4 +1,5 @@
 namespace Dara.Modules.Groups.IntegrationTests.Fakes;
 
-// one answer of the scripted model: calls, a text or an exception, optionally only after the gate opens
-public record ScriptedRound(IReadOnlyList<(string Tool, string ArgumentsJson)> Calls, string? Text, Exception? Exception, Task? Gate = null);
+// one answer of the scripted model: calls, a text or an exception, optionally only after the gate opens; an answer already on its way
+// comes also when nobody waits for it any more
+public record ScriptedRound(IReadOnlyList<(string Tool, string ArgumentsJson)> Calls, string? Text, Exception? Exception, Task? Gate = null, bool OnItsWay = false);

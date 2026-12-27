@@ -11,6 +11,7 @@ using Dara.BuildingBlocks.Infrastructure.Secrets;
 using Dara.Modules.Groups.Application;
 using Dara.Modules.Groups.Application.AccessControl;
 using Dara.Modules.Groups.Application.Members.Tools;
+using Dara.Modules.Groups.Application.AgentRuns.Planning;
 using Dara.Modules.Groups.Application.Ports;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
@@ -125,6 +126,7 @@ public class GroupsCompositionRoot : ModuleCompositionRootBase
             _chatClientProviders ?? SupportedChatClientProviders.Create(sp.GetRequiredService<OutboundHttpHandlerFactory>()));
         services.AddSingleton<IModelProviders, ModelProviders>();
         services.AddScoped<IExecutionPlanGenerator, ExecutionPlanGenerator>();
+        services.AddSingleton<RunningPlanGenerations>();
 
         services.AddSingleton(_clientConnections);
         services.AddScoped<MemberToolsReader>();

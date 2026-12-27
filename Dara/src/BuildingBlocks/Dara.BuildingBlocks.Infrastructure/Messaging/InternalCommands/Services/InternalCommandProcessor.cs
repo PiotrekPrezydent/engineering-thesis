@@ -16,16 +16,18 @@ public class InternalCommandProcessor : IInternalCommandProcessor
     private readonly IInternalCommandRepository _repository;
     private readonly IInternalCommandsTypeMapper _typeMapper;
     private readonly ICommandExecutor _commandExecutor;
+    private readonly CommandCancellation _cancellation;
     private readonly ModuleMessagingConfiguration _options;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<InternalCommandProcessor> _logger;
 
-    public InternalCommandProcessor(DbContext context, IInternalCommandRepository repository, IInternalCommandsTypeMapper typeMapper, ICommandExecutor commandExecutor, ModuleMessagingConfiguration options, TimeProvider timeProvider, ILogger<InternalCommandProcessor> logger)
+    public InternalCommandProcessor(DbContext context, IInternalCommandRepository repository, IInternalCommandsTypeMapper typeMapper, ICommandExecutor commandExecutor, CommandCancellation cancellation, ModuleMessagingConfiguration options, TimeProvider timeProvider, ILogger<InternalCommandProcessor> logger)
     {
         _context = context;
         _repository = repository;
         _typeMapper = typeMapper;
         _commandExecutor = commandExecutor;
+        _cancellation = cancellation;
         _options = options;
         _timeProvider = timeProvider;
         _logger = logger;
@@ -44,6 +46,7 @@ public class InternalCommandProcessor : IInternalCommandProcessor
         // tracked only; the unit of work of the command handler saves it together with the changes of the handler
         command.MarkProcessed(_timeProvider.GetUtcNow().UtcDateTime);
 
+        _cancellation.Set(ct);
         await ExecuteAsync((dynamic)payload);
 
         // a handler without the unit of work decorator; nothing to save after a committed handler

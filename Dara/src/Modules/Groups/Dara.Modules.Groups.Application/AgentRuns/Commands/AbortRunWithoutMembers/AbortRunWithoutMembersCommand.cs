@@ -1,12 +1,7 @@
-using System.Text.Json.Serialization;
 using Dara.BuildingBlocks.Application.Commands;
 
 namespace Dara.Modules.Groups.Application.AgentRuns.Commands.AbortRunWithoutMembers;
 
-// internal, queued when a member left the group of the run or was removed from it
-public record AbortRunWithoutMembersCommand(Guid AgentRunId) : IOrderedInternalCommand
-{
-    // queued commands of one run run in order
-    [JsonIgnore]
-    public string OrderingKey => $"run:{AgentRunId}";
-}
+// internal, queued when a member left the group of the run or was removed from it. Not ordered with the other commands of the run: it would wait
+// for the model that makes the plan, which it is meant to interrupt
+public record AbortRunWithoutMembersCommand(Guid AgentRunId) : ICommand;
