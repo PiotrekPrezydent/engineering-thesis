@@ -38,6 +38,8 @@ internal static class ProviderFailureReason
         return Chain(exception).Select(e => e switch
         {
             ClientResultException { Status: > 0 } openAi => openAi.Status,
+            // gemini answers a wrong key with 400, like any other wrong request, and only the message tells them apart
+            ApiException { StatusCode: 400 } google when google.Message.Contains("API key not valid", StringComparison.OrdinalIgnoreCase) => 401,
             ApiException { StatusCode: > 0 } google => google.StatusCode,
             HttpRequestException { StatusCode: { } status } => (int)status,
             _ => (int?)null
