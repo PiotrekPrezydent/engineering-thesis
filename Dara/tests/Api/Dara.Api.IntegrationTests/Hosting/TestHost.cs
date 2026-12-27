@@ -58,6 +58,8 @@ public sealed class TestHost : IAsyncDisposable
         settings["Auth:ClientCodePermitsPerMinute"] = "100000";
         settings["Auth:JoinCodePermitsPerMinute"] = "100000";
         settings["Auth:PasswordPermitsPerMinute"] = "100000";
+        settings["Auth:PasswordPermitsPerMinuteOfAddress"] = "100000";
+        settings["Auth:CurrentPasswordPermitsPerMinute"] = "100000";
         settings["Auth:PromptPermitsPerMinute"] = "100000";
         foreach (var (key, value) in changes ?? new Dictionary<string, string>())
             settings[key] = value;

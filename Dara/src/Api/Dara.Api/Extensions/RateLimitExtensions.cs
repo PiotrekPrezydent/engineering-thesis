@@ -32,6 +32,27 @@ public static class RateLimitExtensions
         return builder;
     }
 
+    // a route has one policy, so a second way to count the same attempts is the global limiter, for the routes of that
+    // policy only; the host has room for one such limit. It counts first: an attempt it refuses takes nothing from the policy
+    public static WebApplicationBuilder AddSecondAttemptLimit(this WebApplicationBuilder builder, string policy, string permitsSetting,
+        int defaultPermits, Func<HttpContext, string> countedBy)
+    {
+        var permits = builder.GetPermits(permitsSetting, defaultPermits);
+
+        builder.Services.AddRateLimiter(options =>
+        {
+            if (options.GlobalLimiter is not null)
+                throw new InvalidOperationException($"the global limiter is taken, {permitsSetting} cannot use it");
+
+            options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+                context.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName == policy
+                    ? RateLimitPartition.GetFixedWindowLimiter(countedBy(context), _ => PerMinute(permits))
+                    : RateLimitPartition.GetNoLimiter(""));
+        });
+
+        return builder;
+    }
+
     public static int GetPermits(this WebApplicationBuilder builder, string permitsSetting, int defaultPermits)
     {
         var permits = builder.Configuration.GetValue(permitsSetting, defaultPermits);

@@ -1,5 +1,6 @@
 using Dara.Api.Authentication;
 using Dara.Api.Authorization;
+using Dara.Api.Extensions;
 using Dara.Api.Modules.Identity.Mapping;
 using Dara.Api.Problems;
 using Dara.Contracts.Identity.Requests;
@@ -26,9 +27,11 @@ public static class AccountEndpoints
 
         account.MapGet("", GetAccountAsync);
         account.MapPut(AccountRoutes.EmailTemplate, ChangeAccountEmailAsync)
+            .RequireRateLimiting(IdentityApi.CurrentPasswordRateLimit)
             .RequireAccountPermission(IdentityAuth.Permissions.ChangeUserEmail);
         account.MapPut(AccountRoutes.PasswordTemplate, ChangeAccountPasswordAsync)
             .RequireAuthorization(AuthPolicies.Panel)
+            .RequireRateLimiting(IdentityApi.CurrentPasswordRateLimit)
             .RequireAccountPermission(IdentityAuth.Permissions.ChangeUserPassword);
         account.MapGet(AccountRoutes.AntiforgeryTemplate, GetAntiforgeryToken)
             .RequireAuthorization(AuthPolicies.Panel);

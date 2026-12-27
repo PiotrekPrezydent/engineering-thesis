@@ -14,6 +14,7 @@ namespace Dara.Api.IntegrationTests;
 public class AttemptLimitTests
 {
     private const int Limit = 10;
+    private const int LimitOfAddress = 50;
 
     [Theory]
     [InlineData("anna")]
@@ -39,6 +40,45 @@ public class AttemptLimitTests
         ShouldBeTooMany(await SignInAsync(host, login.ToUpperInvariant(), TestHost.Password));
         // the mistakes of one person do not stop the others at the same address
         (await SignInAsync(host, "ben", TestHost.Password)).ShouldBe(204);
+    }
+
+    // one password tried on many accounts: no login reaches its own limit
+    [Fact]
+    public async Task ManyLoginsShareTheAttemptsOfAnAddress()
+    {
+        await using var host = await TestHost.StartWithAttemptLimitsAsync(TestContext.Current.CancellationToken);
+        await host.RegisterAccountAsync("anna");
+
+        // the registration of anna signed in once
+        for (var attempt = 1; attempt < LimitOfAddress; attempt++)
+            (await SignInAsync(host, $"guess{attempt}", "wrong password")).ShouldBe(401, "invalid_credentials");
+
+        ShouldBeTooMany(await SignInAsync(host, "anna", TestHost.Password));
+        // another route of the same address has its own attempts
+        (await RegisterAsync(host)).ShouldBe(401, "invalid_registration_code");
+    }
+
+    // both changes check the current password, so they share the attempts
+    [Fact]
+    public async Task CurrentPasswordIsCountedForTheWholeAccount()
+    {
+        await using var host = await TestHost.StartWithAttemptLimitsAsync(TestContext.Current.CancellationToken);
+        var anna = await host.RegisterAccountAsync("anna");
+        var other = await host.RegisterAccountAsync("ben");
+
+        for (var attempt = 0; attempt < Limit; attempt++)
+            (await (attempt % 2 == 0 ? ChangePasswordAsync(anna.Panel, "wrong password") : ChangeEmailAsync(anna.Panel, "wrong password")))
+                .ShouldBe(403, "invalid_password");
+
+        ShouldBeTooMany(await ChangePasswordAsync(anna.Panel, TestHost.Password));
+        ShouldBeTooMany(await ChangeEmailAsync(anna.Panel, TestHost.Password));
+        (await ChangeEmailAsync(other.Panel, TestHost.Password)).ShouldBe(204);
+
+        static Task<Answer> ChangePasswordAsync(Caller caller, string password) =>
+            caller.PutAsync(AccountRoutes.Password, new ChangeAccountPasswordRequest(password, "a new long password"));
+
+        static Task<Answer> ChangeEmailAsync(Caller caller, string password) =>
+            caller.PutAsync(AccountRoutes.Email, new ChangeAccountEmailRequest(password, $"{Guid.NewGuid():N}@example.com"));
     }
 
     [Fact]
