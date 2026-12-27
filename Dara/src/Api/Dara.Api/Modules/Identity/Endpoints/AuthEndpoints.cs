@@ -72,7 +72,8 @@ public static class AuthEndpoints
         return Tokens(result, issuer);
     }
 
-    // a refresh token works once; a reused one ends the session of the client in the module
+    // a refresh token works once, and once more for a short time when the answer got lost; any other reuse ends the session
+    // of the client in the module
     private static async Task<Results<Ok<AuthTokensResponse>, ProblemHttpResult>> RefreshSessionAsync(RefreshSessionRequest request,
         IIdentityModule identity, AccessTokenIssuer issuer)
     {

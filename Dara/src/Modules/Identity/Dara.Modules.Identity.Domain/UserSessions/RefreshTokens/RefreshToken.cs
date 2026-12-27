@@ -9,6 +9,9 @@ public class RefreshToken : Entity
     public DateTime ExpiresAt { get; private set; }
     // set when the token was exchanged for a new one
     public DateTime? ConsumedAt { get; private set; }
+    // until then the used token works once more, for a client that never got the answer with the new one; null when the
+    // token was not used, or may not come back
+    public DateTime? GraceEndsAt { get; private set; }
     // set on sign-out, on a new sign-in of the client, on revocation and when a used token comes back
     public DateTime? RevokedAt { get; private set; }
 
@@ -40,9 +43,24 @@ public class RefreshToken : Entity
         return ExpiresAt <= now;
     }
 
+    public bool IsInGrace(DateTime now)
+    {
+        return ConsumedAt != null && GraceEndsAt > now;
+    }
+
     internal void Consume(DateTime now)
     {
         ConsumedAt = now;
+    }
+
+    internal void AllowRepeat(DateTime graceEndsAt)
+    {
+        GraceEndsAt = graceEndsAt;
+    }
+
+    internal void EndGrace()
+    {
+        GraceEndsAt = null;
     }
 
     internal void Revoke(DateTime now)

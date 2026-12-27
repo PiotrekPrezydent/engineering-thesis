@@ -5,6 +5,10 @@ public record IdentityOptions
     // a client session: every new refresh token gets the full lifetime (30 days from the last refresh)
     public TimeSpan RefreshTokenLifetime { get; init; } = TimeSpan.FromDays(30);
 
+    // a used refresh token works once more within this time, for a client that lost the answer with the new one; zero
+    // turns it off. Longer than the 100 s a client waits for an answer, so a request that timed out can be sent again
+    public TimeSpan RefreshTokenGracePeriod { get; init; } = TimeSpan.FromMinutes(2);
+
     // a sign-in of the panel (the cookie of a browser) ends after this time without a request
     public TimeSpan PanelSignInIdleLifetime { get; init; } = TimeSpan.FromDays(30);
 

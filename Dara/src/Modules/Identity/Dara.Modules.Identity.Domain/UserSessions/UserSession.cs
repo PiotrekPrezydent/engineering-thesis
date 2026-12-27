@@ -8,12 +8,12 @@ using Dara.Modules.Identity.Domain.UserSessions.Rules;
 namespace Dara.Modules.Identity.Domain.UserSessions;
 
 // the session of one client, started with the client: a client registered with a code has refresh tokens (rotation on
-// every refresh, the full lifetime for every new token, the end of the session when a used token comes back), the main
-// client has the sign-ins of its browsers (a cookie each, an idle lifetime); refusals are results, not exceptions,
-// because a change of state (an ended session) must be saved and the unit of work saves nothing after an exception; a
-// separate aggregate from Client for its concurrency token: every change of the tokens also changes the session itself,
-// so of two parallel refreshes with one token only one is saved, while the sign-ins of the panel change only their own
-// rows and never conflict
+// every refresh, the full lifetime for every new token, a short grace for the token before the current one, the end of
+// the session when any other used token comes back), the main client has the sign-ins of its browsers (a cookie each, an
+// idle lifetime); refusals are results, not exceptions, because a change of state (an ended session) must be saved and
+// the unit of work saves nothing after an exception; a separate aggregate from Client for its concurrency token: every
+// change of the tokens also changes the session itself, so of two parallel refreshes with one token only one is saved,
+// while the sign-ins of the panel change only their own rows and never conflict
 public class UserSession : Entity, IAggregateRoot
 {
     // used and revoked tokens kept to recognize a reuse; older ones are removed, so a very old token is Invalid
@@ -85,7 +85,10 @@ public class UserSession : Entity, IAggregateRoot
         IssueToken(tokenHash, now, lifetime);
     }
 
-    public RefreshOutcome Refresh(string presentedHash, string newHash, DateTime now, TimeSpan lifetime)
+    // a client whose answer got lost still has only the token it sent, so that token works once more within the grace. The
+    // new token of the lost answer is used up then and has no grace: when it comes, two copies of the client exist and the
+    // session ends, so a stolen token is found out at the next refresh of the other side
+    public RefreshOutcome Refresh(string presentedHash, string newHash, DateTime now, TimeSpan lifetime, TimeSpan grace)
     {
         var token = _tokens.FirstOrDefault(t => t.TokenHash == presentedHash);
         if (token == null)
@@ -94,7 +97,8 @@ public class UserSession : Entity, IAggregateRoot
         if (IsEnded || token.RevokedAt != null)
             return RefreshOutcome.Revoked;
 
-        if (token.ConsumedAt != null)
+        var isRepeated = token.IsInGrace(now);
+        if (token.ConsumedAt != null && !isRepeated)
         {
             End(now);
             return RefreshOutcome.Reused;
@@ -103,7 +107,12 @@ public class UserSession : Entity, IAggregateRoot
         if (token.IsExpired(now))
             return RefreshOutcome.Expired;
 
-        token.Consume(now);
+        EndGraceOfTokens();
+        foreach (var active in _tokens.Where(t => t.IsActive(now)))
+            active.Consume(now);
+        if (!isRepeated)
+            token.AllowRepeat(now + grace);
+
         IssueToken(newHash, now, lifetime);
         return RefreshOutcome.Refreshed;
     }
@@ -170,10 +179,18 @@ public class UserSession : Entity, IAggregateRoot
         RemoveOldTokens(now);
     }
 
+    // a sign-out, a revocation and a new sign-in also end the grace, so no earlier token comes back after them
     private void RevokeActiveTokens(DateTime now)
     {
+        EndGraceOfTokens();
         foreach (var token in _tokens.Where(t => t.ConsumedAt == null && t.RevokedAt == null))
             token.Revoke(now);
+    }
+
+    private void EndGraceOfTokens()
+    {
+        foreach (var token in _tokens)
+            token.EndGrace();
     }
 
     private void End(DateTime now)

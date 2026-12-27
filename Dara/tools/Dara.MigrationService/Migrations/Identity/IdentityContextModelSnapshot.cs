@@ -375,6 +375,9 @@ namespace Dara.MigrationService.Migrations.Identity
                             b1.Property<DateTime>("ExpiresAt")
                                 .HasColumnType("datetime2");
 
+                            b1.Property<DateTime?>("GraceEndsAt")
+                                .HasColumnType("datetime2");
+
                             b1.Property<DateTime>("IssuedAt")
                                 .HasColumnType("datetime2");
 

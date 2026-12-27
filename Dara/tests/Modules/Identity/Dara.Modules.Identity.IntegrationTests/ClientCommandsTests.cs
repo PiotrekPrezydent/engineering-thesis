@@ -163,6 +163,7 @@ public class ClientCommandsTests
         Assert.Equal(userId, refreshed.UserId);
         Assert.NotEqual(client.RefreshToken, refreshed.RefreshToken);
 
+        host.Clock.Advance(new IdentityOptions().RefreshTokenGracePeriod);
         var reused = await host.RefreshAsync(client.RefreshToken!);
         Assert.Equal(AuthError.RefreshReused, reused.Error);
 
@@ -309,8 +310,8 @@ public class ClientCommandsTests
 
         var firstSession = await first.ServiceProvider.GetRequiredService<IUserSessionRepository>().FindByTokenHashAsync(hash);
         var secondSession = await second.ServiceProvider.GetRequiredService<IUserSessionRepository>().FindByTokenHashAsync(hash);
-        Assert.Equal(RefreshOutcome.Refreshed, firstSession!.Refresh(hash, tokens.Create().Hash, now, TimeSpan.FromDays(1)));
-        Assert.Equal(RefreshOutcome.Refreshed, secondSession!.Refresh(hash, tokens.Create().Hash, now, TimeSpan.FromDays(1)));
+        Assert.Equal(RefreshOutcome.Refreshed, firstSession!.Refresh(hash, tokens.Create().Hash, now, TimeSpan.FromDays(1), TimeSpan.FromMinutes(1)));
+        Assert.Equal(RefreshOutcome.Refreshed, secondSession!.Refresh(hash, tokens.Create().Hash, now, TimeSpan.FromDays(1), TimeSpan.FromMinutes(1)));
 
         // SQL Server gives the row a new RowVersion on every save, the provider of the tests keeps null: the first save
         // sets one by hand, so the second one meets another version than it read

@@ -13,6 +13,7 @@ namespace Dara.Database.IntegrationTests.Identity;
 public class IdentityParallelChangesTests(LocalDbInstance server)
 {
     private static readonly TimeSpan Lifetime = TimeSpan.FromDays(30);
+    private static readonly TimeSpan Grace = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(10);
     private static readonly DateTime Later = IdentityData.Now.AddMinutes(1);
 
@@ -21,20 +22,30 @@ public class IdentityParallelChangesTests(LocalDbInstance server)
     public async Task RefreshTokenGivesOneNewToken()
     {
         await using var module = await SqlModule.CreateAsync(server, ModuleSchema.Identity);
-        var clientId = new ClientId(Guid.NewGuid());
-        await module.AddAsync(UserSession.StartWithTokens(clientId, new UserId(Guid.NewGuid()), "old", IdentityData.Now, Lifetime));
+        var clientId = await AddSessionAsync(module, "old");
 
-        var refused = await module.RaceAsync(services => RefreshAsync(services, "first"), services => RefreshAsync(services, "second"));
+        var refused = await module.RaceAsync(
+            services => RefreshAsync(services, clientId, "old", "first", Later),
+            services => RefreshAsync(services, clientId, "old", "second", Later));
 
         Assert.IsType<ConcurrencyConflictException>(refused);
-        var session = await module.ReadAsync(FindSessionAsync);
-        Assert.Equal(["first"], session.Tokens.Where(t => t.IsActive(Later)).Select(t => t.TokenHash));
+        Assert.Equal(["first"], await ReadActiveTokensAsync(module, clientId));
+    }
 
-        async Task<UserSession> FindSessionAsync(IServiceProvider services) =>
-            (await services.GetRequiredService<IUserSessionRepository>().FindByClientIdAsync(clientId))!;
+    // the grace of a used token gives one more token, not one to each of two requests
+    [Fact]
+    public async Task RepeatedRefreshTokenGivesOneNewToken()
+    {
+        await using var module = await SqlModule.CreateAsync(server, ModuleSchema.Identity);
+        var clientId = await AddSessionAsync(module, "old");
+        await module.SaveAsync(services => RefreshAsync(services, clientId, "old", "lost", Later.AddSeconds(-1)));
 
-        async Task RefreshAsync(IServiceProvider services, string newToken) =>
-            Assert.Equal(RefreshOutcome.Refreshed, (await FindSessionAsync(services)).Refresh("old", newToken, Later, Lifetime));
+        var refused = await module.RaceAsync(
+            services => RefreshAsync(services, clientId, "old", "first", Later),
+            services => RefreshAsync(services, clientId, "old", "second", Later));
+
+        Assert.IsType<ConcurrencyConflictException>(refused);
+        Assert.Equal(["first"], await ReadActiveTokensAsync(module, clientId));
     }
 
     [Fact]
@@ -99,6 +110,28 @@ public class IdentityParallelChangesTests(LocalDbInstance server)
         async Task<Client> FindClientAsync(IServiceProvider services) =>
             (await services.GetRequiredService<IClientRepository>().FindByIdAsync(phone.Id))!;
     }
+
+    private static async Task<ClientId> AddSessionAsync(SqlModule module, string token)
+    {
+        var clientId = new ClientId(Guid.NewGuid());
+        await module.AddAsync(UserSession.StartWithTokens(clientId, new UserId(Guid.NewGuid()), token, IdentityData.Now, Lifetime));
+        return clientId;
+    }
+
+    private static async Task RefreshAsync(IServiceProvider services, ClientId clientId, string token, string newToken, DateTime now)
+    {
+        var session = await FindSessionAsync(services, clientId);
+        Assert.Equal(RefreshOutcome.Refreshed, session.Refresh(token, newToken, now, Lifetime, Grace));
+    }
+
+    private static async Task<IEnumerable<string>> ReadActiveTokensAsync(SqlModule module, ClientId clientId)
+    {
+        var session = await module.ReadAsync(services => FindSessionAsync(services, clientId));
+        return session.Tokens.Where(t => t.IsActive(Later)).Select(t => t.TokenHash);
+    }
+
+    private static async Task<UserSession> FindSessionAsync(IServiceProvider services, ClientId clientId) =>
+        (await services.GetRequiredService<IUserSessionRepository>().FindByClientIdAsync(clientId))!;
 
     private static Client NewPhone() =>
         Client.Register(new UserId(Guid.NewGuid()), ClientKind.PluginHost, ClientDeviceType.Phone, null, 0, IdentityData.Now);

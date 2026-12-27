@@ -6,7 +6,8 @@ using Dara.Modules.Identity.Domain.UserSessions;
 
 namespace Dara.Modules.Identity.Application.UserSessions.Commands.RefreshSession;
 
-// rotation: the presented token is used up and a new one is issued; a refusal is saved too (a reuse ends the session)
+// rotation: the presented token is used up and a new one is issued; a token repeated at once, after a lost answer, gets a
+// new one too; a refusal is saved (a reuse ends the session)
 public class RefreshSessionCommandHandler : ICommandHandler<RefreshSessionCommand, ClientTokensResult>
 {
     private readonly IUserSessionRepository _sessions;
@@ -36,7 +37,7 @@ public class RefreshSessionCommandHandler : ICommandHandler<RefreshSessionComman
         var lifetime = _options.RefreshTokenLifetime;
         var newToken = _tokenFactory.Create();
 
-        return session.Refresh(presentedHash, newToken.Hash, now, lifetime) switch
+        return session.Refresh(presentedHash, newToken.Hash, now, lifetime, _options.RefreshTokenGracePeriod) switch
         {
             RefreshOutcome.Refreshed => ClientTokensResult.Issued(session.UserId.Value, session.ClientId.Value, newToken.Token, now + lifetime),
             RefreshOutcome.Revoked => ClientTokensResult.Failed(AuthError.RefreshRevoked),

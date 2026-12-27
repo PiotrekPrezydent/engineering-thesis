@@ -64,9 +64,22 @@ public class SignInTests(World world)
         (await world.Host.Anonymous.PostAsync(AuthRoutes.ClientLogin, new SignInClientRequest(code))).ShouldBe(401, "invalid_login_code");
     }
 
+    // the first answer got lost on the way: the client sends the same token again and goes on
+    [Fact]
+    public async Task RefreshRepeatedAfterALostAnswerKeepsTheSession()
+    {
+        var phone = await world.Host.RegisterDeviceAsync(world.Carol, "Phone on a train");
+        (await RefreshAsync(phone.Tokens.RefreshToken)).ShouldBe(200);
+
+        var repeated = await RefreshAsync(phone.Tokens.RefreshToken);
+
+        repeated.ShouldBe(200);
+        (await RefreshAsync(repeated.Read<AuthTokensResponse>().RefreshToken)).ShouldBe(200);
+    }
+
     // a stolen refresh token shows itself when both use it, then nobody goes on with that session
     [Fact]
-    public async Task RefreshTokenUsedTwiceEndsTheSession()
+    public async Task RefreshTokenUsedByTwoCopiesEndsTheSession()
     {
         var phone = await world.Host.RegisterDeviceAsync(world.Carol, "Refreshing phone");
 
@@ -75,8 +88,10 @@ public class SignInTests(World world)
         var next = refreshed.Read<AuthTokensResponse>();
         (await (world.Host.Anonymous with { Token = next.AccessToken }).GetAsync(ClientRoutes.Me)).ShouldBe(200);
 
-        (await RefreshAsync(phone.Tokens.RefreshToken)).ShouldBe(401, "refresh_reused");
-        (await RefreshAsync(next.RefreshToken)).ShouldBe(401);
+        var copy = await RefreshAsync(phone.Tokens.RefreshToken);
+        copy.ShouldBe(200);
+        (await RefreshAsync(next.RefreshToken)).ShouldBe(401, "refresh_reused");
+        (await RefreshAsync(copy.Read<AuthTokensResponse>().RefreshToken)).ShouldBe(401, "refresh_revoked");
     }
 
     // the content is right in all three, only the signature is not the one of this host
