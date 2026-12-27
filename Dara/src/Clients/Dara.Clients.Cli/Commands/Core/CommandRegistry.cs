@@ -29,6 +29,13 @@ public sealed class CommandRegistry
         return this;
     }
 
+    // the commands whose names begin with these words and go on, e.g. "group show" for "group"
+    public IReadOnlyList<ConsoleCommand> StartingWith(IReadOnlyList<string> words)
+    {
+        var start = string.Join(' ', words) + " ";
+        return _commands.Where(c => c.Name.StartsWith(start, StringComparison.OrdinalIgnoreCase)).ToList();
+    }
+
     // the command and the number of words its name took
     public bool TryMatch(IReadOnlyList<string> words, out ConsoleCommand command, out int nameWords)
     {
