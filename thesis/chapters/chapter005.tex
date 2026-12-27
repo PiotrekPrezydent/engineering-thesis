@@ -87,7 +87,7 @@ Większość testów integracyjnych korzysta z~bazy w~pamięci, ponieważ urucha
 		S2 & Dołączenie urządzenia innego konta kodem grupy & Urządzenie na liście członków, właściciel dostaje sygnał & F1 & tak & \\
 		S3 & Wymiana kodu grupy, próba użycia starego & Odmowa dołączenia & F1, N6 & tak & \\
 		S4 & Członek zmienia nazwę grupy, obce urządzenie ją odczytuje & Odpowiedź 403 dla członka, 404 dla obcego urządzenia & N6 & tak & \\
-		S5 & Usunięcie członka przez właściciela & Usunięte urządzenie nie widzi grupy i~nie dostaje jej sygnałów & F1, N6 & tak & \\
+		S5 & Usunięcie członka przez właściciela & Usunięte urządzenie nie widzi grupy, nie dostaje jej sygnałów ani kroków trwającego przebiegu & F1, N6 & tak & \\
 		S6 & Odwołanie połączonego urządzenia w~panelu & Połączenie zerwane, ponowne odrzucone, funkcje znikają z~grupy & N6 & tak & \\
 		S7 & Polecenie, zatwierdzenie planu, wykonanie & Przebieg ukończony, odpowiedź zawiera wyniki & F3-F6 & tak & \\
 		S8 & Odrzucenie planu, próba decyzji innego członka & Żadna funkcja nie działa, decyzja innego członka odrzucona & F5, N6 & tak & \\
@@ -161,59 +161,59 @@ W~grupie testowej znajdują się trzy urządzenia z~wtyczkami oraz telefon autor
 
 Program pomiarowy wysyła polecenie, czeka na zakończenie planowania, zapisuje kroki planu i~odrzuca go. Żadna funkcja się nie wykonuje, więc jedna próba nie wpływa na następną. Kolejność prób jest losowa, a~polecenia wysyłane są pojedynczo, ponieważ serwer dopuszcza najwyżej dwie równoległe rozmowy z~modelem i~oczekiwanie w~kolejce zafałszowałoby czas. Polecenia kategorii B i~C wykonywane są dodatkowo po jednym razie do końca, jako sprawdzenie wymagania F6. Te przebiegi nie wchodzą do wyniku.
 
-Plan uznaje się za poprawny, gdy zawiera dokładnie oczekiwane kroki: właściwe urządzenie, właściwą funkcję i~argumenty ze zbioru dopuszczalnych wartości, a~krok korzystający z~wyniku stoi po kroku, który go zwraca. Kolejność kroków niezależnych nie ma znaczenia. Ten sposób oceny, czyli porównanie wywołań bez ich wykonania, przyjęto za zestawem Berkeley~\cite{patil2025berkeley}. Ocenia program według klucza zapisanego przed pomiarem, a~nie człowiek ani drugi model. Próba niepoprawna otrzymuje jedną z~klas: błąd dostawcy, brak planu, złe urządzenie, zła funkcja, brakujący lub zbędny krok, zły argument. Wynik opisuje cały system, a~nie sam model, ponieważ serwer odrzuca błędne wywołania i~pozwala modelowi je poprawić (podrozdział~\ref{subsec:parsowanie_polecen}).
+Plan uznaje się za poprawny, gdy zawiera dokładnie oczekiwane kroki: właściwe urządzenie, właściwą funkcję i~argumenty ze zbioru dopuszczalnych wartości, a~krok korzystający z~wyniku stoi po kroku, który go zwraca. Kolejność kroków niezależnych nie ma znaczenia. Ten sposób oceny, czyli porównanie wywołań bez ich wykonania, przyjęto za zestawem Berkeley~\cite{patil2025berkeley}. Ocenia program według klucza zapisanego przed pomiarem, a~nie człowiek ani drugi model. Próba niepoprawna otrzymuje jedną z~klas: przekroczony czas, brak planu, złe urządzenie, zła funkcja, brakujący lub zbędny krok, zły argument. Brak planu w~ciągu 60 sekund jest nieudaną próbą, ponieważ użytkownik go nie otrzymał. Błędy dostawcy, czyli błąd sieci, limit zapytań i~awaria usługi, nie są próbami i~podawane są osobno. Wynik opisuje cały system, a~nie sam model, ponieważ serwer odrzuca błędne wywołania i~pozwala modelowi je poprawić (podrozdział~\ref{subsec:parsowanie_polecen}).
 
 Podstawową miarą jest odsetek poprawnych planów $\hat p$ w~$n$ próbach. Podawany jest z~95-procentowym przedziałem ufności Wilsona~\cite{nist2026proportion}, zalecanym przy małej liczbie prób~\cite{brown2001interval}:
 \begin{equation}
 	\label{eq:wilson}
 	\frac{\hat p + \frac{z^2}{2n} \pm z\sqrt{\frac{\hat p(1-\hat p)}{n} + \frac{z^2}{4n^2}}}{1 + \frac{z^2}{n}}, \qquad z=1{,}96.
 \end{equation}
-Odsetek nie mówi, czy to samo polecenie udaje się za każdym razem. Służy do tego miara pass\textsuperscript{$k$}, czyli szansa, że powiedzie się każda z~$k$ kolejnych prób~\cite{yao2024taubench}. Dla polecenia, które udało się $c$ razy w~$n$ próbach, szacuje się ją jako $\binom{c}{k} / \binom{n}{k}$, a~następnie uśrednia po poleceniach. Tabela~\ref{tab:wyniki_fc} zawiera obie miary oraz liczbę poleceń, dla których wszystkie dziesięć prób dało poprawny plan.
+Przedział zakłada niezależne próby, a~tutaj powtarza się tych samych 20 poleceń. Opisuje więc niepewność przy powtarzaniu tego zestawu, a~nie skuteczność dla innych poleceń. Odsetek nie mówi, czy to samo polecenie udaje się za każdym razem. Służy do tego miara pass\textsuperscript{$k$}, czyli szansa, że powiedzie się każda z~$k$ kolejnych prób~\cite{yao2024taubench}. Dla polecenia, które udało się $c$ razy w~$n$ próbach, szacuje się ją jako $\binom{c}{k} / \binom{n}{k}$, a~następnie uśrednia po poleceniach. Tabela~\ref{tab:wyniki_fc} zawiera obie miary oraz liczbę poleceń, dla których wszystkie dziesięć prób dało poprawny plan.
 
 \begin{table}[htbp]
 	\centering
 	\small
 	\caption{Poprawność planów według modelu i~kategorii poleceń}
 	\label{tab:wyniki_fc}
-	\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X r r r r r@{}}
+	\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X r r r r r r@{}}
 		\toprule
-		\textbf{Model} & \textbf{Kategoria} & \textbf{Poprawne} & \textbf{Odsetek (95\%)} & \textbf{pass\textsuperscript{3}} & \textbf{pass\textsuperscript{5}} & \textbf{10 z~10} \\
+		\textbf{Model} & \textbf{Kategoria} & \textbf{Poprawne} & \textbf{Po czasie} & \textbf{Odsetek (95\%)} & \textbf{pass\textsuperscript{3}} & \textbf{pass\textsuperscript{5}} & \textbf{10 z~10} \\
 		\midrule
-		% uzupełnić: nazwy modeli, data biegu i~wyniki; próby: 40 na kategorię, 200 na model
-		Model 1 & A, jedno wywołanie & & & & & \\
-		& B, niezależne & & & & & \\
-		& C, zależne od wyniku & & & & & \\
-		& D, wybór urządzenia & & & & & \\
-		& E, brak funkcji & & & & & \\
-		& Razem & & & & & \\
+		% uzupełnić: nazwy modeli, data biegu i~wyniki; próby: 40 na kategorię, 200 na model; liczba błędów dostawcy w~zdaniu pod tabelą
+		Model 1 & A, jedno wywołanie & & & & & & \\
+		& B, niezależne & & & & & & \\
+		& C, zależne od wyniku & & & & & & \\
+		& D, wybór urządzenia & & & & & & \\
+		& E, brak funkcji & & & & & & \\
+		& Razem & & & & & & \\
 		\midrule
-		Model 2 & A, jedno wywołanie & & & & & \\
-		& B, niezależne & & & & & \\
-		& C, zależne od wyniku & & & & & \\
-		& D, wybór urządzenia & & & & & \\
-		& E, brak funkcji & & & & & \\
-		& Razem & & & & & \\
+		Model 2 & A, jedno wywołanie & & & & & & \\
+		& B, niezależne & & & & & & \\
+		& C, zależne od wyniku & & & & & & \\
+		& D, wybór urządzenia & & & & & & \\
+		& E, brak funkcji & & & & & & \\
+		& Razem & & & & & & \\
 		\bottomrule
 	\end{tabularx}
 \end{table}
 % uzupełnić: wykres klas błędów (fig:wyniki_fc) i~wnioski; różnicy między modelami, których przedziały się pokrywają, nie nazywać lepszym wynikiem
 
-Czas i~zużycie tokenów odczytywane są z~danych, które system zapisuje przy każdym przebiegu. Czas planowania liczony jest od utworzenia przebiegu do zapisania planu lub odpowiedzi tekstowej. Czas, w~którym użytkownik podejmuje decyzję, nie jest właściwością systemu i~nie wchodzi do pomiaru. Aby oddzielić narzut samego systemu od czasu pracy modelu, 30 poleceń wykonywanych jest także na dostawcy \texttt{dev}, który odpowiada bez połączenia z~siecią. Tabela~\ref{tab:koszt_planowania} zawiera medianę i~95.~percentyl, ponieważ przy opóźnieniach średnia nie pokazuje najwolniejszych przypadków~\cite{hoefler2015scientific}.
+Czas i~zużycie tokenów odczytywane są z~danych, które system zapisuje przy każdym przebiegu. Czas planowania liczony jest od utworzenia przebiegu do zapisania planu lub odpowiedzi tekstowej. Czas, w~którym użytkownik podejmuje decyzję, nie jest właściwością systemu i~nie wchodzi do pomiaru. Aby oddzielić narzut samego systemu od czasu pracy modelu, 30 poleceń wykonywanych jest także na dostawcy \texttt{dev}, który odpowiada bez połączenia z~siecią. Tabela~\ref{tab:koszt_planowania} zawiera medianę i~95.~percentyl, ponieważ przy opóźnieniach średnia nie pokazuje najwolniejszych przypadków~\cite{hoefler2015scientific}. Próba przerwana po 60 sekundach wchodzi do obu tych miar z~czasem do przerwania. Średnie tokenów jej nie obejmują, ponieważ serwer nie zna zużycia przerwanej odpowiedzi.
 
 \begin{table}[htbp]
 	\centering
 	\small
 	\caption{Czas planowania i~zużycie tokenów}
 	\label{tab:koszt_planowania}
-	\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X r r r r r@{}}
+	\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X r r r r r r@{}}
 		\toprule
-		& & \multicolumn{2}{c}{\textbf{Czas planowania [s]}} & \multicolumn{2}{c}{\textbf{Tokeny, średnio}} \\
-		\textbf{Model} & \textbf{Próby} & \textbf{mediana} & \textbf{95. percentyl} & \textbf{wejście} & \textbf{wyjście} \\
+		& & & \multicolumn{2}{c}{\textbf{Czas planowania [s]}} & \multicolumn{2}{c}{\textbf{Tokeny, średnio}} \\
+		\textbf{Model} & \textbf{Próby} & \textbf{Po czasie} & \textbf{mediana} & \textbf{95. percentyl} & \textbf{wejście} & \textbf{wyjście} \\
 		\midrule
 		% uzupełnić: wyniki; liczba prób bez zapisanych tokenów
-		Dostawca \texttt{dev} (narzut systemu) & & & & & \\
-		Model 1 & & & & & \\
-		Model 2 & & & & & \\
+		Dostawca \texttt{dev} (narzut systemu) & & & & & & \\
+		Model 1 & & & & & & \\
+		Model 2 & & & & & & \\
 		\bottomrule
 	\end{tabularx}
 \end{table}
@@ -225,9 +225,9 @@ Pomiar sprawdza, po jakim czasie urządzenia grupy dowiadują się o~nowej wiado
 
 Program pomiarowy wysyła wiadomości i~odbiera sygnały w~jednym procesie, więc oba znaczniki czasu pochodzą z~tego samego zegara, klasy \texttt{Stopwatch}~\cite{microsoft2026stopwatch}. Wiadomości wysyłane są według harmonogramu, także wtedy, gdy poprzednie nie zostały jeszcze obsłużone. Generator, który czeka na odpowiedź, sam zmniejszałby obciążenie przeciążonego systemu i~zaniżał czasy~\cite{schroeder2006open}. Z~tego samego powodu opóźnienie liczone jest od planowanej, a~nie rzeczywistej chwili wysłania~\cite{tene2015wrk2}. Sygnał, który nie dotarł w~ciągu 10 sekund od ostatniej wiadomości, uznaje się za utracony i~podaje w~wyniku.
 
-Wykonywane są dwie serie. W~pierwszej tempo jest stałe i~wynosi jedną wiadomość na sekundę, a~zmienia się liczba odbiorców: 2, 10, 25, 50 i~100. W~drugiej jest 25 odbiorców, a~tempo rośnie od 1 do 50 wiadomości na sekundę. Każdy bieg rozpoczyna się od 30 wiadomości rozgrzewki, które się odrzuca, ponieważ pierwsze pomiary obejmują między innymi kompilację kodu w~czasie działania~\cite{georges2007statistically}. Następnie mierzonych jest 200 wiadomości, a~przy tempie od 5 na sekundę tyle, ile mieści się w~60 sekundach. Każde ustawienie powtarzane jest w~pięciu biegach po ponownym uruchomieniu serwera, gdyż powtarzać należy ten poziom, na którym pojawia się losowość~\cite{kalibera2013rigorous}.
+Wykonywane są dwie serie. W~pierwszej tempo jest stałe i~wynosi jedną wiadomość na sekundę, a~zmienia się liczba odbiorców: 2, 10, 25, 50 i~100. W~drugiej jest 25 odbiorców, a~tempo rośnie od 1 do 50 wiadomości na sekundę. Każdy bieg rozpoczyna się od 30 sekund rozgrzewki w~tempie tego biegu. Jej wyniki się odrzuca, ponieważ pierwsze pomiary obejmują między innymi kompilację kodu w~czasie działania~\cite{georges2007statistically}. Następnie mierzonych jest 200 wiadomości, a~przy tempie od 5 na sekundę tyle, ile mieści się w~60 sekundach. Każde ustawienie powtarzane jest w~pięciu biegach po ponownym uruchomieniu serwera, gdyż powtarzać należy ten poziom, na którym pojawia się losowość~\cite{kalibera2013rigorous}. Dla kontroli porównywane są mediany pierwszej i~ostatniej ćwiartki wiadomości. Bieg uznaje się za stabilny, gdy różnią się najwyżej o~20 procent.
 
-Opóźnienia nie muszą mieć rozkładu normalnego, dlatego wynik opisują mediana, 95.~percentyl i~maksimum~\cite{hoefler2015scientific}. Nie podaje się 99.~percentyla, ponieważ przy 200 wiadomościach powyżej niego leżą tylko dwie. Punktem odniesienia są progi stosowane w~projektowaniu interfejsów: do 0,1~s reakcja wydaje się natychmiastowa, a~do 1~s nie przerywa toku myśli użytkownika~\cite{nielsen1993response}. Są to zalecenia, a~nie norma. Tabela~\ref{tab:opoznienia_rozglaszania} zawiera także największą długość kolejki sygnałów, którą serwer udostępnia jako metrykę, a~program pomiarowy odczytuje co 100~ms. Jej wzrost oznacza, że usługa wysyłająca sygnały nie nadąża. Przy zbyt dużym tempie wiadomości mogą czekać już wcześniej, w~skrzynce nadawczej, dlatego program zapisuje również czas ich oczekiwania w~tym miejscu.
+Opóźnienia nie muszą mieć rozkładu normalnego, dlatego wynik opisują mediana, 95.~percentyl i~maksimum~\cite{hoefler2015scientific}. Nie podaje się 99.~percentyla, ponieważ przy 200 wiadomościach powyżej niego leżą tylko dwie. Punktem odniesienia są progi stosowane w~projektowaniu interfejsów: do 0,1~s reakcja wydaje się natychmiastowa, a~do 1~s nie przerywa toku myśli użytkownika~\cite{nielsen1993response}. Są to zalecenia, a~nie norma. Na podstawie drugiego z~nich ustalono przed pomiarem próg dla wymagania N2: w~każdym ustawieniu pierwszej serii 95.~percentyl opóźnienia nie może przekroczyć 1~s i~żaden sygnał nie może zaginąć. Próg dotyczy najwolniejszego odbiorcy, a~użytkownik czeka na reakcję urządzenia tak samo jak na odpowiedź programu. Druga seria nie podlega tej ocenie, ponieważ szuka tempa, przy którym serwer przestaje nadążać. Tabela~\ref{tab:opoznienia_rozglaszania} zawiera także największą długość kolejki sygnałów, którą serwer udostępnia jako metrykę, a~program pomiarowy odczytuje co 100~ms. Jej wzrost oznacza, że usługa wysyłająca sygnały nie nadąża. Przy zbyt dużym tempie wiadomości mogą czekać już wcześniej, w~skrzynce nadawczej, dlatego program zapisuje również czas ich oczekiwania w~tym miejscu.
 
 \begin{table}[htbp]
 	\centering
@@ -252,7 +252,7 @@ Opóźnienia nie muszą mieć rozkładu normalnego, dlatego wynik opisują media
 		\bottomrule
 	\end{tabularx}
 \end{table}
-% uzupełnić: wykres pudełkowy pierwszej serii (fig:rozklad_opoznien) i~wnioski
+% uzupełnić: wykres pudełkowy pierwszej serii (fig:rozklad_opoznien), liczba biegów stabilnych, czas oczekiwania w~skrzynce nadawczej w~drugiej serii i~wnioski
 
 Przy ocenie wyników trzeba uwzględnić ograniczenia przyjętej metody:
 \begin{itemize}
@@ -260,5 +260,5 @@ Przy ocenie wyników trzeba uwzględnić ograniczenia przyjętej metody:
 	\item LocalDB ma ograniczenia wydania Express~\cite{microsoft2026localdb}, a~serwer działa w~jednej instancji. Wyniku nie można przenosić na większe wdrożenie.
 	\item Dostawcy zmieniają modele bez zmiany ich nazwy, dlatego ocena planów opisuje dzień pomiaru.
 	\item Zestaw poleceń jest mały, w~jednym języku, a~napisał go autor systemu. Przedział ufności dotyczy tego zestawu, a~nie poleceń w~ogóle.
-	\item Scenariusze wykonuje autor, bez udziału drugiej osoby.
+	\item Scenariusze ułożył i~wykonuje autor, bez udziału drugiej osoby. Mogły więc zostać pominięte sytuacje, których nie przewidział.
 \end{itemize}

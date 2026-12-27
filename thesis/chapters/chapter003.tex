@@ -14,7 +14,7 @@ Do najważniejszych wymagań funkcjonalnych stawianych przed systemem należą:
 	\item \textbf{F3. Przetwarzanie zapytań w~języku naturalnym:} System musi umożliwić użytkownikowi wprowadzanie poleceń tekstowych z~poziomu dowolnego urządzenia należącego do grupy.
 	\item \textbf{F4. Agregacja możliwości urządzeń:} Serwer centralny musi zebrać opisy funkcji z~wtyczek wszystkich podłączonych urządzeń grupy, w~celu przekazania ich jako kontekstu do modelu LLM.
 	\item \textbf{F5. Autoryzacja wykonania funkcji:} Przed przekazaniem poleceń wykonawczych do urządzeń serwer musi zaprezentować autorowi polecenia plan, czyli listę funkcji do wywołania wraz z~argumentami, w~celu jego weryfikacji i~zatwierdzenia.
-	\item \textbf{F6. Rozproszone wykonanie zadania:} Po akceptacji planu przez użytkownika system musi przekazać żądania wywołania funkcji do odpowiednich urządzeń, zebrać wyniki i~zaprezentować je użytkownikowi.
+	\item \textbf{F6. Rozproszone wykonanie zadania:} Po akceptacji planu przez użytkownika system musi przekazać żądania wywołania funkcji do odpowiednich urządzeń, zebrać wyniki i~zaprezentować je użytkownikowi. Kroki wykonywane są pojedynczo, w~kolejności planu, także na różnych urządzeniach.
 \end{itemize}
 
 \subsection{Wymagania niefunkcjonalne}
@@ -22,7 +22,7 @@ Do najważniejszych wymagań funkcjonalnych stawianych przed systemem należą:
 Określono następujące wymagania niefunkcjonalne:
 \begin{itemize}
 	\item \textbf{N1. Rozszerzalność:} System musi pozwalać na wdrażanie nowych funkcjonalności (obsługi nowych urządzeń lub akcji) bez konieczności rekonfiguracji, zatrzymywania lub modyfikacji kodu źródłowego serwera.
-	\item \textbf{N2. Komunikacja o~niskich opóźnieniach:} Urządzenie musi dowiadywać się o~przydzielonym mu wywołaniu od serwera, bez cyklicznego odpytywania go o~nowe zadania. Wymusza to użycie technologii działającej w~czasie rzeczywistym, takiej jak WebSocket.
+	\item \textbf{N2. Komunikacja o~niskich opóźnieniach:} Urządzenie musi dowiadywać się o~przydzielonym mu wywołaniu od serwera, bez cyklicznego odpytywania go o~nowe zadania. Wymusza to użycie technologii działającej w~czasie rzeczywistym, takiej jak WebSocket. Przy jednej wiadomości na sekundę 95 procent sygnałów musi dotrzeć do wszystkich urządzeń grupy w~ciągu 1~s.
 	\item \textbf{N3. Niezależność od dostawcy modelu:} Mechanizm mapowania zapytań języka naturalnego na struktury danych musi być niezależny od konkretnego dostawcy modelu sztucznej inteligencji, pozwalając na zmianę modelu bez zmian w~logice systemu.
 	\item \textbf{N4. Modularność logiki po stronie serwera:} Kod serwera musi być ustrukturyzowany w~sposób umożliwiający oddzielenie poszczególnych obszarów funkcjonalnych (zgodnie z~architekturą modułową).
 	\item \textbf{N5. Odporność na częściowe awarie:} Utrata połączenia z~urządzeniem, błąd funkcji lub ponowne uruchomienie serwera nie mogą powodować utraty informacji o~poleceniu. Wykonanie, którego nie da się dokończyć, musi zakończyć się podaniem przyczyny.
@@ -36,7 +36,7 @@ Określono następujące wymagania niefunkcjonalne:
 \label{subsec:aktorzy}
 Podczas modelowania przypadków użycia zidentyfikowano głównego aktora systemu: Użytkownika. Wchodzi on w~interakcję z~systemem za pośrednictwem aplikacji klienckiej na urządzeniu lub panelu w~przeglądarce. Użytkownik, który utworzył grupę, występuje dodatkowo jako Właściciel grupy i~tylko on może zmieniać jej ustawienia. Aktorem systemowym (pomocniczym) jest zewnętrzny Model językowy, z~którym komunikuje się serwer centralny w~celu przygotowania planu.
 
-Główny proces biznesowy to „Zlecenie wykonania rozproszonego zadania”, w~którym użytkownik wydaje polecenie tekstowe (np. „Wycisz mój telefon i~uruchom przeglądarkę na komputerze”). System, na podstawie opisów funkcji urządzeń podłączonych do grupy, przekłada je na plan złożony z~dwóch wywołań funkcji, żąda potwierdzenia od autora polecenia i~koordynuje wykonanie kolejnych kroków planu na właściwych urządzeniach.
+Główny proces biznesowy to „Zlecenie wykonania rozproszonego zadania”, w~którym użytkownik wydaje polecenie tekstowe (np. „Zatrzymaj muzykę w~salonie i~uruchom przeglądarkę na laptopie”). System, na podstawie opisów funkcji urządzeń podłączonych do grupy, przekłada je na plan złożony z~dwóch wywołań funkcji, żąda potwierdzenia od autora polecenia i~koordynuje wykonanie kolejnych kroków planu na właściwych urządzeniach.
 
 \subsection{Diagram i~opis przypadków użycia}
 \label{subsec:diagramy_uc}
