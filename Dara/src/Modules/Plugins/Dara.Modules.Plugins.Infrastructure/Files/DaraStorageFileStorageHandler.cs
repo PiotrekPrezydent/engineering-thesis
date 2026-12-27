@@ -55,6 +55,11 @@ public sealed class DaraStorageFileStorageHandler : IFileStorageHandler
         request.Content = new StreamContent(content);
 
         using var response = await SendAsync(server, request, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.RequestEntityTooLarge)
+        {
+            throw new FileTooLargeForStorageException(server.Name);
+        }
+
         EnsureSuccess(server, response, "upload");
     }
 

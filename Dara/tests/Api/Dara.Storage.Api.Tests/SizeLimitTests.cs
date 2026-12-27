@@ -47,6 +47,17 @@ public sealed class SizeLimitTests : IDisposable
         Assert.Single(_server.FilesOnTheDisk());
     }
 
+    // the largest file Dara.Api takes from an account, Plugins:MaxUploadBytes
+    [Fact]
+    public async Task LargestUploadOfDaraFitsWithTheDefaultLimit()
+    {
+        using var server = new StorageServer();
+
+        using var put = await server.PutAsync("/bucket/a.bin", new byte[20 * 1024 * 1024]);
+
+        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+    }
+
     private Task<HttpResponseMessage> PutAsync(bool chunked, byte[] content)
     {
         return chunked ? _server.PutChunkedAsync("/bucket/a.bin", content) : _server.PutAsync("/bucket/a.bin", content);

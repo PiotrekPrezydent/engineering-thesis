@@ -68,6 +68,20 @@ public class DaraStorageServerTests
         await AssertEveryRequestIsUnavailableAsync(server.Port);
     }
 
+    // the server works, only the file does not fit, so nobody should try again later
+    [Fact]
+    public async Task FileTheServerFindsTooLargeIsNotCalledUnavailable()
+    {
+        await using var server = new LoopbackServer(_ => LoopbackServer.Answer("413 Payload Too Large", "secret of the network"));
+        using var http = Client();
+        var handler = new DaraStorageFileStorageHandler(http);
+
+        var refused = await Assert.ThrowsAsync<FileTooLargeForStorageException>(
+            () => handler.UploadAsync(Info(server.Port), "lamp.dll", new MemoryStream(), Token));
+
+        Assert.Equal("The file is larger than the file storage server takes", refused.Message);
+    }
+
     [Theory]
     [InlineData("<html></html>")]
     [InlineData("{}")]

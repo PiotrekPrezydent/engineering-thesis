@@ -7,7 +7,8 @@ public sealed record StorageOptions(string Root, string? PluginsBucket, long Max
 {
     private const string SectionName = "Storage";
     private const string DefaultRoot = ".data/storage";
-    private const long DefaultMaxObjectBytes = 10 * 1024 * 1024;
+    // as much as Dara.Api takes in one upload (Plugins:MaxUploadBytes), so it sends no file this server refuses
+    private const long DefaultMaxObjectBytes = 20 * 1024 * 1024;
 
     public static StorageOptions Read(IConfiguration configuration, IWebHostEnvironment environment)
     {

@@ -38,6 +38,7 @@ public static class PluginsProblems
             // two parallel adds of plugins with one name: the second one stops on the unique index
             .UniqueIndex(PluginEntityTypeConfiguration.OneNamePerOwnerOnServerIndex, PluginsErrorCodes.PluginNameTaken)
             .Exception<ReleaseFileMismatchException>(StatusCodes.Status502BadGateway, PluginsErrorCodes.PluginFileMismatch)
+            .Exception<FileTooLargeForStorageException>(StatusCodes.Status413PayloadTooLarge, PluginsErrorCodes.FileTooLarge)
             .Exception<FileStorageUnavailableException>(StatusCodes.Status503ServiceUnavailable, PluginsErrorCodes.FileStorageUnavailable);
     }
 }

@@ -11,7 +11,7 @@ public interface IFileStorageHandler
     // every file of the server, also the ones Dara did not upload
     Task<IReadOnlyList<StoredFile>> ListAsync(FileStorageServerInfo server, CancellationToken cancellationToken = default);
 
-    // replaces a file with the same key
+    // replaces a file with the same key; FileTooLargeForStorageException when the server takes no file this large
     Task UploadAsync(FileStorageServerInfo server, string fileKey, Stream content, CancellationToken cancellationToken = default);
 
     // null when there is no file with the key
