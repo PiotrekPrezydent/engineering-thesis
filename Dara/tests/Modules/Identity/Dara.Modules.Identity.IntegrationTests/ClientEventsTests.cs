@@ -22,8 +22,9 @@ public class ClientEventsTests
         await host.ExecuteAsync(new RevokeClientCommand(alice, phone));
         await host.Root.WaitForEmptyQueuesAsync(TestContext.Current.CancellationToken);
 
+        // nothing promises the order of the events of two clients
         Assert.Equal([(panel, alice, "Basic", "alice", true), (phone, alice, "PluginHost", "Phone 1", false)],
-            published.Of<ClientRegisteredIntegrationEvent>().Select(e => (e.ClientId, e.UserId, e.Kind, e.Name, e.IsMain)));
+            published.Of<ClientRegisteredIntegrationEvent>().OrderByDescending(e => e.IsMain).Select(e => (e.ClientId, e.UserId, e.Kind, e.Name, e.IsMain)));
         Assert.Equal([(phone, alice, "Alice-Phone")], published.Of<ClientRenamedIntegrationEvent>().Select(e => (e.ClientId, e.UserId, e.Name)));
         Assert.Equal([(phone, alice, "PluginHost")], published.Of<ClientRevokedIntegrationEvent>().Select(e => (e.ClientId, e.UserId, e.Kind)));
     }
