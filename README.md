@@ -189,7 +189,8 @@ usuwa kluczy, tylko wypisuje te spoza szablonu. Kluczy dostawców modeli nie wyp
 zapisu; DevTools woła go przez `setup`.
 
 - `appsettings.json` każdego programu: ustawienia startu z wartością domyślną (np. `Jwt:AccessTokenLifetime`,
-  `Auth:ClientCodePermitsPerMinute`, `SignalR`, `Plugins:MaxUploadBytes`, `Messaging`,
+  `Auth:ClientCodePermitsPerMinute`, `Auth:PasswordPermitsPerMinuteOfAddress`, `Auth:CurrentPasswordPermitsPerMinute`,
+  `Modules:Identity:RefreshTokenGracePeriod`, `SignalR`, `Plugins:MaxUploadBytes`, `Messaging`,
   `Modules:Groups:PlanGenerator`, w `Dara.Storage.Api` `Urls` i `Storage`). Każde można nadpisać w `Dara/src/.env`
   kluczem `Sekcja__Klucz`, np. `Plugins__MaxUploadBytes=20971520`. Dane (konta, serwer plików, dostawcy modeli) są
   tylko w seedzie `Dara.MigrationService`.
