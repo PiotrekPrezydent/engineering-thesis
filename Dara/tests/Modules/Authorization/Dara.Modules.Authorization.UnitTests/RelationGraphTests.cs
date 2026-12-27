@@ -1,4 +1,4 @@
-using Dara.BuildingBlocks.Infrastructure.AccessControl;
+using Dara.BuildingBlocks.Application.AccessControl;
 using Dara.Modules.Authorization.Infrastructure.RelationGraphs;
 using static Dara.Modules.Authorization.UnitTests.TestGraph;
 

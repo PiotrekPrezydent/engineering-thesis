@@ -1,4 +1,4 @@
-using Dara.BuildingBlocks.Infrastructure.AccessControl;
+using Dara.BuildingBlocks.Application.AccessControl;
 using static Dara.Modules.Authorization.IntegrationTests.AccessWorld;
 
 namespace Dara.Modules.Authorization.IntegrationTests;

@@ -1,5 +1,5 @@
+using Dara.BuildingBlocks.Application.AccessControl;
 using Dara.BuildingBlocks.Domain.Exceptions;
-using Dara.BuildingBlocks.Infrastructure.AccessControl;
 using Dara.Modules.Authorization.Domain.RelationTuples.Rules;
 using static Dara.Modules.Authorization.IntegrationTests.AccessWorld;
 using static Dara.Testing.BusinessRuleAssert;

@@ -1,4 +1,4 @@
-using Dara.BuildingBlocks.Infrastructure.AccessControl;
+using Dara.BuildingBlocks.Application.AccessControl;
 
 namespace Dara.Modules.Plugins.Application.AccessControl;
 

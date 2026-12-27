@@ -1,4 +1,4 @@
-namespace Dara.BuildingBlocks.Infrastructure.AccessControl;
+namespace Dara.BuildingBlocks.Application.AccessControl;
 
 public interface IResourceSchemaBuilder
 {

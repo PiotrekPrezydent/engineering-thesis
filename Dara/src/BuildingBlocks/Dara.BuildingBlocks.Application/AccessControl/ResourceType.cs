@@ -1,4 +1,4 @@
-namespace Dara.BuildingBlocks.Infrastructure.AccessControl;
+namespace Dara.BuildingBlocks.Application.AccessControl;
 
 // a kind of object the access is about, e.g. group; unique among all modules
 public readonly record struct ResourceType

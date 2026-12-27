@@ -1,6 +1,6 @@
 using Dara.BuildingBlocks.Integration.AccessControl;
 
-namespace Dara.BuildingBlocks.Infrastructure.AccessControl;
+namespace Dara.BuildingBlocks.Application.AccessControl;
 
 // makes the changes of RelationTuplesChangedIntegrationEvent from the names of a module, so a mixed up name does not compile
 public static class RelationChanges

@@ -1,4 +1,4 @@
-using Dara.BuildingBlocks.Infrastructure.AccessControl;
+using Dara.BuildingBlocks.Application.AccessControl;
 using Dara.Modules.Authorization.Application.Access.Queries.Dtos;
 using Dara.Modules.Authorization.Application.Access.Queries.GetAccessSchema;
 using Dara.Modules.Authorization.Application.RelationTuples.Queries.Dtos;

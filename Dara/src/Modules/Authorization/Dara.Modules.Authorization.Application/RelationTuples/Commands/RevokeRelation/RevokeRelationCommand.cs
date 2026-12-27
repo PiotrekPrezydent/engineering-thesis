@@ -1,5 +1,5 @@
+using Dara.BuildingBlocks.Application.AccessControl;
 using Dara.BuildingBlocks.Application.Commands;
-using Dara.BuildingBlocks.Infrastructure.AccessControl;
 
 namespace Dara.Modules.Authorization.Application.RelationTuples.Commands.RevokeRelation;
 

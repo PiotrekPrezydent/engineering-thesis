@@ -1,5 +1,5 @@
 using Dara.Api.Problems;
-using Dara.BuildingBlocks.Infrastructure.AccessControl;
+using Dara.BuildingBlocks.Application.AccessControl;
 using Dara.Modules.Authorization.Application;
 using Dara.Modules.Authorization.Application.Access.Queries.CheckPermission;
 using Dara.Modules.Authorization.Application.Access.Queries.Dtos;

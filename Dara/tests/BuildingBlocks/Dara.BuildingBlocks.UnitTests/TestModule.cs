@@ -1,5 +1,5 @@
 using Dara.BuildingBlocks.Application.Commands;
-using Dara.BuildingBlocks.Infrastructure.AccessControl;
+using Dara.BuildingBlocks.Application.AccessControl;
 using Dara.BuildingBlocks.Infrastructure.Common;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;

@@ -1,4 +1,4 @@
-namespace Dara.BuildingBlocks.Infrastructure.AccessControl;
+namespace Dara.BuildingBlocks.Application.AccessControl;
 
 // e.g. owner; means something only together with its resource
 public readonly record struct RelationName

@@ -1,4 +1,4 @@
-namespace Dara.BuildingBlocks.Infrastructure.AccessControl;
+namespace Dara.BuildingBlocks.Application.AccessControl;
 
 // who may be in a relation: objects of a type (user) or everybody in a relation with one (group#member)
 public readonly record struct SubjectTypeRef(ResourceType Type, RelationName? UsersetRelation = null)

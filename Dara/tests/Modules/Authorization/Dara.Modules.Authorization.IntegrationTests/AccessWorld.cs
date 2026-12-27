@@ -1,4 +1,4 @@
-using Dara.BuildingBlocks.Infrastructure.AccessControl;
+using Dara.BuildingBlocks.Application.AccessControl;
 using Dara.BuildingBlocks.Integration.AccessControl;
 using Dara.Modules.Authorization.Application.Access.Queries.CheckPermission;
 using Dara.Modules.Authorization.Application.Access.Queries.LookupResources;
@@ -6,7 +6,7 @@ using Dara.Modules.Authorization.Application.RelationTuples.Commands.GrantRelati
 using Dara.Modules.Authorization.Application.RelationTuples.Commands.RevokeRelation;
 using Dara.Modules.Authorization.Application.RelationTuples.Queries.Dtos;
 using Dara.Modules.Authorization.Application.RelationTuples.Queries.GetResourceRelations;
-using static Dara.BuildingBlocks.Infrastructure.AccessControl.RelationChanges;
+using static Dara.BuildingBlocks.Application.AccessControl.RelationChanges;
 
 namespace Dara.Modules.Authorization.IntegrationTests;
 

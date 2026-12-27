@@ -1,7 +1,7 @@
 using Dara.Api.Authorization;
 using Dara.Api.Modules.Authorization.Mapping;
 using Dara.Api.Problems;
-using Dara.BuildingBlocks.Infrastructure.AccessControl;
+using Dara.BuildingBlocks.Application.AccessControl;
 using Dara.Contracts.Authorization.Requests;
 using Dara.Contracts.Authorization.Responses;
 using Dara.Contracts.Authorization.Routes;

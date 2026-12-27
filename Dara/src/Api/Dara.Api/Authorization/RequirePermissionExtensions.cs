@@ -1,4 +1,4 @@
-using Dara.BuildingBlocks.Infrastructure.AccessControl;
+using Dara.BuildingBlocks.Application.AccessControl;
 using Dara.Modules.Identity.Application.AccessControl;
 
 namespace Dara.Api.Authorization;

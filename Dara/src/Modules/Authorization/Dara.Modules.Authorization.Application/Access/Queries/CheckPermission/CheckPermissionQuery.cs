@@ -1,5 +1,5 @@
+using Dara.BuildingBlocks.Application.AccessControl;
 using Dara.BuildingBlocks.Application.Queries;
-using Dara.BuildingBlocks.Infrastructure.AccessControl;
 
 namespace Dara.Modules.Authorization.Application.Access.Queries.CheckPermission;
 

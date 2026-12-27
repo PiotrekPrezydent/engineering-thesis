@@ -1,5 +1,5 @@
 using Dara.BuildingBlocks.Application.Secrets;
-using Dara.BuildingBlocks.Infrastructure.AccessControl;
+using Dara.BuildingBlocks.Application.AccessControl;
 using Dara.BuildingBlocks.Integration.AccessControl;
 using Dara.MigrationService.Persistence;
 using Dara.Modules.Authorization.Domain.RelationGraphs;
