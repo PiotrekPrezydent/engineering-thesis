@@ -14,6 +14,7 @@ wtyczek” (Uniwersytet Rzeszowski). Kod jest w folderze [`Dara`](Dara), tekst p
 - [Ograniczenia](#ograniczenia)
 - [Uruchomienie lokalne](#uruchomienie-lokalne)
 - [Konfiguracja](#konfiguracja)
+- [Licencja](#licencja)
 
 ## Jak działa polecenie
 
@@ -196,3 +197,9 @@ zapisu; DevTools woła go przez `setup`.
   jedno i drugie jest poza gitem.
 - `Dara/samples/ToolCalling` ma osobny `.env` (klucze Gemini eksperymentu, szablon `.env.example` obok), niezwiązany
   z aplikacją.
+
+## Licencja
+
+Kod w folderze [`Dara`](Dara) jest na licencji [MIT](LICENSE). Licencja nie obejmuje folderu `thesis` (tekst i rysunki
+pracy, szablon `urdpl.cls`, znak uczelni) ani szkicu pracy `engineering-thesis.docx`. Pakiety NuGet, z których korzysta
+kod, mają własne licencje.
