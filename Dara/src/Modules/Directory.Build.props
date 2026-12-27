@@ -7,4 +7,12 @@
     <Using Include="Dara.BuildingBlocks.Domain.Repositories" />
     <Using Include="Dara.BuildingBlocks.Domain.Rules" />
   </ItemGroup>
+
+  <!-- the layers of a module point inwards: only <Module>.Infrastructure may see a project of infrastructure or a database provider -->
+  <Target Name="CheckModuleLayers" AfterTargets="ResolveAssemblyReferences" Condition="!$(MSBuildProjectName.EndsWith('.Infrastructure'))">
+    <ItemGroup>
+      <_DaraForbiddenReference Include="@(ReferencePath)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '^(Dara\..*\.Infrastructure|Microsoft\.EntityFrameworkCore\.(SqlServer|InMemory))$'))" />
+    </ItemGroup>
+    <Error Condition="'@(_DaraForbiddenReference)' != ''" Text="$(MSBuildProjectName) must not reference @(_DaraForbiddenReference->'%(Filename)', ', '): only the Infrastructure project of a module may" />
+  </Target>
 </Project>
