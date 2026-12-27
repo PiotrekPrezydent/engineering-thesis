@@ -30,9 +30,16 @@ public class GetMemberGroupsQueryHandler : IQueryHandler<GetMemberGroupsQuery, L
             .Where(m => ownerIds.Contains(m.Id))
             .ToDictionaryAsync(m => m.Id.Value, m => m.Name);
 
+        // a revoked client stays in its groups as history, so it does not count
+        var memberIds = groups.SelectMany(g => g.MemberIds).Distinct().ToList();
+        var revokedIds = (await _readModel.Query<Member>()
+            .Where(m => memberIds.Contains(m.Id) && m.IsRevoked)
+            .Select(m => m.Id)
+            .ToListAsync()).ToHashSet();
+
         return groups
             .Select(g => new MemberGroupDto(g.Id.Value, g.Name, g.OwnerId.Value, owners.GetValueOrDefault(g.OwnerId.Value, ""),
-                g.OwnerId == memberId, g.MemberIds.Count))
+                g.OwnerId == memberId, g.MemberIds.Count(id => !revokedIds.Contains(id))))
             .ToList();
     }
 }

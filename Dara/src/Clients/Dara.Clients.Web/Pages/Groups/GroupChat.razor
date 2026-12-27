@@ -122,7 +122,7 @@
     {
         get
         {
-            var members = group!.Members.Count == 1 ? "1 member" : $"{group.Members.Count} members";
+            var members = MemberCountText.Of(group!.Members);
             var owner = group.IsOwner ? "you own it" : $"owner {group.OwnerName}";
             var model = agent?.AgentConfigurationId is null ? "no agent" : $"agent {agent.Name} ({agent.ProviderName}, {agent.ModelName})";
             return $"{members}, {owner}, {model}";

@@ -6,7 +6,7 @@
 <aside class="chat-aside" aria-label="Members">
     <div class="rail-head row-between">
         <span class="label">members</span>
-        <span class="muted small">@Members.Count</span>
+        <span class="muted small">@CountText</span>
     </div>
     <ul class="member-list">
         @foreach (var member in Ordered)
@@ -41,9 +41,14 @@
     private HashSet<Guid> myClients = [];
     private int reads;
 
-    // the owner first, then by name
+    private string CountText => Members.Count(m => m.IsRevoked) is > 0 and var revoked
+        ? $"{Members.Count - revoked}, {revoked} revoked"
+        : Members.Count.ToString();
+
+    // the owner first, the revoked last, then by name
     private IEnumerable<GroupMemberResponse> Ordered => Members
         .OrderByDescending(m => m.IsOwner)
+        .ThenBy(m => m.IsRevoked)
         .ThenBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase);
 
     protected override async Task OnInitializedAsync()

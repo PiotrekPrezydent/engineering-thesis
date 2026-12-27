@@ -172,13 +172,13 @@ else
     private bool Allowed(string permission) => allowed.Contains(permission);
 
     private IEnumerable<GroupMemberResponse> Ordered =>
-        group!.Members.OrderByDescending(m => m.IsOwner).ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase);
+        group!.Members.OrderByDescending(m => m.IsOwner).ThenBy(m => m.IsRevoked).ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase);
 
     private string Subtitle
     {
         get
         {
-            var members = group!.Members.Count == 1 ? "1 member" : $"{group.Members.Count} members";
+            var members = MemberCountText.Of(group!.Members);
             var owner = group.IsOwner ? "you own it" : $"owner {group.OwnerName}";
             return $"Group settings: {members}, {owner}, created {group.CreatedAt.ToLocalTime():yyyy-MM-dd}";
         }
@@ -190,7 +190,7 @@ else
     private string LeaveText => group!.IsOwner
         ? group.Members.Count == 1
             ? "You are the last member: leaving deletes the group."
-            : "The owner leaves only as the last member. Remove the others or delete the group."
+            : "The owner leaves only as the last member. Remove the others, revoked ones too, or delete the group."
         : "The chat of this group closes for this client. It can join again with the join code.";
 
     private static bool Expired(JoinCodeResponse code) => code.ExpiresAt is { } at && at.ToUniversalTime() <= DateTime.UtcNow;
