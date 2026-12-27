@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.Frozen;
 using System.Net;
 using Dara.Clients.Sdk.Api;
@@ -14,69 +15,63 @@ using Microsoft.Extensions.Logging;
 namespace Dara.Clients.Sdk.Plugins.Runtime;
 
 // the plugins of this client: a signal of the hub or a new connection starts a synchronization that reads the manifest
-// over http, downloads a missing file by its hash, checks it, loads the target release in the executor of its
-// installation and confirms it (or reports the failure), and loads the confirmed release whose methods run. The server
-// says which release is confirmed, so a synchronization is safe to repeat: nothing is confirmed twice. One runs at a
-// time; a signal during one asks for exactly one more. A manifest, a file or an answer that did not get through stops
-// only its own installation and is tried again by itself, with growing pauses. Every installation has its own executor: a
-// new release reloads it, new settings only change the values of its methods. The map of methods is replaced as a whole,
-// so a tool call reads it without a lock
+// over http and gives every installation its entry. An installation works on its entry by itself, next to the others:
+// it downloads a missing file by its hash, checks it, loads the target release in its executor and confirms it (or
+// reports the failure), and loads the confirmed release whose methods run. So a slow download holds only its own
+// installation. The server says which release is confirmed, so a synchronization is safe to repeat: nothing is
+// confirmed twice. One reading of the manifest runs at a time and one work of an installation; a signal during one asks
+// for exactly one more. What did not get through is tried again by itself, with growing pauses. A new release reloads
+// the executor of its installation, new settings only change the values of its methods. The list of installations and
+// the methods of one are replaced as a whole, so a tool call reads them without a lock
 internal sealed class PluginRuntime : IAsyncDisposable
 {
     private const int MaxReasonLength = 500;
 
-    private static readonly IReadOnlyDictionary<string, string> NoProblems = new Dictionary<string, string>();
+    // a load may start a process, so a client with many plugins does not start all of them at once
+    private const int LoadsAtOnce = 4;
 
-    private static readonly TimeSpan[] RetryPauses =
-        [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5)];
+    private static readonly IReadOnlyDictionary<string, string> NoProblems = new Dictionary<string, string>();
 
     private readonly DaraApi _api;
     private readonly PluginFileStore _files;
     private readonly PluginExecutionMode _execution;
     private readonly Func<Guid, string, IPluginExecutor> _createExecutor;
     private readonly Action<DaraClientEvent> _raise;
-    private readonly Action _synced;
     private readonly ILogger _logger;
     private readonly CancellationTokenSource _stop = new();
     private readonly CoalescingWork _sync;
-    // asks for the next synchronization after one that did not get everything through
-    private readonly Timer _retry;
-    // a synchronization or a clear, never both
+    private readonly RetryTimer _retry;
+    // a reading of the manifest or a clear, never both
     private readonly SemaphoreSlim _work = new(1, 1);
+    private readonly SemaphoreSlim _loads = new(LoadsAtOnce, LoadsAtOnce);
+    // one download of a file at a time, two installations may have the same release
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _fileGates = new(StringComparer.Ordinal);
 
-    // these change only under _work
-    private readonly Dictionary<Guid, Installation> _executors = [];
-    private readonly Dictionary<(Guid InstallationId, Guid ReleaseId), FailedTarget> _failedTargets = [];
-    private int _retries;
-    private bool _retryAsked;
-    private TimeSpan _retryAfter;
+    // replaced as a whole under _work, in the order of the manifest
+    private volatile IReadOnlyList<Installation> _installations = [];
+    // the removed installations that still stop
+    private volatile Task _retired = Task.CompletedTask;
 
-    private volatile FrozenDictionary<(Guid InstallationId, string MethodKey), LoadedFunction> _functions =
-        FrozenDictionary<(Guid InstallationId, string MethodKey), LoadedFunction>.Empty;
-    private volatile IReadOnlyList<InstallationView> _installations = [];
-
-    // createExecutor gives the executor of one installation (its id and the name of its plugin) in the mode execution;
-    // synced runs after every synchronization that read the manifest
+    // createExecutor gives the executor of one installation (its id and the name of its plugin) in the mode execution
     public PluginRuntime(DaraApi api, PluginFileStore files, PluginExecutionMode execution, Func<Guid, string, IPluginExecutor> createExecutor,
-        Action<DaraClientEvent> raise, Action synced, ILogger<PluginRuntime> logger)
+        Action<DaraClientEvent> raise, ILogger<PluginRuntime> logger)
     {
         _api = api;
         _files = files;
         _execution = execution;
         _createExecutor = createExecutor;
         _raise = raise;
-        _synced = synced;
         _logger = logger;
         _sync = new CoalescingWork(SyncAsync, OnSyncFailed, _stop.Token);
-        _retry = new Timer(_ => _sync.Request());
+        _retry = new RetryTimer(_sync.Request);
     }
 
-    public IReadOnlyList<InstallationView> Installations => _installations;
+    public IReadOnlyList<InstallationView> Installations => _installations.Select(i => i.View).ToList();
 
     // null for a method the manifest does not give (unknown, disabled, removed) or a release that is not loaded
     public LoadedFunction? FindFunction(Guid installationId, string methodKey)
     {
-        return _functions.GetValueOrDefault((installationId, methodKey));
+        return Find(installationId)?.Functions.GetValueOrDefault(methodKey);
     }
 
     public void RequestSync()
@@ -88,31 +83,59 @@ internal sealed class PluginRuntime : IAsyncDisposable
     // it again
     public void MarkFailed(Guid installationId, string reason)
     {
-        _installations = _installations
-            .Select(v => v.InstallationId == installationId ? v with { State = InstallationLoadState.Failed, Error = reason } : v)
-            .ToList();
+        if (Find(installationId) is { } installation)
+            installation.View = installation.View with { State = InstallationLoadState.Failed, Error = reason };
     }
 
-    // waits until no synchronization runs or is asked for (a tool call waits for it, a clean stop)
-    public Task WhenIdleAsync(CancellationToken cancellationToken = default)
+    // waits until the manifest is read and no other reading is asked for
+    public Task WhenManifestReadAsync(CancellationToken cancellationToken = default)
     {
         return _sync.WhenIdleAsync(cancellationToken);
     }
 
-    // after a sign-out: nothing runs and nothing stays loaded; the files stay for the next session. A synchronization that
-    // runs ends first, one asked for later waits
+    // waits until this installation has what the manifest says now, whatever the others do; an installation the manifest
+    // does not have needs no wait
+    public async Task WhenSettledAsync(Guid installationId, CancellationToken cancellationToken = default)
+    {
+        while (true)
+        {
+            await _sync.WhenIdleAsync(cancellationToken);
+            if (Find(installationId) is not { } installation)
+                return;
+
+            await installation.Work.WhenIdleAsync(cancellationToken);
+            // a confirmation asks for the manifest again before the work ends
+            if (_sync.IsIdle && installation.Work.IsIdle)
+                return;
+        }
+    }
+
+    // waits until nothing is synchronized or asked for (a test, a clean stop)
+    public async Task WhenIdleAsync(CancellationToken cancellationToken = default)
+    {
+        while (true)
+        {
+            await _sync.WhenIdleAsync(cancellationToken);
+            foreach (var installation in _installations)
+                await installation.Work.WhenIdleAsync(cancellationToken);
+            await _retired.WaitAsync(cancellationToken);
+            if (_sync.IsIdle && _installations.All(i => i.Work.IsIdle))
+                return;
+        }
+    }
+
+    // after a sign-out: nothing runs and nothing stays loaded, a download is cancelled; the files stay for the next
+    // session. A synchronization asked for later waits
     public async Task ClearAsync()
     {
         await _work.WaitAsync();
         try
         {
-            _functions = FrozenDictionary<(Guid InstallationId, string MethodKey), LoadedFunction>.Empty;
+            var installations = _installations;
             _installations = [];
-            foreach (var installation in _executors.Values)
-                await DisposeExecutorAsync(installation.Executor);
-            _executors.Clear();
-            _failedTargets.Clear();
-            StopRetries();
+            _retry.Stop();
+            await Task.WhenAll(installations.Select(RetireAsync));
+            await _retired;
         }
         finally
         {
@@ -123,17 +146,15 @@ internal sealed class PluginRuntime : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await _stop.CancelAsync();
-        try
-        {
-            await WhenIdleAsync();
-        }
-        catch (OperationCanceledException)
-        {
-        }
-
+        await _sync.WhenIdleAsync();
         await ClearAsync();
         await _retry.DisposeAsync();
         _stop.Dispose();
+    }
+
+    private Installation? Find(Guid installationId)
+    {
+        return _installations.FirstOrDefault(i => i.Id == installationId);
     }
 
     private void OnSyncFailed(Exception e)
@@ -151,118 +172,126 @@ internal sealed class PluginRuntime : IAsyncDisposable
         await _work.WaitAsync(cancellationToken);
         try
         {
-            _retryAsked = false;
-            _retryAfter = TimeSpan.Zero;
             await SyncManifestAsync(cancellationToken);
+            _retry.Stop();
         }
         catch (Exception e) when (!cancellationToken.IsCancellationRequested)
         {
             // without a session the next sign-in synchronizes anyway
-            if (e is not DaraApiException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden })
-                AskForRetry(e);
+            if (e is DaraApiException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden })
+                _retry.Stop();
+            else
+                LogRetry("The plugins are", _retry.Start(e));
             throw;
         }
         finally
         {
-            if (_retryAsked && !cancellationToken.IsCancellationRequested)
-                ScheduleRetry();
-            else
-                StopRetries();
             _work.Release();
         }
     }
 
-    private void AskForRetry(Exception cause)
+    private void LogRetry(string what, TimeSpan pause)
     {
-        _retryAsked = true;
-        if (cause is DaraApiException { RetryAfter: { } retryAfter } && retryAfter > _retryAfter)
-            _retryAfter = retryAfter;
-    }
-
-    // a signal of the hub or a new connection does not wait for it
-    private void ScheduleRetry()
-    {
-        var pause = RetryPauses[Math.Min(_retries++, RetryPauses.Length - 1)];
-        if (_retryAfter > pause)
-            pause = _retryAfter < RetryPauses[^1] ? _retryAfter : RetryPauses[^1];
-        _logger.LogInformation("The plugins are synchronized again in {Seconds} s", (int)pause.TotalSeconds);
-        _retry.Change(pause, Timeout.InfiniteTimeSpan);
-    }
-
-    private void StopRetries()
-    {
-        _retries = 0;
-        _retry.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _logger.LogInformation("{What} synchronized again in {Seconds} s", what, (int)pause.TotalSeconds);
     }
 
     private async Task SyncManifestAsync(CancellationToken cancellationToken)
     {
         var entries = (await _api.Installations.GetManifestAsync(cancellationToken)).Items;
-        var before = _installations.ToDictionary(i => i.InstallationId);
-        var functions = new Dictionary<(Guid InstallationId, string MethodKey), LoadedFunction>();
-        var views = new List<InstallationView>();
-        var assigned = new HashSet<string>(StringComparer.Ordinal);
+        var before = _installations;
+        var installations = entries
+            .Select(entry => before.FirstOrDefault(i => i.Id == entry.PluginInstallationId) ?? CreateInstallation(entry))
+            .ToList();
+        var gone = before.Except(installations).ToList();
 
+        RemoveUnusedFiles(entries, before);
+
+        foreach (var (installation, entry) in installations.Zip(entries))
+            installation.Entry = entry;
+        _installations = installations;
+
+        // a call that runs ends first, the others do not wait for it
+        if (gone.Count > 0)
+            _retired = Task.WhenAll([_retired, .. gone.Select(RetireAsync)]);
+        foreach (var installation in gone)
+            _raise(new PluginRemoved(installation.Id, installation.View.PluginName));
+
+        foreach (var installation in installations)
+            installation.Work.Request();
+    }
+
+    // a file of a release that is downloaded or loaded right now must stay, so a busy client leaves them for the next time
+    private void RemoveUnusedFiles(IReadOnlyList<ManifestEntryResponse> entries, IReadOnlyList<Installation> before)
+    {
+        if (!_retired.IsCompleted || before.Any(i => !i.Work.IsIdle))
+            return;
+
+        var assigned = new HashSet<string>(StringComparer.Ordinal);
         foreach (var entry in entries)
         {
             assigned.Add(entry.ReleaseHash);
             if (entry.InstalledReleaseHash is { } installedHash)
                 assigned.Add(installedHash);
-
-            views.Add(await SyncInstallationAsync(entry, before.GetValueOrDefault(entry.PluginInstallationId)?.Error, functions, cancellationToken));
-        }
-
-        _functions = functions.ToFrozenDictionary();
-        _installations = views;
-
-        // the executor of a removed installation stops before the files go; a call that runs ends first
-        foreach (var gone in _executors.Keys.Where(id => views.All(v => v.InstallationId != id)).ToList())
-        {
-            _executors.Remove(gone, out var installation);
-            await DisposeExecutorAsync(installation!.Executor);
         }
 
         foreach (var removed in _files.RemoveAllExcept(assigned))
             _logger.LogInformation("Removed the plugin file {File}, no installation uses it", removed);
+    }
 
-        foreach (var view in views)
+    private Installation CreateInstallation(ManifestEntryResponse entry)
+    {
+        return new Installation(entry, _createExecutor(entry.PluginInstallationId, entry.PluginName),
+            View(entry, InstallationLoadState.Installing, null, []), WorkAsync, OnSyncFailed, _sync.Request, _stop.Token);
+    }
+
+    // one work of an installation: its entry of the manifest, then what the app sees of it
+    private async Task WorkAsync(Installation installation, CancellationToken cancellationToken)
+    {
+        var entry = installation.Entry;
+        installation.RetryCause = null;
+        try
         {
-            before.TryGetValue(view.InstallationId, out var old);
+            var old = installation.View;
+            var (view, functions) = await SyncInstallationAsync(entry, installation, old.Error, cancellationToken);
+            installation.Functions = functions;
+            installation.View = view;
+
             if (view.State == InstallationLoadState.Loaded
-                && (old is null || old.State != InstallationLoadState.Loaded || old.InstalledReleaseId != view.InstalledReleaseId
+                && (old.State != InstallationLoadState.Loaded || old.InstalledReleaseId != view.InstalledReleaseId
                     || !old.Functions.SequenceEqual(view.Functions)))
             {
                 _raise(new PluginLoaded(view.InstallationId, view.PluginName, view.InstalledReleaseId!.Value, view.Functions, _execution));
             }
         }
-
-        foreach (var gone in before.Values.Where(old => views.All(v => v.InstallationId != old.InstallationId)))
-            _raise(new PluginRemoved(gone.InstallationId, gone.PluginName));
-
-        _synced();
+        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
+        {
+            installation.RetryCause = e;
+            throw;
+        }
+        finally
+        {
+            if (installation.RetryCause is { } cause && !cancellationToken.IsCancellationRequested)
+                LogRetry($"{entry.PluginName} is", installation.Retry.Start(cause));
+            else
+                installation.Retry.Stop();
+        }
     }
 
-    // the target first (confirm or report), then the confirmed release with its methods; a failure of one installation
-    // does not stop the others. knownError is the error the app heard of before, a retry does not raise it again
-    private async Task<InstallationView> SyncInstallationAsync(ManifestEntryResponse entry, string? knownError,
-        Dictionary<(Guid InstallationId, string MethodKey), LoadedFunction> functions, CancellationToken cancellationToken)
+    // the target first (confirm or report), then the confirmed release with its methods. knownError is the error the app heard of before, a retry does not raise it again
+    private async Task<(InstallationView View, FrozenDictionary<string, LoadedFunction> Functions)> SyncInstallationAsync(
+        ManifestEntryResponse entry, Installation installation, string? knownError, CancellationToken cancellationToken)
     {
-        if (!_executors.TryGetValue(entry.PluginInstallationId, out var installation))
-        {
-            installation = new Installation(_createExecutor(entry.PluginInstallationId, entry.PluginName));
-            _executors[entry.PluginInstallationId] = installation;
-        }
-
         string? error = null;
         var state = InstallationLoadState.Installing;
         var names = new List<string>();
+        var functions = new Dictionary<string, LoadedFunction>(StringComparer.Ordinal);
 
         if (entry.InstalledReleaseId != entry.ReleaseId)
         {
-            if (_failedTargets.TryGetValue((entry.PluginInstallationId, entry.ReleaseId), out var failed))
+            if (installation.Failed is { } failed && failed.ReleaseId == entry.ReleaseId)
             {
                 if (!failed.IsReported)
-                    await ReportFailureAsync(entry, failed, cancellationToken);
+                    await ReportFailureAsync(entry, installation, failed, cancellationToken);
                 error = $"the target release failed, a new release or a restart tries again: {failed.Error}";
             }
             else
@@ -272,7 +301,7 @@ internal sealed class PluginRuntime : IAsyncDisposable
                 {
                     // the next manifest gives the target as the confirmed release with its methods; a tool call waits for it
                     _sync.Request();
-                    return View(entry, InstallationLoadState.Installing, null, names);
+                    return (View(entry, InstallationLoadState.Installing, null, names), FrozenDictionary<string, LoadedFunction>.Empty);
                 }
 
                 error = failure;
@@ -297,7 +326,7 @@ internal sealed class PluginRuntime : IAsyncDisposable
                 foreach (var method in entry.Methods.Where(m => !problems.ContainsKey(m.MethodKey)))
                 {
                     names.Add(method.MethodKey);
-                    functions[(entry.PluginInstallationId, method.MethodKey)] = new LoadedFunction(entry.PluginInstallationId, method.MethodKey,
+                    functions[method.MethodKey] = new LoadedFunction(entry.PluginInstallationId, method.MethodKey,
                         entry.PluginName, method.TypeFullName, method.MethodName,
                         method.DefaultValues.ToDictionary(v => v.ParameterName, v => v.ValueJson, StringComparer.Ordinal),
                         method.FixedValues.ToDictionary(v => v.ParameterName, v => v.ValueJson, StringComparer.Ordinal),
@@ -317,7 +346,7 @@ internal sealed class PluginRuntime : IAsyncDisposable
             }
         }
 
-        return View(entry, state, error, names);
+        return (View(entry, state, error, names), functions.ToFrozenDictionary(StringComparer.Ordinal));
     }
 
     // the target is loaded in the executor of the installation (it has no methods in the manifest before its
@@ -333,9 +362,8 @@ internal sealed class PluginRuntime : IAsyncDisposable
                 _raise(new PluginFailed(entry.PluginInstallationId, entry.PluginName, entry.ReleaseId, error));
             if (!isTransient)
             {
-                var failed = new FailedTarget(error);
-                _failedTargets[(entry.PluginInstallationId, entry.ReleaseId)] = failed;
-                await ReportFailureAsync(entry, failed, cancellationToken);
+                installation.Failed = new FailedTarget(entry.ReleaseId, error);
+                await ReportFailureAsync(entry, installation, installation.Failed, cancellationToken);
             }
 
             return (false, error);
@@ -356,13 +384,14 @@ internal sealed class PluginRuntime : IAsyncDisposable
         catch (Exception e) when (IsTransient(e, cancellationToken))
         {
             _logger.LogWarning("Release {ReleaseId} of {Plugin} could not be confirmed: {Message}", entry.ReleaseId, entry.PluginName, e.Message);
-            AskForRetry(e);
+            installation.RetryCause = e;
             return (false, null);
         }
     }
 
     // a report that did not get through goes again with the next synchronization, without loading the release again
-    private async Task ReportFailureAsync(ManifestEntryResponse entry, FailedTarget failed, CancellationToken cancellationToken)
+    private async Task ReportFailureAsync(ManifestEntryResponse entry, Installation installation, FailedTarget failed,
+        CancellationToken cancellationToken)
     {
         try
         {
@@ -378,7 +407,7 @@ internal sealed class PluginRuntime : IAsyncDisposable
         catch (Exception e) when (IsTransient(e, cancellationToken))
         {
             _logger.LogWarning("The failure of {Plugin} could not be reported: {Message}", entry.PluginName, e.Message);
-            AskForRetry(e);
+            installation.RetryCause = e;
         }
     }
 
@@ -405,7 +434,7 @@ internal sealed class PluginRuntime : IAsyncDisposable
             catch (Exception e) when (IsTransient(e, cancellationToken))
             {
                 _logger.LogWarning("The file of {Plugin} could not be fetched: {Message}", entry.PluginName, e.Message);
-                AskForRetry(e);
+                installation.RetryCause = e;
                 return (NoProblems, $"the file of the release could not be fetched, trying again: {e.Message}", true);
             }
 
@@ -413,6 +442,7 @@ internal sealed class PluginRuntime : IAsyncDisposable
                 return (NoProblems, fileError, false);
         }
 
+        await _loads.WaitAsync(cancellationToken);
         try
         {
             var problems = await installation.Executor.LoadAsync(
@@ -425,12 +455,16 @@ internal sealed class PluginRuntime : IAsyncDisposable
             _logger.LogWarning("{Plugin} could not be loaded: {Message}", entry.PluginName, e.Message);
             // the next try checks the file again
             installation.LoadedHash = null;
-            AskForRetry(e);
+            installation.RetryCause = e;
             return (NoProblems, $"the release could not be loaded, trying again: {e.Message}", true);
         }
         catch (Exception e) when (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             return (NoProblems, $"the release could not be loaded: {e.Message}", false);
+        }
+        finally
+        {
+            _loads.Release();
         }
     }
 
@@ -440,18 +474,27 @@ internal sealed class PluginRuntime : IAsyncDisposable
         if (!PluginFileStore.IsValidHash(hash))
             return $"{hash} is not a sha-256";
 
-        if (await _files.ReadVerifiedAsync(hash, cancellationToken) != null)
+        var gate = _fileGates.GetOrAdd(hash, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (await _files.ReadVerifiedAsync(hash, cancellationToken) != null)
+                return null;
+
+            var bytes = await _api.Plugins.DownloadFileAsync(hash, cancellationToken);
+            if (bytes is null)
+                return "the server has no file for this release";
+
+            if (PluginFileStore.Hash(bytes) != hash)
+                return "the downloaded file does not have the hash of the release";
+
+            await _files.SaveAsync(hash, bytes, cancellationToken);
             return null;
-
-        var bytes = await _api.Plugins.DownloadFileAsync(hash, cancellationToken);
-        if (bytes is null)
-            return "the server has no file for this release";
-
-        if (PluginFileStore.Hash(bytes) != hash)
-            return "the downloaded file does not have the hash of the release";
-
-        await _files.SaveAsync(hash, bytes, cancellationToken);
-        return null;
+        }
+        finally
+        {
+            gate.Release();
+        }
     }
 
     private InstallationView View(ManifestEntryResponse entry, InstallationLoadState state, string? error, IReadOnlyList<string> functions)
@@ -460,11 +503,12 @@ internal sealed class PluginRuntime : IAsyncDisposable
             functions, _execution);
     }
 
-    private async Task DisposeExecutorAsync(IPluginExecutor executor)
+    // stops the work of the installation, then its executor
+    private async Task RetireAsync(Installation installation)
     {
         try
         {
-            await executor.DisposeAsync();
+            await installation.DisposeAsync();
         }
         catch (Exception e)
         {
@@ -473,16 +517,55 @@ internal sealed class PluginRuntime : IAsyncDisposable
     }
 
     // a target that cannot run and whether the server knows it
-    private sealed class FailedTarget(string error)
+    private sealed class FailedTarget(Guid releaseId, string error)
     {
+        public Guid ReleaseId { get; } = releaseId;
         public string Error { get; } = error;
         public bool IsReported { get; set; }
     }
 
-    // the executor of one installation and the release it has loaded
-    private sealed class Installation(IPluginExecutor executor)
+    // one installation: its entry of the manifest, its work, its executor with the release it has loaded and what the app
+    // sees of it. Only its own work changes it, apart from Entry and MarkFailed
+    private sealed class Installation : IAsyncDisposable
     {
-        public IPluginExecutor Executor { get; } = executor;
+        private readonly CancellationTokenSource _stop;
+        private volatile ManifestEntryResponse _entry;
+        private volatile InstallationView _view;
+        private volatile FrozenDictionary<string, LoadedFunction> _functions = FrozenDictionary<string, LoadedFunction>.Empty;
+
+        public Installation(ManifestEntryResponse entry, IPluginExecutor executor, InstallationView view,
+            Func<Installation, CancellationToken, Task> work, Action<Exception> onError, Action retry, CancellationToken stop)
+        {
+            _entry = entry;
+            _view = view;
+            Id = entry.PluginInstallationId;
+            Executor = executor;
+            _stop = CancellationTokenSource.CreateLinkedTokenSource(stop);
+            Work = new CoalescingWork(cancellationToken => work(this, cancellationToken), onError, _stop.Token);
+            Retry = new RetryTimer(retry);
+        }
+
+        public Guid Id { get; }
+        public IPluginExecutor Executor { get; }
+        public CoalescingWork Work { get; }
+        public RetryTimer Retry { get; }
+
+        public ManifestEntryResponse Entry { get => _entry; set => _entry = value; }
+        public InstallationView View { get => _view; set => _view = value; }
+        public FrozenDictionary<string, LoadedFunction> Functions { get => _functions; set => _functions = value; }
+
         public string? LoadedHash { get; set; }
+        public FailedTarget? Failed { get; set; }
+        // what this work could not get through
+        public Exception? RetryCause { get; set; }
+
+        public async ValueTask DisposeAsync()
+        {
+            await _stop.CancelAsync();
+            await Work.WhenIdleAsync();
+            await Retry.DisposeAsync();
+            await Executor.DisposeAsync();
+            _stop.Dispose();
+        }
     }
 }

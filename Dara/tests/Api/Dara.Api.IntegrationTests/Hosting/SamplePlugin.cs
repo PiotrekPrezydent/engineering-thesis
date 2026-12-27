@@ -7,15 +7,18 @@ public static class SamplePlugin
 {
     public static byte[] File => System.IO.File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Dara.Plugins.Randomizer.dll"));
 
+    // the same plugin as another file: a .dll may have more bytes after its end
+    public static byte[] OtherFile => [.. File, 0];
+
     // a new plugin; without a server it goes to the default one
-    public static FormContent Form(string name, Guid? serverId = null)
+    public static FormContent Form(string name, Guid? serverId = null, byte[]? file = null)
     {
         var fields = new Dictionary<string, string> { [PluginFormFields.Name] = name };
         if (serverId is { } id)
             fields[PluginFormFields.ServerId] = id.ToString();
-        return new FormContent(fields, PluginFormFields.File, File);
+        return new FormContent(fields, PluginFormFields.File, file ?? File);
     }
 
     // the next release of a plugin
-    public static FormContent Release() => new(new Dictionary<string, string>(), PluginFormFields.File, File);
+    public static FormContent Release(byte[]? file = null) => new(new Dictionary<string, string>(), PluginFormFields.File, file ?? File);
 }

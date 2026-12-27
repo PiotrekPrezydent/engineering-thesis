@@ -3,10 +3,13 @@ using Dara.Clients.Sdk;
 using Dara.Clients.Sdk.Configuration;
 using Dara.Clients.Sdk.Events;
 using Dara.Clients.Sdk.Events.Connection;
+using Dara.Clients.Sdk.Events.Hub;
+using Dara.Clients.Sdk.Events.Plugins;
 using Dara.Clients.Sdk.Events.ToolCalls;
 using Dara.Clients.Sdk.Session;
 using Dara.Contracts.Identity.Responses;
 using Dara.Contracts.Identity.Routes;
+using Dara.Contracts.Notifications;
 using Dara.Testing;
 
 namespace Dara.Api.IntegrationTests.Hosting;
@@ -73,6 +76,14 @@ public sealed class SdkDevice : IAsyncDisposable
     public void ReleaseCalls() => _mayRun.Set();
 
     public int TimesStarted(Guid toolCallId) => _events.OfType<ToolCallStarted>().Count(e => e.ToolCallId == toolCallId);
+
+    // the server told the device about the call
+    public bool IsAssigned(Guid toolCallId) =>
+        _events.OfType<HubNotificationReceived>().Any(e => e.Payload is ToolCallAssignedNotification call && call.ToolCallId == toolCallId);
+
+    // the release loaded last before the call started
+    public Guid ReleaseThatRan(Guid toolCallId) =>
+        _events.TakeWhile(e => e is not ToolCallStarted started || started.ToolCallId != toolCallId).OfType<PluginLoaded>().Last().ReleaseId;
 
     public Task WaitUntilStartedAsync(Guid toolCallId) => Eventually.WaitUntilAsync(() => TimesStarted(toolCallId) > 0, $"the start of the call {toolCallId}");
 

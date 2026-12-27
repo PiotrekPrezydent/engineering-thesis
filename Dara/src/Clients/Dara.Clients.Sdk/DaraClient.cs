@@ -59,7 +59,7 @@ public sealed class DaraClient : IAsyncDisposable
         {
             _pluginJob = CreatePluginJob(options);
             _plugins = new PluginRuntime(Api, new PluginFileStore(options.DataFolder), options.PluginExecution,
-                CreateExecutorFactory(options, loggers), Raise, OnPluginsSynced, loggers.CreateLogger<PluginRuntime>());
+                CreateExecutorFactory(options, loggers), Raise, loggers.CreateLogger<PluginRuntime>());
             _toolCalls = new ToolCallRunner(_plugins, Api, new ToolCallJournal(options.DataFolder), options.ToolCallTimeout, Raise,
                 loggers.CreateLogger<ToolCallRunner>());
         }
@@ -241,12 +241,6 @@ public sealed class DaraClient : IAsyncDisposable
     private void OnConnected()
     {
         _plugins?.RequestSync();
-        _toolCalls?.RequestFetch();
-    }
-
-    // a call that waited for a release loaded a moment ago runs now
-    private void OnPluginsSynced()
-    {
         _toolCalls?.RequestFetch();
     }
 

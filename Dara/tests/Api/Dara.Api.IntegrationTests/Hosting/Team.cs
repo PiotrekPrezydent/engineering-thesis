@@ -25,12 +25,13 @@ public sealed class Team
 
     private readonly string _joinCode;
 
-    private Team(TestHost host, Account author, Account friend, CreateGroupResponse group, Guid pluginId)
+    private Team(TestHost host, Account author, Account friend, CreateGroupResponse group, Guid serverId, Guid pluginId)
     {
         Host = host;
         Author = author;
         Friend = friend;
         GroupId = group.GroupId;
+        ServerId = serverId;
         PluginId = pluginId;
         _joinCode = group.JoinCode;
     }
@@ -39,6 +40,7 @@ public sealed class Team
     public Account Author { get; }
     public Account Friend { get; }
     public Guid GroupId { get; }
+    public Guid ServerId { get; }
     public Guid PluginId { get; }
 
     public static async Task<Team> CreateAsync(TestHost host, string name)
@@ -61,7 +63,16 @@ public sealed class Team
         upload.ShouldBe(201);
         await host.Modules.WaitForEmptyQueuesAsync(TestContext.Current.CancellationToken);
 
-        return new Team(host, author, friend, group, upload.Read<CreatedResponse>().Id);
+        return new Team(host, author, friend, group, serverId, upload.Read<CreatedResponse>().Id);
+    }
+
+    // one more plugin next to the first one
+    public async Task<Guid> UploadPluginAsync(string name, byte[] file)
+    {
+        var upload = await Author.Panel.SendFormAsync(PluginRoutes.Prefix, SamplePlugin.Form(name, ServerId, file));
+        upload.ShouldBe(201);
+        await Host.Modules.WaitForEmptyQueuesAsync(TestContext.Current.CancellationToken);
+        return upload.Read<CreatedResponse>().Id;
     }
 
     // a member that speaks http by hand; it is connected as long as the test keeps its listener

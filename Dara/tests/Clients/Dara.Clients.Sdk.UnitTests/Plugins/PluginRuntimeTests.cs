@@ -73,7 +73,7 @@ public sealed class PluginRuntimeTests : IDisposable
         Assert.True((await session.LoginAsync("code", Token)).Succeeded);
         var executor = new FailingOnceExecutor(firstLoad);
         return new PluginRuntime(new DaraApi(new DaraHttpClient(http, session)), new PluginFileStore(_folder.Path), PluginExecutionMode.InProcess,
-            (_, _) => executor, _ => { }, () => { }, NullLogger<PluginRuntime>.Instance);
+            (_, _) => executor, _ => { }, NullLogger<PluginRuntime>.Instance);
     }
 
     private sealed class FailingOnceExecutor(Exception firstLoad) : IPluginExecutor

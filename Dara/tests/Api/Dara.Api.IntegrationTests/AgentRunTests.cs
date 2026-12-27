@@ -3,6 +3,7 @@ using Dara.Contracts.Groups.Requests;
 using Dara.Contracts.Groups.Responses;
 using Dara.Contracts.Groups.Routes;
 using Dara.Contracts.Groups.Values;
+using Dara.Contracts.Http;
 using Dara.Contracts.Identity.Requests;
 using Dara.Contracts.Identity.Routes;
 using Dara.Contracts.Notifications;
@@ -232,6 +233,49 @@ public class AgentRunTests(AgentRunHost fixture) : IClassFixture<AgentRunHost>
         (await panel.DeleteAsync(InstallationRoutes.Installation(installationId))).ShouldBe(204);
         await team.WaitForToolsAsync(desk.Id, 0);
         Assert.Empty(await OfferedToolsAsync(team));
+    }
+
+    [Fact]
+    public async Task SlowDownloadOfOnePluginDoesNotHoldTheCallsOfAnother()
+    {
+        var team = await Team.CreateAsync(fixture.Host, "slow");
+        var slowPluginId = await team.UploadPluginAsync("Slow", SamplePlugin.OtherFile);
+        using var slowFile = fixture.Host.Modules.Files.Hold(SamplePlugin.OtherFile);
+        await using var desk = await SdkDevice.RegisterAsync(fixture.Host, team.Friend, "Desk");
+        await fixture.Host.Modules.WaitForEmptyQueuesAsync(TestContext.Current.CancellationToken);
+        var panel = team.Friend.Panel.ActingFor(desk.Id);
+        await team.JoinAsync(panel);
+
+        await panel.CreateAsync<CreatedResponse>(InstallationRoutes.Installations, new InstallPluginRequest(slowPluginId));
+        await Eventually.WaitUntilAsync(() => slowFile.IsAsked, "the download of the slow plugin");
+        await panel.CreateAsync<CreatedResponse>(InstallationRoutes.Installations, new InstallPluginRequest(team.PluginId));
+        await team.WaitForToolsAsync(desk.Id, Team.ToolCount);
+
+        var plan = await team.PlanAsync("""Desk_Randomizer_PickRandom {"options":"anna"}""", "answer: {{result:1}}");
+        await team.ApproveAsync(plan);
+        Assert.Equal("anna", (await team.WaitForRunAsync(plan.AgentRunId, AgentRunStatuses.Completed)).Answer);
+    }
+
+    [Fact]
+    public async Task CallOfAPluginThatIsStillUpdatedWaitsForItsNewRelease()
+    {
+        var team = await Team.CreateAsync(fixture.Host, "update");
+        var (desk, _) = await team.AddSdkDeviceAsync(team.Author, "Desk");
+        await using var _ = desk;
+        var plan = await team.PlanAsync("""Desk_Randomizer_PickRandom {"options":"anna"}""", "answer: {{result:1}}");
+        var toolCallId = plan.Steps[0].ToolCallId;
+
+        // a device of the owner of the plugin takes a new release by itself
+        using var newFile = fixture.Host.Modules.Files.Hold(SamplePlugin.OtherFile);
+        var upload = await team.Author.Panel.SendFormAsync(PluginRoutes.Releases(team.PluginId), SamplePlugin.Release(SamplePlugin.OtherFile));
+        upload.ShouldBe(201);
+        await Eventually.WaitUntilAsync(() => newFile.IsAsked, "the download of the new release");
+        await team.ApproveAsync(plan);
+        await Eventually.WaitUntilAsync(() => desk.IsAssigned(toolCallId), "the call of the device");
+
+        newFile.Release();
+        Assert.Equal("anna", (await team.WaitForRunAsync(plan.AgentRunId, AgentRunStatuses.Completed)).Answer);
+        Assert.Equal(upload.Read<CreatedResponse>().Id, desk.ReleaseThatRan(toolCallId));
     }
 
     // a device goes from the module of the accounts to the members of the groups and to the agent

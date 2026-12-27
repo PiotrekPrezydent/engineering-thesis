@@ -18,6 +18,8 @@ internal sealed class CoalescingWork
         _stop = stop;
     }
 
+    public bool IsIdle => Volatile.Read(ref _state) == 0;
+
     public void Request()
     {
         while (true)
@@ -38,7 +40,7 @@ internal sealed class CoalescingWork
     // waits until no run runs or is asked for
     public async Task WhenIdleAsync(CancellationToken cancellationToken = default)
     {
-        while (Volatile.Read(ref _state) != 0)
+        while (!IsIdle)
         {
             await Task.Yield();
             await _running.WaitAsync(cancellationToken);

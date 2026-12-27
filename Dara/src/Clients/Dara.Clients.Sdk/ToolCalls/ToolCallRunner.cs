@@ -10,11 +10,12 @@ using Microsoft.Extensions.Logging;
 
 namespace Dara.Clients.Sdk.ToolCalls;
 
-// the tool calls of this client over http: a signal of the hub, a new connection and the end of a synchronization of the
-// plugins read the waiting calls (after the synchronization), a call of a method the manifest does not give (unknown,
-// disabled, removed) is rejected, any other runs in the executor of its installation in the background and the sender
-// sends its result. One reading runs at a time; a request during one asks for exactly one more. The server gives a call
-// until it has the answer, so a call seen before (the last 1000) is skipped, and the journal on the disk marks a call
+// the tool calls of this client over http: a signal of the hub and a new connection read the waiting calls. A call whose
+// plugin is still synchronized stays on the server and the calls are read again when that plugin is ready, so it holds no
+// other call and one that ended meanwhile never runs. A call of a method the manifest does not give (unknown, disabled,
+// removed) is rejected, any other runs in the executor of its installation in the background and the sender sends its
+// result. One reading runs at a time; a request during one asks for exactly one more. The server gives a call until it has
+// the answer, so a call seen before (the last 1000) is skipped, and the journal on the disk marks a call
 // before its method starts: a call that a killed or stopped client left behind is answered as interrupted, never run
 // again, because its method may have done its work already
 internal sealed class ToolCallRunner : IAsyncDisposable
@@ -38,6 +39,8 @@ internal sealed class ToolCallRunner : IAsyncDisposable
     private readonly HashSet<Guid> _seen = [];
     private readonly Queue<Guid> _seenOrder = new();
     private readonly HashSet<Task> _running = [];
+    // the installations whose calls wait for their plugin
+    private readonly HashSet<Guid> _awaited = [];
     // the calls a client before this one left in the journal; only the reading of the calls touches it
     private HashSet<Guid>? _leftBehind;
 
@@ -69,10 +72,13 @@ internal sealed class ToolCallRunner : IAsyncDisposable
             Task[] running;
             lock (_running)
                 running = _running.ToArray();
-            if (running.Length == 0)
+            if (running.Length > 0)
+                await Task.WhenAll(running).WaitAsync(cancellationToken);
+            else if (_fetch.IsIdle)
                 return;
 
-            await Task.WhenAll(running).WaitAsync(cancellationToken);
+            // a plugin that is ready now asked for its calls
+            await _fetch.WhenIdleAsync(cancellationToken);
         }
     }
 
@@ -93,8 +99,8 @@ internal sealed class ToolCallRunner : IAsyncDisposable
 
     private async Task FetchAsync(CancellationToken cancellationToken)
     {
-        // a call of a plugin installed a moment ago needs its release loaded first
-        await _plugins.WhenIdleAsync(cancellationToken);
+        // the manifest says which plugins the calls below have to wait for
+        await _plugins.WhenManifestReadAsync(cancellationToken);
         var calls = (await _api.ToolCalls.GetAssignedAsync(cancellationToken)).Items;
         _leftBehind ??= _journal.Read();
         // a call the server gives no more ended without this client (a timeout, a cancel)
@@ -105,7 +111,38 @@ internal sealed class ToolCallRunner : IAsyncDisposable
         }
 
         foreach (var call in calls)
-            Accept(call, _leftBehind.Remove(call.ToolCallId));
+        {
+            // an interrupted call does not run, so it needs no plugin
+            var leftBehind = _leftBehind.Remove(call.ToolCallId);
+            if (leftBehind || IsReady(call.InstallationId))
+                Accept(call, leftBehind);
+        }
+    }
+
+    // a plugin that is not ready gets one wait, however many calls it has; after it the calls are read again
+    private bool IsReady(Guid installationId)
+    {
+        lock (_awaited)
+        {
+            if (_awaited.Contains(installationId))
+                return false;
+
+            var settled = _plugins.WhenSettledAsync(installationId, _stop.Token);
+            if (settled.IsCompletedSuccessfully)
+                return true;
+
+            _awaited.Add(installationId);
+            Track(FetchAfterAsync(settled, installationId));
+            return false;
+        }
+    }
+
+    private async Task FetchAfterAsync(Task settled, Guid installationId)
+    {
+        await settled.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        lock (_awaited)
+            _awaited.Remove(installationId);
+        _fetch.Request();
     }
 
     private void Accept(AssignedToolCallResponse call, bool leftBehind)
