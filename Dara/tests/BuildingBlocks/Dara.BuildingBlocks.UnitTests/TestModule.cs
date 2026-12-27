@@ -72,6 +72,7 @@ public sealed class TestModule : IModuleCompositionRoot, IAsyncDisposable
         services.AddScoped<ICommandExecutor, CommandExecutor>();
 
         services.AddScoped<IInternalCommandScheduler, InternalCommandScheduler>();
+        services.AddScoped<CommandCancellation>();
         services.AddScoped<IInternalCommandProcessor, InternalCommandProcessor>();
         services.AddScoped<IInternalCommandRepository, InternalCommandRepository>();
         services.AddSingleton<IInternalCommandsTypeMapper>(InternalCommandsTypeMapper.FromAssembly(typeof(TestModule).Assembly));
