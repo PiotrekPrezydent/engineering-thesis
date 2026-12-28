@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 
 namespace Dara.DevTools.Clients;
@@ -27,13 +28,15 @@ public sealed class PanelApi : IDisposable
 
     private sealed record AntiforgeryToken(string RequestToken, string FormFieldName, string? HeaderName);
 
-    // false when the login or the password is refused; HttpRequestException when the server does not answer
+    // false when the login or the password is refused; InvalidOperationException with the answer for any other refusal
+    // (too many attempts, a wrong host), HttpRequestException when the server does not answer
     public async Task<bool> SignInAsync(string login, string password)
     {
         using var response = await _http.PostAsJsonAsync("/auth/account/login", new { login, password });
-        if (!response.IsSuccessStatusCode)
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
             return false;
 
+        await EnsureSuccessAsync(response, "/auth/account/login");
         Remember(response);
         return true;
     }
@@ -79,9 +82,7 @@ public sealed class PanelApi : IDisposable
             request.Headers.Add(token.HeaderName, token.RequestToken);
 
         using var response = await _http.SendAsync(request);
-        if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException($"{path} refused ({(int)response.StatusCode}): {await response.Content.ReadAsStringAsync()}");
-
+        await EnsureSuccessAsync(response, path);
         return existing is null ? $"plugin {name} added" : $"new release of {name}";
     }
 
@@ -99,9 +100,7 @@ public sealed class PanelApi : IDisposable
     private async Task<AntiforgeryToken> AntiforgeryAsync()
     {
         using var response = await _http.GetAsync("/account/antiforgery");
-        if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException($"/account/antiforgery refused ({(int)response.StatusCode})");
-
+        await EnsureSuccessAsync(response, "/account/antiforgery");
         Remember(response);
         return await response.Content.ReadFromJsonAsync<AntiforgeryToken>()
             ?? throw new InvalidOperationException("/account/antiforgery returned no token");
@@ -123,12 +122,16 @@ public sealed class PanelApi : IDisposable
         _http.DefaultRequestHeaders.Add("Cookie", string.Join("; ", _cookies.Select(c => $"{c.Key}={c.Value}")));
     }
 
+    private static async Task EnsureSuccessAsync(HttpResponseMessage response, string path)
+    {
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException($"{path} refused ({(int)response.StatusCode}): {await response.Content.ReadAsStringAsync()}");
+    }
+
     private async Task<string> CodeAsync(string path)
     {
         using var response = await _http.PostAsync(path, null);
-        if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException($"{path} refused ({(int)response.StatusCode}): {await response.Content.ReadAsStringAsync()}");
-
+        await EnsureSuccessAsync(response, path);
         var code = await response.Content.ReadFromJsonAsync<CodeResponse>();
         return code?.Code ?? throw new InvalidOperationException($"{path} returned no code");
     }
