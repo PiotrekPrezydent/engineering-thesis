@@ -1,6 +1,6 @@
 # Dara
 
-Dara to rozproszony asystent AI: jednym poleceniem w języku naturalnym steruje wieloma urządzeniami naraz. Urządzenia
+Dara to rozproszony asystent AI: jednym poleceniem w języku naturalnym steruje wieloma urządzeniami. Urządzenia
 łączy się w grupy, a to, co potrafią, dokładają wtyczki, czyli zwykłe biblioteki `.dll` na platformie .NET. Dodanie
 nowej wtyczki nie wymaga zmiany ani ponownego uruchomienia serwera.
 
@@ -73,7 +73,8 @@ flowchart TB
 - Moduł ma warstwy `Domain` (reguły), `Application` (przypadki użycia), `Infrastructure` (baza, usługi zewnętrzne) i
   `Integration` (to, co widzą inne moduły). `Infrastructure` odwołuje się do `Application`, a `Application` do `Domain`,
   nigdy odwrotnie.
-- Serwer czyta z wtyczki tylko opis jej funkcji. Kod wtyczki działa wyłącznie na urządzeniu, w osobnym procesie.
+- Serwer czyta z wtyczki tylko opis jej funkcji. Kod wtyczki działa wyłącznie na urządzeniu: w systemie Windows domyślnie
+  w osobnym procesie, w innych systemach w procesie klienta.
 - SignalR przenosi sygnały o zmianach, a dane klient pobiera przez HTTP, więc zgubiony sygnał nie gubi danych.
 
 ## Projekty
@@ -98,7 +99,10 @@ flowchart TB
 - **Wtyczka ma prawa użytkownika**, na którego koncie działa klient. Osobny proces chroni przed awarią wtyczki, a nie
   przed złośliwym kodem, dlatego instaluj tylko wtyczki, którym ufasz.
 - **Serwer działa w jednej instancji**, bo spis połączeń i część stanu trzyma w pamięci.
+- **Światło i muzyka są symulowane.** Wtyczki `Lights` i `Music` zapamiętują stan w pamięci i nie łączą się z żadnym
+  sprzętem, a `RoomComputer` domyślnie tylko opisuje, co by zrobił.
 - Plan powstaje w całości przed wykonaniem i nie zmienia się w trakcie, a kroki idą po kolei.
+- Agent nie pamięta poprzednich poleceń: każde jest planowane osobno.
 - Tekst odczytany z jednego urządzenia może trafić do argumentu na innym. Zatwierdzenie planu nie sprawdza tej treści.
 - Agent potrzebuje modelu językowego: klucza dostawcy (Google Gemini albo OpenAI) lub własnego serwera zgodnego z API
   OpenAI. Bez klucza reszta systemu działa, a przebieg agenta kończy się komunikatem o jego braku.
