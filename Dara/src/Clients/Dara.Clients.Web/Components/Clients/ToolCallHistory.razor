@@ -102,6 +102,7 @@ else
     protected override void OnInitialized()
     {
         On<ToolCallAssignedNotification>(_ => Touch());
+        On<ToolCallWithdrawnNotification>(_ => Touch());
         On<AgentRunEndedNotification>(_ => Touch());
         OnConnected(() => Reload(LoadAsync));
     }

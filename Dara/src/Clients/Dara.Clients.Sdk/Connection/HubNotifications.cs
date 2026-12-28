@@ -5,20 +5,22 @@ using Dara.Contracts.Notifications;
 
 namespace Dara.Clients.Sdk.Connection;
 
-// all 17 notifications of the hub as events of the client. Only a client that runs plugins (PluginHost) passes the two
+// all 18 notifications of the hub as events of the client. Only a client that runs plugins (PluginHost) passes the three
 // signals: a change of its plugins starts a synchronization of the manifest, a tool call assigned to it a reading of its
-// waiting calls; a Basic client passes null and only shows them
+// waiting calls, a withdrawn one a stop of that call; a Basic client passes null and only shows them
 internal sealed class HubNotifications : IAppHubClient
 {
     private readonly Action<DaraClientEvent> _raise;
     private readonly Action? _pluginsChanged;
     private readonly Action? _toolCallAssigned;
+    private readonly Action<Guid>? _toolCallWithdrawn;
 
-    public HubNotifications(Action<DaraClientEvent> raise, Action? pluginsChanged, Action? toolCallAssigned)
+    public HubNotifications(Action<DaraClientEvent> raise, Action? pluginsChanged, Action? toolCallAssigned, Action<Guid>? toolCallWithdrawn)
     {
         _raise = raise;
         _pluginsChanged = pluginsChanged;
         _toolCallAssigned = toolCallAssigned;
+        _toolCallWithdrawn = toolCallWithdrawn;
     }
 
     public Task OnClientPluginsChanged(ClientPluginsChangedNotification notification)
@@ -31,6 +33,12 @@ internal sealed class HubNotifications : IAppHubClient
     {
         _toolCallAssigned?.Invoke();
         return Raise(nameof(OnToolCallAssigned), notification);
+    }
+
+    public Task OnToolCallWithdrawn(ToolCallWithdrawnNotification notification)
+    {
+        _toolCallWithdrawn?.Invoke(notification.ToolCallId);
+        return Raise(nameof(OnToolCallWithdrawn), notification);
     }
 
     public Task OnClientRegistered(ClientRegisteredNotification notification) => Raise(nameof(OnClientRegistered), notification);

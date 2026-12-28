@@ -317,7 +317,8 @@ public class AgentRunTests(AgentRunHost fixture) : IClassFixture<AgentRunHost>
     {
         return listener.Signals
             .Where(s => s is AgentRunStartedNotification or ExecutionPlanCreatedNotification or ExecutionPlanGenerationFailedNotification
-                or AgentRunStatusChangedNotification or PlanStepStatusChangedNotification or ToolCallAssignedNotification or AgentRunEndedNotification)
+                or AgentRunStatusChangedNotification or PlanStepStatusChangedNotification or ToolCallAssignedNotification
+                or ToolCallWithdrawnNotification or AgentRunEndedNotification)
             .Select(s => s.ToString()!)
             .Order()
             .ToList();

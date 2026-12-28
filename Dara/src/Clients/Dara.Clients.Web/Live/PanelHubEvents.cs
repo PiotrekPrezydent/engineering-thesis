@@ -36,6 +36,7 @@ public sealed class PanelHubEvents(ILogger<PanelHubEvents> logger) : IAppHubClie
             OnExecutionPlanGenerationFailed);
         connection.On<AgentRunStatusChangedNotification>(nameof(IAppHubClient.OnAgentRunStatusChanged), OnAgentRunStatusChanged);
         connection.On<ToolCallAssignedNotification>(nameof(IAppHubClient.OnToolCallAssigned), OnToolCallAssigned);
+        connection.On<ToolCallWithdrawnNotification>(nameof(IAppHubClient.OnToolCallWithdrawn), OnToolCallWithdrawn);
         connection.On<PlanStepStatusChangedNotification>(nameof(IAppHubClient.OnPlanStepStatusChanged), OnPlanStepStatusChanged);
         connection.On<AgentRunEndedNotification>(nameof(IAppHubClient.OnAgentRunEnded), OnAgentRunEnded);
         connection.On<AccessChangedNotification>(nameof(IAppHubClient.OnAccessChanged), OnAccessChanged);
@@ -69,6 +70,8 @@ public sealed class PanelHubEvents(ILogger<PanelHubEvents> logger) : IAppHubClie
     public Task OnAgentRunStatusChanged(AgentRunStatusChangedNotification notification) => Raise(notification);
 
     public Task OnToolCallAssigned(ToolCallAssignedNotification notification) => Raise(notification);
+
+    public Task OnToolCallWithdrawn(ToolCallWithdrawnNotification notification) => Raise(notification);
 
     public Task OnPlanStepStatusChanged(PlanStepStatusChangedNotification notification) => Raise(notification);
 

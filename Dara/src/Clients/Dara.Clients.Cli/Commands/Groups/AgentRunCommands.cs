@@ -22,7 +22,8 @@ public sealed class AgentRunCommands(ActingContext acting, AgentRunPrinter print
         {
             Aliases = ["rj"]
         },
-        new("run cancel", "run cancel <agentRunId>", "stops a run of this client or of a group it owns, steps not sent yet never run", CancelAsync)
+        new("run cancel", "run cancel <agentRunId>", "stops a run of this client or of a group it owns: the device is told to stop its step, the later steps never run",
+            CancelAsync)
         {
             Aliases = ["cr"]
         }

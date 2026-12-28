@@ -17,7 +17,8 @@ namespace Dara.Clients.Sdk.ToolCalls;
 // result. One reading runs at a time; a request during one asks for exactly one more. The server gives a call until it has
 // the answer, so a call seen before (the last 1000) is skipped, and the journal on the disk marks a call
 // before its method starts: a call that a killed or stopped client left behind is answered as interrupted, never run
-// again, because its method may have done its work already
+// again, because its method may have done its work already. A call the server withdraws is cancelled like one over its
+// time; when it did not start yet, it never starts
 internal sealed class ToolCallRunner : IAsyncDisposable
 {
     private const int SeenLimit = 1000;
@@ -38,6 +39,8 @@ internal sealed class ToolCallRunner : IAsyncDisposable
     private readonly CoalescingWork _fetch;
     private readonly HashSet<Guid> _seen = [];
     private readonly Queue<Guid> _seenOrder = new();
+    // the calls that run a method, under the lock of _seen: a withdrawn call either is here or is only marked as seen
+    private readonly Dictionary<Guid, CancellationTokenSource> _withdrawals = [];
     private readonly HashSet<Task> _running = [];
     // the installations whose calls wait for their plugin
     private readonly HashSet<Guid> _awaited = [];
@@ -61,6 +64,19 @@ internal sealed class ToolCallRunner : IAsyncDisposable
     public void RequestFetch()
     {
         _fetch.Request();
+    }
+
+    // the server takes no answer to this call any more. One that did not come yet counts as seen, because a reading on its
+    // way may still bring it; one that ended needs nothing
+    public void Withdraw(Guid toolCallId)
+    {
+        lock (_seen)
+        {
+            if (_withdrawals.TryGetValue(toolCallId, out var withdrawal))
+                withdrawal.Cancel();
+            else
+                MarkSeen(toolCallId);
+        }
     }
 
     // waits for the reading of the calls, the methods that run and the answers on their way (a test, a clean stop)
@@ -104,11 +120,16 @@ internal sealed class ToolCallRunner : IAsyncDisposable
         var calls = (await _api.ToolCalls.GetAssignedAsync(cancellationToken)).Items;
         _leftBehind ??= _journal.Read();
         // a call the server gives no more ended without this client (a timeout, a cancel)
-        foreach (var ended in _leftBehind.Except(calls.Select(c => c.ToolCallId)).ToList())
+        var given = calls.Select(c => c.ToolCallId).ToHashSet();
+        foreach (var ended in _leftBehind.Except(given).ToList())
         {
             _journal.Remove(ended);
             _leftBehind.Remove(ended);
         }
+
+        // the same for a call that still runs: the signal of its end was lost with the connection
+        foreach (var ended in RunningCalls().Except(given))
+            Withdraw(ended);
 
         foreach (var call in calls)
         {
@@ -117,6 +138,12 @@ internal sealed class ToolCallRunner : IAsyncDisposable
             if (leftBehind || IsReady(call.InstallationId))
                 Accept(call, leftBehind);
         }
+    }
+
+    private List<Guid> RunningCalls()
+    {
+        lock (_seen)
+            return _withdrawals.Keys.ToList();
     }
 
     // a plugin that is not ready gets one wait, however many calls it has; after it the calls are read again
@@ -147,14 +174,15 @@ internal sealed class ToolCallRunner : IAsyncDisposable
 
     private void Accept(AssignedToolCallResponse call, bool leftBehind)
     {
+        var function = leftBehind ? null : _plugins.FindFunction(call.InstallationId, call.MethodKey);
+        var withdrawal = function is null ? null : new CancellationTokenSource();
         lock (_seen)
         {
-            if (!_seen.Add(call.ToolCallId))
+            if (!MarkSeen(call.ToolCallId))
                 return;
 
-            _seenOrder.Enqueue(call.ToolCallId);
-            if (_seenOrder.Count > SeenLimit)
-                _seen.Remove(_seenOrder.Dequeue());
+            if (withdrawal is not null)
+                _withdrawals.Add(call.ToolCallId, withdrawal);
         }
 
         if (leftBehind)
@@ -163,8 +191,7 @@ internal sealed class ToolCallRunner : IAsyncDisposable
             return;
         }
 
-        var function = _plugins.FindFunction(call.InstallationId, call.MethodKey);
-        if (function is null)
+        if (function is null || withdrawal is null)
         {
             var reason = $"{call.MethodKey} is not available on this client (disabled, removed or unknown)";
             _raise(new ToolCallRejected(call.ToolCallId, call.MethodKey, reason));
@@ -172,7 +199,19 @@ internal sealed class ToolCallRunner : IAsyncDisposable
             return;
         }
 
-        Track(Task.Run(() => RunAsync(call, function), CancellationToken.None));
+        Track(Task.Run(() => RunWithdrawableAsync(call, function, withdrawal), CancellationToken.None));
+    }
+
+    // false for a call seen before; under the lock of _seen
+    private bool MarkSeen(Guid toolCallId)
+    {
+        if (!_seen.Add(toolCallId))
+            return false;
+
+        _seenOrder.Enqueue(toolCallId);
+        if (_seenOrder.Count > SeenLimit)
+            _seen.Remove(_seenOrder.Dequeue());
+        return true;
     }
 
     private void Track(Task work)
@@ -194,8 +233,16 @@ internal sealed class ToolCallRunner : IAsyncDisposable
             _journal.Remove(call.ToolCallId);
     }
 
+    private async Task RunWithdrawableAsync(AssignedToolCallResponse call, LoadedFunction function, CancellationTokenSource withdrawal)
+    {
+        await RunAsync(call, function, withdrawal.Token);
+        lock (_seen)
+            _withdrawals.Remove(call.ToolCallId);
+        withdrawal.Dispose();
+    }
+
     // never throws: a stop of the client ends the call without an answer, the next start answers it from the journal
-    private async Task RunAsync(AssignedToolCallResponse call, LoadedFunction function)
+    private async Task RunAsync(AssignedToolCallResponse call, LoadedFunction function, CancellationToken withdrawn)
     {
         try
         {
@@ -217,7 +264,7 @@ internal sealed class ToolCallRunner : IAsyncDisposable
         FunctionOutcome outcome;
         try
         {
-            outcome = await InvokeAsync(call, function);
+            outcome = await InvokeAsync(call, function, withdrawn);
         }
         catch (OperationCanceledException) when (_stop.IsCancellationRequested)
         {
@@ -234,26 +281,41 @@ internal sealed class ToolCallRunner : IAsyncDisposable
             _journal.Remove(call.ToolCallId);
     }
 
-    // the method gets a cancel at the limit; one that goes on anyway is left to itself, so its call does not wait for it
-    private async Task<FunctionOutcome> InvokeAsync(AssignedToolCallResponse call, LoadedFunction function)
+    // the method gets a cancel at the limit or when the server withdraws the call; one that goes on anyway is left to
+    // itself, so its call does not wait for it
+    private async Task<FunctionOutcome> InvokeAsync(AssignedToolCallResponse call, LoadedFunction function, CancellationToken withdrawn)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
         limit.CancelAfter(_timeout);
-        var tooLong = $"the method did not end within {_timeout.TotalSeconds:0} s";
-        var cancelled = new FunctionOutcome(false, null, $"{tooLong} and was cancelled");
+        using var giveUp = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+        giveUp.CancelAfter(_timeout + CancelGrace);
+        // async, because the callbacks of a method must not hold the thread of the hub
+        using var withdrawal = withdrawn.Register(() =>
+        {
+            giveUp.CancelAfter(CancelGrace);
+            _ = limit.CancelAsync();
+        });
         try
         {
+            // withdrawn before the start
+            limit.Token.ThrowIfCancellationRequested();
             var outcome = await function.Executor.InvokeAsync(new FunctionInvocation(call.ToolCallId, call.InstallationId, function.MethodKey,
-                function.TypeFullName, function.MethodName, call.ArgumentsJson), limit.Token).WaitAsync(_timeout + CancelGrace, _stop.Token);
-            return !outcome.Succeeded && limit.IsCancellationRequested && !_stop.IsCancellationRequested ? cancelled : outcome;
-        }
-        catch (TimeoutException)
-        {
-            return new FunctionOutcome(false, null, $"{tooLong} and does not react to its cancel: it may still do its work, the result is lost");
+                function.TypeFullName, function.MethodName, call.ArgumentsJson), limit.Token).WaitAsync(giveUp.Token);
+            return !outcome.Succeeded && limit.IsCancellationRequested && !_stop.IsCancellationRequested ? Cancelled("was cancelled") : outcome;
         }
         catch (OperationCanceledException) when (!_stop.IsCancellationRequested)
         {
-            return cancelled;
+            return Cancelled(giveUp.IsCancellationRequested
+                ? "does not react to its cancel: it may still do its work, the result is lost"
+                : "was cancelled");
+        }
+
+        FunctionOutcome Cancelled(string end)
+        {
+            var reason = withdrawn.IsCancellationRequested
+                ? "the method had its call withdrawn by the server"
+                : $"the method did not end within {_timeout.TotalSeconds:0} s";
+            return new FunctionOutcome(false, null, $"{reason} and {end}");
         }
     }
 }

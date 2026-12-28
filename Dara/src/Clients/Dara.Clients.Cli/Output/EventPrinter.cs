@@ -73,6 +73,7 @@ public sealed class EventPrinter(ConsoleOutput output)
             ExecutionPlanGenerationFailedNotification n => $"agent run {n.AgentRunId} got no plan: {n.Reason}",
             AgentRunStatusChangedNotification n => $"agent run {n.AgentRunId}: {n.Status}",
             ToolCallAssignedNotification n => $"tool call {n.ToolCallId} assigned to this client: call show {n.ToolCallId}",
+            ToolCallWithdrawnNotification n => $"tool call {n.ToolCallId} withdrawn by the server: call show {n.ToolCallId}",
             PlanStepStatusChangedNotification n => $"agent run {n.AgentRunId}: step {n.Number} {n.Status}",
             AgentRunEndedNotification n =>
                 $"agent run {n.AgentRunId} ended: {n.Status}{(n.FailureReason is null ? "" : $" ({n.FailureReason})")}: run show {n.AgentRunId}",

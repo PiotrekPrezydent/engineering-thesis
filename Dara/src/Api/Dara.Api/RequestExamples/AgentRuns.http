@@ -28,7 +28,8 @@ Authorization: Bearer {{accessToken}}
 POST {{host}}/agent-runs/{{agentRunId}}/reject
 Authorization: Bearer {{accessToken}}
 
-### cancel in PlanGenerating, AwaitingApproval or Executing; a tool call still waiting ends as Cancelled
+### cancel in PlanGenerating, AwaitingApproval or Executing; a tool call still waiting ends as Cancelled and its device gets
+### OnToolCallWithdrawn
 POST {{host}}/agent-runs/{{agentRunId}}/cancel
 Authorization: Bearer {{accessToken}}
 

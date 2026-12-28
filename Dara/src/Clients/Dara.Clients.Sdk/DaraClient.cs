@@ -65,8 +65,8 @@ public sealed class DaraClient : IAsyncDisposable
         }
 
         var notifications = _plugins is null
-            ? new HubNotifications(Raise, null, null)
-            : new HubNotifications(Raise, _plugins.RequestSync, _toolCalls!.RequestFetch);
+            ? new HubNotifications(Raise, null, null, null)
+            : new HubNotifications(Raise, _plugins.RequestSync, _toolCalls!.RequestFetch, _toolCalls!.Withdraw);
         _hub = new HubConnector(new Uri(options.ServerUrl, HubSettings.Name), _session, notifications, Raise, OnConnected,
             loggers.CreateLogger<HubConnector>());
     }

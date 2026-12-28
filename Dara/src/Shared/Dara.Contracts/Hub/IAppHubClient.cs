@@ -41,6 +41,8 @@ public interface IAppHubClient
     // to the client that runs the call
     Task OnToolCallAssigned(ToolCallAssignedNotification notification);
 
+    Task OnToolCallWithdrawn(ToolCallWithdrawnNotification notification);
+
     // to the author
     Task OnPlanStepStatusChanged(PlanStepStatusChangedNotification notification);
 

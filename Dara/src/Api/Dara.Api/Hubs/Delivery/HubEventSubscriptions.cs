@@ -28,6 +28,7 @@ public static class HubEventSubscriptions
         eventBus.Subscribe(new ExecutionPlanGenerationFailedHubHandler(queue));
         eventBus.Subscribe(new AgentRunStatusChangedHubHandler(queue));
         eventBus.Subscribe(new ToolCallAssignedHubHandler(queue));
+        eventBus.Subscribe(new ToolCallWithdrawnHubHandler(queue));
         eventBus.Subscribe(new PlanStepStatusChangedHubHandler(queue));
         eventBus.Subscribe(new AgentRunEndedHubHandler(queue));
         eventBus.Subscribe(new ClientPluginsChangedHubHandler(queue));
