@@ -78,7 +78,9 @@
             return;
         }
 
-        text = "";
+        // what was typed while the message was on its way stays in the field
+        if (text.Trim() == content)
+            text = "";
         await OnSent.InvokeAsync(result.Value);
     }
 }
