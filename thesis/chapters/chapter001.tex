@@ -48,7 +48,7 @@ W~ramach pracy zaprojektowano architekturę systemu i~wykonano następujące ele
 	\item \textbf{Serwer centralny} podzielony na cztery moduły: konta i~urządzenia (\textit{Identity}), uprawnienia (\textit{Authorization}), grupy urządzeń z~agentem AI i~wykonaniem poleceń (\textit{Groups}) oraz wtyczki (\textit{Plugins}).
 	\item \textbf{Oprogramowanie klienckie}, na które składają się biblioteka łącząca urządzenie z~serwerem i~zarządzająca wtyczkami, konsolowa aplikacja kliencka uruchamiana na urządzeniu oraz panel użytkownika działający w~przeglądarce.
 	\item \textbf{Serwer plików}, który przechowuje pliki wtyczek i~udostępnia je serwerowi centralnemu.
-	\item \textbf{Zestaw przykładowych wtyczek}, między innymi do pracy z~plikami, uruchamiania aplikacji, odczytu parametrów systemu operacyjnego czy pobierania prognozy pogody.
+	\item \textbf{Zestaw przykładowych wtyczek}, między innymi do pracy z~plikami, uruchamiania aplikacji, odczytu parametrów systemu operacyjnego czy pobierania prognozy pogody. Wtyczki światła i~muzyki tylko symulują te urządzenia.
 \end{itemize}
 
 W~dalszej części pracy słowo „moduł” oznacza wyłącznie część serwera, a~słowo „wtyczka” bibliotekę wykonywaną na urządzeniu.
@@ -61,7 +61,7 @@ Serwer centralny nie został rozproszony na mikroserwisy. Granice modułów pozw
 
 Kod wtyczek nie jest uruchamiany w~środowisku izolowanym (ang. \textit{sandbox}). Przyjęto, że użytkownik ufa wtyczkom i~sam decyduje, jakie wtyczki instaluje na swoich urządzeniach. Praca nie obejmuje też wtyczek gotowych do dystrybucji komercyjnej ani sterowania sprzętem inteligentnego domu.
 
-Prototyp ma także ograniczenia funkcjonalne. Konta użytkowników zakłada administrator podczas przygotowania bazy danych. Właściciel grupy, czyli urządzenie, które ją założyło, nie może przekazać jej innemu urządzeniu. Aplikacja kliencka wykonująca wtyczki wymaga platformy .NET, a~z~pozostałych urządzeń można korzystać z~systemu przez panel w~przeglądarce.
+Prototyp ma także ograniczenia funkcjonalne. Nie ma w~nim rejestracji, odzyskiwania hasła ani usuwania konta: przygotowanie bazy danych tworzy jedno konto, a~kolejne pochodzą z~danych przykładowych dla środowiska deweloperskiego. Asystent nie pamięta poprzednich poleceń, każde planuje osobno. Gotowego planu nie można zmienić, a~skutków wykonanych kroków cofnąć. Właściciel grupy, czyli urządzenie, które ją założyło, nie może przekazać jej innemu urządzeniu. Aplikacja kliencka wykonująca wtyczki wymaga platformy .NET, a~pozostałe urządzenia, na przykład telefon, mogą tylko korzystać z~panelu w~przeglądarce i~nie udostępniają własnych funkcji.
 
 \section{Struktura pracy}
 \label{sec:struktura}

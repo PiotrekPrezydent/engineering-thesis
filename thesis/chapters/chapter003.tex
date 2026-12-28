@@ -10,7 +10,7 @@ Projektowanie systemu rozpoczęto od zebrania wymagań, które wynikają z~probl
 Do najważniejszych wymagań funkcjonalnych stawianych przed systemem należą:
 \begin{itemize}
 	\item \textbf{F1. Zarządzanie grupami urządzeń:} Użytkownik może utworzyć grupę, do której otrzymuje kod dołączenia. Za pomocą tego kodu dołącza do grupy dowolne urządzenie klienckie, także należące do innej osoby.
-	\item \textbf{F2. Zarządzanie wtyczkami:} Użytkownik może dodać do systemu skompilowaną wtyczkę (plik \texttt{.dll}), a~następnie zainstalować ją na swoim urządzeniu i~odinstalować. Aplikacja kliencka musi samodzielnie pobierać, ładować i~aktualizować zainstalowane wtyczki. Użytkownik może wyłączać poszczególne funkcje wtyczki oraz ustalać wartości ich parametrów.
+	\item \textbf{F2. Zarządzanie wtyczkami:} Użytkownik może dodać do systemu skompilowaną wtyczkę (plik \texttt{.dll}), a~następnie zainstalować ją na swoim urządzeniu i~odinstalować. Aplikacja kliencka musi samodzielnie pobierać i~ładować zainstalowane wtyczki, a~na urządzeniach właściciela wtyczki także przechodzić na jej nowe wydania. Użytkownik może wyłączać poszczególne funkcje wtyczki oraz ustalać wartości ich parametrów.
 	\item \textbf{F3. Przetwarzanie zapytań w~języku naturalnym:} System musi umożliwić użytkownikowi wprowadzanie poleceń tekstowych z~poziomu dowolnego urządzenia należącego do grupy.
 	\item \textbf{F4. Agregacja możliwości urządzeń:} Serwer centralny musi zebrać opisy funkcji z~wtyczek wszystkich podłączonych urządzeń grupy, w~celu przekazania ich jako kontekstu do modelu LLM.
 	\item \textbf{F5. Autoryzacja wykonania funkcji:} Zanim serwer przekaże wywołania do urządzeń, autor polecenia musi zobaczyć i~zatwierdzić plan, czyli listę funkcji do wywołania wraz z~argumentami.
@@ -60,7 +60,7 @@ Interakcje użytkownika z~systemem przedstawia diagram przypadków użycia w~not
 		\midrule
 		PU1 & Dodanie urządzenia do konta & Użytkownik tworzy w~panelu jednorazowy kod rejestracyjny i~podaje go w~aplikacji klienckiej na nowym urządzeniu. & F1, N6 \\
 		PU2 & Dodanie wtyczki & Użytkownik przesyła w~panelu plik \texttt{.dll}. Serwer odczytuje z~niego opis funkcji, który użytkownik może poprawić. & F2, N1 \\
-		PU3 & Instalacja wtyczki na urządzeniu & Użytkownik instaluje wtyczkę z~poziomu aplikacji klienckiej, która pobiera plik i~ładuje go bez ponownego uruchamiania. & F2 \\
+		PU3 & Instalacja wtyczki na urządzeniu & Użytkownik instaluje wtyczkę w~aplikacji klienckiej lub w~panelu, a~aplikacja pobiera plik i~ładuje go bez ponownego uruchamiania. & F2 \\
 		PU4 & Dołączenie urządzenia do grupy & Użytkownik podaje na urządzeniu kod dołączenia otrzymany od właściciela grupy. & F1 \\
 		PU5 & Wydanie polecenia grupie & Użytkownik wysyła polecenie tekstowe, a~system przygotowuje dla niego plan wywołań. & F3, F4 \\
 		PU6 & Decyzja o~planie & Autor polecenia zatwierdza lub odrzuca plan. Zatwierdzony plan jest wykonywany na urządzeniach. & F5, F6 \\
@@ -99,7 +99,7 @@ Przypadki PU5 i~PU6 tworzą razem główny proces systemu. Jego scenariusz zawie
 		4a. Wywołanie jest błędne. Serwer odsyła modelowi opis błędu, a~po wyczerpaniu limitu prób lub czasu kończy proces niepowodzeniem. \newline
 		5a. Autor odrzuca plan. Żadna funkcja nie zostaje wykonana. \newline
 		6a. Funkcja kończy się błędem, urządzenie odrzuca wywołanie lub nie odpowiada w~wyznaczonym czasie. Dalsze kroki nie są wykonywane. \newline
-		6b. Autor lub właściciel grupy może anulować proces w~każdej chwili przed jego zakończeniem. \\
+		6b. Autor lub właściciel grupy może anulować proces przed jego zakończeniem. Następne kroki nie zostaną wykonane, ale funkcja, która już działa, nie jest przerywana. \\
 		\bottomrule
 	\end{tabularx}
 \end{table}

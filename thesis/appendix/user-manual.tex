@@ -27,7 +27,7 @@ Wtyczkę wystarczy dodać do serwera raz, a~potem można ją instalować na wiel
 
 Instalacja odbywa się na stronie urządzenia. Po wybraniu go w~widoku \textit{Clients} trzeba przejść do \textit{Plugins of this client} i~użyć przycisku \textit{Install} przy wtyczce. Stan \textit{Pending} oznacza, że urządzenie pobiera plik, a~\textit{Installed}, że wtyczka jest gotowa. Kod wtyczki działa z~uprawnieniami użytkownika urządzenia, dlatego należy instalować tylko wtyczki z~zaufanego źródła.
 
-W~tym samym miejscu ustala się, z~czego może korzystać model (rys.~\ref{fig:podrecznik_ustawienia}). Wyłączona metoda nie jest mu w~ogóle przedstawiana. Dla każdego parametru do wyboru są trzy możliwości: wartość dobiera model (\textit{The model decides}), model dostaje wartość domyślną i~może ją zmienić (\textit{Default, the model may change it}) albo wartość jest stała i~niewidoczna dla modelu (\textit{Fixed, the model does not see it}). Parametr oznaczony jako ukryty (\textit{hidden}) przyjmuje wartość z~kodu wtyczki, chyba że użytkownik poda własną. Zmiany zatwierdza \textit{Save settings}.
+W~tym samym miejscu ustala się, z~czego może korzystać model (rys.~\ref{fig:podrecznik_ustawienia}). Pokazana na rysunku przykładowa wtyczka symuluje oświetlenie i~nie łączy się z~żadnym sprzętem. Wyłączona metoda nie jest mu w~ogóle przedstawiana. Dla każdego parametru do wyboru są trzy możliwości: wartość dobiera model (\textit{The model decides}), model dostaje wartość domyślną i~może ją zmienić (\textit{Default, the model may change it}) albo wartość jest stała i~niewidoczna dla modelu (\textit{Fixed, the model does not see it}). Parametr oznaczony jako ukryty (\textit{hidden}) przyjmuje wartość z~kodu wtyczki, chyba że użytkownik poda własną. Zmiany zatwierdza \textit{Save settings}.
 
 \begin{figure}[htbp]
 	\centering
@@ -49,7 +49,7 @@ Inna osoba dołącza do grupy w~panelu. W~widoku \textit{Groups} wpisuje otrzyma
 
 \section{Polecenie i~decyzja o~planie}
 \label{sec:podrecznik_polecenie}
-Strona grupy ma dwie karty. Wiadomości z~karty \textit{Chat} trafiają tylko do członków grupy, a~tekst wysłany z~karty \textit{Agent} jest poleceniem dla modelu. Po wysłaniu polecenia przyciskiem \textit{Send} pod jego treścią pojawia się plan (rys.~\ref{fig:podrecznik_plan}). Stan \textit{Waiting for approval} oznacza, że nic nie zostało jeszcze wykonane.
+Strona grupy ma dwie karty. Wiadomości z~karty \textit{Chat} trafiają tylko do członków grupy, a~tekst wysłany z~karty \textit{Agent} jest poleceniem dla modelu. Model nie zna wcześniejszych poleceń, więc każde musi być zrozumiałe samo. Po wysłaniu polecenia przyciskiem \textit{Send} pod jego treścią pojawia się plan (rys.~\ref{fig:podrecznik_plan}). Stan \textit{Waiting for approval} oznacza, że nic nie zostało jeszcze wykonane.
 
 \begin{figure}[htbp]
 	\centering
@@ -62,7 +62,7 @@ Każdy krok zawiera nazwę urządzenia i~metody, a~po rozwinięciu \textit{Plann
 \begin{itemize}
 	\item \textit{Approve} uruchamia wykonywanie kroków po kolei,
 	\item \textit{Reject} odrzuca plan; przebieg otrzymuje stan \textit{Rejected}, a~żaden krok nie zostaje wykonany,
-	\item \textit{Cancel} po potwierdzeniu przyciskiem \textit{Yes, cancel} przerywa cały przebieg.
+	\item \textit{Cancel} po potwierdzeniu przyciskiem \textit{Yes, cancel} kończy przebieg: następne kroki nie zostaną wykonane, ale funkcja, która już działa na urządzeniu, nie jest przerywana.
 \end{itemize}
 
 Odrzuconego planu nie można poprawić. Należy wysłać nowe polecenie, sformułowane dokładniej.
