@@ -17,4 +17,4 @@ The system consists of a~central server, a~file server, a~client library, a~cons
 Devices are joined into groups. A~command written in a~group is sent to a~language model together with the descriptions of the available functions. The model creates a~plan using function calling, the server checks the calls against the function descriptions, and the author of the command approves the plan before execution. The server notifies clients of state changes through SignalR.
 
 The thesis contains a~domain analysis, the design, a~description of the implementation, and an evaluation method that covers usage scenarios, an assessment of plans created by two models and a~measurement of notification latency.
-% uzupełnić: one sentence with the main result (the same as in Polish)
+All executed scenarios passed, and the models created 60.5\% and 74.0\% of the plans correctly, which confirms the need for user approval.

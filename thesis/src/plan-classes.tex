@@ -1,0 +1,58 @@
+\documentclass[tikz, border=1mm]{standalone}
+\input{figure-style}
+\usetikzlibrary{patterns.meta}
+
+% Dane: data/plans/analysis/classes.csv, klasy planów nadane przez program pomiarowy, po 40 prób w wierszu.
+% Klasy bez żadnej próby (przekroczony czas, zła funkcja) nie mają pola.
+\begin{document}
+\begin{tikzpicture}[
+  ok/.style={draw=ink, fill=fillmain}, count/.style={draw=ink, fill=ink!35}, arg/.style={draw=ink, fill=white},
+  dev/.style={draw=ink, fill=ink!85, text=white},
+  none/.style={draw=ink, pattern={Lines[angle=45, distance=2.2pt, line width=0.4pt]}, pattern color=ink},
+  num/.style={font=\scriptsize, inner sep=1pt}, lab/.style={anchor=east, font=\footnotesize}, model/.style={rotate=90, font=\footnotesize\bfseries},
+]
+\node[lab] at (-2mm,-2.5mm) {A, jedno wywołanie};
+\draw[ok] (0.0mm,0mm) rectangle (75.4mm,-5mm) node[num, midway] {29};
+\draw[count] (75.4mm,0mm) rectangle (78.0mm,-5mm) node[num, midway] {1};
+\draw[arg] (78.0mm,0mm) rectangle (104.0mm,-5mm) node[num, midway] {10};
+\node[lab] at (-2mm,-9.5mm) {B, niezależne};
+\draw[ok] (0.0mm,-7mm) rectangle (72.8mm,-12mm) node[num, midway] {28};
+\draw[count] (72.8mm,-7mm) rectangle (101.4mm,-12mm) node[num, midway] {11};
+\draw[arg] (101.4mm,-7mm) rectangle (104.0mm,-12mm) node[num, midway] {1};
+\node[lab] at (-2mm,-16.5mm) {C, zależne od wyniku};
+\draw[ok] (0.0mm,-14mm) rectangle (26.0mm,-19mm) node[num, midway] {10};
+\draw[arg] (26.0mm,-14mm) rectangle (104.0mm,-19mm) node[num, midway] {30};
+\node[lab] at (-2mm,-23.5mm) {D, wybór urządzenia};
+\draw[ok] (0.0mm,-21mm) rectangle (46.8mm,-26mm) node[num, midway] {18};
+\draw[count] (46.8mm,-21mm) rectangle (85.8mm,-26mm) node[num, midway] {15};
+\draw[arg] (85.8mm,-21mm) rectangle (88.4mm,-26mm) node[num, midway] {1};
+\draw[dev] (88.4mm,-21mm) rectangle (104.0mm,-26mm) node[num, midway] {6};
+\node[lab] at (-2mm,-30.5mm) {E, brak funkcji};
+\draw[ok] (0.0mm,-28mm) rectangle (93.6mm,-33mm) node[num, midway] {36};
+\draw[count] (93.6mm,-28mm) rectangle (104.0mm,-33mm) node[num, midway] {4};
+\node[model] at (-41mm,-16.5mm) {Gemini~3.5};
+\node[lab] at (-2mm,-41.5mm) {A, jedno wywołanie};
+\draw[ok] (0.0mm,-39mm) rectangle (78.0mm,-44mm) node[num, midway] {30};
+\draw[arg] (78.0mm,-39mm) rectangle (104.0mm,-44mm) node[num, midway] {10};
+\node[lab] at (-2mm,-48.5mm) {B, niezależne};
+\draw[ok] (0.0mm,-46mm) rectangle (104.0mm,-51mm) node[num, midway] {40};
+\node[lab] at (-2mm,-55.5mm) {C, zależne od wyniku};
+\draw[ok] (0.0mm,-53mm) rectangle (75.4mm,-58mm) node[num, midway] {29};
+\draw[arg] (75.4mm,-53mm) rectangle (80.6mm,-58mm) node[num, midway] {2};
+\draw[none] (80.6mm,-53mm) rectangle (104.0mm,-58mm) node[num, midway, fill=white] {9};
+\node[lab] at (-2mm,-62.5mm) {D, wybór urządzenia};
+\draw[ok] (0.0mm,-60mm) rectangle (52.0mm,-65mm) node[num, midway] {20};
+\draw[count] (52.0mm,-60mm) rectangle (104.0mm,-65mm) node[num, midway] {20};
+\node[lab] at (-2mm,-69.5mm) {E, brak funkcji};
+\draw[ok] (0.0mm,-67mm) rectangle (75.4mm,-72mm) node[num, midway] {29};
+\draw[count] (75.4mm,-67mm) rectangle (104.0mm,-72mm) node[num, midway] {11};
+\node[model] at (-41mm,-55.5mm) {Gemini~3.1};
+\begin{scope}[yshift=-80mm]
+\draw[ok] (-36mm,0) rectangle ++(4mm,-3mm); \node[anchor=west, font=\scriptsize] at (-31.5mm,-1.5mm) {poprawny};
+\draw[count] (-13mm,0) rectangle ++(4mm,-3mm); \node[anchor=west, font=\scriptsize] at (-8.5mm,-1.5mm) {zbędny lub brakujący krok};
+\draw[arg] (32mm,0) rectangle ++(4mm,-3mm); \node[anchor=west, font=\scriptsize] at (36.5mm,-1.5mm) {zły argument};
+\draw[dev] (59mm,0) rectangle ++(4mm,-3mm); \node[anchor=west, font=\scriptsize] at (63.5mm,-1.5mm) {złe urządzenie};
+\draw[none] (87mm,0) rectangle ++(4mm,-3mm); \node[anchor=west, font=\scriptsize] at (91.5mm,-1.5mm) {brak planu};
+\end{scope}
+\end{tikzpicture}
+\end{document}

@@ -138,9 +138,9 @@ Zaliczono wszystkie jedenaście scenariuszy wykonanych na działającym systemie
 
 \section{Weryfikacja mechanizmu wywoływania funkcji}
 \label{sec:weryfikacja_fc}
-Według drugiego założenia model językowy potrafi przełożyć polecenie na plan wywołań, który system może sprawdzić. Modele bywają jednak niepowtarzalne: ta sama treść zapytania może dać różne odpowiedzi nawet przy ustawieniach, które powinny je ujednolicić~\cite{atil2024nondeterminism}. Jedna udana próba niczego nie dowodzi. Mechanizm oceniany jest na zestawie 20 poleceń, z~których każde wykonywane jest dziesięć razy na dwóch modelach firmy Google: Gemini~3.5 Flash-Lite i~Gemini~3.1 Flash-Lite. Daje to 200 prób na model i~400 łącznie. Oba modele obsługuje ten sam kod, a~zmienia się tylko konfiguracja agenta. Pomiar wykonano w~darmowym planie dostawcy, który ogranicza liczbę zapytań na minutę i~na dobę, dlatego między próbami program robił przerwę. Obie konfiguracje używają jednego dostawcy, więc niezależność od dostawcy (N3) wynika z~budowy systemu, a~nie z~tego pomiaru.
+Według drugiego założenia model językowy potrafi przełożyć polecenie na plan wywołań, który system może sprawdzić. Modele bywają jednak niepowtarzalne: ta sama treść zapytania może dać różne odpowiedzi nawet przy ustawieniach, które powinny je ujednolicić~\cite{atil2024nondeterminism}. Jedna udana próba niczego nie dowodzi. Mechanizm oceniono na zestawie 20 poleceń. Każde wykonano dziesięć razy na dwóch modelach firmy Google, Gemini~3.5 Flash-Lite i~Gemini~3.1 Flash-Lite, co daje 200 prób na model i~400 łącznie. Oba modele obsługuje ten sam kod, a~zmienia się tylko konfiguracja agenta. Pomiar wykonano 27 i~28~grudnia 2026 roku w~darmowym planie dostawcy, który ogranicza liczbę zapytań na minutę i~na dobę, dlatego między próbami program robił przerwę. Obie konfiguracje używają jednego dostawcy, więc niezależność od dostawcy (N3) wynika z~budowy systemu, a~nie z~tego pomiaru.
 
-W~grupie testowej znajdują się trzy urządzenia z~wtyczkami oraz telefon autora poleceń, który nie udostępnia żadnych funkcji. Urządzenie \textit{Salon} steruje światłem, muzyką i~wyświetla komunikaty, \textit{Sypialnia} steruje światłem i~wyświetla komunikaty, a~\textit{Laptop} udostępnia pliki, notatki, kalkulator, kalendarz i~pogodę. Dwa urządzenia mają więc te same funkcje i~model musi wybrać właściwe. Polecenia podzielono na pięć kategorii, po cztery w~każdej (tabela~\ref{tab:kategorie_polecen}). Kategoria E sprawdza, czy model potrafi nie wywołać niczego, gdy żadna funkcja nie pasuje do polecenia. Taki przypadek ocenia się osobno także w~zestawie Berkeley Function Calling Leaderboard~\cite{patil2025berkeley}.
+Grupę testową tworzy czterech klientów uruchomionych przez program pomiarowy na jednym komputerze. Trzech ma wtyczki, a~czwarty, o~nazwie \textit{Telefon}, wydaje polecenia i~nie udostępnia żadnych funkcji. Wtyczki światła i~muzyki symulują urządzenia. Urządzenie \textit{Salon} steruje światłem, muzyką i~wyświetla komunikaty, \textit{Sypialnia} steruje światłem i~wyświetla komunikaty, a~\textit{Laptop} udostępnia pliki, notatki, kalkulator, kalendarz i~pogodę. Dwa urządzenia mają więc te same funkcje i~model musi wybrać właściwe. Polecenia podzielono na pięć kategorii, po cztery w~każdej (tabela~\ref{tab:kategorie_polecen}). Kategoria E sprawdza, czy model potrafi nie wywołać niczego, gdy żadna funkcja nie pasuje do polecenia. Taki przypadek ocenia się osobno także w~zestawie Berkeley Function Calling Leaderboard~\cite{patil2025berkeley}.
 
 \begin{table}[htbp]
 	\centering
@@ -180,24 +180,34 @@ Przedział zakłada niezależne próby, a~tutaj powtarza się tych samych 20 pol
 		\toprule
 		\textbf{Model} & \textbf{Kategoria} & \textbf{Poprawne} & \textbf{Po czasie} & \textbf{Odsetek (95\%)} & \textbf{pass\textsuperscript{3}} & \textbf{pass\textsuperscript{5}} & \textbf{10 z~10} \\
 		\midrule
-		% uzupełnić: nazwy modeli, data biegu i~wyniki; próby: 40 na kategorię, 200 na model; liczba błędów dostawcy w~zdaniu pod tabelą
-		Model 1 & A, jedno wywołanie & & & & & & \\
-		& B, niezależne & & & & & & \\
-		& C, zależne od wyniku & & & & & & \\
-		& D, wybór urządzenia & & & & & & \\
-		& E, brak funkcji & & & & & & \\
-		& Razem & & & & & & \\
+		Gemini~3.5 & A, jedno wywołanie & 29 z~40 & 0 & 72,5 (57,2 do 83,9) & 0,68 & 0,63 & 2 z~4 \\
+		& B, niezależne & 28 z~40 & 0 & 70,0 (54,6 do 81,9) & 0,60 & 0,50 & 1 z~4 \\
+		& C, zależne od wyniku & 10 z~40 & 0 & 25,0 (14,2 do 40,2) & 0,25 & 0,25 & 1 z~4 \\
+		& D, wybór urządzenia & 18 z~40 & 0 & 45,0 (30,7 do 60,2) & 0,32 & 0,27 & 1 z~4 \\
+		& E, brak funkcji & 36 z~40 & 0 & 90,0 (76,9 do 96,0) & 0,79 & 0,76 & 3 z~4 \\
+		& Razem & 121 z~200 & 0 & 60,5 (53,6 do 67,0) & 0,53 & 0,48 & 8 z~20 \\
 		\midrule
-		Model 2 & A, jedno wywołanie & & & & & & \\
-		& B, niezależne & & & & & & \\
-		& C, zależne od wyniku & & & & & & \\
-		& D, wybór urządzenia & & & & & & \\
-		& E, brak funkcji & & & & & & \\
-		& Razem & & & & & & \\
+		Gemini~3.1 & A, jedno wywołanie & 30 z~40 & 0 & 75,0 (59,8 do 85,8) & 0,75 & 0,75 & 3 z~4 \\
+		& B, niezależne & 40 z~40 & 0 & 100,0 (91,2 do 100,0) & 1,00 & 1,00 & 4 z~4 \\
+		& C, zależne od wyniku & 29 z~40 & 0 & 72,5 (57,2 do 83,9) & 0,68 & 0,63 & 2 z~4 \\
+		& D, wybór urządzenia & 20 z~40 & 0 & 50,0 (35,2 do 64,8) & 0,50 & 0,50 & 2 z~4 \\
+		& E, brak funkcji & 29 z~40 & 0 & 72,5 (57,2 do 83,9) & 0,68 & 0,63 & 2 z~4 \\
+		& Razem & 148 z~200 & 0 & 74,0 (67,5 do 79,6) & 0,72 & 0,70 & 13 z~20 \\
 		\bottomrule
 	\end{tabularx}
 \end{table}
-% uzupełnić: wykres klas błędów (fig:wyniki_fc) i~wnioski; różnicy między modelami, których przedziały się pokrywają, nie nazywać lepszym wynikiem
+Przyczyny niepoprawnych ocen przedstawia rysunek~\ref{fig:klasy_planow}. Wynik zależy silnie od klucza, który dopuszcza tylko oczekiwane kroki i~argumenty, dlatego po pomiarze przejrzano wszystkie 131 niepoprawnych prób, bez zmiany ich oceny. W~46 z~nich jedyną różnicą był zbędny odczyt stanu, na przykład listy świateł przed zgaszeniem lampy. W~41 model podał argument, o~który nikt nie prosił: etykiety notatki, nazwę miejsca albo zgodę na nadpisanie pliku. Ostatni z~nich jest groźny, bo mógłby skasować istniejący plik, a~Gemini~3.5 podał go w~każdej próbie zapisu planu dnia do pliku. W~11 próbach model sam obliczył wynik działania 17~*~23, zamiast wstawić wynik kalkulatora.
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\textwidth]{figures/plan-classes.pdf}
+	\caption{Ocena planów według modelu i~kategorii poleceń, po 40 prób w~wierszu}
+	\label{fig:klasy_planow}
+\end{figure}
+
+Wśród pozostałych 33 prób przeważają błędy, które użytkownik odczuje. Na polecenie zgaszenia światła wszędzie oprócz salonu Gemini~3.5 w~6 z~10 prób włączał światło w~salonie. Zamiast odpowiedzieć, że nie zamówi pizzy, modele dodawały wydarzenie do kalendarza (14 z~20 prób), za każdym razem z~datą z~przeszłości, ponieważ system nie podaje im bieżącej daty. Takich planów, zgodnych z~opisami funkcji, serwer nie odrzuci, dlatego potrzebna jest zgoda użytkownika. Inny charakter ma 9 prób, w~których Gemini~3.1 nie ułożył planu z~pogodą w~czterech odpowiedziach, na które pozwala serwer. Użytkownik dostaje wtedy informację o~niepowodzeniu, a~nie błędny plan.
+
+Przedziały obu modeli dla całego zestawu nie pokrywają się, ale o~różnicy decydują trzy polecenia: zgaszenie światła w~dwóch pokojach, pokazanie wyniku działania 17~*~23 i~zapis planu dnia do pliku. Gemini~3.1 ułożył dla nich 29 z~30 poprawnych planów, a~Gemini~3.5 żadnego. Przy 20 poleceniach nie dowodzi to przewagi Gemini~3.1 w~innych zadaniach. Usługa dostawcy zawiodła sześć razy, w~tym dwa razy z~powodu limitu zapytań, i~polecenia te wysłano ponownie.
 
 Czas i~zużycie tokenów odczytywane są z~danych, które system zapisuje przy każdym przebiegu. Czas planowania liczony jest od utworzenia przebiegu do zapisania planu lub odpowiedzi tekstowej. Czas, w~którym użytkownik podejmuje decyzję, nie jest właściwością systemu i~nie wchodzi do pomiaru. Tabela~\ref{tab:koszt_planowania} zawiera medianę i~95.~percentyl, ponieważ przy opóźnieniach średnia nie pokazuje najwolniejszych przypadków~\cite{hoefler2015scientific}. Próba przerwana po 60 sekundach wchodzi do obu tych miar z~czasem do przerwania. Średnie tokenów jej nie obejmują, ponieważ serwer nie zna zużycia przerwanej odpowiedzi.
 
@@ -211,13 +221,14 @@ Czas i~zużycie tokenów odczytywane są z~danych, które system zapisuje przy k
 		& & & \multicolumn{2}{c}{\textbf{Czas planowania [s]}} & \multicolumn{2}{c}{\textbf{Tokeny, średnio}} \\
 		\textbf{Model} & \textbf{Próby} & \textbf{Po czasie} & \textbf{mediana} & \textbf{95. percentyl} & \textbf{wejście} & \textbf{wyjście} \\
 		\midrule
-		% uzupełnić: wyniki; liczba prób bez zapisanych tokenów
-		Model 1 & & & & & & \\
-		Model 2 & & & & & & \\
+		Gemini~3.5 Flash-Lite & 200 & 0 & 1,83 & 4,93 & 13~551 & 64 \\
+		Gemini~3.1 Flash-Lite & 200 & 0 & 1,38 & 6,92 & 13~639 & 59 \\
 		\bottomrule
 	\end{tabularx}
 \end{table}
-% uzupełnić: wnioski o~czasie i~tokenach modeli oraz przebiegi kategorii B i~C wykonane do końca
+Plan powstaje zwykle w~niecałe 2~s, a~najdłuższa próba trwała 27,7~s. Przyczyny tego opóźnienia nie ustalono. Ponad połowę prób wykonano przy wygaszonym ekranie, w~trybie wstrzymania. Mediany w~tym trybie i~poza nim różniły się najwyżej o~0,4~s, u~każdego modelu w~inną stronę. Około 13,6~tys. tokenów wejścia to głównie opisy funkcji, wysyłane przy każdym poleceniu.
+
+Z~16 poleceń kategorii B i~C wykonywanych do końca ukończono 14. W~jednym model nie ułożył planu, a~w~drugim wtyczka odrzuciła tekst z~niedozwolonym znakiem i~przebieg zakończył się z~podaną przyczyną.
 
 \section{Analiza wydajności rozgłaszania wiadomości za pomocą \mbox{SignalR}}
 \label{sec:analiza_signalr}
@@ -254,7 +265,7 @@ Opóźnienia nie muszą mieć rozkładu normalnego, dlatego wynik opisują media
 
 Mediana i~95.~percentyl w~tabeli są medianami z~wartości pięciu biegów, a~maksimum i~kolejka to największe wartości ze wszystkich biegów. Wszystkie 45 biegów wykonano bez przerwania i~wszystkie były stabilne. Serwer przyjął każdą wiadomość, a~z~824~500 oczekiwanych sygnałów nie zaginął żaden.
 
-Wymaganie N2 jest spełnione. W~pierwszej serii najwyższy 95.~percentyl pojedynczego biegu wyniósł 31,2~ms, a~najdłuższe opóźnienie 84,7~ms, w~obu przypadkach przy 100 odbiorcach. Obie wartości mieszczą się nawet w~granicy 0,1~s. Liczba odbiorców ma niewielki wpływ na wynik: między 2 a~100 urządzeniami mediana wzrosła o~1,3~ms. Rozkład opóźnień przedstawia rysunek~\ref{fig:rozklad_opoznien}. Pudełko obejmuje środkową połowę wiadomości, kreska w~środku oznacza medianę, a~punkty to wartości odległe od pudełka o~więcej niż półtorej jego długości.
+Wymaganie N2 jest spełnione. W~pierwszej serii najwyższy 95.~percentyl pojedynczego biegu wyniósł 31,2~ms, a~najdłuższe opóźnienie 84,7~ms, w~obu przypadkach przy 100 odbiorcach. Obie wartości mieszczą się nawet w~granicy 0,1~s. Liczba odbiorców ma niewielki wpływ na wynik: między 2 a~100 urządzeniami mediana wzrosła o~nieco ponad 1~ms. Rozkład opóźnień przedstawia rysunek~\ref{fig:rozklad_opoznien}. Pudełko obejmuje środkową połowę wiadomości, kreska w~środku oznacza medianę, a~punkty to wartości odległe od pudełka o~więcej niż półtorej jego długości.
 
 \begin{figure}[htbp]
 	\centering

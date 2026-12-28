@@ -1,0 +1,7 @@
+run_id,provider,model,prompt_id,repetition,failure_reason,started_at
+c277157c-9487-477e-a36b-64ef9c08a52e,google,gemini-3.5-flash-lite,B2,10,the model provider failed,2026-12-27T20:22:25.980Z
+e51dee39-e43e-450c-ae67-201433a116e8,google,gemini-3.5-flash-lite,A2,2,the model provider failed,2026-12-27T20:27:32.591Z
+01bd98e0-9da4-4a9f-a07a-b449bf90933b,google,gemini-3.5-flash-lite,C1,5,the model provider failed,2026-12-28T08:03:51.516Z
+85e5cbf4-eb38-4914-bbf9-dfd736240eb4,google,gemini-3.1-flash-lite,C1,6,the model provider refused the request because of its limits,2026-12-28T08:22:51.421Z
+3febef7c-06e1-4e76-9aa4-af747b51efa3,google,gemini-3.5-flash-lite,C2,execute,the model provider failed,2026-12-28T08:42:33.954Z
+d2a8a172-b333-4b40-809c-4714114d2169,google,gemini-3.1-flash-lite,C4,execute,the model provider refused the request because of its limits,2026-12-28T08:44:48.285Z
