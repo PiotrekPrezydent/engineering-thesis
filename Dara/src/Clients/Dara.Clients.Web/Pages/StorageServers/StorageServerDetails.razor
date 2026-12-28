@@ -27,6 +27,7 @@ else
         {
             <span class="badge badge-accent">default</span>
         }
+        <button type="button" class="btn btn-ghost" @onclick="LoadAsync">Refresh</button>
         @if (CanUpload)
         {
             <a class="btn btn-secondary" href="/my/plugins?server=@ServerId">Upload a plugin</a>
@@ -74,7 +75,7 @@ else
 
     @if (Allowed(ChangeStorageServer))
     {
-        <Section Title="Scan for plugins" Description="Adds the plugin files somebody put on the server itself. New plugins show up here after a moment."
+        <Section Title="Scan for plugins" Description="Adds the plugin files somebody put on the server itself. It runs in the background: refresh this page after a moment to see the new plugins."
                  SaveLabel="Scan for plugins" OnSave="ScanAsync" OnReload="LoadPluginsAsync" />
 
         <Section Title="Change server" Description="Empty fields keep what is there. New credentials replace the old ones."
@@ -141,10 +142,11 @@ else
     private int allowedReads;
 
     private bool Allowed(string permission) => allowed.Contains(permission);
-    // a plugin without a server goes to the default one, so anybody may upload there
+
     // the plugins found by a scan have no description
     private bool Described => plugins.Any(p => !string.IsNullOrWhiteSpace(p.Description));
 
+    // a plugin without a server goes to the default one, so anybody may upload there
     private bool CanUpload => server is not null && (server.IsDefault || Allowed(StorePlugin));
 
     protected override void OnInitialized()
