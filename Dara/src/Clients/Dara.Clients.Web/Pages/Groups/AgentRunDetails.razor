@@ -38,12 +38,18 @@ else
         }
         @if (!string.IsNullOrWhiteSpace(run.Answer))
         {
-            <p class="pre">@run.Answer</p>
+            <div>
+                <span class="label">answer</span>
+                <p class="pre">@run.Answer</p>
+            </div>
         }
         else if (!string.IsNullOrWhiteSpace(run.AnswerTemplate) && run.Status is AgentRunStatuses.AwaitingApproval or AgentRunStatuses.Executing)
         {
-            <p class="help">Answer after the last step, {{result:N}} is the result of step N:</p>
-            <p class="pre muted">@run.AnswerTemplate</p>
+            <div>
+                <span class="label">answer after the last step</span>
+                <p class="help">{{result:N}} is the result of step N</p>
+                <p class="pre muted">@run.AnswerTemplate</p>
+            </div>
         }
         @if (run.Status == AgentRunStatuses.Completed && run.Steps.Count == 0)
         {

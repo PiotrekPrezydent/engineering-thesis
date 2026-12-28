@@ -145,6 +145,13 @@ else
 
             <Section @ref="revokeSection" Title="Revoke" OnReload="LoadClientAsync"
                      Description="Revoking cannot be undone: the app of the client is disconnected and cannot sign in again.">
+                @if (OwnedGroups.Length > 0)
+                {
+                    <div class="problem">
+                        This client owns @OwnedGroups. After the revocation nobody can manage such a group: change its agent, remove
+                        a member, make a join code or delete it. Delete it first, acting as this client.
+                    </div>
+                }
                 <div>
                     <ConfirmButton Text="Revoke client" ConfirmText="Yes, revoke" Question="Revoke this client for good?" OnConfirm="RevokeAsync" />
                 </div>
@@ -195,6 +202,9 @@ else
         1 => "1 plugin installed.",
         var count => $"{count} plugins installed."
     };
+
+    // the owner of a group is one client, and nobody takes the group over when that client is gone
+    private string OwnedGroups => string.Join(", ", groups.Where(g => g.IsOwner).Select(g => g.Name));
 
     protected override void OnInitialized()
     {
