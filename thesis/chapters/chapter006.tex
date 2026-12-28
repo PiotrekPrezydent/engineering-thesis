@@ -4,13 +4,13 @@ Rozdział zestawia zbudowany system z~celem pracy, opisuje problemy, które mia�
 
 \section{Ocena stopnia realizacji celu pracy i~wymagań}
 \label{sec:ocena_celu}
-Celem pracy było zaprojektowanie i~wykonanie rozproszonego asystenta AI, który steruje wieloma urządzeniami za pomocą poleceń tekstowych. Powstały wszystkie elementy zaplanowane w~podrozdziale~\ref{subsec:elementy_systemu}: serwer centralny z~czterema modułami, serwer plików, biblioteka kliencka, aplikacja konsolowa i~panel w~przeglądarce oraz 19 przykładowych wtyczek.
+Celem pracy było zaprojektowanie i~wykonanie rozproszonego asystenta AI, który steruje wieloma urządzeniami za pomocą poleceń tekstowych. Powstały wszystkie elementy zaplanowane w~podrozdziale~\ref{subsec:elementy_systemu}: serwer centralny z~czterema modułami, serwer plików, biblioteka kliencka, aplikacja konsolowa i~panel w~przeglądarce oraz 19 przykładowych wtyczek. Każde urządzenie było podczas prób osobnym procesem z~własnym połączeniem i~własnymi wtyczkami, ale wszystkie działały na jednym komputerze. Pracy na kilku komputerach połączonych siecią nie sprawdzono.
 
 Pierwsze założenie dotyczy rozszerzania asystenta bez ingerencji w~kod serwera. W~zbudowanym systemie serwer przechowuje wyłącznie opis funkcji, odczytany z~metadanych pliku, a~kod wykonuje się na urządzeniu. Dodanie wtyczki oznacza dla serwera nowy zapis w~bazie danych, bez zmiany programu. Założenie potwierdziły scenariusze W1 i~W2 z~podrozdziału~\ref{subsec:walidacja_wtyczek}: nowa wtyczka zadziałała bez ponownego uruchomienia serwera. Nie obejmuje ono rozszerzeń samego serwera: obsługa nowego dostawcy modeli albo nowego typu parametru nadal wymaga zmiany jego kodu.
 
 Drugie założenie dotyczy planu, który układa model językowy. System zbiera opisy funkcji wszystkich urządzeń grupy, sprawdza każde wywołanie zaproponowane przez model i~nie wykonuje niczego przed zgodą autora polecenia. Serwer sprawdza jednak tylko zgodność z~opisem funkcji. Plan poprawny technicznie może realizować inne działanie niż oczekiwane, dlatego ostatnią kontrolą pozostaje człowiek. W~ocenie z~podrozdziału~\ref{sec:weryfikacja_fc} poprawne było 60,5\% planów modelu Gemini~3.5 Flash-Lite i~74,0\% planów modelu Gemini~3.1 Flash-Lite. Założenie potwierdza się więc z~zastrzeżeniem: model potrafi ułożyć plan, ale nie na tyle niezawodnie, aby wykonywać go bez zgody użytkownika.
 
-Tabela~\ref{tab:ocena_wymagan} wskazuje dla każdego wymagania miejsce, w~którym opisano jego realizację, oraz sposób jego sprawdzenia. Przyjęto trzy oceny: spełnione, spełnione z~ograniczeniem oraz niesprawdzone. Ograniczenie przy N3 oznacza, że na prawdziwych modelach sprawdzono tylko jednego dostawcę. Ocenę ogranicza to, że scenariusze powstały razem z~systemem (podrozdział~\ref{sec:analiza_signalr}).
+Tabela~\ref{tab:ocena_wymagan} wskazuje dla każdego wymagania miejsce, w~którym opisano jego realizację, oraz sposób jego sprawdzenia. Przyjęto trzy oceny: spełnione, spełnione z~ograniczeniem oraz niespełnione. Druga z~nich oznacza, że wymaganie zrealizowano, ale jego sprawdzenie nie objęło wszystkich warunków, w~których system ma działać. Trzeciej oceny nie otrzymało żadne wymaganie. Wszystkie oceny osłabia to, że scenariusze powstały razem z~systemem (podrozdział~\ref{sec:analiza_signalr}).
 
 \begin{table}[htbp]
 	\centering
@@ -26,17 +26,24 @@ Tabela~\ref{tab:ocena_wymagan} wskazuje dla każdego wymagania miejsce, w~który
 		F3 & Polecenia w~języku naturalnym & \ref{sec:przeplyw_zapytan} & \ref{subsec:testy_grupy}, S7 & spełnione \\
 		F4 & Agregacja możliwości urządzeń & \ref{subsec:budowa_kontekstu} & \ref{subsec:testy_grupy}, S7; \ref{sec:weryfikacja_fc} & spełnione \\
 		F5 & Autoryzacja wykonania funkcji & \ref{subsec:moduly_biznesowe}, \ref{subsec:parsowanie_polecen} & \ref{subsec:testy_grupy}, S7, S8; \ref{sec:weryfikacja_fc} & spełnione \\
-		F6 & Rozproszone wykonanie zadania & \ref{subsec:refleksja}, \ref{subsec:parsowanie_polecen} & \ref{subsec:testy_grupy}, S7; \ref{sec:weryfikacja_fc} & spełnione \\
+		F6 & Rozproszone wykonanie zadania & \ref{subsec:refleksja}, \ref{subsec:parsowanie_polecen} & \ref{subsec:testy_grupy}, S7; \ref{sec:weryfikacja_fc} & spełnione z~ograniczeniem \\
 		\midrule
 		N1 & Rozszerzalność & \ref{sec:implementacja_klient} & \ref{subsec:walidacja_wtyczek}, W1, W2 & spełnione \\
-		N2 & Komunikacja o~niskich opóźnieniach & \ref{sec:obsluga_signalr} & \ref{subsec:testy_grupy}, S9; \ref{sec:analiza_signalr} & spełnione \\
+		N2 & Komunikacja o~niskich opóźnieniach & \ref{sec:obsluga_signalr} & \ref{subsec:testy_grupy}, S9; \ref{sec:analiza_signalr} & spełnione z~ograniczeniem \\
 		N3 & Niezależność od dostawcy modelu & \ref{subsec:parsowanie_polecen} & budowa kodu, bez pomiaru & spełnione z~ograniczeniem \\
-		N4 & Modularność serwera & \ref{sec:logika_serwera} & rysunek~\ref{fig:zaleznosci_projektow} & spełnione \\
+		N4 & Modularność serwera & \ref{sec:logika_serwera} & rysunek~\ref{fig:zaleznosci_projektow}, kontrola warstw podczas kompilacji & spełnione \\
 		N5 & Odporność na częściowe awarie & \ref{subsec:event_driven}, \ref{sec:obsluga_signalr} & \ref{subsec:testy_grupy}, S9-S12; \ref{subsec:walidacja_wtyczek}, W11 & spełnione \\
 		N6 & Ochrona dostępu i~kluczy & \ref{subsec:moduly_biznesowe}, \ref{sec:obsluga_signalr} & \ref{subsec:testy_grupy}, S1, S3-S6, S8, S12 & spełnione \\
 		\bottomrule
 	\end{tabularx}
 \end{table}
+
+Trzy wymagania oceniono z~ograniczeniem:
+\begin{itemize}
+	\item F6: kroki planu wykonywały różne urządzenia, lecz wszystkie działały na tym samym komputerze co serwer.
+	\item N2: z~tego samego powodu zmierzony czas dostarczenia sygnału nie zawiera opóźnienia sieci.
+	\item N3: kod obsługuje kilku dostawców, a~na prawdziwych modelach sprawdzono jednego.
+\end{itemize}
 
 \section{Napotkane problemy i~sposoby ich rozwiązania}
 \label{sec:problemy}

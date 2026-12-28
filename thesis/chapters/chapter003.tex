@@ -22,7 +22,7 @@ Do najważniejszych wymagań funkcjonalnych stawianych przed systemem należą:
 Określono następujące wymagania niefunkcjonalne:
 \begin{itemize}
 	\item \textbf{N1. Rozszerzalność:} System musi pozwalać na wdrażanie nowych funkcjonalności (obsługi nowych urządzeń lub akcji) bez konieczności rekonfiguracji, zatrzymywania lub modyfikacji kodu źródłowego serwera.
-	\item \textbf{N2. Komunikacja o~niskich opóźnieniach:} Urządzenie musi dowiadywać się o~przydzielonym mu wywołaniu od serwera, bez cyklicznego odpytywania go o~nowe zadania. Wymusza to użycie technologii działającej w~czasie rzeczywistym, takiej jak WebSocket. Przy jednej wiadomości na sekundę 95 procent sygnałów musi dotrzeć do wszystkich urządzeń grupy w~ciągu 1~s.
+	\item \textbf{N2. Komunikacja o~niskich opóźnieniach:} Urządzenie musi dowiadywać się o~przydzielonym mu wywołaniu od serwera, bez cyklicznego odpytywania go o~nowe zadania. Przy jednej wiadomości na sekundę 95 procent sygnałów musi dotrzeć do wszystkich urządzeń grupy w~ciągu 1~s.
 	\item \textbf{N3. Niezależność od dostawcy modelu:} Zamiana polecenia na plan nie może zależeć od jednego dostawcy modelu językowego. Zmiana modelu nie wymaga zmian w~logice systemu.
 	\item \textbf{N4. Modularność logiki po stronie serwera:} Kod serwera musi być podzielony na moduły, z~których każdy odpowiada za jeden obszar funkcji i~nie sięga do kodu ani danych pozostałych.
 	\item \textbf{N5. Odporność na częściowe awarie:} Utrata połączenia z~urządzeniem, błąd funkcji lub ponowne uruchomienie serwera nie mogą powodować utraty informacji o~poleceniu. Wykonanie, którego nie da się dokończyć, musi zakończyć się podaniem przyczyny.

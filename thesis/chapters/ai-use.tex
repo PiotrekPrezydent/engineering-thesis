@@ -9,6 +9,10 @@ Od marca do września 2026 roku narzędzia Gemini, Claude i~ChatGPT służyły j
 
 Od października 2026 roku używano programu Claude Code firmy Anthropic z~modelami Claude Opus i~Claude Sonnet. W~październiku posłużył on do opisania istniejącego kodu, sprawdzenia działania systemu i~porównania tekstu pracy z~kodem, a~kod powstawał z~jego udziałem od listopada. Program ten czyta i~zmienia pliki projektu, uruchamia testy oraz przeszukuje sieć. Pracę podzielono na zadania z~pisemnym planem. Gdy zadanie wymagało wyboru, model przedstawiał warianty z~uzasadnieniem, a~autor wskazywał jeden z~nich lub podawał własny. W~sprawach szczegółowych, których autor nie rozstrzygnął, przyjmowano wariant zalecany przez model. Zakres użycia przedstawia tabela~\ref{tab:uzycie_si}.
 
+\begingroup
+% sekcja nie należy do rozdziału 6, więc jej tabela ma własny numer
+\setcounter{table}{0}
+\renewcommand{\thetable}{SI.\arabic{table}}
 \begin{table}[htbp]
 	\centering
 	\small
@@ -32,7 +36,8 @@ Od października 2026 roku używano programu Claude Code firmy Anthropic z~model
 		\bottomrule
 	\end{tabularx}
 \end{table}
+\endgroup
 
-Treści przygotowane przez model sprawdzano kilkoma sposobami. Zdania o~działaniu systemu porównywano z~kodem w~repozytorium, a~zgodność listingów z~plikami źródłowymi sprawdzał skrypt. Kod uruchamiano razem z~testami automatycznymi, a~osobna sesja modelu szukała w~nim błędów. Źródła wyszukiwano i~sprawdzano w~sieci. Listę pozycji, do których pełnej treści model nie miał dostępu, przekazano autorowi do sprawdzenia. Autor osobiście uruchamiał system i~sprawdzał jego funkcje oraz czytał kod i~tekst pracy.
+Treści przygotowane przez model sprawdzano kilkoma sposobami. Zdania o~działaniu systemu porównywano z~kodem w~repozytorium, a~zgodność listingów z~plikami źródłowymi sprawdzał skrypt. Kod uruchamiano razem z~testami automatycznymi, a~osobna sesja modelu szukała w~nim błędów. Źródła wyszukał i~sprawdził w~sieci model. Przy kilku pozycjach, do których pełnej treści nie miał dostępu, oparł się na streszczeniu lub danych bibliograficznych. Autor osobiście uruchamiał system i~sprawdzał jego funkcje oraz czytał kod i~tekst pracy.
 
 Wyniki podane w~rozdziale~\ref{cha:testowanie} pochodzą z~uruchomienia zbudowanego systemu. Model językowy nie oceniał planów ani nie szacował żadnej wartości: plany porównywał z~kluczem program, a~liczby w~tabelach obliczono z~zapisanych plików. Narzędzie podzieliło tylko niepoprawne plany według przyczyn, bez zmiany ich oceny.
