@@ -12,10 +12,12 @@ namespace Dara.Modules.Groups.Application.AgentRuns.Events.AgentRunStarted;
 public class PublishAgentRunStartedRelationsHandler : IDomainEventNotificationHandler<AgentRunStartedNotification>
 {
     private readonly IEventBus _eventBus;
+    private readonly IOutboxMessageContext _messageContext;
 
-    public PublishAgentRunStartedRelationsHandler(IEventBus eventBus)
+    public PublishAgentRunStartedRelationsHandler(IEventBus eventBus, IOutboxMessageContext messageContext)
     {
         _eventBus = eventBus;
+        _messageContext = messageContext;
     }
 
     public async Task HandleAsync(AgentRunStartedNotification notification)
@@ -31,6 +33,7 @@ public class PublishAgentRunStartedRelationsHandler : IDomainEventNotificationHa
         foreach (var participantId in domainEvent.ParticipantIds)
             changes.Add(RelationChanges.Add(GroupsAuth.AgentRun, runId, Participant, GroupsAuth.Member, participantId.Value));
 
-        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn, changes));
+        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn,
+            _messageContext.Sequence, changes));
     }
 }

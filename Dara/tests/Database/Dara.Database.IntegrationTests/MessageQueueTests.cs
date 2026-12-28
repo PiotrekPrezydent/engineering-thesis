@@ -43,7 +43,7 @@ public class MessageQueueTests(LocalDbInstance server)
         await using var module = await SqlModule.CreateAsync(server, ModuleSchema.Authorization);
         await module.StartWorkersAsync();
         var change = new RelationChange(RelationChangeKind.Add, "plugin", Guid.NewGuid(), "reader", "user", Guid.NewGuid());
-        var changed = new RelationTuplesChangedIntegrationEvent(Guid.NewGuid(), Now.UtcDateTime, [change]);
+        var changed = new RelationTuplesChangedIntegrationEvent(Guid.NewGuid(), Now.UtcDateTime, sourceSequence: 1, [change]);
 
         await module.EventBus.PublishAsync(changed);
         await module.WaitForEmptyQueuesAsync();

@@ -10,17 +10,21 @@ namespace Dara.Modules.Plugins.Application.Installations.Events.PluginInstallati
 public class PublishPluginInstallationCreatedRelationsHandler : IDomainEventNotificationHandler<PluginInstallationCreatedNotification>
 {
     private readonly IEventBus _eventBus;
+    private readonly IOutboxMessageContext _messageContext;
 
-    public PublishPluginInstallationCreatedRelationsHandler(IEventBus eventBus)
+    public PublishPluginInstallationCreatedRelationsHandler(IEventBus eventBus, IOutboxMessageContext messageContext)
     {
         _eventBus = eventBus;
+        _messageContext = messageContext;
     }
 
     public async Task HandleAsync(PluginInstallationCreatedNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn, [
-            RelationChanges.Add(PluginsAuth.PluginInstallation, domainEvent.InstallationId.Value, Subscriber, PluginsAuth.Subscriber, domainEvent.SubscriberId.Value)
-        ]));
+        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn,
+            _messageContext.Sequence,
+            [
+                RelationChanges.Add(PluginsAuth.PluginInstallation, domainEvent.InstallationId.Value, Subscriber, PluginsAuth.Subscriber, domainEvent.SubscriberId.Value)
+            ]));
     }
 }

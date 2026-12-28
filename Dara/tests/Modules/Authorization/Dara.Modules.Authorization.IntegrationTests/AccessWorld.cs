@@ -66,6 +66,8 @@ public sealed class AccessWorld : IAsyncLifetime
         [BensInstallation] = Installation
     };
 
+    private static long _lastSequence;
+
     private readonly Dictionary<string, Guid> _ids = TypesOfObjects.Keys.Concat(Clients).ToDictionary(name => name, _ => Guid.NewGuid());
 
     public AuthorizationModuleHost Host { get; private set; } = null!;
@@ -133,7 +135,9 @@ public sealed class AccessWorld : IAsyncLifetime
         Assert.Equal(0, givenUp);
     }
 
-    public static RelationTuplesChangedIntegrationEvent EventOf(params RelationChange[] changes) => new(Guid.NewGuid(), DateTime.UnixEpoch, changes);
+    // a later one is a later change of its module, whatever the order of publishing
+    public static RelationTuplesChangedIntegrationEvent EventOf(params RelationChange[] changes) =>
+        new(Guid.NewGuid(), DateTime.UnixEpoch, Interlocked.Increment(ref _lastSequence), changes);
 
     public Task<bool> MayAsync(string client, string permission, string obj) =>
         Host.QueryAsync<CheckPermissionQuery, bool>(new CheckPermissionQuery(this[client], TypeOf(obj), new PermissionName(permission), this[obj]));

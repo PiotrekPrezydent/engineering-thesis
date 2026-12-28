@@ -5,8 +5,9 @@ using Dara.Modules.Authorization.Domain.RelationTuples;
 
 namespace Dara.Modules.Authorization.Application.RelationTuples.Events;
 
-// writes the relations of every module; the inbox saves them together with the processed message. A repeated change
-// changes nothing. The sender is not checked: every module runs in this process and publishes from its own code, so a
+// writes the relations of every module; the inbox saves them together with the processed message. A repeated or
+// late change changes nothing: a member that left must not get its rights back from a message that waited for a retry.
+// The sender is not checked: every module runs in this process and publishes from its own code, so a
 // name of the module in the event would prove nothing; an undeclared type or relation is refused by the graph
 public class RelationTuplesChangedIntegrationEventHandler : IIntegrationEventHandler<RelationTuplesChangedIntegrationEvent>
 {
@@ -22,24 +23,37 @@ public class RelationTuplesChangedIntegrationEventHandler : IIntegrationEventHan
     public async Task HandleAsync(RelationTuplesChangedIntegrationEvent integrationEvent)
     {
         foreach (var change in integrationEvent.Changes)
-            await ApplyAsync(change);
+            await ApplyAsync(change, integrationEvent.SourceSequence);
     }
 
-    private async Task ApplyAsync(RelationChange change)
+    private async Task ApplyAsync(RelationChange change, long sourceSequence)
     {
         if (change.Kind == RelationChangeKind.RemoveObject)
         {
-            await _tuples.RemoveByObjectAsync(change.ObjectType, change.ObjectId);
+            await _tuples.RemoveObjectAsync(change.ObjectType, change.ObjectId);
             return;
         }
 
-        var relation = change.Relation!;
         var subject = new SubjectReference(change.SubjectType!, change.SubjectId!.Value);
-        var existing = await _tuples.FindAsync(change.ObjectType, change.ObjectId, relation, subject);
+        if (await _tuples.IsObjectRemovedAsync(change.ObjectType, change.ObjectId) || await _tuples.IsObjectRemovedAsync(subject.Type, subject.Id))
+            return;
 
-        if (change.Kind == RelationChangeKind.Add && existing is null)
-            await _tuples.AddAsync(RelationTuple.Create(_graph, change.ObjectType, change.ObjectId, relation, subject));
-        else if (change.Kind == RelationChangeKind.Remove && existing is not null)
-            _tuples.Remove(existing);
+        var tuple = await FindOrCreateAsync(change.ObjectType, change.ObjectId, change.Relation!, subject);
+        if (change.Kind == RelationChangeKind.Add)
+            tuple.Add(sourceSequence);
+        else
+            tuple.Remove(sourceSequence);
+    }
+
+    // a removal can come before the addition it follows, so it also needs a tuple to remember its sequence
+    private async Task<RelationTuple> FindOrCreateAsync(string objectType, Guid objectId, string relation, SubjectReference subject)
+    {
+        var existing = await _tuples.FindAsync(objectType, objectId, relation, subject);
+        if (existing is not null)
+            return existing;
+
+        var tuple = RelationTuple.Create(_graph, objectType, objectId, relation, subject);
+        await _tuples.AddAsync(tuple);
+        return tuple;
     }
 }

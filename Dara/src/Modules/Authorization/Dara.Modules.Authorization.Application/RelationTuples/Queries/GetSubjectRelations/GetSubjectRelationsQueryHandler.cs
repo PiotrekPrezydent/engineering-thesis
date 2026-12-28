@@ -24,7 +24,7 @@ public class GetSubjectRelationsQueryHandler : IQueryHandler<GetSubjectRelations
         var clientId = query.ClientId.ToString();
         var userId = query.UserId.ToString();
         var tuples = await _readModel.Query<RelationTuple>()
-            .Where(t => t.SubjectRelation == null
+            .Where(t => t.IsActive && t.SubjectRelation == null
                 && ((t.SubjectType == ClientType && t.SubjectId == clientId) || (t.SubjectType == UserType && t.SubjectId == userId)))
             .OrderBy(t => t.ObjectType).ThenBy(t => t.Relation).ThenBy(t => t.ObjectId)
             .ToListAsync();

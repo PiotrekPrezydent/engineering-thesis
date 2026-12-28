@@ -7,8 +7,8 @@ namespace Dara.Modules.Authorization.Infrastructure.RelationTuples;
 public class RelationTupleEntityTypeConfiguration : IEntityTypeConfiguration<RelationTuple>
 {
     // names and ids are ascii: the index of six columns stays far below the 1700 bytes of SQL Server
-    private const int TypeLength = 128;
-    private const int IdLength = 64;
+    public const int TypeLength = 128;
+    public const int IdLength = 64;
     private const int RelationLength = 64;
 
     public void Configure(EntityTypeBuilder<RelationTuple> builder)
@@ -29,9 +29,11 @@ public class RelationTupleEntityTypeConfiguration : IEntityTypeConfiguration<Rel
         // rows with a null SubjectRelation, so almost all of them; the in-memory provider does not check it
         builder.HasIndex(t => new { t.ObjectType, t.ObjectId, t.Relation, t.SubjectType, t.SubjectId, t.SubjectRelation })
             .IsUnique()
-            .HasFilter(null);
+            .HasFilter(null)
+            .IncludeProperties(t => t.IsActive);
 
         // the lists of the relations of a caller
-        builder.HasIndex(t => new { t.SubjectType, t.SubjectId, t.Relation, t.ObjectType });
+        builder.HasIndex(t => new { t.SubjectType, t.SubjectId, t.Relation, t.ObjectType })
+            .IncludeProperties(t => t.IsActive);
     }
 }

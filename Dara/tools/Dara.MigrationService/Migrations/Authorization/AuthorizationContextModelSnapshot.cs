@@ -177,6 +177,9 @@ namespace Dara.MigrationService.Migrations.Authorization
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
                     b.Property<string>("ObjectId")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -194,6 +197,9 @@ namespace Dara.MigrationService.Migrations.Authorization
                         .HasMaxLength(64)
                         .IsUnicode(false)
                         .HasColumnType("varchar(64)");
+
+                    b.Property<long>("SourceSequence")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("SubjectId")
                         .IsRequired()
@@ -216,10 +222,31 @@ namespace Dara.MigrationService.Migrations.Authorization
 
                     b.HasIndex("SubjectType", "SubjectId", "Relation", "ObjectType");
 
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("SubjectType", "SubjectId", "Relation", "ObjectType"), new[] { "IsActive" });
+
                     b.HasIndex("ObjectType", "ObjectId", "Relation", "SubjectType", "SubjectId", "SubjectRelation")
                         .IsUnique();
 
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("ObjectType", "ObjectId", "Relation", "SubjectType", "SubjectId", "SubjectRelation"), new[] { "IsActive" });
+
                     b.ToTable("RelationTuples", (string)null);
+                });
+
+            modelBuilder.Entity("Dara.Modules.Authorization.Domain.RelationTuples.RemovedObject", b =>
+                {
+                    b.Property<string>("ObjectType")
+                        .HasMaxLength(128)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<string>("ObjectId")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.HasKey("ObjectType", "ObjectId");
+
+                    b.ToTable("RemovedObjects", (string)null);
                 });
 #pragma warning restore 612, 618
         }

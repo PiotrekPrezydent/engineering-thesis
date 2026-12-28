@@ -9,17 +9,21 @@ namespace Dara.Modules.Plugins.Application.FileStorageServers.Events.StorageServ
 public class PublishStorageServerRemovedRelationsHandler : IDomainEventNotificationHandler<StorageServerRemovedNotification>
 {
     private readonly IEventBus _eventBus;
+    private readonly IOutboxMessageContext _messageContext;
 
-    public PublishStorageServerRemovedRelationsHandler(IEventBus eventBus)
+    public PublishStorageServerRemovedRelationsHandler(IEventBus eventBus, IOutboxMessageContext messageContext)
     {
         _eventBus = eventBus;
+        _messageContext = messageContext;
     }
 
     public async Task HandleAsync(StorageServerRemovedNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn, [
-            RelationChanges.RemoveObject(PluginsAuth.StorageServer, domainEvent.StorageServerId.Value)
-        ]));
+        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn,
+            _messageContext.Sequence,
+            [
+                RelationChanges.RemoveObject(PluginsAuth.StorageServer, domainEvent.StorageServerId.Value)
+            ]));
     }
 }

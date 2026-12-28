@@ -9,17 +9,21 @@ namespace Dara.Modules.Identity.Application.Clients.Events.ClientRevoked;
 public class PublishClientRevokedRelationsHandler : IDomainEventNotificationHandler<ClientRevokedNotification>
 {
     private readonly IEventBus _eventBus;
+    private readonly IOutboxMessageContext _messageContext;
 
-    public PublishClientRevokedRelationsHandler(IEventBus eventBus)
+    public PublishClientRevokedRelationsHandler(IEventBus eventBus, IOutboxMessageContext messageContext)
     {
         _eventBus = eventBus;
+        _messageContext = messageContext;
     }
 
     public async Task HandleAsync(ClientRevokedNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn, [
-            RelationChanges.RemoveObject(IdentityAuth.Client, domainEvent.ClientId.Value)
-        ]));
+        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn,
+            _messageContext.Sequence,
+            [
+                RelationChanges.RemoveObject(IdentityAuth.Client, domainEvent.ClientId.Value)
+            ]));
     }
 }

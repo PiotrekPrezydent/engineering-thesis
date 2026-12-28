@@ -20,7 +20,7 @@ public class RelationTupleReader : IRelationTupleReader
     {
         var ids = objectIds.Select(id => id.ToString()).ToList();
         var tuples = await _context.RelationTuples.AsNoTracking()
-            .Where(t => t.ObjectType == objectType && ids.Contains(t.ObjectId) && t.Relation == relation)
+            .Where(t => t.ObjectType == objectType && ids.Contains(t.ObjectId) && t.Relation == relation && t.IsActive)
             .Select(t => new { t.ObjectId, t.SubjectType, t.SubjectId, t.SubjectRelation })
             .ToListAsync(cancellationToken);
 
@@ -30,7 +30,7 @@ public class RelationTupleReader : IRelationTupleReader
     public async Task<IReadOnlyList<Guid>> GetObjectIdsAsync(string objectType, CancellationToken cancellationToken = default)
     {
         var ids = await _context.RelationTuples.AsNoTracking()
-            .Where(t => t.ObjectType == objectType)
+            .Where(t => t.ObjectType == objectType && t.IsActive)
             .Select(t => t.ObjectId)
             .Distinct()
             .ToListAsync(cancellationToken);

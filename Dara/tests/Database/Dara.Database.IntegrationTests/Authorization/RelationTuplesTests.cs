@@ -1,7 +1,10 @@
+using Dara.BuildingBlocks.Application.AccessControl;
 using Dara.Database.IntegrationTests.Hosting;
 using Dara.Database.IntegrationTests.SqlServer;
 using Dara.Modules.Authorization.Application.Access.Queries.CheckPermission;
 using Dara.Modules.Authorization.Application.Access.Queries.LookupResources;
+using Dara.Modules.Authorization.Application.RelationTuples.Commands.GrantRelation;
+using Dara.Modules.Authorization.Application.RelationTuples.Commands.RevokeRelation;
 using Dara.Modules.Authorization.Application.RelationTuples.Queries.Dtos;
 using Dara.Modules.Authorization.Application.RelationTuples.Queries.GetResourceRelations;
 using Dara.Modules.Authorization.Application.RelationTuples.Queries.GetSubjectRelations;
@@ -24,7 +27,7 @@ public class RelationTuplesTests(LocalDbInstance server)
     private static readonly Guid SharedPlugin = Guid.NewGuid();
     private static readonly Guid Stranger = Guid.NewGuid();
 
-    // a revocation removes one row, so a second one would keep the access
+    // a revocation changes one row, so a second one would keep the access
     [Fact]
     public async Task RelationIsSavedOnce()
     {
@@ -113,6 +116,23 @@ public class RelationTuplesTests(LocalDbInstance server)
         ], relations);
     }
 
+    // the row of a relation taken back stays, and a new one with the same relation would break the unique index
+    [Fact]
+    public async Task RelationTakenBackIsNotReadUntilItIsGrantedAgain()
+    {
+        await using var module = await CreateSharedPluginsAsync();
+
+        await module.ExecuteAsync(new RevokeRelationCommand(Panel, PluginsAuth.Plugin, Plugin, new("reader"), new ResourceType("user"), Reader));
+        Assert.Equal(["owner"], await ReadRelationsAsync());
+
+        await module.ExecuteAsync(new GrantRelationCommand(Panel, PluginsAuth.Plugin, Plugin, new("reader"), new ResourceType("user"), Reader));
+        Assert.Equal(["owner", "reader"], await ReadRelationsAsync());
+
+        async Task<IEnumerable<string>> ReadRelationsAsync() =>
+            (await module.QueryAsync<GetResourceRelationsQuery, List<RelationTupleDto>>(new GetResourceRelationsQuery(Panel, PluginsAuth.Plugin, Plugin)))
+                .Select(r => r.Relation);
+    }
+
     // the owner has a panel, a phone and a plugin shared with a reader, who shares another plugin with the owner
     private async Task<SqlModule> CreateSharedPluginsAsync()
     {
@@ -133,6 +153,7 @@ public class RelationTuplesTests(LocalDbInstance server)
     private static async Task AddAsync(IServiceProvider services, string objectType, Guid objectId, string relation, string subjectType, Guid subjectId)
     {
         var tuple = RelationTuple.Create(services.GetRequiredService<RelationGraph>(), objectType, objectId, relation, new SubjectReference(subjectType, subjectId));
+        tuple.Add(sourceSequence: 0);
         await services.GetRequiredService<DbContext>().AddAsync(tuple, TestContext.Current.CancellationToken);
     }
 }

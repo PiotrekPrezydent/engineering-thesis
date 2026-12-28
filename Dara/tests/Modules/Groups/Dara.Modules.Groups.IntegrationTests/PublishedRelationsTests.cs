@@ -48,6 +48,22 @@ public class PublishedRelationsTests
         AssertSame([new(Remove, "group", scenario.GroupId, "member", "member", scenario.LaptopId)], (await ReadChangesAsync(host)).Skip(before));
     }
 
+    // authorization drops a change with a lower number than the last one, so a joining that comes late gives no rights back
+    [Fact]
+    public async Task LeavingHasAHigherNumberThanTheJoiningBeforeIt()
+    {
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken);
+        var scenario = await PlanningScenario.CreateAsync(host);
+
+        await host.ExecuteAsync(new LeaveGroupCommand(scenario.GroupId, scenario.LaptopId));
+
+        await host.WaitForEmptyQueuesAsync();
+        Assert.True(NumberOf(Add) < NumberOf(Remove));
+
+        long NumberOf(RelationChangeKind kind) => host.Published.Of<RelationTuplesChangedIntegrationEvent>()
+            .Single(e => e.Changes.Contains(new(kind, "group", scenario.GroupId, "member", "member", scenario.LaptopId))).SourceSequence;
+    }
+
     [Fact]
     public async Task DeletedGroupLosesAllItsRelations()
     {

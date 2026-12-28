@@ -10,18 +10,22 @@ namespace Dara.Modules.Plugins.Application.Plugins.Events.PluginCreated;
 public class PublishPluginCreatedRelationsHandler : IDomainEventNotificationHandler<PluginCreatedNotification>
 {
     private readonly IEventBus _eventBus;
+    private readonly IOutboxMessageContext _messageContext;
 
-    public PublishPluginCreatedRelationsHandler(IEventBus eventBus)
+    public PublishPluginCreatedRelationsHandler(IEventBus eventBus, IOutboxMessageContext messageContext)
     {
         _eventBus = eventBus;
+        _messageContext = messageContext;
     }
 
     public async Task HandleAsync(PluginCreatedNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn, [
-            RelationChanges.Add(PluginsAuth.Plugin, domainEvent.PluginId.Value, Owner, PluginsAuth.User, domainEvent.OwnerId.Value),
-            RelationChanges.Add(PluginsAuth.Plugin, domainEvent.PluginId.Value, Parent, PluginsAuth.StorageServer, domainEvent.ServerId.Value)
-        ]));
+        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn,
+            _messageContext.Sequence,
+            [
+                RelationChanges.Add(PluginsAuth.Plugin, domainEvent.PluginId.Value, Owner, PluginsAuth.User, domainEvent.OwnerId.Value),
+                RelationChanges.Add(PluginsAuth.Plugin, domainEvent.PluginId.Value, Parent, PluginsAuth.StorageServer, domainEvent.ServerId.Value)
+            ]));
     }
 }

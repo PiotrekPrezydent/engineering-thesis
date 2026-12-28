@@ -29,17 +29,20 @@ public class RelationTupleRepository : IRelationTupleRepository
         await _context.RelationTuples.AddAsync(tuple);
     }
 
-    public void Remove(RelationTuple tuple)
+    public async Task RemoveObjectAsync(string objectType, Guid objectId)
     {
-        _context.RelationTuples.Remove(tuple);
-    }
+        if (!await IsObjectRemovedAsync(objectType, objectId))
+            await _context.RemovedObjects.AddAsync(new RemovedObject(objectType, objectId));
 
-    public async Task RemoveByObjectAsync(string objectType, Guid objectId)
-    {
         var key = objectId.ToString();
         var tuples = await GetCurrentAsync(t =>
             (t.ObjectType == objectType && t.ObjectId == key) || (t.SubjectType == objectType && t.SubjectId == key));
         _context.RelationTuples.RemoveRange(tuples);
+    }
+
+    public async Task<bool> IsObjectRemovedAsync(string objectType, Guid objectId)
+    {
+        return await _context.RemovedObjects.FindAsync(objectType, objectId.ToString()) is not null;
     }
 
     // several changes may share one save: the local tuples have the ones added in it and not the ones removed in it

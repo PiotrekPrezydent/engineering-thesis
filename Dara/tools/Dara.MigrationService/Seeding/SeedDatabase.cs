@@ -241,8 +241,10 @@ public sealed class SeedDatabase
     {
         foreach (var change in changes)
         {
-            _contexts.Authorization.RelationTuples.Add(RelationTuple.Create(_graph, change.ObjectType, change.ObjectId, change.Relation!,
-                new SubjectReference(change.SubjectType!, change.SubjectId!.Value)));
+            var tuple = RelationTuple.Create(_graph, change.ObjectType, change.ObjectId, change.Relation!,
+                new SubjectReference(change.SubjectType!, change.SubjectId!.Value));
+            tuple.Add(sourceSequence: 0);
+            _contexts.Authorization.RelationTuples.Add(tuple);
         }
     }
 

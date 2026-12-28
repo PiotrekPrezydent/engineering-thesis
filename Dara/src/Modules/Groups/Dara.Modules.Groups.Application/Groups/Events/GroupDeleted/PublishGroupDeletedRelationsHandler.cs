@@ -10,17 +10,21 @@ namespace Dara.Modules.Groups.Application.Groups.Events.GroupDeleted;
 public class PublishGroupDeletedRelationsHandler : IDomainEventNotificationHandler<GroupDeletedNotification>
 {
     private readonly IEventBus _eventBus;
+    private readonly IOutboxMessageContext _messageContext;
 
-    public PublishGroupDeletedRelationsHandler(IEventBus eventBus)
+    public PublishGroupDeletedRelationsHandler(IEventBus eventBus, IOutboxMessageContext messageContext)
     {
         _eventBus = eventBus;
+        _messageContext = messageContext;
     }
 
     public async Task HandleAsync(GroupDeletedNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn, [
-            RelationChanges.RemoveObject(GroupsAuth.Group, domainEvent.GroupId.Value)
-        ]));
+        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn,
+            _messageContext.Sequence,
+            [
+                RelationChanges.RemoveObject(GroupsAuth.Group, domainEvent.GroupId.Value)
+            ]));
     }
 }

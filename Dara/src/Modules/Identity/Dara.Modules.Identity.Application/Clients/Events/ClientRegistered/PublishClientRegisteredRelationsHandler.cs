@@ -10,10 +10,12 @@ namespace Dara.Modules.Identity.Application.Clients.Events.ClientRegistered;
 public class PublishClientRegisteredRelationsHandler : IDomainEventNotificationHandler<ClientRegisteredNotification>
 {
     private readonly IEventBus _eventBus;
+    private readonly IOutboxMessageContext _messageContext;
 
-    public PublishClientRegisteredRelationsHandler(IEventBus eventBus)
+    public PublishClientRegisteredRelationsHandler(IEventBus eventBus, IOutboxMessageContext messageContext)
     {
         _eventBus = eventBus;
+        _messageContext = messageContext;
     }
 
     public async Task HandleAsync(ClientRegisteredNotification notification)
@@ -30,6 +32,7 @@ public class PublishClientRegisteredRelationsHandler : IDomainEventNotificationH
                 RelationChanges.Add(IdentityAuth.Client, clientId, ControlledBy, IdentityAuth.User, userId)
             ];
 
-        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn, changes));
+        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn,
+            _messageContext.Sequence, changes));
     }
 }

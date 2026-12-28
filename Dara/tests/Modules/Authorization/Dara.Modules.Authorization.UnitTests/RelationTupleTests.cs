@@ -10,7 +10,7 @@ namespace Dara.Modules.Authorization.UnitTests;
 
 public class RelationTupleTests
 {
-    private static readonly RelationGraph Graph = Create();
+    private static readonly RelationGraph Graph = TestGraph.Create();
     private static readonly Guid ObjectId = Guid.NewGuid(), SubjectId = Guid.NewGuid();
 
     [Fact]
@@ -71,14 +71,49 @@ public class RelationTupleTests
         Assert.Equal(("client", SubjectId.ToString(), null), (revoked.SubjectType, revoked.SubjectId, revoked.SubjectRelation));
     }
 
+    // the changes of a module can come in another order than it made them
+    [Fact]
+    public void OlderChangeOfTheModuleDoesNotUndoALaterOne()
+    {
+        var added = Create(Folder, Viewer, Client);
+        added.Add(sourceSequence: 7);
+        added.Remove(sourceSequence: 6);
+        Assert.True(added.IsActive);
+
+        var removed = Create(Folder, Viewer, Client);
+        removed.Remove(sourceSequence: 7);
+        removed.Add(sourceSequence: 6);
+        Assert.False(removed.IsActive);
+    }
+
+    [Fact]
+    public void ChangesOfOneEventAreMadeOneAfterAnother()
+    {
+        var tuple = Create(Folder, Viewer, Client);
+
+        tuple.Remove(sourceSequence: 7);
+        tuple.Add(sourceSequence: 7);
+
+        Assert.True(tuple.IsActive);
+    }
+
     // saved earlier by an event of a module, so it raised no event of its own
     private static RelationTuple Existing(RelationName relation)
     {
-        return RelationTuple.Create(Graph, Folder.Value, ObjectId, relation.Value, new SubjectReference(Client.Value, SubjectId));
+        var tuple = Create(Folder, relation, Client);
+        tuple.Add(sourceSequence: 1);
+        return tuple;
     }
 
     private static RelationTuple Grant(ResourceType resource, RelationName relation, ResourceType subject, bool managesAccess = true)
     {
-        return RelationTuple.Grant(Graph, resource.Value, ObjectId, relation.Value, new SubjectReference(subject.Value, SubjectId), managesAccess);
+        var tuple = Create(resource, relation, subject);
+        tuple.Grant(Graph, managesAccess);
+        return tuple;
+    }
+
+    private static RelationTuple Create(ResourceType resource, RelationName relation, ResourceType subject)
+    {
+        return RelationTuple.Create(Graph, resource.Value, ObjectId, relation.Value, new SubjectReference(subject.Value, SubjectId));
     }
 }

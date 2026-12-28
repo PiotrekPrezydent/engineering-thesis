@@ -1,6 +1,6 @@
 namespace Dara.Modules.Authorization.Domain.RelationTuples.Rules;
 
-// only a tuple that exists can be revoked
+// only a tuple that gives a permission now can be revoked
 public class RelationMustBeEstablishedRule : IBusinessRule
 {
     private readonly RelationTuple? _tuple;
@@ -14,6 +14,6 @@ public class RelationMustBeEstablishedRule : IBusinessRule
 
     public bool IsBroken()
     {
-        return _tuple is null;
+        return _tuple is not { IsActive: true };
     }
 }

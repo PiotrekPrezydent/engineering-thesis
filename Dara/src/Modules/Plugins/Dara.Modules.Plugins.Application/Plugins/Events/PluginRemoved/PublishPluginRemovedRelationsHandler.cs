@@ -9,17 +9,21 @@ namespace Dara.Modules.Plugins.Application.Plugins.Events.PluginRemoved;
 public class PublishPluginRemovedRelationsHandler : IDomainEventNotificationHandler<PluginRemovedNotification>
 {
     private readonly IEventBus _eventBus;
+    private readonly IOutboxMessageContext _messageContext;
 
-    public PublishPluginRemovedRelationsHandler(IEventBus eventBus)
+    public PublishPluginRemovedRelationsHandler(IEventBus eventBus, IOutboxMessageContext messageContext)
     {
         _eventBus = eventBus;
+        _messageContext = messageContext;
     }
 
     public async Task HandleAsync(PluginRemovedNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn, [
-            RelationChanges.RemoveObject(PluginsAuth.Plugin, domainEvent.PluginId.Value)
-        ]));
+        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn,
+            _messageContext.Sequence,
+            [
+                RelationChanges.RemoveObject(PluginsAuth.Plugin, domainEvent.PluginId.Value)
+            ]));
     }
 }

@@ -29,9 +29,13 @@ public class GrantRelationCommandHandler : ICommandHandler<GrantRelationCommand>
             && _graph.FindGrantPermission(objectType, relation) is not null
             && await new AccessEvaluator(_graph, _tupleReader).ManagesAccessAsync(command.CallerId, objectType, command.ObjectId, relation);
 
-        var tuple = RelationTuple.Grant(_graph, objectType, command.ObjectId, relation, subject, managesAccess);
-
-        if (await _tuples.FindAsync(objectType, command.ObjectId, relation, subject) is null)
+        var tuple = await _tuples.FindAsync(objectType, command.ObjectId, relation, subject);
+        if (tuple is null)
+        {
+            tuple = RelationTuple.Create(_graph, objectType, command.ObjectId, relation, subject);
             await _tuples.AddAsync(tuple);
+        }
+
+        tuple.Grant(_graph, managesAccess);
     }
 }

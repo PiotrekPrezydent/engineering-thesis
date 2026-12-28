@@ -38,7 +38,6 @@ public class RevokeRelationCommandHandler : ICommandHandler<RevokeRelationComman
         Check(new RelationMustBeEstablishedRule(tuple));
 
         tuple!.Revoke(_graph, managesAccess);
-        _tuples.Remove(tuple);
     }
 
     private static void Check(IBusinessRule rule)

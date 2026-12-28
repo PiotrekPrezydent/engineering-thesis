@@ -11,18 +11,22 @@ namespace Dara.Modules.Groups.Application.Groups.Events.GroupCreated;
 public class PublishGroupCreatedRelationsHandler : IDomainEventNotificationHandler<GroupCreatedNotification>
 {
     private readonly IEventBus _eventBus;
+    private readonly IOutboxMessageContext _messageContext;
 
-    public PublishGroupCreatedRelationsHandler(IEventBus eventBus)
+    public PublishGroupCreatedRelationsHandler(IEventBus eventBus, IOutboxMessageContext messageContext)
     {
         _eventBus = eventBus;
+        _messageContext = messageContext;
     }
 
     public async Task HandleAsync(GroupCreatedNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn, [
-            RelationChanges.Add(GroupsAuth.Group, domainEvent.GroupId.Value, Owner, GroupsAuth.Member, domainEvent.OwnerId.Value),
-            RelationChanges.Add(GroupsAuth.Group, domainEvent.GroupId.Value, Member, GroupsAuth.Member, domainEvent.OwnerId.Value)
-        ]));
+        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn,
+            _messageContext.Sequence,
+            [
+                RelationChanges.Add(GroupsAuth.Group, domainEvent.GroupId.Value, Owner, GroupsAuth.Member, domainEvent.OwnerId.Value),
+                RelationChanges.Add(GroupsAuth.Group, domainEvent.GroupId.Value, Member, GroupsAuth.Member, domainEvent.OwnerId.Value)
+            ]));
     }
 }

@@ -33,7 +33,7 @@ public class GetResourceRelationsQueryHandler : IQueryHandler<GetResourceRelatio
 
         var resourceId = query.ResourceId.ToString();
         var tuples = await _readModel.Query<RelationTuple>()
-            .Where(t => t.ObjectType == resourceType && t.ObjectId == resourceId)
+            .Where(t => t.ObjectType == resourceType && t.ObjectId == resourceId && t.IsActive)
             .OrderBy(t => t.Relation).ThenBy(t => t.SubjectType).ThenBy(t => t.SubjectId)
             .ToListAsync();
 

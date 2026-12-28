@@ -4,10 +4,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Authorization.Infrastructure.Persistence;
 
-// only the relation tuples; the relation graph that gives them a meaning is in memory
+// only the relation tuples and the objects that have none any more; the relation graph that gives them a meaning is in memory
 public class AuthorizationContext : ModuleContextBase
 {
     public DbSet<RelationTuple> RelationTuples { get; set; }
+    public DbSet<RemovedObject> RemovedObjects { get; set; }
 
     public AuthorizationContext(DbContextOptions options) : base(options)
     {

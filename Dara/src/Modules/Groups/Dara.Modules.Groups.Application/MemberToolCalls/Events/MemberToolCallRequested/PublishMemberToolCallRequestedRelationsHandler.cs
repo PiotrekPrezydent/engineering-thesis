@@ -11,10 +11,12 @@ namespace Dara.Modules.Groups.Application.MemberToolCalls.Events.MemberToolCallR
 public class PublishMemberToolCallRequestedRelationsHandler : IDomainEventNotificationHandler<MemberToolCallRequestedNotification>
 {
     private readonly IEventBus _eventBus;
+    private readonly IOutboxMessageContext _messageContext;
 
-    public PublishMemberToolCallRequestedRelationsHandler(IEventBus eventBus)
+    public PublishMemberToolCallRequestedRelationsHandler(IEventBus eventBus, IOutboxMessageContext messageContext)
     {
         _eventBus = eventBus;
+        _messageContext = messageContext;
     }
 
     public async Task HandleAsync(MemberToolCallRequestedNotification notification)
@@ -29,6 +31,7 @@ public class PublishMemberToolCallRequestedRelationsHandler : IDomainEventNotifi
         if (domainEvent.AgentRunId is { } agentRunId)
             changes.Add(RelationChanges.Add(GroupsAuth.MemberToolCall, toolCallId, Parent, GroupsAuth.AgentRun, agentRunId.Value));
 
-        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn, changes));
+        await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn,
+            _messageContext.Sequence, changes));
     }
 }
