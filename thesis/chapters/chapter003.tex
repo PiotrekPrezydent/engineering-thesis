@@ -231,7 +231,7 @@ Właściciel dodaje wtyczkę, przesyłając w~panelu plik \texttt{.dll}. Serwer 
 
 Aplikacja kliencka pełni rolę środowiska wykonawczego. Gdy użytkownik zainstaluje wtyczkę na swoim urządzeniu, aplikacja pobiera plik przez interfejs serwera centralnego, sprawdza jego skrót SHA-256 i~ładuje bibliotekę z~użyciem osobnego kontekstu \texttt{AssemblyLoadContext} dla każdego wydania. Kontekst można zwolnić, a~wtedy wtyczkę da się odinstalować lub zastąpić nowym wydaniem bez ponownego uruchomienia aplikacji. Funkcja wywoływana jest za pomocą mechanizmu refleksji, a~jej wynik zamieniany na format JSON i~odsyłany na serwer. Wywołanie funkcji, którą użytkownik wyłączył, aplikacja odrzuca.
 
-Kontekst ładowania rozdziela wersje bibliotek, ale nie ogranicza uprawnień kodu~\cite{microsoft2026alcapi}. Zaprojektowano zatem dwa tryby pracy: w~procesie aplikacji oraz w~osobnym procesie, z~którym aplikacja komunikuje się przez potok nazwany. Drugi z~nich chroni aplikację przed awarią wtyczki i~pozwala ją przerwać, gdy przestanie odpowiadać. Żaden z~trybów nie jest jednak środowiskiem izolowanym, co wynika z~przyjętego w~podrozdziale~\ref{subsec:ograniczenia} modelu zaufania.
+Kontekst ładowania rozdziela wersje bibliotek, ale nie ogranicza uprawnień kodu~\cite{microsoft2026alcapi}. Zaprojektowano zatem dwa tryby pracy: w~procesie aplikacji oraz w~osobnym procesie, z~którym aplikacja komunikuje się przez potok nazwany. Drugi z~nich chroni aplikację przed awarią wtyczki, ale nie przerywa funkcji, która przestała odpowiadać. Żaden z~trybów nie jest jednak środowiskiem izolowanym, co wynika z~przyjętego w~podrozdziale~\ref{subsec:ograniczenia} modelu zaufania.
 
 \subsection{Serwer plików wtyczek}
 \label{subsec:serwer_plikow}

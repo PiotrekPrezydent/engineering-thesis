@@ -6,7 +6,7 @@ Podręcznik prowadzi przez kolejne czynności: od zalogowania, przez podłączen
 
 \section{Logowanie}
 \label{sec:podrecznik_logowanie}
-Po otwarciu adresu serwera należy wpisać nazwę konta (\textit{Login}) i~hasło (\textit{Password}), a~następnie wybrać \textit{Sign in}. Konta nie można założyć samodzielnie w~panelu. Pierwsze powstaje podczas wdrożenia, które opisuje załącznik~\ref{cha:wdrozenie}.
+Po otwarciu adresu serwera należy wpisać nazwę konta (\textit{Login}) i~hasło (\textit{Password}), a~następnie wybrać \textit{Sign in}. Konta nie można założyć samodzielnie w~panelu. Pierwsze powstaje podczas wdrożenia, które opisuje załącznik~\ref{cha:wdrozenie}. Prototyp nie ma narzędzia do zakładania następnych: poza pierwszym istnieją tylko konta z~danych przykładowych dla środowiska deweloperskiego.
 
 Menu po lewej stronie prowadzi do grup (\textit{Groups}), urządzeń i~innych programów korzystających z~konta (\textit{Clients}), wtyczek (\textit{Plugins}), serwerów plików (\textit{Storage}), innych użytkowników (\textit{Users}), uprawnień (\textit{Access}) oraz ustawień konta (\textit{Account}). Przycisk \textit{Log out} kończy sesję.
 
@@ -45,7 +45,7 @@ Polecenia wydaje się w~grupie, a~plan może obejmować tylko urządzenia, któr
 	\item W~konsoli urządzenia wpisać \texttt{group join}, identyfikator grupy i~kod dołączenia, oddzielone spacjami.
 \end{enumerate}
 
-Inna osoba dołącza do grupy w~panelu. W~widoku \textit{Groups} wpisuje otrzymany identyfikator i~kod, a~następnie wybiera \textit{Join group}. Kod dołączenia warto przekazywać tylko zaufanym osobom. Jeżeli trafił w~niepowołane ręce, właściciel grupy tworzy nowy przyciskiem \textit{New join code}. Może też usunąć członka (\textit{Remove}), a~każdy inny członek może sam opuścić grupę (\textit{Leave group}). Oba zdarzenia widać w~rozmowie grupy.
+Inna osoba, która ma już konto na tym serwerze, dołącza do grupy w~panelu. W~widoku \textit{Groups} wpisuje otrzymany identyfikator i~kod, a~następnie wybiera \textit{Join group}. Kod dołączenia warto przekazywać tylko zaufanym osobom. Jeżeli trafił w~niepowołane ręce, właściciel grupy tworzy nowy przyciskiem \textit{New join code}. Może też usunąć członka (\textit{Remove}), a~każdy inny członek może sam opuścić grupę (\textit{Leave group}). Oba zdarzenia widać w~rozmowie grupy.
 
 \section{Polecenie i~decyzja o~planie}
 \label{sec:podrecznik_polecenie}
@@ -69,7 +69,7 @@ Odrzuconego planu nie można poprawić. Należy wysłać nowe polecenie, sformu�
 
 \section{Wynik polecenia}
 \label{sec:podrecznik_wynik}
-Stany kroków zmieniają się w~panelu na bieżąco. Po ostatnim z~nich pod planem pojawia się odpowiedź, a~przebieg otrzymuje stan \textit{Completed}. Przycisk \textit{Details} otwiera stronę z~pełnym zapisem (rys.~\ref{fig:podrecznik_wynik}). Przy każdym kroku można tam sprawdzić przesłane argumenty (\textit{Arguments sent}) i~zwrócony wynik (\textit{Result}). Te same kroki wypisuje konsola urządzenia, które je wykonało (rys.~\ref{fig:podrecznik_konsola}).
+Stany kroków zmieniają się w~panelu na bieżąco. Po ostatnim z~nich pod planem pojawia się odpowiedź, a~przebieg otrzymuje stan \textit{Completed}. Jeżeli krok się nie powiedzie, przebieg kończy się stanem \textit{Failed}, a~przy planie widać przyczynę. Następne kroki nie są wtedy wykonywane, ale skutki wcześniejszych pozostają. Przycisk \textit{Details} otwiera stronę z~pełnym zapisem (rys.~\ref{fig:podrecznik_wynik}). Przy każdym kroku można tam sprawdzić przesłane argumenty (\textit{Arguments sent}) i~zwrócony wynik (\textit{Result}). Te same kroki wypisuje konsola urządzenia, które je wykonało (rys.~\ref{fig:podrecznik_konsola}).
 
 \begin{figure}[htbp]
 	\centering
