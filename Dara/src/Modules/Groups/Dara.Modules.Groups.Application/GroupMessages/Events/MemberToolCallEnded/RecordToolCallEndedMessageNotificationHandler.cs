@@ -9,7 +9,7 @@ using Dara.Modules.Groups.Domain.MemberToolCalls;
 
 namespace Dara.Modules.Groups.Application.GroupMessages.Events.MemberToolCallEnded;
 
-// well or badly; the executor is the author, the server when the call had no answer in time
+// well or badly; the executor is the author, the server when it ended the call itself, after its time or with its run
 public class RecordToolCallEndedMessageNotificationHandler : IDomainEventNotificationHandler<MemberToolCallEndedNotification>
 {
     private readonly IInternalCommandScheduler _commandScheduler;
@@ -22,7 +22,9 @@ public class RecordToolCallEndedMessageNotificationHandler : IDomainEventNotific
     public async Task HandleAsync(MemberToolCallEndedNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        MessageAuthor author = domainEvent.Status == MemberToolCallStatus.TimedOut ? new ServerAuthor() : new MemberAuthor(domainEvent.MemberId);
+        MessageAuthor author = domainEvent.Status is MemberToolCallStatus.TimedOut or MemberToolCallStatus.Cancelled
+            ? new ServerAuthor()
+            : new MemberAuthor(domainEvent.MemberId);
 
         await _commandScheduler.EnqueueAsync(new RecordGroupMessageCommand(notification.NotificationId, domainEvent.GroupId.Value,
             MessageChannel.Agent, author, new ToolCallEnded(domainEvent.ToolCallId)));
