@@ -42,6 +42,7 @@ public static class GroupsProblems
             .Rule<ToolCallMustBeWaitingRule>(StatusCodes.Status409Conflict, GroupsErrorCodes.ToolCallNotAwaiting)
             .Rule<ApiKeyInUseCannotBeRemovedRule>(StatusCodes.Status409Conflict, GroupsErrorCodes.AgentApiKeyInUse)
             .Exception<UnknownModelProviderException>(StatusCodes.Status400BadRequest, GroupsErrorCodes.UnknownModelProvider)
+            .Exception<EndpointNotAcceptedException>(StatusCodes.Status400BadRequest, GroupsErrorCodes.EndpointNotAccepted)
             // a client right after its registration, before groups know it; it tries again shortly, without Retry-After
             .Exception<MemberNotYetRegisteredException>(StatusCodes.Status409Conflict, GroupsErrorCodes.MemberNotReady);
     }

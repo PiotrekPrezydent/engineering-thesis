@@ -30,6 +30,9 @@ public class ChangeAgentConfigurationCommandHandler : ICommandHandler<ChangeAgen
             command.ModelName, AgentConfigurationInput.ToApiKeyId(command.ApiKeyId), endpoint, command.SystemPrompt);
         _providers.EnsureKnown(command.ProviderName);
         if (endpoint is not null)
+        {
+            _providers.EnsureAcceptsEndpoint(command.ProviderName);
             _outbound.EnsureMayBeSaved(endpoint);
+        }
     }
 }

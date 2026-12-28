@@ -33,6 +33,8 @@ public class OpenAiChatClientProvider : IChatClientProvider
 
     public bool RequiresCredentials => false;
 
+    public bool AcceptsEndpoint => true;
+
     public IChatClient Create(string? apiKey, string modelName, Uri? endpoint)
     {
         if (string.IsNullOrWhiteSpace(modelName))

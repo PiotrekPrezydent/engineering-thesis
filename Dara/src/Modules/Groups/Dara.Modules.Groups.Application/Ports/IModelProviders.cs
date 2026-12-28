@@ -5,4 +5,7 @@ public interface IModelProviders
 {
     // throws UnknownModelProviderException
     void EnsureKnown(string providerName);
+
+    // throws EndpointNotAcceptedException when the provider answers only at its own address
+    void EnsureAcceptsEndpoint(string providerName);
 }

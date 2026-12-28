@@ -11,5 +11,8 @@ public interface IChatClientProvider
     // false for a provider that can work without an api key (servers compatible with openai)
     bool RequiresCredentials => true;
 
+    // true for a provider that also reaches an own model server
+    bool AcceptsEndpoint => false;
+
     IChatClient Create(string? apiKey, string modelName, Uri? endpoint);
 }

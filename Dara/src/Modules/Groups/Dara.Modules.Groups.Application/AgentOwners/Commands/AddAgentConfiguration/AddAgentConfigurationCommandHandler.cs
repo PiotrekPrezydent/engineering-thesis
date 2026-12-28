@@ -34,7 +34,10 @@ public class AddAgentConfigurationCommandHandler : ICommandHandler<AddAgentConfi
             AgentConfigurationInput.ToApiKeyId(command.ApiKeyId), AgentConfigurationInput.ToEndpoint(command.Endpoint), command.SystemPrompt);
         _providers.EnsureKnown(configuration.ProviderName);
         if (configuration.Endpoint is { } endpoint)
+        {
+            _providers.EnsureAcceptsEndpoint(configuration.ProviderName);
             _outbound.EnsureMayBeSaved(endpoint);
+        }
 
         return configuration.Id.Value;
     }

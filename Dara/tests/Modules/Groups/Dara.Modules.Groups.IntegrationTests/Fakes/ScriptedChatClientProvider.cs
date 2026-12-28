@@ -16,6 +16,9 @@ public class ScriptedChatClientProvider : IChatClientProvider
 
     public string ProviderName => GoogleChatClientProvider.Name;
 
+    // unlike the real one, so a test with one provider can also save an endpoint
+    public bool AcceptsEndpoint => true;
+
     public ScriptedPlanningChatClient Client { get; }
 
     public IReadOnlyList<(string? ApiKey, string ModelName, Uri? Endpoint)> CreatedClients

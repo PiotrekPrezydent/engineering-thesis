@@ -142,7 +142,7 @@ else
         <div class="field">
             <label for="configuration-endpoint">Endpoint (optional)</label>
             <input id="configuration-endpoint" class="input mono" @bind="configurationEndpoint" @bind:event="oninput" placeholder="http://localhost:11434/v1" autocomplete="off" />
-            <span class="help">Only for openai: the address of a model server with the same api, empty uses OpenAI itself. google ignores it. An address of a private network, also localhost, works only when the administrator of the server allows it.</span>
+            <span class="help">Only for openai: the address of a model server with the same api, empty uses OpenAI itself. The server refuses an endpoint with google. An address of a private network, also localhost, works only when the administrator of the server allows it.</span>
         </div>
         <div class="field wide">
             <label for="configuration-prompt">System prompt (optional)</label>

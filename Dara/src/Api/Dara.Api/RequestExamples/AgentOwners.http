@@ -26,7 +26,8 @@ Content-Type: application/json
 GET {{host}}/users/{{userId}}/agent-configurations
 
 ### a new configuration with a key; 201 with { agentConfigurationId }; a key of another provider 400, a provider the server
-### does not have 400 unknown_model_provider, a field above AgentSettingsLimits 400
+### does not have 400 unknown_model_provider, an endpoint with a provider other than openai 400 endpoint_not_accepted, a field
+### above AgentSettingsLimits 400
 POST {{host}}/users/{{userId}}/agent-configurations
 Content-Type: application/json
 

@@ -22,6 +22,8 @@ public static class GroupsErrorCodes
     public const string TooManyRunsPlanning = "too_many_runs_planning";
     // 400, an api key or an agent configuration names a provider the server does not have
     public const string UnknownModelProvider = "unknown_model_provider";
+    // 400, an agent configuration has an endpoint, but its provider answers only at its own address
+    public const string EndpointNotAccepted = "endpoint_not_accepted";
     // 409, an agent configuration still uses the api key
     public const string AgentApiKeyInUse = "agent_api_key_in_use";
 
