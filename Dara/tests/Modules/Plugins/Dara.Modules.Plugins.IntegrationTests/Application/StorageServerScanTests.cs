@@ -2,6 +2,8 @@ using System.Text;
 using Dara.Modules.Plugins.Application.FileStorageServers.Commands.ChangeStorageServer;
 using Dara.Modules.Plugins.Application.FileStorageServers.Commands.RegisterStorageServer;
 using Dara.Modules.Plugins.Application.FileStorageServers.Commands.RequestStorageServerScan;
+using Dara.Modules.Plugins.Application.FileStorageServers.Queries.Dtos;
+using Dara.Modules.Plugins.Application.FileStorageServers.Queries.GetStorageServerScan;
 using Dara.Modules.Plugins.Application.Plugins.Commands.RemovePlugin;
 using Dara.Modules.Plugins.Application.Plugins.Queries.Dtos;
 using Dara.Modules.Plugins.Domain.Common;
@@ -125,6 +127,148 @@ public class StorageServerScanTests
         Assert.Equal(["door", "lamp", "radio"], (await GetPluginsAsync(host, serverId)).Select(p => p.Name));
     }
 
+    [Fact]
+    public async Task FileThatCannotBeAPluginIsShownWithAReasonAndReadOnce()
+    {
+        await using var host = await PluginsModuleHost.StartAsync(Scenario.Token, WithoutCooldown);
+        host.Files.Put(Url, "broken.dll", [1, 2, 3]);
+        var (_, serverId) = await RegisterAsync(host);
+
+        await ScanAsync(host, serverId);
+
+        var refused = Assert.Single((await GetScanAsync(host, serverId)).RefusedFiles);
+        Assert.Equal("broken.dll", refused.FileKey);
+        Assert.NotEmpty(refused.Reason);
+        Assert.Single(host.Files.Opened, $"{Url}/broken.dll");
+    }
+
+    [Fact]
+    public async Task RefusedFileIsTriedAgainWhenItChanges()
+    {
+        await using var host = await PluginsModuleHost.StartAsync(Scenario.Token, WithoutCooldown);
+        host.Files.Put(Url, "lamp.dll", [1, 2, 3]);
+        var (_, serverId) = await RegisterAsync(host);
+
+        host.Files.Put(Url, "lamp.dll", Lamp);
+        await ScanAsync(host, serverId);
+
+        Assert.Equal(["lamp"], (await GetPluginsAsync(host, serverId)).Select(p => p.Name));
+        Assert.Empty((await GetScanAsync(host, serverId)).RefusedFiles);
+    }
+
+    [Fact]
+    public async Task RefusedFileThatIsGoneIsNotShownAnyMore()
+    {
+        await using var host = await PluginsModuleHost.StartAsync(Scenario.Token, WithoutCooldown);
+        host.Files.Put(Url, "broken.dll", [1, 2, 3]);
+        var (_, serverId) = await RegisterAsync(host);
+
+        host.Files.Remove(Url, "broken.dll");
+        await ScanAsync(host, serverId);
+
+        Assert.Empty((await GetScanAsync(host, serverId)).RefusedFiles);
+    }
+
+    // the first scan takes only bad files
+    [Fact]
+    public async Task ManyBadFilesDoNotKeepAGoodOneOut()
+    {
+        var settings = new Dictionary<string, string?>(WithoutCooldown) { ["Modules:Plugins:MaxImportsPerScan"] = "2" };
+        await using var host = await PluginsModuleHost.StartAsync(Scenario.Token, settings);
+        foreach (var number in new byte[] { 1, 2, 3 })
+            host.Files.Put(Url, $"broken-{number}.dll", [number]);
+        host.Files.Put(Url, "radio.dll", Radio);
+
+        var (_, serverId) = await RegisterAsync(host);
+        await ScanAsync(host, serverId);
+
+        Assert.Equal(["radio"], (await GetPluginsAsync(host, serverId)).Select(p => p.Name));
+    }
+
+    // it may be a good plugin, so it is not refused
+    [Fact]
+    public async Task FileTheServerCannotGiveNowWaitsForTheNextScan()
+    {
+        await using var host = await PluginsModuleHost.StartAsync(Scenario.Token, WithoutCooldown);
+        host.Files.Put(Url, "lamp.dll", Lamp);
+        host.Files.UnavailableFile = $"{Url}/lamp.dll";
+
+        var (_, serverId) = await RegisterAsync(host);
+        var scan = await GetScanAsync(host, serverId);
+        Assert.Empty(scan.RefusedFiles);
+        Assert.Equal(1, scan.WaitingFileCount);
+
+        host.Files.UnavailableFile = null;
+        await ScanAsync(host, serverId);
+        Assert.Equal(["lamp"], (await GetPluginsAsync(host, serverId)).Select(p => p.Name));
+    }
+
+    [Fact]
+    public async Task FileTheServerNeverGivesDoesNotKeepTheNextOneOut()
+    {
+        var settings = new Dictionary<string, string?>(WithoutCooldown) { ["Modules:Plugins:MaxImportsPerScan"] = "1" };
+        await using var host = await PluginsModuleHost.StartAsync(Scenario.Token, settings);
+        host.Files.Put(Url, "lamp.dll", Lamp);
+        host.Files.Put(Url, "radio.dll", Radio);
+        host.Files.UnavailableFile = $"{Url}/lamp.dll";
+
+        var (_, serverId) = await RegisterAsync(host);
+        await ScanAsync(host, serverId);
+
+        Assert.Equal(["radio"], (await GetPluginsAsync(host, serverId)).Select(p => p.Name));
+    }
+
+    // a device downloads the copy, so a plugin without it could not be installed
+    [Fact]
+    public async Task PluginWhoseFileCannotBeCopiedIsNotAddedUntilItCan()
+    {
+        await using var host = await PluginsModuleHost.StartAsync(Scenario.Token, WithoutCooldown);
+        host.Files.Put(Url, "lamp.dll", Lamp);
+        host.Files.RefusesUploads = true;
+
+        var (_, serverId) = await RegisterAsync(host);
+        Assert.Empty(await GetPluginsAsync(host, serverId));
+        Assert.Equal(1, (await GetScanAsync(host, serverId)).WaitingFileCount);
+
+        host.Files.RefusesUploads = false;
+        await ScanAsync(host, serverId);
+        Assert.Equal(["lamp"], (await GetPluginsAsync(host, serverId)).Select(p => p.Name));
+    }
+
+    [Fact]
+    public async Task ReleaseWhoseFileCannotBeCopiedLeavesThePluginAsItWas()
+    {
+        await using var host = await PluginsModuleHost.StartAsync(Scenario.Token, WithoutCooldown);
+        host.Files.Put(Url, "lamp.dll", Lamp);
+        var (_, serverId) = await RegisterAsync(host);
+        var before = Assert.Single(await GetPluginsAsync(host, serverId));
+
+        host.Files.Put(Url, "lamp.dll", NextLamp);
+        host.Files.RefusesUploads = true;
+        await ScanAsync(host, serverId);
+
+        var after = Assert.Single(await GetPluginsAsync(host, serverId));
+        Assert.Equal((before.CurrentReleaseId, 1), (after.CurrentReleaseId, after.Releases.Count));
+    }
+
+    [Fact]
+    public async Task ResultTellsWhatTheLastScanDid()
+    {
+        await using var host = await PluginsModuleHost.StartAsync(Scenario.Token, WithoutCooldown);
+        host.Files.Put(Url, "lamp.dll", Lamp);
+        var (_, serverId) = await RegisterAsync(host);
+
+        host.Files.Put(Url, "lamp.dll", NextLamp);
+        host.Files.Put(Url, "radio.dll", Radio);
+        host.Files.Put(Url, "door.dll", Door);
+        await ScanAsync(host, serverId);
+
+        var scan = await GetScanAsync(host, serverId);
+        Assert.Equal((2, 1, 0), (scan.AddedPluginCount, scan.UpdatedPluginCount, scan.WaitingFileCount));
+        Assert.NotNull(scan.EndedAt);
+        Assert.Null(scan.FailureReason);
+    }
+
     [Theory]
     [InlineData("http://moved.example.test/bucket", null)]
     [InlineData(null, """{ "apiKey": "not-a-real-key" }""")]
@@ -163,10 +307,12 @@ public class StorageServerScanTests
         host.Files.IsDown = true;
         var (_, serverId) = await RegisterAsync(host);
         Assert.Empty(await GetPluginsAsync(host, serverId));
+        Assert.NotNull((await GetScanAsync(host, serverId)).FailureReason);
 
         host.Files.IsDown = false;
         await ScanAsync(host, serverId);
 
+        Assert.Null((await GetScanAsync(host, serverId)).FailureReason);
         Assert.Equal(["lamp"], (await GetPluginsAsync(host, serverId)).Select(p => p.Name));
     }
 
@@ -201,6 +347,11 @@ public class StorageServerScanTests
     {
         await host.ExecuteAsync(new RequestStorageServerScanCommand(serverId));
         await host.WaitForEmptyQueuesAsync();
+    }
+
+    private static async Task<StorageServerScanDto> GetScanAsync(PluginsModuleHost host, Guid serverId)
+    {
+        return (await host.QueryAsync<GetStorageServerScanQuery, StorageServerScanDto?>(new GetStorageServerScanQuery(serverId)))!;
     }
 
     // also the removed ones, by name

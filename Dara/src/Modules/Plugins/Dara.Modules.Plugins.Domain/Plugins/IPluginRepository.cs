@@ -7,6 +7,9 @@ public interface IPluginRepository : IRepository
 {
     Task AddAsync(Plugin plugin);
 
+    // the changes of the plugin are not saved
+    void Discard(Plugin plugin);
+
     Task<Plugin> GetByIdAsync(PluginId id);
 
     // removed plugins too, the name rule skips them

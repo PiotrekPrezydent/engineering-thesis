@@ -5,7 +5,7 @@ using Dara.Contracts.Notifications;
 
 namespace Dara.Clients.Sdk.Connection;
 
-// all 18 notifications of the hub as events of the client. Only a client that runs plugins (PluginHost) passes the three
+// all 19 notifications of the hub as events of the client. Only a client that runs plugins (PluginHost) passes the three
 // signals: a change of its plugins starts a synchronization of the manifest, a tool call assigned to it a reading of its
 // waiting calls, a withdrawn one a stop of that call; a Basic client passes null and only shows them
 internal sealed class HubNotifications : IAppHubClient
@@ -56,6 +56,8 @@ internal sealed class HubNotifications : IAppHubClient
     public Task OnGroupMessageReceived(GroupMessageReceivedNotification notification) => Raise(nameof(OnGroupMessageReceived), notification);
 
     public Task OnGroupAgentChanged(GroupAgentChangedNotification notification) => Raise(nameof(OnGroupAgentChanged), notification);
+
+    public Task OnStorageServerScanEnded(StorageServerScanEndedNotification notification) => Raise(nameof(OnStorageServerScanEnded), notification);
 
     public Task OnAgentRunStarted(AgentRunStartedNotification notification) => Raise(nameof(OnAgentRunStarted), notification);
 

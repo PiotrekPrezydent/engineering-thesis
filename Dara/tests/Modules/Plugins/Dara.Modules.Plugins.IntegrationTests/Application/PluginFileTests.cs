@@ -105,7 +105,7 @@ public class PluginFileTests
 
         await using (var host = await PluginsModuleHost.StartAsync(Scenario.Token, MaxFileBytes(assembly.Length - 1)))
         {
-            var refused = await Assert.ThrowsAsync<FileStorageUnavailableException>(() => OpenInstalledAsync(host, assembly));
+            var refused = await Assert.ThrowsAsync<ServerFileTooLargeException>(() => OpenInstalledAsync(host, assembly));
             Assert.Equal("The file storage server is unavailable", refused.Message);
         }
     }

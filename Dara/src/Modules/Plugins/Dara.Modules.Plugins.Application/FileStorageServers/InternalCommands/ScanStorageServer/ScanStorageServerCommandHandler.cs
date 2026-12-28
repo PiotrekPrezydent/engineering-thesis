@@ -1,17 +1,23 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.Modules.Plugins.Application.Files;
+using Dara.Modules.Plugins.Application.FileStorageServers.InternalCommands.EndStorageServerScan;
 using Dara.Modules.Plugins.Application.FileStorageServers.InternalCommands.ImportServerFile;
 using Dara.Modules.Plugins.Application.Options;
+using Dara.Modules.Plugins.Application.Releases;
 using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Domain.Plugins;
-using Dara.Modules.Plugins.Domain.Plugins.Releases;
+using Dara.Modules.Plugins.Domain.StorageServerScans;
 using Microsoft.Extensions.Logging;
 
 namespace Dara.Modules.Plugins.Application.FileStorageServers.InternalCommands.ScanStorageServer;
 
 public class ScanStorageServerCommandHandler : ICommandHandler<ScanStorageServerCommand>
 {
+    private const string UnknownTypeReason = "This type of file storage server is not supported any more";
+    private const string NoListReason = "The server gave no list of its files, check that it works and that its address and credentials are right";
+
     private readonly IFileStorageServerRepository _servers;
+    private readonly IStorageServerScanRepository _scans;
     private readonly IPluginRepository _plugins;
     private readonly ReleaseFileStorage _files;
     private readonly IInternalCommandScheduler _commandScheduler;
@@ -19,10 +25,12 @@ public class ScanStorageServerCommandHandler : ICommandHandler<ScanStorageServer
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<ScanStorageServerCommandHandler> _logger;
 
-    public ScanStorageServerCommandHandler(IFileStorageServerRepository servers, IPluginRepository plugins, ReleaseFileStorage files,
-        IInternalCommandScheduler commandScheduler, PluginsOptions options, TimeProvider timeProvider, ILogger<ScanStorageServerCommandHandler> logger)
+    public ScanStorageServerCommandHandler(IFileStorageServerRepository servers, IStorageServerScanRepository scans, IPluginRepository plugins,
+        ReleaseFileStorage files, IInternalCommandScheduler commandScheduler, PluginsOptions options, TimeProvider timeProvider,
+        ILogger<ScanStorageServerCommandHandler> logger)
     {
         _servers = servers;
+        _scans = scans;
         _plugins = plugins;
         _files = files;
         _commandScheduler = commandScheduler;
@@ -43,6 +51,7 @@ public class ScanStorageServerCommandHandler : ICommandHandler<ScanStorageServer
         }
 
         server.MarkScanned(now);
+        var scan = await StartScanAsync(server.Id, now);
 
         IReadOnlyList<StoredFile> files;
         try
@@ -53,6 +62,7 @@ public class ScanStorageServerCommandHandler : ICommandHandler<ScanStorageServer
         {
             // no retry, the next scan asks again
             _logger.LogWarning(exception, "FILE STORAGE SERVER {ServerId} WAS NOT SCANNED", command.ServerId);
+            scan.Fail(exception is UnknownFileStorageTypeException ? UnknownTypeReason : NoListReason, _timeProvider.GetUtcNow().UtcDateTime);
             return;
         }
 
@@ -60,23 +70,40 @@ public class ScanStorageServerCommandHandler : ICommandHandler<ScanStorageServer
         var ownerPlugins = await _plugins.GetByOwnerOnServerAsync(server.Id, server.OwnerId);
         var knownHashes = ownerPlugins.SelectMany(p => p.Releases).Select(r => r.Hash).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var newFiles = files.Where(IsPluginOfTheServer).Where(f => !knownHashes.Contains(f.Hash)).ToList();
-        if (newFiles.Count > _options.MaxImportsPerScan)
+        var newFiles = scan.TakeNewFiles(ToServerFiles(files), knownHashes, _options.MaxImportsPerScan);
+        if (scan.WaitingFileCount > newFiles.Count)
         {
-            _logger.LogWarning("FILE STORAGE SERVER {ServerId} HAS {FileCount} NEW FILES, THIS SCAN TAKES {MaxImports}",
-                command.ServerId, newFiles.Count, _options.MaxImportsPerScan);
+            _logger.LogWarning("FILE STORAGE SERVER {ServerId} HAS {FileCount} NEW FILES, THIS SCAN TAKES {TakenFileCount}",
+                command.ServerId, scan.WaitingFileCount, newFiles.Count);
         }
 
-        foreach (var file in newFiles.Take(_options.MaxImportsPerScan))
+        foreach (var file in newFiles)
         {
-            await _commandScheduler.EnqueueAsync(new ImportServerFileCommand(command.ServerId, file.FileKey));
+            await _commandScheduler.EnqueueAsync(new ImportServerFileCommand(command.ServerId, file.FileKey, file.Hash, file.DocumentationHash));
         }
+
+        // runs after the last import, the commands of one server keep their order
+        await _commandScheduler.EnqueueAsync(new EndStorageServerScanCommand(command.ServerId));
     }
 
-    // an uploaded file already belongs to the plugin it was uploaded for
-    private static bool IsPluginOfTheServer(StoredFile file)
+    private async Task<StorageServerScan> StartScanAsync(FileStorageServerId serverId, DateTime now)
     {
-        return file.FileKey.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
-            && !file.FileKey.StartsWith(PluginRelease.UploadsFolder, StringComparison.OrdinalIgnoreCase);
+        var scan = await _scans.FindAsync(serverId);
+        if (scan is not null)
+        {
+            scan.StartAgain(now);
+            return scan;
+        }
+
+        scan = StorageServerScan.Start(serverId, now);
+        await _scans.AddAsync(scan);
+        return scan;
+    }
+
+    // every file with the documentation that lies next to it
+    private static IEnumerable<ServerFile> ToServerFiles(IReadOnlyList<StoredFile> files)
+    {
+        var hashes = files.ToLookup(f => f.FileKey, f => f.Hash);
+        return files.Select(f => new ServerFile(f.FileKey, f.Hash, hashes[PluginDocumentationFile.KeyFor(f.FileKey)].FirstOrDefault()));
     }
 }

@@ -21,6 +21,16 @@ public class PluginRepository : IPluginRepository
         await _context.Plugins.AddAsync(plugin);
     }
 
+    // the plugin goes first: asking for its entry finds the new release and documentation, so they are let go as well
+    public void Discard(Plugin plugin)
+    {
+        _context.Entry(plugin).State = EntityState.Detached;
+        foreach (var part in plugin.Releases.Cast<object>().Concat(plugin.Documentations).ToList())
+        {
+            _context.Entry(part).State = EntityState.Detached;
+        }
+    }
+
     public async Task<Plugin> GetByIdAsync(PluginId id)
     {
         return await Plugins().SingleOrDefaultAsync(p => p.Id == id) ?? throw new EntityNotFoundException("Plugin", id);

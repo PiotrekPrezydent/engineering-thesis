@@ -1,0 +1,48 @@
+@* how the last scan of a storage server went and the files of the server that cannot be plugins *@
+@if (Scan.StartedAt is not { } startedAt)
+{
+    <p class="muted">There is no scan result yet.</p>
+}
+else
+{
+    <dl class="facts">
+        <dt>Last scan</dt>
+        <dd>@(Scan.EndedAt is { } endedAt ? $"{(Scan.FailureReason is null ? "ended" : "failed")} {Time(endedAt)}" : $"running since {Time(startedAt)}")</dd>
+        @if (Scan.FailureReason is not null)
+        {
+            <dt>Reason</dt><dd>@Scan.FailureReason</dd>
+        }
+        <dt>Plugins added</dt><dd>@Scan.AddedPluginCount</dd>
+        <dt>New releases</dt><dd>@Scan.UpdatedPluginCount</dd>
+        @if (Scan.WaitingFileCount > 0)
+        {
+            <dt>Files left</dt>
+            <dd>@Scan.WaitingFileCount@(Scan.EndedAt is not null && Scan.FailureReason is null ? ", the next scan tries them" : "")</dd>
+        }
+    </dl>
+}
+@if (Scan.RefusedFiles.Count > 0)
+{
+    <details class="fn-card">
+        <summary>Files that cannot be plugins: @Scan.RefusedFiles.Count</summary>
+        <p class="muted">A scan skips such a file until the file, its name or its documentation changes.</p>
+        <table class="compact">
+            <thead><tr><th>File</th><th>Reason</th></tr></thead>
+            <tbody>
+                @foreach (var file in Scan.RefusedFiles)
+                {
+                    <tr>
+                        <td><code>@file.FileKey</code></td>
+                        <td>@file.Reason</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </details>
+}
+
+@code {
+    [Parameter, EditorRequired] public StorageServerScanResponse Scan { get; set; } = default!;
+
+    private static string Time(DateTime time) => time.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+}

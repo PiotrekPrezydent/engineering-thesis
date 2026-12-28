@@ -31,7 +31,7 @@ public sealed class MetadataPluginAssemblyReader : IPluginAssemblyReader
         // IndexOutOfRange, ...), so each of them is about the file
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            return Rejected($"the file cannot be read: {exception.Message}");
+            return Rejected("the file cannot be read, its metadata is broken");
         }
     }
 
@@ -44,9 +44,9 @@ public sealed class MetadataPluginAssemblyReader : IPluginAssemblyReader
         {
             assembly = context.LoadFromByteArray(bytes);
         }
-        catch (BadImageFormatException exception)
+        catch (BadImageFormatException)
         {
-            return Rejected($"the file is not a .NET assembly: {exception.Message}");
+            return Rejected("the file is not a .NET assembly");
         }
 
         var name = assembly.GetName().Name!;

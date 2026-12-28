@@ -32,5 +32,6 @@ public static class HubEventSubscriptions
         eventBus.Subscribe(new PlanStepStatusChangedHubHandler(queue));
         eventBus.Subscribe(new AgentRunEndedHubHandler(queue));
         eventBus.Subscribe(new ClientPluginsChangedHubHandler(queue));
+        eventBus.Subscribe(new StorageServerScanEndedHubHandler(queue));
     }
 }

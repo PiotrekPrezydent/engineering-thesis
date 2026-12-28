@@ -27,6 +27,9 @@ public interface IAppHubClient
     // to the client itself
     Task OnClientPluginsChanged(ClientPluginsChangedNotification notification);
 
+    // to the owner of the server
+    Task OnStorageServerScanEnded(StorageServerScanEndedNotification notification);
+
     // to the author of the prompt and the participants of the run
     Task OnAgentRunStarted(AgentRunStartedNotification notification);
 

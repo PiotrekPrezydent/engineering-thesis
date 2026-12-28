@@ -19,6 +19,7 @@ public sealed class StorageServerCommands(ActingContext acting, ConsolePrompt pr
         new("server change", "server change <serverId> [--name n] [--url u] [--auth]",
             "changes a file server; --auth asks for a new auth config", ChangeAsync),
         new("server scan", "server scan <serverId>", "looks for new plugin files on a file server of the account", ScanAsync),
+        new("server scan show", "server scan show <serverId>", "the result of the last scan and the files that cannot be plugins", ShowScanAsync),
         new("server remove", "server remove <serverId> [--yes]", "removes a file server", RemoveAsync)
     ];
 
@@ -68,7 +69,14 @@ public sealed class StorageServerCommands(ActingContext acting, ConsolePrompt pr
         var serverId = arguments.RequiredGuid("serverId");
         arguments.End();
         await acting.Api.StorageServers.ScanAsync(serverId, cancellationToken);
-        output.Line($"file server {serverId} is scanned, new plugins show up in plugins after a moment");
+        output.Line($"a scan of file server {serverId} was requested, its result: server scan show {serverId}");
+    }
+
+    private async Task ShowScanAsync(CommandArguments arguments, CancellationToken cancellationToken)
+    {
+        var serverId = arguments.RequiredGuid("serverId");
+        arguments.End();
+        printer.PrintScan(await acting.Api.StorageServers.GetScanAsync(serverId, cancellationToken));
     }
 
     private async Task RemoveAsync(CommandArguments arguments, CancellationToken cancellationToken)

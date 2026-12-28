@@ -154,6 +154,7 @@ public static class ApiRoutes
             Body = _ => new ChangeStorageServerRequest("Renamed", null, null), Stranger = NotFound, Viewer = w => w.Ben.Panel
         },
         new("DELETE", "/storage-servers/{serverId:guid}", Session, i => $"/storage-servers/{i.Server}") { Stranger = NotFound, Viewer = w => w.Ben.Panel },
+        new("GET", "/storage-servers/{serverId:guid}/scan", Session, i => $"/storage-servers/{i.Server}/scan") { Stranger = NotFound, Viewer = w => w.Ben.Panel },
         new("POST", "/storage-servers/{serverId:guid}/scan", Session, i => $"/storage-servers/{i.Server}/scan") { Stranger = NotFound, Viewer = w => w.Ben.Panel },
 
         new("GET", "/plugins", Session, _ => "/plugins"),

@@ -137,7 +137,7 @@ public class ReleaseFileStorage
                 total += read;
                 if (total > _options.MaxFileBytes)
                 {
-                    throw new FileStorageUnavailableException(server.Name, $"file longer than {_options.MaxFileBytes} bytes");
+                    throw new ServerFileTooLargeException(server.Name, _options.MaxFileBytes);
                 }
 
                 hash?.AppendData(buffer, 0, read);

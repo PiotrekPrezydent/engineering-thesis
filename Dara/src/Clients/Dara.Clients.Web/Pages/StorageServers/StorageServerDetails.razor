@@ -9,7 +9,7 @@
 @inject CrumbNames Names
 
 @* one storage server: its data, the change of name, address and credentials (HasAuthConfig in place of the secret),
-   its plugins, a scan for new ones, sharing and removal (409 storage_server_in_use); every change shows only when the server allows it *@
+   its plugins, a scan for new ones with its result, sharing and removal (409 storage_server_in_use); every change shows only when the server allows it *@
 @if (loading)
 {
     <Loading />
@@ -75,8 +75,14 @@ else
 
     @if (Allowed(ChangeStorageServer))
     {
-        <Section Title="Scan for plugins" Description="Adds the plugin files somebody put on the server itself. It runs in the background: refresh this page after a moment to see the new plugins."
-                 SaveLabel="Scan for plugins" OnSave="ScanAsync" OnReload="LoadPluginsAsync" />
+        <Section Title="Scan for plugins" Description="Adds the plugin files somebody put on the server itself. It runs in the background, the result shows here when it ends."
+                 SaveLabel="Scan for plugins" OnSave="ScanAsync" OnReload="LoadScanAsync">
+            <ProblemView Problem="scanProblem" />
+            @if (scan is not null)
+            {
+                <StorageServerScanResult Scan="scan" />
+            }
+        </Section>
 
         <Section Title="Change server" Description="Empty fields keep what is there. New credentials replace the old ones."
                  OnSave="ChangeAsync" OnReload="LoadServerAsync">
@@ -121,13 +127,16 @@ else
     private const string StorePlugin = "store_plugin";
 
     private static readonly string[] Checked = [ChangeStorageServer, RemoveStorageServer, StorePlugin];
+    private static readonly TimeSpan RelationsDelay = TimeSpan.FromSeconds(1);
 
     private StorageServerResponse? server;
     private List<PluginSummaryResponse> plugins = [];
+    private StorageServerScanResponse? scan;
     private HashSet<string> allowed = [];
     private ApiProblem? problem;
     private ApiProblem? allowedProblem;
     private ApiProblem? pluginsProblem;
+    private ApiProblem? scanProblem;
     private Section? removeSection;
     private bool loading = true;
     private string name = "";
@@ -135,10 +144,11 @@ else
     private string authConfig = "";
     private Guid loadedId;
     private bool removed;
-    // a later read wins over an earlier one that answers late: the whole page, the server, its plugins, the permissions
+    // a later read wins over an earlier one that answers late, per part of the page
     private int loads;
     private int serverReads;
     private int pluginReads;
+    private int scanReads;
     private int allowedReads;
 
     private bool Allowed(string permission) => allowed.Contains(permission);
@@ -152,6 +162,7 @@ else
     protected override void OnInitialized()
     {
         On<AccessChangedNotification>(OnAccessChanged);
+        On<StorageServerScanEndedNotification>(OnScanEnded);
         OnConnected(() => Reload(LoadAsync));
     }
 
@@ -165,6 +176,7 @@ else
         removed = false;
         server = null;
         plugins = [];
+        scan = null;
         allowed = [];
         authConfig = "";
         await LoadAsync();
@@ -174,6 +186,21 @@ else
     {
         if (signal.ResourceType == StorageServerResource && signal.ResourceId == ServerId)
             Reload(LoadAsync);
+    }
+
+    // the relations of the last new plugin may be written a moment after the signal, and the list has only the plugins the
+    // account may read, so it is read once more
+    private void OnScanEnded(StorageServerScanEndedNotification signal)
+    {
+        if (signal.ServerId != ServerId)
+            return;
+
+        Reload(() => Task.WhenAll(LoadScanAsync(), LoadPluginsAsync()));
+        Reload(async () =>
+        {
+            await Task.Delay(RelationsDelay);
+            await LoadPluginsAsync();
+        });
     }
 
     // the server, its plugins and what the account may do with it
@@ -205,8 +232,25 @@ else
             return;
 
         allowedProblem = result.Problem;
+        if (!result.Ok)
+            return;
+
+        allowed = result.Value!;
+        if (Allowed(ChangeStorageServer))
+            await LoadScanAsync();
+    }
+
+    // only for those who may scan the server
+    private async Task LoadScanAsync()
+    {
+        var read = ++scanReads;
+        var result = await Servers.GetScanAsync(ServerId);
+        if (read != scanReads)
+            return;
+
+        scanProblem = result.Problem;
         if (result.Ok)
-            allowed = result.Value!;
+            scan = result.Value;
     }
 
     private async Task LoadServerAsync()
@@ -266,7 +310,7 @@ else
     {
         var result = await Servers.ScanAsync(ServerId);
         if (result.Ok)
-            Toasts.Success("Scan started.");
+            Toasts.Success("Scan requested.");
         return result;
     }
 

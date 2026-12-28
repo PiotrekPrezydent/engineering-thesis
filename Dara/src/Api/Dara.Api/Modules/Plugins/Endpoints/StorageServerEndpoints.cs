@@ -16,6 +16,7 @@ using Dara.Modules.Plugins.Application.FileStorageServers.Commands.RequestStorag
 using Dara.Modules.Plugins.Application.FileStorageServers.Queries.Dtos;
 using Dara.Modules.Plugins.Application.FileStorageServers.Queries.GetStorageServer;
 using Dara.Modules.Plugins.Application.FileStorageServers.Queries.GetStorageServers;
+using Dara.Modules.Plugins.Application.FileStorageServers.Queries.GetStorageServerScan;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Dara.Api.Modules.Plugins.Endpoints;
@@ -36,6 +37,8 @@ public static class StorageServerEndpoints
             .RequirePermission(PluginsAuth.StorageServer, PluginsAuth.Permissions.ChangeStorageServer, "serverId");
         servers.MapDelete(StorageServerRoutes.StorageServerTemplate, RemoveStorageServerAsync)
             .RequirePermission(PluginsAuth.StorageServer, PluginsAuth.Permissions.RemoveStorageServer, "serverId");
+        servers.MapGet(StorageServerRoutes.ScanTemplate, GetStorageServerScanAsync)
+            .RequirePermission(PluginsAuth.StorageServer, PluginsAuth.Permissions.ChangeStorageServer, "serverId");
         servers.MapPost(StorageServerRoutes.ScanTemplate, ScanStorageServerAsync)
             .RequirePermission(PluginsAuth.StorageServer, PluginsAuth.Permissions.ChangeStorageServer, "serverId");
 
@@ -84,7 +87,14 @@ public static class StorageServerEndpoints
         return TypedResults.NoContent();
     }
 
-    // new plugin files show up in the list of plugins later, the answer does not wait for them; soon after the last scan
+    // the names of files on the server are only for the ones who may scan it, not for its readers
+    private static async Task<Results<Ok<StorageServerScanResponse>, ProblemHttpResult>> GetStorageServerScanAsync(Guid serverId, IPluginsModule plugins)
+    {
+        var scan = await plugins.ExecuteQueryAsync<GetStorageServerScanQuery, StorageServerScanDto?>(new GetStorageServerScanQuery(serverId));
+        return scan is null ? ApiProblems.NotFound() : TypedResults.Ok(scan.ToResponse());
+    }
+
+    // the answer does not wait for the scan, StorageServerScanEnded of the hub tells its end; soon after the last scan
     // 409 storage_server_scanned_recently
     private static async Task<Accepted> ScanStorageServerAsync(Guid serverId, IPluginsModule plugins)
     {

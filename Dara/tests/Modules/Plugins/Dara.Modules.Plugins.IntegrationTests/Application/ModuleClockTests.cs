@@ -65,12 +65,14 @@ public class ModuleClockTests
         await using var host = await StartAsync();
         var server = await AddScannedServerAsync(host);
         host.Files.Put(Url, "lamp.dll", Scenario.Plugin());
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        await host.ExecuteAsync(new ScanStorageServerCommand(server.Id.Value));
 
         _clock.Advance(TimeSpan.FromMinutes(5));
-        await host.ExecuteAsync(new ImportServerFileCommand(server.Id.Value, "lamp.dll"));
+        await host.ExecuteAsync(new ImportServerFileCommand(server.Id.Value, "lamp.dll", "hash", null));
 
         var pluginId = Assert.Single(await Scenario.GetPluginIdsAsync(host, server.Id.Value));
-        Assert.Equal(Now.AddMinutes(5), Assert.Single((await Scenario.GetPluginAsync(host, pluginId)).Releases).UploadedAt);
+        Assert.Equal(Now.AddMinutes(6), Assert.Single((await Scenario.GetPluginAsync(host, pluginId)).Releases).UploadedAt);
     }
 
     [Fact]

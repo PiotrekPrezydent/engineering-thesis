@@ -374,6 +374,73 @@ namespace Dara.MigrationService.Migrations.Plugins
                     b.ToTable("PluginReleases", (string)null);
                 });
 
+            modelBuilder.Entity("Dara.Modules.Plugins.Domain.StorageServerScans.RefusedFile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("DocumentationHash")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("FileKey")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Hash")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("ServerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ServerId");
+
+                    b.ToTable("RefusedFiles", (string)null);
+                });
+
+            modelBuilder.Entity("Dara.Modules.Plugins.Domain.StorageServerScans.StorageServerScan", b =>
+                {
+                    b.Property<Guid>("ServerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("AddedPluginCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("FailureReason")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("LastTakenFileKey")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UpdatedPluginCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("WaitingFileCount")
+                        .HasColumnType("int");
+
+                    b.HasKey("ServerId");
+
+                    b.ToTable("StorageServerScans", (string)null);
+                });
+
             modelBuilder.Entity("Dara.Modules.Plugins.Domain.Subscribers.PluginSubscriber", b =>
                 {
                     b.Property<Guid>("Id")
@@ -416,11 +483,34 @@ namespace Dara.MigrationService.Migrations.Plugins
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Dara.Modules.Plugins.Domain.StorageServerScans.RefusedFile", b =>
+                {
+                    b.HasOne("Dara.Modules.Plugins.Domain.StorageServerScans.StorageServerScan", null)
+                        .WithMany("RefusedFiles")
+                        .HasForeignKey("ServerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Dara.Modules.Plugins.Domain.StorageServerScans.StorageServerScan", b =>
+                {
+                    b.HasOne("Dara.Modules.Plugins.Domain.FileStorageServers.FileStorageServer", null)
+                        .WithOne()
+                        .HasForeignKey("Dara.Modules.Plugins.Domain.StorageServerScans.StorageServerScan", "ServerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Dara.Modules.Plugins.Domain.Plugins.Plugin", b =>
                 {
                     b.Navigation("Documentations");
 
                     b.Navigation("Releases");
+                });
+
+            modelBuilder.Entity("Dara.Modules.Plugins.Domain.StorageServerScans.StorageServerScan", b =>
+                {
+                    b.Navigation("RefusedFiles");
                 });
 #pragma warning restore 612, 618
         }

@@ -12,6 +12,7 @@ public sealed class InMemoryFileStorageHandler : IFileStorageHandler
 
     private readonly ConcurrentDictionary<string, byte[]> _files = new();
     private readonly ConcurrentQueue<string> _listed = new();
+    private readonly ConcurrentQueue<string> _opened = new();
     private int _refusedCalls;
 
     public string ServerTypeName => TypeName;
@@ -21,6 +22,15 @@ public sealed class InMemoryFileStorageHandler : IFileStorageHandler
 
     // the url of the server for every time its files were listed
     public IReadOnlyList<string> Listed => _listed.ToArray();
+
+    // server url + key for every time a file was asked for
+    public IReadOnlyList<string> Opened => _opened.ToArray();
+
+    // server url + key of a file the server lists but cannot give now
+    public string? UnavailableFile { get; set; }
+
+    // a server is read-only or full
+    public bool RefusesUploads { get; set; }
 
     // no server answers
     public bool IsDown { get; set; }
@@ -48,6 +58,8 @@ public sealed class InMemoryFileStorageHandler : IFileStorageHandler
     public async Task UploadAsync(FileStorageServerInfo server, string fileKey, Stream content, CancellationToken cancellationToken = default)
     {
         EnsureAnswers(server);
+        if (RefusesUploads)
+            throw new FileStorageUnavailableException(server.Name, "no place for the file");
 
         using var buffer = new MemoryStream();
         await content.CopyToAsync(buffer, cancellationToken);
@@ -59,7 +71,10 @@ public sealed class InMemoryFileStorageHandler : IFileStorageHandler
 
     public Task<Stream?> OpenAsync(FileStorageServerInfo server, string fileKey, CancellationToken cancellationToken = default)
     {
+        _opened.Enqueue(PathOf(server, fileKey));
         EnsureAnswers(server);
+        if (PathOf(server, fileKey) == UnavailableFile)
+            throw new FileStorageUnavailableException(server.Name, "the file cannot be read now");
 
         if (!_files.TryGetValue(PathOf(server, fileKey), out var bytes))
             return Task.FromResult<Stream?>(null);

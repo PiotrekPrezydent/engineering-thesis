@@ -30,6 +30,7 @@ public sealed class PanelHubEvents(ILogger<PanelHubEvents> logger) : IAppHubClie
         connection.On<GroupMessageReceivedNotification>(nameof(IAppHubClient.OnGroupMessageReceived), OnGroupMessageReceived);
         connection.On<GroupAgentChangedNotification>(nameof(IAppHubClient.OnGroupAgentChanged), OnGroupAgentChanged);
         connection.On<ClientPluginsChangedNotification>(nameof(IAppHubClient.OnClientPluginsChanged), OnClientPluginsChanged);
+        connection.On<StorageServerScanEndedNotification>(nameof(IAppHubClient.OnStorageServerScanEnded), OnStorageServerScanEnded);
         connection.On<AgentRunStartedNotification>(nameof(IAppHubClient.OnAgentRunStarted), OnAgentRunStarted);
         connection.On<ExecutionPlanCreatedNotification>(nameof(IAppHubClient.OnExecutionPlanCreated), OnExecutionPlanCreated);
         connection.On<ExecutionPlanGenerationFailedNotification>(nameof(IAppHubClient.OnExecutionPlanGenerationFailed),
@@ -59,6 +60,8 @@ public sealed class PanelHubEvents(ILogger<PanelHubEvents> logger) : IAppHubClie
     public Task OnGroupAgentChanged(GroupAgentChangedNotification notification) => Raise(notification);
 
     public Task OnClientPluginsChanged(ClientPluginsChangedNotification notification) => Raise(notification);
+
+    public Task OnStorageServerScanEnded(StorageServerScanEndedNotification notification) => Raise(notification);
 
     public Task OnAgentRunStarted(AgentRunStartedNotification notification) => Raise(notification);
 

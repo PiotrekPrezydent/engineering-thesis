@@ -2,6 +2,7 @@ using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
 using Dara.Modules.Plugins.Domain.Plugins;
+using Dara.Modules.Plugins.Domain.StorageServerScans;
 using Dara.Modules.Plugins.Domain.Subscribers;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,6 +11,8 @@ namespace Dara.Modules.Plugins.Infrastructure.Persistence;
 public class PluginsContext : ModuleContextBase
 {
     public DbSet<FileStorageServer> FileStorageServers { get; set; }
+
+    public DbSet<StorageServerScan> StorageServerScans { get; set; }
 
     public DbSet<Plugin> Plugins { get; set; }
 

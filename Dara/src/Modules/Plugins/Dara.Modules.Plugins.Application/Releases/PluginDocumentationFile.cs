@@ -19,9 +19,15 @@ public record PluginDocumentationFile(IReadOnlyList<MethodDocumentation> Methods
         return Path.ChangeExtension(assemblyKey, ".documentation.json");
     }
 
-    // JsonException when a field is missing or has a wrong type
+    // JsonException when a field is missing or has a wrong type; the serializer lets a null into a list
     public static PluginDocumentationFile Read(byte[] content)
     {
-        return JsonSerializer.Deserialize<PluginDocumentationFile>(content, JsonOptions) ?? throw new JsonException("the documentation is null");
+        var file = JsonSerializer.Deserialize<PluginDocumentationFile>(content, JsonOptions);
+        if (file is null || file.Methods.Any(m => m is null || m.Parameters.Any(p => p is null)))
+        {
+            throw new JsonException("the documentation or a part of it is null");
+        }
+
+        return file;
     }
 }
