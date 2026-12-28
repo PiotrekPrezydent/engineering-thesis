@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Dara.Modules.Groups.Application.AgentRuns.Planning;
 using Dara.Modules.Groups.Domain.Members.Tools;
@@ -36,11 +37,14 @@ internal static partial class PlanningPrompt
         8. Every tool argument must come from:
             - the user's request,
             - available group/client context,
+            - the time of the message,
             - or the result of a previous tool call.
         9. If a required argument cannot be obtained from these sources, do not call the tool and pass a message indicating the missing data.
 
         When the request needs no tool, make no tool calls and answer it with a short text.
         When the plan is accepted, make no more tool calls and write the answer for the author of the message as a short text that the server will send after the last step: put {{result:N}} wherever the result of call N belongs, because you will never see the results. Write the answer, not a summary of the plan.
+
+        The message was sent on {time}. Count dates like today or tomorrow from it.
         """;
 
     public static List<ChatMessage> CreateMessages(PlanGenerationRequest request, IReadOnlyDictionary<ToolId, string> aliases)
@@ -52,9 +56,12 @@ internal static partial class PlanningPrompt
             .ToList();
 
         // in one pass, so a group named {clients} stays a name
-        var systemPrompt = Placeholder().Replace(SystemPromptFormat, m => m.Value == "{group}"
-            ? request.Group.Name
-            : clients.Count == 0 ? "- none" : string.Join("\n", clients));
+        var systemPrompt = Placeholder().Replace(SystemPromptFormat, m => m.Value switch
+        {
+            "{group}" => request.Group.Name,
+            "{time}" => request.SentAt.ToString("dddd yyyy-MM-dd HH:mm 'UTC'zzz", CultureInfo.InvariantCulture),
+            _ => clients.Count == 0 ? "- none" : string.Join("\n", clients)
+        });
 
         if (!string.IsNullOrWhiteSpace(request.Configuration.SystemPrompt))
             systemPrompt += "\n\n" + request.Configuration.SystemPrompt;
@@ -66,6 +73,6 @@ internal static partial class PlanningPrompt
         ];
     }
 
-    [GeneratedRegex(@"\{(group|clients)\}")]
+    [GeneratedRegex(@"\{(group|clients|time)\}")]
     private static partial Regex Placeholder();
 }

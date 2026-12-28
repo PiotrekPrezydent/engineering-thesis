@@ -5,6 +5,7 @@ using Dara.Modules.Groups.Domain.Members;
 using Dara.Modules.Groups.Domain.Members.Tools;
 using Dara.Modules.Groups.Domain.Types;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
+using Dara.Testing;
 
 namespace Dara.Modules.Groups.IntegrationTests.Generation;
 
@@ -61,6 +62,6 @@ internal static class GenerationSamples
     {
         var configuration = new AgentConfigurationSnapshot(OwnerId, new AgentConfigurationId(Guid.NewGuid()), null, provider, model,
             new Uri("http://localhost:11434"), "");
-        return new PlanGenerationRequest(prompt, "Bob's phone", configuration, apiKey, group ?? SampleGroup);
+        return new PlanGenerationRequest(prompt, TestTime.Now, "Bob's phone", configuration, apiKey, group ?? SampleGroup);
     }
 }
