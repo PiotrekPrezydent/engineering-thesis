@@ -46,7 +46,8 @@
         if (busy || Disabled)
             return;
 
-        var content = text.Trim();
+        var sent = text;
+        var content = sent.Trim();
         if (content.Length == 0)
         {
             problem = ApiProblem.Local("Write a message first.");
@@ -78,9 +79,9 @@
             return;
         }
 
-        // what was typed while the message was on its way stays in the field
-        if (text.Trim() == content)
-            text = "";
+        // what was typed after it while the message was on its way stays in the field
+        if (text.StartsWith(sent, StringComparison.Ordinal))
+            text = text[sent.Length..].TrimStart();
         await OnSent.InvokeAsync(result.Value);
     }
 }
