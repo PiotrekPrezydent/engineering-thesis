@@ -97,6 +97,9 @@ public class InternalCommandsBackgroundWorker : BackgroundService
             var running = new RunningInternalCommand(command.Id, command.OrderingKey, command.ConcurrencyGroup);
             var task = Task.Run(() => RunCommandAsync(command.Id, stoppingToken), CancellationToken.None);
             _running.Add(command.Id, (running, task));
+
+            // only after the task has completed: a loop woken earlier would still count its slot as taken and sleep again
+            _ = task.ContinueWith(_ => _signal.Notify(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
         }
 
         if (selection.NextAttemptAt == null)
@@ -128,10 +131,6 @@ public class InternalCommandsBackgroundWorker : BackgroundService
         {
             _logger.LogError(ex, "Internal command {CommandId} failed", commandId);
             await RecordFailureAsync(commandId, ex);
-        }
-        finally
-        {
-            _signal.Notify();
         }
     }
 
