@@ -4,7 +4,7 @@
 \begin{document}
 \begin{tikzpicture}
   \entity{servers}{anchor=north west, at={(0, 0)}}{FileStorageServers}{
-    PK & Id \\ ID & OwnerId (konto) \\ & Name \\ & ServerTypeName \\ & Url \\ & AuthConfig (JSON) \\ & IsDefault \\ & IsRemoved \\ & LastScannedAt \\}
+    PK & Id \\ ID & OwnerId (konto) \\ & Name \\ & ServerTypeName \\ & Url \\ & EncryptedAuthConfig \\ & IsDefault \\ & IsRemoved \\ & LastScannedAt \\}
   \entity{plugins}{anchor=north west, at={(5.5, 0)}}{Plugins}{
     PK & Id \\ FK & ServerId \\ ID & OwnerId (konto) \\ & Name \\ & Description \\ ID & CurrentReleaseId \\ ID & CurrentDocumentationId \\ & IsRemoved \\}
   \entity{releases}{anchor=north west, at={(11.2, 0)}}{PluginReleases}{
