@@ -7,10 +7,8 @@ using Dara.Clients.Sdk.Configuration;
 
 namespace Dara.Clients.Cli.Commands.Session;
 
-// the session and the connection of this client, its status and the client the commands act for; the codes come from
-// the account panel
-public sealed class SessionCommands(DaraClient client, ActingContext acting, ConsoleOutput output, ProblemPrinter problems)
-    : ICommandSet
+// the session and the connection of this client and its status; the codes come from the account panel
+public sealed class SessionCommands(DaraClient client, ConsoleOutput output, ProblemPrinter problems) : ICommandSet
 {
     public IEnumerable<ConsoleCommand> Commands =>
     [
@@ -23,17 +21,14 @@ public sealed class SessionCommands(DaraClient client, ActingContext acting, Con
             { Aliases = ["con"] },
         new("disconnect", "disconnect", "closes the hub connection until connect", DisconnectAsync)
             { Aliases = ["dis"], RequiresSession = false },
-        new("status", "status", "the account, the client, the connection, the plugin mode and the client of as", Status)
-            { RequiresSession = false },
-        new("as", "as <clientId>|off", "the commands over http act for another client (X-Act-As) or, with off, for this one again",
-            ActAsAsync)
+        new("status", "status", "the account, the client, the connection and the plugin mode", Status)
+            { RequiresSession = false }
     ];
 
     private async Task RegisterAsync(CommandArguments arguments, CancellationToken cancellationToken)
     {
         var code = arguments.RequiredText("code");
         arguments.End();
-        acting.Clear();
         if (!problems.PrintSignIn("Registration", await client.RegisterAsync(code, cancellationToken)))
             throw new CommandFailedException();
     }
@@ -42,7 +37,6 @@ public sealed class SessionCommands(DaraClient client, ActingContext acting, Con
     {
         var code = arguments.RequiredText("code");
         arguments.End();
-        acting.Clear();
         if (!problems.PrintSignIn("Sign-in", await client.LoginAsync(code, cancellationToken)))
             throw new CommandFailedException();
     }
@@ -93,37 +87,8 @@ public sealed class SessionCommands(DaraClient client, ActingContext acting, Con
             client.IsSignedIn ? $"account     {client.UserId}" : "account     not signed in",
             $"client      {(client.IsSignedIn ? client.ClientId.ToString() : "-")} ({client.Options.Kind})",
             $"connection  {(client.IsConnected ? "connected" : "not connected")}",
-            $"plugins     {mode}, {client.Plugins.Count} installation(s)",
-            $"as          {acting.ClientId?.ToString() ?? "this client"}"
+            $"plugins     {mode}, {client.Plugins.Count} installation(s)"
         ]);
         return Task.CompletedTask;
-    }
-
-    // the other client is checked with its own GET /clients/me before it is kept
-    private async Task ActAsAsync(CommandArguments arguments, CancellationToken cancellationToken)
-    {
-        var target = arguments.RequiredText("clientId");
-        arguments.End();
-        if (string.Equals(target, "off", StringComparison.OrdinalIgnoreCase))
-        {
-            acting.Clear();
-            output.Line("commands act for this client");
-            return;
-        }
-
-        if (!Guid.TryParse(target, out var clientId))
-            throw new CommandUsageException($"<clientId> is not an id: {target}");
-
-        if (clientId == client.ClientId)
-        {
-            acting.Clear();
-            output.Line("commands act for this client");
-            return;
-        }
-
-        var api = client.Api.ActingAs(clientId);
-        var other = await api.Clients.GetMeAsync(cancellationToken);
-        acting.Set(api);
-        output.Line($"commands act for client {other.Name} {other.ClientId} ({other.Kind}); as off goes back");
     }
 }

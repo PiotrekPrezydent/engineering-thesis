@@ -20,7 +20,6 @@ public sealed class ConsoleShell(
     StartupSignIn signIn,
     CommandRegistry registry,
     CommandRunner runner,
-    ActingContext acting,
     EventPrinter events,
     ExecutionPlanWatcher planWatcher,
     ConsoleOutput output)
@@ -77,7 +76,7 @@ public sealed class ConsoleShell(
     {
         while (!stop.IsCancellationRequested)
         {
-            output.ShowPrompt(acting.ClientId is { } other ? $"dara as {other}> " : "dara> ");
+            output.ShowPrompt("dara> ");
             string? line;
             try
             {
@@ -139,9 +138,6 @@ public sealed class ConsoleShell(
 
     private void OnEvent(DaraClientEvent clientEvent)
     {
-        if (clientEvent is SessionEnded)
-            acting.Clear();
-
         events.Print(clientEvent);
         planWatcher.Handle(clientEvent);
     }

@@ -1,12 +1,12 @@
 using Dara.Clients.Cli.Commands.Core;
 using Dara.Clients.Cli.Input;
 using Dara.Clients.Cli.Output;
-using Dara.Clients.Cli.Shell;
+using Dara.Clients.Sdk;
 
 namespace Dara.Clients.Cli.Commands.Identity;
 
 // the accounts this client sees, with their visible clients: the ids for as come from here
-public sealed class UserCommands(ActingContext acting, IdentityPrinter printer) : ICommandSet
+public sealed class UserCommands(DaraClient client, IdentityPrinter printer) : ICommandSet
 {
     public IEnumerable<ConsoleCommand> Commands =>
     [
@@ -17,13 +17,13 @@ public sealed class UserCommands(ActingContext acting, IdentityPrinter printer) 
     private async Task ListAsync(CommandArguments arguments, CancellationToken cancellationToken)
     {
         arguments.End();
-        printer.PrintUsers((await acting.Api.Users.ListAsync(cancellationToken)).Items);
+        printer.PrintUsers((await client.Api.Users.ListAsync(cancellationToken)).Items);
     }
 
     private async Task ShowAsync(CommandArguments arguments, CancellationToken cancellationToken)
     {
         var userId = arguments.RequiredGuid("userId");
         arguments.End();
-        printer.PrintUser(await acting.Api.Users.GetAsync(userId, cancellationToken));
+        printer.PrintUser(await client.Api.Users.GetAsync(userId, cancellationToken));
     }
 }

@@ -19,20 +19,10 @@ internal sealed class DaraHttpClient
     private readonly ClientSession _session;
 
     // the http client has the base address of the server
-    public DaraHttpClient(HttpClient http, ClientSession session, Guid? actingClientId = null)
+    public DaraHttpClient(HttpClient http, ClientSession session)
     {
         _http = http;
         _session = session;
-        ActingClientId = actingClientId;
-    }
-
-    // the client the requests act for, null for the client of the session itself
-    public Guid? ActingClientId { get; }
-
-    // the same session and connection, every request with X-Act-As
-    public DaraHttpClient ActingAs(Guid clientId)
-    {
-        return new DaraHttpClient(_http, _session, clientId);
     }
 
     public async Task<T> GetAsync<T>(string path, CancellationToken cancellationToken)
@@ -150,8 +140,6 @@ internal sealed class DaraHttpClient
         using var request = new HttpRequestMessage(method, path);
         if (token is not null)
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        if (ActingClientId is { } actingClientId)
-            request.Headers.Add(ApiHeaders.ActAs, actingClientId.ToString());
         if (content is not null)
             request.Content = content();
 

@@ -1,13 +1,13 @@
 using Dara.Clients.Cli.Commands.Core;
 using Dara.Clients.Cli.Input;
 using Dara.Clients.Cli.Output;
-using Dara.Clients.Cli.Shell;
+using Dara.Clients.Sdk;
 
 namespace Dara.Clients.Cli.Commands.Groups;
 
 // the agent of a group: a configuration of the group owner or none. Api keys and configurations belong to the account and
 // are made only in the panel
-public sealed class GroupAgentCommands(ActingContext acting, GroupPrinter printer, ConsoleOutput output) : ICommandSet
+public sealed class GroupAgentCommands(DaraClient client, GroupPrinter printer, ConsoleOutput output) : ICommandSet
 {
     public IEnumerable<ConsoleCommand> Commands =>
     [
@@ -21,7 +21,7 @@ public sealed class GroupAgentCommands(ActingContext acting, GroupPrinter printe
     {
         var groupId = arguments.RequiredGuid("groupId");
         arguments.End();
-        printer.PrintAgent(groupId, await acting.Api.Groups.GetAgentAsync(groupId, cancellationToken));
+        printer.PrintAgent(groupId, await client.Api.Groups.GetAgentAsync(groupId, cancellationToken));
     }
 
     private async Task SetAsync(CommandArguments arguments, CancellationToken cancellationToken)
@@ -29,7 +29,7 @@ public sealed class GroupAgentCommands(ActingContext acting, GroupPrinter printe
         var groupId = arguments.RequiredGuid("groupId");
         var configurationId = arguments.RequiredGuid("configurationId");
         arguments.End();
-        await acting.Api.Groups.ChooseAgentAsync(groupId, configurationId, cancellationToken);
+        await client.Api.Groups.ChooseAgentAsync(groupId, configurationId, cancellationToken);
         output.Line($"configuration {configurationId} is the agent of group {groupId}");
     }
 
@@ -37,7 +37,7 @@ public sealed class GroupAgentCommands(ActingContext acting, GroupPrinter printe
     {
         var groupId = arguments.RequiredGuid("groupId");
         arguments.End();
-        await acting.Api.Groups.ChooseAgentAsync(groupId, null, cancellationToken);
+        await client.Api.Groups.ChooseAgentAsync(groupId, null, cancellationToken);
         output.Line($"group {groupId} has no agent now");
     }
 }

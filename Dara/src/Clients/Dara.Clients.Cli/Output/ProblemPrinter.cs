@@ -51,15 +51,11 @@ public sealed class ProblemPrinter(ConsoleOutput output)
                 "the code is wrong, used or expired: get a new login code of this client in the account panel",
             IdentityErrorCodes.InvalidClientKind => "the server does not register this kind of client",
             IdentityErrorCodes.ClientRevoked => "this client was revoked: register <code> with a new registration code",
-            IdentityErrorCodes.InvalidPassword => "the password is wrong",
-            IdentityErrorCodes.InvalidCredentials => "the login or the password is wrong",
             IdentityErrorCodes.ClientNotFound => "no such client in the account: clients lists them",
-            IdentityErrorCodes.MainClient => "the main client of an account cannot be revoked",
             IdentityErrorCodes.RefreshInvalid or IdentityErrorCodes.RefreshExpired or IdentityErrorCodes.RefreshReused
                 or IdentityErrorCodes.RefreshRevoked => $"the session is over: {SignInHint}",
-            CommonErrorCodes.InvalidActAs => "this client cannot act for that one: as off goes back to this client",
             CommonErrorCodes.Forbidden =>
-                "no relation allows it: act for a client that has one (as <clientId>) or get a relation (access mine shows yours)",
+                "no relation of this client allows it: access mine shows the ones it has",
             CommonErrorCodes.NotFound => "it does not exist or you have no access to it",
             CommonErrorCodes.InvalidObjectId => "an id in the request is not valid",
             CommonErrorCodes.AddressNotAllowed => "the address is in a private network: the operator of the server can allow it",
@@ -72,7 +68,6 @@ public sealed class ProblemPrinter(ConsoleOutput output)
                 "the group has no agent: group agent set <groupId> <configurationId> (configurations are made in the panel)",
             GroupsErrorCodes.TooManyRunsPlanning =>
                 "the model still plans your earlier prompts in this group: wait for a plan or stop one with run cancel <agentRunId>",
-            GroupsErrorCodes.AgentApiKeyInUse => "an agent configuration uses this key: change the configuration in the panel",
             GroupsErrorCodes.MemberNotReady => "a member of the group is not ready yet: try again in a moment",
             GroupsErrorCodes.InvalidJoinCode => "the join code is wrong or expired: the owner makes a new one with group join-code",
             GroupsErrorCodes.OwnerCannotLeave => "the owner cannot leave the group, only delete it",
@@ -80,8 +75,6 @@ public sealed class ProblemPrinter(ConsoleOutput output)
             PluginsErrorCodes.ClientCannotHostPlugins => "only a client of the kind PluginHost hosts plugins",
             PluginsErrorCodes.PluginRejected => "the file is not a plugin the server takes, see the problems above",
             PluginsErrorCodes.FileStorageUnavailable => "the file server of the plugin does not answer",
-            PluginsErrorCodes.StorageServerInUse => "plugins keep their files on this server: remove them first",
-            PluginsErrorCodes.StorageServerScannedRecently => "the file server was scanned a moment ago: try again in a minute",
             PluginsErrorCodes.PluginAlreadyInstalled => "the plugin is already installed on this client: installs lists it",
             _ => null
         };

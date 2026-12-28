@@ -68,7 +68,7 @@ public sealed class EventPrinter(ConsoleOutput output)
                 $"group {n.GroupId}: a new {n.Channel.ToLowerInvariant()} message: group messages {n.GroupId}",
             GroupAgentChangedNotification n => $"the agent of group {n.GroupId} changed: group agent {n.GroupId}",
             ClientPluginsChangedNotification => PluginsChanged(),
-            StorageServerScanEndedNotification n => $"the scan of file server {n.ServerId} ended: server scan show {n.ServerId}",
+            StorageServerScanEndedNotification n => $"the scan of file server {n.ServerId} ended, its result is in the panel",
             AgentRunStartedNotification n => $"agent run {n.AgentRunId} started in group {n.GroupId}: run show {n.AgentRunId}",
             ExecutionPlanCreatedNotification n => $"agent run {n.AgentRunId} has a plan",
             ExecutionPlanGenerationFailedNotification n => $"agent run {n.AgentRunId} got no plan: {n.Reason}",

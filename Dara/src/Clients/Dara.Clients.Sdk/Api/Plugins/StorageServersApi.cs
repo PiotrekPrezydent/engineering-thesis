@@ -6,7 +6,8 @@ using Dara.Contracts.Plugins.Routes;
 
 namespace Dara.Clients.Sdk.Api.Plugins;
 
-// the file servers the caller may use, the default one included; AuthConfig is never in an answer
+// the file servers the caller may use, the default one included; AuthConfig is never in an answer. Only the panel changes,
+// scans and removes a server
 public sealed class StorageServersApi
 {
     private readonly DaraHttpClient _http;
@@ -30,28 +31,5 @@ public sealed class StorageServersApi
     public Task<StorageServerResponse> GetAsync(Guid serverId, CancellationToken cancellationToken = default)
     {
         return _http.GetAsync<StorageServerResponse>(StorageServerRoutes.StorageServer(serverId), cancellationToken);
-    }
-
-    // null leaves the field as it is
-    public Task ChangeAsync(Guid serverId, ChangeStorageServerRequest request, CancellationToken cancellationToken = default)
-    {
-        return _http.SendAsync(HttpMethod.Patch, StorageServerRoutes.StorageServer(serverId), request, cancellationToken);
-    }
-
-    public Task RemoveAsync(Guid serverId, CancellationToken cancellationToken = default)
-    {
-        return _http.SendAsync(HttpMethod.Delete, StorageServerRoutes.StorageServer(serverId), null, cancellationToken);
-    }
-
-    // how the last scan went and the files that cannot be plugins; only for the ones who may scan the server
-    public Task<StorageServerScanResponse> GetScanAsync(Guid serverId, CancellationToken cancellationToken = default)
-    {
-        return _http.GetAsync<StorageServerScanResponse>(StorageServerRoutes.Scan(serverId), cancellationToken);
-    }
-
-    // looks for new plugin files on the server; OnStorageServerScanEnded of the hub tells the end. 409 storage_server_scanned_recently
-    public Task ScanAsync(Guid serverId, CancellationToken cancellationToken = default)
-    {
-        return _http.SendAsync(HttpMethod.Post, StorageServerRoutes.Scan(serverId), null, cancellationToken);
     }
 }

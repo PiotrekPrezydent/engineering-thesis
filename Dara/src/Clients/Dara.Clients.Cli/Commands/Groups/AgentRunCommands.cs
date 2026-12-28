@@ -1,13 +1,13 @@
 using Dara.Clients.Cli.Commands.Core;
 using Dara.Clients.Cli.Input;
 using Dara.Clients.Cli.Output;
-using Dara.Clients.Cli.Shell;
+using Dara.Clients.Sdk;
 
 namespace Dara.Clients.Cli.Commands.Groups;
 
 // the agent runs this client may read; only the author approves or rejects a plan, the owner of the group also
 // cancels a run
-public sealed class AgentRunCommands(ActingContext acting, AgentRunPrinter printer, ConsoleOutput output) : ICommandSet
+public sealed class AgentRunCommands(DaraClient client, AgentRunPrinter printer, ConsoleOutput output) : ICommandSet
 {
     public IEnumerable<ConsoleCommand> Commands =>
     [
@@ -35,7 +35,7 @@ public sealed class AgentRunCommands(ActingContext acting, AgentRunPrinter print
         var cursor = arguments.Option("cursor");
         var limit = arguments.Int("limit");
         arguments.End();
-        var page = await acting.Api.AgentRuns.ListAsync(groupId, cursor, limit, cancellationToken);
+        var page = await client.Api.AgentRuns.ListAsync(groupId, cursor, limit, cancellationToken);
         printer.PrintRuns(page.Items, page.NextCursor, groupId);
     }
 
@@ -43,7 +43,7 @@ public sealed class AgentRunCommands(ActingContext acting, AgentRunPrinter print
     {
         var agentRunId = arguments.RequiredGuid("agentRunId");
         arguments.End();
-        var run = await acting.Api.AgentRuns.GetAsync(agentRunId, cancellationToken);
+        var run = await client.Api.AgentRuns.GetAsync(agentRunId, cancellationToken);
         if (run is null)
             output.Line($"agent run {agentRunId} does not exist or this client may not read it");
         else
@@ -54,7 +54,7 @@ public sealed class AgentRunCommands(ActingContext acting, AgentRunPrinter print
     {
         var agentRunId = arguments.RequiredGuid("agentRunId");
         arguments.End();
-        await acting.Api.AgentRuns.ApproveAsync(agentRunId, cancellationToken);
+        await client.Api.AgentRuns.ApproveAsync(agentRunId, cancellationToken);
         output.Line($"plan of agent run {agentRunId} approved: run show {agentRunId}");
     }
 
@@ -62,7 +62,7 @@ public sealed class AgentRunCommands(ActingContext acting, AgentRunPrinter print
     {
         var agentRunId = arguments.RequiredGuid("agentRunId");
         arguments.End();
-        await acting.Api.AgentRuns.RejectAsync(agentRunId, cancellationToken);
+        await client.Api.AgentRuns.RejectAsync(agentRunId, cancellationToken);
         output.Line($"plan of agent run {agentRunId} rejected");
     }
 
@@ -70,7 +70,7 @@ public sealed class AgentRunCommands(ActingContext acting, AgentRunPrinter print
     {
         var agentRunId = arguments.RequiredGuid("agentRunId");
         arguments.End();
-        await acting.Api.AgentRuns.CancelAsync(agentRunId, cancellationToken);
+        await client.Api.AgentRuns.CancelAsync(agentRunId, cancellationToken);
         output.Line($"agent run {agentRunId} cancelled: run show {agentRunId}");
     }
 }

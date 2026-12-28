@@ -1,13 +1,12 @@
 using Dara.Clients.Sdk.Api.Http;
-using Dara.Contracts.Authorization.Requests;
 using Dara.Contracts.Authorization.Responses;
 using Dara.Contracts.Authorization.Routes;
 using Dara.Contracts.Http;
 
 namespace Dara.Clients.Sdk.Api.Authorization;
 
-// the schema of access, the relations of the caller and of its resources, granting and revoking, the check of a
-// permission of the caller
+// the schema of access, the relations of the caller and of its resources, the check of a permission of the caller; only the
+// panel gives and takes back relations
 public sealed class AuthorizationApi
 {
     private readonly DaraHttpClient _http;
@@ -32,20 +31,6 @@ public sealed class AuthorizationApi
     {
         return _http.GetAsync<ListResponse<RelationTupleResponse>>(AuthorizationRoutes.RelationsOf(resourceType, resourceId),
             cancellationToken);
-    }
-
-    public Task GrantAsync(GrantRelationRequest request, CancellationToken cancellationToken = default)
-    {
-        return _http.SendAsync(HttpMethod.Post, AuthorizationRoutes.Relations, request, cancellationToken);
-    }
-
-    // a relation has no id, its whole key goes in the query
-    public Task RevokeAsync(string resourceType, Guid resourceId, string relation, string subjectType, Guid subjectId,
-        string? subjectRelation = null, CancellationToken cancellationToken = default)
-    {
-        return _http.SendAsync(HttpMethod.Delete,
-            AuthorizationRoutes.RevokeRelation(resourceType, resourceId, relation, subjectType, subjectId, subjectRelation),
-            null, cancellationToken);
     }
 
     // may the caller do this, e.g. get_group on one group

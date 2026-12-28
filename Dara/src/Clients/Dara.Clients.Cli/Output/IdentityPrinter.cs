@@ -45,16 +45,6 @@ public sealed class IdentityPrinter(ConsoleOutput output)
         PrintClients(user.Clients);
     }
 
-    // "registration" or "login"
-    public void PrintCode(string what, ClientCodeResponse code)
-    {
-        output.Lines(
-        [
-            $"{what} code {code.Code}",
-            $"  valid until {ConsoleOutput.Time(code.ExpiresAt)}; it is shown only this once"
-        ]);
-    }
-
     private static string State(ClientResponse client)
     {
         return client.IsRevoked ? "revoked" : client.IsConnected ? "connected" : "not connected";

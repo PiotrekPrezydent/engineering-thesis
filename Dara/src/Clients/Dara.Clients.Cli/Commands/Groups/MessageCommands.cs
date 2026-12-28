@@ -1,14 +1,14 @@
 using Dara.Clients.Cli.Commands.Core;
 using Dara.Clients.Cli.Input;
 using Dara.Clients.Cli.Output;
-using Dara.Clients.Cli.Shell;
+using Dara.Clients.Sdk;
 using Dara.Contracts.Groups.Values;
 
 namespace Dara.Clients.Cli.Commands.Groups;
 
 // the messages of a group: a plain message goes to the channel Chat, a prompt for the agent to the channel Agent and
 // starts an agent run; the text needs no quotes
-public sealed class MessageCommands(ActingContext acting, GroupPrinter printer, ConsoleOutput output) : ICommandSet
+public sealed class MessageCommands(DaraClient client, GroupPrinter printer, ConsoleOutput output) : ICommandSet
 {
     public IEnumerable<ConsoleCommand> Commands =>
     [
@@ -26,7 +26,7 @@ public sealed class MessageCommands(ActingContext acting, GroupPrinter printer, 
     {
         var groupId = arguments.RequiredGuid("groupId");
         var text = arguments.Rest("text");
-        var sent = await acting.Api.Groups.SendMessageAsync(groupId, MessageChannels.Chat, text, cancellationToken);
+        var sent = await client.Api.Groups.SendMessageAsync(groupId, MessageChannels.Chat, text, cancellationToken);
         output.Line($"message {sent.MessageId} sent to group {groupId}");
     }
 
@@ -34,7 +34,7 @@ public sealed class MessageCommands(ActingContext acting, GroupPrinter printer, 
     {
         var groupId = arguments.RequiredGuid("groupId");
         var text = arguments.Rest("text");
-        var sent = await acting.Api.Groups.SendMessageAsync(groupId, MessageChannels.Agent, text, cancellationToken);
+        var sent = await client.Api.Groups.SendMessageAsync(groupId, MessageChannels.Agent, text, cancellationToken);
         output.Line(sent.AgentRunId is { } agentRunId
             ? $"prompt sent, agent run {agentRunId}: run show {agentRunId}"
             : $"prompt {sent.MessageId} sent to group {groupId}");
@@ -47,7 +47,7 @@ public sealed class MessageCommands(ActingContext acting, GroupPrinter printer, 
         var limit = arguments.Int("limit");
         var groupId = arguments.RequiredGuid("groupId");
         arguments.End();
-        var page = await acting.Api.Groups.GetMessagesAsync(groupId, channel, cursor, limit, cancellationToken);
+        var page = await client.Api.Groups.GetMessagesAsync(groupId, channel, cursor, limit, cancellationToken);
         printer.PrintMessages(groupId, page.Items, page.NextCursor);
     }
 

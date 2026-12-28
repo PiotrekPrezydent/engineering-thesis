@@ -63,7 +63,6 @@ public static class Program
         using var stop = new CancellationTokenSource();
         var output = new ConsoleOutput();
         var problems = new ProblemPrinter(output);
-        var acting = new ActingContext(client);
         var prompt = new ConsolePrompt(output);
         var identity = new IdentityPrinter(output);
         var groups = new GroupPrinter(output);
@@ -71,24 +70,24 @@ public static class Program
         var plugins = new PluginPrinter(output);
         var registry = new CommandRegistry();
         registry
-            .Add(new SessionCommands(client, acting, output, problems))
-            .Add(new AccountCommands(acting, prompt, identity, output))
-            .Add(new ClientCommands(acting, prompt, identity, output))
-            .Add(new UserCommands(acting, identity))
-            .Add(new AuthorizationCommands(acting, new AuthorizationPrinter(output), output))
-            .Add(new GroupCommands(acting, prompt, groups, output))
-            .Add(new MessageCommands(acting, groups, output))
-            .Add(new GroupAgentCommands(acting, groups, output))
-            .Add(new AgentRunCommands(acting, runs, output))
-            .Add(new ToolCallCommands(acting, runs))
-            .Add(new StorageServerCommands(acting, prompt, plugins, output))
-            .Add(new PluginCommands(acting, prompt, plugins, output))
-            .Add(new InstallationCommands(acting, plugins, output))
+            .Add(new SessionCommands(client, output, problems))
+            .Add(new AccountCommands(client, identity))
+            .Add(new ClientCommands(client, identity))
+            .Add(new UserCommands(client, identity))
+            .Add(new AuthorizationCommands(client, new AuthorizationPrinter(output)))
+            .Add(new GroupCommands(client, prompt, groups, output))
+            .Add(new MessageCommands(client, groups, output))
+            .Add(new GroupAgentCommands(client, groups, output))
+            .Add(new AgentRunCommands(client, runs, output))
+            .Add(new ToolCallCommands(client, runs))
+            .Add(new StorageServerCommands(client, prompt, plugins, output))
+            .Add(new PluginCommands(client, plugins, output))
+            .Add(new InstallationCommands(client, plugins, output))
             .Add(new LocalPluginCommands(client, plugins))
             .Add(new HelpCommands(registry, output, stop.Cancel));
 
         var shell = new ConsoleShell(client, launch, new StartupSignIn(client, output, problems), registry,
-            new CommandRunner(client, output, problems), acting, new EventPrinter(output),
+            new CommandRunner(client, output, problems), new EventPrinter(output),
             new ExecutionPlanWatcher(client, runs, output), output);
         return await shell.RunAsync(stop);
     }

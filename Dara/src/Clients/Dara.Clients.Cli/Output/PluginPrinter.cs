@@ -28,30 +28,6 @@ public sealed class PluginPrinter(ConsoleOutput output)
         ]);
     }
 
-    public void PrintScan(StorageServerScanResponse scan)
-    {
-        if (scan.StartedAt is not { } startedAt)
-        {
-            output.Line("there is no scan result yet");
-            return;
-        }
-
-        var lines = new List<string>
-        {
-            scan.EndedAt is { } endedAt
-                ? $"the last scan {(scan.FailureReason is null ? "ended" : "failed")} {ConsoleOutput.Time(endedAt)}"
-                : $"a scan runs since {ConsoleOutput.Time(startedAt)}"
-        };
-        if (scan.FailureReason != null)
-            lines.Add($"  reason {scan.FailureReason}");
-
-        lines.Add($"  plugins added {scan.AddedPluginCount}, new releases {scan.UpdatedPluginCount}, files left {scan.WaitingFileCount}");
-        if (scan.RefusedFiles.Count > 0)
-            lines.Add("  files that cannot be plugins, skipped until they change:");
-        lines.AddRange(scan.RefusedFiles.Select(f => $"    {f.FileKey}: {f.Reason}"));
-        output.Lines(lines);
-    }
-
     public void PrintPlugins(IReadOnlyList<PluginSummaryResponse> plugins)
     {
         // the server says what is installed only in the list of installable plugins, elsewhere the column would say nothing

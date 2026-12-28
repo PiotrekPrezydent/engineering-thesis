@@ -1,17 +1,17 @@
 using Dara.Clients.Cli.Commands.Core;
 using Dara.Clients.Cli.Input;
 using Dara.Clients.Cli.Output;
-using Dara.Clients.Cli.Shell;
+using Dara.Clients.Sdk;
 using Dara.Contracts.Plugins.Requests;
 using Dara.Contracts.Plugins.Responses;
 using Dara.Contracts.Plugins.Values;
 
 namespace Dara.Clients.Cli.Commands.Plugins;
 
-// the plugin installations of this client (or of the client of as): install, the consent to an update, the settings
+// the plugin installations of this client: install, the consent to an update, the settings
 // and uninstall. The settings are sent as a whole list, so a change reads the installation first; the server takes no
 // outdated ones (they do not fit the target release), so a change that would lose them needs --drop-outdated
-public sealed class InstallationCommands(ActingContext acting, PluginPrinter printer, ConsoleOutput output) : ICommandSet
+public sealed class InstallationCommands(DaraClient client, PluginPrinter printer, ConsoleOutput output) : ICommandSet
 {
     private const string DropOutdated = "drop-outdated";
 
@@ -39,27 +39,27 @@ public sealed class InstallationCommands(ActingContext acting, PluginPrinter pri
     private async Task ListAsync(CommandArguments arguments, CancellationToken cancellationToken)
     {
         arguments.End();
-        printer.PrintInstallations((await acting.Api.Installations.ListAsync(cancellationToken)).Items);
+        printer.PrintInstallations((await client.Api.Installations.ListAsync(cancellationToken)).Items);
     }
 
     private async Task ManifestAsync(CommandArguments arguments, CancellationToken cancellationToken)
     {
         arguments.End();
-        printer.PrintManifest((await acting.Api.Installations.GetManifestAsync(cancellationToken)).Items);
+        printer.PrintManifest((await client.Api.Installations.GetManifestAsync(cancellationToken)).Items);
     }
 
     private async Task ShowAsync(CommandArguments arguments, CancellationToken cancellationToken)
     {
         var installationId = arguments.RequiredGuid("installationId");
         arguments.End();
-        printer.PrintInstallation(await acting.Api.Installations.GetAsync(installationId, cancellationToken));
+        printer.PrintInstallation(await client.Api.Installations.GetAsync(installationId, cancellationToken));
     }
 
     private async Task InstallAsync(CommandArguments arguments, CancellationToken cancellationToken)
     {
         var pluginId = arguments.RequiredGuid("pluginId");
         arguments.End();
-        var created = await acting.Api.Installations.InstallAsync(pluginId, cancellationToken);
+        var created = await client.Api.Installations.InstallAsync(pluginId, cancellationToken);
         output.Line($"plugin {pluginId} installed: installation {created.Id}; the client loads it when the manifest changes");
     }
 
@@ -69,7 +69,7 @@ public sealed class InstallationCommands(ActingContext acting, PluginPrinter pri
         var releaseId = arguments.RequiredGuid("releaseId");
         var documentationId = arguments.RequiredGuid("documentationId");
         arguments.End();
-        await acting.Api.Installations.ChangeTargetAsync(installationId, releaseId, documentationId, cancellationToken);
+        await client.Api.Installations.ChangeTargetAsync(installationId, releaseId, documentationId, cancellationToken);
         output.Line($"installation {installationId} goes to release {releaseId} with documentation {documentationId}");
     }
 
@@ -131,7 +131,7 @@ public sealed class InstallationCommands(ActingContext acting, PluginPrinter pri
     {
         var installationId = arguments.RequiredGuid("installationId");
         arguments.End();
-        await acting.Api.Installations.UninstallAsync(installationId, cancellationToken);
+        await client.Api.Installations.UninstallAsync(installationId, cancellationToken);
         output.Line($"installation {installationId} removed");
     }
 
@@ -156,7 +156,7 @@ public sealed class InstallationCommands(ActingContext acting, PluginPrinter pri
     private async Task ChangeSettingsAsync(Guid installationId, bool dropOutdated, string done,
         Action<InstallationResponse, List<InstallationSettingRequest>> change, CancellationToken cancellationToken)
     {
-        var installation = await acting.Api.Installations.GetAsync(installationId, cancellationToken);
+        var installation = await client.Api.Installations.GetAsync(installationId, cancellationToken);
         var outdated = installation.Settings.Where(s => s.IsOutdated).ToList();
         if (outdated.Count > 0 && !dropOutdated)
         {
@@ -171,7 +171,7 @@ public sealed class InstallationCommands(ActingContext acting, PluginPrinter pri
             .ToList();
         change(installation, settings);
 
-        await acting.Api.Installations.ChangeSettingsAsync(installationId, settings, cancellationToken);
+        await client.Api.Installations.ChangeSettingsAsync(installationId, settings, cancellationToken);
         output.Line(outdated.Count == 0
             ? $"installation {installationId}: {done}"
             : $"installation {installationId}: {done}; {outdated.Count} outdated settings removed");
