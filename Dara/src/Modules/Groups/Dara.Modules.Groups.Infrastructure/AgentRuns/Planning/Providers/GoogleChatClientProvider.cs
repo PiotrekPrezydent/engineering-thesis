@@ -12,6 +12,26 @@ public class GoogleChatClientProvider : IChatClientProvider
 
     public IChatClient Create(string? apiKey, string modelName, Uri? endpoint)
     {
-        return new Client(apiKey: apiKey).AsIChatClient(modelName);
+        var client = new Client(apiKey: apiKey);
+        return new OwningChatClient(client.AsIChatClient(modelName), client);
+    }
+
+    // the adapter of the google sdk leaves its client open when it is disposed, so the client is closed with it here
+    private sealed class OwningChatClient : DelegatingChatClient
+    {
+        private readonly Client _client;
+
+        public OwningChatClient(IChatClient adapter, Client client) : base(adapter)
+        {
+            _client = client;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                _client.Dispose();
+
+            base.Dispose(disposing);
+        }
     }
 }
