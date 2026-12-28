@@ -277,7 +277,8 @@ internal sealed class ToolCallRunner : IAsyncDisposable
 
         var result = ToolCallResultSender.Limit(outcome);
         _raise(new ToolCallEnded(call.ToolCallId, function.MethodKey, result.Succeeded, result.ResultJson, result.Error));
-        if (await _sender.ReportAsync(call.ToolCallId, result))
+        // a withdrawn call has ended on the server, which refuses its answer
+        if (withdrawn.IsCancellationRequested || await _sender.ReportAsync(call.ToolCallId, result))
             _journal.Remove(call.ToolCallId);
     }
 
