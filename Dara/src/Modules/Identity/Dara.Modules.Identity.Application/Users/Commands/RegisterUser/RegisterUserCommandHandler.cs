@@ -6,9 +6,9 @@ using Dara.Modules.Identity.Domain.Users.Passwords;
 
 namespace Dara.Modules.Identity.Application.Users.Commands.RegisterUser;
 
-// accounts come only from the seed and from tests for now (no registration endpoint); the account, its main client
-// and the session of the panel are saved together; other clients register themselves with a code of the panel
-// (RegisterClientCommand)
+// called only by the administrator of the server (Dara.MigrationService --add-user), the api has no endpoint for it; the
+// account, its main client and the session of the panel are saved together; other clients register themselves with a
+// code of the panel (RegisterClientCommand)
 public class RegisterUserCommandHandler : ICommandHandler<RegisterUserCommand, Guid>
 {
     private readonly IUserRepository _userRepository;

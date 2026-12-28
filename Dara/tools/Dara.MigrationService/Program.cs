@@ -1,6 +1,9 @@
 using Dara.Api.Configuration;
+using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.BuildingBlocks.Infrastructure.Configuration.DataAccess;
 using Dara.BuildingBlocks.Infrastructure.Secrets;
+using Dara.MigrationService;
+using Dara.MigrationService.Accounts;
 using Dara.MigrationService.Persistence;
 using Dara.MigrationService.Queues;
 using Dara.MigrationService.Secrets;
@@ -14,28 +17,16 @@ using Microsoft.EntityFrameworkCore;
 // and the default file storage server (DefaultSeed) and, with --seed <name>, the seed data of that name (Seeders); a
 // database with accounts only gets the address and the key of that server updated. --reset drops the four databases
 // first. --reset and --seed run only in the environment Development and on servers of this machine, unless --force is
-// given. --retry-parked does none of that: it puts the parked messages of the modules back into their queues, also while
-// the api runs. Exit code 0 when done, 1 on any problem. The api never migrates.
+// given.
+// Two options do none of that, also while the api runs: --add-user <login> --email <address> adds an account, its password
+// comes from the console (AccountRegistration); --retry-parked puts the parked messages of the modules back into their
+// queues. Exit code 0 when done, 1 on any problem. The api never migrates.
 
-var reset = args.Contains("--reset");
-var retryParked = args.Contains("--retry-parked");
-var force = args.Contains("--force");
-var seedAt = Array.IndexOf(args, "--seed");
-var seedName = seedAt >= 0 && seedAt + 1 < args.Length ? args[seedAt + 1] : null;
-if (seedAt >= 0 && seedName is null)
-{
-    Console.Error.WriteLine($"--seed needs a name: {string.Join(", ", Seeders.All.Select(s => s.Name))}");
-    return 1;
-}
+var run = RunArguments.Parse(args, out var wrongArguments);
+if (run is null)
+    return Refused(wrongArguments!);
 
-if (retryParked && (reset || seedAt >= 0))
-{
-    Console.Error.WriteLine("--retry-parked runs alone, without --reset and --seed");
-    return 1;
-}
-
-var hostArgs = args.Where((arg, i) => arg is not ("--reset" or "--retry-parked" or "--force") && (seedAt < 0 || (i != seedAt && i != seedAt + 1))).ToArray();
-var builder = Host.CreateApplicationBuilder(hostArgs);
+var builder = Host.CreateApplicationBuilder(run.HostArguments);
 
 // both copied next to this program, both override appsettings.json: Dara/src/.env of the servers (connection string,
 // key of the keys of model providers, key of the file storage server) as src.env, then the own .env of the seed
@@ -44,10 +35,7 @@ builder.Configuration.AddDotEnv(Path.Combine(AppContext.BaseDirectory, "src.env"
 builder.Configuration.AddDotEnv(Path.Combine(AppContext.BaseDirectory, ".env"));
 
 if (string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(ModuleConnectionStrings.ServerName)))
-{
-    Console.Error.WriteLine("No ConnectionStrings:Dara: run Dara/scripts/setup-dev.ps1, it writes the server of Dara/docker-compose.yml to Dara/src/.env");
-    return 1;
-}
+    return Refused("No ConnectionStrings:Dara: run Dara/scripts/setup-dev.ps1, it writes the server of Dara/docker-compose.yml to Dara/src/.env");
 
 using var host = builder.Build();
 var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Dara.MigrationService");
@@ -56,55 +44,88 @@ using var stopping = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; stopping.Cancel(); };
 var cancellationToken = stopping.Token;
 
-if (retryParked)
-{
-    try
-    {
-        await using var contexts = new ModuleContexts(builder.Configuration);
-        var returned = await ParkedMessages.RetryAsync(contexts, logger, cancellationToken);
-        logger.LogInformation("{Count} parked message(s) put back into their queues", returned);
-        return 0;
-    }
-    catch (Exception exception) when (exception is not OperationCanceledException)
-    {
-        return Failed(exception, "Return of the parked messages");
-    }
-}
-
-// the whole configuration of the seed is checked before anything is written
-var seeder = seedName is null ? null : Seeders.Find(seedName);
-if (seedName is not null && seeder is null)
-{
-    Console.Error.WriteLine($"No seed data {seedName}: {string.Join(", ", Seeders.All.Select(s => s.Name))}");
-    return 1;
-}
-
-var defaultSeed = DefaultSeedSettings.Read(builder.Configuration, out var defaultProblems);
-var problems = defaultProblems.ToList();
-if (seeder is not null)
-    problems.AddRange(seeder.ReadSettings(builder.Configuration, logger));
-
-var keys = KeysOf(builder.Configuration, problems);
-if (defaultSeed is null || keys is null || problems.Count > 0)
-{
-    foreach (var problem in problems)
-        Console.Error.WriteLine(problem);
-    return 1;
-}
-
 try
 {
     await using var contexts = new ModuleContexts(builder.Configuration);
-    if ((reset || seeder is not null) && !force && RefusalOf(contexts) is { } refusal)
+    if (run.RetryParked)
+        return await RetryParkedAsync(contexts);
+
+    return run.NewAccount is { } account
+        ? await AddAccountAsync(contexts, account)
+        : await MigrateAndSeedAsync(contexts);
+}
+catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+{
+    return Refused("Stopped before the end");
+}
+// errors from this severity up end the connection, below it the server is there and its message says enough
+catch (SqlException exception) when (exception.Class >= 20)
+{
+    return Refused($"No connection to SQL Server: {exception.Message}{Environment.NewLine}" +
+        "Is it running? From the folder Dara: docker compose --env-file .env up -d --wait");
+}
+catch (SqlException exception)
+{
+    return Refused($"SQL Server refused: {exception.Message}");
+}
+catch (Exception exception)
+{
+    logger.LogError(exception, "The run failed");
+    return 1;
+}
+
+async Task<int> RetryParkedAsync(ModuleContexts contexts)
+{
+    var returned = await ParkedMessages.RetryAsync(contexts, logger, cancellationToken);
+    logger.LogInformation("{Count} parked message(s) put back into their queues", returned);
+    return 0;
+}
+
+async Task<int> AddAccountAsync(ModuleContexts contexts, NewAccount account)
+{
+    if ((await contexts.Identity.Database.GetPendingMigrationsAsync(cancellationToken)).Any())
+        return Refused("The databases are not ready: run this program without --add-user first");
+
+    var (password, problem) = await PasswordInput.ReadAsync(cancellationToken);
+    if (password is null)
+        return Refused(problem!);
+
+    try
     {
-        Console.Error.WriteLine(refusal);
-        return 1;
+        await AccountRegistration.RegisterAsync(account, password, builder.Configuration);
     }
+    catch (BusinessRuleValidationException exception)
+    {
+        return Refused(exception.Message);
+    }
+
+    logger.LogInformation("Added the account {Login}", account.Login);
+    return 0;
+}
+
+async Task<int> MigrateAndSeedAsync(ModuleContexts contexts)
+{
+    // the whole configuration of the seed is checked before anything is written
+    var seeder = run.SeedName is null ? null : Seeders.Find(run.SeedName);
+    if (run.SeedName is not null && seeder is null)
+        return Refused($"No seed data {run.SeedName}: {string.Join(", ", Seeders.All.Select(s => s.Name))}");
+
+    var defaultSeed = DefaultSeedSettings.Read(builder.Configuration, out var defaultProblems);
+    var problems = defaultProblems.ToList();
+    if (seeder is not null)
+        problems.AddRange(seeder.ReadSettings(builder.Configuration, logger));
+
+    var keys = KeysOf(builder.Configuration, problems);
+    if (defaultSeed is null || keys is null || problems.Count > 0)
+        return Refused(string.Join(Environment.NewLine, problems));
+
+    if ((run.Reset || seeder is not null) && !run.Force && RefusalOf(contexts) is { } refusal)
+        return Refused(refusal);
 
     foreach (var context in contexts.All)
     {
         var database = context.Database.GetDbConnection().Database;
-        if (reset && await context.Database.EnsureDeletedAsync(cancellationToken))
+        if (run.Reset && await context.Database.EnsureDeletedAsync(cancellationToken))
             logger.LogInformation("Dropped {Database}", database);
 
         var pending = (await context.Database.GetPendingMigrationsAsync(cancellationToken)).ToList();
@@ -137,10 +158,6 @@ try
         seeder is null ? "" : $" and the seed data {seeder.Name}");
     return 0;
 }
-catch (Exception exception) when (exception is not OperationCanceledException)
-{
-    return Failed(exception, "Migration or seed");
-}
 
 // --reset drops the databases and --seed adds accounts with a known password: both are for the machine of a developer
 string? RefusalOf(ModuleContexts contexts)
@@ -155,16 +172,9 @@ string? RefusalOf(ModuleContexts contexts)
         : $"--reset and --seed run only on a server of this machine, not on {remote.DataSource} of {remote.Database} (--force runs them anyway)";
 }
 
-int Failed(Exception exception, string work)
+static int Refused(string problem)
 {
-    if (exception is SqlException)
-    {
-        Console.Error.WriteLine($"SQL Server refused: {exception.Message}");
-        Console.Error.WriteLine("Is it running? From the folder Dara: docker compose --env-file .env up -d --wait");
-    }
-    else
-        logger.LogError(exception, "{Work} failed", work);
-
+    Console.Error.WriteLine(problem);
     return 1;
 }
 

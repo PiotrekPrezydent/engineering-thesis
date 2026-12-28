@@ -93,9 +93,10 @@ flowchart TB
 
 ## Ograniczenia
 
-- **Nie ma rejestracji kont.** Pierwsze konto powstaje przy przygotowaniu bazy przez `Dara.MigrationService`: login z
-  `ServerAdminLogin` (domyślnie `admin`), hasło z `ServerAdminPassword` w `Dara/tools/Dara.MigrationService/.env`. To
-  zwykłe konto, bez szczególnych praw. Do prób służą konta z seeda `dev`, na przykład `alice`.
+- **Konta zakłada administrator serwera**, w panelu nie ma rejestracji. Pierwsze konto powstaje przy przygotowaniu bazy
+  przez `Dara.MigrationService`: login z `ServerAdminLogin` (domyślnie `admin`), hasło z `ServerAdminPassword` w
+  `Dara/tools/Dara.MigrationService/.env`. To zwykłe konto, bez szczególnych praw. Następne dodaje polecenie z sekcji
+  „Nowe konto”, a do prób służą konta z seeda `dev`, na przykład `alice`.
 - **Wtyczka ma prawa użytkownika**, na którego koncie działa klient. Osobny proces chroni przed awarią wtyczki, a nie
   przed złośliwym kodem, dlatego instaluj tylko wtyczki, którym ufasz.
 - **Serwer działa w jednej instancji**, bo spis połączeń i część stanu trzyma w pamięci.
@@ -160,6 +161,15 @@ konfiguracje agenta) i wybierasz w konfiguracji `Gemini`. Bez klucza przebieg ko
 4. `dotnet run --project src/Api/Dara.Storage.Api`, w drugim terminalu `dotnet run --project src/Api/Dara.Api`.
 5. Klient: `dotnet run --project src/Clients/Dara.Clients.Cli -- --instance bob-laptop --register-code <kod z panelu>
    --name Bob-Laptop`; kolejne starty tylko z `--instance bob-laptop` (sesja zapisana w `%LOCALAPPDATA%/Dara/<instancja>`).
+
+### Nowe konto
+
+`dotnet run --project tools/Dara.MigrationService -- --add-user jan --email jan@example.com` pyta dwa razy o hasło i
+zakłada konto na bazach z aktualnymi migracjami, także przy działającym API (wtedy pozostałe moduły widzą je najpóźniej po
+pół minucie). Hasła nie podaje się w argumencie: skrypt przekazuje je w pierwszym wierszu wejścia. Nowa osoba loguje się
+w panelu, może tam zmienić hasło, a do grupy dołącza jej identyfikatorem i kodem od właściciela.
+
+### API przez HTTPS
 
 Opcjonalnie profil `https` API (`https://localhost:7105`) działa po jednorazowym `dotnet dev-certs https --trust`.
 
