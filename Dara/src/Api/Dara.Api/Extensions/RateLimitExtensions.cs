@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
 using System.Threading.RateLimiting;
 using Dara.Api.Problems;
 using Dara.Contracts.Errors;
@@ -86,9 +88,22 @@ public static class RateLimitExtensions
         await Refuse(context.HttpContext, context.Lease).ExecuteAsync(context.HttpContext);
     }
 
-    // the address of the caller; behind a proxy of the section ForwardedHeaders the one the proxy gives
+    // the address of the caller; behind a proxy of the section ForwardedHeaders the one the proxy gives. A caller with ipv6
+    // has a whole /64 network and can change the address in it at will, so the network is counted
     public static string ClientAddress(HttpContext context)
     {
-        return context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        var address = context.Connection.RemoteIpAddress;
+        if (address is null)
+            return "unknown";
+
+        // the same ipv4 caller on a socket that takes both versions
+        if (address.IsIPv4MappedToIPv6)
+            address = address.MapToIPv4();
+        if (address.AddressFamily != AddressFamily.InterNetworkV6)
+            return address.ToString();
+
+        var bytes = address.GetAddressBytes();
+        Array.Clear(bytes, 8, 8);
+        return $"{new IPAddress(bytes)}/64";
     }
 }

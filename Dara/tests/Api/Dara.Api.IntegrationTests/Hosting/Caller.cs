@@ -16,6 +16,9 @@ public sealed record Caller(HttpClient Http)
     public string? FetchSite { get; init; }
     public string? Origin { get; init; }
 
+    // what a proxy in front of the host adds
+    public string? ForwardedFor { get; init; }
+
     public Caller ActingFor(Guid clientId) => this with { ActAs = clientId.ToString() };
 
     public Task<Answer> GetAsync(string path) => SendAsync(HttpMethod.Get, path);
@@ -90,5 +93,7 @@ public sealed record Caller(HttpClient Http)
             yield return ("Sec-Fetch-Site", FetchSite);
         if (Origin is not null)
             yield return ("Origin", Origin);
+        if (ForwardedFor is not null)
+            yield return ("X-Forwarded-For", ForwardedFor);
     }
 }

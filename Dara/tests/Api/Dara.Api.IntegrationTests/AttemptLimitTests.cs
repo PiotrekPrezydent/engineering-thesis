@@ -98,6 +98,25 @@ public class AttemptLimitTests
         ShouldBeTooMany(await host.Anonymous.PostAsync(AuthRoutes.ClientLogin, new SignInClientRequest("wrong")));
     }
 
+    // a caller changes the address inside its own network for every attempt; the other caller is in another one
+    [Theory]
+    [InlineData("2001:db8:1:1::", "2001:db8:1:2::1")]
+    // the same ipv4 address written in both ways, the last part stays
+    [InlineData("203.0.113.7", "203.0.113.8")]
+    public async Task AddressesOfOneCallerShareTheAttempts(string caller, string other)
+    {
+        await using var host = await TestHost.StartWithAttemptLimitsAsync(TestContext.Current.CancellationToken, behindProxy: true);
+        var isNetwork = caller.EndsWith("::");
+
+        for (var attempt = 0; attempt < Limit; attempt++)
+            (await RegisterAsync(host, AddressOf(attempt))).ShouldBe(401, "invalid_registration_code");
+
+        ShouldBeTooMany(await RegisterAsync(host, AddressOf(Limit)));
+        (await RegisterAsync(host, other)).ShouldBe(401, "invalid_registration_code");
+
+        string AddressOf(int attempt) => isNetwork ? $"{caller}{attempt + 1:x}" : attempt % 2 == 0 ? caller : $"::ffff:{caller}";
+    }
+
     [Fact]
     public async Task JoinCodesAreCountedForTheWholeAccount()
     {
@@ -174,6 +193,6 @@ public class AttemptLimitTests
     private static Task<Answer> SignInAsync(TestHost host, string login, string password) =>
         host.Anonymous.PostAsync(AuthRoutes.AccountLogin, new SignInAccountRequest(login, password));
 
-    private static Task<Answer> RegisterAsync(TestHost host) =>
-        host.Anonymous.PostAsync(AuthRoutes.ClientRegister, new RegisterClientRequest("wrong", ClientKinds.Basic, null, null));
+    private static Task<Answer> RegisterAsync(TestHost host, string? address = null) =>
+        (host.Anonymous with { ForwardedFor = address }).PostAsync(AuthRoutes.ClientRegister, new RegisterClientRequest("wrong", ClientKinds.Basic, null, null));
 }

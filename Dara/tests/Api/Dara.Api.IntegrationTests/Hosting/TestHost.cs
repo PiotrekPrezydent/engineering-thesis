@@ -66,10 +66,13 @@ public sealed class TestHost : IAsyncDisposable
         return StartAsync(HostModules.Create(model), settings, null, cancellationToken);
     }
 
-    // a host with the limits it is delivered with
-    public static Task<TestHost> StartWithAttemptLimitsAsync(CancellationToken cancellationToken)
+    // a host with the limits it is delivered with; behind a proxy it takes the address of the caller from the header of the proxy
+    public static Task<TestHost> StartWithAttemptLimitsAsync(CancellationToken cancellationToken, bool behindProxy = false)
     {
-        return StartAsync(HostModules.Create(), DefaultSettings(), null, cancellationToken);
+        var settings = DefaultSettings();
+        if (behindProxy)
+            settings["ForwardedHeaders:KnownProxies:0"] = "127.0.0.1";
+        return StartAsync(HostModules.Create(), settings, null, cancellationToken);
     }
 
     // stops this host and starts the next one with the same settings and the same state of the modules
