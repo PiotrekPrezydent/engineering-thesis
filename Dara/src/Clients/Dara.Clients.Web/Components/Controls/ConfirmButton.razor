@@ -8,7 +8,7 @@
         <span class="confirm-ask">
             <span class="muted">@Question</span>
             <button type="button" class="btn btn-danger btn-small @(Busy ? "is-busy" : "")" disabled="@Busy" @ref="confirmButton" @onclick="ConfirmAsync">@ConfirmText</button>
-            <button type="button" class="btn btn-ghost btn-small" disabled="@Busy" @onclick="() => Ask(false)">Cancel</button>
+            <button type="button" class="btn btn-ghost btn-small" disabled="@Busy" @onclick="() => Ask(false)">No</button>
         </span>
     }
 </span>
