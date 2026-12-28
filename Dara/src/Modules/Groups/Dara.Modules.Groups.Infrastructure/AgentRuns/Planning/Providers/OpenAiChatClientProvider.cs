@@ -3,6 +3,8 @@ using System.ClientModel.Primitives;
 using Dara.BuildingBlocks.Infrastructure.Outbound;
 using Microsoft.Extensions.AI;
 using OpenAI;
+using OpenAI.Chat;
+using ChatMessage = Microsoft.Extensions.AI.ChatMessage;
 
 namespace Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
 
@@ -49,6 +51,26 @@ public class OpenAiChatClientProvider : IChatClientProvider
         }
 
         var credential = new ApiKeyCredential(string.IsNullOrWhiteSpace(apiKey) ? NoApiKey : apiKey);
-        return new OpenAIClient(credential, options).GetChatClient(modelName).AsIChatClient();
+        return new VerbatimCallsChatClient(new OpenAIClient(credential, options).GetChatClient(modelName).AsIChatClient());
+    }
+
+    // the adapter builds the message with the calls of the model anew and loses the fields it does not know. Gemini puts the
+    // signature of its thought there and refuses the next request without it, so the message goes back as the server sent it
+    private sealed class VerbatimCallsChatClient : DelegatingChatClient
+    {
+        public VerbatimCallsChatClient(IChatClient adapter) : base(adapter)
+        {
+        }
+
+        public override async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null,
+            CancellationToken cancellationToken = default)
+        {
+            var response = await base.GetResponseAsync(messages, options, cancellationToken);
+            // a call without an id gets one from the generator, and only the rebuilt message carries it
+            if (response.RawRepresentation is ChatCompletion { ToolCalls.Count: > 0 } completion && completion.ToolCalls.All(c => !string.IsNullOrEmpty(c.Id)))
+                response.Messages[^1].RawRepresentation = new AssistantChatMessage(completion);
+
+            return response;
+        }
     }
 }
