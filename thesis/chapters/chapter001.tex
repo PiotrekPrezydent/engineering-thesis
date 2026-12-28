@@ -5,23 +5,23 @@
 \label{sec:motywacja}
 Google Assistant, Amazon Alexa i~Apple Siri pozwalają sterować urządzeniami za pomocą języka naturalnego, ale tylko w~zakresie, który przewidział producent. Dodanie nowego sprzętu lub własnej funkcji wymaga użycia zestawu narzędzi programistycznych dostawcy (SDK, ang. \textit{Software Development Kit}), a~często także certyfikacji oraz utrzymywania własnej usługi, z~którą łączy się chmura producenta~\cite{amazon2026alexaplusapproach, amazon2026smarthome, google2026cloudtocloud}. Producent może też wycofać taką możliwość. W~czerwcu 2023 roku firma Google wyłączyła mechanizm \textit{Conversational Actions}, za pomocą którego twórcy oprogramowania dodawali do asystenta własne rozmowy~\cite{google2023casunset}. W~rozwiązaniu firmy Apple kod akcji działa wprawdzie w~aplikacji na urządzeniu, ale wyłącznie w~obrębie ekosystemu tego producenta~\cite{apple2026appintents}. Użytkownik i~twórca rozszerzeń są więc uzależnieni od jednego dostawcy (ang. \textit{vendor lock-in}).
 
-Polecenia trafiają przy tym zwykle do chmury producenta, co budzi obawy o~prywatność. W~badaniu ankietowym właścicieli inteligentnych głośników prawie połowa uczestników nie wiedziała, że nagrania ich głosu są przechowywane bezterminowo~\cite{malkin2019privacy}, a~osoby, które z~takich urządzeń nie korzystają, tłumaczyły to między innymi brakiem zaufania do ich producentów~\cite{lau2018alexa}. Asystenci potrafią grupować urządzenia inteligentnego domu w~pokoje~\cite{apple2026rooms, google2026homeapis}, brakuje w~nich natomiast mechanizmu, który łączy w~jedną grupę dowolne urządzenia, na przykład komputery i~telefony różnych osób, i~pozwala sterować nimi jednym poleceniem z~każdego z~nich. Pomysł na pracę wyszedł od tych braków. Asystent miał działać podobnie do Siri lub Asystenta Google, ale to użytkownik miał decydować, co wolno mu robić i~z~jakich urządzeń może korzystać, oraz rozszerzać go własnym kodem. System nazwano Dara. Funkcje dodaje się do niego bez zgody producenta, a~ich kod wykonuje się na urządzeniach użytkowników.
+Polecenia trafiają przy tym zwykle do chmury producenta, co budzi obawy o~prywatność~\cite{lau2018alexa, malkin2019privacy}. Asystenci potrafią grupować urządzenia inteligentnego domu w~pokoje~\cite{apple2026rooms, google2026homeapis}, brakuje w~nich natomiast mechanizmu, który łączy w~jedną grupę dowolne urządzenia, na przykład komputery różnych osób, i~pozwala sterować nimi jednym poleceniem z~każdego z~nich. Pomysł na pracę wyszedł od tych braków. Asystent miał działać podobnie do Siri lub Asystenta Google, ale to użytkownik miał decydować, co wolno mu robić i~z~jakich urządzeń może korzystać, oraz rozszerzać go własnym kodem. System nazwano Dara. Funkcje dodaje się do niego bez zgody producenta, a~ich kod wykonuje się na urządzeniach użytkowników.
 
 \section{Cel pracy i~oczekiwane rezultaty projektu}
 \label{sec:cele}
-Celem pracy jest zaprojektowanie i~wykonanie rozproszonego asystenta AI, który steruje wieloma urządzeniami za pomocą poleceń tekstowych w~języku naturalnym. Funkcje urządzeń mają pochodzić z~wtyczek, tak aby dodanie urządzenia lub funkcji nie wymagało zmian w~kodzie serwera.
+Celem pracy jest zaprojektowanie i~wykonanie rozproszonego asystenta AI, który steruje wieloma urządzeniami za pomocą poleceń tekstowych w~języku naturalnym. Funkcje urządzeń mają pochodzić z~wtyczek, tak aby dodanie urządzenia lub funkcji nie wymagało zmian w~kodzie serwera. Asystent jest rozproszony w~tym znaczeniu, że jedno polecenie wykonują osobne programy na różnych urządzeniach, a~serwer tylko układa plan i~pilnuje jego przebiegu. Sam serwer pozostaje pojedynczym programem.
 
 Rezultatem ma być działający prototyp, złożony z~części klienckiej i~serwerowej. Pierwszą tworzą biblioteka ładująca wtyczki, oparta na niej aplikacja konsolowa instalowana na urządzeniach oraz panel w~przeglądarce. Do drugiej należą serwer plików i~serwer centralny, zbudowany jako modularny monolit (ang. \textit{modular monolith}) według zasad projektowania sterowanego dziedziną (DDD, ang. \textit{Domain-Driven Design}). Serwer centralny zarządza połączeniami, uprawnieniami i~grupami urządzeń oraz przekazuje polecenia do dużych modeli językowych (LLM, ang. \textit{Large Language Models}). Potrzebny jest także zestaw przykładowych wtyczek, na przykład do obsługi plików i~uruchamiania aplikacji, na których można sprawdzić rozszerzalność systemu.
 
 Projekt opiera się na dwóch założeniach. Sposób ich sprawdzenia na działającym systemie opisano w~rozdziale~\ref{cha:testowanie}.
 \begin{enumerate}
-	\item Architektura, w~której serwer centralny jest modularnym monolitem, a~kod funkcji znajduje się w~bibliotekach ładowanych dynamicznie przez aplikacje klienckie, pozwala zbudować asystenta AI, którego funkcje można rozszerzać bez ingerencji w~kod źródłowy serwera.
+	\item Umieszczenie kodu funkcji w~bibliotekach ładowanych dynamicznie przez aplikacje klienckie, z~których serwer odczytuje tylko opis, pozwala zbudować asystenta AI rozszerzanego bez ingerencji w~kod źródłowy serwera.
 	\item Zebranie opisów funkcji z~wtyczek wszystkich urządzeń grupy i~przekazanie ich do dużego modelu językowego za pomocą mechanizmu wywoływania funkcji (ang. \textit{function calling}) pozwala przełożyć polecenie w~języku naturalnym na plan wywołań, który system może sprawdzić, a~użytkownik zatwierdzić przed wykonaniem.
 \end{enumerate}
 
 \section{Problem i~wyzwania techniczne}
 \label{sec:problem_badawczy}
-Problem podjęty w~pracy można sformułować jako pytanie: jak zbudować system, w~którym jedno polecenie w~języku naturalnym uruchamia funkcje na wielu urządzeniach, jeżeli serwer nie zna tych funkcji z~góry, a~ich kod wykonuje się poza nim. Pytanie to dzieli się na trzy części, opisane w~kolejnych punktach. Przyjęte rozwiązania zawierają rozdziały \ref{cha:projektowanie} i~\ref{cha:implementacja}.
+Problem podjęty w~pracy można sformułować jako pytanie: jak zbudować system, w~którym jedno polecenie w~języku naturalnym uruchamia funkcje na wielu urządzeniach, jeżeli serwer nie zna tych funkcji z~góry, a~ich kod wykonuje się poza nim. Pytanie to dzieli się na trzy części. Rozwiązania opisują rozdziały \ref{cha:projektowanie} i~\ref{cha:implementacja}, a~odpowiedź na pytanie zawiera podrozdział~\ref{sec:ocena_celu}.
 
 \subsection{Zamknięte ekosystemy i~uzależnienie od dostawcy}
 \label{subsec:vendor_lock_in}
@@ -39,8 +39,6 @@ Osobnym problemem jest zaufanie do odpowiedzi modelu. Modele językowe potrafią
 
 \section{Zakres pracy}
 \label{sec:zakres}
-Poniżej wymieniono wykonane elementy systemu oraz zagadnienia, których praca nie obejmuje.
-
 \subsection{Elementy systemu: serwer, klient oraz wtyczki}
 \label{subsec:elementy_systemu}
 W~ramach pracy zaprojektowano architekturę systemu i~wykonano następujące elementy:
@@ -59,9 +57,11 @@ Projekt nie obejmuje zamiany mowy na tekst ani trenowania modeli językowych. Po
 
 Serwer centralny nie został rozproszony na mikroserwisy. Granice modułów pozwalają na taki podział w~przyszłości, ale w~projekcie tej wielkości koszt utrzymania wielu usług byłby większy niż korzyść~\cite{fowler2015monolithfirst}.
 
-Kod wtyczek nie jest uruchamiany w~środowisku izolowanym (ang. \textit{sandbox}). Przyjęto, że użytkownik ufa wtyczkom i~sam decyduje, jakie wtyczki instaluje na swoich urządzeniach. Praca nie obejmuje też wtyczek gotowych do dystrybucji komercyjnej ani sterowania sprzętem inteligentnego domu.
+Kod wtyczek nie jest uruchamiany w~środowisku izolowanym (ang. \textit{sandbox}). Przyjęto, że użytkownik ufa wtyczkom i~sam decyduje, jakie wtyczki instaluje na swoich urządzeniach. Tak samo założono zaufanie między członkami grupy. Każdy z~nich może w~poleceniu użyć funkcji włączonych na urządzeniu innej osoby, a~plan zatwierdza autor polecenia, nie właściciel urządzenia. Właściciel wpływa na to wcześniej: wyłącza funkcje, ustala wartości parametrów albo opuszcza grupę. Praca nie obejmuje też wtyczek gotowych do dystrybucji komercyjnej ani sterowania sprzętem inteligentnego domu.
 
-Prototyp ma także ograniczenia funkcjonalne. Nie ma w~nim rejestracji, odzyskiwania hasła ani usuwania konta: przygotowanie bazy danych tworzy jedno konto, a~kolejne pochodzą z~danych przykładowych dla środowiska deweloperskiego. Asystent nie pamięta poprzednich poleceń, każde planuje osobno. Gotowego planu nie można zmienić, a~skutków wykonanych kroków cofnąć. Właściciel grupy, czyli urządzenie, które ją założyło, nie może przekazać jej innemu urządzeniu. Aplikacja kliencka wykonująca wtyczki wymaga platformy .NET, a~pozostałe urządzenia, na przykład telefon, mogą tylko korzystać z~panelu w~przeglądarce i~nie udostępniają własnych funkcji.
+Praca nie rozwiązuje problemu prywatności opisanego w~podrozdziale~\ref{sec:motywacja}. Kod funkcji i~ich wyniki nie trafiają do dostawcy modelu, ale otrzymuje on treść polecenia, nazwy urządzeń i~opisy funkcji całej grupy.
+
+Prototyp ma także ograniczenia funkcjonalne. Nie ma w~nim rejestracji, odzyskiwania hasła ani usuwania konta: konta zakłada administrator programem uruchamianym na serwerze. Asystent nie pamięta poprzednich poleceń, każde planuje osobno. Gotowego planu nie można zmienić, a~skutków wykonanych kroków cofnąć. Właściciel grupy, czyli urządzenie, które ją założyło, nie może przekazać jej innemu urządzeniu. Wtyczka jest jednym plikiem i~nie może używać bibliotek spoza platformy .NET. Aplikacja kliencka, która ją wykonuje, została przygotowana dla komputera. Z~telefonu można korzystać tylko z~panelu w~przeglądarce, czyli wydawać polecenia i~zatwierdzać plany, ale nie udostępnia on własnych funkcji.
 
 \section{Struktura pracy}
 \label{sec:struktura}

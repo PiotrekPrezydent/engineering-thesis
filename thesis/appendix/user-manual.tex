@@ -6,7 +6,7 @@ Podręcznik prowadzi przez kolejne czynności: od zalogowania, przez podłączen
 
 \section{Logowanie}
 \label{sec:podrecznik_logowanie}
-Po otwarciu adresu serwera należy wpisać nazwę konta (\textit{Login}) i~hasło (\textit{Password}), a~następnie wybrać \textit{Sign in}. Konta nie można założyć samodzielnie w~panelu. Pierwsze powstaje podczas wdrożenia, które opisuje załącznik~\ref{cha:wdrozenie}. Prototyp nie ma narzędzia do zakładania następnych: poza pierwszym istnieją tylko konta z~danych przykładowych dla środowiska deweloperskiego.
+Po otwarciu adresu serwera należy wpisać nazwę konta (\textit{Login}) i~hasło (\textit{Password}), a~następnie wybrać \textit{Sign in}. Konta nie można założyć samodzielnie w~panelu. Pierwsze powstaje podczas wdrożenia, a~następne zakłada administrator serwera poleceniem podanym w~załączniku~\ref{cha:wdrozenie}.
 
 Menu po lewej stronie prowadzi do grup (\textit{Groups}), urządzeń i~innych programów korzystających z~konta (\textit{Clients}), wtyczek (\textit{Plugins}), serwerów plików (\textit{Storage}), innych użytkowników (\textit{Users}), uprawnień (\textit{Access}) oraz ustawień konta (\textit{Account}). Przycisk \textit{Log out} kończy sesję.
 
@@ -25,7 +25,7 @@ Konsola potwierdza zalogowanie i~połączenie, a~na liście w~panelu pojawia si�
 \label{sec:podrecznik_wtyczka}
 Wtyczkę wystarczy dodać do serwera raz, a~potem można ją instalować na wielu urządzeniach. W~widoku \textit{Plugins} należy wybrać \textit{Upload plugin}, podać nazwę, wskazać serwer plików i~plik \texttt{.dll}. Po przesłaniu pliku otwiera się strona wtyczki z~listą jej metod. Do każdej metody i~każdego parametru można dopisać opis, z~którego korzysta model podczas układania planu. Zaznaczenie \textit{Configurable} przy parametrze pozwala ustawić go osobno na każdym urządzeniu, a~\textit{Hidden} ukrywa go przed modelem. Opisy i~zaznaczenia zapisuje przycisk \textit{Save documentation}.
 
-Instalacja odbywa się na stronie urządzenia. Po wybraniu go w~widoku \textit{Clients} trzeba przejść do \textit{Plugins of this client} i~użyć przycisku \textit{Install} przy wtyczce. Stan \textit{Pending} oznacza, że urządzenie pobiera plik, a~\textit{Installed}, że wtyczka jest gotowa. Kod wtyczki działa z~uprawnieniami użytkownika urządzenia, dlatego należy instalować tylko wtyczki z~zaufanego źródła.
+Instalacja odbywa się na stronie urządzenia. Po wybraniu go w~widoku \textit{Clients} trzeba przejść do \textit{Plugins of this client} i~użyć przycisku \textit{Install} przy wtyczce. Stan \textit{Pending} oznacza, że urządzenie pobiera plik, a~\textit{Installed}, że wtyczka jest gotowa. Kod wtyczki działa z~uprawnieniami użytkownika urządzenia, dlatego należy instalować tylko wtyczki z~zaufanego źródła. Wtyczkę można też udostępnić innym kontom: na jej stronie, w~części \textit{Sharing}, wskazuje się użytkownika i~zatwierdza przyciskiem \textit{Grant access}.
 
 W~tym samym miejscu ustala się, z~czego może korzystać model (rys.~\ref{fig:podrecznik_ustawienia}). Pokazana na rysunku przykładowa wtyczka symuluje oświetlenie i~nie łączy się z~żadnym sprzętem. Wyłączona metoda nie jest mu w~ogóle przedstawiana. W~ustawieniach widać tylko parametry z~zaznaczeniem \textit{Configurable}. Do wyboru są trzy możliwości: wartość dobiera model (\textit{The model decides}), model dostaje wartość domyślną i~może ją zmienić (\textit{Default, the model may change it}) albo wartość jest stała i~niewidoczna dla modelu (\textit{Fixed, the model does not see it}). Jeżeli parametr jest też ukryty (\textit{hidden}), przyjmuje wartość z~kodu wtyczki, chyba że użytkownik poda własną, stałą. Zmiany zatwierdza \textit{Save settings}.
 
@@ -38,14 +38,14 @@ W~tym samym miejscu ustala się, z~czego może korzystać model (rys.~\ref{fig:p
 
 \section{Utworzenie grupy i~wybór modelu}
 \label{sec:podrecznik_grupa}
-Polecenia wydaje się w~grupie, a~plan może obejmować tylko urządzenia, które do niej należą. Najpierw trzeba podać dane modelu językowego. W~widoku \textit{Account}, w~części \textit{Agent settings}, dodaje się klucz dostawcy (\textit{Add key}), a~następnie konfigurację z~nazwą modelu i~tym kluczem (\textit{Add configuration}). Dalsze kroki to:
+Polecenia wydaje się w~grupie, a~plan może obejmować tylko urządzenia, które do niej należą. Najpierw trzeba podać dane modelu językowego. W~widoku \textit{Account}, w~części \textit{Agent settings}, dodaje się klucz dostawcy (\textit{Add key}), a~następnie konfigurację z~nazwą modelu i~tym kluczem (\textit{Add configuration}). Z~klucza będą korzystać polecenia wszystkich członków grupy. Dalsze kroki to:
 \begin{enumerate}
 	\item W~widoku \textit{Groups} wpisać nazwę i~wybrać \textit{Create group}. W~ustawieniach grupy (\textit{Settings}) znajdują się jej identyfikator (\textit{Group id}) i~kod dołączenia (\textit{Join code}).
 	\item W~tych samych ustawieniach wskazać konfigurację modelu i~wybrać \textit{Choose agent}.
 	\item W~konsoli urządzenia wpisać \texttt{group join}, identyfikator grupy i~kod dołączenia, oddzielone spacjami.
 \end{enumerate}
 
-Inna osoba, która ma już konto na tym serwerze, dołącza do grupy w~panelu. W~widoku \textit{Groups} wpisuje otrzymany identyfikator i~kod, a~następnie wybiera \textit{Join group}. Kod dołączenia warto przekazywać tylko zaufanym osobom. Jeżeli trafił w~niepowołane ręce, właściciel grupy tworzy nowy przyciskiem \textit{New join code}. Może też usunąć członka (\textit{Remove}), a~każdy inny członek może sam opuścić grupę (\textit{Leave group}). Oba zdarzenia widać w~rozmowie grupy.
+Inna osoba, która ma już konto na tym serwerze, dołącza do grupy w~panelu. W~widoku \textit{Groups} wpisuje otrzymany identyfikator i~kod, a~następnie wybiera \textit{Join group}. Od tej chwili każdy członek grupy może wydać polecenie, które używa funkcji włączonych na urządzeniach pozostałych. Plan zatwierdza autor polecenia, a~właściciel urządzenia nie jest pytany o~zgodę. Kto udostępnia swoje urządzenie, powinien więc wcześniej wyłączyć metody, z~których inni nie mają korzystać. Kod dołączenia warto przekazywać tylko zaufanym osobom. Jeżeli trafił w~niepowołane ręce, właściciel grupy tworzy nowy przyciskiem \textit{New join code}. Może też usunąć członka (\textit{Remove}), a~każdy inny członek może sam opuścić grupę (\textit{Leave group}). Oba zdarzenia widać w~rozmowie grupy.
 
 \section{Polecenie i~decyzja o~planie}
 \label{sec:podrecznik_polecenie}
@@ -62,10 +62,10 @@ Każdy krok zawiera nazwę urządzenia i~metody, a~po rozwinięciu \textit{Plann
 \begin{itemize}
 	\item \textit{Approve} uruchamia wykonywanie kroków po kolei,
 	\item \textit{Reject} odrzuca plan; przebieg otrzymuje stan \textit{Rejected}, a~żaden krok nie zostaje wykonany,
-	\item \textit{Cancel} po potwierdzeniu przyciskiem \textit{Yes, cancel} kończy przebieg: następne kroki nie zostaną wykonane, ale funkcja, która już działa na urządzeniu, nie jest przerywana.
+	\item \textit{Cancel} po potwierdzeniu przyciskiem \textit{Yes, cancel} kończy przebieg: następne kroki nie zostaną wykonane, a~funkcja, która już działa na urządzeniu, dostaje prośbę o~przerwanie. Nie każda wtyczka na nią reaguje, więc część skutków może pozostać.
 \end{itemize}
 
-Odrzuconego planu nie można poprawić. Należy wysłać nowe polecenie, sformułowane dokładniej.
+Plan może czekać na decyzję dowolnie długo. Odrzuconego planu nie można poprawić. Należy wysłać nowe polecenie, sformułowane dokładniej. Odpowiedź i~wyniki kroków zobaczą oprócz autora także właściciel grupy i~członkowie, których urządzenia miały w~chwili wysłania polecenia włączone funkcje.
 
 \section{Wynik polecenia}
 \label{sec:podrecznik_wynik}

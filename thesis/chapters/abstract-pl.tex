@@ -21,4 +21,4 @@ Zbudowany system składa się z~serwera centralnego, serwera plików, biblioteki
 Urządzenia łączone są w~grupy. Polecenie napisane w~grupie trafia do modelu językowego razem z~opisami dostępnych funkcji. Model układa plan za pomocą mechanizmu wywoływania funkcji, serwer sprawdza zgodność wywołań z~opisami funkcji, a~autor polecenia zatwierdza plan przed wykonaniem. O~zmianach stanu serwer powiadamia klientów przez SignalR.
 
 Praca zawiera analizę dziedziny, projekt i~opis implementacji oraz metodę oceny systemu, która obejmuje scenariusze działania, ocenę planów układanych przez dwa modele i~pomiar opóźnień powiadomień.
-Wszystkie wykonane scenariusze zaliczono, a~modele ułożyły poprawnie 60,5\% i~74,0\% planów, co potwierdza potrzebę zatwierdzania ich przez użytkownika.
+Wszystkie wykonane scenariusze zaliczono. Z~kluczem odpowiedzi zgadzało się 60,5\% i~74,0\% planów, dlatego plan nie powinien być wykonywany bez zgody użytkownika. W~grupach do 100 urządzeń 95.~percentyl opóźnienia powiadomień nie przekroczył 32~ms, ale wszystkie urządzenia działały na jednym komputerze.

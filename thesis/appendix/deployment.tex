@@ -56,13 +56,13 @@ Klucz szyfrujący należy zachować razem z~kopią zapasową bazy. Bez niego nie
 \begin{enumerate}
 	\item Utworzyć pliki z~ustawieniami:\\ \texttt{powershell -ExecutionPolicy Bypass -File scripts/setup-dev.ps1}
 	\item Uruchomić bazę danych albo wskazać w~ustawieniach istniejący serwer SQL Server:\\ \texttt{docker compose up -d -{}-wait}
-	\item Przygotować bazy i~pierwsze konto:\\ \texttt{dotnet run -{}-project tools/Dara.MigrationService}\\ Serwer centralny nie zmienia struktury baz i~nie uruchomi się, jeżeli jest ona nieaktualna.
+	\item Przygotować bazy i~pierwsze konto:\\ \texttt{dotnet run -{}-project tools/Dara.MigrationService}\\ Serwer centralny sam nie zmienia struktury baz ani jej nie sprawdza, dlatego krok ten trzeba powtórzyć po każdej aktualizacji.
 	\item Uruchomić serwer plików:\\ \texttt{dotnet run -{}-project src/Api/Dara.Storage.Api}
 	\item W~drugim oknie uruchomić serwer centralny:\\ \texttt{dotnet run -{}-project src/Api/Dara.Api}\\ Panel jest dostępny pod adresem \texttt{http://localhost:5273}.
 	\item Na urządzeniu uruchomić klienta:\\ {\small\texttt{dotnet run -{}-project src/Clients/Dara.Clients.Cli -{}- -{}-name Kuchnia}}\\ Dalsze czynności opisuje podrozdział~\ref{sec:podrecznik_urzadzenie}.
 \end{enumerate}
 
-Pierwsze konto ma domyślnie nazwę \texttt{admin} i~nie daje szczególnych praw do danych innych użytkowników. Do samych prób można w~trzecim kroku dodać \texttt{-{}- -{}-seed dev}, co tworzy przykładowe konta i~grupę.
+Pierwsze konto ma domyślnie nazwę \texttt{admin} i~nie daje szczególnych praw do danych innych użytkowników. Jego hasło zapisane jest w~pliku \texttt{.env} programu \texttt{Dara.MigrationService}. Następne konto zakłada to samo narzędzie, które pyta o~hasło dla niego:\\ {\small\texttt{dotnet run -{}-project tools/Dara.MigrationService -{}- -{}-add-user jan -{}-email jan@example.com}}\\ Do samych prób można w~trzecim kroku dodać \texttt{-{}- -{}-seed dev}, co tworzy przykładowe konta i~grupę.
 
 Podczas przygotowywania podręcznika system działał na lokalnej bazie SQL Server LocalDB i~przez połączenie HTTP w~obrębie jednego komputera. Bazy z~pliku \texttt{docker-compose.yml} ani połączenia HTTPS wtedy nie sprawdzano.
 
