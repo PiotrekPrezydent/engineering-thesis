@@ -1,14 +1,14 @@
-\chapter{Testowanie i~walidacja}
+\chapter{Testowanie i~ocena systemu}
 \label{cha:testowanie}
-Rozdział przedstawia sposób sprawdzenia, czy zbudowany system potwierdza założenia z~podrozdziału~\ref{sec:cele} i~spełnia wymagania z~podrozdziału~\ref{sec:wymagania}. Sformułowano pięć pytań, na które odpowiadają kolejne podrozdziały:
+Rozdział sprawdza, czy zbudowany system potwierdza założenia z~podrozdziału~\ref{sec:cele} i~spełnia wymagania z~podrozdziału~\ref{sec:wymagania}. Odpowiada na pięć pytań:
 \begin{enumerate}[label=P\arabic*.]
 	\item Czy zarządzanie grupami, uprawnienia, wykonanie polecenia i~zachowanie przy awariach są zgodne z~wymaganiami F1, F3-F6, N2, N5 i~N6 (podrozdział~\ref{subsec:testy_grupy})?
 	\item Czy nowa wtyczka działa bez zmiany kodu i~ponownego uruchomienia serwera, a~niepoprawny plik jest odrzucany (podrozdział~\ref{subsec:walidacja_wtyczek})? Pytanie dotyczy pierwszego założenia oraz wymagań F2 i~N1.
-	\item Jak często model językowy układa poprawny plan (podrozdział~\ref{sec:weryfikacja_fc})? Pytanie dotyczy drugiego założenia oraz wymagań F4 i~F5.
-	\item Ile trwa ułożenie planu i~ile tokenów zużywa (podrozdział~\ref{sec:weryfikacja_fc})?
+	\item Jak często model językowy układa poprawny plan (podrozdział~\ref{sec:weryfikacja_fc})? Pytanie dotyczy drugiego założenia oraz wymagania F4.
+	\item Ile trwa ułożenie planu i~ile tokenów zużywa (podrozdział~\ref{sec:weryfikacja_fc})? Od pierwszej wartości zależy, jak długo użytkownik czeka na plan, a~od drugiej koszt polecenia i~liczba poleceń, które mieszczą się w~limicie dostawcy.
 	\item Jak opóźnienie powiadomień zależy od liczby urządzeń i~tempa wiadomości (podrozdział~\ref{sec:analiza_signalr})? Pytanie dotyczy wymagania N2.
 \end{enumerate}
-Dwa wymagania nie mają pomiaru i~potwierdza je tylko budowa kodu. Niezależność od dostawcy modelu (N3) wynika ze wspólnego interfejsu dostawców (podrozdział~\ref{subsec:parsowanie_polecen}), a~modularność serwera (N4) z~odwołań między projektami na rysunku~\ref{fig:zaleznosci_projektow}.
+Dwa wymagania nie mają pomiaru i~potwierdza je tylko budowa kodu. Niezależność od dostawcy modelu (N3) wynika ze wspólnego interfejsu dostawców (podrozdział~\ref{subsec:parsowanie_polecen}), a~modularność serwera (N4) z~odwołań między projektami na rysunku~\ref{fig:zaleznosci_projektow}. Słabe strony wszystkich badań zebrano w~podrozdziale~\ref{sec:ograniczenia_badan}.
 
 \section{Założenia i~środowisko testowe}
 \label{sec:srodowisko_testowe}
@@ -21,7 +21,7 @@ Sprzęt, oprogramowanie i~konfigurację, bez których pomiaru nie da się oceni�
 	\small
 	\caption{Środowisko testowe}
 	\label{tab:srodowisko}
-	\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{38mm}>{\raggedright\arraybackslash}X@{}}
+	\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{42mm}>{\raggedright\arraybackslash}X@{}}
 		\toprule
 		\textbf{Element} & \textbf{Wartość} \\
 		\midrule
@@ -30,20 +30,27 @@ Sprzęt, oprogramowanie i~konfigurację, bez których pomiaru nie da się oceni�
 		System operacyjny & Windows~11 Education, kompilacja 26300.10251 \\
 		Platforma & .NET i~ASP.NET Core 10.0.16, kompilacja za pomocą SDK 11.0.101 \\
 		Baza danych & SQL Server 2025 Express LocalDB (17.0.4025.3) \\
-		Wersja kodu systemu & \texttt{16c721b0}, pomiar rozgłaszania: \texttt{ceb536a1} (obie z~27~grudnia 2026 roku) \\
-		Konfiguracja kompilacji & \texttt{Release}, bez dołączonego debuggera \\
 		Sieć & wszystkie procesy na jednym komputerze, interfejs pętli zwrotnej \\
+		Modele językowe & Gemini~3.5 Flash-Lite i~Gemini~3.1 Flash-Lite w~darmowym planie dostawcy; temperatury ani innych ustawień losowości serwer nie podaje, więc obowiązują domyślne \\
+		Konfiguracja kompilacji & \texttt{Release}, bez dołączonego debuggera \\
+		Wersja kodu: testy, scenariusze, ocena planów & \texttt{16c721b0} z~27~grudnia 2026 roku \\
+		Wersja kodu: pomiar rozgłaszania & \texttt{ceb536a1} z~27~grudnia 2026 roku \\
+		Surowe wyniki & folder \texttt{thesis/data} w~repozytorium projektu: \url{https://github.com/PiotrekPrezydent/engineering-thesis} \\
 		\bottomrule
 	\end{tabularx}
 \end{table}
 
-Dla wszystkich pomiarów przyjęto te same zasady. Komputer był podłączony do zasilania. Przed pomiarem rozgłaszania zamknięto inne programy. Wyjątkiem była aplikacja narzędzia sztucznej inteligencji, używanego przy tworzeniu pracy, która działała także podczas oceny planów. Po zmianie kodu powtarzano pomiar, którego dotyczyła. Dwie wersje kodu z~tabeli różnią się obsługą dostawców modeli, z~której pomiar rozgłaszania nie korzysta, dlatego go nie powtórzono. Rozdział~\ref{cha:implementacja} opisuje wersję końcową, w~której po pomiarach poprawiono jeszcze wykryte błędy. Surowe wyniki zapisano w~plikach CSV, bez usuwania wartości odstających~\cite{hoefler2015scientific}. Domyślne limity żądań, które chronią serwer przed odgadywaniem kodów i~nadmiarem poleceń, na czas pomiarów podniesiono. Wszystkie urządzenia łączyły się z~jednego adresu, a~polecenia wysyłało jedno konto, więc limity zatrzymałyby sam pomiar.
+Obie wersje kodu z~tabeli pochodzą z~jednego dnia i~różnią się obsługą dostawców modeli oraz programem oceniającym plany. Pomiar rozgłaszania z~nich nie korzysta, dlatego nie powtórzono go na późniejszej wersji. Powtórzono go wcześniej, po zmianie w~hubie, i~praca podaje tylko wyniki po tej zmianie. Ocenę planów wykonano raz. Polecenia i~oczekiwane plany powstały przed nią, a~po obejrzeniu wyników nie zmieniono ani jednych, ani drugich.
 
-\section{Scenariusze testowe}
+Rozdział~\ref{cha:implementacja} opisuje wersję późniejszą od zmierzonej, ponieważ po badaniach poprawiano jeszcze wykryte błędy. Na ocenę planów może wpływać jedna z~tych poprawek. Instrukcja dla modelu zawiera teraz datę i~godzinę wysłania polecenia, a~w~wersji zmierzonej ich nie było. Oceny po tej zmianie nie powtórzono, więc wyniki z~podrozdziału~\ref{sec:weryfikacja_fc} dotyczą wersji \texttt{16c721b0}.
+
+Podczas pomiarów komputer był podłączony do zasilania. Przed pomiarem rozgłaszania zamknięto inne programy oprócz aplikacji narzędzia sztucznej inteligencji, używanego przy tworzeniu pracy, która działała także podczas oceny planów. Surowe wyniki zapisano w~plikach CSV, bez usuwania wartości odstających~\cite{hoefler2015scientific}. Domyślne limity żądań, które chronią serwer przed odgadywaniem kodów i~nadmiarem poleceń, na czas pomiarów podniesiono. Wszystkie urządzenia łączyły się z~jednego adresu, a~polecenia wysyłało jedno konto, więc limity zatrzymałyby sam pomiar.
+
+\section{Testy i~scenariusze}
 \label{sec:scenariusze_testowe}
 
-\subsection{Testowanie procesów tworzenia i~łączenia urządzeń w~grupy}
-\label{subsec:testy_grupy}
+\subsection{Testy automatyczne}
+\label{subsec:testy_automatyczne}
 Testy automatyczne podzielono według zakresu. Test jednostkowy bada składnik w~izolacji~\cite{istqb2024foundation}, w~systemie są to głównie reguły agregatów i~grafu uprawnień. Test integracyjny obejmuje większy fragment aplikacji wraz z~infrastrukturą, z~której korzysta~\cite{microsoft2026integration}: wysyła komendę do modułu albo żądanie HTTP do serwera i~sprawdza skutek. Zgodnie z~zaleceniem to, co da się sprawdzić testem jednostkowym, nie jest powtarzane w~teście integracyjnym~\cite{microsoft2026integration}. Testy napisano w~bibliotece xUnit, a~uruchamia je platforma Microsoft.Testing.Platform~\cite{microsoft2026mtp}. Podział testów przedstawia tabela~\ref{tab:testy_automatyczne}.
 
 \begin{table}[htbp]
@@ -62,7 +69,7 @@ Testy automatyczne podzielono według zakresu. Test jednostkowy bada składnik w
 		Kod wspólny modułów & skrzynki, ponawianie, kolejność, współbieżność & 89 & 89 & 0 \\
 		Biblioteka kliencka & ładowanie i~wywoływanie wtyczek, sesja klienta & 67 & 67 & 0 \\
 		Serwer plików & zapis i~odczyt plików przez HTTP & 80 & 80 & 0 \\
-		Narzędzie programisty & kontrola środowiska, polecenia & 61 & 61 & 0 \\
+		Program pomocniczy \texttt{Dara.DevTools} & uruchamianie i~kontrola środowiska programisty & 61 & 61 & 0 \\
 		Przebieg z~modelem & polecenie wykonane z~prawdziwym modelem & 12 & 0 & 12 \\
 		\midrule
 		Razem & & 1889 & 1877 & 12 \\
@@ -70,9 +77,13 @@ Testy automatyczne podzielono według zakresu. Test jednostkowy bada składnik w
 	\end{tabularx}
 \end{table}
 
-Żaden test nie zakończył się błędem. Pominięte przypadki łączą się z~usługą dostawcy modelu i~wymagają klucza API, dlatego uruchamia się je tylko na wyraźne żądanie~\cite{xunit2026v3whatsnew}.
+Żaden test nie zakończył się błędem. Pominięte przypadki łączą się z~usługą dostawcy modelu i~wymagają klucza API, dlatego uruchamia się je tylko na wyraźne żądanie~\cite{xunit2026v3whatsnew}. Panel użytkownika i~aplikacja konsolowa nie mają własnych testów automatycznych. Panel sprawdzano ręcznie, a~aplikację konsolową uruchamiają scenariusze z~podrozdziału~\ref{subsec:testy_grupy}.
 
-Większość testów integracyjnych korzysta z~bazy w~pamięci, ponieważ uruchamia się ona szybko i~nie wymaga instalacji. Baza taka nie wykonuje jednak zapytań SQL ani transakcji i~nie zna kolumny \texttt{rowversion}, a~dokumentacja Entity Framework Core odradza używanie jej w~miejsce prawdziwej~\cite{microsoft2026eftesting}. Miejsca, w~których ta różnica ma znaczenie, sprawdza osobny projekt testów na bazach w~LocalDB. Całość potwierdzają scenariusze na działającym systemie, zestawione w~tabeli~\ref{tab:scenariusze_grupy}. Wykonuje je po jednym razie skrypt, który uruchamia oba serwery i~klientów konsolowych na nowo utworzonych bazach. Czynności użytkownika panelu zastępują w~nim żądania HTTP do tych samych tras. Kolumna „Test” informuje, czy tę samą regułę sprawdza również test automatyczny.
+Większość testów integracyjnych korzysta z~bazy w~pamięci, ponieważ uruchamia się ona szybko i~nie wymaga instalacji. Baza taka nie wykonuje jednak zapytań SQL ani transakcji i~nie zna kolumny \texttt{rowversion}, a~dokumentacja Entity Framework Core odradza używanie jej w~miejsce prawdziwej~\cite{microsoft2026eftesting}. Miejsca, w~których ta różnica ma znaczenie, sprawdza osobny projekt testów na bazach w~LocalDB.
+
+\subsection{Scenariusze grup, uprawnień i~awarii}
+\label{subsec:testy_grupy}
+Scenariusze z~tabeli~\ref{tab:scenariusze_grupy} wykonuje na działającym systemie skrypt, który uruchamia oba serwery i~klientów konsolowych na nowo utworzonych bazach. Czynności użytkownika panelu zastępują w~nim żądania HTTP do tych samych tras. Każdy scenariusz wykonano raz. Zaliczenie pokazuje więc, że system potrafi zachować się zgodnie z~oczekiwaniem, a~nie jak często tak się dzieje. Kolumna „Test” informuje, czy tę samą regułę sprawdza również test automatyczny.
 
 \begin{table}[htbp]
 	\centering
@@ -101,7 +112,7 @@ Większość testów integracyjnych korzysta z~bazy w~pamięci, ponieważ urucha
 
 Scenariusze S1-S6 sprawdzają zarządzanie grupami i~urządzeniami, S7 i~S8 główny proces z~tabeli~\ref{tab:scenariusz}, a~S9-S12 częściowe awarie. We wszystkich scenariuszach, w~których powstaje plan, układał go prawdziwy model, Gemini~3.5 Flash-Lite. Scenariusze S8-S11 nie sprawdzają jakości planu, dlatego polecenie wskazuje w~nich wprost jedną funkcję i~jej argumenty. W~S12 konfiguracja agenta zawiera zmyślony klucz, który odrzuca usługa dostawcy.
 
-Zaliczono wszystkie dwanaście scenariuszy. W~S7 model ułożył z~jednego polecenia plan dwóch kroków, a~odpowiedź końcowa zawierała oba wyniki. W~S5 usunięto członka przed zatwierdzeniem planu oraz w~chwili, gdy krok czekał na jego urządzenie. W~obu przypadkach funkcja się nie uruchomiła, a~przebieg został anulowany z~podaną przyczyną. W~S10 krok zakończył się niepowodzeniem po 303~sekundach, czyli po upływie pięciominutowego limitu. W~S11 serwer zatrzymano podczas działania funkcji i~uruchomiono ponownie raz przed jej końcem, a~raz po nim. Za każdym razem funkcja wykonała się raz, a~przebieg został ukończony.
+Zaliczono wszystkie dwanaście scenariuszy. W~S7 model ułożył z~jednego polecenia plan dwóch kroków, a~odpowiedź końcowa zawierała oba wyniki. W~S5 usunięto członka przed zatwierdzeniem planu oraz w~chwili, gdy krok czekał na jego urządzenie. W~obu przypadkach funkcja się nie uruchomiła, a~przebieg został anulowany z~podaną przyczyną. W~S10 krok zakończył się niepowodzeniem po 303~sekundach, czyli po upływie pięciominutowego limitu. W~S11 proces serwera przerwano podczas działania funkcji, bez zamykania aplikacji, i~uruchomiono ponownie raz przed końcem funkcji, a~raz po nim. Za każdym razem funkcja wykonała się raz, a~przebieg został ukończony. Zatrzymania serwera w~czasie, gdy model układa plan, nie sprawdzano.
 
 \subsection{Sprawdzenie dynamicznego ładowania wtyczek}
 \label{subsec:walidacja_wtyczek}
@@ -138,9 +149,11 @@ Zaliczono wszystkie jedenaście scenariuszy wykonanych na działającym systemie
 
 \section{Weryfikacja mechanizmu wywoływania funkcji}
 \label{sec:weryfikacja_fc}
-Według drugiego założenia model językowy potrafi przełożyć polecenie na plan wywołań, który system może sprawdzić. Modele bywają jednak niepowtarzalne: ta sama treść zapytania może dać różne odpowiedzi nawet przy ustawieniach, które powinny je ujednolicić~\cite{atil2024nondeterminism}. Jedna udana próba niczego nie dowodzi. Mechanizm oceniono na zestawie 20 poleceń. Każde wykonano dziesięć razy na dwóch modelach firmy Google, Gemini~3.5 Flash-Lite i~Gemini~3.1 Flash-Lite, co daje 200 prób na model i~400 łącznie. Oba modele obsługuje ten sam kod, a~zmienia się tylko konfiguracja agenta. Pomiar wykonano 27 i~28~grudnia 2026 roku w~darmowym planie dostawcy, który ogranicza liczbę zapytań na minutę i~na dobę, dlatego między próbami program robił przerwę. Obie konfiguracje używają jednego dostawcy, więc niezależność od dostawcy (N3) wynika z~budowy systemu, a~nie z~tego pomiaru.
+Według drugiego założenia model językowy potrafi przełożyć polecenie na plan wywołań, który system może sprawdzić. Jedna udana próba tego nie dowodzi, ponieważ ta sama treść zapytania może dać różne odpowiedzi nawet przy ustawieniach, które powinny je ujednolicić~\cite{atil2024nondeterminism}. Mechanizm oceniono dlatego na zestawie 20 poleceń. Każde wykonano dziesięć razy na dwóch modelach firmy Google, Gemini~3.5 Flash-Lite i~Gemini~3.1 Flash-Lite, co daje 200 prób na model i~400 łącznie.
 
-Grupę testową tworzy czterech klientów uruchomionych przez program pomiarowy na jednym komputerze. Trzech ma wtyczki, a~czwarty, o~nazwie \textit{Telefon}, wydaje polecenia i~nie udostępnia żadnych funkcji. Wtyczki światła i~muzyki symulują urządzenia. Urządzenie \textit{Salon} steruje światłem, muzyką i~wyświetla komunikaty, \textit{Sypialnia} steruje światłem i~wyświetla komunikaty, a~\textit{Laptop} udostępnia pliki, notatki, kalkulator, kalendarz i~pogodę. Dwa urządzenia mają więc te same funkcje i~model musi wybrać właściwe. Polecenia podzielono na pięć kategorii, po cztery w~każdej (tabela~\ref{tab:kategorie_polecen}). Kategoria E sprawdza, czy model potrafi nie wywołać niczego, gdy żadna funkcja nie pasuje do polecenia. Taki przypadek ocenia się osobno także w~zestawie Berkeley Function Calling Leaderboard~\cite{patil2025berkeley}.
+Początkowo planowano porównać modele dwóch dostawców. Zrezygnowano z~tego, ponieważ użyto tylko usług dostępnych bez opłat. Oba modele to szybkie i~tanie odmiany modeli Gemini~\cite{google2026models}, więc wynik nie mówi, jak poradziłyby sobie modele większe. Darmowy plan ogranicza liczbę zapytań na minutę i~na dobę, a~jedna próba to zwykle dwa zapytania. Dziesięć powtórzeń pokazuje, czy to samo polecenie udaje się za każdym razem. Cztery polecenia na kategorię to jednak za mało, aby ocenić całą kategorię, dlatego wyniki podano także osobno dla każdego polecenia.
+
+Grupę testową tworzy czterech klientów uruchomionych przez program pomiarowy na jednym komputerze. Trzech ma wtyczki, a~czwarty, o~nazwie \textit{Telefon}, wydaje polecenia i~nie udostępnia żadnych funkcji. Urządzenie \textit{Salon} steruje światłem, muzyką i~wyświetla komunikaty, \textit{Sypialnia} steruje światłem i~wyświetla komunikaty, a~\textit{Laptop} udostępnia pliki, notatki, kalkulator, kalendarz i~pogodę. Razem jest to 37 funkcji. Światło i~muzyka są symulowane. Dwa urządzenia mają te same funkcje i~model musi wybrać właściwe. Polecenia podzielono na pięć kategorii, po cztery w~każdej (tabela~\ref{tab:kategorie_polecen}). Kategoria E sprawdza, czy model potrafi nie wywołać niczego, gdy żadna funkcja nie pasuje do polecenia. Taki przypadek ocenia się osobno także w~zestawie Berkeley Function Calling Leaderboard~\cite{patil2025berkeley}. Wszystkie polecenia i~oczekiwane plany zawiera załącznik~\ref{cha:zestaw_polecen}. Przygotowało je narzędzie sztucznej inteligencji, które pomagało tworzyć system, a~nie osoba z~zewnątrz. Treść instrukcji dla modelu powstała wcześniej i~nie była poprawiana pod te polecenia.
 
 \begin{table}[htbp]
 	\centering
@@ -160,43 +173,58 @@ Grupę testową tworzy czterech klientów uruchomionych przez program pomiarowy 
 	\end{tabularx}
 \end{table}
 
-Program pomiarowy wysyła polecenie, czeka na zakończenie planowania, zapisuje kroki planu i~odrzuca go. Żadna funkcja się nie wykonuje, więc jedna próba nie wpływa na następną. Kolejność prób jest losowa, a~polecenia wysyłane są pojedynczo, ponieważ serwer dopuszcza najwyżej dwie równoległe rozmowy z~modelem i~oczekiwanie w~kolejce zafałszowałoby czas. Polecenia kategorii B i~C wykonywane są dodatkowo po jednym razie do końca, jako sprawdzenie wymagania F6. Te przebiegi nie wchodzą do wyniku.
+Program pomiarowy wysyła polecenie, czeka na zakończenie planowania, zapisuje kroki planu i~odrzuca go. Żadna funkcja się nie wykonuje, więc jedna próba nie wpływa na następną. Kolejność prób jest losowa, a~polecenia wysyłane są pojedynczo, ponieważ serwer dopuszcza najwyżej dwie równoległe rozmowy z~modelem i~oczekiwanie w~kolejce zafałszowałoby czas. Po każdym uruchomieniu programu każdy model układa najpierw jeden plan, którego się nie zapisuje, bo pierwszy bywa wolniejszy. Pomiar składa się z~dwóch części: 47 prób wykonano wieczorem 27~grudnia, a~353 rano 28~grudnia 2026 roku. Usługa dostawcy zawiodła sześć razy, w~tym dwa razy z~powodu limitu zapytań. Takie błędy nie są próbami i~program wysyłał wtedy to samo polecenie ponownie.
 
-Plan uznaje się za poprawny, gdy zawiera dokładnie oczekiwane kroki: właściwe urządzenie, właściwą funkcję i~argumenty ze zbioru dopuszczalnych wartości, a~krok korzystający z~wyniku stoi po kroku, który go zwraca. Kolejność kroków niezależnych nie ma znaczenia. Ten sposób oceny, czyli porównanie wywołań bez ich wykonania, przyjęto za zestawem Berkeley~\cite{patil2025berkeley}. Plany ocenia program według klucza zapisanego przed pomiarem, bez udziału człowieka i~drugiego modelu. Próba niepoprawna otrzymuje jedną z~klas: przekroczony czas, brak planu, złe urządzenie, zła funkcja, brakujący lub zbędny krok, zły argument. Brak planu w~ciągu 60 sekund jest nieudaną próbą, ponieważ użytkownik go nie otrzymał. Błędy dostawcy, czyli błąd sieci, limit zapytań i~awaria usługi, nie są próbami: program wysyła wtedy to samo polecenie ponownie, a~liczbę błędów podaje osobno. Wynik opisuje cały system, a~nie sam model, ponieważ serwer odrzuca błędne wywołania i~pozwala modelowi je poprawić (podrozdział~\ref{subsec:parsowanie_polecen}).
+Plan uznaje się za zgodny z~kluczem, gdy zawiera dokładnie oczekiwane kroki: właściwe urządzenie, właściwą funkcję i~argumenty ze zbioru dopuszczalnych wartości, a~krok korzystający z~wyniku stoi po kroku, który go zwraca. Kolejność kroków niezależnych nie ma znaczenia. Porównanie wywołań bez ich wykonania przyjęto za zestawem Berkeley~\cite{patil2025berkeley}. Ocenia program, bez udziału człowieka i~drugiego modelu. Brak planu w~ciągu 60 sekund jest nieudaną próbą, ponieważ użytkownik go nie otrzymał. W~pomiarze to się nie zdarzyło.
 
-Podstawową miarą jest odsetek poprawnych planów $\hat p$ w~$n$ próbach. Podawany jest z~95-procentowym przedziałem ufności Wilsona~\cite{nist2026proportion}, zalecanym przy małej liczbie prób~\cite{brown2001interval}:
+Klucz karze także różnice, których użytkownik nie zauważy, na przykład zbędne odczytanie listy świateł przed zgaszeniem lampy. Po obejrzeniu wyników dodano więc drugą, łagodniejszą miarę: plan o~oczekiwanym skutku. Ma on wszystkie oczekiwane kroki, a~odbiega od klucza najwyżej dodatkowym odczytem stanu albo jednym z~trzech argumentów opisowych: etykietami notatki, miejscem wydarzenia i~nazwą miejsca w~pogodzie. Zgoda na nadpisanie pliku pozostaje błędem. Miara ta powstała po pomiarze, dlatego tylko uzupełnia wynik główny, a~nie go zastępuje.
+
+Odsetek poprawnych planów $\hat p$ w~$n$ próbach podawany jest z~95-procentowym przedziałem ufności Wilsona~\cite{nist2026proportion}, zalecanym przy małej liczbie prób~\cite{brown2001interval}:
 \begin{equation}
 	\label{eq:wilson}
 	\frac{\hat p + \frac{z^2}{2n} \pm z\sqrt{\frac{\hat p(1-\hat p)}{n} + \frac{z^2}{4n^2}}}{1 + \frac{z^2}{n}}, \qquad z=1{,}96.
 \end{equation}
-Przedział zakłada niezależne próby, a~tutaj powtarza się tych samych 20 poleceń. Opisuje więc niepewność przy powtarzaniu tego zestawu, a~nie skuteczność dla innych poleceń. Odsetek nie mówi, czy to samo polecenie udaje się za każdym razem. Służy do tego miara pass\textsuperscript{$k$}, czyli szansa, że powiedzie się każda z~$k$ kolejnych prób~\cite{yao2024taubench}. Dla polecenia, które udało się $c$ razy w~$n$ próbach, szacuje się ją jako $\binom{c}{k} / \binom{n}{k}$, a~następnie uśrednia po poleceniach. Tabela~\ref{tab:wyniki_fc} zawiera obie miary oraz liczbę poleceń, dla których wszystkie dziesięć prób dało poprawny plan.
+Przedział zakłada niezależne próby, a~tutaj powtarza się tych samych 20 poleceń. Opisuje więc niepewność przy powtarzaniu tego zestawu, a~nie skuteczność dla innych poleceń. Tę drugą lepiej oddaje przedział wyznaczony przez losowanie poleceń ze zwracaniem (\textit{bootstrap})~\cite{nist2026bootstrap}. Z~zestawu losuje się 10~000 razy po 20 poleceń z~wszystkimi ich próbami i~odczytuje przedział, w~którym mieści się środkowe 95\% wyników. Podano go tylko dla całego zestawu, ponieważ cztery polecenia kategorii to za mało do losowania.
+
+Odsetek nie mówi, czy to samo polecenie udaje się za każdym razem. Służy do tego miara pass\textsuperscript{$k$}, czyli szansa, że powiedzie się każda z~$k$ kolejnych prób~\cite{yao2024taubench}. Dla polecenia, które udało się $c$ razy w~$n$ próbach, szacuje się ją jako $\binom{c}{k} / \binom{n}{k}$, a~następnie uśrednia po poleceniach. Wyniki przedstawia tabela~\ref{tab:wyniki_fc}. Kolumna „10 z~10” podaje liczbę poleceń, dla których wszystkie plany były zgodne z~kluczem.
 
 \begin{table}[htbp]
 	\centering
 	\small
 	\caption{Poprawność planów według modelu i~kategorii poleceń}
 	\label{tab:wyniki_fc}
-	\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X r r r r r r@{}}
+	\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X r r r r r@{}}
 		\toprule
-		\textbf{Model} & \textbf{Kategoria} & \textbf{Poprawne} & \textbf{Po czasie} & \textbf{Odsetek (95\%)} & \textbf{pass\textsuperscript{3}} & \textbf{pass\textsuperscript{5}} & \textbf{10 z~10} \\
+		\textbf{Model} & \textbf{Kategoria} & \textbf{Zgodne z~kluczem} & \textbf{Odsetek (95\%)} & \textbf{pass\textsuperscript{3}} & \textbf{10 z~10} & \textbf{Skutek} \\
 		\midrule
-		Gemini~3.5 & A, jedno wywołanie & 29 z~40 & 0 & 72,5 (57,2 do 83,9) & 0,68 & 0,63 & 2 z~4 \\
-		& B, niezależne & 28 z~40 & 0 & 70,0 (54,6 do 81,9) & 0,60 & 0,50 & 1 z~4 \\
-		& C, zależne od wyniku & 10 z~40 & 0 & 25,0 (14,2 do 40,2) & 0,25 & 0,25 & 1 z~4 \\
-		& D, wybór urządzenia & 18 z~40 & 0 & 45,0 (30,7 do 60,2) & 0,32 & 0,27 & 1 z~4 \\
-		& E, brak funkcji & 36 z~40 & 0 & 90,0 (76,9 do 96,0) & 0,79 & 0,76 & 3 z~4 \\
-		& Razem & 121 z~200 & 0 & 60,5 (53,6 do 67,0) & 0,53 & 0,48 & 8 z~20 \\
+		Gemini~3.5 & A, jedno wywołanie & 29 z~40 & 72,5 (57,2 do 83,9) & 0,68 & 2 z~4 & 40 z~40 \\
+		& B, niezależne & 28 z~40 & 70,0 (54,6 do 81,9) & 0,60 & 1 z~4 & 39 z~40 \\
+		& C, zależne od wyniku & 10 z~40 & 25,0 (14,2 do 40,2) & 0,25 & 1 z~4 & 17 z~40 \\
+		& D, wybór urządzenia & 18 z~40 & 45,0 (30,7 do 60,2) & 0,32 & 1 z~4 & 33 z~40 \\
+		& E, brak funkcji & 36 z~40 & 90,0 (76,9 do 96,0) & 0,79 & 3 z~4 & 36 z~40 \\
+		& Razem & 121 z~200 & 60,5 (53,6 do 67,0) & 0,53 & 8 z~20 & 165 z~200 \\
 		\midrule
-		Gemini~3.1 & A, jedno wywołanie & 30 z~40 & 0 & 75,0 (59,8 do 85,8) & 0,75 & 0,75 & 3 z~4 \\
-		& B, niezależne & 40 z~40 & 0 & 100,0 (91,2 do 100,0) & 1,00 & 1,00 & 4 z~4 \\
-		& C, zależne od wyniku & 29 z~40 & 0 & 72,5 (57,2 do 83,9) & 0,68 & 0,63 & 2 z~4 \\
-		& D, wybór urządzenia & 20 z~40 & 0 & 50,0 (35,2 do 64,8) & 0,50 & 0,50 & 2 z~4 \\
-		& E, brak funkcji & 29 z~40 & 0 & 72,5 (57,2 do 83,9) & 0,68 & 0,63 & 2 z~4 \\
-		& Razem & 148 z~200 & 0 & 74,0 (67,5 do 79,6) & 0,72 & 0,70 & 13 z~20 \\
+		Gemini~3.1 & A, jedno wywołanie & 30 z~40 & 75,0 (59,8 do 85,8) & 0,75 & 3 z~4 & 40 z~40 \\
+		& B, niezależne & 40 z~40 & 100,0 (91,2 do 100,0) & 1,00 & 4 z~4 & 40 z~40 \\
+		& C, zależne od wyniku & 29 z~40 & 72,5 (57,2 do 83,9) & 0,68 & 2 z~4 & 30 z~40 \\
+		& D, wybór urządzenia & 20 z~40 & 50,0 (35,2 do 64,8) & 0,50 & 2 z~4 & 40 z~40 \\
+		& E, brak funkcji & 29 z~40 & 72,5 (57,2 do 83,9) & 0,68 & 2 z~4 & 29 z~40 \\
+		& Razem & 148 z~200 & 74,0 (67,5 do 79,6) & 0,72 & 13 z~20 & 179 z~200 \\
 		\bottomrule
 	\end{tabularx}
 \end{table}
-Przyczyny niepoprawnych ocen przedstawia rysunek~\ref{fig:klasy_planow}. Wynik zależy silnie od klucza, który dopuszcza tylko oczekiwane kroki i~argumenty, dlatego po pomiarze przejrzano wszystkie 131 niepoprawnych prób, bez zmiany ich oceny. W~46 z~nich jedyną różnicą był zbędny odczyt stanu, na przykład listy świateł przed zgaszeniem lampy. W~41 model podał argument, o~który nikt nie prosił: etykiety notatki, nazwę miejsca albo zgodę na nadpisanie pliku. Ostatni z~nich jest groźny, bo mógłby skasować istniejący plik, a~Gemini~3.5 podał go w~każdej próbie zapisu planu dnia do pliku. W~11 próbach model sam obliczył wynik działania 17~*~23, zamiast wstawić wynik kalkulatora.
+
+Klucz spełniło 60,5\% planów modelu Gemini~3.5 i~74,0\% planów modelu Gemini~3.1. Przy losowaniu poleceń przedziały są dużo szersze niż w~tabeli: od 41,5\% do 81,0\% i~od 54,0\% do 90,0\%. Oczekiwany skutek miałoby odpowiednio 82,5\% (od 68,0\% do 96,0\%) i~89,5\% (od 75,0\% do 99,5\%) planów. Progu, od którego wynik byłby wystarczający, nie ustalono przed pomiarem. Liczby te mówią więc, jak często plan jest poprawny, a~nie, czy jest to dość często.
+
+Klasy niezgodności przedstawia rysunek~\ref{fig:klasy_planow}. Spośród 131 niepoprawnych prób 46 różniło się od klucza tylko zbędnym odczytem stanu, a~29 tylko argumentem opisowym. Pozostałe 56 zmieniłoby skutek polecenia:
+\begin{itemize}
+	\item w~14 próbach na 20 modele zamiast odpowiedzieć, że nie zamówią pizzy, dodawały wydarzenie do kalendarza, zawsze z~datą z~przeszłości, ponieważ mierzona wersja nie podawała im bieżącej daty,
+	\item w~11 model sam obliczył wynik działania 17~*~23 zamiast wstawić wynik kalkulatora,
+	\item w~10 Gemini~3.5 zapisał plan dnia do pliku ze zgodą na nadpisanie, o~którą nikt nie prosił i~która mogłaby skasować istniejący plik,
+	\item w~9 Gemini~3.1 nie ułożył planu z~pogodą, ponieważ dodawał kroki po jednym i~nie zmieścił się w~czterech odpowiedziach, na które pozwala serwer,
+	\item w~6 Gemini~3.5 na polecenie zgaszenia światła wszędzie oprócz salonu włączał światło w~salonie,
+	\item 6 to pojedyncze pomyłki, na przykład nazwa miasta bez polskich znaków albo dodatkowe włączenie światła.
+\end{itemize}
 
 \begin{figure}[htbp]
 	\centering
@@ -205,40 +233,49 @@ Przyczyny niepoprawnych ocen przedstawia rysunek~\ref{fig:klasy_planow}. Wynik z
 	\label{fig:klasy_planow}
 \end{figure}
 
-Wśród pozostałych 33 prób przeważają błędy, które użytkownik odczuje. Na polecenie zgaszenia światła wszędzie oprócz salonu Gemini~3.5 w~6 z~10 prób włączał światło w~salonie. Zamiast odpowiedzieć, że nie zamówi pizzy, modele dodawały wydarzenie do kalendarza (14 z~20 prób), za każdym razem z~datą z~przeszłości, ponieważ system nie podaje im bieżącej daty. Takich planów, zgodnych z~opisami funkcji, serwer nie odrzuci, dlatego potrzebna jest zgoda użytkownika. Inny charakter ma 9 prób, w~których Gemini~3.1 nie ułożył planu z~pogodą w~czterech odpowiedziach, na które pozwala serwer. Użytkownik dostaje wtedy informację o~niepowodzeniu, a~nie błędny plan.
+Poza brakiem planu są to kroki zgodne z~opisami funkcji, więc serwer ich nie odrzuci. Może je zatrzymać tylko użytkownik, i~z~tego powodu zgoda na plan jest obowiązkowa.
 
-Przedziały obu modeli dla całego zestawu nie pokrywają się, ale o~różnicy decydują trzy polecenia: zgaszenie światła w~dwóch pokojach, pokazanie wyniku działania 17~*~23 i~zapis planu dnia do pliku. Gemini~3.1 ułożył dla nich 29 z~30 poprawnych planów, a~Gemini~3.5 żadnego. Przy 20 poleceniach nie dowodzi to przewagi Gemini~3.1 w~innych zadaniach. Usługa dostawcy zawiodła sześć razy, w~tym dwa razy z~powodu limitu zapytań, i~polecenia te wysłano ponownie.
+Wyniki poleceń są skrajne: w~32 z~40 par polecenia i~modelu z~kluczem zgadzało się wszystkie dziesięć planów albo żaden (tabela~\ref{tab:polecenia_klucz}). Dla trzech poleceń żadna z~20 prób obu modeli nie dała planu zgodnego z~kluczem. W~notatce z~zakupami modele za każdym razem dopisywały etykietę. W~poleceniu z~pogodą Gemini~3.5 dodawał nazwę miejsca, a~Gemini~3.1 zwykle nie kończył planu. W~poleceniu zgaszenia światła wszędzie oprócz salonu oba odczytywały najpierw listę świateł albo zmieniały światło także w~salonie. Najsłabiej wypadły kategorie C i~D. W~kategorii D 35 z~42 niezgodności to zbędne odczyty, więc wybór urządzenia był zwykle dobry. Odczyty te mogą wynikać z~opisu funkcji, który odsyła do listy pomieszczeń. Nic one jednak nie dają: plan powstaje w~całości przed wykonaniem, więc model nie zobaczy ich wyniku przed zatwierdzeniem. W~kategorii C różnica jest poważniejsza, ponieważ Gemini~3.5 tylko w~17 z~40 prób ułożył plan, który dałby oczekiwany skutek.
 
-Czas i~zużycie tokenów odczytywane są z~danych, które system zapisuje przy każdym przebiegu. Czas planowania liczony jest od utworzenia przebiegu do zapisania planu lub odpowiedzi tekstowej. Czas, w~którym użytkownik podejmuje decyzję, nie jest właściwością systemu i~nie wchodzi do pomiaru. Tabela~\ref{tab:koszt_planowania} zawiera medianę i~95.~percentyl, ponieważ przy opóźnieniach średnia nie pokazuje najwolniejszych przypadków~\cite{hoefler2015scientific}. Próba przerwana po 60 sekundach wchodzi do obu tych miar z~czasem do przerwania. Średnie tokenów jej nie obejmują, ponieważ serwer nie zna zużycia przerwanej odpowiedzi.
+Wynik Gemini~3.1 jest wyższy o~13,5 punktu procentowego, ale decydują o~tym trzy polecenia: zgaszenie światła w~dwóch pokojach, pokazanie wyniku działania 17~*~23 i~zapis planu dnia do pliku. Gemini~3.1 ułożył dla nich 29 z~30 poprawnych planów, a~Gemini~3.5 żadnego. Przedział tej różnicy, wyznaczony przez losowanie poleceń, sięga od $-1{,}5$ do 31,5 punktu. Obejmuje zero, więc pomiar nie dowodzi przewagi żadnego z~modeli.
+
+Czas i~zużycie tokenów odczytywane są z~danych, które system zapisuje przy każdym przebiegu. Czas planowania liczony jest od utworzenia przebiegu do zapisania planu lub odpowiedzi tekstowej, bez czasu na decyzję użytkownika. Tabela~\ref{tab:koszt_planowania} zawiera medianę i~95.~percentyl, ponieważ przy opóźnieniach średnia nie pokazuje najwolniejszych przypadków~\cite{hoefler2015scientific}. Plany i~odpowiedzi tekstowe podano osobno, gdyż wymagają różnej liczby zapytań do modelu.
 
 \begin{table}[htbp]
 	\centering
 	\small
 	\caption{Czas planowania i~zużycie tokenów}
 	\label{tab:koszt_planowania}
-	\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X r r r r r r@{}}
+	\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X r r r r r r@{}}
 		\toprule
-		& & & \multicolumn{2}{c}{\textbf{Czas planowania [s]}} & \multicolumn{2}{c}{\textbf{Tokeny, średnio}} \\
-		\textbf{Model} & \textbf{Próby} & \textbf{Po czasie} & \textbf{mediana} & \textbf{95. percentyl} & \textbf{wejście} & \textbf{wyjście} \\
+		& & & \multicolumn{3}{c}{\textbf{Czas planowania [s]}} & \multicolumn{2}{c}{\textbf{Tokeny, średnio}} \\
+		\textbf{Model} & \textbf{Wynik próby} & \textbf{Próby} & \textbf{mediana} & \textbf{95. perc.} & \textbf{maks.} & \textbf{wejście} & \textbf{wyjście} \\
 		\midrule
-		Gemini~3.5 Flash-Lite & 200 & 0 & 1,83 & 4,93 & 13~551 & 64 \\
-		Gemini~3.1 Flash-Lite & 200 & 0 & 1,38 & 6,92 & 13~639 & 59 \\
+		Gemini~3.5 & plan & 164 & 2,01 & 5,63 & 11,5 & 15~119 & 73 \\
+		& odpowiedź tekstowa & 36 & 0,90 & 1,83 & 2,1 & 6~410 & 23 \\
+		& wszystkie & 200 & 1,83 & 4,93 & 11,5 & 13~551 & 64 \\
+		\midrule
+		Gemini~3.1 & plan & 162 & 1,40 & 6,97 & 14,6 & 14~235 & 60 \\
+		& odpowiedź tekstowa & 29 & 0,78 & 4,33 & 6,9 & 6~409 & 30 \\
+		& brak planu & 9 & 2,47 & 27,7 & 27,7 & 26~223 & 142 \\
+		& wszystkie & 200 & 1,38 & 6,92 & 27,7 & 13~639 & 59 \\
 		\bottomrule
 	\end{tabularx}
 \end{table}
-Plan powstaje zwykle w~niecałe 2~s, a~najdłuższa próba trwała 27,7~s. Przyczyny tego opóźnienia nie ustalono. Ponad połowę prób wykonano przy wygaszonym ekranie, w~trybie wstrzymania. Mediany w~tym trybie i~poza nim różniły się najwyżej o~0,4~s, u~każdego modelu w~inną stronę. Około 13,6~tys. tokenów wejścia to głównie opisy funkcji, wysyłane przy każdym poleceniu.
 
-Z~16 poleceń kategorii B i~C wykonywanych do końca ukończono 14. W~jednym model nie ułożył planu, a~w~drugim wtyczka odrzuciła tekst z~niedozwolonym znakiem i~przebieg zakończył się z~podaną przyczyną.
+Plan powstaje zwykle w~około 2~s. Dłużej niż 10~s, czyli dłużej niż granica, przy której użytkownik przestaje skupiać uwagę na zadaniu~\cite{nielsen1993response}, trwało 6 z~400 prób. Przyczyny tych opóźnień nie ustalono. Jedno zapytanie to około 6,4~tys. tokenów wejścia, w~większości opisów 37 funkcji, a~plan wymaga zwykle dwóch zapytań. Zużycie rośnie więc z~każdą funkcją dodaną do grupy. System nie ogranicza ich liczby ani nie wybiera wcześniej tych, które pasują do polecenia, a~większych grup nie sprawdzano.
+
+Polecenia kategorii B i~C wykonano dodatkowo po jednym razie do końca, aby sprawdzić wymaganie F6. Z~16 przebiegów ukończono 14, w~czasie od 0,07 do 1,01~s od zatwierdzenia planu. Cztery z~nich miały plan niezgodny z~kluczem, więc ukończenie świadczy o~działaniu wykonywania kroków, a~nie o~poprawności planu. W~jednym z~dwóch pozostałych przebiegów model nie ułożył planu. W~drugim plan był zgodny z~kluczem, ale wtyczka nie przyjęła tekstu komunikatu ze znakiem mnożenia i~przebieg zakończył się niepowodzeniem z~podaną przyczyną. Zgodność z~kluczem nie gwarantuje więc, że wykonanie się powiedzie.
 
 \section{Analiza wydajności rozgłaszania wiadomości za pomocą \mbox{SignalR}}
 \label{sec:analiza_signalr}
-Pomiar sprawdza, po jakim czasie urządzenia grupy dowiadują się o~nowej wiadomości. Droga wiadomości obejmuje żądanie HTTP, sprawdzenie uprawnienia, zapis w~bazie razem z~wierszem skrzynki nadawczej, odczyt skrzynki przez usługę w~tle, kolejkę sygnałów i~wysłanie sygnału przez hub (podrozdział~\ref{sec:obsluga_signalr}). Tą samą drogą, od skrzynki nadawczej do sygnału, przechodzi zlecenie kroku planu, więc wynik pozwala oszacować także czas przekazania wywołania do urządzenia. Główną miarą jest opóźnienie wiadomości, czyli czas do sygnału u~ostatniego odbiorcy. Gdy operacja trafia do wielu odbiorców, o~jej czasie decyduje najwolniejszy z~nich~\cite{dean2013tail}.
+Pomiar sprawdza, po jakim czasie urządzenia grupy dowiadują się o~nowej wiadomości. Droga wiadomości obejmuje żądanie HTTP, sprawdzenie uprawnienia, zapis w~bazie razem z~wierszem skrzynki nadawczej, odczyt skrzynki przez usługę w~tle, kolejkę sygnałów i~wysłanie sygnału przez hub (podrozdział~\ref{sec:obsluga_signalr}). Zlecenie kroku planu ma dłuższą drogę: przed tym samym odcinkiem przechodzi jeszcze przez skrzynkę i~komendę wewnętrzną, a~po sygnale urządzenie pobiera wywołanie żądaniem HTTP. Pomiar pokazuje więc tylko część tego czasu. Wykonanie całych planów z~podrozdziału~\ref{sec:weryfikacja_fc} trwało od 0,07 do 1,01~s. Główną miarą jest opóźnienie wiadomości, czyli czas do sygnału u~ostatniego odbiorcy. Gdy operacja trafia do wielu odbiorców, o~jej czasie decyduje najwolniejszy z~nich~\cite{dean2013tail}.
 
 Program pomiarowy wysyła wiadomości i~odbiera sygnały w~jednym procesie, więc oba znaczniki czasu pochodzą z~tego samego zegara, klasy \texttt{Stopwatch}~\cite{microsoft2026stopwatch}. Wiadomości wysyłane są według harmonogramu, także wtedy, gdy poprzednie nie zostały jeszcze obsłużone. Generator, który czeka na odpowiedź, sam zmniejszałby obciążenie przeciążonego systemu i~zaniżał czasy~\cite{schroeder2006open}. Z~tego samego powodu opóźnienie liczone jest od planowanej, a~nie rzeczywistej chwili wysłania~\cite{tene2015wrk2}. Sygnał, który nie dotarł w~ciągu 10 sekund od ostatniej wiadomości, uznaje się za utracony i~podaje w~wyniku.
 
-Wykonano dwie serie. W~pierwszej tempo było stałe, jedna wiadomość na sekundę, a~zmieniała się liczba odbiorców: 2, 10, 25, 50 i~100. W~drugiej było 25 odbiorców, a~tempo rosło od 1 do 50 wiadomości na sekundę. Każdy bieg rozpoczyna się od 30 sekund rozgrzewki w~tempie tego biegu. Jej wyniki się odrzuca, ponieważ pierwsze pomiary obejmują między innymi kompilację kodu w~czasie działania~\cite{georges2007statistically}. Następnie mierzonych jest 200 wiadomości, a~przy tempie od 5 na sekundę tyle, ile mieści się w~60 sekundach. Każde ustawienie powtarzane jest w~pięciu biegach po ponownym uruchomieniu serwera, gdyż powtarzać należy ten poziom, na którym pojawia się losowość~\cite{kalibera2013rigorous}. Dla kontroli porównywane są mediany pierwszej i~ostatniej ćwiartki wiadomości. Bieg uznaje się za stabilny, gdy różnią się najwyżej o~20 procent.
+Wykonano dwie serie. W~pierwszej tempo było stałe, jedna wiadomość na sekundę, a~zmieniała się liczba odbiorców: 2, 10, 25, 50 i~100. Druga sprawdza, czy opóźnienie rośnie wraz z~ruchem w~grupie: 25 odbiorców dostaje od 1 do 50 wiadomości na sekundę. Pięćdziesiąt to dużo więcej, niż wyślą ludzie w~jednej grupie, więc seria nie szuka granicy wydajności serwera. Każdy bieg rozpoczyna się od 30 sekund rozgrzewki w~tempie tego biegu. Jej wyniki się odrzuca, ponieważ pierwsze pomiary obejmują między innymi kompilację kodu w~czasie działania~\cite{georges2007statistically}. Następnie mierzonych jest 200 wiadomości, a~przy tempie od 5 na sekundę tyle, ile mieści się w~60 sekundach. Każde ustawienie powtarzane jest w~pięciu biegach po ponownym uruchomieniu serwera, gdyż powtarzać należy ten poziom, na którym pojawia się losowość~\cite{kalibera2013rigorous}. Biegi wykonano w~losowej kolejności, dzięki czemu chwilowe zakłócenie nie obciąża jednego ustawienia. Dla kontroli porównywane są mediany pierwszej i~ostatniej ćwiartki wiadomości. Bieg uznaje się za stabilny, gdy różnią się najwyżej o~20 procent.
 
-Opóźnienia nie muszą mieć rozkładu normalnego, dlatego wynik opisują mediana, 95.~percentyl i~maksimum~\cite{hoefler2015scientific}. Nie podaje się 99.~percentyla, ponieważ przy 200 wiadomościach powyżej niego leżą tylko dwie. Punktem odniesienia są progi stosowane w~projektowaniu interfejsów: do 0,1~s reakcja wydaje się natychmiastowa, a~do 1~s nie przerywa toku myśli użytkownika~\cite{nielsen1993response}. Są to zalecenia, a~nie norma. Na podstawie drugiego z~nich ustalono przed pomiarem próg dla wymagania N2: w~każdym ustawieniu pierwszej serii 95.~percentyl opóźnienia nie może przekroczyć 1~s i~żaden sygnał nie może zaginąć. Próg dotyczy najwolniejszego odbiorcy, a~użytkownik czeka na reakcję urządzenia tak samo jak na odpowiedź programu. Druga seria nie podlega tej ocenie, ponieważ szuka tempa, przy którym serwer przestaje nadążać. Tabela~\ref{tab:opoznienia_rozglaszania} zawiera także największą długość kolejki sygnałów, którą serwer udostępnia jako metrykę, a~program pomiarowy odczytuje co 100~ms. Jej wzrost oznacza, że usługa wysyłająca sygnały nie nadąża. Przy zbyt dużym tempie wiadomości mogą czekać już wcześniej, w~skrzynce nadawczej, dlatego program zapisuje również czas ich oczekiwania w~tym miejscu.
+Opóźnienia nie muszą mieć rozkładu normalnego, dlatego wynik opisują mediana, 95.~percentyl i~maksimum~\cite{hoefler2015scientific}. Punktem odniesienia są progi stosowane w~projektowaniu interfejsów: do 0,1~s reakcja wydaje się natychmiastowa, a~do 1~s nie przerywa toku myśli użytkownika~\cite{nielsen1993response}. Są to zalecenia, a~nie norma. Na podstawie drugiego z~nich ustalono przed pomiarem próg dla wymagania N2: w~każdym ustawieniu pierwszej serii 95.~percentyl opóźnienia nie może przekroczyć 1~s i~żaden sygnał nie może zaginąć. Tabela~\ref{tab:opoznienia_rozglaszania} zawiera także największą długość kolejki sygnałów, którą serwer udostępnia jako metrykę, a~program pomiarowy odczytuje co 100~ms. Jej wzrost oznaczałby, że usługa wysyłająca sygnały nie nadąża. Wiadomości mogą też czekać wcześniej, w~skrzynce nadawczej, dlatego program zapisuje również czas ich oczekiwania w~tym miejscu.
 
 \begin{table}[htbp]
 	\centering
@@ -263,26 +300,30 @@ Opóźnienia nie muszą mieć rozkładu normalnego, dlatego wynik opisują media
 	\end{tabularx}
 \end{table}
 
-Mediana i~95.~percentyl w~tabeli są medianami z~wartości pięciu biegów, a~maksimum i~kolejka to największe wartości ze wszystkich biegów. Wszystkie 45 biegów wykonano bez przerwania i~wszystkie były stabilne. Serwer przyjął każdą wiadomość, a~z~824~500 oczekiwanych sygnałów nie zaginął żaden.
+Mediana i~95.~percentyl w~tabeli są medianami z~wartości pięciu biegów, a~maksimum i~kolejka to największe wartości ze wszystkich biegów. Wszystkie 45 biegów wykonano bez przerwania i~wszystkie były stabilne: mediany ćwiartek różniły się najwyżej o~8 procent. Serwer przyjął każdą wiadomość, a~z~824~500 oczekiwanych sygnałów nie zaginął żaden.
 
-Wymaganie N2 jest spełnione. W~pierwszej serii najwyższy 95.~percentyl pojedynczego biegu wyniósł 31,2~ms, a~najdłuższe opóźnienie 84,7~ms, w~obu przypadkach przy 100 odbiorcach. Obie wartości mieszczą się nawet w~granicy 0,1~s. Liczba odbiorców ma niewielki wpływ na wynik: między 2 a~100 urządzeniami mediana wzrosła o~nieco ponad 1~ms. Rozkład opóźnień przedstawia rysunek~\ref{fig:rozklad_opoznien}. Pudełko obejmuje środkową połowę wiadomości, kreska w~środku oznacza medianę, a~punkty to wartości odległe od pudełka o~więcej niż półtorej jego długości.
+Próg ustalony dla wymagania N2 został zachowany. W~pierwszej serii 95.~percentyl pojedynczego biegu wynosił od 18,5 do 31,2~ms, a~najdłuższe opóźnienie 84,7~ms. Obie wartości mieszczą się nawet w~granicy 0,1~s. Liczba odbiorców ma niewielki wpływ na wynik: między 2 a~100 urządzeniami mediana wzrosła o~nieco ponad 1~ms. Wszystkie urządzenia działały jednak na tym samym komputerze co serwer, dlatego wymaganie oceniono w~podrozdziale~\ref{sec:ocena_celu} jako spełnione z~ograniczeniem.
+
+Rysunek~\ref{fig:rozklad_opoznien} pokazuje, jaka część wiadomości dotarła w~podanym czasie. Krzywe mają dwa strome odcinki. Około jednej czwartej wiadomości dociera po mniej więcej 8~ms, a~większość pozostałych po 17~ms. Różnica powstaje w~skrzynce nadawczej: przy jednej wiadomości na sekundę część z~nich czeka tam 3-4~ms, a~większość 12-14~ms.
 
 \begin{figure}[htbp]
 	\centering
 	\includegraphics[width=\textwidth]{figures/latency-distribution.pdf}
-	\caption{Rozkład opóźnienia wiadomości przy jednej wiadomości na sekundę}
+	\caption{Dystrybuanta opóźnienia wiadomości według liczby odbiorców, jedna wiadomość na sekundę, po 1000 wiadomości na krzywą}
 	\label{fig:rozklad_opoznien}
 \end{figure}
 
-Druga seria nie wykazała tempa, przy którym serwer przestaje nadążać. Przy 50 wiadomościach na sekundę kolejka sygnałów miała najwyżej jeden element, a~mediana opóźnienia była najniższa. Największa wartość, 286,4~ms, pochodzi z~krótkiego zatoru, który w~jednym biegu objął kilka kolejnych wiadomości. Przy jednej wiadomości na sekundę opóźnienie jest około dwa razy większe niż przy wyższym tempie. Różnica powstaje głównie w~skrzynce nadawczej, w~której wiadomość czeka wtedy 12,7~ms, a~przy tempie od 5 do 50 wiadomości na sekundę od 3,4 do 3,9~ms (mediany dla 25 odbiorców). Przyczyny nie zbadano. Może nią być oszczędzanie energii przez procesor w~przerwach między wiadomościami.
+W~drugiej serii opóźnienie nie rosło wraz z~tempem. Przy 5 i~więcej wiadomościach na sekundę prawie wszystkie należą do szybszej grupy, więc mediana jest około dwa razy mniejsza niż przy jednej wiadomości na sekundę. Czas oczekiwania w~skrzynce spada wtedy z~12,7~ms do 3,4-3,9~ms (mediany dla 25 odbiorców). Dlaczego skrzynka działa szybciej przy większym ruchu, nie ustalono. Największa wartość, 286,4~ms, pochodzi z~krótkiego zatoru, który w~jednym biegu objął kilka kolejnych wiadomości.
 
-Przy ocenie wyników trzeba uwzględnić ograniczenia przyjętej metody:
+\section{Ograniczenia badań}
+\label{sec:ograniczenia_badan}
+Przy ocenie wyników całego rozdziału trzeba uwzględnić następujące ograniczenia:
 \begin{itemize}
-	\item Wszystkie procesy działają na jednym komputerze. Wynik nie obejmuje opóźnień sieci, a~serwer, baza danych i~urządzenia dzielą ten sam procesor, więc przy 100 odbiorcach mierzony jest częściowo sam program pomiarowy.
-	\item W~czasie pomiaru rozgłaszania ekran komputera kilka razy się wygasił, a~system przechodził wtedy w~tryb wstrzymania, w~którym programy nadal działają. Pomiar nie został zatrzymany: przerwa między odczytami kolejki nie przekroczyła 135~ms, a~mediany opóźnień w~tym trybie i~poza nim różniły się najwyżej o~1,2~ms.
-	\item System uruchamiano tylko w~Windows. Działania klienta w~innych systemach operacyjnych nie sprawdzano.
-	\item LocalDB ma ograniczenia wydania Express~\cite{microsoft2026localdb}, a~serwer działa w~jednej instancji. Wyniku nie można przenosić na większe wdrożenie.
-	\item Dostawca może zmienić model bez zmiany jego nazwy, dlatego ocena planów opisuje tylko dni pomiaru.
-	\item Zestaw poleceń jest mały, w~jednym języku i~powstał razem z~systemem, a~nie niezależnie od niego. Dla innych poleceń wynik może być inny.
-	\item Scenariusze powstały razem z~systemem, bez udziału drugiej osoby. Mogły więc zostać pominięte sytuacje, których nie przewidziano.
+	\item Wszystkie procesy działały na jednym komputerze, w~systemie Windows. Pracy urządzeń połączonych prawdziwą siecią ani klienta w~innych systemach operacyjnych nie sprawdzono. Opóźnienia nie obejmują sieci, a~serwer, baza danych i~urządzenia dzieliły ten sam procesor.
+	\item LocalDB ma ograniczenia wydania Express~\cite{microsoft2026localdb}, a~serwer działał w~jednej instancji. Wyniku nie można przenosić na większe wdrożenie.
+	\item Plany układały dwa szybkie i~tanie modele jednego dostawcy. Wynik nie dotyczy większych modeli ani innych dostawców. Dostawca może też zmienić model bez zmiany jego nazwy, dlatego ocena opisuje tylko dni pomiaru.
+	\item Zestaw 20 poleceń jest mały i~w~jednym języku. Polecenia, klucz i~scenariusze powstały razem z~systemem, bez udziału osoby z~zewnątrz. Mogły więc zostać pominięte sytuacje, których nie przewidziano.
+	\item Miara oczekiwanego skutku powstała po obejrzeniu wyników. Zmierzona wersja nie podawała modelowi bieżącej daty, a~wersja końcowa podaje.
+	\item Scenariusze wykonano po jednym razie, a~panel użytkownika sprawdzono tylko ręcznie.
+	\item Podczas pomiaru rozgłaszania i~ponad połowy prób oceny planów ekran komputera był wygaszony, a~system pracował w~trybie wstrzymania, w~którym programy nadal działają. Mediany w~tym trybie i~poza nim różniły się najwyżej o~1,2~ms dla rozgłaszania i~o~0,4~s dla planowania.
 \end{itemize}
