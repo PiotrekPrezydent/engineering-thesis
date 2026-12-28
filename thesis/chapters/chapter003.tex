@@ -9,11 +9,11 @@ Projektowanie systemu rozpoczęto od zebrania wymagań, które wynikają z~probl
 \label{subsec:wymagania_funkcjonalne}
 Do najważniejszych wymagań funkcjonalnych stawianych przed systemem należą:
 \begin{itemize}
-	\item \textbf{F1. Zarządzanie grupami urządzeń:} Użytkownik musi mieć możliwość utworzenia nowej grupy w~systemie (otrzymując kod dołączenia) oraz dołączenia do istniejącej grupy z~poziomu dowolnego urządzenia klienckiego, także należącego do innej osoby.
-	\item \textbf{F2. Zarządzanie wtyczkami:} Użytkownik musi mieć możliwość dodania do systemu skompilowanej wtyczki (pliku \texttt{.dll}), a~następnie zainstalowania jej i~odinstalowania z~poziomu aplikacji klienckiej na swoim urządzeniu. Aplikacja kliencka musi samodzielnie pobierać, ładować i~aktualizować zainstalowane wtyczki. Użytkownik może wyłączać poszczególne funkcje wtyczki oraz ustalać wartości ich parametrów.
+	\item \textbf{F1. Zarządzanie grupami urządzeń:} Użytkownik może utworzyć grupę, do której otrzymuje kod dołączenia. Za pomocą tego kodu dołącza do grupy dowolne urządzenie klienckie, także należące do innej osoby.
+	\item \textbf{F2. Zarządzanie wtyczkami:} Użytkownik może dodać do systemu skompilowaną wtyczkę (plik \texttt{.dll}), a~następnie zainstalować ją na swoim urządzeniu i~odinstalować. Aplikacja kliencka musi samodzielnie pobierać, ładować i~aktualizować zainstalowane wtyczki. Użytkownik może wyłączać poszczególne funkcje wtyczki oraz ustalać wartości ich parametrów.
 	\item \textbf{F3. Przetwarzanie zapytań w~języku naturalnym:} System musi umożliwić użytkownikowi wprowadzanie poleceń tekstowych z~poziomu dowolnego urządzenia należącego do grupy.
 	\item \textbf{F4. Agregacja możliwości urządzeń:} Serwer centralny musi zebrać opisy funkcji z~wtyczek wszystkich podłączonych urządzeń grupy, w~celu przekazania ich jako kontekstu do modelu LLM.
-	\item \textbf{F5. Autoryzacja wykonania funkcji:} Przed przekazaniem poleceń wykonawczych do urządzeń serwer musi zaprezentować autorowi polecenia plan, czyli listę funkcji do wywołania wraz z~argumentami, w~celu jego weryfikacji i~zatwierdzenia.
+	\item \textbf{F5. Autoryzacja wykonania funkcji:} Zanim serwer przekaże wywołania do urządzeń, autor polecenia musi zobaczyć i~zatwierdzić plan, czyli listę funkcji do wywołania wraz z~argumentami.
 	\item \textbf{F6. Rozproszone wykonanie zadania:} Po akceptacji planu przez użytkownika system musi przekazać żądania wywołania funkcji do odpowiednich urządzeń, zebrać wyniki i~zaprezentować je użytkownikowi. Kroki wykonywane są pojedynczo, w~kolejności planu, także na różnych urządzeniach.
 \end{itemize}
 
@@ -23,8 +23,8 @@ Określono następujące wymagania niefunkcjonalne:
 \begin{itemize}
 	\item \textbf{N1. Rozszerzalność:} System musi pozwalać na wdrażanie nowych funkcjonalności (obsługi nowych urządzeń lub akcji) bez konieczności rekonfiguracji, zatrzymywania lub modyfikacji kodu źródłowego serwera.
 	\item \textbf{N2. Komunikacja o~niskich opóźnieniach:} Urządzenie musi dowiadywać się o~przydzielonym mu wywołaniu od serwera, bez cyklicznego odpytywania go o~nowe zadania. Wymusza to użycie technologii działającej w~czasie rzeczywistym, takiej jak WebSocket. Przy jednej wiadomości na sekundę 95 procent sygnałów musi dotrzeć do wszystkich urządzeń grupy w~ciągu 1~s.
-	\item \textbf{N3. Niezależność od dostawcy modelu:} Mechanizm mapowania zapytań języka naturalnego na struktury danych musi być niezależny od konkretnego dostawcy modelu sztucznej inteligencji, pozwalając na zmianę modelu bez zmian w~logice systemu.
-	\item \textbf{N4. Modularność logiki po stronie serwera:} Kod serwera musi być ustrukturyzowany w~sposób umożliwiający oddzielenie poszczególnych obszarów funkcjonalnych (zgodnie z~architekturą modułową).
+	\item \textbf{N3. Niezależność od dostawcy modelu:} Zamiana polecenia na plan nie może zależeć od jednego dostawcy modelu językowego. Zmiana modelu nie wymaga zmian w~logice systemu.
+	\item \textbf{N4. Modularność logiki po stronie serwera:} Kod serwera musi być podzielony na moduły, z~których każdy odpowiada za jeden obszar funkcji i~nie sięga do kodu ani danych pozostałych.
 	\item \textbf{N5. Odporność na częściowe awarie:} Utrata połączenia z~urządzeniem, błąd funkcji lub ponowne uruchomienie serwera nie mogą powodować utraty informacji o~poleceniu. Wykonanie, którego nie da się dokończyć, musi zakończyć się podaniem przyczyny.
 	\item \textbf{N6. Ochrona dostępu i~kluczy:} Każda operacja na grupie, wtyczce lub urządzeniu musi wymagać odpowiedniego uprawnienia. Klucze API dostawców modeli muszą być przechowywane w~postaci zaszyfrowanej i~nie mogą trafiać na urządzenia.
 \end{itemize}
@@ -195,7 +195,7 @@ Wewnętrzna struktura każdego z~wymienionych modułów opiera się na czterech 
 
 Modele i~reguły biznesowe izolowane są w~warstwie domeny, która pozbawiona jest zewnętrznych zależności technicznych. Agregat sam pilnuje swoich reguł: na przykład przebieg polecenia (\texttt{AgentRun}) nie pozwala zatwierdzić planu nikomu poza autorem ani zatwierdzić go dwa razy, niezależnie od tego, która część systemu o~to poprosi.
 
-Dostęp do operacji aplikacyjnych realizowany jest z~wykorzystaniem wzorca CQRS~\cite{young2010cqrs}, oddzielając komendy zmieniające stan (np. \texttt{CreateGroupCommand}) od zapytań (np. \texttt{GetGroupQuery}). Komenda wczytuje agregat, wykonuje na nim operację i~zapisuje go w~jednej transakcji razem ze zdarzeniami. Zapytanie odczytuje dane bezpośrednio do obiektów przesyłanych klientowi, z~pominięciem agregatów. Obie grupy operacji korzystają z~tej samej bazy danych modułu, ponieważ skala projektu nie uzasadnia utrzymywania osobnej bazy do odczytu. Wymiana informacji między modułami, aby zachować ich niezależność, przebiega w~pełni asynchronicznie poprzez publikację zdarzeń.
+Operacje modułu podzielono według wzorca CQRS~\cite{young2010cqrs} na komendy zmieniające stan (np. \texttt{CreateGroupCommand}) i~zapytania (np. \texttt{GetGroupQuery}). Komenda wczytuje agregat, wykonuje na nim operację i~zapisuje go w~jednej transakcji razem ze zdarzeniami. Zapytanie odczytuje dane bezpośrednio do obiektów przesyłanych klientowi, z~pominięciem agregatów. Obie grupy operacji korzystają z~tej samej bazy danych modułu, ponieważ skala projektu nie uzasadnia utrzymywania osobnej bazy do odczytu. Moduły nie wywołują się nawzajem, a~informacje wymieniają asynchronicznie, przez publikację zdarzeń.
 
 \subsection{Autoryzacja oparta na relacjach}
 \label{subsec:autoryzacja}
