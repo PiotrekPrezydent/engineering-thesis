@@ -24,14 +24,16 @@ Od listopada 2026 roku używano programu Claude Code firmy Anthropic z~modelami 
 		\addlinespace
 		Rozdziały 4-6 i~streszczenia & pierwsza wersja tekstu na podstawie kodu i~notatek projektowych oraz jej późniejsze poprawki & układ rozdziałów, pierwsza wersja streszczeń, decyzje opisane w~tekście \\
 		\addlinespace
+		Testy i~pomiary & program pomiarowy, skrypt scenariuszy, uruchomienie pomiarów i~zestawienie wyników & decyzja o~pomiarze na prawdziwych modelach językowych \\
+		\addlinespace
 		Rysunki & wykonanie na podstawie kodu & pomysł diagramu przypadków użycia i~diagramów bazy danych \\
 		\addlinespace
-		Literatura & wyszukanie i~sprawdzenie źródeł, zapis bibliografii & \\
+		Literatura & wyszukanie i~sprawdzenie źródeł, zapis bibliografii & wstępna lista źródeł \\
 		\bottomrule
 	\end{tabularx}
 \end{table}
 
 Treści przygotowane przez model sprawdzano kilkoma sposobami. Zdania o~działaniu systemu porównywano z~kodem w~repozytorium, a~zgodność listingów z~plikami źródłowymi sprawdzał skrypt. Kod uruchamiano razem z~testami automatycznymi, a~osobna sesja modelu szukała w~nim błędów. Źródła wyszukiwano i~sprawdzano w~sieci. Listę pozycji, do których pełnej treści model nie miał dostępu, przekazano autorowi do sprawdzenia.
-% uzupełnić: zdanie o~tym, co autor sprawdził osobiście, oraz o~udziale narzędzia w~pomiarach
+% uzupełnić: zdanie o~tym, co autor sprawdził osobiście
 
-% uzupełnić: po pomiarach zdanie, że wyniki pochodzą z~uruchomienia zbudowanego systemu
+Wyniki podane w~rozdziale~\ref{cha:testowanie} pochodzą z~uruchomienia zbudowanego systemu. Model językowy nie oceniał planów ani nie szacował żadnej wartości: plany porównywał z~kluczem program, a~liczby w~tabelach obliczono z~zapisanych plików.

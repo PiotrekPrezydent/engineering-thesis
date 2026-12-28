@@ -224,7 +224,14 @@ Każde wywołanie otrzymuje nowy obiekt klasy, aby funkcje wykonywane równolegl
 
 Skutku funkcji często nie da się cofnąć i~nie powinna ona wykonać się dwa razy. Aplikacja zapisuje wywołanie na dysku, zanim uruchomi metodę. Jeżeli zostanie zamknięta w~trakcie jej działania, po ponownym uruchomieniu zgłasza wywołanie jako przerwane i~nie wykonuje go jeszcze raz.
 
-Biblioteka udostępnia dwa tryby wykonywania wtyczek. Tryb wybiera aplikacja podczas uruchamiania. Klient konsolowy w~systemie Windows domyślnie używa osobnych procesów, a~w~pozostałych systemach własnego procesu.
+Biblioteka udostępnia dwa tryby wykonywania wtyczek. Tryb wybiera aplikacja podczas uruchamiania. Klient konsolowy w~systemie Windows domyślnie używa osobnych procesów, a~w~pozostałych systemach własnego procesu. Oba tryby porównuje rysunek~\ref{fig:tryby_wtyczek}.
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\textwidth]{figures/plugin-modes.pdf}
+	\caption{Wykonywanie wtyczek w~procesie aplikacji i~w~osobnych procesach}
+	\label{fig:tryby_wtyczek}
+\end{figure}
 
 Gdy wtyczki działają w~procesie aplikacji, jeden kontekst ładowania przypada na jedno wydanie, rozpoznawane po skrócie pliku. Dwie instalacje mogą wskazywać ten sam plik, na przykład gdy użytkownik obok własnej wtyczki zainstalował jej kopię udostępnioną przez inną osobę. Korzystają wtedy ze wspólnego kontekstu, a~klasa \texttt{SharedContexts} liczy jego użytkowników. Po odinstalowaniu ostatniego z~nich wywoływana jest metoda \texttt{Unload}. Zwolnienie kontekstu jest kooperacyjne: następuje dopiero wtedy, gdy żaden wątek nie wykonuje jego kodu i~nic nie odwołuje się do jego obiektów~\cite{microsoft2026alcabout}. Trwające wywołanie może się więc bezpiecznie zakończyć, ale wtyczka, która uruchomiła własny wątek i~go nie zatrzymała, pozostaje w~pamięci.
 
