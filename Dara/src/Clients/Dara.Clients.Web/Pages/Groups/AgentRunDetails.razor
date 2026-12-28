@@ -59,7 +59,7 @@ else
                 }
                 @if (CanCancel)
                 {
-                    <ConfirmButton Text="Cancel run" ConfirmText="Yes, cancel" Question="Cancel this run?" Busy="busy" OnConfirm="CancelAsync" />
+                    <ConfirmButton Text="Cancel run" ConfirmText="Yes, cancel" Question="@CancelQuestion" Busy="busy" OnConfirm="CancelAsync" />
                 }
             </div>
         }
@@ -129,6 +129,11 @@ else
     private bool IsActive => run?.Status is AgentRunStatuses.PlanGenerating or AgentRunStatuses.AwaitingApproval or AgentRunStatuses.Executing;
     private bool CanDecide => IsAuthor && run!.Status == AgentRunStatuses.AwaitingApproval;
     private bool CanCancel => IsActive && (IsAuthor || group?.IsOwner == true);
+
+    // a function that runs already cannot be stopped from here
+    private string CancelQuestion => run?.Status == AgentRunStatuses.Executing
+        ? "Cancel this run? A step that already runs on its device still finishes there."
+        : "Cancel this run?";
 
     private string Times => run!.EndedAt is { } ended
         ? $"Started {run.StartedAt.ToLocalTime():yyyy-MM-dd HH:mm:ss}, ended {ended.ToLocalTime():yyyy-MM-dd HH:mm:ss}"

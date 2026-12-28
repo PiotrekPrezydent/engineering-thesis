@@ -66,7 +66,7 @@
                 }
                 @if (CanCancel)
                 {
-                    <ConfirmButton Text="Cancel" ConfirmText="Yes, cancel" Question="Cancel this run?" Class="btn-small" Busy="busy" OnConfirm="CancelAsync" />
+                    <ConfirmButton Text="Cancel" ConfirmText="Yes, cancel" Question="@CancelQuestion" Class="btn-small" Busy="busy" OnConfirm="CancelAsync" />
                 }
             </div>
         }
@@ -93,6 +93,10 @@
     private bool IsActive => run?.Status is AgentRunStatuses.PlanGenerating or AgentRunStatuses.AwaitingApproval or AgentRunStatuses.Executing;
     private bool CanDecide => IsAuthor && run!.Status == AgentRunStatuses.AwaitingApproval;
     private bool CanCancel => IsActive && (IsAuthor || IsGroupOwner);
+    // a function that runs already cannot be stopped from here
+    private string CancelQuestion => run?.Status == AgentRunStatuses.Executing
+        ? "Cancel this run? A step that already runs on its device still finishes there."
+        : "Cancel this run?";
     private bool IsOpen => run is null || IsActive;
     private bool ShowsTemplate => run is not null && !string.IsNullOrWhiteSpace(run.AnswerTemplate)
                                   && run.Status is AgentRunStatuses.AwaitingApproval or AgentRunStatuses.Executing;
