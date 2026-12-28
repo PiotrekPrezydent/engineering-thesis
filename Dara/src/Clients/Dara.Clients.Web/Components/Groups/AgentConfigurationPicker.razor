@@ -76,9 +76,12 @@ else
     // a later read wins over an earlier one that answers late
     private int reads;
 
-    private string Current => agent?.AgentConfigurationId is null
-        ? "No agent. Prompts in the Agent tab are refused."
-        : $"{agent.Name} ({agent.ProviderName}, {agent.ModelName})";
+    private string Current => agent switch
+    {
+        null => "Unknown, the agent could not be read.",
+        { AgentConfigurationId: null } => "No agent. Prompts in the Agent tab are refused.",
+        _ => $"{agent.Name} ({agent.ProviderName}, {agent.ModelName})"
+    };
 
     protected override void OnInitialized()
     {
@@ -127,7 +130,7 @@ else
     private async Task<ApiResult> ChooseAsync()
     {
         Guid? configurationId = Guid.TryParse(selected, out var id) ? id : null;
-        if (configurationId == agent?.AgentConfigurationId)
+        if (agent is not null && configurationId == agent.AgentConfigurationId)
             return ApiResult.Fail(ApiProblem.Local("This is the agent of the group already."));
 
         var result = await GroupAgent.ChooseAsync(GroupId, configurationId);
