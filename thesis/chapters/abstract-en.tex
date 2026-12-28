@@ -14,7 +14,7 @@ The aim of this thesis is to design and build a~distributed AI assistant that co
 
 The system consists of a~central server, a~file server, a~client library, a~console application and a~web panel. The server is a~modular monolith built on .NET~10. Device functions are provided by plugins in the form of .dll libraries. The server reads only the description of the functions, while the code runs on the device, so adding a~plugin does not require any change to the server.
 
-Devices are joined into groups. A~command written in a~group is sent to a~language model together with the descriptions of the available functions. The model creates a~plan using function calling, the server checks its correctness, and the author of the command approves it before execution. The server notifies clients of state changes through SignalR.
+Devices are joined into groups. A~command written in a~group is sent to a~language model together with the descriptions of the available functions. The model creates a~plan using function calling, the server checks the calls against the function descriptions, and the author of the command approves the plan before execution. The server notifies clients of state changes through SignalR.
 
 The thesis contains a~domain analysis, the design, a~description of the implementation, and an evaluation method that covers usage scenarios, an assessment of plans created by two models and a~measurement of notification latency.
 % uzupełnić: one sentence with the main result (the same as in Polish)
