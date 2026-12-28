@@ -69,6 +69,9 @@ public class MemberToolCall : Entity, IAggregateRoot
     public void Complete(MemberId executorId, bool succeeded, string? resultJson, string? error, DateTime now)
     {
         CheckAnswer(executorId);
+        CheckRule(new ToolCallResultMustNotBeTooLargeRule(resultJson));
+        CheckRule(new ToolCallResultMustBeJsonRule(resultJson));
+        CheckRule(new ToolCallReasonMustNotBeTooLongRule(error));
 
         if (!succeeded)
         {
@@ -95,6 +98,7 @@ public class MemberToolCall : Entity, IAggregateRoot
     public void Reject(MemberId executorId, string reason, DateTime now)
     {
         CheckAnswer(executorId);
+        CheckRule(new ToolCallReasonMustNotBeTooLongRule(reason));
 
         End(MemberToolCallStatus.Rejected, ReasonOrUnknown(reason), now);
     }

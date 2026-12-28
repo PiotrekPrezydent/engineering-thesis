@@ -91,6 +91,27 @@ public class AgentRunTests(AgentRunHost fixture) : IClassFixture<AgentRunHost>
         Assert.Null(run.Answer);
     }
 
+    // the device may correct itself, because a refused answer does not end the call
+    [Fact]
+    public async Task AnswerTheServerCannotTakeLeavesTheCallWaiting()
+    {
+        var team = await Team.CreateAsync(fixture.Host, "refused");
+        var lamp = await team.AddDeviceAsync(team.Author, "Lamp");
+        await using var lampOnline = await HubListener.ConnectAsync(lamp.Caller);
+        await team.ApproveAsync(await team.PlanAsync("Lamp_Randomizer_FlipCoin {}", "answer: done"));
+        var call = await team.WaitForCallAsync(lamp);
+        var tooLong = new string('x', ToolCallResultLimits.MaxErrorLength + 1);
+
+        (await ReportAsync(true, "heads", null)).ShouldBe(400, "invalid_tool_call_result");
+        (await ReportAsync(true, $"\"{new string('x', ToolCallResultLimits.MaxResultJsonLength)}\"", null)).ShouldBe(400, "invalid_tool_call_result");
+        (await ReportAsync(false, null, tooLong)).ShouldBe(400, "invalid_tool_call_result");
+        (await lamp.Caller.PostAsync(ToolCallRoutes.Reject(call.ToolCallId), new RejectToolCallRequest(tooLong))).ShouldBe(400, "invalid_tool_call_result");
+        (await ReportAsync(true, "\"heads\"", null)).ShouldBe(204);
+
+        Task<Answer> ReportAsync(bool succeeded, string? result, string? error) =>
+            lamp.Caller.PostAsync(ToolCallRoutes.Result(call.ToolCallId), new ReportToolCallResultRequest(succeeded, result, error));
+    }
+
     // the author follows the whole run, a participant its start and end and its own calls, another member the messages
     // of the group, a stranger nothing
     [Fact]

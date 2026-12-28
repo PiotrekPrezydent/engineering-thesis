@@ -1,13 +1,9 @@
-using System.Text;
-using System.Text.Json;
 using Dara.Api.Authorization;
 using Dara.Api.Modules.Groups.Mapping;
 using Dara.Api.Problems;
-using Dara.Contracts.Errors;
 using Dara.Contracts.Groups.Requests;
 using Dara.Contracts.Groups.Responses;
 using Dara.Contracts.Groups.Routes;
-using Dara.Contracts.Groups.Values;
 using Dara.Contracts.Http;
 using Dara.Modules.Groups.Application;
 using Dara.Modules.Groups.Application.AccessControl;
@@ -58,55 +54,21 @@ public static class ToolCallEndpoints
         return TypedResults.Ok(call.ToResponse());
     }
 
-    // a call that no longer waits (rejected, timed out, cancelled, a second result) 409 tool_call_not_awaiting
-    private static async Task<Results<NoContent, ProblemHttpResult>> ReportToolCallResultAsync(Guid toolCallId,
+    // a call that no longer waits (rejected, timed out, cancelled, a second result) 409 tool_call_not_awaiting; a result
+    // that is no json or is outside ToolCallResultLimits 400 invalid_tool_call_result
+    private static async Task<NoContent> ReportToolCallResultAsync(Guid toolCallId,
         ReportToolCallResultRequest request, ActingClient acting, IGroupsModule groups)
     {
-        var invalid = ValidateResult(request);
-        if (invalid is not null)
-            return invalid;
-
         await groups.ExecuteCommandAsync(new ReportToolCallResultCommand(toolCallId, acting.ClientId, request.Succeeded,
             request.ResultJson, request.Error));
         return TypedResults.NoContent();
     }
 
     // the device ran nothing; a call that no longer waits 409 tool_call_not_awaiting
-    private static async Task<Results<NoContent, ProblemHttpResult>> RejectToolCallAsync(Guid toolCallId, RejectToolCallRequest request,
+    private static async Task<NoContent> RejectToolCallAsync(Guid toolCallId, RejectToolCallRequest request,
         ActingClient acting, IGroupsModule groups)
     {
-        if (request.Reason.Length > ToolCallResultLimits.MaxErrorLength)
-            return InvalidResult($"the reason is longer than {ToolCallResultLimits.MaxErrorLength} characters");
-
         await groups.ExecuteCommandAsync(new RejectToolCallCommand(toolCallId, acting.ClientId, request.Reason));
         return TypedResults.NoContent();
-    }
-
-    // the result is json within ToolCallResultLimits (bytes of utf-8), the error within its length
-    private static ProblemHttpResult? ValidateResult(ReportToolCallResultRequest request)
-    {
-        if (request.Error is { Length: > ToolCallResultLimits.MaxErrorLength })
-            return InvalidResult($"the error is longer than {ToolCallResultLimits.MaxErrorLength} characters");
-
-        if (request.ResultJson is null)
-            return null;
-
-        if (Encoding.UTF8.GetByteCount(request.ResultJson) > ToolCallResultLimits.MaxResultJsonLength)
-            return InvalidResult($"the result is larger than {ToolCallResultLimits.MaxResultJsonLength} bytes");
-
-        try
-        {
-            using var _ = JsonDocument.Parse(request.ResultJson);
-            return null;
-        }
-        catch (JsonException)
-        {
-            return InvalidResult("the result is not json");
-        }
-    }
-
-    private static ProblemHttpResult InvalidResult(string detail)
-    {
-        return ApiProblems.BadRequest(GroupsErrorCodes.InvalidToolCallResult, detail);
     }
 }

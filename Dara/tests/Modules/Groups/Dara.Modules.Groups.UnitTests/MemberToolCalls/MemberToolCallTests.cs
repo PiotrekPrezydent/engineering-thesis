@@ -1,0 +1,79 @@
+using Dara.Modules.Groups.Domain.Groups;
+using Dara.Modules.Groups.Domain.Members;
+using Dara.Modules.Groups.Domain.Members.Tools;
+using Dara.Modules.Groups.Domain.MemberToolCalls;
+using Dara.Modules.Groups.Domain.MemberToolCalls.Rules;
+using static Dara.Modules.Groups.UnitTests.GroupsSamples;
+using static Dara.Testing.BusinessRuleAssert;
+using static Dara.Testing.TestTime;
+
+namespace Dara.Modules.Groups.UnitTests.MemberToolCalls;
+
+// what a device may answer: a result of at most 256 KB of json, an error or a reason of at most 2000 characters
+public class MemberToolCallTests
+{
+    private const int MaxResultBytes = 262144;
+    private const int MaxReasonLength = 2000;
+
+    private static readonly MemberId Phone = new(Guid.NewGuid());
+
+    private static MemberToolCall NewCall() => MemberToolCall.Request(new MemberToolCallId(Guid.NewGuid()), new GroupId(Guid.NewGuid()), Phone, null,
+        new CalledTool(new InstallationId(Guid.NewGuid()), "FileTools.ReadFile", Text), [], Now);
+
+    // json text of that many bytes with the quotes
+    private static string ResultOf(int bytes) => $"\"{new string('a', bytes - 2)}\"";
+
+    [Fact]
+    public void ResultAtTheLimitIsTaken()
+    {
+        var call = NewCall();
+
+        call.Complete(Phone, true, ResultOf(MaxResultBytes), null, Now);
+
+        Assert.Equal(MemberToolCallStatus.Completed, call.Status);
+        Assert.Equal(MaxResultBytes, call.ResultJson!.Length);
+    }
+
+    [Fact]
+    public void ResultAboveTheLimitIsRefusedAndTheCallStillWaits()
+    {
+        var call = NewCall();
+
+        AssertBroken<ToolCallResultMustNotBeTooLargeRule>(() => call.Complete(Phone, true, ResultOf(MaxResultBytes + 1), null, Now));
+        // the limit is in bytes: half as many letters of two bytes are too many too
+        AssertBroken<ToolCallResultMustNotBeTooLargeRule>(() => call.Complete(Phone, true, $"\"{new string('ż', MaxResultBytes / 2)}\"", null, Now));
+
+        Assert.True(call.IsWaiting);
+    }
+
+    [Fact]
+    public void ResultThatIsNoJsonIsRefusedAndTheCallStillWaits()
+    {
+        var call = NewCall();
+
+        AssertBroken<ToolCallResultMustBeJsonRule>(() => call.Complete(Phone, true, "heads", null, Now));
+
+        Assert.True(call.IsWaiting);
+    }
+
+    [Fact]
+    public void TooLongErrorOrReasonIsRefusedAndTheCallStillWaits()
+    {
+        var call = NewCall();
+        var tooLong = new string('e', MaxReasonLength + 1);
+
+        AssertBroken<ToolCallReasonMustNotBeTooLongRule>(() => call.Complete(Phone, false, null, tooLong, Now));
+        AssertBroken<ToolCallReasonMustNotBeTooLongRule>(() => call.Reject(Phone, tooLong, Now));
+        Assert.True(call.IsWaiting);
+
+        call.Reject(Phone, tooLong[1..], Now);
+        Assert.Equal(MaxReasonLength, call.FailureReason!.Length);
+    }
+
+    // a stranger learns nothing about the call, not even what is wrong with its answer
+    [Fact]
+    public void AnswerOfAnotherClientIsRefusedBeforeItIsRead()
+    {
+        AssertBroken<OnlyExecutorCanAnswerToolCallRule>(() => NewCall().Complete(new MemberId(Guid.NewGuid()), true, "heads", null, Now));
+    }
+}
