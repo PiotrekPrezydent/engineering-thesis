@@ -1,15 +1,20 @@
+// the library still marks its client of the responses api as one that may change
+#pragma warning disable OPENAI001
+
 using System.ClientModel;
 using System.ClientModel.Primitives;
 using Dara.BuildingBlocks.Infrastructure.Outbound;
 using Microsoft.Extensions.AI;
 using OpenAI;
 using OpenAI.Chat;
+using OpenAI.Responses;
 using ChatMessage = Microsoft.Extensions.AI.ChatMessage;
 
 namespace Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
 
-// openai and every server compatible with it (the endpoint of the configuration), one client per plan generation; an own server
-// may need no key, the client still sends one
+// openai and every server compatible with it (the endpoint of the configuration), one client per plan generation. The cloud
+// takes tools together with reasoning only over its responses api, the compatible servers know the chat completions. An own
+// server may need no key, the client still sends one
 public class OpenAiChatClientProvider : IChatClientProvider
 {
     public const string Name = "openai";
@@ -42,16 +47,21 @@ public class OpenAiChatClientProvider : IChatClientProvider
         if (string.IsNullOrWhiteSpace(modelName))
             throw new ArgumentException("the agent configuration has no model name", nameof(modelName));
 
-        var options = new OpenAIClientOptions();
-        if (endpoint is not null)
-        {
-            // an account chose this address, so the outbound policy checks it; the cloud api keeps the transport of the sdk
-            options.Endpoint = endpoint;
-            options.Transport = _endpointTransport;
-        }
-
         var credential = new ApiKeyCredential(string.IsNullOrWhiteSpace(apiKey) ? NoApiKey : apiKey);
+        if (endpoint is null)
+            return NotStored(new OpenAIClient(credential).GetResponsesClient().AsIChatClient(modelName));
+
+        // an account chose this address, so the outbound policy checks it; the cloud keeps the transport of the sdk
+        var options = new OpenAIClientOptions { Endpoint = endpoint, Transport = _endpointTransport };
         return new VerbatimCallsChatClient(new OpenAIClient(credential, options).GetChatClient(modelName).AsIChatClient());
+    }
+
+    // the cloud keeps every response unless told not to; the generator sends the whole conversation each time, so nobody needs them
+    private static IChatClient NotStored(IChatClient client)
+    {
+        return client.AsBuilder()
+            .ConfigureOptions(o => o.RawRepresentationFactory = _ => new CreateResponseOptions { StoredOutputEnabled = false })
+            .Build();
     }
 
     // the adapter builds the message with the calls of the model anew and loses the fields it does not know. Gemini puts the

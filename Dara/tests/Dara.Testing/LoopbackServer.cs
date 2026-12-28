@@ -5,13 +5,14 @@ using System.Text;
 
 namespace Dara.Testing;
 
-// a small http server on this computer that only the test knows; it reads whole requests, keeps their heads and closes the
-// connection after every answer
+// a small http server on this computer that only the test knows; it reads whole requests, keeps their heads and bodies and
+// closes the connection after every answer
 public sealed class LoopbackServer : IAsyncDisposable
 {
     private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
     private readonly CancellationTokenSource _stopping = new();
     private readonly ConcurrentQueue<string> _requests = new();
+    private readonly ConcurrentQueue<string> _bodies = new();
     private readonly Func<string, byte[]> _answer;
     private readonly Task _accepting;
 
@@ -26,6 +27,9 @@ public sealed class LoopbackServer : IAsyncDisposable
     public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
 
     public IReadOnlyList<string> Requests => _requests.ToArray();
+
+    // of the requests that had one, a character is a byte
+    public IReadOnlyList<string> Bodies => _bodies.ToArray();
 
     public static byte[] Answer(string status, string body = "", string headers = "") =>
         Encoding.UTF8.GetBytes($"HTTP/1.1 {status}\r\nContent-Length: {Encoding.UTF8.GetByteCount(body)}\r\nConnection: close\r\n{headers}\r\n{body}");
@@ -72,7 +76,11 @@ public sealed class LoopbackServer : IAsyncDisposable
             const string lengthHeader = "Content-Length:";
             var length = int.Parse(head.FirstOrDefault(h => h.StartsWith(lengthHeader, StringComparison.OrdinalIgnoreCase))?[lengthHeader.Length..] ?? "0");
             if (length > 0)
-                await reader.ReadBlockAsync(new char[length], _stopping.Token);
+            {
+                var body = new char[length];
+                await reader.ReadBlockAsync(body, _stopping.Token);
+                _bodies.Enqueue(new string(body));
+            }
 
             _requests.Enqueue(string.Join('\n', head));
             await stream.WriteAsync(_answer(head[0]), _stopping.Token);
