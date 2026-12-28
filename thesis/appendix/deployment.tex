@@ -70,4 +70,15 @@ Podczas przygotowywania podręcznika system działał na lokalnej bazie SQL Serv
 \label{sec:wdrozenie_https}
 Połączenie HTTP wystarcza tylko do prób na jednym komputerze. Hasła, tokeny i~treść poleceń przesyłane są w~nim jawnie, więc serwer dostępny dla innych urządzeń powinien używać HTTPS. Klient konsolowy domyślnie odrzuca adres HTTP innego komputera, a~adres serwera przyjmuje w~parametrze \mbox{\texttt{-{}-server}}. Profil \texttt{https} serwera centralnego udostępnia adres \texttt{https://localhost:7105} i~wymaga wcześniejszego zaufania certyfikatowi deweloperskiemu poleceniem \texttt{dotnet dev-certs https} \mbox{\texttt{-{}-trust}}. Taki certyfikat służy wyłącznie do pracy lokalnej. W~docelowym środowisku potrzebny jest certyfikat wystawiony dla używanej nazwy serwera.
 
+\section{Utrzymanie}
+\label{sec:wdrozenie_utrzymanie}
+Administratorem jest w~tej pracy osoba, która ma dostęp do komputera z~serwerem i~do jego ustawień. Nie jest to osobny rodzaj konta w~systemie. Do jej zadań należą:
+\begin{itemize}
+	\item \textbf{Kontrola stanu:} adres \texttt{/health} zwraca słowo \texttt{Healthy}, \texttt{Degraded} albo \texttt{Unhealthy}. Wartość \texttt{Degraded} oznacza, że w~kolejce modułu są wiadomości odłożone po błędach albo czekające zbyt długo. Szczegóły znajdują się w~dzienniku serwera.
+	\item \textbf{Ponowienie odłożonych wiadomości:} po usunięciu przyczyny błędu przywraca je do kolejek polecenie\\ {\small\texttt{dotnet run -{}-project tools/Dara.MigrationService -{}- -{}-retry-parked}}
+	\item \textbf{Wymiana klucza szyfrującego:} nowy klucz wpisuje się w~miejsce dotychczasowego. W~zmiennej {\small\texttt{Modules\_\_Groups\_\_ApiKeyProtection\_\_KeyVersion}} podaje się kolejny numer, a~poprzedni klucz przenosi do\\ {\small\texttt{Modules\_\_Groups\_\_ApiKeyProtection\_\_PreviousKeys\_\_1}}, gdzie cyfra na końcu jest jego numerem. Następne uruchomienie programu \texttt{Dara.MigrationService} szyfruje zapisane sekrety nowym kluczem.
+	\item \textbf{Dopuszczenie adresu prywatnego:} serwer łączy się z~adresami podanymi przez użytkowników tylko wtedy, gdy są publiczne. Lokalny serwer modelu wpisuje się w~postaci \texttt{host:port} do zmiennej {\small\texttt{Modules\_\_Groups\_\_Outbound\_\_AllowedPrivateHosts\_\_0}}, a~dodatkowy serwer plików do zmiennej {\small\texttt{Modules\_\_Plugins\_\_Outbound\_\_AllowedPrivateHosts\_\_1}}, ponieważ pozycję 0 zajmuje serwer domyślny. Z~dopuszczonego adresu mogą korzystać wszystkie konta.
+	\item \textbf{Kopia zapasowa:} obejmuje cztery bazy danych, folder serwera plików oraz pliki \texttt{.env} z~kluczami.
+\end{itemize}
+
 \addtocontents{toc}{\protect\setcounter{tocdepth}{2}}

@@ -9,7 +9,7 @@ Wymagania wynikają z~problemów opisanych w~rozdziale~\ref{cha:wstep}. Praca ni
 \label{subsec:wymagania_funkcjonalne}
 System ma sześć wymagań funkcjonalnych:
 \begin{itemize}
-	\item \textbf{F1. Zarządzanie grupami urządzeń:} Użytkownik może utworzyć grupę, do której otrzymuje kod dołączenia. Za pomocą tego kodu dołącza do grupy dowolne urządzenie klienckie, także należące do innej osoby.
+	\item \textbf{F1. Zarządzanie grupami urządzeń:} Użytkownik dodaje swoje urządzenia do konta za pomocą kodu rejestracyjnego. Może utworzyć grupę, do której otrzymuje kod dołączenia. Za pomocą tego kodu dołącza do grupy dowolne urządzenie klienckie, także należące do innej osoby. Członkowie grupy mogą wymieniać w~niej zwykłe wiadomości, których model nie otrzymuje.
 	\item \textbf{F2. Zarządzanie wtyczkami:} Użytkownik może dodać do systemu skompilowaną wtyczkę (plik \texttt{.dll}), a~następnie zainstalować ją na swoim urządzeniu i~odinstalować. Aplikacja kliencka musi samodzielnie pobierać i~ładować zainstalowane wtyczki, a~na urządzeniach właściciela wtyczki także przechodzić na jej nowe wydania. Użytkownik może wyłączać poszczególne funkcje wtyczki oraz ustalać wartości parametrów, które wskazał jej właściciel.
 	\item \textbf{F3. Przetwarzanie zapytań w~języku naturalnym:} System musi umożliwić użytkownikowi wprowadzanie poleceń tekstowych z~poziomu dowolnego urządzenia należącego do grupy.
 	\item \textbf{F4. Agregacja możliwości urządzeń:} Serwer centralny musi zebrać opisy funkcji z~wtyczek wszystkich podłączonych urządzeń grupy, w~celu przekazania ich jako kontekstu do modelu LLM.
@@ -40,7 +40,7 @@ Główny proces biznesowy to „Zlecenie wykonania rozproszonego zadania”, w~k
 
 \subsection{Diagram i~opis przypadków użycia}
 \label{subsec:diagramy_uc}
-Interakcje użytkownika z~systemem przedstawia diagram przypadków użycia w~notacji UML (rysunek~\ref{fig:use_case}). Przypadki te obejmują przygotowanie urządzenia i~wtyczek, zarządzanie grupą oraz wydanie polecenia i~decyzję o~planie. Ich krótki opis zawiera tabela~\ref{tab:przypadki_uzycia}.
+Interakcje użytkownika z~systemem przedstawia diagram przypadków użycia w~notacji UML (rysunek~\ref{fig:use_case}). Przypadki te obejmują przygotowanie urządzenia i~wtyczek, zarządzanie grupą oraz wydanie polecenia i~decyzję o~planie. Ich krótki opis zawiera tabela~\ref{tab:przypadki_uzycia}. Pokazano tylko najważniejsze czynności. Pozostałe, na przykład anulowanie polecenia, opuszczenie grupy i~odwołanie urządzenia, opisuje załącznik~\ref{cha:podrecznik}.
 
 \begin{figure}[htbp]
 	\centering
@@ -64,8 +64,8 @@ Interakcje użytkownika z~systemem przedstawia diagram przypadków użycia w~not
 		PU4 & Dołączenie urządzenia do grupy & Użytkownik podaje na urządzeniu identyfikator grupy i~kod dołączenia, otrzymane od jej właściciela. & F1 \\
 		PU5 & Wydanie polecenia grupie & Użytkownik wysyła polecenie tekstowe, a~system przygotowuje dla niego plan wywołań. & F3, F4 \\
 		PU6 & Decyzja o~planie & Autor polecenia zatwierdza lub odrzuca plan. Zatwierdzony plan jest wykonywany na urządzeniach. & F5, F6 \\
-		PU7 & Utworzenie grupy i~zarządzanie nią & Użytkownik tworzy grupę i~zostaje jej właścicielem. Może zmienić jej nazwę, wymienić kod dołączenia, usunąć członków lub całą grupę. & F1 \\
-		PU8 & Wybór agenta grupy & Właściciel wskazuje konfigurację agenta: dostawcę, model i~instrukcję systemową. & N3 \\
+		PU7 & Utworzenie grupy & Użytkownik tworzy grupę i~zostaje jej właścicielem. & F1 \\
+		PU8 & Zarządzanie grupą i~wybór agenta & Właściciel zmienia nazwę grupy, wymienia kod dołączenia, usuwa członków lub całą grupę. Wskazuje też konfigurację agenta: dostawcę, model i~instrukcję systemową. & F1, N3 \\
 		\bottomrule
 	\end{tabularx}
 \end{table}
@@ -227,7 +227,7 @@ Moduły \textit{Identity}, \textit{Groups} i~\textit{Plugins} zgłaszają zmiany
 \label{subsec:architektura_wtyczek}
 Wtyczka jest zwykłą biblioteką .NET: publiczna klasa z~bezparametrowym konstruktorem zawiera metody, które stają się funkcjami dostępnymi dla modelu językowego. Autor wtyczki nie musi odwoływać się do żadnej biblioteki systemu Dara ani implementować wspólnego interfejsu.
 
-Właściciel dodaje wtyczkę, przesyłając w~panelu plik \texttt{.dll}. Serwer centralny zapisuje plik na serwerze plików i~odczytuje jego metadane: nazwy klas i~metod oraz typy parametrów. Używa do tego klasy \mbox{\texttt{MetadataLoadContext}}, która pozwala zbadać bibliotekę bez uruchamiania jej kodu~\cite{microsoft2026inspect}. Na tej podstawie powstaje dokumentacja funkcji, w~której właściciel może uzupełnić opisy. To one trafiają później do modelu językowego, więc od ich jakości zależy, czy model wybierze właściwą funkcję. Kolejny przesłany plik tworzy nowe wydanie tej samej wtyczki.
+Właściciel dodaje wtyczkę, przesyłając w~panelu plik \texttt{.dll}. Serwer centralny zapisuje plik na serwerze plików i~odczytuje jego metadane: nazwy klas i~metod oraz typy parametrów. Używa do tego klasy \mbox{\texttt{MetadataLoadContext}}, która pozwala zbadać bibliotekę bez uruchamiania jej kodu~\cite{microsoft2026inspect}. Na tej podstawie powstaje dokumentacja funkcji, w~której właściciel może uzupełnić opisy. To one trafiają później do modelu językowego, więc od ich jakości zależy, czy model wybierze właściwą funkcję. Kolejny przesłany plik tworzy nowe wydanie tej samej wtyczki. Wtyczkę widzą i~mogą zainstalować tylko te konta, którym właściciel ją udostępnił.
 
 Aplikacja kliencka pełni rolę środowiska wykonawczego. Gdy użytkownik zainstaluje wtyczkę na swoim urządzeniu, aplikacja pobiera plik przez interfejs serwera centralnego, sprawdza jego skrót SHA-256 i~ładuje bibliotekę z~użyciem osobnego kontekstu \texttt{AssemblyLoadContext} dla każdego wydania. Kontekst można zwolnić, a~wtedy wtyczkę da się odinstalować lub zastąpić nowym wydaniem bez ponownego uruchomienia aplikacji. Funkcja wywoływana jest za pomocą mechanizmu refleksji, a~jej wynik zamieniany na format JSON i~odsyłany na serwer. Wywołanie funkcji, którą użytkownik wyłączył, aplikacja odrzuca.
 
@@ -276,7 +276,7 @@ Zgodnie z~zasadami DDD, model bazy danych opiera się na zapisie całych agregat
 Przyjęto następujące zasady projektowania tabel:
 \begin{itemize}
 	\item Klucze obce łączą tabele jednego agregatu. Inne agregaty wskazywane są przez sam identyfikator, tak jak zaleca Vernon~\cite{vernon2013implementing}. Wyjątkiem są powiązania wtyczki z~serwerem plików i~wiadomości z~grupą, w~których agregat podrzędny nie może istnieć bez nadrzędnego.
-	\item Wartości, które zawsze odczytuje się razem z~agregatem i~których nie używa się do wyszukiwania, na przykład argumenty wywołania albo opis metod wtyczki, zapisywane są w~kolumnie w~formacie JSON.
+	\item Wartości, które zawsze odczytuje się razem z~agregatem i~których nie używa się do wyszukiwania, na przykład argumenty wywołania albo opis metod wtyczki, zapisywane są w~kolumnie w~formacie JSON. Odstępstwem jest lista członków grupy. Zapisano ją w~ten sam sposób, chociaż serwer wyszukuje po niej grupy danego klienta. Zapytanie takie nie korzysta z~indeksu, więc przy dużej liczbie grup listę należałoby przenieść do osobnej tabeli.
 	\item Tabele większości agregatów mają kolumnę wersji wiersza. Jeżeli dwie operacje zmienią równocześnie ten sam wiersz, zapis drugiej z~nich zostaje odrzucony.
 	\item Hasła, kody jednorazowe i~tokeny odświeżania przechowywane są wyłącznie w~postaci skrótów, a~klucze API dostawców modeli w~postaci zaszyfrowanej (wymaganie N6).
 	\item Każda baza zawiera ponadto trzy tabele techniczne: skrzynkę nadawczą, skrzynkę odbiorczą i~kolejkę komend wykonywanych w~tle.

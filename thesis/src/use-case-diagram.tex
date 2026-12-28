@@ -20,8 +20,8 @@
   \node[uc] (join) at (0, -4.05) {PU4. Dołączenie\\urządzenia do grupy};
   \node[uc] (prompt) at (0, -5.4) {PU5. Wydanie\\polecenia grupie};
   \node[uc] (decide) at (0, -7.2) {PU6. Decyzja o planie};
-  \node[uc] (create) at (0, -9.0) {PU7. Utworzenie grupy\\i zarządzanie nią};
-  \node[uc] (agent) at (0, -10.35) {PU8. Wybór agenta\\grupy};
+  \node[uc] (create) at (0, -9.0) {PU7. Utworzenie grupy};
+  \node[uc] (agent) at (0, -10.35) {PU8. Zarządzanie grupą\\i wybór agenta};
 
   \node[uc] (plan) at (5.6, -5.4) {Przygotowanie planu\\wywołań};
   \node[uc] (run) at (5.6, -7.2) {Wykonanie funkcji\\na urządzeniach};
@@ -32,11 +32,11 @@
   \node[font=\footnotesize\bfseries, anchor=north east, inner sep=5pt] at (system.north east) {System Dara};
 
   \actor{user}{(-4.5, -3.4)}{Użytkownik}
-  \actor{owner}{(-4.5, -9.6)}{Właściciel\\grupy}
+  \actor{owner}{(-4.5, -10.1)}{Właściciel\\grupy}
   \actor{model}{(9.0, -5.5)}{Model\\językowy}
 
-  \foreach \target in {device, upload, install, join, prompt, decide} \draw ($(user) + (0.6, 0)$) -- (\target.west);
-  \foreach \target in {create, agent} \draw ($(owner) + (0.6, 0)$) -- (\target.west);
+  \foreach \target in {device, upload, install, join, prompt, decide, create} \draw ($(user) + (0.6, 0)$) -- (\target.west);
+  \foreach \target in {agent} \draw ($(owner) + (0.6, 0)$) -- (\target.west);
   \draw[-{Triangle[open, length=7pt, width=7pt]}] (owner-top) -- (user-label.south);
   \draw ($(model) + (-0.35, 0)$) -- (plan.east);
 

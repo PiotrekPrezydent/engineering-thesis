@@ -77,9 +77,9 @@ Testy automatyczne podzielono według zakresu. Testy jednostkowe~\cite{istqb2024
 	\end{tabularx}
 \end{table}
 
-Żaden test nie zakończył się błędem. Pominięte przypadki łączą się z~usługą dostawcy modelu i~wymagają klucza API, dlatego uruchamia się je tylko na wyraźne żądanie~\cite{xunit2026v3whatsnew}. Panel użytkownika i~aplikacja konsolowa nie mają własnych testów automatycznych. Panel sprawdzano ręcznie, a~aplikację konsolową uruchamiają scenariusze z~podrozdziału~\ref{subsec:testy_grupy}.
+Żaden test nie zakończył się błędem. Pominięte przypadki łączą się z~usługą dostawcy modelu i~wymagają klucza API, dlatego uruchamia się je tylko na wyraźne żądanie~\cite{xunit2026v3whatsnew}. Widoki panelu i~polecenia aplikacji konsolowej nie mają własnych testów automatycznych. W~panelu testy obejmują tylko klasę, która przygotowuje ustawienia wtyczki do zapisu. Widoki sprawdzano ręcznie, a~aplikację konsolową uruchamiają scenariusze z~podrozdziału~\ref{subsec:testy_grupy}.
 
-Większość testów integracyjnych korzysta z~bazy w~pamięci, ponieważ uruchamia się ona szybko i~nie wymaga instalacji. Baza taka nie wykonuje jednak zapytań SQL ani transakcji i~nie zna kolumny \texttt{rowversion}, a~dokumentacja Entity Framework Core odradza używanie jej w~miejsce prawdziwej~\cite{microsoft2026eftesting}. Miejsca, w~których ta różnica ma znaczenie, sprawdza osobny projekt testów na bazach w~LocalDB.
+Większość testów integracyjnych korzysta z~bazy w~pamięci, ponieważ uruchamia się ona szybko i~nie wymaga instalacji. Baza taka nie wykonuje jednak zapytań SQL ani transakcji, a~dokumentacja Entity Framework Core odradza używanie jej w~miejsce prawdziwej~\cite{microsoft2026eftesting}. Kolumna \texttt{rowversion} pozostaje w~niej pusta. Miejsca, w~których ta różnica ma znaczenie, sprawdza osobny projekt testów na bazach w~LocalDB.
 
 \subsection{Scenariusze grup, uprawnień i~awarii}
 \label{subsec:testy_grupy}
@@ -139,13 +139,15 @@ Według pierwszego założenia funkcje asystenta można rozszerzać bez ingerenc
 		W10 & Dwa wydania tej samej wtyczki & Osobne konteksty ładowania & tak & tylko test \\
 		W11 & Funkcja kończąca swój proces w~trybie osobnego procesu & Aplikacja działa dalej, krok nieudany z~podaną przyczyną & nie & zaliczony \\
 		W12 & Funkcja wyłączona w~ustawieniach & Model jej nie otrzymuje, urządzenie odrzuca wywołanie & tak & zaliczony \\
+		W13 & Odinstalowanie wtyczki & Jej funkcje znikają z~listy dla modelu & tak & tylko test \\
+		W14 & Stała wartość parametru & Model nie widzi parametru, a~urządzenie wstawia ustaloną wartość & tak & tylko test \\
 		\bottomrule
 	\end{tabularx}
 \end{table}
 
 Scenariusze W6-W9 dotyczą plików, których serwer nie powinien przyjąć. Czyta on tylko metadane biblioteki (podrozdział~\ref{subsec:rejestracja_wtyczek}), dlatego odrzucenie następuje bez wykonania jej kodu. Zasady przyjęcia nie mogą być przy tym zbyt surowe. Osobny test automatyczny odczytuje metadane wszystkich 19 przykładowych wtyczek i~znajduje w~nich dokładnie 72 oczekiwane metody. Te same pliki przyjął także działający serwer.
 
-Zaliczono wszystkie jedenaście scenariuszy wykonanych na działającym systemie, a~W10 sprawdzają wyłącznie testy automatyczne. Od dodania wtyczki w~W1 do ukończenia przebiegu w~W2 działał ten sam proces serwera, z~tą samą wersją kodu, co potwierdza pierwsze założenie. W~W3 serwer odmówił wydania podmienionego pliku, a~funkcje tej wtyczki nie pojawiły się w~grupie. W~W11 proces wtyczki zakończył się w~trakcie wywołania, a~aplikacja wykonała następne wywołanie tej samej wtyczki.
+Zaliczono wszystkie jedenaście scenariuszy wykonanych na działającym systemie, a~W10, W13 i~W14 sprawdzają wyłącznie testy automatyczne. Od dodania wtyczki w~W1 do ukończenia przebiegu w~W2 działał ten sam proces serwera, z~tą samą wersją kodu, co potwierdza pierwsze założenie. W~W3 serwer odmówił wydania podmienionego pliku, a~funkcje tej wtyczki nie pojawiły się w~grupie. W~W11 proces wtyczki zakończył się w~trakcie wywołania, a~aplikacja wykonała następne wywołanie tej samej wtyczki.
 
 \section{Weryfikacja mechanizmu wywoływania funkcji}
 \label{sec:weryfikacja_fc}
