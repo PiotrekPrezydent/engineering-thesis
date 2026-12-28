@@ -41,14 +41,27 @@ public class InstallationSettingsDraftTests
         Assert.Equal([new InstallationSettingRequest(InstallationSettingKinds.DisableMethod, Shutdown, null, null), Fixed(Lock, "false")], draft.ToRequests());
     }
 
+    // the server takes values of configurable parameters only, hidden or not
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, false)]
+    public void OnlyConfigurableParameterHasField(bool isConfigurable, bool isHidden, bool hasField)
+    {
+        var draft = new InstallationSettingsDraft([Method(Lock, isConfigurable, isHidden)], []);
+
+        Assert.Equal(hasField, draft.Methods.Single().Parameters.Count == 1);
+    }
+
     private static InstallationSettingRequest Fixed(string methodKey, string json)
     {
         return new InstallationSettingRequest(InstallationSettingKinds.FixedParameterValue, methodKey, "simulate", json);
     }
 
-    private static MethodResponse Method(string key)
+    private static MethodResponse Method(string key, bool isConfigurable = true, bool isHidden = true)
     {
-        var simulate = new ParameterResponse("simulate", new TypeDescription(TypeKind.Boolean), false, "true", null, true, true);
+        var simulate = new ParameterResponse("simulate", new TypeDescription(TypeKind.Boolean), false, "true", null, isConfigurable, isHidden);
         return new MethodResponse(key, "RoomComputer", key, null, [simulate], null);
     }
 }

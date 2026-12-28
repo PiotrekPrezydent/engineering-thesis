@@ -68,7 +68,7 @@ public sealed class InstallationSettingsDraft
 
         // the parameters the owner of the plugin lets an installation set
         public IReadOnlyList<Parameter> Parameters { get; } = method.Parameters
-            .Where(p => p.IsConfigurable || p.IsHidden)
+            .Where(p => p.IsConfigurable)
             .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
             .Select(p => new Parameter(p.Name, p.Type, p.IsHidden, p.DefaultJson))
             .ToList();
