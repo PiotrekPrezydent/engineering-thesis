@@ -1,3 +1,4 @@
+using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Identity.Domain.Users;
 using Dara.Modules.Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -15,7 +16,8 @@ public class UserRepository : IUserRepository
 
     public async Task<User> GetByIdAsync(UserId id)
     {
-        return await _context.Users.FirstAsync(e => e.Id == id);
+        return await _context.Users.SingleOrDefaultAsync(u => u.Id == id)
+               ?? throw new EntityNotFoundException("User", id);
     }
 
     public async Task<User?> FindByClientRegistrationCodeHashAsync(string codeHash)

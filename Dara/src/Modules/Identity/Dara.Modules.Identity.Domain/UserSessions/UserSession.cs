@@ -35,9 +35,9 @@ public class UserSession : Entity, IAggregateRoot
     // tokens: the client was revoked in its account; the session cannot sign in again
     public DateTime? RevokedAt { get; private set; }
 
-    public IReadOnlyCollection<RefreshToken> Tokens => _tokens;
+    public IReadOnlyCollection<RefreshToken> Tokens => _tokens.AsReadOnly();
 
-    public IReadOnlyCollection<PanelSignIn> PanelSignIns => _panelSignIns;
+    public IReadOnlyCollection<PanelSignIn> PanelSignIns => _panelSignIns.AsReadOnly();
 
     public bool IsEnded => EndedAt != null;
 
