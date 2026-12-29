@@ -12,7 +12,7 @@ public class ClientNameMustBeValidRule : IBusinessRule
         _name = name;
     }
 
-    public string Message => nameof(ClientNameMustBeValidRule);
+    public string Message => $"Client name must have 1 to {MaxLength} characters and no control characters";
 
     public bool IsBroken()
     {

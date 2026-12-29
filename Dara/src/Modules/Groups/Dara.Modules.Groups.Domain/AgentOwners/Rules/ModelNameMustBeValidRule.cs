@@ -12,7 +12,7 @@ public class ModelNameMustBeValidRule : IBusinessRule
         _modelName = modelName;
     }
 
-    public string Message => $"Model name must be given and have at most {MaxLength} characters";
+    public string Message => $"Model name must have at most {MaxLength} characters";
 
     public bool IsBroken()
     {
