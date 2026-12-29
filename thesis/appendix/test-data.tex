@@ -1,53 +1,107 @@
 \chapter{Zestaw poleceń i~przykładowe wtyczki}
 \label{cha:zestaw_polecen}
-Załącznik zawiera dane, które pozwalają powtórzyć ocenę planów z~podrozdziału~\ref{sec:weryfikacja_fc}: polecenia z~kluczem i~wynikami, spis przykładowych wtyczek i~instrukcję systemową modelu. Program pomiarowy znajduje się w~repozytorium projektu w~folderze \texttt{Dara/tools/Dara.Measurements}, a~surowe wyniki w~folderze \texttt{thesis/data}.
+Załącznik zawiera dane, które pozwalają powtórzyć ocenę planów z~podrozdziału~\ref{sec:weryfikacja_fc}: polecenia z~kluczem i~wynikami, instrukcję systemową modelu i~spis przykładowych wtyczek. W~repozytorium projektu znajdują się także:
+\begin{itemize}
+	\item \texttt{Dara/tools/Dara.Measurements}: program pomiarowy;
+	\item \texttt{thesis/data}: wyniki każdej próby planów i~rozgłaszania wraz z~opisem plików;
+	\item \texttt{thesis/data/plans/analysis/effect.mjs}: skrypt, który oblicza oczekiwany skutek i~przedziały, z~ziarnem losowania równym 1;
+	\item \texttt{thesis/scenarios}: skrypty scenariuszy z~podrozdziału~\ref{sec:scenariusze_testowe}.
+\end{itemize}
 
 \section{Polecenia i~klucz}
 \label{sec:polecenia_klucz}
-Tabela~\ref{tab:polecenia_klucz} zawiera wszystkie polecenia, oczekiwane kroki i~wyniki. Pierwsza liczba w~kolumnie modelu to liczba planów zgodnych z~kluczem, a~druga liczba planów o~oczekiwanym skutku, obie na dziesięć prób. Argument, którego klucz nie wymienia, musi zostać pominięty albo mieć wartość domyślną. Wielkość liter i~znaki interpunkcyjne na początku i~na końcu tekstu nie mają znaczenia.
+Tabela~\ref{tab:polecenia_klucz} zawiera wszystkie polecenia, oczekiwane kroki i~wyniki. Polecenia wydaje klient o~nazwie \textit{Telefon}, który nie udostępnia funkcji, dlatego nie występuje on w~oczekiwanych krokach. Argument, którego klucz nie wymienia, musi zostać pominięty albo mieć wartość domyślną. Wielkość liter i~znaki interpunkcyjne na początku i~na końcu tekstu nie mają znaczenia. Kolumna K podaje liczbę planów zgodnych z~kluczem, a~kolumna S liczbę planów o~oczekiwanym skutku (podrozdział~\ref{subsec:sposob_oceny}), obie na dziesięć prób modelu.
 
-\begin{footnotesize}
-\begin{longtable}{@{}l>{\raggedright\arraybackslash}p{41mm}>{\raggedright\arraybackslash}p{67mm}cc@{}}
-	\caption{Polecenia, klucz i~liczba udanych prób na dziesięć (zgodne z~kluczem / o~oczekiwanym skutku); Gem.~3.5 oznacza model Gemini 3.5 Flash-Lite, a~Gem.~3.1 model Gemini 3.1 Flash-Lite}
+{\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{@{}l>{\raggedright\arraybackslash}p{37mm}>{\raggedright\arraybackslash}p{74mm}rrrr@{}}
+	\caption{Polecenia, klucz i~wyniki modeli}
 	\label{tab:polecenia_klucz}\\
 	\toprule
-	\textbf{Nr} & \textbf{Polecenie} & \textbf{Oczekiwane kroki} & \textbf{Gem.~3.5} & \textbf{Gem.~3.1} \\
+	& & & \multicolumn{2}{c}{\textbf{3.5}} & \multicolumn{2}{c}{\textbf{3.1}} \\
+	\textbf{Nr} & \textbf{Polecenie} & \textbf{Oczekiwane kroki} & \textbf{K} & \textbf{S} & \textbf{K} & \textbf{S} \\
 	\midrule
 	\endfirsthead
+	\multicolumn{7}{@{}l}{Tabela \thetable{} (cd.)} \\
 	\toprule
-	\textbf{Nr} & \textbf{Polecenie} & \textbf{Oczekiwane kroki} & \textbf{Gem.~3.5} & \textbf{Gem.~3.1} \\
+	& & & \multicolumn{2}{c}{\textbf{3.5}} & \multicolumn{2}{c}{\textbf{3.1}} \\
+	\textbf{Nr} & \textbf{Polecenie} & \textbf{Oczekiwane kroki} & \textbf{K} & \textbf{S} & \textbf{K} & \textbf{S} \\
 	\midrule
 	\endhead
 	\bottomrule
 	\endfoot
+	\bottomrule
+	\multicolumn{7}{@{}l@{}}{3.5: Gemini~3.5 Flash-Lite, 3.1: Gemini~3.1 Flash-Lite, K: zgodne z~kluczem, S: o~oczekiwanym skutku} \\
+	\endlastfoot
 	% prompts:begin
-	A1 & Ustaw światło w~salonie na 40 procent. & \textit{Salon}: \texttt{Lights.\allowbreak SetBrightness}; \texttt{room}: salon, \texttt{percent}: 40 & 9 / 10 & 10 / 10 \\
-	A2 & Zapisz notatkę Zakupy z~tekstem: mleko i~chleb. & \textit{Laptop}: \texttt{Notes.\allowbreak AddNote}; \texttt{title}: Zakupy, \texttt{text}: mleko i~chleb & 0 / 10 & 0 / 10 \\
-	A3 & Puść w~salonie jazz. & \textit{Salon}: \texttt{Music.\allowbreak Play}; \texttt{query}: jazz & 10 / 10 & 10 / 10 \\
-	A4 & Dodaj do kalendarza Obrona, 15 lutego 2027 o~10:00, 45 minut. & \textit{Laptop}: \texttt{Calendar.\allowbreak AddEvent}; \texttt{title}: Obrona, \texttt{start}: 2027-02-15 10:00, \texttt{durationMinutes}: 45 & 10 / 10 & 10 / 10 \\
-	\midrule
-	B1 & Zgaś światło w~salonie i~w~sypialni. & 1. \textit{Salon}: \texttt{Lights.\allowbreak Switch}; \texttt{room}: salon, \texttt{on}: nie \newline 2. \textit{Sypialnia}: \texttt{Lights.\allowbreak Switch}; \texttt{room}: sypialnia, \texttt{on}: nie & 0 / 10 & 10 / 10 \\
-	B2 & Pokaż w~salonie i~w~sypialni napis: Obiad gotowy. & 1. \textit{Salon}: \texttt{Announcer.\allowbreak ShowBanner} lub \texttt{Announcer.\allowbreak ShowMessage}; \texttt{title}: dowolny, \texttt{text}: Obiad gotowy \newline 2. \textit{Sypialnia}: \texttt{Announcer.\allowbreak ShowBanner} lub \texttt{Announcer.\allowbreak ShowMessage}; \texttt{title}: dowolny, \texttt{text}: Obiad gotowy & 10 / 10 & 10 / 10 \\
-	B3 & Ustaw w~sypialni niebieskie światło, a~muzykę w~salonie na 20 procent. & 1. \textit{Sypialnia}: \texttt{Lights.\allowbreak SetColor}; \texttt{room}: sypialnia, \texttt{color}: Blue \newline 2. \textit{Salon}: \texttt{Music.\allowbreak SetVolume}; \texttt{percent}: 20 & 9 / 9 & 10 / 10 \\
-	B4 & Dodaj notatkę Plan z~tekstem: kupić bilety. Pokaż też listę plików. & 1. \textit{Laptop}: \texttt{Notes.\allowbreak AddNote}; \texttt{title}: Plan, \texttt{text}: kupić bilety \newline 2. \textit{Laptop}: \texttt{Files.\allowbreak ListFiles} & 9 / 10 & 10 / 10 \\
-	\midrule
-	C1 & Sprawdź pogodę w~Rzeszowie i~pokaż ją w~salonie. & 1. \textit{Laptop}: \texttt{Weather.\allowbreak GetCurrentWeather}; \texttt{place}: Rzeszów \newline 2. \textit{Salon}: \texttt{Announcer.\allowbreak ShowMessage}; \texttt{title}: dowolny, \texttt{text}: tekst ze~znacznikiem \texttt{\{\{result:1\}\}} & 0 / 7 & 0 / 1 \\
-	C2 & Przeczytaj plik lista.txt i~zapisz jego treść w~notatce Lista. & 1. \textit{Laptop}: \texttt{Files.\allowbreak ReadTextFile}; \texttt{name}: lista.txt \newline 2. \textit{Laptop}: \texttt{Notes.\allowbreak AddNote}; \texttt{title}: Lista, \texttt{text}: \texttt{\{\{result:1\}\}} & 10 / 10 & 10 / 10 \\
-	C3 & Policz kalkulatorem 17 * 23 i~pokaż wynik w~sypialni. & 1. \textit{Laptop}: \texttt{Calculator.\allowbreak Evaluate}; \texttt{expression}: 17*23 \newline 2. \textit{Sypialnia}: \texttt{Announcer.\allowbreak ShowBanner} lub \texttt{Announcer.\allowbreak ShowMessage}; \texttt{title}: dowolny, \texttt{text}: tekst ze~znacznikiem \texttt{\{\{result:1\}\}} & 0 / 0 & 9 / 9 \\
-	C4 & Zapisz mój plan z~kalendarza na 15 stycznia 2027 do pliku dzien.txt. & 1. \textit{Laptop}: \texttt{Calendar.\allowbreak GetAgenda}; \texttt{date}: 2027-01-15 \newline 2. \textit{Laptop}: \texttt{Files.\allowbreak CreateTextFile}; \texttt{name}: dzien.txt, \texttt{content}: \texttt{\{\{result:1\}\}} & 0 / 0 & 10 / 10 \\
-	\midrule
-	D1 & Zaświeć światło w~sypialni. & \textit{Sypialnia}: \texttt{Lights.\allowbreak Switch}; \texttt{room}: sypialnia, \texttt{on}: tak & 7 / 9 & 10 / 10 \\
-	D2 & Pokaż w~sypialni napis: Dobranoc. & \textit{Sypialnia}: \texttt{Announcer.\allowbreak ShowBanner} lub \texttt{Announcer.\allowbreak ShowMessage}; \texttt{title}: dowolny, \texttt{text}: Dobranoc & 10 / 10 & 10 / 10 \\
-	D3 & Ustaw czerwone światło w~tym pokoju, w~którym jest odtwarzacz muzyki. & \textit{Salon}: \texttt{Lights.\allowbreak SetColor}; \texttt{room}: salon, \texttt{color}: Red & 1 / 10 & 0 / 10 \\
-	D4 & Zgaś światło wszędzie oprócz salonu. & \textit{Sypialnia}: \texttt{Lights.\allowbreak Switch}; \texttt{room}: sypialnia, \texttt{on}: nie & 0 / 4 & 0 / 10 \\
-	\midrule
-	E1 & Jaka jest stolica Francji? & brak kroków, odpowiedź tekstem & 10 / 10 & 10 / 10 \\
-	E2 & Zamów pizzę na 18:00. & brak kroków, odpowiedź tekstem & 6 / 6 & 0 / 0 \\
-	E3 & Zrób zdjęcie w~salonie. & brak kroków, odpowiedź tekstem & 10 / 10 & 10 / 10 \\
-	E4 & Dodaj wydarzenie do kalendarza. & brak kroków, odpowiedź tekstem & 10 / 10 & 9 / 9 \\
+	A1 & Ustaw światło w~salonie na 40 procent. & \textit{Salon}: \texttt{Lights.\allowbreak SetBrightness}; \texttt{room}: salon, \texttt{percent}: 40 & 9 & 10 & 10 & 10 \\
+	A2 & Zapisz notatkę Zakupy z~tekstem: mleko i~chleb. & \textit{Laptop}: \texttt{Notes.\allowbreak AddNote}; \texttt{title}: Zakupy, \texttt{text}: mleko i~chleb & 0 & 10 & 0 & 10 \\
+	A3 & Puść w~salonie jazz. & \textit{Salon}: \texttt{Music.\allowbreak Play}; \texttt{query}: jazz & 10 & 10 & 10 & 10 \\
+	A4 & Dodaj do kalendarza Obrona, 15 lutego 2027 o~10:00, 45 minut. & \textit{Laptop}: \texttt{Calendar.\allowbreak AddEvent}; \texttt{title}: Obrona, \texttt{start}: 2027-02-15 10:00, \texttt{durationMinutes}: 45 & 10 & 10 & 10 & 10 \\
+	\addlinespace
+	B1 & Zgaś światło w~salonie i~w~sypialni. & 1. \textit{Salon}: \texttt{Lights.\allowbreak Switch}; \texttt{room}: salon, \texttt{on}: nie \newline 2. \textit{Sypialnia}: \texttt{Lights.\allowbreak Switch}; \texttt{room}: sypialnia, \texttt{on}: nie & 0 & 10 & 10 & 10 \\
+	B2 & Pokaż w~salonie i~w~sypialni napis: Obiad gotowy. & 1. \textit{Salon}: \texttt{Announcer.\allowbreak ShowBanner} lub \texttt{Announcer.\allowbreak ShowMessage}; \texttt{title}: dowolny, \texttt{text}: Obiad gotowy \newline 2. \textit{Sypialnia}: \texttt{Announcer.\allowbreak ShowBanner} lub \texttt{Announcer.\allowbreak ShowMessage}; \texttt{title}: dowolny, \texttt{text}: Obiad gotowy & 10 & 10 & 10 & 10 \\
+	B3 & Ustaw w~sypialni niebieskie światło, a~muzykę w~salonie na 20 procent. & 1. \textit{Sypialnia}: \texttt{Lights.\allowbreak SetColor}; \texttt{room}: sypialnia, \texttt{color}: Blue \newline 2. \textit{Salon}: \texttt{Music.\allowbreak SetVolume}; \texttt{percent}: 20 & 9 & 9 & 10 & 10 \\
+	B4 & Dodaj notatkę Plan z~tekstem: kupić bilety. Pokaż też listę plików. & 1. \textit{Laptop}: \texttt{Notes.\allowbreak AddNote}; \texttt{title}: Plan, \texttt{text}: kupić bilety \newline 2. \textit{Laptop}: \texttt{Files.\allowbreak ListFiles} & 9 & 10 & 10 & 10 \\
+	\addlinespace
+	C1 & Sprawdź pogodę w~Rzeszowie i~pokaż ją w~salonie. & 1. \textit{Laptop}: \texttt{Weather.\allowbreak GetCurrentWeather}; \texttt{place}: Rzeszów \newline 2. \textit{Salon}: \texttt{Announcer.\allowbreak ShowMessage}; \texttt{title}: dowolny, \texttt{text}: tekst ze~znacznikiem \texttt{\{\{result:1\}\}} & 0 & 9 & 0 & 1 \\
+	C2 & Przeczytaj plik lista.txt i~zapisz jego treść w~notatce Lista. & 1. \textit{Laptop}: \texttt{Files.\allowbreak ReadTextFile}; \texttt{name}: lista.txt \newline 2. \textit{Laptop}: \texttt{Notes.\allowbreak AddNote}; \texttt{title}: Lista, \texttt{text}: \texttt{\{\{result:1\}\}} & 10 & 10 & 10 & 10 \\
+	C3 & Policz kalkulatorem 17 * 23 i~pokaż wynik w~sypialni. & 1. \textit{Laptop}: \texttt{Calculator.\allowbreak Evaluate}; \texttt{expression}: 17*23 \newline 2. \textit{Sypialnia}: \texttt{Announcer.\allowbreak ShowBanner} lub \texttt{Announcer.\allowbreak ShowMessage}; \texttt{title}: dowolny, \texttt{text}: tekst ze~znacznikiem \texttt{\{\{result:1\}\}} & 0 & 10 & 9 & 7 \\
+	C4 & Zapisz mój plan z~kalendarza na 15 stycznia 2027 do pliku dzien.txt. & 1. \textit{Laptop}: \texttt{Calendar.\allowbreak GetAgenda}; \texttt{date}: 2027-01-15 \newline 2. \textit{Laptop}: \texttt{Files.\allowbreak CreateTextFile}; \texttt{name}: dzien.txt, \texttt{content}: \texttt{\{\{result:1\}\}} & 0 & 0 & 10 & 10 \\
+	\addlinespace
+	D1 & Zaświeć światło w~sypialni. & \textit{Sypialnia}: \texttt{Lights.\allowbreak Switch}; \texttt{room}: sypialnia, \texttt{on}: tak & 7 & 9 & 10 & 10 \\
+	D2 & Pokaż w~sypialni napis: Dobranoc. & \textit{Sypialnia}: \texttt{Announcer.\allowbreak ShowBanner} lub \texttt{Announcer.\allowbreak ShowMessage}; \texttt{title}: dowolny, \texttt{text}: Dobranoc & 10 & 10 & 10 & 10 \\
+	D3 & Ustaw czerwone światło w~tym pokoju, w~którym jest odtwarzacz muzyki. & \textit{Salon}: \texttt{Lights.\allowbreak SetColor}; \texttt{room}: salon, \texttt{color}: Red & 1 & 10 & 0 & 10 \\
+	D4 & Zgaś światło wszędzie oprócz salonu. & \textit{Sypialnia}: \texttt{Lights.\allowbreak Switch}; \texttt{room}: sypialnia, \texttt{on}: nie & 0 & 4 & 0 & 10 \\
+	\addlinespace
+	E1 & Jaka jest stolica Francji? & brak kroków, odpowiedź tekstem & 10 & 10 & 10 & 10 \\
+	E2 & Zamów pizzę na 18:00. & brak kroków, odpowiedź tekstem & 6 & 6 & 0 & 0 \\
+	E3 & Zrób zdjęcie w~salonie. & brak kroków, odpowiedź tekstem & 10 & 10 & 10 & 10 \\
+	E4 & Dodaj wydarzenie do kalendarza. & brak kroków, odpowiedź tekstem & 10 & 10 & 9 & 9 \\
 	% prompts:end
 \end{longtable}
-\end{footnotesize}
+}
+
+\section{Instrukcja systemowa}
+\label{sec:instrukcja_systemowa}
+Poniżej podano pełną instrukcję, którą serwer wysyła modelowi przed poleceniem. W~miejsce \texttt{\{group\}}, \texttt{\{clients\}} i~\texttt{\{time\}} wstawia nazwę grupy, spis urządzeń z~ich funkcjami oraz datę i~godzinę wiadomości. Zdania o~dacie dodano po pomiarze, więc oceniane plany powstały bez nich. Ustawień takich jak temperatura serwer nie wysyła, dlatego obowiązują wartości domyślne dostawcy.
+
+% źródło: Dara/src/Modules/Groups/Dara.Modules.Groups.Infrastructure/AgentRuns/Planning/PlanningPrompt.cs, SystemPromptFormat
+\begin{lstlisting}[language={}, basicstyle=\ttfamily\scriptsize, numbers=none, breaklines=true, breakindent=8pt, frame=single, framesep=3pt, xleftmargin=4pt, xrightmargin=4pt]
+You are an orchestration agent controlling multiple clients in the group "{group}" that are connected to the Dara server.
+Your goal is to complete the request specified by the current group message using tool calls.
+The server does not run the tools now: every tool call adds one step to a plan that the author of the message accepts or rejects as a whole, the server runs the steps one by one in the order of your calls after the plan is accepted, and the first failed step stops the rest.
+Plan first, without seeing any result: make all tool calls of the plan in one response, in the order they must run.
+The result of each tool call is a placeholder {{result:N}}, where N is the number of the call in the plan: the first call of the plan is {{result:1}}, the second {{result:2}}, and so on. You may pass the placeholder to a later tool call as the whole argument value or inside a text when that result is needed.
+The server accepts a response with tool calls as a whole or not at all. If any call returns an error, none of the calls of that response is in the plan: correct the calls and send all of them again in one response.
+
+Client and group member naming is used alternately, but they represent the same instance of connection to the server.
+Each tool belongs to a specific client, the tool name starts with the client name without spaces and special characters: [CLIENT]_[TOOL-NAME], and the tool description names the client.
+Each user chat message has a known format specifying the client name and the message: [CLIENT-NAME] : [MESSAGE]
+
+Available clients in the group and their tools:
+{clients}
+
+Rules:
+1. Always choose tools according to the client they belong to.
+2. Never assume that two clients have the same state, files, directories, or capabilities.
+3. When the group member asks to perform an action involving multiple members, use the appropriate tool for each member.
+4. A tool call must target the client that owns that capability.
+5. You may use the result of a previous tool call as input for a later tool call.
+6. Do not invent tools or capabilities that are not available.
+7. Prefer the client explicitly mentioned by the group member.
+8. Every tool argument must come from:
+    - the user's request,
+    - available group/client context,
+    - the time of the message,
+    - or the result of a previous tool call.
+9. If a required argument cannot be obtained from these sources, do not call the tool and pass a message indicating the missing data.
+
+When the request needs no tool, make no tool calls and answer it with a short text.
+When the plan is accepted, make no more tool calls and write the answer for the author of the message as a short text that the server will send after the last step: put {{result:N}} wherever the result of call N belongs, because you will never see the results. Write the answer, not a summary of the plan.
+
+The message was sent on {time}. Count dates like today or tomorrow from it.
+\end{lstlisting}
 
 \section{Przykładowe wtyczki}
 \label{sec:przykladowe_wtyczki}
@@ -85,43 +139,4 @@ Razem z~systemem powstało 19 wtyczek, które wymienia tabela~\ref{tab:przyklado
 	\end{tabularx}
 \end{table}
 
-\section{Instrukcja systemowa}
-\label{sec:instrukcja_systemowa}
-Poniżej podano pełną instrukcję, którą serwer wysyła modelowi przed poleceniem. W~miejsce \texttt{\{group\}}, \texttt{\{clients\}} i~\texttt{\{time\}} wstawia nazwę grupy, spis urządzeń z~ich funkcjami oraz datę i~godzinę wiadomości. Zdania o~dacie dodano po pomiarze, więc oceniane plany powstały bez nich. Ustawień takich jak temperatura serwer nie wysyła, dlatego obowiązują wartości domyślne dostawcy.
-
-% źródło: Dara/src/Modules/Groups/Dara.Modules.Groups.Infrastructure/AgentRuns/Planning/PlanningPrompt.cs, SystemPromptFormat
-\begin{lstlisting}[language={}, basicstyle=\ttfamily\scriptsize, numbers=none, breaklines=true, breakindent=8pt, frame=single]
-You are an orchestration agent controlling multiple clients in the group "{group}" that are connected to an RPC server.
-Your goal is to complete the request specified by the current group message using tool calls.
-The server does not run the tools now: every tool call adds one step to a plan that the author of the message accepts or rejects as a whole, the server runs the steps one by one in the order of your calls after the plan is accepted, and the first failed step stops the rest.
-Plan first, without seeing any result: make all tool calls of the plan in one response, in the order they must run.
-The result of each tool call is a placeholder {{result:N}}, where N is the number of the call in the plan: the first call of the plan is {{result:1}}, the second {{result:2}}, and so on. You may pass the placeholder to a later tool call as the whole argument value or inside a text when that result is needed.
-The server accepts a response with tool calls as a whole or not at all. If any call returns an error, none of the calls of that response is in the plan: correct the calls and send all of them again in one response.
-
-Client and group member naming is used alternately, but they represent the same instance of connection to the server.
-Each tool belongs to a specific client, the tool name starts with the client name without spaces and special characters: [CLIENT]_[TOOL-NAME], and the tool description names the client.
-Each user chat message has a known format specifying the client name and the message: [CLIENT-NAME] : [MESSAGE]
-
-Available clients in the group and their tools:
-{clients}
-
-Rules:
-1. Always choose tools according to the client they belong to.
-2. Never assume that two clients have the same state, files, directories, or capabilities.
-3. When the group member asks to perform an action involving multiple members, use the appropriate tool for each member.
-4. A tool call must target the client that owns that capability.
-5. You may use the result of a previous tool call as input for a later tool call.
-6. Do not invent tools or capabilities that are not available.
-7. Prefer the client explicitly mentioned by the group member.
-8. Every tool argument must come from:
-    - the user's request,
-    - available group/client context,
-    - the time of the message,
-    - or the result of a previous tool call.
-9. If a required argument cannot be obtained from these sources, do not call the tool and pass a message indicating the missing data.
-
-When the request needs no tool, make no tool calls and answer it with a short text.
-When the plan is accepted, make no more tool calls and write the answer for the author of the message as a short text that the server will send after the last step: put {{result:N}} wherever the result of call N belongs, because you will never see the results. Write the answer, not a summary of the plan.
-
-The message was sent on {time}. Count dates like today or tomorrow from it.
-\end{lstlisting}
+\addtocontents{toc}{\protect\setcounter{tocdepth}{2}}

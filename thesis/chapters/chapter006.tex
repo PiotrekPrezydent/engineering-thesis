@@ -1,93 +1,113 @@
 \chapter{Podsumowanie}
 \label{cha:podsumowanie}
-Cel pracy osiągnięto: system działa, a~nową wtyczkę można dodać bez zmiany serwera. Drugie założenie, dotyczące planów układanych przez model językowy, potwierdziło się tylko częściowo.
+Zbudowano system, który realizuje cel pracy w~zakresie sprawdzonym na jednym komputerze. Pierwsze założenie potwierdzono, a~drugie, dotyczące planów układanych przez model językowy, potwierdziło się tylko częściowo. Rozdział zawiera ocenę założeń i~wymagań, a~także najważniejsze problemy, ograniczenia systemu i~kierunki dalszej pracy.
 
 \section{Ocena stopnia realizacji celu pracy i~wymagań}
 \label{sec:ocena_celu}
-Celem pracy było zaprojektowanie i~wykonanie rozproszonego asystenta AI, który steruje wieloma urządzeniami za pomocą poleceń tekstowych. Powstały wszystkie elementy wymienione w~podrozdziale~\ref{subsec:elementy_systemu}, w~tym 19 przykładowych wtyczek. Każde urządzenie było podczas prób osobnym procesem z~własnym połączeniem i~własnymi wtyczkami, ale wszystkie działały na jednym komputerze. Pracy na kilku komputerach połączonych siecią nie sprawdzono.
+Celem pracy było zaprojektowanie i~wykonanie rozproszonego asystenta AI, który steruje wieloma urządzeniami za pomocą poleceń tekstowych. Powstały wszystkie elementy wymienione w~podrozdziale~\ref{subsec:elementy_systemu}, w~tym 19 przykładowych wtyczek. Każde urządzenie było podczas prób osobnym procesem z~własnym połączeniem i~własnymi wtyczkami. Pracy na kilku komputerach połączonych siecią nie sprawdzono, ponieważ drugiego komputera nie było.
 
-Pierwsze założenie dotyczy rozszerzania asystenta bez ingerencji w~kod serwera. W~zbudowanym systemie serwer przechowuje wyłącznie opis funkcji, odczytany z~metadanych pliku, a~kod wykonuje się na urządzeniu. Dodanie wtyczki oznacza dla serwera nowy zapis w~bazie danych, bez zmiany programu. Założenie potwierdziły scenariusze W1 i~W2 z~podrozdziału~\ref{subsec:walidacja_wtyczek}: nowa wtyczka zadziałała bez ponownego uruchomienia serwera. Nie obejmuje ono rozszerzeń samego serwera: obsługa nowego dostawcy modeli albo nowego typu parametru nadal wymaga zmiany jego kodu.
+Pierwsze założenie dotyczy rozszerzania asystenta bez ingerencji w~kod serwera. Potwierdzają je scenariusze W1 i~W2 z~podrozdziału~\ref{subsec:walidacja_wtyczek}: wtyczka, o~której serwer nie miał wcześniej żadnych informacji, zadziałała bez jego zmiany i~ponownego uruchomienia. Założenie nie obejmuje rozszerzeń samego serwera. Obsługa nowego dostawcy modeli albo nowego typu parametru nadal wymaga zmiany jego kodu.
 
-W~drugim założeniu przyjęto, że model językowy przełoży polecenie na plan, który system sprawdzi, a~użytkownik zatwierdzi. System zbiera opisy funkcji wszystkich urządzeń grupy, sprawdza każde wywołanie zaproponowane przez model i~nie wykonuje niczego przed zgodą autora polecenia. Serwer sprawdza jednak tylko zgodność z~opisem funkcji. Plan poprawny technicznie może realizować inne działanie niż oczekiwane, dlatego ostatnią kontrolą pozostaje człowiek. W~ocenie z~podrozdziału~\ref{sec:weryfikacja_fc} z~kluczem zgadzało się 60,5\% planów modelu Gemini~3.5 Flash-Lite i~74,0\% planów modelu Gemini~3.1 Flash-Lite, a~oczekiwany skutek miałoby 82,5\% i~89,5\%. Nawet według łagodniejszej miary błędny był więc co szósty plan pierwszego modelu i~co dziesiąty drugiego. Progu wystarczającej poprawności nie ustalono przed pomiarem, dlatego nie można stwierdzić, że założenie jest w~pełni spełnione. Wynik pokazuje natomiast, że planu nie należy wykonywać bez zgody użytkownika.
+Drugie założenie mówi, że model językowy przełoży polecenie na plan, który system może sprawdzić, a~użytkownik zatwierdzić. W~ocenie z~podrozdziału~\ref{sec:weryfikacja_fc} z~kluczem zgadzało się 60,5\% prób modelu Gemini~3.5 Flash-Lite i~74,0\% prób modelu Gemini~3.1 Flash-Lite, a~oczekiwany skutek dałoby u~obu modeli 88,5\%. Oba modele dodawały zbędne odczyty, a~pierwszy z~nich miał też kłopot z~poleceniami zależnymi od wyniku. Mimo błędów w~planach system wykonuje ich kroki na właściwych urządzeniach, a~użytkownik czeka na plan zwykle około 2~s. Taki wynik wystarcza, aby proponować plan człowiekowi, ale nie wystarcza, aby wykonywać go bez nadzoru. Serwer sprawdza tylko zgodność wywołań z~opisami funkcji, więc plan poprawny technicznie może robić coś innego, niż chciał użytkownik. Nie zbadano jednak, jak często człowiek zauważa taki błąd.
 
-Na pytania z~początku rozdziału~\ref{cha:testowanie} można odpowiedzieć następująco:
+Na pytanie z~podrozdziału~\ref{sec:problem_badawczy} praca odpowiada w~trzech częściach:
 \begin{itemize}
-	\item P1: wszystkie scenariusze zarządzania grupami, uprawnień, wykonania polecenia i~awarii zakończyły się oczekiwanym wynikiem, ale każdy wykonano raz.
-	\item P2: nowa wtyczka zadziałała bez zmiany i~ponownego uruchomienia serwera, a~niepoprawne pliki zostały odrzucone.
-	\item P3: modele układały plan zgodny z~kluczem w~60,5\% i~74,0\% prób, najgorzej dla poleceń zależnych od wyniku i~wymagających wyboru urządzenia.
-	\item P4: plan powstawał zwykle w~około 2~s i~zużywał średnio około 14~tys. tokenów wejścia.
-	\item P5: przy jednej wiadomości na sekundę 95.~percentyl opóźnienia nie przekroczył 32~ms dla grup do 100 urządzeń, a~większe tempo go nie zwiększyło. Wynik nie zawiera opóźnienia sieci.
+	\item Serwer poznaje funkcje z~metadanych wtyczki, bez uruchamiania jej kodu. Kolejne wydania urządzenie pobiera samo, a~błąd obcego kodu nie zatrzymuje aplikacji klienckiej, gdy wtyczka działa w~osobnym procesie.
+	\item Polecenie przetrwa utratę połączenia i~ponowne uruchomienie serwera, ponieważ jego stan znajduje się w~bazie, a~sygnał jedynie przyspiesza odczyt. Między modułami dane przekazują skrzynki, które ponawiają nieudaną obsługę.
+	\item Odpowiedź modelu serwer zamienia na plan niezależny od dostawcy, sprawdza go z~opisami funkcji i~przedstawia autorowi polecenia.
 \end{itemize}
 
-Praca odpowiada też na pytanie z~podrozdziału~\ref{sec:problem_badawczy}. Serwer poznaje funkcje z~metadanych wtyczki, zanim ktokolwiek uruchomi jej kod. Polecenie przetrwa utratę połączenia, ponieważ jego stan znajduje się w~bazie, a~sygnał jedynie przyspiesza odczyt. Odpowiedź modelu serwer zamienia na plan, który sprawdza z~opisami funkcji i~przedstawia użytkownikowi. Połączenie tych rozwiązań w~jednym systemie jest wkładem pracy opisanym w~podrozdziale~\ref{subsec:pozycja_pracy}.
+Od porównanych asystentów system różni się tym, że łączy trzy cechy: funkcje pochodzą z~wtyczek działających na urządzeniach użytkowników, urządzenia różnych osób można połączyć w~grupę kodem, a~plan obejmujący całą grupę autor zatwierdza przed wykonaniem. Połączenie to jest wkładem pracy. Jego kosztem jest konieczność uruchomienia aplikacji na każdym urządzeniu, zaufanie do pozostałych członków grupy i~brak gotowej obsługi sprzętu, którą mają systemy takie jak Home Assistant.
 
-Tabela~\ref{tab:ocena_wymagan} wskazuje dla każdego wymagania miejsce, w~którym opisano jego realizację, oraz sposób jego sprawdzenia. Przyjęto trzy oceny: spełnione, spełnione z~ograniczeniem oraz niespełnione. Druga z~nich oznacza, że wymaganie zrealizowano, ale jego sprawdzenie nie objęło wszystkich warunków, w~których system ma działać. Trzeciej oceny nie otrzymało żadne wymaganie. Scenariusze powstały razem z~systemem (podrozdział~\ref{sec:ograniczenia_badan}), co obniża wiarygodność ocen, które się na nich opierają.
+Tabela~\ref{tab:ocena_wymagan} wskazuje dla każdego założenia i~wymagania miejsce, w~którym opisano jego realizację, oraz sposób sprawdzenia. Wymaganie jest spełnione, jeżeli każdy jego warunek sprawdził scenariusz, pomiar, test automatyczny lub kompilator, a~w~widokach panelu ręczna próba. Ocena „spełnione z~ograniczeniem” oznacza, że wymaganie zrealizowano, ale części jego warunków nie sprawdzono. Praca na jednym komputerze ogranicza wszystkie wyniki, a~na ocenę wpływa tam, gdzie treść wymagania dotyczy przekazywania danych między serwerem a~urządzeniami. Scenariusze powstały razem z~systemem i~każdy wykonano raz (podrozdział~\ref{sec:ograniczenia_badan}), więc oceny, które się na nich opierają, są mniej wiarygodne niż wynik niezależnych testów.
 
 \begin{table}[htbp]
 	\centering
 	\small
-	\caption{Ocena realizacji wymagań}
+	\caption{Ocena założeń i~wymagań}
 	\label{tab:ocena_wymagan}
-	\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X l>{\raggedright\arraybackslash}p{36mm} >{\raggedright\arraybackslash}p{24mm}@{}}
+	\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{17mm}>{\raggedright\arraybackslash}p{38mm} >{\raggedright\arraybackslash}p{27mm}@{}}
 		\toprule
-		\textbf{ID} & \textbf{Wymaganie} & \textbf{Realizacja} & \textbf{Sprawdzenie} & \textbf{Ocena} \\
+		\textbf{ID} & \textbf{Założenie lub wymaganie} & \textbf{Realizacja} & \textbf{Sprawdzenie} & \textbf{Ocena} \\
 		\midrule
-		F1 & Zarządzanie grupami urządzeń & \ref{subsec:moduly_biznesowe} & \ref{subsec:testy_grupy}, S1-S3, S5; \ref{sec:analiza_signalr} & spełnione \\
+		1 & Rozszerzanie bez zmiany serwera & \ref{subsec:refleksja}, \ref{subsec:rejestracja_wtyczek} & \ref{subsec:walidacja_wtyczek}, W1, W2 & potwierdzone \\
+		2 & Przekład polecenia na plan & \ref{sec:przeplyw_zapytan} & \ref{sec:weryfikacja_fc}: 60,5\% i~74,0\% prób zgodnych z~kluczem & potwierdzone częściowo \\
+		\midrule
+		F1 & Zarządzanie grupami urządzeń & \ref{subsec:moduly_biznesowe} & \ref{subsec:testy_grupy}, S1-S3, S5 & spełnione \\
 		F2 & Zarządzanie wtyczkami & \ref{subsec:refleksja}, \ref{subsec:rejestracja_wtyczek} & \ref{subsec:walidacja_wtyczek}, W1-W14 & spełnione \\
 		F3 & Polecenia w~języku naturalnym & \ref{sec:przeplyw_zapytan} & \ref{subsec:testy_grupy}, S7 & spełnione \\
-		F4 & Zebranie funkcji urządzeń & \ref{subsec:budowa_kontekstu} & \ref{subsec:testy_grupy}, S7; \ref{sec:weryfikacja_fc} & spełnione \\
-		F5 & Zatwierdzanie planu & \ref{subsec:moduly_biznesowe}, \ref{subsec:parsowanie_polecen} & \ref{subsec:testy_grupy}, S7, S8 & spełnione \\
+		F4 & Zebranie funkcji urządzeń & \ref{subsec:budowa_kontekstu} & \ref{subsec:testy_grupy}, S6, S7 & spełnione \\
+		F5 & Zatwierdzanie planu & \ref{subsec:panel}, \ref{subsec:parsowanie_polecen} & \ref{subsec:testy_grupy}, S7, S8 & spełnione \\
 		F6 & Rozproszone wykonanie planu & \ref{subsec:refleksja}, \ref{subsec:parsowanie_polecen} & \ref{subsec:testy_grupy}, S7; \ref{sec:weryfikacja_fc} & spełnione z~ograniczeniem \\
 		\midrule
 		N1 & Rozszerzalność & \ref{sec:implementacja_klient} & \ref{subsec:walidacja_wtyczek}, W1, W2 & spełnione \\
 		N2 & Komunikacja o~niskich opóźnieniach & \ref{sec:obsluga_signalr} & \ref{subsec:testy_grupy}, S9; \ref{sec:analiza_signalr} & spełnione z~ograniczeniem \\
-		N3 & Niezależność od dostawcy modelu & \ref{subsec:parsowanie_polecen} & budowa kodu, bez pomiaru & spełnione z~ograniczeniem \\
-		N4 & Modularność serwera & \ref{sec:logika_serwera} & rysunek~\ref{fig:zaleznosci_projektow}, kontrola warstw podczas kompilacji & spełnione \\
-		N5 & Odporność na częściowe awarie & \ref{subsec:event_driven}, \ref{sec:obsluga_signalr} & \ref{subsec:testy_grupy}, S9-S12; \ref{subsec:walidacja_wtyczek}, W11 & spełnione \\
-		N6 & Ochrona dostępu i~kluczy & \ref{subsec:moduly_biznesowe}, \ref{sec:obsluga_signalr} & \ref{subsec:testy_grupy}, S1, S3-S6, S8, S12 & spełnione \\
+		N3 & Niezależność od dostawcy modelu & \ref{subsec:parsowanie_polecen} & budowa kodu; \ref{sec:weryfikacja_fc}, jeden dostawca & spełnione z~ograniczeniem \\
+		N4 & Modularność serwera & \ref{sec:logika_serwera} & rysunek~\ref{fig:zaleznosci_projektow}, kompilator & spełnione \\
+		N5 & Odporność na częściowe awarie & \ref{subsec:event_driven}, \ref{sec:obsluga_signalr} & \ref{subsec:testy_grupy}, S9-S12; \ref{subsec:walidacja_wtyczek}, W11 & spełnione z~ograniczeniem \\
+		N6 & Ochrona dostępu i~kluczy & \ref{subsec:uprawnienia}, \ref{subsec:ochrona_danych} & \ref{subsec:testy_grupy}, S1, S3-S6, S8, S12 & spełnione \\
 		\bottomrule
 	\end{tabularx}
 \end{table}
 
-Trzy wymagania oceniono z~ograniczeniem:
+Cztery wymagania oceniono z~ograniczeniem:
 \begin{itemize}
 	\item F6: kroki planu wykonywały różne urządzenia, lecz wszystkie działały na tym samym komputerze co serwer.
-	\item N2: z~tego samego powodu zmierzony czas dostarczenia sygnału nie zawiera opóźnienia sieci.
-	\item N3: kod obsługuje dwóch dostawców, a~z~prawdziwymi modelami sprawdzono jednego z~nich.
+	\item N2: z~tego samego powodu zmierzony czas nie obejmuje sieci. Zmierzono też drogę wiadomości, a~nie dłuższą drogę wywołania funkcji.
+	\item N3: kod obsługuje dwa interfejsy dostawców, a~z~prawdziwymi modelami oceniono tylko modele Gemini.
+	\item N5: awarie wywoływano na jednym komputerze, po jednym razie, i~nie zatrzymywano serwera w~czasie, gdy model układa plan.
 \end{itemize}
+Wymaganie N4 dotyczy budowy kodu, dlatego do jego oceny wystarcza kompilator. O~tym, że podział na moduły działa także w~praktyce, świadczy historia repozytorium. Od przebudowy modułów na początku grudnia do 27~grudnia 2026 roku kod modułów zmieniało 106 zapisanych zmian, a~82 z~nich dotyczyły tylko jednego modułu.
 
 \section{Napotkane problemy i~sposoby ich rozwiązania}
 \label{sec:problemy}
-Najwięcej zmian wymagało zatwierdzanie planu. Biblioteka Microsoft.Extensions.AI zawiera gotową pętlę, która wykonuje funkcje żądane przez model i~odsyła mu wyniki. Każde następne wywołanie powstaje w~niej po wykonaniu poprzedniego, więc użytkownik nie może ocenić całości przed pierwszym skutkiem. W~pierwszej wersji systemu użyto tej pętli tak, że zamiast wykonywać funkcje, zwracała znaczniki wyników. Plan powstawał jednak przez wiele odpowiedzi modelu, a~ich limit wynosił szesnaście. Rozwiązaniem okazała się własna pętla, w~której model podaje wszystkie wywołania w~jednej odpowiedzi, a~serwer przyjmuje ją lub odrzuca w~całości (podrozdział~\ref{subsec:parsowanie_polecen}). Ma ona jedną wadę: plan nie zmienia się w~trakcie wykonania, nawet gdy wynik kroku jest inny, niż przewidywał model.
+Najwięcej zmian wymagało zatwierdzanie planu. Biblioteka Microsoft.Extensions.AI zawiera gotową pętlę, która wykonuje funkcje żądane przez model i~odsyła mu wyniki. Każde następne wywołanie powstaje w~niej po wykonaniu poprzedniego, więc użytkownik nie może ocenić całości przed pierwszym skutkiem. W~pierwszej wersji systemu użyto tej pętli tak, że zamiast wykonywać funkcje, zwracała znaczniki wyników. Plan powstawał jednak przez wiele odpowiedzi modelu, a~ich limit wynosił szesnaście. Po porównaniu z~podejściem ReWOO (podrozdział~\ref{subsec:planowanie}) zastąpiła ją własna pętla, w~której model podaje wszystkie wywołania w~jednej odpowiedzi, a~serwer przyjmuje ją lub odrzuca w~całości (podrozdział~\ref{subsec:parsowanie_polecen}). Rozwiązanie to ma dwie wady: plan nie zmienia się w~trakcie wykonania, a~model może nie zmieścić się w~limicie czterech odpowiedzi, co zdarzyło się w~ocenie planów dziewięć razy.
 
-Sygnał wysłany do rozłączonego urządzenia przepada, a~komputer uśpiony na kilka minut przestałby wykonywać polecenia. Zmieniono więc rolę sygnału. Przyspiesza on reakcję urządzenia, ale stan znajduje się w~bazie, a~klient odczytuje go przez HTTP po każdym połączeniu, które ponawia do skutku (podrozdział~\ref{sec:obsluga_signalr}).
+Sygnał wysłany do rozłączonego urządzenia przepada, więc komputer uśpiony na kilka minut przestałby wykonywać polecenia. Zmieniono zatem rolę sygnału. Przyspiesza on reakcję urządzenia, ale stan znajduje się w~bazie, a~klient odczytuje go przez HTTP po każdym połączeniu (podrozdział~\ref{sec:obsluga_signalr}).
 
 Wtyczki działały początkowo wyłącznie w~procesie aplikacji klienckiej. Funkcja, która kończyła proces, zamykała całą aplikację, a~tekst wypisany przez nią na konsolę mieszał się z~interfejsem programu. Oba problemy usuwa tryb osobnego procesu (podrozdział~\ref{subsec:refleksja}), w~którym na wynik czeka się dłużej o~czas uruchomienia procesu i~przesłania danych.
 
-W~pierwszej wersji nieudana komenda wewnętrzna była powtarzana bez limitu, nawet jeżeli odrzuciła ją reguła domenowa. Taka komenda nie mogła się nigdy udać, a~zatrzymywała wszystkie następne o~tym samym kluczu kolejności, na przykład kolejne zmiany tego samego urządzenia. Obecnie takie komendy są odkładane (podrozdział~\ref{subsec:event_driven}). Pełnej kolejności zdarzeń nie wprowadzono, ponieważ jeden błąd wstrzymywałby wtedy cały moduł. Brak pełnej kolejności powodował rzadki błąd bezpieczeństwa: ponowione później nadanie uprawnienia mogło nadpisać jego odebranie. Usunęły go numery zmian zapisane w~krotkach (podrozdział~\ref{subsec:moduly_biznesowe}).
+Podział na moduły z~osobnymi bazami przyniósł trzy problemy:
+\begin{itemize}
+	\item Nieudana komenda wewnętrzna była powtarzana bez limitu, nawet jeżeli odrzuciła ją reguła domenowa. Nie mogła się nigdy udać, a~zatrzymywała wszystkie następne o~tym samym kluczu kolejności. Obecnie takie komendy są odkładane (podrozdział~\ref{subsec:event_driven}).
+	\item Użytkownik, który od razu otworzył nowo utworzoną grupę, mógł otrzymać odpowiedź 404, ponieważ krotka uprawnienia powstaje chwilę po komendzie. Pierwsze rozwiązanie opóźniało o~200~ms każdą odmowę, także uzasadnioną. Teraz serwer czeka tylko wtedy, gdy w~kolejkach są nieprzetworzone wiadomości. Przy dużym obciążeniu krotka może powstać jeszcze później i~klient musi ponowić żądanie.
+	\item Nadanie uprawnienia, które ponowiono po błędzie, mogło nadpisać jego późniejsze odebranie. Ten błąd bezpieczeństwa wykryto podczas przeglądu kodu, a~usunęły go numery zmian zapisane w~krotkach (podrozdział~\ref{subsec:uprawnienia}).
+\end{itemize}
+Skrzynki, kopie danych, numery zmian i~oczekiwanie na krotkę są kosztem osobnych baz. Jedna aplikacja ze wspólną bazą nie potrzebowałaby żadnego z~nich, a~przy skali prototypu działałaby tak samo dobrze.
 
-Podział na moduły opóźnia zapis uprawnień. Krotka powstaje chwilę po komendzie, więc użytkownik, który od razu otworzył nowo utworzoną grupę, mógł otrzymać odpowiedź 404. Pierwsze rozwiązanie opóźniało każdą odmowę, także uzasadnioną. Obecnie serwer czeka tylko wtedy, gdy w~kolejkach są nieprzetworzone wiadomości (podrozdział~\ref{subsec:moduly_biznesowe}). Nie daje to pełnej gwarancji, ponieważ przy dużym obciążeniu krotka może powstać jeszcze później. Klient musi wtedy ponowić żądanie. Skrzynki, kopie danych, numery zmian i~to oczekiwanie są kosztem osobnych baz. Jedna aplikacja ze wspólną bazą nie potrzebowałaby żadnego z~nich, a~przy skali prototypu działałaby tak samo dobrze.
+Dwa problemy autor zauważył sam podczas pracy z~narzędziem sztucznej inteligencji (s.~\pageref{cha:uzycie_si}). Pierwszym była słaba modularność kodu. Po listopadowej przebudowie serwer miał pięć modułów, a~kolejne zmiany przecinały ich granice. Autor uznał, że zaprojektowanie modułów od nowa będzie kosztowało mniej niż dalsze poprawianie granic. Tak powstał podział opisany w~podrozdziale~\ref{subsec:modular_monolith}, po którym większość zmian mieści się w~jednym module (podrozdział~\ref{sec:ocena_celu}). Drugim problemem były błędne założenia modelu o~działaniu systemu. W~jednym z~opisów urządzenie zgłaszało swoje funkcje dopiero po utworzeniu grupy, a~według autora miało to robić już przy połączeniu z~serwerem. Takiej pomyłki nie wykryje kompilator ani test napisany według tego samego założenia.
 
-Dwa błędy ujawniła dopiero ocena planów. Model nie znał bieżącej daty i~wpisywał do kalendarza wydarzenia z~przeszłości, dlatego instrukcja podaje teraz czas wysłania polecenia. Poprawka powstała po pomiarze i~jej wpływu na wyniki nie sprawdzono. Drugi błąd pozostał. Zgoda na nadpisanie pliku jest zwykłym argumentem funkcji, więc model może jej udzielić sam. Użytkownik widzi ją w~planie, ale łatwo ją przeoczyć. System pozwala ukryć parametr przed modelem i~ustalić jego wartość na urządzeniu, ale w~opisie przykładowej wtyczki plików nie zaznaczono tego dla nadpisania.
+Dwa błędy ujawniła dopiero ocena planów. Model nie znał bieżącej daty i~wpisywał do kalendarza wydarzenia z~przeszłości, dlatego instrukcja podaje teraz datę i~godzinę wysłania polecenia. Model potrafił też sam zgodzić się na nadpisanie pliku, ponieważ zgoda była zwykłym argumentem funkcji. Parametr ten ukryto przed modelem, a~jego wartość ustala teraz użytkownik na urządzeniu. Obie poprawki powstały po pomiarze i~ich wpływu na wyniki nie sprawdzono. Kolejny błąd pojawił się dopiero przy większej ilości danych. Gdy na serwerze plików znalazło się 220 plików, odczyt wyniku ich przeglądu zakleszczał się z~jego zapisem i~kończył błędem. Od tego czasu odczyt we wszystkich bazach korzysta z~ostatniej zatwierdzonej wersji danych i~nie czeka na zapis.
 
-Części ograniczeń nie usunięto. Serwer jest przystosowany do pracy w~jednej instancji, ponieważ szyna zdarzeń, spis połączeń i~rejestr urządzeń z~odebranym dostępem znajdują się w~jego pamięci. Osobny proces wtyczki chroni przed awarią, ale nie ogranicza uprawnień: wtyczka może zrobić na urządzeniu wszystko, na co pozwala konto użytkownika. Serwer nie uruchamia kodu wtyczek, ale metadane przesłanego pliku odczytuje we własnym procesie, więc błąd biblioteki odczytującej mógłby zakłócić jego pracę. Plan ustalony przed wykonaniem uniemożliwia dodanie nowych wywołań przez treść odczytaną z~urządzenia, nie chroni jednak ich argumentów. Wynik jednego kroku, na przykład zawartość pliku, może zostać wstawiony do następnego wywołania razem z~tekstem przygotowanym przez kogoś innego~\cite{beurerkellner2025design}. Podobny tekst może trafić do modelu wcześniej, w~nazwie urządzenia albo opisie funkcji innego członka grupy.
+\section{Ograniczenia systemu}
+\label{sec:ograniczenia_systemu}
+Najpoważniejsze ograniczenia dotyczą bezpieczeństwa. Serwer centralny jest pojedynczym punktem, od którego wszystko zależy. Gdy nie działa, żadne urządzenie nie otrzyma polecenia, a~kto przejmie nad nim kontrolę, może wydawać polecenia wszystkim urządzeniom. Plików wtyczek nie chroni przed tym skrót, ponieważ podaje go ten sam serwer. Wtyczka, także w~osobnym procesie, może zrobić na urządzeniu wszystko, na co pozwala konto użytkownika. Metadane przesłanego pliku serwer odczytuje we własnym procesie, więc błąd biblioteki odczytującej mógłby zakłócić jego pracę.
 
-Serwer centralny jest też pojedynczym punktem, od którego wszystko zależy. Gdy nie działa, żadne urządzenie nie otrzyma polecenia, a~kto przejmie nad nim kontrolę, może wydawać polecenia wszystkim urządzeniom. Plików wtyczek nie chroni przed tym skrót, ponieważ podaje go ten sam serwer. Członkowie grupy muszą także ufać sobie nawzajem, a~za zapytania wszystkich płaci właściciel klucza.
+Plan ustalony przed wykonaniem uniemożliwia dodanie nowych wywołań przez treść odczytaną z~urządzenia, nie chroni jednak ich argumentów. Wynik jednego kroku, na przykład zawartość pliku, może zostać wstawiony do następnego wywołania razem z~tekstem przygotowanym przez kogoś innego~\cite{beurerkellner2025design}. Podobny tekst może trafić do modelu wcześniej, w~nazwie urządzenia albo opisie funkcji innego członka grupy.
 
-Opisana wersja systemu ma też kilka mniejszych braków. Właściciel nie może przekazać grupy innemu klientowi, więc przed wycofaniem swojego urządzenia musi ją usunąć i~założyć od nowa. Wtyczka nie może korzystać z~bibliotek spoza platformy .NET, co ogranicza wybór funkcji, które da się w~niej napisać. Token odświeżania aplikacja konsolowa zapisuje w~zwykłym pliku. Klienta sprawdzono tylko w~systemie Windows. Funkcja, która nie reaguje na prośbę o~przerwanie, działa dalej w~procesie wtyczki, mimo że krok został już uznany za nieudany.
+Serwer jest przystosowany do pracy w~jednej instancji, ponieważ szyna zdarzeń, spis połączeń i~rejestr urządzeń z~odebranym dostępem znajdują się w~jego pamięci. Zatrzymanie serwera przerywa więc działanie całego systemu, choć nie usuwa poleceń.
+
+Opisana wersja ma też mniejsze braki:
+\begin{itemize}
+	\item Właściciel nie może przekazać grupy innemu klientowi, więc przed wycofaniem swojego urządzenia musi ją usunąć i~założyć od nowa.
+	\item Usunięcie grupy tylko ją zamyka. Wiadomości, przebiegi i~wyniki funkcji pozostają w~bazie danych.
+	\item Wtyczka nie może korzystać z~bibliotek spoza platformy .NET, co ogranicza wybór funkcji, które da się w~niej napisać.
+	\item Aplikacja konsolowa zapisuje token odświeżania w~zwykłym pliku i~została sprawdzona tylko w~systemie Windows.
+	\item Funkcja, która nie reaguje na prośbę o~przerwanie, działa dalej, mimo że krok został już uznany za nieudany.
+\end{itemize}
 
 \section{Perspektywy dalszego rozwoju systemu}
 \label{sec:perspektywy}
-Najpierw warto poprawić to, co wskazały pomiary. Nowa ocena planów, na większym zestawie poleceń ułożonym przez inną osobę, pokazałaby, ile daje podanie modelowi daty i~jak radzą sobie większe modele. Parametry takie jak zgoda na nadpisanie pliku powinny być domyślnie ukryte przed modelem, a~kroki o~nieodwracalnych skutkach wyróżnione w~planie.
+Najpierw warto sprawdzić to, co wskazały pomiary. Nowa ocena planów, na większym zestawie poleceń ułożonym przez inną osobę, pokazałaby, ile dały poprawki, czy wyższy limit odpowiedzi modelu zmniejsza liczbę prób bez planu i~jak radzą sobie większe modele. Osobnego badania z~użytkownikami wymaga pytanie, czy człowiek zauważa błędny plan. Pomogłoby mu wyróżnienie w~planie kroków o~nieodwracalnych skutkach.
 
 Gdy do grupy należą urządzenia różnych osób, potrzebna byłaby osobna zgoda ich właścicieli. Urządzenie mogłoby przyjmować polecenia tylko od wskazanych członków albo pytać właściciela o~zgodę przed wykonaniem kroku. Plan powinien też tracić ważność po ustalonym czasie, ponieważ stan urządzeń mógł się od jego ułożenia zmienić.
 
-Większa liczba użytkowników wymagałaby pracy wielu instancji serwera. Szynę zdarzeń, która działa w~pamięci, trzeba by zastąpić zewnętrznym brokerem komunikatów, a~sygnały przekazywać między instancjami wspólnym mechanizmem. Dla SignalR taką rolę pełni serwer Redis lub usługa Azure SignalR~\cite{microsoft2026signalrscale}. Moduły powiadamiają się o~zmianach przez zdarzenia, a~skrzynki zakładają powtórne dostarczenie komunikatu, więc zmiana powinna objąć głównie szynę. Wspólny musiałby być także rejestr urządzeń z~odebranym dostępem.
+Większa liczba użytkowników wymagałaby pracy wielu instancji serwera. Szynę zdarzeń trzeba by zastąpić zewnętrznym brokerem komunikatów, a~sygnały przekazywać między instancjami wspólnym mechanizmem. Dla SignalR taką rolę pełni serwer Redis lub usługa Azure SignalR~\cite{microsoft2026signalrscale}. Skrzynki zakładają powtórne dostarczenie komunikatu, więc zmiana powinna objąć głównie szynę oraz rejestr urządzeń z~odebranym dostępem.
 
 Bezpieczeństwo poprawiłoby ograniczenie uprawnień wtyczek. Skoro kod działa już w~osobnym procesie, proces ten można uruchomić na odrębnym koncie systemowym lub w~kontenerze z~dostępem tylko do wskazanych zasobów. Token odświeżania należałoby wtedy przenieść do magazynu poświadczeń systemu, niedostępnego dla tego konta. Osobnym krokiem jest podpisywanie wydań przez autora. Skrót pliku potwierdza dziś, że urządzenie otrzymało to samo wydanie, które przyjął serwer, ale nie mówi, kto je przygotował.
 
 Błąd jednego kroku kończy dziś cały przebieg. Model mógłby zamiast tego otrzymać opis błędu i~zaproponować dalszy ciąg, co zbliżyłoby system do podejścia \mbox{ReAct}~\cite{yao2023react}. Nowa część planu musiałaby ponownie uzyskać zgodę autora, a~przekazywanie wyników funkcji do dostawcy modelu wymagałoby osobnej decyzji użytkownika.
 
-Drugim źródłem funkcji, obok wtyczek, mogłyby być serwery MCP. Protokół ten opisuje narzędzie nazwą, opisem i~schematem parametrów~\cite{mcp2026tools}, tak samo jak wtyczka. Aplikacja kliencka łączyłaby się z~nimi i~zgłaszała ich narzędzia obok funkcji z~bibliotek .NET, a~serwer centralny nadal widziałby jeden rodzaj funkcji.
+Drugim źródłem funkcji, obok wtyczek, mogłyby być serwery MCP. Protokół ten opisuje narzędzie nazwą, opisem i~schematem parametrów~\cite{mcp2026tools}, tak samo jak wtyczka. Aplikacja kliencka łączyłaby się z~nimi i~zgłaszała ich narzędzia obok funkcji z~bibliotek .NET, a~serwer centralny nadal widziałby jeden rodzaj funkcji. Polecenia można też wydawać głosem. Zamiana mowy na tekst może odbywać się na urządzeniu, przed wysłaniem polecenia, więc nie wymaga zmian w~serwerze.
 
-Polecenia można też wydawać głosem. Zamiana mowy na tekst może odbywać się na urządzeniu, przed wysłaniem polecenia, więc nie wymaga zmian w~serwerze. Model językowy może natomiast działać lokalnie, ponieważ dostawca \texttt{openai} przyjmuje adres innego serwera zgodnego z~tym interfejsem. Adres w~sieci prywatnej musi wcześniej dopuścić administrator w~konfiguracji. Jeżeli w~tej samej sieci działa serwer centralny, treść poleceń jej nie opuszcza, co odpowiada na obawy o~prywatność opisane w~podrozdziale~\ref{sec:motywacja}. Należałoby jednak ponownie wykonać ocenę planów, ponieważ mniejsze modele mogą układać je gorzej.
+Do sprawdzenia pozostaje praca z~modelem uruchomionym we własnej sieci. System już na to pozwala, ponieważ przyjmuje adres serwera zgodnego z~interfejsem OpenAI, jeżeli dopuści go administrator. Treść poleceń nie opuszczałaby wtedy tej sieci, co odpowiadałoby na problem prywatności opisany w~podrozdziale~\ref{sec:motywacja}. Należałoby jednak ponownie wykonać ocenę planów, ponieważ mniejsze modele mogą układać je gorzej.

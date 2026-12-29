@@ -1,10 +1,10 @@
 \chapter{Wdrożenie systemu}
 \label{cha:wdrozenie}
-Załącznik zawiera informacje potrzebne do uruchomienia serwera i~pierwszego urządzenia. Pełny opis poleceń i~ustawień znajduje się w~pliku \texttt{README.md} w~repozytorium projektu. Podane polecenia wykonuje się w~folderze \texttt{Dara}.
+Załącznik zawiera informacje potrzebne do uruchomienia serwera i~pierwszego urządzenia. Pełny opis poleceń i~ustawień znajduje się w~pliku \texttt{README.md} w~repozytorium projektu. Podczas przygotowywania pracy system działał na jednym komputerze z~systemem Windows, na lokalnej bazie SQL Server LocalDB i~przez połączenie HTTP. Warianty, których nie sprawdzono, są wskazane przy poleceniach.
 
 \section{Wymagania i~części systemu}
 \label{sec:wdrozenie_czesci}
-Do zbudowania i~uruchomienia systemu potrzebne są .NET SDK w~wersji 10 lub nowszej, serwer bazy danych SQL Server oraz Windows PowerShell 5.1 lub nowszy. Repozytorium zawiera plik \texttt{docker-compose.yml} z~bazą SQL Server 2022, do którego użycia potrzebny jest Docker. Części systemu i~domyślne adresy zestawia tabela~\ref{tab:wdrozenie_czesci}.
+Do zbudowania i~uruchomienia systemu potrzebne są Git, .NET SDK w~wersji 10 lub nowszej, serwer bazy danych SQL Server oraz Windows PowerShell 5.1 lub nowszy. Części systemu i~domyślne adresy zestawia tabela~\ref{tab:wdrozenie_czesci}.
 
 \begin{table}[htbp]
 	\centering
@@ -24,16 +24,16 @@ Do zbudowania i~uruchomienia systemu potrzebne są .NET SDK w~wersji 10 lub nows
 	\end{tabularx}
 \end{table}
 
-Serwer centralny może działać tylko w~jednej instancji, ponieważ spis połączonych urządzeń przechowuje w~pamięci.
+Serwer centralny może działać tylko w~jednej instancji, ponieważ w~pamięci przechowuje szynę zdarzeń, spis połączeń i~rejestr urządzeń z~odebranym dostępem (podrozdział~\ref{sec:ograniczenia_systemu}).
 
 \section{Ustawienia, hasła i~klucze}
 \label{sec:wdrozenie_sekrety}
-Haseł i~kluczy nie zapisano w~kodzie. Programy odczytują je ze zmiennych środowiska albo z~trzech plików \texttt{.env}, których nie obejmuje system kontroli wersji. Jeżeli ta sama wartość występuje w~obu miejscach, pierwszeństwo ma zmienna środowiska. Pliki tworzy skrypt \texttt{scripts/setup-dev.ps1}. Skrypt losuje brakujące hasła i~klucze, a~wartości już ustawionych nie zmienia. Najważniejsze ustawienia zawiera tabela~\ref{tab:wdrozenie_ustawienia}.
+Haseł i~kluczy nie zapisano w~kodzie. Programy odczytują je ze zmiennych środowiska albo z~trzech plików \texttt{.env}, których nie obejmuje system kontroli wersji: \texttt{Dara/.env} dla bazy w~kontenerze, \texttt{Dara/src/.env} dla obu serwerów i~\texttt{Dara/tools/Dara.MigrationService/.env} dla narzędzia przygotowującego bazy. Jeżeli ta sama wartość występuje w~obu miejscach, pierwszeństwo ma zmienna środowiska. Pliki tworzy skrypt \texttt{scripts/setup-dev.ps1}. Losuje on brakujące hasła i~klucze, a~wartości już ustawionych nie zmienia. Najważniejsze ustawienia zawiera tabela~\ref{tab:wdrozenie_ustawienia}.
 
 \begin{table}[htbp]
 	\centering
 	\small
-	\caption{Ustawienia, które trzeba podać przed uruchomieniem}
+	\caption{Ustawienia przygotowywane przez skrypt}
 	\label{tab:wdrozenie_ustawienia}
 	\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
 		\toprule
@@ -41,7 +41,7 @@ Haseł i~kluczy nie zapisano w~kodzie. Programy odczytują je ze zmiennych środ
 		\midrule
 		\texttt{ConnectionStrings\_\_Dara} & połączenie z~serwerem bazy danych \\
 		\texttt{Jwt\_\_SigningKey} & klucz podpisujący tokeny dostępu \\
-		\texttt{Modules\_\_Groups\_\_ApiKeyProtection\_\_Key} & klucz szyfrujący klucze dostawców modeli \\
+		\texttt{Modules\_\_Groups\_\_ApiKeyProtection\_\_Key} & klucz szyfrujący klucze dostawców modeli i~dane dostępu do serwerów plików \\
 		\texttt{Modules\_\_Identity\_\_ClientCodes\_\_Key} & klucz skrótów kodów rejestracji i~logowania \\
 		\texttt{Storage\_\_ApiKeys\_\_0} & klucz dostępu do serwera plików \\
 		\texttt{ServerAdminLogin}, \texttt{ServerAdminEmail}, \texttt{ServerAdminPassword} & dane pierwszego konta \\
@@ -49,36 +49,168 @@ Haseł i~kluczy nie zapisano w~kodzie. Programy odczytują je ze zmiennych środ
 	\end{tabularx}
 \end{table}
 
-Klucz szyfrujący należy zachować razem z~kopią zapasową bazy. Bez niego nie da się odczytać zapisanych kluczy dostawców.
+Skrypt przygotowuje ustawienia wyłącznie do pracy na jednym komputerze. W~połączeniu z~bazą wpisuje konto administratora bazy (\texttt{sa}) i~wyłącza sprawdzanie certyfikatu. Serwer dostępny dla innych powinien mieć osobne konto bazy, ograniczone do czterech baz systemu, oraz sprawdzany certyfikat.
+
+Klucz szyfrujący należy zachować, ale w~innym miejscu niż kopię zapasową bazy. Bez niego nie da się odczytać zapisanych kluczy dostawców, a~przechowywany razem z~bazą pozwala je odszyfrować każdemu, kto zdobędzie kopię.
 
 \section{Kolejność uruchamiania}
 \label{sec:wdrozenie_kolejnosc}
+Polecenia od drugiego kroku wykonuje się w~folderze \texttt{Dara} pobranego repozytorium. Znak~$\hookrightarrow$ oznacza dalszą część tego samego wiersza.
 \begin{enumerate}
-	\item Utworzyć pliki z~ustawieniami:\\ \texttt{powershell -ExecutionPolicy Bypass -File scripts/setup-dev.ps1}
-	\item Uruchomić bazę danych albo wskazać w~ustawieniach istniejący serwer SQL Server:\\ \texttt{docker compose up -d -{}-wait}
-	\item Przygotować bazy i~pierwsze konto:\\ \texttt{dotnet run -{}-project tools/Dara.MigrationService}\\ Serwer centralny sam nie zmienia struktury baz ani jej nie sprawdza, dlatego krok ten trzeba powtórzyć po każdej aktualizacji.
-	\item Uruchomić serwer plików:\\ \texttt{dotnet run -{}-project src/Api/Dara.Storage.Api}
-	\item W~drugim oknie uruchomić serwer centralny:\\ \texttt{dotnet run -{}-project src/Api/Dara.Api}\\ Panel jest dostępny pod adresem \texttt{http://localhost:5273}.
-	\item Na urządzeniu uruchomić aplikację konsolową:\\ {\small\texttt{dotnet run -{}-project src/Clients/Dara.Clients.Cli -{}- -{}-name Kuchnia}}\\ Dalsze czynności opisuje podrozdział~\ref{sec:podrecznik_urzadzenie}.
+	\item Pobrać kod i~przejść do folderu z~systemem:
+\begin{polecenie}
+git clone https://github.com/PiotrekPrezydent/engineering-thesis
+cd engineering-thesis/Dara
+\end{polecenie}
+	\item Utworzyć pliki z~ustawieniami:
+\begin{polecenie}
+powershell -ExecutionPolicy Bypass -File scripts/setup-dev.ps1
+\end{polecenie}
+	\item Wskazać serwer bazy danych. Sprawdzonym rozwiązaniem jest LocalDB, instalowana między innymi z~Visual Studio. Wymaga wpisania w~pliku \texttt{src/.env} wiersza:
+\begin{polecenie}
+ConnectionStrings__Dara=Server=(localdb)\MSSQLLocalDB;Integrated Security=true;TrustServerCertificate=true
+\end{polecenie}
+	Repozytorium zawiera też plik dla programu Docker z~bazą SQL Server 2022, uruchamianą poleceniem \texttt{docker compose up -d -{}-wait}. Tego wariantu podczas przygotowywania pracy nie sprawdzono.
+	\item Przygotować bazy i~pierwsze konto:
+\begin{polecenie}
+dotnet run --project tools/Dara.MigrationService
+\end{polecenie}
+	Serwer centralny sam nie zmienia struktury baz ani jej nie sprawdza, dlatego krok ten trzeba powtórzyć po każdej aktualizacji.
+	\item Uruchomić serwer plików i~pozostawić jego okno otwarte:
+\begin{polecenie}
+dotnet run --project src/Api/Dara.Storage.Api
+\end{polecenie}
+	\item W~drugim oknie uruchomić serwer centralny:
+\begin{polecenie}
+dotnet run --project src/Api/Dara.Api
+\end{polecenie}
+	Panel jest dostępny pod adresem \texttt{http://localhost:5273}.
+	\item W~trzecim oknie uruchomić aplikację konsolową pierwszego urządzenia:
+\begin{polecenie}
+dotnet run --project src/Clients/Dara.Clients.Cli -- --name Kuchnia
+\end{polecenie}
+	Dalsze czynności opisuje podrozdział~\ref{sec:podrecznik_urzadzenie}.
 \end{enumerate}
 
-Pierwsze konto ma domyślnie nazwę \texttt{admin} i~nie daje szczególnych praw do danych innych użytkowników. Jego hasło zapisane jest w~pliku \texttt{.env} programu \texttt{Dara.MigrationService}. Następne konta zakłada się tym samym narzędziem, które prosi o~podanie hasła dla nowego konta:\\ {\small\texttt{dotnet run -{}-project tools/Dara.MigrationService -{}- -{}-add-user jan -{}-email jan@example.com}}\\ Do samych prób można w~trzecim kroku dodać \texttt{-{}- -{}-seed dev}, co tworzy przykładowe konta i~grupę.
+Pierwsze konto ma domyślnie nazwę \texttt{admin} i~nie daje szczególnych praw do danych innych użytkowników. Jego hasło zapisane jest jako \texttt{ServerAdminPassword} w~pliku \texttt{.env} programu \texttt{Dara.MigrationService}. Następne konta zakłada się tym samym narzędziem, które prosi o~podanie hasła dla nowego konta:
+\begin{polecenie}
+dotnet run --project tools/Dara.MigrationService -- --add-user jan --email jan@example.com
+\end{polecenie}
 
-Podczas przygotowywania podręcznika system działał na lokalnej bazie SQL Server LocalDB i~przez połączenie HTTP w~obrębie jednego komputera. Bazy z~pliku \texttt{docker-compose.yml} ani połączenia HTTPS wtedy nie sprawdzano.
+Do samych prób można w~czwartym kroku użyć polecenia, które tworzy także przykładowe konta i~grupę \textit{Dom} należącą do konta \texttt{alice}:
+\begin{polecenie}
+dotnet run --project tools/Dara.MigrationService -- --seed dev
+\end{polecenie}
+Pozostałe konta to \texttt{bob}, \texttt{carol}, \texttt{dave} i~\texttt{room-101}. Wszystkie mają jedno hasło, zapisane w~tym samym pliku jako \texttt{Seed\_\_Accounts\_\_Password}.
+
+\section{Gotowe programy i~następne urządzenia}
+\label{sec:wdrozenie_programy}
+Na urządzeniu nie jest potrzebny ani kod systemu, ani .NET SDK. Folder z~gotową aplikacją konsolową dla 64-bitowego systemu Windows tworzy polecenie:
+\begin{polecenie}
+dotnet publish src/Clients/Dara.Clients.Cli -c Release -r win-x64 --self-contained -o klient
+\end{polecenie}
+Powstały folder \texttt{klient} kopiuje się na urządzenie i~uruchamia w~nim program, podając adres serwera i~kod rejestracji z~panelu:
+\begin{polecenie}
+Dara.Clients.Cli.exe --server https://dara.example.com --register-code <kod>
+\end{polecenie}
+Przy następnych uruchomieniach wystarcza sam parametr \texttt{-{}-server}. Bez opcji \texttt{-r win-x64 -{}-self-contained} folder jest mniejszy, ale urządzenie musi mieć zainstalowane środowisko uruchomieniowe .NET~10. Wtyczki aplikacja pobiera sama. W~ten sam sposób przygotowuje się oba serwery i~narzędzie \texttt{Dara.MigrationService}, a~hasła i~klucze podaje się im wtedy w~zmiennych środowiska.
+
+Aplikacji nie uruchamiano na drugim fizycznym komputerze. Podczas prób wszystkie urządzenia były osobnymi uruchomieniami aplikacji na tym samym komputerze. Każde z~nich potrzebuje wtedy własnej nazwy folderu z~danymi, podanej w~parametrze \texttt{-{}-instance}.
 
 \section{Połączenie szyfrowane}
 \label{sec:wdrozenie_https}
-Połączenie HTTP wystarcza tylko do prób na jednym komputerze. Hasła, tokeny i~treść poleceń przesyłane są w~nim jawnie, więc serwer dostępny dla innych urządzeń powinien używać HTTPS. Aplikacja konsolowa domyślnie odrzuca adres HTTP innego komputera, a~adres serwera przyjmuje w~parametrze \mbox{\texttt{-{}-server}}. Profil \texttt{https} serwera centralnego udostępnia adres \texttt{https://localhost:7105} i~wymaga wcześniejszego zaufania certyfikatowi deweloperskiemu poleceniem \texttt{dotnet dev-certs https} \mbox{\texttt{-{}-trust}}. Taki certyfikat służy wyłącznie do pracy lokalnej. W~docelowym środowisku potrzebny jest certyfikat wystawiony dla używanej nazwy serwera.
+Połączenie HTTP wystarcza tylko do prób na jednym komputerze. Hasła, tokeny i~treść poleceń przesyłane są w~nim jawnie, więc serwer dostępny dla innych urządzeń powinien używać HTTPS. Aplikacja konsolowa domyślnie odrzuca adres HTTP innego komputera. W~zamkniętej sieci, wyłącznie do prób, pozwala na niego parametr \texttt{-{}-allow-http}.
+
+Połączenia szyfrowanego nie sprawdzono podczas przygotowywania pracy. Serwer centralny ma profil \texttt{https} z~adresem \texttt{https://localhost:7105}, który wymaga zaufania certyfikatowi deweloperskiemu:
+\begin{polecenie}
+dotnet dev-certs https --trust
+dotnet run --project src/Api/Dara.Api --launch-profile https
+\end{polecenie}
+Taki certyfikat służy wyłącznie do pracy lokalnej. W~docelowym środowisku potrzebny jest certyfikat wystawiony dla używanej nazwy serwera. Jeżeli szyfrowaniem zajmuje się serwer pośredniczący, jego adres trzeba podać w~ustawieniu \texttt{ForwardedHeaders}, w~polu \texttt{KnownProxies}. W~przeciwnym razie wszystkie próby logowania będą liczone tak, jakby pochodziły z~jednego adresu.
 
 \section{Utrzymanie}
 \label{sec:wdrozenie_utrzymanie}
 Administratorem jest w~tej pracy osoba, która ma dostęp do komputera z~serwerem i~do jego ustawień. Nie jest to osobny rodzaj konta w~systemie. Do jej zadań należą:
 \begin{itemize}
-	\item \textbf{Kontrola stanu:} adres \texttt{/health} zwraca słowo \texttt{Healthy}, \texttt{Degraded} albo \texttt{Unhealthy}. Wartość \texttt{Degraded} oznacza, że w~kolejce modułu są wiadomości odłożone po błędach albo czekające zbyt długo. Szczegóły znajdują się w~dzienniku serwera.
-	\item \textbf{Ponowienie odłożonych wiadomości:} po usunięciu przyczyny błędu przywraca je do kolejek polecenie\\ {\small\texttt{dotnet run -{}-project tools/Dara.MigrationService -{}- -{}-retry-parked}}
-	\item \textbf{Wymiana klucza szyfrującego:} nowy klucz wpisuje się w~miejsce dotychczasowego. W~zmiennej {\small\texttt{Modules\_\_Groups\_\_ApiKeyProtection\_\_KeyVersion}} podaje się kolejny numer, a~poprzedni klucz przenosi do\\ {\small\texttt{Modules\_\_Groups\_\_ApiKeyProtection\_\_PreviousKeys\_\_1}}, gdzie cyfra na końcu jest jego numerem. Następne uruchomienie programu \texttt{Dara.MigrationService} szyfruje nowym kluczem zapisane klucze dostawców.
-	\item \textbf{Dopuszczenie adresu prywatnego:} serwer łączy się z~adresami podanymi przez użytkowników tylko wtedy, gdy są publiczne. Lokalny serwer modelu wpisuje się w~postaci \texttt{host:port} do zmiennej {\small\texttt{Modules\_\_Groups\_\_Outbound\_\_AllowedPrivateHosts\_\_0}}, a~dodatkowy serwer plików do zmiennej {\small\texttt{Modules\_\_Plugins\_\_Outbound\_\_AllowedPrivateHosts\_\_1}}, ponieważ pozycję 0 zajmuje serwer domyślny. Z~dopuszczonego adresu mogą korzystać wszystkie konta.
-	\item \textbf{Kopia zapasowa:} obejmuje cztery bazy danych, folder serwera plików oraz pliki \texttt{.env} z~kluczami.
+	\item \textbf{Kontrola stanu.} Adres \texttt{/health} zwraca słowo \texttt{Healthy}, \texttt{Degraded} albo \texttt{Unhealthy}. Wartość \texttt{Degraded} oznacza, że w~kolejce modułu są wiadomości odłożone po błędach albo czekające zbyt długo. Szczegóły znajdują się w~dzienniku serwera.
+	\item \textbf{Ponowienie odłożonych wiadomości.} Po usunięciu przyczyny błędu przywraca je do kolejek polecenie:
+\begin{polecenie}
+dotnet run --project tools/Dara.MigrationService -- --retry-parked
+\end{polecenie}
+	\item \textbf{Wymiana klucza szyfrującego.} Nowy klucz wpisuje się w~miejsce dotychczasowego i~nadaje mu kolejny numer, a~poprzedni zostaje w~osobnej zmiennej, której ostatnia cyfra jest jego numerem:
+\begin{polecenie}
+Modules__Groups__ApiKeyProtection__Key=<nowy klucz>
+Modules__Groups__ApiKeyProtection__KeyVersion=2
+Modules__Groups__ApiKeyProtection__PreviousKeys__1=<poprzedni klucz>
+\end{polecenie}
+	Program \texttt{Dara.MigrationService} przy następnym uruchomieniu szyfruje nowym kluczem dane zapisane poprzednim.
+	\item \textbf{Dopuszczenie adresu prywatnego.} Serwer łączy się z~adresami podanymi przez użytkowników tylko wtedy, gdy są publiczne. Wyjątki wpisuje się w~postaci \texttt{host:port} do ponumerowanych od zera zmiennych, osobno dla serwerów modeli i~serwerów plików:
+\begin{polecenie}
+Modules__Groups__Outbound__AllowedPrivateHosts__0=localhost:11434
+Modules__Plugins__Outbound__AllowedPrivateHosts__1=localhost:5291
+\end{polecenie}
+	Przy uruchomieniu opisanym w~podrozdziale~\ref{sec:wdrozenie_kolejnosc} pozycję 0 na liście serwerów plików zajmuje serwer domyślny. W~programach przygotowanych poleceniem \texttt{dotnet publish} lista jest pusta, więc trzeba wpisać także jego adres. Z~dopuszczonego adresu mogą korzystać wszystkie konta.
+	\item \textbf{Kopia zapasowa.} Obejmuje cztery bazy danych i~folder serwera plików. Pliki \texttt{.env} z~kluczami kopiuje się osobno i~przechowuje w~innym miejscu.
+	\item \textbf{Usuwanie danych.} System nie usuwa wiadomości, przebiegów ani wyników, także po usunięciu grupy. Skasować je można tylko bezpośrednio w~bazie danych.
 \end{itemize}
 
-\addtocontents{toc}{\protect\setcounter{tocdepth}{2}}
+\section{Limity i~terminy}
+\label{sec:limity}
+Tabela~\ref{tab:limity} zestawia wartości, od których zależy zachowanie systemu pod obciążeniem i~po błędach. Przyjęto je na podstawie rozumowania opisanego w~rozdziale~\ref{cha:implementacja}, bez osobnych pomiarów. Wartości oznaczone gwiazdką administrator może zmienić w~ustawieniach serwera, a~pozostałe są stałymi w~kodzie.
+
+{\small
+\begin{xltabular}{\textwidth}{@{}>{\raggedright\arraybackslash\hsize=1.05\hsize}X>{\raggedright\arraybackslash\hsize=0.95\hsize}X@{}}
+	\caption{Limity, terminy i~przerwy w~systemie}
+	\label{tab:limity} \\
+	\toprule
+	\textbf{Czego dotyczy} & \textbf{Wartość} \\
+	\midrule
+	\endfirsthead
+	\multicolumn{2}{@{}l}{Tabela \thetable{} (cd.)} \\
+	\toprule
+	\textbf{Czego dotyczy} & \textbf{Wartość} \\
+	\midrule
+	\endhead
+	\bottomrule
+	\endfoot
+	\multicolumn{2}{@{}l}{\textbf{Logowanie i~tokeny}} \\*
+	próby logowania hasłem* & 10 na minutę dla konta z~jednego adresu, 50 na minutę z~adresu \\
+	próby kodów rejestracji, logowania i~dołączenia* & 10 na minutę \\
+	ważność kodu rejestracji i~kodu logowania* & 10 minut \\
+	ważność tokenu dostępu* i~tokenu odświeżania* & 15 minut i~30 dni \\
+	ponowienie odświeżania tym samym tokenem* & 2 minuty \\
+	\midrule
+	\multicolumn{2}{@{}l}{\textbf{Połączenie z~urządzeniem}} \\*
+	sygnał podtrzymujący połączenie* & co 5 sekund \\
+	uznanie połączenia za zerwane* & po 10 sekundach ciszy \\
+	przerwy przed kolejnymi próbami połączenia & 0, 1, 2, 5 i~10 sekund, potem co 30 sekund \\
+	\midrule
+	\multicolumn{2}{@{}l}{\textbf{Planowanie i~wykonanie}} \\*
+	układanie planu* & 60 sekund i~4 odpowiedzi modelu \\
+	rozmowy z~modelem prowadzone jednocześnie* & 2 na cały serwer \\
+	zakończenie przebiegu bez planu* & po 10 minutach \\
+	polecenia z~jednego konta* & 10 na minutę \\
+	przebiegi jednego członka czekające w~grupie na plan & 3 \\
+	wykonanie funkcji na urządzeniu & 285 sekund i~5 sekund po prośbie o~przerwanie \\
+	oczekiwanie serwera na wynik funkcji* & 5 minut \\
+	ponowne uruchomienia procesu wtyczki & 3 na minutę \\
+	\midrule
+	\multicolumn{2}{@{}l}{\textbf{Wiadomości między modułami}} \\*
+	wiadomości pobierane naraz i~sprawdzanie kolejki* & 20 oraz co najmniej raz na 30 sekund \\
+	polecenia wykonywane jednocześnie w~module* & 4 \\
+	przerwy między próbami* & od 1 sekundy do 5 minut, w~module \textit{Authorization} do 30 sekund \\
+	liczba prób* & 20 (około godziny), w~module \textit{Authorization} 120, a~w~module \textit{Plugins} 300 (około doby) \\
+	usuwanie wykonanych wiadomości* & po 7 dniach, a~zapisów o~odebranych po 30 dniach \\
+	rundy zdarzeń domenowych w~jednej transakcji & 8 \\
+	głębokość przeszukiwania grafu relacji & 16 \\
+	\midrule
+	\multicolumn{2}{@{}l}{\textbf{Rozmiary i~serwery plików}} \\*
+	polecenie, wiadomość i~własne wskazówki dla modelu & 4000 znaków \\
+	szablon odpowiedzi w~planie & 2000 znaków \\
+	wynik funkcji & 256 KB \\
+	plik wtyczki* & 20 MB \\
+	wiadomość między aplikacją a~procesem wtyczki & 1 MB \\
+	odpowiedź serwera zgodnego z~OpenAI & 8 MB \\
+	skanowanie domyślnego serwera plików* & co 10 minut, do 200 nowych plików naraz \\
+\end{xltabular}
+}

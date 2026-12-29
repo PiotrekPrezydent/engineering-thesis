@@ -16,6 +16,8 @@
 \usepackage{amsmath}
 \usepackage{amsthm}
 \usepackage[hidelinks]{hyperref}
+% adres nie łamie się zaraz po ,,https:''
+\AtBeginDocument{\def\UrlBigBreaks{}\expandafter\def\expandafter\UrlNoBreaks\expandafter{\UrlNoBreaks\do\:}}
 \usepackage{float}
 \usepackage{listings}
 \usepackage{graphicx}
@@ -24,6 +26,7 @@
 \usepackage{multirow}
 \usepackage{tabularx}
 \usepackage{longtable}
+\usepackage{xltabular}
 \usepackage{amssymb}
 \usepackage{xcolor}
 \usepackage{array}
@@ -42,6 +45,9 @@
 \usepackage{tgtermes}
 \usepackage{tgheros}
 \usepackage{tgcursor}
+% nazwy z kodu nie są dzielone łącznikiem, bo łącznik wyglądałby jak część nazwy
+\makeatletter\input{t1qcr.fd}\makeatother
+\DeclareFontFamily{T1}{qcr}{\hyphenchar\font=-1}
 % ---------------------------------------------
 
 % --- < bibliografia > ---
@@ -84,6 +90,8 @@
            {Ź}{{\'Z}}1
            {Ż}{{\.Z}}1,
 	basicstyle=\footnotesize\ttfamily,
+	columns=fullflexible,                % Znaki kodu bez dodatkowych odstępów
+	keepspaces=true,
 }
 
 % styl listingów z kodem
@@ -114,6 +122,21 @@
     language={[Sharp]C},
     morekeywords={var,record,async,await,init,yield}
 }
+
+% polecenia do przepisania; znak na początku wiersza oznacza dalszą część poprzedniego
+\lstdefinestyle{console}{
+    language={},
+    basicstyle=\ttfamily\footnotesize,
+    numbers=none,
+    breaklines=true,
+    breakatwhitespace=true,
+    breakindent=1.2em,
+    postbreak=\mbox{$\hookrightarrow$\space},
+    xleftmargin=1em,
+    aboveskip=\smallskipamount,
+    belowskip=\smallskipamount
+}
+\lstnewenvironment{polecenie}{\lstset{style=console}}{}
 
 \definecolor{lightgray}{rgb}{0.9,0.9,0.9}
     % \definecolor{blue}{rgb}{0,0,1}
@@ -168,6 +191,7 @@
 %---------------------------------------------------------------------------
 \setcounter{secnumdepth}{4}
 \brokenpenalty=10000\relax
+\raggedbottom % niepełna strona nie jest rozciągana odstępami między akapitami
 
 % --------------------------------------------------------------------------
 % główna część pracy
@@ -204,7 +228,9 @@
 \phantomsection
 \addcontentsline{toc}{section}{\textbf{Bibliografia}}
 \bibliographystyle{plplain}
+{\raggedright % długie adresy nie rozciągają wierszy
 \bibliography{bibliografia}
+}
 
 % Wykazy: każdy tylko wtedy, gdy praca ma co najmniej 5 elementów danego rodzaju.
 \clearpage

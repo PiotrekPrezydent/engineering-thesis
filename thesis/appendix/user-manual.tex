@@ -1,35 +1,66 @@
-% W~spisie treści tylko tytuły załączników, bez podrozdziałów (koniec w~deployment.tex).
+% W~spisie treści tylko tytuły załączników, bez podrozdziałów (koniec w~test-data.tex).
 \addtocontents{toc}{\protect\setcounter{tocdepth}{0}}
 \chapter{Podręcznik użytkownika}
 \label{cha:podrecznik}
-Podręcznik prowadzi przez kolejne czynności: od zalogowania, przez podłączenie urządzenia i~wydanie polecenia, do odebrania dostępu urządzeniu. Na końcu zestawiono polecenia aplikacji konsolowej i~opisano przygotowanie własnej wtyczki. Panel działa w~przeglądarce, a~jego napisy są w~języku angielskim, dlatego nazwy przycisków i~pól podano w~takim brzmieniu, w~jakim widać je na ekranie. Wszystkie opisane czynności wykonano na serwerze uruchomionym lokalnie, z~przykładowymi danymi. Zamiast prawdziwego modelu językowego użyto programu testowego, który zwraca przygotowane wcześniej wywołania. Plany widoczne na zrzutach nie pokazują więc możliwości żadnego modelu, a~liczba tokenów jest tylko oszacowana na podstawie długości tekstu.
+Podręcznik prowadzi przez kolejne czynności: od zalogowania, przez podłączenie urządzenia i~wydanie polecenia, do odebrania dostępu urządzeniu. Na końcu zestawiono typowe problemy, polecenia aplikacji konsolowej i~opis przygotowania własnej wtyczki. Panel działa w~przeglądarce i~ma napisy tylko w~języku angielskim, dlatego nazwy przycisków i~pól podano w~takim brzmieniu, w~jakim widać je na ekranie.
 
-\section{Logowanie}
+Wszystkie opisane czynności wykonano na serwerze uruchomionym lokalnie, z~przykładowymi danymi. Zamiast prawdziwego modelu językowego użyto programu testowego, który zwraca przygotowane wcześniej wywołania. Plany widoczne na zrzutach nie pokazują więc możliwości żadnego modelu, a~liczba tokenów jest tylko oszacowana na podstawie długości tekstu.
+
+\section{Logowanie i~konto}
 \label{sec:podrecznik_logowanie}
 Po otwarciu adresu serwera należy wpisać nazwę konta (\textit{Login}) i~hasło (\textit{Password}), a~następnie wybrać \textit{Sign in}. Konta nie można założyć samodzielnie w~panelu. Pierwsze powstaje podczas wdrożenia, a~następne zakłada administrator serwera poleceniem podanym w~załączniku~\ref{cha:wdrozenie}.
 
-Menu po lewej stronie prowadzi do grup (\textit{Groups}), urządzeń i~innych programów korzystających z~konta (\textit{Clients}), wtyczek (\textit{Plugins}), serwerów plików (\textit{Storage}), innych użytkowników (\textit{Users}), uprawnień (\textit{Access}) oraz ustawień konta (\textit{Account}). Przycisk \textit{Log out} kończy sesję.
+Menu po lewej stronie prowadzi do następujących widoków:
+\begin{itemize}
+	\item \textit{Groups}: grupy, rozmowy i~polecenia;
+	\item \textit{Clients}: urządzenia i~inne programy korzystające z~konta;
+	\item \textit{Plugins}: wtyczki, do których konto ma dostęp;
+	\item \textit{Storage}: serwery plików, na których leżą wtyczki;
+	\item \textit{Users}: własne konto i~te, z~którymi coś zostało udostępnione, wraz z~widocznymi urządzeniami;
+	\item \textit{Access}: spis własnych uprawnień i~reguły, według których serwer je przyznaje;
+	\item \textit{Account}: dane konta oraz ustawienia modelu językowego.
+\end{itemize}
+
+Hasło i~adres e-mail zmienia się w~widoku \textit{Account}, w~częściach \textit{Change password} i~\textit{Change e-mail}. Zmiana hasła kończy pozostałe sesje panelu. Przycisk \textit{Log out} kończy bieżącą.
 
 \section{Dodanie urządzenia}
 \label{sec:podrecznik_urzadzenie}
-Urządzenie wykonuje polecenia za pośrednictwem aplikacji konsolowej. Aby je dodać:
+Urządzenie wykonuje polecenia za pośrednictwem aplikacji konsolowej. Sposób jej uruchomienia, także na komputerze bez kodu źródłowego systemu, opisuje podrozdział~\ref{sec:wdrozenie_programy}. Aby dodać urządzenie:
 \begin{enumerate}
+	\item Uruchomić aplikację konsolową na dodawanym urządzeniu. Nazwę urządzenia podaje parametr \texttt{-{}-name}, a~adres serwera parametr \texttt{-{}-server}. Drugi można pominąć, gdy serwer działa na tym samym komputerze.
 	\item W~panelu otworzyć \textit{Clients} i~wybrać \textit{Add client}. Pojawi się kod rejestracji (\textit{Registration code}), który działa tylko raz i~traci ważność po 10 minutach.
-	\item Uruchomić na nim aplikację konsolową i~nadać mu nazwę, na przykład parametrem \texttt{-{}-name Kuchnia}.
 	\item W~oknie aplikacji konsolowej wpisać \texttt{register} i~kod skopiowany z~panelu.
 \end{enumerate}
 
-Aplikacja potwierdza zalogowanie i~połączenie, a~na liście w~panelu pojawia się urządzenie w~stanie \textit{Connected}. Przy następnym uruchomieniu aplikacja loguje się sama.
+Aplikacja potwierdza zalogowanie i~połączenie, a~na liście w~panelu pojawia się urządzenie w~stanie \textit{Connected}. Przy następnym uruchomieniu aplikacja loguje się sama. Nie uruchamia się jednak razem z~systemem operacyjnym, a~urządzenie wykonuje polecenia tylko wtedy, gdy jest ona włączona.
 
 \section{Dodanie i~instalacja wtyczki}
 \label{sec:podrecznik_wtyczka}
-Wtyczkę wystarczy dodać do serwera raz, a~potem można ją instalować na wielu urządzeniach. W~widoku \textit{Plugins} należy wybrać \textit{Upload plugin}, podać nazwę, wskazać serwer plików i~plik \texttt{.dll}. Domyślny serwer plików powstaje podczas wdrożenia i~jest już wybrany. Własny, na którym działa program \texttt{Dara.Storage.Api}, można dodać w~widoku \textit{Storage}, podając jego adres i~klucz. Po przesłaniu pliku otwiera się strona wtyczki z~listą jej metod. Do każdej metody i~każdego parametru można dopisać opis, z~którego korzysta model podczas układania planu. Zaznaczenie \textit{Configurable} przy parametrze pozwala ustawić go osobno na każdym urządzeniu, a~\textit{Hidden} ukrywa go przed modelem. Opisy i~zaznaczenia zapisuje przycisk \textit{Save documentation}.
+Wtyczkę wystarczy dodać do serwera raz, a~potem można ją instalować na wielu urządzeniach. Po wdrożeniu z~kodu źródłowego przykładowe wtyczki z~tabeli~\ref{tab:przykladowe_wtyczki} są już na domyślnym serwerze plików i~należą do pierwszego konta. Właściciel dodaje własną wtyczkę w~następujący sposób:
+\begin{enumerate}
+	\item W~widoku \textit{Plugins} wybrać \textit{Upload plugin}, podać nazwę, wskazać plik \texttt{.dll} i~pozostawić domyślny serwer plików.
+	\item Na stronie wtyczki, która się wtedy otworzy, opisać metody i~parametry. Z~opisów korzysta model podczas układania planu.
+	\item Zaznaczyć \textit{Configurable} przy parametrze, który ma być ustawiany osobno na każdym urządzeniu, a~\textit{Hidden} przy takim, którego model nie powinien widzieć.
+	\item Zapisać opisy i~zaznaczenia przyciskiem \textit{Save documentation}.
+\end{enumerate}
 
-Instalacja odbywa się na stronie urządzenia. Po wybraniu go w~widoku \textit{Clients} trzeba przejść do \textit{Plugins of this client} i~użyć przycisku \textit{Install} przy wtyczce. Stan \textit{Pending} oznacza, że urządzenie pobiera plik, a~\textit{Installed}, że wtyczka jest gotowa. Kod wtyczki działa z~uprawnieniami użytkownika urządzenia, dlatego należy instalować tylko wtyczki z~zaufanego źródła. Wtyczkę można też udostępnić innym kontom: na jej stronie, w~części \textit{Sharing}, wskazuje się użytkownika i~zatwierdza przyciskiem \textit{Grant access}.
+Aby zainstalować wtyczkę na urządzeniu:
+\begin{enumerate}
+	\item W~widoku \textit{Clients} wybrać urządzenie i~przejść do \textit{Plugins of this client}.
+	\item Na liście \textit{Available} użyć przycisku \textit{Install} przy wtyczce. Stan \textit{Pending} oznacza, że urządzenie jeszcze jej nie pobrało, a~\textit{Installed}, że wtyczka jest gotowa.
+	\item Ustalić, z~czego może korzystać model, i~wybrać \textit{Save settings}.
+\end{enumerate}
 
-Niepotrzebną wtyczkę usuwa z~urządzenia przycisk \textit{Uninstall}. Nowe wydanie własnej wtyczki urządzenie pobiera samo. Jeżeli wtyczka należy do innego konta, przy instalacji pojawia się spis zmian, a~nowe wydanie lub opisy zaczynają obowiązywać dopiero po wybraniu \textit{Update}.
+Kod wtyczki działa z~uprawnieniami użytkownika urządzenia, dlatego należy instalować tylko wtyczki z~zaufanego źródła. Zaraz po instalacji włączone są wszystkie metody, których parametry mają już wartości albo mogą je dostać od modelu. Metody, z~których model nie ma korzystać, trzeba więc wyłączyć przed dołączeniem urządzenia do grupy. Wyłączonej metody model w~ogóle nie otrzymuje.
 
-W~tym samym miejscu ustala się, z~czego może korzystać model (rysunek~\ref{fig:podrecznik_ustawienia}). Pokazana na rysunku przykładowa wtyczka symuluje oświetlenie i~nie łączy się z~żadnym sprzętem. Wyłączonej metody model w~ogóle nie otrzymuje. W~ustawieniach widać tylko parametry z~zaznaczeniem \textit{Configurable}. Do wyboru są trzy możliwości: wartość dobiera model (\textit{The model decides}), model dostaje wartość domyślną i~może ją zmienić (\textit{Default, the model may change it}) albo wartość jest stała i~niewidoczna dla modelu (\textit{Fixed, the model does not see it}). Jeżeli parametr jest też ukryty (\textit{hidden}), przyjmuje wartość z~kodu wtyczki, chyba że użytkownik poda własną, stałą. Zmiany zatwierdza \textit{Save settings}.
+Rysunek~\ref{fig:podrecznik_ustawienia} pokazuje ustawienia przykładowej wtyczki, która symuluje oświetlenie i~nie łączy się z~żadnym sprzętem. Widać w~nich tylko parametry z~zaznaczeniem \textit{Configurable}. Każdemu z~nich użytkownik nadaje jeden z~trybów:
+\begin{itemize}
+	\item \textit{The model decides}: wartość dobiera model;
+	\item \textit{Default, the model may change it}: model dostaje wartość domyślną i~może ją zmienić;
+	\item \textit{Fixed, the model does not see it}: wartość jest stała i~niewidoczna dla modelu;
+	\item \textit{Default in the code}: zastępuje pierwszy tryb przy parametrze ukrytym, który przyjmuje wtedy wartość z~kodu wtyczki.
+\end{itemize}
+Jeżeli kod nie podaje wartości ukrytego parametru, metoda jest niedostępna, dopóki użytkownik nie ustawi stałej.
 
 \begin{figure}[htbp]
 	\centering
@@ -38,20 +69,34 @@ W~tym samym miejscu ustala się, z~czego może korzystać model (rysunek~\ref{fi
 	\label{fig:podrecznik_ustawienia}
 \end{figure}
 
+Niepotrzebną wtyczkę usuwa z~urządzenia przycisk \textit{Uninstall}. Nowe wydanie własnej wtyczki urządzenie pobiera samo. Jeżeli wtyczka należy do innego konta, przy instalacji pojawia się spis zmian, a~nowe wydanie lub opisy zaczynają obowiązywać dopiero po wybraniu \textit{Update}.
+
+Wtyczkę można udostępnić innemu kontu na jej stronie, w~części \textit{Sharing}: wskazuje się użytkownika i~wybiera \textit{Grant access}. Udostępnienie cofają przyciski \textit{Revoke} i~\textit{Yes, revoke} przy nazwie konta. W~taki sam sposób udostępnia się cały serwer plików.
+
+Własny serwer plików, na którym działa program \texttt{Dara.Storage.Api}, dodaje się w~widoku \textit{Storage}, podając nazwę, adres i~klucz (\textit{Register server}). Jeżeli serwer ma adres prywatny, wcześniej musi go dopuścić administrator (podrozdział~\ref{sec:wdrozenie_utrzymanie}). Przycisk skanowania na stronie serwera dodaje wtyczki, których pliki umieszczono na nim bezpośrednio. Serwer plików można usunąć dopiero wtedy, gdy nie ma na nim wtyczek.
+
 \section{Utworzenie grupy i~wybór modelu}
 \label{sec:podrecznik_grupa}
-Polecenia wydaje się w~grupie, a~plan może obejmować tylko urządzenia, które do niej należą. Najpierw trzeba podać dane modelu językowego. W~widoku \textit{Account}, w~części \textit{Agent settings}, dodaje się klucz dostawcy (\textit{Add key}), a~następnie konfigurację z~nazwą modelu i~tym kluczem (\textit{Add configuration}). Dla modeli Gemini w~polu \textit{Provider} wpisuje się \texttt{google}, a~w~polu \textit{Model} na przykład \texttt{gemini-3.5-flash-lite}. Klucz do nich tworzy się w~serwisie Google AI Studio. Dostawca \texttt{openai} oznacza usługę OpenAI albo zgodny z~nią serwer, którego adres podaje się w~polu \textit{Endpoint}. Pole \textit{System prompt} pozwala dopisać własne wskazówki do instrukcji serwera. Z~klucza będą korzystać polecenia wszystkich członków grupy. Dalsze kroki to:
+Polecenia wydaje się w~grupie, a~plan może obejmować tylko urządzenia, które do niej należą. Zanim urządzenie dołączy do grupy, warto sprawdzić, które metody są na nim włączone. Każdy członek grupy może bowiem wydać polecenie, które ich użyje. Plan zatwierdza autor polecenia, a~właściciel urządzenia nie jest pytany o~zgodę. Kolejność czynności jest następująca:
 \begin{enumerate}
-	\item W~widoku \textit{Groups} wpisać nazwę i~wybrać \textit{Create group}. W~ustawieniach grupy (\textit{Settings}) znajdują się jej identyfikator (\textit{Group id}) i~kod dołączenia (\textit{Join code}).
-	\item W~tych samych ustawieniach wskazać konfigurację modelu i~wybrać \textit{Choose agent}.
+	\item W~widoku \textit{Account} otworzyć \textit{Agent settings} i~dodać klucz dostawcy modelu (\textit{Add key}). Dla modeli Gemini w~polu \textit{Provider} wpisuje się \texttt{google}, a~klucz tworzy się w~serwisie Google AI Studio.
+	\item Tam samo dodać konfigurację (\textit{Add configuration}) z~tym samym dostawcą i~kluczem oraz nazwą modelu, na przykład \texttt{gemini-3.5-flash-lite}.
+	\item W~widoku \textit{Groups} wpisać nazwę i~wybrać \textit{Create group}.
+	\item W~ustawieniach grupy (\textit{Settings}) wskazać konfigurację modelu i~wybrać \textit{Choose agent}. W~tym samym miejscu znajdują się identyfikator grupy (\textit{Group id}) i~kod dołączenia (\textit{Join code}).
 	\item W~oknie aplikacji konsolowej na urządzeniu wpisać \texttt{group join}, identyfikator grupy i~kod dołączenia, oddzielone spacjami.
 \end{enumerate}
 
-Inna osoba, która ma już konto na tym serwerze, dodaje do grupy swoje urządzenie tym samym poleceniem \texttt{group join}, wpisanym na tym urządzeniu. Może też dołączyć w~panelu: w~widoku \textit{Groups} podaje identyfikator i~kod, a~następnie wybiera \textit{Join group}. Sam panel nie wnosi do grupy żadnych funkcji, ale pozwala pisać wiadomości i~wydawać polecenia. Od chwili dołączenia każdy członek grupy może wydać polecenie, które używa funkcji włączonych na urządzeniach pozostałych. Plan zatwierdza autor polecenia, a~właściciel urządzenia nie jest pytany o~zgodę. Kto udostępnia swoje urządzenie, powinien więc wcześniej wyłączyć metody, z~których inni nie mają korzystać. Kod dołączenia warto przekazywać tylko zaufanym osobom. Jeżeli trafił w~niepowołane ręce, właściciel grupy tworzy nowy przyciskiem \textit{New join code}. Może też usunąć członka (\textit{Remove}), a~każdy inny członek może sam opuścić grupę (\textit{Leave group}). Oba zdarzenia widać w~rozmowie grupy. Nazwę grupy zmienia przycisk \textit{Rename}, a~całą grupę wraz z~wiadomościami usuwa \textit{Delete group}.
+Z~klucza korzystają polecenia wszystkich członków grupy, więc za każde z~nich płaci właściciel konfiguracji. Warto dlatego ustawić u~dostawcy limit wydatków. Zużycie tokenów pokazuje część \textit{Token usage}. Dostawca \texttt{openai} oznacza usługę OpenAI albo zgodny z~nią serwer, którego adres podaje się w~polu \textit{Endpoint}. Serwer modelu w~sieci lokalnej musi wcześniej dopuścić administrator (podrozdział~\ref{sec:wdrozenie_utrzymanie}). Pole \textit{System prompt} pozwala dopisać własne wskazówki do instrukcji serwera.
+
+Grupę najlepiej utworzyć w~panelu, ponieważ jej właścicielem jest program, w~którym powstała. Grupa założona poleceniem \texttt{group create} należałaby do urządzenia i~straciłaby właściciela, gdyby odebrano mu dostęp.
+
+Inna osoba, która ma już konto na tym serwerze, dodaje do grupy swoje urządzenie tym samym poleceniem \texttt{group join}, wpisanym na tym urządzeniu. Może też dołączyć w~panelu: w~widoku \textit{Groups} podaje identyfikator i~kod, a~następnie wybiera \textit{Join group}. Sam panel nie wnosi do grupy żadnych funkcji, ale pozwala pisać wiadomości i~wydawać polecenia.
+
+Kod dołączenia warto przekazywać tylko zaufanym osobom. Jeżeli trafił w~niepowołane ręce, właściciel grupy tworzy nowy przyciskiem \textit{New join code}. Może też usunąć członka (\textit{Remove}), a~każdy inny członek może sam opuścić grupę (\textit{Leave group}). Oba zdarzenia widać w~rozmowie grupy. Nazwę grupy zmienia przycisk \textit{Rename}. Przycisk \textit{Delete group} zamyka grupę dla wszystkich członków i~nie można tego cofnąć. Jej wiadomości, przebiegi i~wyniki przestają być widoczne, ale pozostają w~bazie danych serwera.
 
 \section{Polecenie i~decyzja o~planie}
 \label{sec:podrecznik_polecenie}
-Strona grupy ma dwie karty. Wiadomości z~karty \textit{Chat} trafiają tylko do członków grupy, a~tekst wysłany z~karty \textit{Agent} jest poleceniem dla modelu. Model nie zna wcześniejszych poleceń, więc każde musi być zrozumiałe samo. Po wysłaniu polecenia przyciskiem \textit{Send} pod jego treścią pojawia się plan (rysunek~\ref{fig:podrecznik_plan}). Stan \textit{Waiting for approval} oznacza, że nic nie zostało jeszcze wykonane.
+Strona grupy ma dwie karty. Wiadomości z~karty \textit{Chat} trafiają tylko do członków grupy, a~tekst wysłany z~karty \textit{Agent} jest poleceniem dla modelu. Model nie zna wcześniejszych poleceń, więc każde musi być zrozumiałe samo. Plan może użyć tylko tych urządzeń, które w~chwili wysłania polecenia są w~stanie \textit{Connected}. Po wysłaniu polecenia przyciskiem \textit{Send} pod jego treścią pojawia się plan (rysunek~\ref{fig:podrecznik_plan}). Stan \textit{Waiting for approval} oznacza, że nic nie zostało jeszcze wykonane.
 
 \begin{figure}[htbp]
 	\centering
@@ -60,11 +105,11 @@ Strona grupy ma dwie karty. Wiadomości z~karty \textit{Chat} trafiają tylko do
 	\label{fig:podrecznik_plan}
 \end{figure}
 
-Każdy krok zawiera nazwę urządzenia i~metody, a~po rozwinięciu \textit{Planned arguments} także wartości, które zostaną do niej przekazane. Zapis \texttt{\{\{result:1\}\}} zostanie zastąpiony wynikiem pierwszego kroku. Przed podjęciem decyzji warto sprawdzić zwłaszcza urządzenia i~argumenty. Decyzję podejmuje autor polecenia:
+Każdy krok zawiera nazwę urządzenia i~metody, a~pod napisem \textit{Planned arguments} wartości, które zostaną do niej przekazane. Zapis \texttt{\{\{result:1\}\}} zostanie zastąpiony wynikiem pierwszego kroku. Przed podjęciem decyzji warto sprawdzić zwłaszcza urządzenia i~argumenty. Decyzję podejmuje autor polecenia:
 \begin{itemize}
-	\item \textit{Approve} uruchamia wykonywanie kroków po kolei,
-	\item \textit{Reject} odrzuca plan; przebieg otrzymuje stan \textit{Rejected}, a~żaden krok nie zostaje wykonany,
-	\item \textit{Cancel} kończy przebieg, gdy użytkownik potwierdzi to przyciskiem \textit{Yes, cancel}: następne kroki nie zostaną wykonane, a~funkcja, która już działa na urządzeniu, dostaje prośbę o~przerwanie. Nie każda wtyczka na nią reaguje, więc część skutków może pozostać.
+	\item \textit{Approve} uruchamia wykonywanie kroków po kolei;
+	\item \textit{Reject} odrzuca plan: przebieg otrzymuje stan \textit{Rejected}, a~żaden krok nie zostaje wykonany;
+	\item \textit{Cancel} kończy przebieg, gdy użytkownik potwierdzi to przyciskiem \textit{Yes, cancel}. Następne kroki nie zostaną wykonane, a~funkcja, która już działa na urządzeniu, dostaje prośbę o~przerwanie. Nie każda wtyczka na nią reaguje, więc część skutków może pozostać.
 \end{itemize}
 
 Plan może czekać na decyzję dowolnie długo. Odrzuconego planu nie można poprawić. Należy wysłać nowe polecenie, sformułowane dokładniej. Odpowiedź i~wyniki kroków zobaczą oprócz autora także właściciel grupy i~członkowie, których urządzenia miały w~chwili wysłania polecenia włączone funkcje.
@@ -76,20 +121,50 @@ Stany kroków zmieniają się w~panelu na bieżąco. Po ostatnim z~nich pod plan
 \begin{figure}[htbp]
 	\centering
 	\includegraphics[width=0.8\textwidth]{figures/run-completed.png}
-	\caption{Zakończony przebieg: polecenie, odpowiedź i~trzy wykonane kroki}
+	\caption{Zakończony przebieg: polecenie, odpowiedź i~trzy wykonane kroki (plan z~programu testowego)}
 	\label{fig:podrecznik_wynik}
 \end{figure}
 
 \begin{figure}[htbp]
 	\centering
 	\includegraphics[width=0.9\textwidth]{figures/device-console.png}
-	\caption{Aplikacja konsolowa urządzenia podczas wykonywania pierwszego kroku planu}
+	\caption{Aplikacja konsolowa urządzenia po wykonaniu pierwszego kroku planu}
 	\label{fig:podrecznik_konsola}
 \end{figure}
 
+\section{Typowe problemy}
+\label{sec:podrecznik_problemy}
+Tabela~\ref{tab:podrecznik_problemy} zestawia sytuacje, w~których użytkownik może sam ustalić przyczynę i~ją usunąć.
+
+\begin{table}[htbp]
+	\centering
+	\small
+	\caption{Komunikaty i~sytuacje wymagające reakcji użytkownika}
+	\label{tab:podrecznik_problemy}
+	\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash\hsize=0.95\hsize}X>{\raggedright\arraybackslash\hsize=0.9\hsize}X>{\raggedright\arraybackslash\hsize=1.15\hsize}X@{}}
+		\toprule
+		\textbf{Co widać} & \textbf{Przyczyna} & \textbf{Co zrobić} \\
+		\midrule
+		\textit{The code is wrong or expired} & kod rejestracji został już użyty lub minęło 10 minut & utworzyć nowy kod w~widoku \textit{Clients} \\
+		\textit{Too many attempts} & wyczerpany limit prób logowania, kodów lub poleceń & odczekać podany czas, najwyżej minutę \\
+		wtyczka długo w~stanie \textit{Pending} & urządzenie nie jest połączone & uruchomić na nim aplikację konsolową \\
+		\textit{Choose an agent configuration in the group settings first} & grupa nie ma wybranego modelu & właściciel grupy wybiera konfigurację (\textit{Choose agent}) \\
+		\textit{the model provider refused the api key} & błędny lub unieważniony klucz dostawcy & zmienić klucz w~\textit{Agent settings} \\
+		\textit{the model provider refused the request because of its limits} & wyczerpany limit konta u~dostawcy & odczekać lub zwiększyć limit u~dostawcy \\
+		\textit{the model did not finish the plan within 60 s} albo \textit{4 responses} & model nie zdążył ułożyć poprawnego planu & powtórzyć polecenie lub podzielić je na prostsze \\
+		\textit{The agent still plans your earlier prompts} & trzy polecenia tego autora czekają na plan & poczekać na plan albo anulować przebieg \\
+		plan pomija urządzenie & urządzenie było odłączone, nie należy do grupy lub ma wyłączoną metodę & sprawdzić stan urządzenia, członków grupy i~ustawienia wtyczki, a~potem wysłać polecenie ponownie \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
 \section{Odebranie dostępu urządzeniu}
 \label{sec:podrecznik_odwolanie}
-Urządzeniu zgubionemu, sprzedanemu lub nieużywanemu należy odebrać dostęp do konta. Na jego stronie w~widoku \textit{Clients} służy do tego przycisk \textit{Revoke client}, a~potem \textit{Yes, revoke}. Urządzenie zostaje rozłączone i~nie może się ponownie zalogować. Operacji nie można cofnąć: aby wrócić do korzystania z~urządzenia, trzeba je zarejestrować od nowa. Na liście urządzeń takich nie widać, dopóki nie zaznaczy się \textit{Show revoked}. Jeżeli urządzenie jest właścicielem grupy, panel ostrzega o~tym przed potwierdzeniem. Grupę należy wtedy najpierw usunąć i~założyć od nowa z~innego urządzenia albo z~panelu, ponieważ grupy bez właściciela nie można zmienić ani usunąć.
+Urządzeniu zgubionemu, sprzedanemu lub nieużywanemu należy odebrać dostęp do konta. Na jego stronie w~widoku \textit{Clients} służy do tego przycisk \textit{Revoke client}, a~potem \textit{Yes, revoke}. Urządzenie zostaje rozłączone i~nie może się ponownie zalogować. Operacji nie można cofnąć: aby wrócić do korzystania z~urządzenia, trzeba je zarejestrować od nowa. Na liście urządzeń takich nie widać, dopóki nie zaznaczy się \textit{Show revoked}.
+
+Jeżeli urządzenie jest właścicielem grupy, panel ostrzega o~tym przed potwierdzeniem, ponieważ grupy bez właściciela nie można zmienić ani usunąć. Taką grupę należy najpierw usunąć w~imieniu urządzenia. Służy do tego przycisk \textit{Control this client} na jego stronie. Panel działa wtedy tak, jakby był tym urządzeniem: pokazuje jego grupy i~pozwala nimi zarządzać. Do zwykłej pracy wraca się przyciskiem \textit{Stop acting as this client}.
+
+Urządzenia, na którym tylko przepadło zapisane logowanie, nie trzeba usuwać. Przycisk \textit{Create login code} tworzy jednorazowy kod, który podany aplikacji w~parametrze \texttt{-{}-login-code} loguje ją jako to samo urządzenie.
 
 \section{Polecenia aplikacji konsolowej}
 \label{sec:podrecznik_konsola}
@@ -124,7 +199,9 @@ Aplikacja konsolowa pozwala bez otwierania przeglądarki zarządzać wtyczkami u
 \label{sec:wlasna_wtyczka}
 Do przygotowania wtyczki wystarczy .NET SDK w~wersji 10 lub nowszej. Kod systemu Dara nie jest do tego potrzebny. Najpierw tworzy się projekt biblioteki dla platformy .NET~10:
 
-\noindent\texttt{dotnet new classlib -n MojaWtyczka -f net10.0}
+\begin{polecenie}
+dotnet new classlib -n MojaWtyczka -f net10.0
+\end{polecenie}
 
 Plik \texttt{Class1.cs} należy zastąpić klasą z~co najmniej jedną metodą publiczną. Przykład z~listingu~\ref{lst:wlasna_wtyczka} przelicza temperaturę. Atrybut \texttt{Range} jest opcjonalny i~podaje modelowi dozwolony zakres.
 
@@ -140,6 +217,18 @@ public class Temperature
 }
 \end{lstlisting}
 
-Polecenie \texttt{dotnet build -c Release}, wydane w~folderze projektu, tworzy plik \texttt{MojaWtyczka.dll} w~folderze \texttt{bin/Release/net10.0}. Tylko ten plik przesyła się w~panelu (podrozdział~\ref{sec:podrecznik_wtyczka}). Po dodaniu opisu metody i~instalacji na urządzeniu funkcja jest gotowa do użycia w~grupie.
+W~folderze projektu wydaje się następnie polecenie:
 
-Klasa musi być publiczna i~mieć konstruktor bez parametrów. Metody nie mogą być przeciążone, a~ich parametry muszą mieć typy wymienione w~podrozdziale~\ref{subsec:rejestracja_wtyczek}. Wtyczka nie może odwoływać się do pakietów NuGet ani innych bibliotek spoza .NET. Jeżeli serwer odrzuci plik, panel wymieni wszystkie znalezione problemy.
+\begin{polecenie}
+dotnet build -c Release
+\end{polecenie}
+
+Tworzy ono w~folderze \texttt{bin/Release/net10.0} plik \texttt{MojaWtyczka.dll}. Tylko ten plik przesyła się w~panelu (podrozdział~\ref{sec:podrecznik_wtyczka}). Po dodaniu opisu metody i~instalacji na urządzeniu funkcja jest gotowa do użycia w~grupie.
+
+Opisy można też przygotować wcześniej w~pliku JSON, tak jak we wtyczkach przykładowych. Jego nazwa składa się z~nazwy wtyczki i~końcówki \texttt{.documentation.json}. Serwer odczytuje go podczas skanowania serwera plików, gdy leży obok pliku \texttt{.dll}. Aplikacja konsolowa przesyła oba pliki naraz:
+
+\begin{polecenie}
+plugin add MojaWtyczka.dll --docs MojaWtyczka.documentation.json
+\end{polecenie}
+
+Klasa musi być publiczna i~mieć konstruktor bez parametrów. Metody nie mogą być przeciążone, a~ich parametry muszą mieć typy wymienione w~podrozdziale~\ref{subsec:rejestracja_wtyczek}. Wynik może mieć dowolny typ, który da się zapisać w~formacie JSON, a~po zapisaniu może zajmować najwyżej 256~KB. Wtyczka nie może odwoływać się do pakietów NuGet ani innych bibliotek spoza .NET. Jeżeli serwer odrzuci plik, panel wymieni wszystkie znalezione problemy.
