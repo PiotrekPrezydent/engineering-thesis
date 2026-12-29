@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   build-and-test:
-    # windows, because the tests of the database use SQL Server LocalDB; where it is missing they are skipped
+    # windows, because the tests of the database use SQL Server LocalDB; an image without it fails the run
     runs-on: windows-2025
     timeout-minutes: 30
     defaults:

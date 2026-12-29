@@ -8,7 +8,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Dara.Database.IntegrationTests.SqlServer;
 
 // an instance of SQL Server LocalDB only for these tests, made before the first test and deleted after the last one; the
-// instances of the developer are never touched. Without LocalDB the tests are skipped
+// instances of the developer are never touched. Without LocalDB the tests are skipped, but not in CI: its green run promises
+// that they passed
 public sealed class LocalDbInstance : IAsyncLifetime
 {
     private const string Name = "DaraTests";
@@ -26,6 +27,9 @@ public sealed class LocalDbInstance : IAsyncLifetime
     private readonly string _folder = Path.Combine(Path.GetTempPath(), $"dara-tests-database-{Guid.NewGuid():N}");
     private readonly ConcurrentDictionary<ModuleSchema, Lazy<Task<string>>> _migrated = new();
     private readonly SemaphoreSlim _creating = new(1);
+    // GitHub Actions sets it, like most other services
+    private static bool IsCi => Environment.GetEnvironmentVariable("CI") == "true";
+
     private FileStream? _onlyRun;
     private string? _skipReason;
 
@@ -34,6 +38,8 @@ public sealed class LocalDbInstance : IAsyncLifetime
         if (!await LocalDbCommand.IsInstalledAsync())
         {
             _skipReason = "SQL Server LocalDB is not installed (no program sqllocaldb), so nothing checks the database here";
+            if (IsCi)
+                throw new InvalidOperationException(_skipReason);
             return;
         }
 
