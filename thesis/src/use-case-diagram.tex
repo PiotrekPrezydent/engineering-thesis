@@ -41,7 +41,7 @@
   \draw ($(model) + (-0.35, 0)$) -- (plan.east);
 
   \draw[dep] (prompt) -- node[rel] {«include»} (plan);
-  \draw[dep] (decide) -- node[rel] {«extend»} (prompt);
-  \draw[dep] (run) -- node[rel] {«extend»} (decide);
+  \draw[dep] (decide) -- node[rel, align=center] {«extend»\\{}[plan zawiera wywołania]} (prompt);
+  \draw[dep] (run) -- node[rel, align=center] {«extend»\\{}[zatwierdzony]} (decide);
 \end{tikzpicture}
 \end{document}

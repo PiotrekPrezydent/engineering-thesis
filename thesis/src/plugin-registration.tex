@@ -8,7 +8,7 @@
     module/.style={frame, inner sep=8pt},
     module name/.style={font=\scriptsize\itshape}]
   \node[outside] (panel) at (0, 0) {Panel\\właściciela};
-  \node[part] (reader) at (3.9, 0) {Odczyt\\metadanych};
+  \node[part] (reader) at (3.9, 0) {Kontrola pliku\\odczyt metadanych};
   \node[part] (release) at (7.9, 0) {Wydanie\\skrót, lista metod};
   \node[outside] (files) at (12.7, 0) {Serwer plików};
 
@@ -23,6 +23,7 @@
 
   \draw[flow] (panel) -- node[tag, above, fill=none] {1. plik} (panel -| plugins.west) -- (reader);
   \draw[flow] (reader) -- node[tag, above, fill=none] {2. opis} (release);
+  \draw[flow] (reader) -- ++(0, -1.35) -| node[tag, pos=0.37, below, fill=none] {plik odrzucony} ([xshift=4mm]panel.south);
   \draw[flow] (release) -- (files);
   \draw[flow] (release) -- node[tag, fill=fillsoft] {4. wydanie docelowe} (installation);
   \draw[flow] ([yshift=1.5mm]installation.east) -- ([yshift=1.5mm]device.west);

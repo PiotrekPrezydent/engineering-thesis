@@ -41,6 +41,6 @@
   \node[soft, minimum width=29mm] (storage) at (12.1, 0) {\textbf{Serwer plików}\\\scriptsize pliki wtyczek};
   \node[soft, minimum width=29mm] (llm) at (12.1, -3.7) {\textbf{Model językowy}\\\scriptsize usługa dostawcy};
   \draw[flow] (plugins) -- node[above, font=\scriptsize, inner sep=2pt, pos=0.62] {HTTP} (storage);
-  \draw[flow] ($(groups.south) + (1.02, 0)$) |- node[above, font=\scriptsize, inner sep=2pt, pos=0.8] {HTTP} (llm);
+  \draw[flow] (groups.east) -- ++(0.2, 0) |- node[above, font=\scriptsize, inner sep=2pt, pos=0.8] {HTTP} (llm);
 \end{tikzpicture}
 \end{document}

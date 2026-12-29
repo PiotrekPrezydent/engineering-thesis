@@ -3,13 +3,14 @@
 \usetikzlibrary{patterns.meta}
 
 % Dane: data/plans/analysis/classes.csv, klasy planów nadane przez program pomiarowy, po 40 prób w wierszu.
+% Klasa step_count to tutaj zawsze zbędny krok: w żadnym z tych planów nie brakuje kroku oczekiwanego.
 % Klasy bez żadnej próby (przekroczony czas, zła funkcja) nie mają pola.
 \begin{document}
 \begin{tikzpicture}[
-  ok/.style={draw=ink, fill=fillmain}, count/.style={draw=ink, fill=ink!35}, arg/.style={draw=ink, fill=white},
+  ok/.style={draw=ink, fill=ink!30}, count/.style={draw=ink, pattern={Dots[distance=2.6pt, radius=0.45pt]}, pattern color=ink}, arg/.style={draw=ink, fill=white},
   dev/.style={draw=ink, fill=ink!85, text=white},
   none/.style={draw=ink, pattern={Lines[angle=45, distance=2.2pt, line width=0.4pt]}, pattern color=ink},
-  num/.style={font=\scriptsize, inner sep=1pt}, lab/.style={anchor=east, font=\footnotesize}, model/.style={rotate=90, font=\footnotesize\bfseries},
+  num/.style={font=\scriptsize, inner sep=1pt, text=ink, fill=white}, lab/.style={anchor=east, font=\footnotesize}, model/.style={rotate=90, font=\footnotesize\bfseries},
 ]
 \node[lab] at (-2mm,-2.5mm) {A, jedno wywołanie};
 \draw[ok] (0.0mm,0mm) rectangle (75.4mm,-5mm) node[num, midway] {29};
@@ -27,10 +28,10 @@
 \draw[count] (46.8mm,-21mm) rectangle (85.8mm,-26mm) node[num, midway] {15};
 \draw[arg] (85.8mm,-21mm) rectangle (88.4mm,-26mm) node[num, midway] {1};
 \draw[dev] (88.4mm,-21mm) rectangle (104.0mm,-26mm) node[num, midway] {6};
-\node[lab] at (-2mm,-30.5mm) {E, brak funkcji};
+\node[lab] at (-2mm,-30.5mm) {E, bez wywołania};
 \draw[ok] (0.0mm,-28mm) rectangle (93.6mm,-33mm) node[num, midway] {36};
 \draw[count] (93.6mm,-28mm) rectangle (104.0mm,-33mm) node[num, midway] {4};
-\node[model] at (-41mm,-16.5mm) {Gemini~3.5};
+\node[model] at (-41mm,-16.5mm) {3.5 Flash-Lite};
 \node[lab] at (-2mm,-41.5mm) {A, jedno wywołanie};
 \draw[ok] (0.0mm,-39mm) rectangle (78.0mm,-44mm) node[num, midway] {30};
 \draw[arg] (78.0mm,-39mm) rectangle (104.0mm,-44mm) node[num, midway] {10};
@@ -39,20 +40,20 @@
 \node[lab] at (-2mm,-55.5mm) {C, zależne od wyniku};
 \draw[ok] (0.0mm,-53mm) rectangle (75.4mm,-58mm) node[num, midway] {29};
 \draw[arg] (75.4mm,-53mm) rectangle (80.6mm,-58mm) node[num, midway] {2};
-\draw[none] (80.6mm,-53mm) rectangle (104.0mm,-58mm) node[num, midway, fill=white] {9};
+\draw[none] (80.6mm,-53mm) rectangle (104.0mm,-58mm) node[num, midway] {9};
 \node[lab] at (-2mm,-62.5mm) {D, wybór urządzenia};
 \draw[ok] (0.0mm,-60mm) rectangle (52.0mm,-65mm) node[num, midway] {20};
 \draw[count] (52.0mm,-60mm) rectangle (104.0mm,-65mm) node[num, midway] {20};
-\node[lab] at (-2mm,-69.5mm) {E, brak funkcji};
+\node[lab] at (-2mm,-69.5mm) {E, bez wywołania};
 \draw[ok] (0.0mm,-67mm) rectangle (75.4mm,-72mm) node[num, midway] {29};
 \draw[count] (75.4mm,-67mm) rectangle (104.0mm,-72mm) node[num, midway] {11};
-\node[model] at (-41mm,-55.5mm) {Gemini~3.1};
+\node[model] at (-41mm,-55.5mm) {3.1 Flash-Lite};
 \begin{scope}[yshift=-80mm]
 \draw[ok] (-41mm,0) rectangle ++(4mm,-3mm); \node[anchor=west, font=\scriptsize] at (-36.5mm,-1.5mm) {zgodny z~kluczem};
-\draw[count] (-13mm,0) rectangle ++(4mm,-3mm); \node[anchor=west, font=\scriptsize] at (-8.5mm,-1.5mm) {zbędny lub brakujący krok};
-\draw[arg] (32mm,0) rectangle ++(4mm,-3mm); \node[anchor=west, font=\scriptsize] at (36.5mm,-1.5mm) {zły argument};
-\draw[dev] (59mm,0) rectangle ++(4mm,-3mm); \node[anchor=west, font=\scriptsize] at (63.5mm,-1.5mm) {złe urządzenie};
-\draw[none] (87mm,0) rectangle ++(4mm,-3mm); \node[anchor=west, font=\scriptsize] at (91.5mm,-1.5mm) {brak planu};
+\draw[count] (-10mm,0) rectangle ++(4mm,-3mm); \node[anchor=west, font=\scriptsize] at (-5.5mm,-1.5mm) {zbędny krok};
+\draw[arg] (18mm,0) rectangle ++(4mm,-3mm); \node[anchor=west, font=\scriptsize] at (22.5mm,-1.5mm) {zły argument};
+\draw[dev] (48mm,0) rectangle ++(4mm,-3mm); \node[anchor=west, font=\scriptsize] at (52.5mm,-1.5mm) {złe urządzenie};
+\draw[none] (81mm,0) rectangle ++(4mm,-3mm); \node[anchor=west, font=\scriptsize] at (85.5mm,-1.5mm) {brak planu};
 \end{scope}
 \end{tikzpicture}
 \end{document}
