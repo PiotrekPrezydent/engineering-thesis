@@ -1,0 +1,24 @@
+{
+  "methods": [
+    {
+      "methodKey": "Lamp.Toggle",
+      "description": "Turns the lamp on or off",
+      "parameters": [
+        { "parameterName": "on", "description": "true turns the lamp on, false turns it off", "isConfigurable": true, "isHidden": false }
+      ]
+    },
+    {
+      "methodKey": "Lamp.Slow",
+      "description": "A slow task that writes to a file when it starts and when it ends",
+      "parameters": [
+        { "parameterName": "seconds", "description": "How long the task takes", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "file", "description": "Path of the file", "isConfigurable": false, "isHidden": false }
+      ]
+    },
+    {
+      "methodKey": "Lamp.Broken",
+      "description": "Always ends with an error",
+      "parameters": []
+    }
+  ]
+}

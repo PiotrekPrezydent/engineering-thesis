@@ -52,6 +52,9 @@ export async function newDevice(user, name, { isolated = false } = {}) {
 
 export async function newGroup() {
   const { groupId, joinCode } = await send('admin', 'POST', '/groups', { name: `Scenario ${start} ${nextNumber()}` });
+  // the rights of the owner reach the module of permissions a moment later, until then the server answers 404
+  const ready = await until(async () => !(await request('admin', 'GET', `/groups/${groupId}`)).refused, 15000);
+  if (!ready) throw new Error('the owner has no access to the new group');
   await send('admin', 'PUT', `/groups/${groupId}/agent`, { agentConfigurationId: configurationId });
   return { id: groupId, code: joinCode };
 }
@@ -119,7 +122,7 @@ export async function prompt(group, text) {
 export async function planned(runId) {
   const run = await until(async () => {
     const answer = await request('admin', 'GET', `/agent-runs/${runId}`); // 404 until the access to the new run is given
-    return answer.json?.status && answer.json.status !== 'PlanGenerating' ? answer.json : null;
+    return answer.status === 200 && answer.json.status !== 'PlanGenerating' ? answer.json : null;
   }, 120000);
   if (!run) throw new NoPlanError('no plan in two minutes');
   return run;

@@ -26,7 +26,8 @@ export const pluginScenarios = [
       const lamp = await addPlugin(plugin('Lamp'), 'Lamp');
       check('the plugin is on the list of its owner', !!lamp.id, lamp.answer.status);
       const { methods } = await send('admin', 'GET', `/plugins/${lamp.id}`);
-      check('its functions are visible', methods.length === 3, methods.map(method => method.key).join(', '));
+      check('its functions and descriptions are visible', methods.length === 3 && methods.every(method => method.description),
+        methods.map(method => `${method.key}: ${method.description}`).join(', '));
       check('the server was not restarted', api().exitCode === null && server() === before, server());
     },
   },
@@ -36,8 +37,8 @@ export const pluginScenarios = [
       const before = server();
       const { device, group, lamp } = await newLampGroup();
       const release = (await send('admin', 'GET', `/plugins/${lamp.id}`)).releases[0];
-      const file = device.files().find(name => name.endsWith('Lamp.dll'));
-      check('the device has the file of the release', !!file && hashOf(file) === release.hash.toLowerCase());
+      const hashes = device.files().filter(name => name.endsWith('.dll')).map(hashOf);
+      check('the device has the file of the release', hashes.includes(release.hash.toLowerCase()));
       const end = await approveAndWait(await plan(group, only(device, 'Lamp.Toggle', { on: true })));
       check('the run is completed with the result of the plugin',
         end.status === 'Completed' && end.steps[0].resultJson.includes('lamp on (release 1)'), describe(end));

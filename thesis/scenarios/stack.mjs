@@ -157,6 +157,8 @@ export async function upload(user, url, file, name) {
   form.append(forms[user].formFieldName, forms[user].requestToken);
   if (name) form.append('name', name);
   form.append('file', new Blob([fs.readFileSync(file)]), path.basename(file));
+  const documentation = file.replace(/\.dll$/, '.documentation.json');
+  if (fs.existsSync(documentation)) form.append('documentation', fs.readFileSync(documentation, 'utf8'));
   return request(user, 'POST', url, form);
 }
 
