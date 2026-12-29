@@ -2,20 +2,19 @@ using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
-using Dara.MigrationService.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dara.MigrationService.Queues;
 
-// puts the parked messages of the four modules back into their queues; the api may run meanwhile: its workers skip
+// puts the parked messages of the modules back into their queues; the api may run meanwhile: its workers skip
 // parked messages and notice the returned ones after their idle time at the latest
 public static class ParkedMessages
 {
     // the number of returned messages; each one is logged with the reason it was parked for
-    public static async Task<int> RetryAsync(ModuleContexts contexts, ILogger logger, CancellationToken ct)
+    public static async Task<int> RetryAsync(IReadOnlyList<DbContext> modules, ILogger logger, CancellationToken ct)
     {
         var returned = 0;
-        foreach (var context in contexts.All)
+        foreach (var context in modules)
         {
             var database = context.Database.GetDbConnection().Database;
             returned += await RetryAsync<OutboxMessage>(context, m => (m.Type, m.Id), database, "outbox", logger, ct);

@@ -76,7 +76,7 @@ catch (Exception exception)
 
 async Task<int> RetryParkedAsync(ModuleContexts contexts)
 {
-    var returned = await ParkedMessages.RetryAsync(contexts, logger, cancellationToken);
+    var returned = await ParkedMessages.RetryAsync(contexts.All, logger, cancellationToken);
     logger.LogInformation("{Count} parked message(s) put back into their queues", returned);
     return 0;
 }
@@ -119,7 +119,8 @@ async Task<int> MigrateAndSeedAsync(ModuleContexts contexts)
     if (defaultSeed is null || keys is null || problems.Count > 0)
         return Refused(string.Join(Environment.NewLine, problems));
 
-    if ((run.Reset || seeder is not null) && !run.Force && RefusalOf(contexts) is { } refusal)
+    var environment = host.Services.GetRequiredService<IHostEnvironment>().EnvironmentName;
+    if (DeveloperMachine.RefusalOf(run, environment, contexts.All.Select(c => c.Database.GetDbConnection())) is { } refusal)
         return Refused(refusal);
 
     foreach (var context in contexts.All)
@@ -157,19 +158,6 @@ async Task<int> MigrateAndSeedAsync(ModuleContexts contexts)
     logger.LogInformation("Seeded the account {Login} with the default file storage server{Data}", serverAdmin.Login,
         seeder is null ? "" : $" and the seed data {seeder.Name}");
     return 0;
-}
-
-// --reset drops the databases and --seed adds accounts with a known password: both are for the machine of a developer
-string? RefusalOf(ModuleContexts contexts)
-{
-    var environment = host.Services.GetRequiredService<IHostEnvironment>();
-    if (!environment.IsDevelopment())
-        return $"--reset and --seed run only in the environment Development, not in {environment.EnvironmentName} (--force runs them anyway)";
-
-    var remote = contexts.All.Select(c => c.Database.GetDbConnection()).FirstOrDefault(c => !LocalServer.Is(c.DataSource));
-    return remote is null
-        ? null
-        : $"--reset and --seed run only on a server of this machine, not on {remote.DataSource} of {remote.Database} (--force runs them anyway)";
 }
 
 static int Refused(string problem)

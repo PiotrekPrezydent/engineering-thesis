@@ -4,6 +4,7 @@ using Dara.BuildingBlocks.Integration.AccessControl;
 using Dara.Database.IntegrationTests.Groups;
 using Dara.Database.IntegrationTests.Hosting;
 using Dara.Database.IntegrationTests.SqlServer;
+using Dara.MigrationService.Queues;
 using Dara.Modules.Groups.Domain.Groups;
 using Dara.Modules.Groups.Integration.Groups;
 using Dara.Testing;
@@ -78,6 +79,32 @@ public class MessageQueueTests(LocalDbInstance server)
         await WaitForTypesAsync(module, "InboxMessages", ["pending"]);
         Assert.Equal([["pending"]], await ReadTypesAsync(module, "OutboxMessages"));
         await cleaner.StopAsync(CancellationToken.None);
+    }
+
+    // --retry-parked: a command that ran already must not run again, and a message that waits keeps its attempts
+    [Fact]
+    public async Task OnlyParkedMessagesGoBackToTheirQueues()
+    {
+        await using var module = await SqlModule.CreateAsync(server, ModuleSchema.Groups);
+        string[] tables = ["OutboxMessages", "InternalCommands", "InboxMessages"];
+        foreach (var table in tables)
+        {
+            await AddMessageAsync(module, table, "parked", null);
+            await AddMessageAsync(module, table, "pending", null);
+            await AddMessageAsync(module, table, "processed", Now);
+            await module.Database.ExecuteAsync($"UPDATE {table} SET Attempts = 3");
+            await module.Database.ExecuteAsync($"UPDATE {table} SET ParkedAt = '2026-01-02' WHERE Type = 'parked'");
+        }
+
+        await using var context = module.Database.NewContext();
+        var returned = await ParkedMessages.RetryAsync([context], NullLogger.Instance, TestContext.Current.CancellationToken);
+
+        Assert.Equal(3, returned);
+        foreach (var table in tables)
+        {
+            Assert.Equal([["parked", "0"], ["pending", "3"]], await module.Database.ReadAsync(
+                $"SELECT Type, Attempts FROM {table} WHERE ProcessedDate IS NULL AND ParkedAt IS NULL ORDER BY Type"));
+        }
     }
 
     private static async Task<ProcessedMessagesCleaner> StartCleanerAsync(SqlModule module, TimeProvider clock)
