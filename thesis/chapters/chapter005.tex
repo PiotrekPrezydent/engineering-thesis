@@ -32,14 +32,15 @@ Sprzęt, oprogramowanie i~konfigurację, bez których pomiaru nie da się oceni�
 		Sieć & wszystkie procesy na jednym komputerze, interfejs pętli zwrotnej \\
 		Modele językowe & Gemini~3.5 Flash-Lite i~Gemini~3.1 Flash-Lite w~darmowym planie dostawcy; temperatury ani innych ustawień losowości serwer nie podaje, więc obowiązują domyślne \\
 		Ustawienia zmienione na czas pomiarów & limity kodów i~poleceń: 100~000 na minutę, limit prób logowania: 1000 na minutę, dziennik od poziomu \texttt{Warning} \\
-		Wersja kodu: testy, scenariusze, ocena planów & \texttt{16c721b0} z~27~grudnia 2026 roku \\
+		Wersja kodu: testy, ocena planów & \texttt{16c721b0} z~27~grudnia 2026 roku \\
 		Wersja kodu: pomiar rozgłaszania & \texttt{ceb536a1} z~27~grudnia 2026 roku \\
+		Wersja kodu: scenariusze & \texttt{6a295d90} z~29~grudnia 2026 roku \\
 		Wyniki & folder \texttt{thesis/data} w~repozytorium projektu: \url{https://github.com/PiotrekPrezydent/engineering-thesis} \\
 		\bottomrule
 	\end{tabularx}
 \end{table}
 
-Rozdział~\ref{cha:implementacja} opisuje wersję późniejszą od zmierzonej, ponieważ po badaniach poprawiano jeszcze wykryte błędy. Wyniki w~tym rozdziale dotyczą wyłącznie wersji z~tabeli~\ref{tab:srodowisko}. Na ocenę planów może wpływać jedna z~późniejszych poprawek: instrukcja dla modelu zawiera teraz datę i~godzinę wysłania polecenia, a~w~wersji zmierzonej ich nie było. Obie wersje z~tabeli różnią się obsługą dostawców modeli i~programem oceniającym plany, z~których pomiar rozgłaszania nie korzysta.
+Rozdział~\ref{cha:implementacja} opisuje wersję późniejszą od zmierzonej, ponieważ po badaniach poprawiano jeszcze wykryte błędy. Wyniki w~tym rozdziale dotyczą wyłącznie wersji z~tabeli~\ref{tab:srodowisko}. Na ocenę planów może wpływać jedna z~późniejszych poprawek: instrukcja dla modelu zawiera teraz datę i~godzinę wysłania polecenia, a~w~wersji zmierzonej ich nie było. Wersje użyte do oceny planów i~do pomiaru rozgłaszania różnią się obsługą dostawców modeli i~programem oceniającym plany, z~których pomiar rozgłaszania nie korzysta. Scenariusze powtórzono 29~grudnia na wersji zawierającej późniejsze poprawki.
 
 Każdy z~pomiarów wykonano raz. Polecenia i~oczekiwane plany powstały przed oceną modeli, a~po obejrzeniu wyników nie zmieniono ani jednych, ani drugich. Pomiar rozgłaszania poprzedziły krótkie uruchomienia, które sprawdzały sam program pomiarowy. Ich wyników nie podano. Przed właściwym pomiarem ustalono próg dla wymagania N2, a~z~innych programów zostawiono włączoną tylko aplikację narzędzia sztucznej inteligencji używanego przy tworzeniu pracy. Działała ona także podczas oceny planów. Wyniki każdej próby i~każdej wiadomości zapisano w~plikach CSV, bez usuwania wartości odstających~\cite{hoefler2015scientific}. Limity żądań podniesiono, ponieważ wszystkie urządzenia łączyły się z~jednego adresu, a~polecenia wysyłało jedno konto. Domyślne wartości zatrzymałyby sam pomiar.
 
@@ -81,7 +82,7 @@ Większość testów integracyjnych korzysta z~bazy w~pamięci, ponieważ urucha
 
 \subsection{Scenariusze grup, uprawnień i~awarii}
 \label{subsec:testy_grupy}
-Scenariusze z~tabeli~\ref{tab:scenariusze_grupy} wykonuje na działającym systemie skrypt, który uruchamia oba serwery i~aplikacje konsolowe na nowo utworzonych bazach. Zamiast czynności użytkownika w~panelu wysyła żądania HTTP do tych samych tras. Każdy scenariusz wykonano raz. Zaliczenie oznacza, że system raz zachował się zgodnie z~oczekiwaniem. Nie mówi, jak często tak się dzieje. Kolumna „Test” informuje, czy tę samą regułę sprawdza również test automatyczny.
+Scenariusze z~tabeli~\ref{tab:scenariusze_grupy} wykonuje na działającym systemie skrypt, który uruchamia oba serwery i~aplikacje konsolowe na nowo utworzonych bazach. Zamiast czynności użytkownika w~panelu wysyła żądania HTTP do tych samych tras. Każdy scenariusz wykonano raz, a~wynik każdego sprawdzenia zapisano w~pliku \texttt{thesis/data/scenarios/checks.csv}. Zaliczenie oznacza, że system raz zachował się zgodnie z~oczekiwaniem. Nie mówi, jak często tak się dzieje. Kolumna „Test” informuje, czy tę samą regułę sprawdza również test automatyczny.
 
 \begin{table}[htbp]
 	\centering
@@ -96,7 +97,7 @@ Scenariusze z~tabeli~\ref{tab:scenariusze_grupy} wykonuje na działającym syste
 		S2 & Dołączenie urządzenia innego konta kodem grupy & Urządzenie na liście członków, właściciel dostaje sygnał & F1 & tak & zaliczony \\
 		S3 & Wymiana kodu grupy, próba użycia starego & Odmowa dołączenia & F1, N6 & tak & zaliczony \\
 		S4 & Członek zmienia nazwę grupy, obce urządzenie ją odczytuje & Odpowiedź 403 dla członka, 404 dla obcego urządzenia & N6 & tak & zaliczony \\
-		S5 & Usunięcie członka przez właściciela & Usunięte urządzenie nie widzi grupy, nie dostaje jej sygnałów ani kroków trwającego przebiegu & F1, N6 & tak & zaliczony \\
+		S5 & Usunięcie członka przez właściciela & Usunięte urządzenie nie widzi grupy, nie dostaje jej sygnałów ani kroków trwającego przebiegu & F1, N6 & tak & częściowo \\
 		S6 & Odebranie dostępu połączonemu urządzeniu & Połączenie zerwane, ponowne odrzucone, funkcje znikają z~grupy & N6 & tak & zaliczony \\
 		S7 & Polecenie, zatwierdzenie planu, wykonanie & Przebieg ukończony, odpowiedź zawiera wyniki & F3-F6 & tak & zaliczony \\
 		S8 & Odrzucenie planu, próba decyzji innego członka & Żadna funkcja nie działa, decyzja innego członka odrzucona & F5, N6 & tak & zaliczony \\
@@ -110,7 +111,11 @@ Scenariusze z~tabeli~\ref{tab:scenariusze_grupy} wykonuje na działającym syste
 
 Scenariusze S1-S6 sprawdzają zarządzanie grupami i~urządzeniami, S7 i~S8 główny proces z~tabeli~\ref{tab:scenariusz}, a~S9-S12 częściowe awarie. We wszystkich scenariuszach, w~których powstaje plan, układał go prawdziwy model, Gemini~3.5 Flash-Lite. Scenariusze S8-S11 nie sprawdzają jakości planu, dlatego polecenie wskazuje w~nich wprost jedną funkcję i~jej argumenty. W~S12 konfiguracja agenta zawiera zmyślony klucz, który odrzuca usługa dostawcy.
 
-Zaliczono wszystkie dwanaście scenariuszy. Model ułożył w~S7 z~jednego polecenia plan dwóch kroków, a~odpowiedź końcowa zawierała oba wyniki. Członka usunięto w~S5 dwa razy: przed zatwierdzeniem planu oraz w~chwili, gdy krok czekał na jego urządzenie. Funkcja ani razu się nie uruchomiła, a~przebieg został anulowany z~podaną przyczyną. Krok w~S10 zakończył się niepowodzeniem po 303~sekundach, czyli po upływie pięciominutowego limitu. Proces serwera w~S11 przerwano podczas działania funkcji, bez zamykania aplikacji, i~uruchomiono ponownie raz przed końcem funkcji, a~raz po nim. Za każdym razem funkcja wykonała się raz, a~przebieg został ukończony. Zatrzymania serwera w~czasie, gdy model układa plan, nie sprawdzano.
+Zaliczono jedenaście scenariuszy, a~S5 tylko częściowo. Model ułożył w~S7 z~jednego polecenia plan dwóch kroków, a~odpowiedź końcowa zawierała oba wyniki. Dostawca modelu nie zwrócił planu przy pierwszej próbie S9, więc scenariusz powtórzono.
+
+Członka usunięto w~S5 dwa razy. Gdy stało się to przed zatwierdzeniem planu, funkcja się nie uruchomiła. Za drugim razem krok czekał na odłączone urządzenie, które połączyło się z~serwerem kilka sekund po usunięciu z~grupy. Zdążyło ono jeszcze pobrać wywołanie i~wykonać funkcję, ponieważ odwołanie kroku przechodzi przez kolejkę komend wewnętrznych, a~zapytanie o~przydzielone wywołania nie sprawdza członkostwa. Oba przebiegi zostały anulowane z~podaną przyczyną, a~urządzenie nie widziało już grupy ani nie dostawało jej sygnałów.
+
+Krok w~S10 zakończył się niepowodzeniem po 314~sekundach, czyli po upływie pięciominutowego limitu. Proces serwera w~S11 przerwano podczas działania funkcji, bez zamykania aplikacji, i~uruchomiono ponownie raz przed końcem funkcji, a~raz po nim. Za każdym razem funkcja wykonała się raz, a~przebieg został ukończony. Serwer przerwano też w~czasie, gdy model układał plan. Po ponownym uruchomieniu plan powstał, a~przed jego zatwierdzeniem nie wykonano żadnej funkcji.
 
 \subsection{Sprawdzenie dynamicznego ładowania wtyczek}
 \label{subsec:walidacja_wtyczek}
@@ -137,15 +142,15 @@ Według pierwszego założenia funkcje asystenta można rozszerzać bez ingerenc
 		W10 & Dwa wydania tej samej wtyczki & Osobne konteksty ładowania & tak & tylko test \\
 		W11 & Funkcja kończąca swój proces w~trybie osobnego procesu & Aplikacja działa dalej, krok nieudany z~podaną przyczyną & nie & zaliczony \\
 		W12 & Funkcja wyłączona w~ustawieniach & Model jej nie otrzymuje, urządzenie odrzuca wywołanie & tak & zaliczony \\
-		W13 & Odinstalowanie wtyczki & Jej funkcje znikają z~listy dla modelu & tak & tylko test \\
-		W14 & Stała wartość parametru & Model nie widzi parametru, a~urządzenie wstawia ustaloną wartość & tak & tylko test \\
+		W13 & Odinstalowanie wtyczki & Jej funkcje znikają z~listy dla modelu & tak & zaliczony \\
+		W14 & Stała wartość parametru & Model nie widzi parametru, a~urządzenie wstawia ustaloną wartość & tak & zaliczony \\
 		\bottomrule
 	\end{tabularx}
 \end{table}
 
 Scenariusze W6-W9 dotyczą plików, których serwer nie powinien przyjąć. Czyta on tylko metadane biblioteki (podrozdział~\ref{subsec:rejestracja_wtyczek}), dlatego odrzucenie następuje bez wykonania jej kodu. Zasady przyjęcia nie mogą być przy tym zbyt surowe. Osobny test automatyczny odczytuje metadane wszystkich 19 przykładowych wtyczek i~znajduje w~nich dokładnie 72 oczekiwane metody. Te same pliki przyjął także działający serwer.
 
-Zaliczono wszystkie jedenaście scenariuszy wykonanych na działającym systemie, a~W10, W13 i~W14 sprawdzają wyłącznie testy automatyczne. Od dodania wtyczki w~W1 do ukończenia przebiegu w~W2 działał ten sam proces serwera, z~tą samą wersją kodu, co potwierdza pierwsze założenie. W~W3 serwer odmówił wydania podmienionego pliku, a~funkcje tej wtyczki nie pojawiły się w~grupie. W~W11 proces wtyczki zakończył się w~trakcie wywołania, a~aplikacja wykonała następne wywołanie tej samej wtyczki.
+Zaliczono wszystkie trzynaście scenariuszy wykonanych na działającym systemie, a~W10 sprawdza wyłącznie test automatyczny. Od dodania wtyczki w~W1 do ukończenia przebiegu w~W2 działał ten sam proces serwera, z~tą samą wersją kodu, co potwierdza pierwsze założenie. W~W3 serwer odmówił wydania podmienionego pliku, a~funkcje tej wtyczki nie pojawiły się w~grupie. W~W11 proces wtyczki zakończył się w~trakcie wywołania, a~aplikacja wykonała następne wywołanie tej samej wtyczki.
 
 \section{Ocena planów układanych przez model}
 \label{sec:weryfikacja_fc}

@@ -19,7 +19,7 @@ Na pytanie z~podrozdziału~\ref{sec:problem_badawczy} praca odpowiada w~trzech c
 
 Od porównanych asystentów system różni się tym, że łączy trzy cechy: funkcje pochodzą z~wtyczek działających na urządzeniach użytkowników, urządzenia różnych osób można połączyć w~grupę kodem, a~plan obejmujący całą grupę autor zatwierdza przed wykonaniem. Połączenie to jest wkładem pracy. Jego kosztem jest konieczność uruchomienia aplikacji na każdym urządzeniu, zaufanie do pozostałych członków grupy i~brak gotowej obsługi sprzętu, którą mają systemy takie jak Home Assistant.
 
-Tabela~\ref{tab:ocena_wymagan} wskazuje dla każdego założenia i~wymagania miejsce, w~którym opisano jego realizację, oraz sposób sprawdzenia. Wymaganie jest spełnione, jeżeli każdy jego warunek sprawdził scenariusz, pomiar, test automatyczny lub kompilator, a~w~widokach panelu ręczna próba. Ocena „spełnione z~ograniczeniem” oznacza, że wymaganie zrealizowano, ale części jego warunków nie sprawdzono. Praca na jednym komputerze ogranicza wszystkie wyniki, a~na ocenę wpływa tam, gdzie treść wymagania dotyczy przekazywania danych między serwerem a~urządzeniami. Scenariusze powstały razem z~systemem i~każdy wykonano raz (podrozdział~\ref{sec:ograniczenia_badan}), więc oceny, które się na nich opierają, są mniej wiarygodne niż wynik niezależnych testów.
+Tabela~\ref{tab:ocena_wymagan} wskazuje dla każdego założenia i~wymagania miejsce, w~którym opisano jego realizację, oraz sposób sprawdzenia. Wymaganie jest spełnione, jeżeli każdy jego warunek sprawdził scenariusz, pomiar, test automatyczny lub kompilator, a~w~widokach panelu ręczna próba. Ocena „spełnione z~ograniczeniem” oznacza, że wymaganie zrealizowano, ale części jego warunków nie sprawdzono albo w~jednym przypadku nie zostały zachowane. Praca na jednym komputerze ogranicza wszystkie wyniki, a~na ocenę wpływa tam, gdzie treść wymagania dotyczy przekazywania danych między serwerem a~urządzeniami. Scenariusze powstały razem z~systemem i~każdy wykonano raz (podrozdział~\ref{sec:ograniczenia_badan}), więc oceny, które się na nich opierają, są mniej wiarygodne niż wynik niezależnych testów.
 
 \begin{table}[htbp]
 	\centering
@@ -45,17 +45,18 @@ Tabela~\ref{tab:ocena_wymagan} wskazuje dla każdego założenia i~wymagania mie
 		N3 & Niezależność od dostawcy modelu & \ref{subsec:parsowanie_polecen} & budowa kodu; \ref{sec:weryfikacja_fc}, jeden dostawca & spełnione z~ograniczeniem \\
 		N4 & Modularność serwera & \ref{sec:logika_serwera} & rysunek~\ref{fig:zaleznosci_projektow}, kompilator & spełnione \\
 		N5 & Odporność na częściowe awarie & \ref{subsec:event_driven}, \ref{sec:obsluga_signalr} & \ref{subsec:testy_grupy}, S9-S12; \ref{subsec:walidacja_wtyczek}, W11 & spełnione z~ograniczeniem \\
-		N6 & Ochrona dostępu i~kluczy & \ref{subsec:uprawnienia}, \ref{subsec:ochrona_danych} & \ref{subsec:testy_grupy}, S1, S3-S6, S8, S12 & spełnione \\
+		N6 & Ochrona dostępu i~kluczy & \ref{subsec:uprawnienia}, \ref{subsec:ochrona_danych} & \ref{subsec:testy_grupy}, S1, S3-S6, S8, S12 & spełnione z~ograniczeniem \\
 		\bottomrule
 	\end{tabularx}
 \end{table}
 
-Cztery wymagania oceniono z~ograniczeniem:
+Pięć wymagań oceniono z~ograniczeniem:
 \begin{itemize}
 	\item F6: kroki planu wykonywały różne urządzenia, lecz wszystkie działały na tym samym komputerze co serwer.
 	\item N2: z~tego samego powodu zmierzony czas nie obejmuje sieci. Zmierzono też drogę wiadomości, a~nie dłuższą drogę wywołania funkcji.
 	\item N3: kod obsługuje dwa interfejsy dostawców, a~z~prawdziwymi modelami oceniono tylko modele Gemini.
-	\item N5: awarie wywoływano na jednym komputerze, po jednym razie, i~nie zatrzymywano serwera w~czasie, gdy model układa plan.
+	\item N5: awarie wywoływano na jednym komputerze, a~każdą z~nich tylko raz.
+	\item N6: urządzenie usunięte z~grupy, które połączyło się ponownie w~ciągu kilku sekund, wykonało jeszcze czekający na nie krok (S5).
 \end{itemize}
 Wymaganie N4 dotyczy budowy kodu, dlatego do jego oceny wystarcza kompilator. O~tym, że podział na moduły działa także w~praktyce, świadczy historia repozytorium. Od przebudowy modułów na początku grudnia do 27~grudnia 2026 roku kod modułów zmieniało 106 zapisanych zmian, a~82 z~nich dotyczyły tylko jednego modułu.
 
