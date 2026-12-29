@@ -140,6 +140,42 @@ public class AgentRunTests
         Assert.Equal(run.Plan.Id, Assert.IsType<ExecutionPlanCreatedDomainEvent>(Assert.Single(run.DomainEvents)).PlanId);
     }
 
+    // a run whose template asks for a result nobody has would end with a hole in its answer
+    [Theory]
+    [InlineData(" read: {{result:1}} ", "read: {{result:1}}")]
+    [InlineData("all done", "all done")]
+    [InlineData("read: {{result:3}}", null)]
+    [InlineData("read: {{result:0}}", null)]
+    [InlineData("the notification gave {{result:2}}", null)]
+    [InlineData(" ", null)]
+    public void TemplateOfTheAnswerIsKeptOnlyWhenEveryResultInItWillExist(string template, string? kept)
+    {
+        var run = _samples.Start();
+
+        run.CreatePlan([
+            _samples.Call("FileTools.ReadFile", ("path", "\"/a.txt\"")),
+            _samples.Call("Notifications.Notify", ("message", "\"hi\""))
+        ], TokenUsage.None, Now, template);
+
+        Assert.Equal(kept, run.Plan!.AnswerTemplate);
+    }
+
+    [Fact]
+    public void TemplateOfTheAnswerThatIsTooLongIsNotKept()
+    {
+        var longest = new string('a', ExecutionPlan.MaxAnswerTemplateLength);
+
+        Assert.Equal(longest, PlanWith(longest).AnswerTemplate);
+        Assert.Null(PlanWith(longest + "a").AnswerTemplate);
+
+        ExecutionPlan PlanWith(string template)
+        {
+            var run = _samples.Start();
+            run.CreatePlan([_samples.Call("Network.Ping")], TokenUsage.None, Now, template);
+            return run.Plan!;
+        }
+    }
+
     [Fact]
     public void PlanWithoutCallsCannotBeCreated()
     {

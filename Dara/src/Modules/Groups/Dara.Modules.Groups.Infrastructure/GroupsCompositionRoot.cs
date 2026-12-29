@@ -11,6 +11,7 @@ using Dara.BuildingBlocks.Infrastructure.Secrets;
 using Dara.Modules.Groups.Application;
 using Dara.Modules.Groups.Application.AccessControl;
 using Dara.Modules.Groups.Application.Members.Tools;
+using Dara.Modules.Groups.Application.AgentRuns.Commands.GenerateExecutionPlan;
 using Dara.Modules.Groups.Application.AgentRuns.Planning;
 using Dara.Modules.Groups.Application.Ports;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
@@ -29,7 +30,6 @@ namespace Dara.Modules.Groups.Infrastructure;
 public class GroupsCompositionRoot : ModuleCompositionRootBase
 {
     // calls of models wait for the network, so they never take every parallel internal command
-    public const string ModelCallsConcurrencyGroup = "model-calls";
     private const int ModelCallsConcurrencyLimit = 2;
 
     private readonly IClientConnections _clientConnections;
@@ -79,7 +79,7 @@ public class GroupsCompositionRoot : ModuleCompositionRootBase
     protected override void ConfigureMessaging(ModuleMessagingConfiguration.ModuleMessagingConfigurationBuilder builder)
     {
         AddStandardMessaging<GroupsContext>(builder);
-        builder.WithConcurrencyLimits(new Dictionary<string, int> { [ModelCallsConcurrencyGroup] = ModelCallsConcurrencyLimit });
+        builder.WithConcurrencyLimits(new Dictionary<string, int> { [GenerateExecutionPlanCommand.ModelCallsConcurrencyGroup] = ModelCallsConcurrencyLimit });
     }
 
     // a member is only a subject; keys and configurations of the agent have no resource, routes use the user of identity

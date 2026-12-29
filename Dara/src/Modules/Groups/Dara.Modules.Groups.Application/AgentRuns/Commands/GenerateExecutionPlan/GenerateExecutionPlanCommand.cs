@@ -6,11 +6,13 @@ namespace Dara.Modules.Groups.Application.AgentRuns.Commands.GenerateExecutionPl
 // internal, queued when the run started
 public record GenerateExecutionPlanCommand(Guid AgentRunId) : IOrderedInternalCommand, IConcurrencyLimitedInternalCommand
 {
+    public const string ModelCallsConcurrencyGroup = "model-calls";
+
     // queued commands of one run run in order
     [JsonIgnore]
     public string OrderingKey => $"run:{AgentRunId}";
 
     // calls of models share one limit of the module
     [JsonIgnore]
-    public string ConcurrencyGroup => "model-calls";
+    public string ConcurrencyGroup => ModelCallsConcurrencyGroup;
 }
