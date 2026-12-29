@@ -79,7 +79,7 @@ Klasa obsługująca komendę zawiera tylko dwie operacje: odczytuje agregat z~re
 
 Klasa \texttt{UnitOfWork} realizuje wzorzec jednostki pracy (ang. \textit{unit of work}), w~którym zmiany wielu obiektów zapisywane są razem~\cite{fowler2002unitofwork}. Przed zapisem zbiera ona zdarzenia domenowe ze zmienionych agregatów i~uruchamia ich obsługę. Obsługa może zmienić kolejny agregat i~wywołać następne zdarzenia, dlatego zbieranie odbywa się w~rundach, których może być najwyżej osiem. Na końcu następuje jedno wywołanie \texttt{SaveChanges}, a~Entity Framework Core wykonuje je w~jednej transakcji~\cite{microsoft2026eftransactions}, razem ze wszystkimi skutkami zmiany w~tym module.
 
-Dwa żądania mogą zmieniać ten sam agregat równocześnie, na przykład gdy użytkownik anuluje przebieg w~chwili, w~której serwer zleca następny krok. Zastosowano optymistyczną kontrolę współbieżności~\cite{fowler2002optimisticlock} opartą na kolumnie \texttt{rowversion}, którą SQL Server zmienia przy każdym zapisie wiersza~\cite{microsoft2026efconcurrency}. Sama kolumna chroni jednak tylko jeden wiersz. Krok planu ma własną tabelę, więc jego zmiana nie zmieniłaby wersji przebiegu. Z~tego powodu w~agregatach \texttt{AgentRun} i~\texttt{AgentOwner} każda zmiana obiektu podrzędnego zwiększa dodatkowo ukryty licznik w~wierszu głównym. Zapis drugiej z~równoczesnych operacji zostaje wtedy odrzucony, a~żądanie HTTP, które ją wywołało, kończy się odpowiedzią 409. Tak samo kończy się naruszenie unikalnego indeksu, na przykład przy dwóch wtyczkach o~tej samej nazwie dodanych w~tej samej chwili.
+Dwa żądania mogą zmieniać ten sam agregat równocześnie, na przykład gdy użytkownik anuluje przebieg w~chwili, w~której serwer zleca następny krok. Zastosowano optymistyczną kontrolę współbieżności~\cite{fowler2002optimisticlock} opartą na kolumnie \texttt{rowversion} (podrozdział~\ref{sec:technologie_bazodanowe}). Sama kolumna chroni jednak tylko jeden wiersz. Krok planu ma własną tabelę, więc jego zmiana nie zmieniłaby wersji przebiegu. Z~tego powodu w~agregatach \texttt{AgentRun} i~\texttt{AgentOwner} każda zmiana obiektu podrzędnego zwiększa dodatkowo ukryty licznik w~wierszu głównym. Zapis drugiej z~równoczesnych operacji zostaje wtedy odrzucony, a~żądanie HTTP, które ją wywołało, kończy się odpowiedzią 409. Tak samo kończy się naruszenie unikalnego indeksu, na przykład przy dwóch wtyczkach o~tej samej nazwie dodanych w~tej samej chwili.
 
 Każdy moduł definiuje swoje reguły dostępu w~kodzie, a~przy starcie serwera moduł \textit{Authorization} buduje z~nich graf. Reguła składa się z~relacji obiektu, przejścia do obiektu nadrzędnego oraz sumy, części wspólnej i~różnicy innych reguł, podobnie jak w~systemie Zanzibar~\cite{pang2019zanzibar}. Sprawdzenie uprawnienia to rekurencyjne przejście po tym grafie, w~którym krotki odczytywane są z~bazy danych dopiero wtedy, gdy są potrzebne. Wynik każdego pytania cząstkowego zostaje zapamiętany na czas sprawdzenia. Przejście, które trafiło na cykl albo przekroczyło głębokość 16, kończy się odmową. Błąd w~budowie grafu może więc odebrać dostęp, ale nie może go przyznać.
 
@@ -239,7 +239,7 @@ Gdy wtyczki działają w~procesie aplikacji, jeden kontekst ładowania przypada 
 
 W~drugim trybie każda instalacja działa w~osobnym procesie. Jest to ta sama aplikacja, uruchomiona z~dodatkowym argumentem, który już w~pierwszej instrukcji programu przekazuje sterowanie do biblioteki. Procesy wymieniają komunikaty przez potok nazwany~\cite{microsoft2026namedpipe}, utworzony z~opcją \texttt{CurrentUserOnly}, która dopuszcza tylko połączenia procesów tego samego użytkownika~\cite{microsoft2026pipeoptions}. Proces wtyczki otrzymuje ścieżkę do pliku, ustawienia funkcji i~kolejne wywołania. Nie dostaje tokenu ani nie łączy się z~serwerem, a~wynik zawsze odsyła aplikacja. Nie jest to zabezpieczenie przed złośliwą wtyczką: token odświeżania leży w~pliku w~profilu użytkownika, więc może go odczytać każdy kod uruchomiony na jego koncie.
 
-Rozdzielenie procesów służy w~projekcie izolowaniu awarii, czyli jednej z~korzyści, które Reis i~Gribble opisali dla przeglądarek~\cite{reis2009isolating}. Gdy proces wtyczki nieoczekiwanie się zakończy, trwające w~nim wywołania otrzymują wynik z~błędem, a~aplikacja i~pozostałe wtyczki działają dalej. Następne wywołanie uruchamia proces ponownie, lecz najwyżej trzy razy w~ciągu minuty, aby wadliwa wtyczka nie była uruchamiana bez końca. Nowe wydanie ładowane jest w~nowym procesie, a~dotychczasowy zostaje zatrzymany dopiero wtedy, gdy ładowanie się powiodło. W~systemie Windows procesy wtyczek należą do obiektu zadania (ang. \textit{job object}), który kończy je razem z~aplikacją, także po jej awarii. Programy, które wtyczka otworzyła dla użytkownika, pozostają uruchomione. W~pozostałych systemach proces wtyczki sam okresowo sprawdza, czy aplikacja nadal działa. Uprawnienia procesu wtyczki pozostają takie same jak uprawnienia użytkownika.
+Rozdzielenie procesów służy w~projekcie izolowaniu awarii, czyli jednej z~korzyści, które Reis i~Gribble opisali dla przeglądarek~\cite{reis2009isolating}. Gdy proces wtyczki nieoczekiwanie się zakończy, trwające w~nim wywołania otrzymują wynik z~błędem, a~aplikacja i~pozostałe wtyczki działają dalej. Następne wywołanie uruchamia proces ponownie, lecz najwyżej trzy razy w~ciągu minuty, aby wadliwa wtyczka nie była uruchamiana bez końca. Nowe wydanie ładowane jest w~nowym procesie, a~dotychczasowy zostaje zatrzymany dopiero wtedy, gdy ładowanie się powiodło. W~systemie Windows procesy wtyczek należą do obiektu zadania (ang. \textit{job object}), który kończy je razem z~aplikacją, także po jej awarii. Programy, które wtyczka otworzyła dla użytkownika, pozostają uruchomione. W~pozostałych systemach proces wtyczki sam okresowo sprawdza, czy aplikacja nadal działa.
 
 \subsection{Rejestracja metadanych wtyczek na serwerze}
 \label{subsec:rejestracja_wtyczek}
@@ -282,7 +282,7 @@ public class Clock
 
 Z~samej sygnatury powstaje większość opisu funkcji. Atrybut \texttt{Range} należy do platformy .NET i~jest opcjonalny, a~zapisany w~nim zakres trafia do opisu parametru. Parametr \texttt{maxWaitSeconds} ma wartość domyślną i~nie jest wymagany. Model może poprosić o~600 sekund, ale funkcja czeka najwyżej tyle, ile wynosi ten parametr. Domyślne 60 sekund mieści się w~czasie, który aplikacja daje jednemu wywołaniu. O~skróceniu informuje komunikat na konsoli i~wynik funkcji, czyli faktyczny czas oczekiwania. Parametr typu \texttt{CancellationToken} serwer pomija, ponieważ jego wartość podaje aplikacja kliencka.
 
-Sygnatury odczytuje klasa \texttt{MetadataPluginAssemblyReader}. Każda biblioteka .NET zawiera metadane opisujące jej typy i~składowe~\cite{ecma2012cli}, które wystarczają do poznania funkcji bez wykonywania kodu. Klasa \mbox{\texttt{MetadataLoadContext}} wymaga wskazania, gdzie należy szukać zależności badanej biblioteki~\cite{microsoft2026metadataloadcontext}. Serwer podaje w~tym miejscu wyłącznie biblioteki platformy .NET. Dla każdego pliku tworzy nowy kontekst i~zwalnia go po skopiowaniu odczytanych danych do własnych obiektów.
+Sygnatury odczytuje klasa \texttt{MetadataPluginAssemblyReader} za pomocą kontekstu opisanego w~podrozdziale~\ref{subsec:systematyka_dll}. Klasa \mbox{\texttt{MetadataLoadContext}} wymaga wskazania, gdzie należy szukać zależności badanej biblioteki~\cite{microsoft2026metadataloadcontext}. Serwer podaje w~tym miejscu wyłącznie biblioteki platformy .NET. Dla każdego pliku tworzy nowy kontekst i~zwalnia go po skopiowaniu odczytanych danych do własnych obiektów.
 
 Plik zostaje odrzucony, jeżeli:
 \begin{itemize}
@@ -355,7 +355,7 @@ Przebieg nie zawiera klucza API, a~jedynie jego identyfikator. Klucz odszyfrowyw
 
 Klasa \texttt{ExecutionPlanGenerator} prowadzi z~modelem krótką rozmowę, którą przedstawia rysunek~\ref{fig:sprawdzanie_planu}. W~opcjach zapytania dopuszczono wiele wywołań w~jednej odpowiedzi~\cite{microsoft2026allowmultiple}. Pętlę napisano samodzielnie (listing~\ref{lst:petla_planowania}), ponieważ serwer nie wykonuje funkcji, a~jedynie ocenia żądania. Każde z~nich biblioteka przekazuje jako obiekt \mbox{\texttt{FunctionCallContent}} z~nazwą funkcji i~argumentami~\cite{microsoft2026functioncallcontent}.
 
-% źródło: Dara/src/Modules/Groups/Dara.Modules.Groups.Infrastructure/AgentRuns/Planning/ExecutionPlanGenerator.cs:117-139
+% źródło: Dara/src/Modules/Groups/Dara.Modules.Groups.Infrastructure/AgentRuns/Planning/ExecutionPlanGenerator.cs:123-147
 \begin{lstlisting}[style=csharp, float=htbp, caption={Pętla planowania (\texttt{ExecutionPlanGenerator.cs})}, label=lst:petla_planowania]
 for (var iteration = 0; iteration < _options.MaximumIterations;
     iteration++)
@@ -376,7 +376,9 @@ for (var iteration = 0; iteration < _options.MaximumIterations;
 
     messages.AddRange(response.Messages);
     messages.Add(new ChatMessage(ChatRole.Tool, Judge(
-        requested, tools, functions, calls, out lastError)));
+        requested, tools, functions, calls, out var problems)));
+    usage.AddRejected(problems.Count);
+    lastError = problems.FirstOrDefault();
 }
 \end{lstlisting}
 

@@ -25,7 +25,7 @@ Problem podjęty w~pracy można sformułować jako pytanie: jak zbudować system
 
 \subsection{Zamknięte ekosystemy i~uzależnienie od dostawcy}
 \label{subsec:vendor_lock_in}
-Mechanizm rozszerzeń nie może zależeć od producenta urządzenia ani od dostawcy asystenta. Platforma .NET potrafi ładować skompilowane biblioteki (pliki \texttt{.dll}) w~czasie działania programu~\cite{microsoft2026plugins}, więc nowa funkcja nie wymaga ponownej kompilacji aplikacji klienckiej. Trzeba jednak rozstrzygnąć, jak serwer ma poznać funkcje wtyczki, skoro nie uruchamia jej kodu, w~jaki sposób wtyczka i~jej kolejne wersje mają trafiać na urządzenia oraz jak ograniczyć skutki błędu w~obcym kodzie. Mechanizm ładowania bibliotek w~.NET nie stanowi bowiem granicy bezpieczeństwa: załadowany kod ma wszystkie uprawnienia procesu~\cite{microsoft2026alcapi}.
+Mechanizm rozszerzeń nie może zależeć od producenta urządzenia ani od dostawcy asystenta. Platforma .NET potrafi ładować skompilowane biblioteki (pliki \texttt{.dll}) w~czasie działania programu~\cite{microsoft2026plugins}, więc nowa funkcja nie wymaga ponownej kompilacji aplikacji klienckiej. Trzeba jednak rozstrzygnąć, jak serwer ma poznać funkcje wtyczki, skoro nie uruchamia jej kodu, w~jaki sposób wtyczka i~jej kolejne wersje mają trafiać na urządzenia oraz jak ograniczyć skutki błędu w~obcym kodzie.
 
 \subsection{Zarządzanie rozproszonym stanem i~komunikacją w~czasie rzeczywistym}
 \label{subsec:zarzadzanie_stanem}
@@ -56,8 +56,6 @@ Słowo „moduł” oznacza w~pracy tylko część serwera, a~„wtyczka” bibl
 \subsection{Ograniczenia i~wykluczenia projektowe}
 \label{subsec:ograniczenia}
 Projekt nie obejmuje zamiany mowy na tekst ani trenowania modeli językowych. Polecenia wydawane są w~formie tekstowej, a~modele udostępniają zewnętrzni dostawcy przez interfejs API.
-
-Serwer centralny nie został podzielony na mikroserwisy. Fowler radzi zaczynać od monolitu, bo koszt wielu usług zwraca się dopiero w~złożonych systemach~\cite{fowler2015monolithfirst}, a~system Dara rozwija jedna osoba.
 
 Kod wtyczek nie jest uruchamiany w~środowisku izolowanym. Przyjęto, że użytkownik ufa wtyczkom i~sam decyduje, które z~nich instaluje na swoich urządzeniach. Założono także, że członkowie grupy ufają sobie nawzajem. Każdy z~nich może w~poleceniu użyć funkcji włączonych na urządzeniu innej osoby, a~plan zatwierdza autor polecenia, nie właściciel urządzenia. Właściciel wpływa na to wcześniej: wyłącza funkcje, ustala wartości parametrów albo opuszcza grupę. Praca nie obejmuje też wtyczek gotowych do dystrybucji komercyjnej ani sterowania sprzętem inteligentnego domu.
 
