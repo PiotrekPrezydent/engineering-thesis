@@ -15,4 +15,15 @@
     </ItemGroup>
     <Error Condition="'@(_DaraForbiddenReference)' != ''" Text="$(MSBuildProjectName) must not reference @(_DaraForbiddenReference->'%(Filename)', ', '): only the Infrastructure project of a module may" />
   </Target>
+
+  <!-- a module sees of another module only its <Module>.Integration, in every layer -->
+  <Target Name="CheckModuleBorders" AfterTargets="ResolveAssemblyReferences">
+    <PropertyGroup>
+      <_DaraOwnModule>$(MSBuildProjectName.Split('.')[2])</_DaraOwnModule>
+    </PropertyGroup>
+    <ItemGroup>
+      <_DaraForeignReference Include="@(ReferencePath)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '^Dara\.Modules\.(?!$(_DaraOwnModule)\.)\w+\.(?!Integration$)'))" />
+    </ItemGroup>
+    <Error Condition="'@(_DaraForeignReference)' != ''" Text="$(MSBuildProjectName) must not reference @(_DaraForeignReference->'%(Filename)', ', '): of another module only its Integration project may be seen" />
+  </Target>
 </Project>
