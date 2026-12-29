@@ -152,6 +152,8 @@ public class MigrationDataTests(LocalDbInstance server)
 
     private static async Task MigrateAsync(SqlDatabase database)
     {
+        // the migration service runs while nobody uses the database, and the connections of the preparation wait in the pool
+        SqlConnection.ClearPool(new SqlConnection(database.ConnectionString));
         await using var context = database.NewContext();
         await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
     }
