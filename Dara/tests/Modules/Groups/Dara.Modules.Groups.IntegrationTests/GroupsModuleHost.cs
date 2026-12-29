@@ -81,6 +81,7 @@ public class GroupsModuleHost : IAsyncDisposable
             .Record<PlanStepStatusChangedIntegrationEvent>(EventBus)
             .Record<AgentRunEndedIntegrationEvent>(EventBus)
             .Record<ToolCallAssignedIntegrationEvent>(EventBus)
+            .Record<ToolCallWithdrawnIntegrationEvent>(EventBus)
             .Record<RelationTuplesChangedIntegrationEvent>(EventBus);
 
         // the outbox, inbox, internal commands and timeout workers of the module, started and stopped by this host

@@ -143,6 +143,9 @@ public class PlanExecutionTests
         await clock.AdvancePastCheckAsync(TimeSpan.FromMinutes(1));
         await run.AssertFailedAsync("did not answer in time", ["Failed", "Cancelled", "Cancelled"]);
         Assert.Empty(await run.GetInboxAsync(run.LaptopId));
+        // the device hears that nobody waits for its method any more
+        await run.Host.Published.WaitForAsync<ToolCallWithdrawnIntegrationEvent>(e => e.ToolCallId == call.ToolCallId && e.MemberId == run.LaptopId,
+            "the withdrawal of the call");
 
         await AssertBrokenAsync<ToolCallMustBeWaitingRule>(() =>
             run.Host.ExecuteAsync(new ReportToolCallResultCommand(call.ToolCallId, run.LaptopId, true, "\"late\"", null)));

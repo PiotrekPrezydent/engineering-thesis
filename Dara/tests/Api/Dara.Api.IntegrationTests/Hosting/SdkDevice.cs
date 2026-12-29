@@ -97,6 +97,10 @@ public sealed class SdkDevice : IAsyncDisposable
 
     public int TimesStarted(Guid toolCallId) => _events.OfType<ToolCallStarted>().Count(e => e.ToolCallId == toolCallId);
 
+    // the method returned, failed or was stopped
+    public Task WaitUntilEndedAsync(Guid toolCallId) =>
+        Eventually.WaitUntilAsync(() => _events.OfType<ToolCallEnded>().Any(e => e.ToolCallId == toolCallId), $"the end of the call {toolCallId}");
+
     // the server told the device about the call
     public bool IsAssigned(Guid toolCallId) =>
         _events.OfType<HubNotificationReceived>().Any(e => e.Payload is ToolCallAssignedNotification call && call.ToolCallId == toolCallId);

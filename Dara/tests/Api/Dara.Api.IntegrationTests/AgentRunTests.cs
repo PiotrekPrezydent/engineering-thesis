@@ -237,6 +237,27 @@ public class AgentRunTests(AgentRunHost fixture) : IClassFixture<AgentRunHost>
         Assert.Equal(1, desk.TimesStarted(toolCallId));
     }
 
+    // the method would go on for minutes after nobody waits for it
+    [Fact]
+    public async Task CancelOfTheRunStopsTheMethodOnTheDevice()
+    {
+        var team = await Team.CreateAsync(fixture.Host, "stop");
+        var (desk, _) = await team.AddSdkDeviceAsync(team.Friend, "Desk");
+        await using var _ = desk;
+        var clockId = await team.UploadPluginAsync("Clock", SamplePlugin.ClockFile);
+        await team.Friend.Panel.ActingFor(desk.Id).CreateAsync<CreatedResponse>(InstallationRoutes.Installations, new InstallPluginRequest(clockId));
+        await Eventually.WaitUntilAsync(async () => (await team.FindMemberAsync(desk.Id)).ToolCount > Team.ToolCount, "the tools of the clock");
+        var plan = await team.PlanAsync("""Desk_Clock_Wait {"seconds":600,"maxWaitSeconds":600}""", "answer: done");
+        var toolCallId = plan.Steps[0].ToolCallId;
+        await team.ApproveAsync(plan);
+        await desk.WaitUntilStartedAsync(toolCallId);
+
+        (await team.Author.Panel.PostAsync(AgentRunRoutes.Cancel(plan.AgentRunId))).ShouldBe(204);
+
+        await desk.WaitUntilEndedAsync(toolCallId);
+        Assert.Equal(AgentRunStatuses.Cancelled, (await team.ReadRunAsync(plan.AgentRunId)).Status);
+    }
+
     // nobody knows whether the method did its work, so the author hears about it and the approved call does not run twice
     [Fact]
     public async Task CallCutByAPowerCutFailsAndDoesNotRunAgain()

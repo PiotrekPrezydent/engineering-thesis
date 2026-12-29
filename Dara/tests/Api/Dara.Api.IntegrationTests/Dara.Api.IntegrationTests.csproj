@@ -25,6 +25,7 @@
         <!-- one device of the scenarios is the real client library -->
         <ProjectReference Include="..\..\..\src\Clients\Dara.Clients.Sdk\Dara.Clients.Sdk.csproj" />
         <!-- built and copied next to the tests, which upload it as a file; that device downloads and runs it -->
+        <ProjectReference Include="..\..\..\plugins\Dara.Plugins.Clock\Dara.Plugins.Clock.csproj" />
         <ProjectReference Include="..\..\..\plugins\Dara.Plugins.Randomizer\Dara.Plugins.Randomizer.csproj" />
     </ItemGroup>
 
