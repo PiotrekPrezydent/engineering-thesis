@@ -43,3 +43,9 @@ node thesis/data/plans/analysis/effect.mjs
 ```
 
 Losowanie poleceń ma stałe ziarno równe 1, więc wynik jest za każdym razem taki sam.
+
+## Scenariusze
+
+`scenarios/checks.csv` zawiera jeden wiersz na sprawdzenie scenariusza z podrozdziału 5.2: wersję kodu, model, numer
+scenariusza i powtórzenia, sprawdzaną rzecz, wynik (`passed`, `failed`, `no plan`) i to, co zwrócił system. Plik zapisuje skrypt z
+folderu `thesis/scenarios`.
