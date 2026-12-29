@@ -6,7 +6,7 @@
       "parameters": [
         { "parameterName": "name", "description": "Name of the new file with its extension", "isConfigurable": false, "isHidden": false },
         { "parameterName": "content", "description": "Text written to the file", "isConfigurable": false, "isHidden": false },
-        { "parameterName": "overwrite", "description": "Whether an existing file with this name is replaced", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "overwrite", "description": "Whether an existing file with this name is replaced", "isConfigurable": true, "isHidden": true },
         { "parameterName": "rootFolder", "description": "The only folder the plugin reads and writes; empty is the data folder of the plugin, a relative folder lies in it", "isConfigurable": true, "isHidden": true },
         { "parameterName": "maxFileKilobytes", "description": "Largest file the plugin writes, in kilobytes", "isConfigurable": true, "isHidden": true },
         { "parameterName": "allowedExtensions", "description": "Extensions of the files the plugin creates, separated by commas", "isConfigurable": true, "isHidden": true }

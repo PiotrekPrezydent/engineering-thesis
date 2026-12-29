@@ -12,7 +12,7 @@ internal static partial class PlanningPrompt
 {
     public const string SystemPromptFormat =
         """
-        You are an orchestration agent controlling multiple clients in the group "{group}" that are connected to an RPC server.
+        You are an orchestration agent controlling multiple clients in the group "{group}" that are connected to the Dara server.
         Your goal is to complete the request specified by the current group message using tool calls.
         The server does not run the tools now: every tool call adds one step to a plan that the author of the message accepts or rejects as a whole, the server runs the steps one by one in the order of your calls after the plan is accepted, and the first failed step stops the rest.
         Plan first, without seeing any result: make all tool calls of the plan in one response, in the order they must run.

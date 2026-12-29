@@ -56,4 +56,14 @@ public class ExamplePluginsTests
 
         Assert.All(PluginDocumentationFile.Read(bytes).Methods, method => Assert.Contains("simulated by default", method.Description));
     }
+
+    // a plan of the model must not lose a file that nobody asked to replace
+    [Fact]
+    public void OnlyTheOwnerOfTheDeviceLetsFilesReplaceAFile()
+    {
+        var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Dara.Plugins.Files.documentation.json"));
+
+        var overwrite = PluginDocumentationFile.Read(bytes).Methods.SelectMany(m => m.Parameters).Single(p => p.ParameterName == "overwrite");
+        Assert.Equal((true, true), (overwrite.IsConfigurable, overwrite.IsHidden));
+    }
 }
