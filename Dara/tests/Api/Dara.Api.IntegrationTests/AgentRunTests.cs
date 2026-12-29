@@ -237,6 +237,26 @@ public class AgentRunTests(AgentRunHost fixture) : IClassFixture<AgentRunHost>
         Assert.Equal(1, desk.TimesStarted(toolCallId));
     }
 
+    // nobody knows whether the method did its work, so the author hears about it and the approved call does not run twice
+    [Fact]
+    public async Task CallCutByAPowerCutFailsAndDoesNotRunAgain()
+    {
+        var team = await Team.CreateAsync(fixture.Host, "power");
+        var (desk, _) = await team.AddSdkDeviceAsync(team.Friend, "Desk");
+        await using var _ = desk;
+        var plan = await team.PlanAsync("""Desk_Randomizer_PickRandom {"options":"anna"}""", "answer: {{result:1}}");
+        var toolCallId = plan.Steps[0].ToolCallId;
+        desk.HoldCalls();
+        await team.ApproveAsync(plan);
+        await desk.WaitUntilStartedAsync(toolCallId);
+
+        await using var restarted = await desk.StartAfterPowerCutAsync();
+
+        var run = await team.WaitForRunAsync(plan.AgentRunId, AgentRunStatuses.Failed);
+        Assert.Equal(PlanStepStatuses.Failed, run.Steps[0].Status);
+        Assert.Equal(0, restarted.TimesStarted(toolCallId));
+    }
+
     [Fact]
     public async Task ChangedPluginChangesTheToolsOfTheNextRun()
     {

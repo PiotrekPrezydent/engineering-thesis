@@ -17,13 +17,18 @@ namespace Dara.Api.IntegrationTests.Hosting;
 // a device that runs the real client library: it connects, downloads its plugins and runs its calls by itself
 public sealed class SdkDevice : IAsyncDisposable
 {
+    // open as long as the client lives
+    private const string InstanceLockFile = "instance.lock";
+
     private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("dara-api-tests-");
     private readonly ConcurrentQueue<DaraClientEvent> _events = new();
     private readonly ManualResetEventSlim _mayRun = new(initialState: true);
     private readonly DaraClient _client;
+    private readonly TestHost _host;
 
     private SdkDevice(TestHost host, string name)
     {
+        _host = host;
         Name = name;
         _client = new DaraClient(new DaraClientOptions(host.Http.BaseAddress!, _folder.FullName) { Name = name });
         _client.EventRaised += clientEvent =>
@@ -60,6 +65,21 @@ public sealed class SdkDevice : IAsyncDisposable
             await device.DisposeAsync();
             throw;
         }
+    }
+
+    // the same device after a power cut in this moment: a new client with nothing but the files the first one left
+    public async Task<SdkDevice> StartAfterPowerCutAsync()
+    {
+        var device = new SdkDevice(_host, Name);
+        foreach (var file in _folder.EnumerateFiles("*", SearchOption.AllDirectories).Where(f => f.Name != InstanceLockFile))
+        {
+            var copy = Path.Combine(device._folder.FullName, Path.GetRelativePath(_folder.FullName, file.FullName));
+            Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+            file.CopyTo(copy);
+        }
+
+        Assert.True(await device._client.StartAsync(TestContext.Current.CancellationToken));
+        return device;
     }
 
     public Task<SignInResult> RegisterAgainAsync(string code) => _client.RegisterAsync(code, TestContext.Current.CancellationToken);
