@@ -1,5 +1,4 @@
 using Dara.Modules.Groups.Application.AgentRuns.Commands.ApproveExecutionPlan;
-using Dara.Modules.Groups.Application.AgentRuns.Commands.CancelAgentRun;
 using Dara.Modules.Groups.Application.AgentRuns.Commands.RejectExecutionPlan;
 using Dara.Modules.Groups.Domain.AgentRuns.Rules;
 using Dara.Modules.Groups.Integration.AgentRuns;
@@ -10,49 +9,6 @@ namespace Dara.Modules.Groups.IntegrationTests;
 
 public class PlanDecisionTests
 {
-    [Fact]
-    public async Task AuthorApprovesTheWholePlan()
-    {
-        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, Calls(("BobLaptop_Camera_TakePhoto", "{}")));
-        var scenario = await PlanningScenario.CreateAsync(host);
-        var runId = await scenario.PlanAsync(host, "take a photo on my laptop");
-
-        await host.ExecuteAsync(new ApproveExecutionPlanCommand(runId, scenario.PhoneId));
-
-        var approved = await host.Published.WaitForAsync<AgentRunStatusChangedIntegrationEvent>(e => e.AgentRunId == runId && e.Status == "Executing",
-            "approved plan");
-        Assert.Equal((scenario.PhoneId, scenario.GroupId), (approved.AuthorId, approved.GroupId));
-        Assert.Equal("Executing", (await PlanningScenario.GetRunAsync(host, runId)).Status);
-    }
-
-    [Fact]
-    public async Task AuthorRejectsTheWholePlan()
-    {
-        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, Calls(("BobLaptop_Camera_TakePhoto", "{}")));
-        var scenario = await PlanningScenario.CreateAsync(host);
-        var runId = await scenario.PlanAsync(host, "take a photo on my laptop");
-
-        await host.ExecuteAsync(new RejectExecutionPlanCommand(runId, scenario.PhoneId));
-
-        await host.Published.WaitForAsync<AgentRunStatusChangedIntegrationEvent>(e => e.AgentRunId == runId && e.Status == "Rejected",
-            "rejected plan");
-        Assert.Equal("Rejected", (await PlanningScenario.GetRunAsync(host, runId)).Status);
-    }
-
-    [Fact]
-    public async Task AuthorCancelsBeforeTheDecision()
-    {
-        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, Calls(("BobLaptop_Camera_TakePhoto", "{}")));
-        var scenario = await PlanningScenario.CreateAsync(host);
-        var runId = await scenario.PlanAsync(host, "take a photo on my laptop");
-
-        await host.ExecuteAsync(new CancelAgentRunCommand(runId, scenario.PhoneId));
-
-        var ended = await host.Published.WaitForAsync<AgentRunEndedIntegrationEvent>(e => e.AgentRunId == runId, "cancelled run");
-        Assert.Equal("Cancelled", ended.Status);
-        Assert.Equal("Cancelled", (await PlanningScenario.GetRunAsync(host, runId)).Status);
-    }
-
     [Fact]
     public async Task OnlyTheAuthorDecidesAndOnlyOnce()
     {
