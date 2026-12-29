@@ -108,10 +108,14 @@ public class Plugin : Entity, IAggregateRoot
         SetDetails(ownerPlugins, name, description);
     }
 
-    // the whole documentation of the current release, older releases keep theirs
+    // the whole documentation of the current release, older releases keep theirs; the same text again is no change, the
+    // other accounts would be asked to accept an update without a difference
     public void ChangeDocumentation(IReadOnlyList<MethodDocumentation> methods, DateTime now)
     {
         CheckRule(new PluginMustNotBeRemovedRule(IsRemoved));
+
+        if (GetDocumentationFor(CurrentReleaseId).HasSameContent(methods))
+            return;
 
         AddDocumentation(CurrentRelease, methods, now);
 

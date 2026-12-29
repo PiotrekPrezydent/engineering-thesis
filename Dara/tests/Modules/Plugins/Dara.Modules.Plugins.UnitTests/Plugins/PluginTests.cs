@@ -110,6 +110,43 @@ public class PluginTests
         Assert.IsType<PluginDocumentationChangedDomainEvent>(Assert.Single(plugin.DomainEvents));
     }
 
+    // an update without a difference must not wait for the consent of the other accounts
+    [Fact]
+    public void SameDocumentationInAnotherOrderIsNoChange()
+    {
+        var plugin = Sample(Contents('a', [SaveFile, Method("Files", "Delete")]),
+        [
+            Describe("Files.Save", "Saves a file", DescribeParameter("path", "Where to save"), DescribeParameter("content", "Text of the file")),
+            Describe("Files.Delete", "Deletes a file")
+        ]);
+        var first = plugin.CurrentDocumentationId;
+        plugin.ClearDomainEvents();
+
+        plugin.ChangeDocumentation(
+        [
+            Describe("Files.Delete", "Deletes a file"),
+            Describe("Files.Save", "Saves a file", DescribeParameter("content", "Text of the file"), DescribeParameter("path", "Where to save"))
+        ], Now.AddMinutes(1));
+
+        Assert.Equal(first, plugin.CurrentDocumentationId);
+        Assert.Empty(plugin.DomainEvents);
+    }
+
+    [Theory]
+    [InlineData("Saves text", "Where to save", true)]
+    [InlineData("Saves a file", "The folder", true)]
+    [InlineData("Saves a file", "Where to save", false)]
+    public void EveryDifferenceInTheDocumentationIsAChange(string description, string parameterDescription, bool isConfigurable)
+    {
+        var plugin = Sample(documentation: [Describe("Files.Save", "Saves a file", DescribeParameter("path", "Where to save", isConfigurable: true))]);
+        var first = plugin.CurrentDocumentationId;
+
+        plugin.ChangeDocumentation(
+            [Describe("Files.Save", description, DescribeParameter("path", parameterDescription, isConfigurable))], Now);
+
+        Assert.NotEqual(first, plugin.CurrentDocumentationId);
+    }
+
     [Fact]
     public void DescribedMethodAndParameterMustExist()
     {

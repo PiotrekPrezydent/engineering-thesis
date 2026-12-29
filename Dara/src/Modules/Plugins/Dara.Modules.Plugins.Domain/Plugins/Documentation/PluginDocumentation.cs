@@ -38,6 +38,16 @@ public class PluginDocumentation : Entity
         return Methods.FirstOrDefault(m => m.MethodKey == methodKey);
     }
 
+    // the order of the methods and of their parameters says nothing
+    internal bool HasSameContent(IReadOnlyList<MethodDocumentation> methods)
+    {
+        return Methods.Count == methods.Count
+            && Methods.OrderBy(m => m.MethodKey).Zip(methods.OrderBy(m => m.MethodKey)).All(pair =>
+                pair.First.MethodKey == pair.Second.MethodKey
+                && pair.First.Description == pair.Second.Description
+                && pair.First.Parameters.ToHashSet().SetEquals(pair.Second.Parameters));
+    }
+
     // without the methods and parameters the new file does not have
     internal IReadOnlyList<MethodDocumentation> CopyFor(IReadOnlyList<MethodSignature> signatures)
     {
