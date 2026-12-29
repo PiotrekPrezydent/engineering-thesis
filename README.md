@@ -173,6 +173,20 @@ w panelu, może tam zmienić hasło, a do grupy dołącza jej identyfikatorem i 
 
 Opcjonalnie profil `https` API (`https://localhost:7105`) działa po jednorazowym `dotnet dev-certs https --trust`.
 
+### Gotowe programy
+
+`dotnet publish` robi foldery, które działają bez SDK i bez kodu Dary:
+
+- Klient: `dotnet publish src/Clients/Dara.Clients.Cli -c Release -r win-x64 --self-contained -o <folder>`. Folder kopiuje się na
+  urządzenie i uruchamia `Dara.Clients.Cli.exe --server https://<adres serwera> --register-code <kod z panelu>`; następne
+  starty tylko z `--server`. Bez `-r win-x64 --self-contained` folder jest mniejszy, ale urządzenie musi mieć .NET
+  Runtime 10. Wtyczki klient pobiera sam.
+- Serwer: tak samo `src/Api/Dara.Api` (razem z panelem), `src/Api/Dara.Storage.Api` i `tools/Dara.MigrationService`, który
+  przygotowuje bazy przed pierwszym startem i po każdej nowej wersji. Sekrety nie trafiają do folderu: programy czytają
+  je ze zmiennych środowiska o nazwach z `Dara/src/.env.example` i `Dara/tools/Dara.MigrationService/.env.example`.
+- Poza jednym komputerem API musi stać za HTTPS, bo klient odmawia zwykłego HTTP (`--allow-http` tylko w zamkniętej sieci
+  do prób).
+
 ### Testy
 
 `dotnet test` z folderu `Dara` uruchamia wszystkie testy solucji (`global.json` włącza Microsoft.Testing.Platform).
