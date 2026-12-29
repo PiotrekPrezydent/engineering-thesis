@@ -21,7 +21,8 @@ public sealed class ServerStack : IAsyncDisposable
         ["Auth__JoinCodePermitsPerMinute"] = "100000",
         ["Auth__PasswordPermitsPerMinute"] = "1000",
         ["Auth__PromptPermitsPerMinute"] = "100000",
-        ["Logging__LogLevel__Default"] = "Warning"
+        ["Logging__LogLevel__Default"] = "Warning",
+        ["Logging__LogLevel__Dara.Modules.Groups.Infrastructure.AgentRuns.Planning"] = "Information"
     };
 
     private readonly SqlServer _sql;
@@ -40,6 +41,7 @@ public sealed class ServerStack : IAsyncDisposable
     public string WorkFolder { get; }
     public Uri Url { get; private set; } = new("http://127.0.0.1");
     public string AdminPassword { get; private set; } = "";
+    public string ApiLogPath => LogPath("Dara.Api");
     public string GroupsDatabase => SqlServer.DatabaseOf(_seriesId, "Groups");
 
     public static string WorkFolderOf(string seriesId) => Path.Combine(Path.GetTempPath(), "dara-measurements", seriesId);

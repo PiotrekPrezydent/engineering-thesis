@@ -11,7 +11,8 @@ public static class PlansAnalysis
     private static readonly (string Id, string Name)[] Categories =
         [("A", "A jedno wywołanie"), ("B", "B niezależne"), ("C", "C zależne"), ("D", "D wybór urządzenia"), ("E", "E brak funkcji")];
 
-    private sealed record Attempt(string RunId, string Model, string Prompt, string Class)
+    // HasExpectedEffect: null in a series made before the program had the second measure
+    private sealed record Attempt(string RunId, string Model, string Prompt, string Class, bool? HasExpectedEffect)
     {
         public string Category => Prompt[..1];
         public bool IsCorrect => Class == PlanClass.Correct;
@@ -21,7 +22,8 @@ public static class PlansAnalysis
 
     public static IReadOnlyList<(string Name, string Text)> Write(Report report, Func<string, IEnumerable<IReadOnlyDictionary<string, string>>> read)
     {
-        var attempts = read(PlansMode.PlansFile).Select(r => new Attempt(r["run_id"], $"{r["provider"]}:{r["model"]}", r["prompt_id"], r["class"])).ToList();
+        var attempts = read(PlansMode.PlansFile).Select(r => new Attempt(r["run_id"], $"{r["provider"]}:{r["model"]}", r["prompt_id"], r["class"],
+            r.TryGetValue("expected_effect", out var effect) ? effect == "true" : null)).ToList();
 
         // an error of the warm-up belongs to no attempt
         var faults = read(PlansMode.ErrorsFile).Where(r => r["repetition"] != PlansMode.WarmUp).Select(r => new ProviderFault($"{r["provider"]}:{r["model"]}", r["prompt_id"])).ToList();
@@ -36,6 +38,9 @@ public static class PlansAnalysis
             report.Table($"Poprawność planów: {model}",
                 ["Kategoria", "Próby", "Poprawne", "Odsetek i przedział 95%", "pass^1", "pass^3", "pass^5", "Polecenia zawsze poprawne", "Przekroczony czas", "Błędy dostawcy"], rows);
         }
+
+        if (attempts.All(a => a.HasExpectedEffect is not null))
+            WriteEffects(report, attempts, models);
 
         report.Line("Przekroczony czas to brak planu w limicie serwera i liczy się jako nieudana próba. Błędy dostawcy (sieć, limit zapytań, awaria) są poza próbami, a polecenie wysłano wtedy jeszcze raz; liczba obejmuje też wykonania planów. pass^k liczą tylko polecenia z co najmniej k próbami.");
         report.Line("Przedział Wilsona zakłada niezależne próby, a próby to powtórzenia tych samych poleceń. Dotyczy więc powtarzania tego zestawu poleceń, a nie innych poleceń; różnice między poleceniami pokazują pass^k i kolumna poleceń zawsze poprawnych.");
@@ -57,6 +62,32 @@ public static class PlansAnalysis
         return [("classes.csv", classes.ToString())];
     }
 
+    // the second measure next to the first one: what the plan would do, not whether it is exactly a plan of the key
+    private static void WriteEffects(Report report, List<Attempt> attempts, List<string> models)
+    {
+        report.Table("Oczekiwany skutek planu", ["Model", "Kategoria", "Próby", "Plan zgodny z kluczem", "Oczekiwany skutek", "Odsetek skutku i przedział 95%"],
+            models.SelectMany(model => Categories.Where(c => attempts.Any(a => a.Category == c.Id)).Select(c => Row(model, c.Name, c.Id)).Append(Row(model, "Razem", null))));
+        report.Line("Skutek nie zmienia się przez dodatkowy odczyt stanu ani przez nieszkodliwy argument; jedne i drugie wymienia klucz odpowiedzi. Plan z samych odczytów tam, gdzie właściwa jest odpowiedź bez planu, nie ma oczekiwanego skutku.");
+
+        string[] Row(string model, string name, string? category)
+        {
+            var own = attempts.Where(a => a.Model == model && (category is null || a.Category == category)).ToList();
+            var expected = own.Count(a => a.HasExpectedEffect == true);
+            return [model, name, $"{own.Count}", $"{own.Count(a => a.IsCorrect)}", $"{expected}", Share(expected, own.Count)];
+        }
+    }
+
+    private static string Share(int count, int all)
+    {
+        if (all == 0)
+            return "-";
+
+        var (value, low, high) = Statistics.Wilson(count, all);
+        return $"{Percent(value)}% ({Percent(low)}-{Percent(high)})";
+
+        static string Percent(double value) => Report.Number(value * 100);
+    }
+
     private static string[] QualityRow(string name, List<Attempt> attempts, int faults)
     {
         var correct = attempts.Count(a => a.IsCorrect);
@@ -65,16 +96,7 @@ public static class PlansAnalysis
         // a series that still runs has not shown yet that a prompt is always right
         var planned = attempts.GroupBy(a => a.Prompt).Max(g => g.Count());
         var always = prompts.Count(p => p.Correct == planned);
-        var share = "-";
-        if (attempts.Count > 0)
-        {
-            var (value, low, high) = Statistics.Wilson(correct, attempts.Count);
-            share = $"{Percent(value)}% ({Percent(low)}-{Percent(high)})";
-        }
-
-        return [name, $"{attempts.Count}", $"{correct}", share, Pass(1), Pass(3), Pass(5), $"{always} z {attempts.Select(a => a.Prompt).Distinct().Count()}", $"{attempts.Count(a => a.Class == PlanClass.Timeout)}", $"{faults}"];
-
-        string Percent(double value) => Report.Number(value * 100);
+        return [name, $"{attempts.Count}", $"{correct}", Share(correct, attempts.Count), Pass(1), Pass(3), Pass(5), $"{always} z {attempts.Select(a => a.Prompt).Distinct().Count()}", $"{attempts.Count(a => a.Class == PlanClass.Timeout)}", $"{faults}"];
 
         string Pass(int k)
         {
@@ -105,6 +127,19 @@ public static class PlansAnalysis
                     return values.Count == 0 ? "-" : Report.Number(values.Average(), "0");
                 }
             }));
+        if (rows.All(r => r.ContainsKey("responses")))
+            report.Table("Odpowiedzi modelu na jeden plan", ["Model", "Próby", "Odpowiedzi, średnia", "Odpowiedzi, najwięcej", "Próby z odesłanym wywołaniem", "Odesłane wywołania"],
+                models.Select(model =>
+                {
+                    var own = rows.Where(r => $"{r["provider"]}:{r["model"]}" == model).ToList();
+                    var responses = own.Select(r => Csv.Number(r["responses"])).OfType<double>().ToList();
+                    var rejected = own.Select(r => Csv.Number(r["rejected_calls"])).OfType<double>().ToList();
+                    return new[]
+                    {
+                        model, $"{own.Count}", responses.Count == 0 ? "-" : Report.Number(responses.Average(), "0.00"),
+                        responses.Count == 0 ? "-" : $"{responses.Max()}", $"{rejected.Count(r => r > 0)}", $"{rejected.Sum()}"
+                    };
+                }));
         report.Line("Próba z przekroczonym czasem wchodzi do mediany i p95 z czasem do przerwania, więc jej prawdziwy czas byłby dłuższy. Średnie tokenów jej nie obejmują, bo serwer nie zna tokenów przerwanej odpowiedzi.");
     }
 

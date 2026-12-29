@@ -25,7 +25,6 @@ public sealed class PlansMode
     private const string ExecutionUnit = "execute";
     public const string WarmUp = "warm-up";
     private const int ModelCount = 2;
-    private const int Repetitions = 10;
 
     // the limits of requests a minute are over after one wait
     private const int ProviderErrorLimit = 5;
@@ -37,9 +36,9 @@ public sealed class PlansMode
 
     private static readonly Dictionary<string, string> Headers = new()
     {
-        [PlansFile] = "run_id,provider,model,prompt_id,repetition,status,steps_json,class,started_at",
-        [TimesFile] = "run_id,provider,model,prompt_id,repetition,status,failure_reason,planning_ms,input_tokens,output_tokens",
-        [ExecutionsFile] = "run_id,provider,model,prompt_id,status,failure_reason,steps_json,class,answer,planning_ms,execution_ms,started_at",
+        [PlansFile] = "run_id,provider,model,prompt_id,repetition,status,steps_json,class,expected_effect,started_at",
+        [TimesFile] = "run_id,provider,model,prompt_id,repetition,status,failure_reason,planning_ms,input_tokens,output_tokens,responses,rejected_calls",
+        [ExecutionsFile] = "run_id,provider,model,prompt_id,status,failure_reason,steps_json,class,expected_effect,answer,planning_ms,execution_ms,started_at",
         [ErrorsFile] = "run_id,provider,model,prompt_id,repetition,failure_reason,started_at"
     };
 
@@ -50,6 +49,7 @@ public sealed class PlansMode
     private readonly IReadOnlyList<ModelChoice> _models;
     private readonly IReadOnlyList<ProviderKey> _keys;
     private readonly TimeSpan _pause;
+    private readonly PlanningLog _log;
     private readonly Dictionary<ModelChoice, Guid> _configurations = [];
     private PlanWorld _world = null!;
     private PlanJudge _judge = null!;
@@ -65,12 +65,13 @@ public sealed class PlansMode
         _models = models;
         _keys = keys;
         _pause = pause;
+        _log = new PlanningLog(stack.ApiLogPath);
     }
 
     public static async Task RunAsync(IReadOnlyList<string> args, CancellationToken cancellationToken)
     {
-        var options = new Options(args, ["--out", "--model", "--prompts", "--repetitions", "--seed", "--pause"], ["--no-execute", "--trial"]);
-        var key = AnswerKey.Read();
+        var options = new Options(args, ["--out", "--model", "--set", "--prompts", "--repetitions", "--seed", "--pause"], ["--no-execute", "--trial"]);
+        var key = AnswerKey.Read(options.Find("--set") ?? AnswerKey.DefaultSet);
         var models = options.All("--model").Select(ModelChoice.Parse).ToList();
         if (models.Count == 0)
             throw new Refusal("--model is missing");
@@ -84,14 +85,14 @@ public sealed class PlansMode
         if (prompts.Count == 0 || prompts.Distinct().Count() < prompts.Count)
             throw new Refusal("--prompts is empty or names a prompt twice");
 
-        var repetitions = options.FindNumber("--repetitions") ?? Repetitions;
+        var repetitions = options.FindNumber("--repetitions") ?? key.Repetitions;
         if (repetitions == 0)
             throw new Refusal("--repetitions is at least 1");
 
         // the steps of B and C really depend on each other or on more devices, so these are the prompts worth executing
         var executed = options.Has("--no-execute") ? [] : prompts.Where(p => key.Prompt(p).Category is "B" or "C").ToList();
         var build = ServerBuild.Find();
-        var isWhole = prompts.Count == allowed.Count && repetitions == Repetitions && models.Count == ModelCount;
+        var isWhole = prompts.Count == allowed.Count && repetitions == key.Repetitions && models.Count == ModelCount;
         TrialRule.Check(options.Has("--trial"), build, isWhole ? [] : ["not all prompts, repetitions or two models"]);
 
         var keys = ProviderKey.Take(models);
@@ -129,7 +130,7 @@ public sealed class PlansMode
     private async Task MeasureAsync(CancellationToken cancellationToken)
     {
         _world = await PlanWorld.CreateAsync(_stack, _key, () => _sql.WaitForEmptyQueuesAsync(_series.Definition.Id, cancellationToken), cancellationToken);
-        _judge = new PlanJudge(_world.Defaults);
+        _judge = new PlanJudge(_key, _world.Defaults);
         await PrepareModelsAsync(cancellationToken);
         await WarmUpAsync(cancellationToken);
 
@@ -150,7 +151,7 @@ public sealed class PlansMode
                 await _world.Author.Api.AgentRuns.RejectAsync(run.AgentRunId, cancellationToken);
 
             await SaveAsync(unit, prompt, model, isExecution ? null : parts[1], run, result, cancellationToken);
-            Console.WriteLine($"{_series.DoneCount}/{_series.Definition.Units.Count} {unit}: {run.Status}, {result}");
+            Console.WriteLine($"{_series.DoneCount}/{_series.Definition.Units.Count} {unit}: {run.Status}, {result.Class}{(result.HasExpectedEffect ? ", expected effect" : "")}");
             if (_pause > TimeSpan.Zero)
                 await Task.Delay(_pause, cancellationToken);
         }
@@ -200,13 +201,13 @@ public sealed class PlansMode
 
     // an error of the provider is not an answer of the model: it goes to a file of its own and the same prompt is sent again.
     // Errors that do not stop, like the limit of requests a day, end the program and the unit stays for the next start
-    private async Task<(AgentRunResponse Run, string Result)> PlanUntilAnsweredAsync(PromptKey prompt, string repetition, ModelChoice model, CancellationToken cancellationToken)
+    private async Task<(AgentRunResponse Run, Judgement Result)> PlanUntilAnsweredAsync(PromptKey prompt, string repetition, ModelChoice model, CancellationToken cancellationToken)
     {
         for (var errors = 1; ; errors++)
         {
             var run = await PlanAsync(prompt, model, cancellationToken);
             var result = Judge(prompt, run);
-            if (result != PlanClass.ProviderError)
+            if (result.Class != PlanClass.ProviderError)
                 return (run, result);
 
             _series.Add(ErrorsFile, Csv.Row(run.AgentRunId, model.Provider, model.Model, prompt.Id, repetition, run.FailureReason, run.StartedAt));
@@ -261,29 +262,32 @@ public sealed class PlansMode
         return run!;
     }
 
-    private string Judge(PromptKey prompt, AgentRunResponse run)
+    private Judgement Judge(PromptKey prompt, AgentRunResponse run)
     {
         if (run.Status == AgentRunStatuses.PlanGenerationFailed)
-            return PlanJudge.ClassOfFailure(run.FailureReason ?? "");
+            return new Judgement(PlanJudge.ClassOfFailure(run.FailureReason ?? ""), HasExpectedEffect: false);
 
-        return _judge.Judge(prompt, _world.StepsOf(run));
+        // the server tells the model the local date of the start of the run, and it runs on this computer
+        return _judge.Judge(prompt, _world.StepsOf(run), DateOnly.FromDateTime(run.StartedAt.ToLocalTime()));
     }
 
-    private async Task SaveAsync(string unit, PromptKey prompt, ModelChoice model, string? repetition, AgentRunResponse run, string result, CancellationToken cancellationToken)
+    private async Task SaveAsync(string unit, PromptKey prompt, ModelChoice model, string? repetition, AgentRunResponse run, Judgement result, CancellationToken cancellationToken)
     {
         // the exact times lie only in the database of the server
         var (planning, execution) = (await _sql.QueryAsync(_stack.GroupsDatabase,
             "SELECT DATEDIFF_BIG(microsecond, StartedAt, COALESCE(PlanCreatedAt, EndedAt)) / 1000.0, DATEDIFF_BIG(microsecond, DecidedAt, EndedAt) / 1000.0 FROM AgentRuns WHERE Id = @id",
             r => (Read(r, 0), Read(r, 1)), cancellationToken, new SqlParameter("@id", run.AgentRunId)))[0];
 
+        var (responses, rejectedCalls) = await _log.ReadAsync(run.AgentRunId, cancellationToken);
         var steps = JsonSerializer.Serialize(_world.StepsOf(run), StepsJson);
+        var effect = result.HasExpectedEffect ? "true" : "false";
         var rows = new Dictionary<string, string>();
         if (repetition is null)
-            rows[ExecutionsFile] = Csv.Row(run.AgentRunId, model.Provider, model.Model, prompt.Id, run.Status, run.FailureReason, steps, result, run.Answer, planning, execution, run.StartedAt);
+            rows[ExecutionsFile] = Csv.Row(run.AgentRunId, model.Provider, model.Model, prompt.Id, run.Status, run.FailureReason, steps, result.Class, effect, run.Answer, planning, execution, run.StartedAt);
         else
         {
-            rows[PlansFile] = Csv.Row(run.AgentRunId, model.Provider, model.Model, prompt.Id, repetition, run.Status, steps, result, run.StartedAt);
-            rows[TimesFile] = Csv.Row(run.AgentRunId, model.Provider, model.Model, prompt.Id, repetition, run.Status, run.FailureReason, planning, run.InputTokens, run.OutputTokens);
+            rows[PlansFile] = Csv.Row(run.AgentRunId, model.Provider, model.Model, prompt.Id, repetition, run.Status, steps, result.Class, effect, run.StartedAt);
+            rows[TimesFile] = Csv.Row(run.AgentRunId, model.Provider, model.Model, prompt.Id, repetition, run.Status, run.FailureReason, planning, run.InputTokens, run.OutputTokens, responses, rejectedCalls);
         }
 
         _series.Complete(unit, rows);

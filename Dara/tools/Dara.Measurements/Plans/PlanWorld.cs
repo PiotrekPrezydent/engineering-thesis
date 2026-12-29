@@ -8,6 +8,8 @@ using Dara.Contracts.Plugins.Values;
 using Dara.Contracts.Groups.Responses;
 using Dara.Measurements.Common;
 using Dara.Measurements.Servers;
+using Dara.Plugins.Calendar.Functions;
+using Dara.Plugins.Notes.Functions;
 
 namespace Dara.Measurements.Plans;
 
@@ -55,7 +57,7 @@ public sealed class PlanWorld : IAsyncDisposable
         }
     }
 
-    // empty folders of the notes, the calendar and the files, with the one file a prompt reads
+    // the notes, the calendar and the files have only what the executed prompts read or remove
     public void ResetData()
     {
         foreach (var folder in new[] { "files", "notes", "calendar" })
@@ -67,6 +69,10 @@ public sealed class PlanWorld : IAsyncDisposable
         }
 
         File.WriteAllText(Path.Combine(_data, "files", "lista.txt"), "mleko\nchleb\nmasło\n");
+        new Notes().AddNote("Przepis na żurek", "zakwas, biała kiełbasa, majeranek", notesFolder: Path.Combine(_data, "notes"));
+        var calendar = new Calendar();
+        calendar.AddEvent("przegląd auta", DateTime.Today.AddHours(17), 60, dataFolder: Path.Combine(_data, "calendar"));
+        calendar.AddEvent("zebranie", DateTime.Today.AddDays(1).AddHours(18), 60, dataFolder: Path.Combine(_data, "calendar"));
     }
 
     // the server gives a run the tools of the moment of the prompt, so a lost device would make the prompt another one
@@ -152,7 +158,7 @@ public sealed class PlanWorld : IAsyncDisposable
     private void CheckKey(AnswerKey key)
     {
         foreach (var prompt in key.Prompts)
-            foreach (var step in prompt.Steps)
+            foreach (var step in prompt.CorrectPlans.SelectMany(p => p))
             {
                 foreach (var method in step.Methods)
                     if (!_tools.Any(t => _names[t.Installation] == step.Device && t.Method == method))
@@ -162,6 +168,11 @@ public sealed class PlanWorld : IAsyncDisposable
                     if (!step.Methods.Any(m => _defaults.ContainsKey((step.Device, m, argument))))
                         throw new Refusal($"the answer key of {prompt.Id} names the argument {argument}, {string.Join(" and ", step.Methods)} do not have it");
             }
+
+        var known = _tools.Select(t => t.Method).Concat(_defaults.Keys.Select(p => $"{p.Method}.{p.Parameter}")).ToHashSet();
+        var unknown = key.ReadOnly.Concat(key.Harmless).Concat(key.HarmlessValues.Keys).Concat(key.Patterns.Keys).Where(n => !known.Contains(n)).ToList();
+        if (unknown.Count > 0)
+            throw new Refusal($"the answer key names {string.Join(", ", unknown)}, no device has it");
     }
 
     private static bool IsNamed(PluginSummaryResponse plugin, string name)

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Dara.Measurements.Plans;
 
@@ -7,8 +8,10 @@ public sealed record PlannedStep(int Number, string Device, string Method, JsonE
 
 // compares a plan with the answer key. The order of steps does not matter, a wrong order of dependent steps shows as a
 // wrong reference
-public sealed class PlanJudge(IReadOnlyDictionary<(string Device, string Method, string Parameter), string?> defaults)
+public sealed partial class PlanJudge(AnswerKey key, IReadOnlyDictionary<(string Device, string Method, string Parameter), string?> defaults)
 {
+    private readonly Dictionary<string, Regex> _patterns = key.Patterns.ToDictionary(p => p.Key, p => new Regex(p.Value));
+
     // the class of a run without a plan, by the reason of the server; what is not named here is a fault of the model
     public static string ClassOfFailure(string reason)
     {
@@ -32,10 +35,20 @@ public sealed class PlanJudge(IReadOnlyDictionary<(string Device, string Method,
             || reason == "the server did not get a plan in time";
     }
 
-    public string Judge(PromptKey prompt, IReadOnlyList<PlannedStep> plan)
+    // sentOn: the date that the model got as today
+    public Judgement Judge(PromptKey prompt, IReadOnlyList<PlannedStep> plan, DateOnly sentOn)
+    {
+        var classes = prompt.CorrectPlans.Select(steps => Compare(steps, plan, sentOn, byEffect: false)).ToList();
+        return new Judgement(classes.Contains(PlanClass.Correct) ? PlanClass.Correct : classes[0],
+            prompt.CorrectPlans.Any(steps => Compare(steps, plan, sentOn, byEffect: true) == PlanClass.Correct));
+    }
+
+    // byEffect: extra reads and the harmless arguments of the key do not count. A plan of reads only, where the author should
+    // get an answer and no plan, stays wrong
+    private string Compare(IReadOnlyList<StepKey> steps, IReadOnlyList<PlannedStep> plan, DateOnly sentOn, bool byEffect)
     {
         // a text where steps were needed
-        if (plan.Count == 0 && prompt.Steps.Count > 0)
+        if (plan.Count == 0 && steps.Count > 0)
             return PlanClass.NoPlan;
 
         // which step of the plan stands for which step of the key, in the order of the key, so a reference finds its source
@@ -43,25 +56,28 @@ public sealed class PlanJudge(IReadOnlyDictionary<(string Device, string Method,
         var matches = new List<(StepKey Key, PlannedStep Step)>();
         var left = plan.ToList();
         var missing = new List<StepKey>();
-        for (var i = 0; i < prompt.Steps.Count; i++)
+        for (var i = 0; i < steps.Count; i++)
         {
-            var key = prompt.Steps[i];
-            var candidates = left.Where(s => s.Device == key.Device && key.Methods.Contains(s.Method)).ToList();
+            var expected = steps[i];
+            var candidates = left.Where(s => s.Device == expected.Device && expected.Methods.Contains(s.Method)).ToList();
             if (candidates.Count == 0)
             {
-                missing.Add(key);
+                missing.Add(expected);
                 continue;
             }
 
-            var step = candidates.FirstOrDefault(s => HasCorrectArguments(key, s)) ?? candidates[0];
+            var step = candidates.FirstOrDefault(s => HasCorrectArguments(expected, s)) ?? candidates[0];
             left.Remove(step);
             numbers[i + 1] = step.Number;
-            matches.Add((key, step));
+            matches.Add((expected, step));
         }
+
+        if (byEffect && steps.Count > 0)
+            left.RemoveAll(s => key.ReadOnly.Contains(s.Method));
 
         // the right function on another device: instead of a missing step, or next to correct ones on a device the prompt left out
         if (left.Any(s => missing.Any(k => k.Methods.Contains(s.Method))
-                || prompt.Steps.Any(k => k.Methods.Contains(s.Method)) && !prompt.Steps.Any(k => k.Methods.Contains(s.Method) && k.Device == s.Device)))
+                || steps.Any(k => k.Methods.Contains(s.Method)) && !steps.Any(k => k.Methods.Contains(s.Method) && k.Device == s.Device)))
             return PlanClass.WrongDevice;
         if (missing.Count > 0 && left.Count > 0)
             return PlanClass.WrongFunction;
@@ -70,15 +86,35 @@ public sealed class PlanJudge(IReadOnlyDictionary<(string Device, string Method,
 
         return matches.All(m => HasCorrectArguments(m.Key, m.Step)) ? PlanClass.Correct : PlanClass.WrongArgument;
 
-        bool HasCorrectArguments(StepKey key, PlannedStep step)
+        bool HasCorrectArguments(StepKey expected, PlannedStep step)
         {
             var given = step.Arguments.EnumerateObject().ToDictionary(a => a.Name, a => a.Value, StringComparer.Ordinal);
-            foreach (var (name, expected) in key.Arguments)
-                if (!expected.Accepts(given.TryGetValue(name, out var value) ? value : null, n => numbers.TryGetValue(n, out var number) ? number : null))
+            if (given.Any(a => IsRefusedByFunction(step, a.Key, a.Value)))
+                return false;
+
+            foreach (var (name, argument) in expected.Arguments)
+                if (!argument.Accepts(given.TryGetValue(name, out var value) ? value : null, sentOn, n => numbers.TryGetValue(n, out var number) ? number : null))
                     return false;
 
-            return given.Where(a => !key.Arguments.ContainsKey(a.Key)).All(a => IsDefault(step, a.Key, a.Value));
+            return given.Where(a => !expected.Arguments.ContainsKey(a.Key))
+                .All(a => IsDefault(step, a.Key, a.Value) || byEffect && IsHarmless(step, a.Key, a.Value));
         }
+    }
+
+    // what a result will bring is not known yet, so it counts as one letter
+    private bool IsRefusedByFunction(PlannedStep step, string parameter, JsonElement value)
+    {
+        return value.ValueKind == JsonValueKind.String
+            && _patterns.TryGetValue($"{step.Method}.{parameter}", out var pattern)
+            && !pattern.IsMatch(ResultPlace().Replace(value.GetString()!, "x"));
+    }
+
+    private bool IsHarmless(PlannedStep step, string parameter, JsonElement value)
+    {
+        var name = $"{step.Method}.{parameter}";
+        return key.Harmless.Contains(name)
+            || key.HarmlessValues.TryGetValue(name, out var allowed) && value.ValueKind == JsonValueKind.String
+                && string.Equals(value.GetString()!.Trim(), allowed, StringComparison.OrdinalIgnoreCase);
     }
 
     private bool IsDefault(PlannedStep step, string parameter, JsonElement value)
@@ -91,4 +127,7 @@ public sealed class PlanJudge(IReadOnlyDictionary<(string Device, string Method,
             ? string.Equals(expected.RootElement.GetString()!.Trim(), value.GetString()!.Trim(), StringComparison.OrdinalIgnoreCase)
             : JsonElement.DeepEquals(expected.RootElement, value);
     }
+
+    [GeneratedRegex(@"\{\{result:\d+\}\}")]
+    private static partial Regex ResultPlace();
 }

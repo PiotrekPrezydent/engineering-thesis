@@ -14,6 +14,8 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\src\Clients\Dara.Clients.Sdk\Dara.Clients.Sdk.csproj" />
+        <ProjectReference Include="..\..\plugins\Dara.Plugins.Calendar\Dara.Plugins.Calendar.csproj" />
+        <ProjectReference Include="..\..\plugins\Dara.Plugins.Notes\Dara.Plugins.Notes.csproj" />
     </ItemGroup>
 
     <!-- the program starts these from the same artifacts folder, so a build of it builds them too -->
@@ -25,7 +27,7 @@
 
     <ItemGroup>
         <Compile Include="..\..\src\Clients\Dara.Clients.Sdk\Plugins\Execution\Isolated\KillOnCloseJob.cs" Link="Servers\KillOnCloseJob.cs" />
-        <None Update="Plans\prompts.json" CopyToOutputDirectory="PreserveNewest" />
+        <None Update="Plans\*.json" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
 </Project>

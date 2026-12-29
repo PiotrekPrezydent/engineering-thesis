@@ -125,6 +125,7 @@
   </Folder>
   <Folder Name="/Tests/Tools/">
     <Project Path="tests/Tools/Dara.DevTools.UnitTests/Dara.DevTools.UnitTests.csproj" />
+    <Project Path="tests/Tools/Dara.Measurements.UnitTests/Dara.Measurements.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Tools/">
     <Project Path="tools/Dara.DevTools/Dara.DevTools.csproj" />

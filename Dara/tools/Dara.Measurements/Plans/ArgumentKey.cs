@@ -3,8 +3,9 @@ using System.Text.Json;
 
 namespace Dara.Measurements.Plans;
 
-// one of: Text (letter case and the characters around it do not matter), Number, Boolean, Time, Expression (without
-// spaces), Result (the result of the given step of the key, Inside: also as a part of a text), Any
+// one of: Text (letter case and the characters around it do not matter), Number, Boolean, Time (2027-02-15T10:00 or days
+// from the date in the instruction: +0, +1T08:00), Expression (without spaces), Result (the result of the given step of
+// the key, Inside: also as a part of a text), Any, AnyOf (one of the given)
 public sealed record ArgumentKey(
     string? Text = null,
     decimal? Number = null,
@@ -13,13 +14,16 @@ public sealed record ArgumentKey(
     string? Expression = null,
     int? Result = null,
     bool Inside = false,
-    bool Any = false)
+    bool Any = false,
+    IReadOnlyList<ArgumentKey>? AnyOf = null)
 {
     // numberOf: the number that a step of the key has in the checked plan, null when the plan does not have it
-    public bool Accepts(JsonElement? value, Func<int, int?> numberOf)
+    public bool Accepts(JsonElement? value, DateOnly sentOn, Func<int, int?> numberOf)
     {
         if (Any)
             return true;
+        if (AnyOf is not null)
+            return AnyOf.Any(k => k.Accepts(value, sentOn, numberOf));
         if (value is not { } given)
             return false;
 
@@ -32,13 +36,23 @@ public sealed record ArgumentKey(
             return bool.TryParse(text, out var boolean) && boolean == Boolean;
         if (Time is not null)
             return DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time)
-                && time.DateTime == DateTime.Parse(Time, CultureInfo.InvariantCulture);
+                && time.DateTime == TimeFrom(Time, sentOn);
         if (Expression is not null)
             return string.Concat(text.Where(c => !char.IsWhiteSpace(c))) == Expression;
         if (Result is not null && numberOf(Result.Value) is { } step)
             return Inside ? text.Contains($"{{{{result:{step}}}}}", StringComparison.Ordinal) : text.Trim() == $"{{{{result:{step}}}}}";
 
         return false;
+    }
+
+    private static DateTime TimeFrom(string time, DateOnly sentOn)
+    {
+        if (!time.StartsWith('+'))
+            return DateTime.Parse(time, CultureInfo.InvariantCulture);
+
+        var parts = time.Split('T');
+        var hour = parts.Length == 1 ? TimeOnly.MinValue : TimeOnly.Parse(parts[1], CultureInfo.InvariantCulture);
+        return sentOn.AddDays(int.Parse(parts[0], CultureInfo.InvariantCulture)).ToDateTime(hour);
     }
 
     private static string Trim(string text)
