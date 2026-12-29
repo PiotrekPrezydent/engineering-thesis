@@ -93,6 +93,17 @@ public class PluginTests
         AssertBroken<MethodKeysMustBeUniqueRule>(() => Sample(Contents(methods: [SaveFile, lowercase])));
     }
 
+    // the devices look for the file of a release on the server of the plugin
+    [Fact]
+    public void ReleaseGoesOnlyToTheServerOfThePlugin()
+    {
+        var plugin = Sample();
+
+        AssertBroken<ReleaseMustBeStoredOnPluginServerRule>(() => plugin.UploadRelease(Server("Another storage"), Contents('b'), Now));
+
+        Assert.Single(plugin.Releases);
+    }
+
     [Fact]
     public void ChangedDocumentationReplacesTheWholeOneAndRaisesEvent()
     {

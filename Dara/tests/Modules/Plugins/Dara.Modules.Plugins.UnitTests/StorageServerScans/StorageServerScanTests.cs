@@ -1,5 +1,7 @@
 using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Domain.StorageServerScans;
+using Dara.Modules.Plugins.Domain.StorageServerScans.Rules;
+using static Dara.Testing.BusinessRuleAssert;
 
 namespace Dara.Modules.Plugins.UnitTests.StorageServerScans;
 
@@ -19,6 +21,7 @@ public class StorageServerScanTests
         Assert.Equal(1000, taken.Count);
         foreach (var file in taken)
             scan.RefuseFile(file, "not a plugin");
+        AssertBroken<RefusedFilesMustFitTheListRule>(() => scan.RefuseFile(Files(1001).Last(), "not a plugin"));
         scan.End(Now);
 
         Assert.Equal(1, scan.WaitingFileCount);
@@ -43,6 +46,34 @@ public class StorageServerScanTests
         Assert.Equal(["file-0002.dll", "file-0000.dll"], Take(2));
 
         IEnumerable<string> Take(int count) => scan.TakeNewFiles(files, new HashSet<string>(), count).Select(f => f.FileKey);
+    }
+
+    [Fact]
+    public void ScanCountsOnlyTheFilesItFound()
+    {
+        var scan = StorageServerScan.Start(new FileStorageServerId(Guid.NewGuid()), Now);
+        scan.TakeNewFiles(Files(2), new HashSet<string>(), AsManyAsPossible);
+        scan.MarkPluginAdded();
+        scan.MarkPluginUpdated();
+
+        AssertBroken<ScannedFileMustBeWaitingRule>(() => scan.MarkPluginAdded());
+
+        Assert.Equal((1, 1, 0), (scan.AddedPluginCount, scan.UpdatedPluginCount, scan.WaitingFileCount));
+    }
+
+    // the owner already got the result
+    [Fact]
+    public void EndedScanDoesNotChange()
+    {
+        var scan = StorageServerScan.Start(new FileStorageServerId(Guid.NewGuid()), Now);
+        scan.TakeNewFiles(Files(1), new HashSet<string>(), AsManyAsPossible);
+        scan.Fail("the server does not answer", Now);
+
+        AssertBroken<StorageServerScanMustBeRunningRule>(() => scan.TakeNewFiles(Files(1), new HashSet<string>(), AsManyAsPossible));
+        AssertBroken<StorageServerScanMustBeRunningRule>(() => scan.MarkPluginAdded());
+        AssertBroken<StorageServerScanMustBeRunningRule>(() => scan.End(Now.AddMinutes(1)));
+
+        Assert.Equal(("the server does not answer", Now), (scan.FailureReason, scan.EndedAt));
     }
 
     private static IEnumerable<ServerFile> Files(int count)

@@ -2,6 +2,7 @@ using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Domain.FileStorageServers.Rules;
 using static Dara.Modules.Plugins.UnitTests.PluginSamples;
 using static Dara.Testing.BusinessRuleAssert;
+using static Dara.Testing.TestTime;
 
 namespace Dara.Modules.Plugins.UnitTests.FileStorageServers;
 
@@ -75,5 +76,20 @@ public class FileStorageServerTests
         Assert.Equal("https://files.example/dara", server.Url);
         Assert.Equal(new EncryptedAuthConfig("other"), server.EncryptedAuthConfig);
         AssertBroken<StorageServerUrlMustBeAbsoluteRule>(() => server.ChangeConnection("files", null));
+    }
+
+    // its row stays for the old plugins, but nobody looks after the server any more
+    [Fact]
+    public void RemovedServerTakesNoPluginAndNoChange()
+    {
+        var server = Server();
+        server.Remove(livePluginCount: 0);
+
+        AssertBroken<StorageServerMustNotBeRemovedRule>(() => server.AddSample());
+        AssertBroken<StorageServerMustNotBeRemovedRule>(() => server.Rename("Files"));
+        AssertBroken<StorageServerMustNotBeRemovedRule>(() => server.ChangeConnection("https://files.example/dara", null));
+        AssertBroken<StorageServerMustNotBeRemovedRule>(() => server.EnsureMayBeScanned(Now, TimeSpan.Zero));
+        AssertBroken<StorageServerMustNotBeRemovedRule>(() => server.MarkScanned(Now));
+        AssertBroken<StorageServerMustNotBeRemovedRule>(() => server.Remove(livePluginCount: 0));
     }
 }

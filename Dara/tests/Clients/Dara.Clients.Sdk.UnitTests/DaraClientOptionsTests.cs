@@ -36,4 +36,28 @@ public class DaraClientOptionsTests
         Assert.True(DaraClientOptions.IsValidInstanceName(new string('a', 64)));
         Assert.False(DaraClientOptions.IsValidInstanceName(new string('a', 65)));
     }
+
+    // the tokens and the files of the plugins must not go as plain text over a network
+    [Theory]
+    [InlineData("http://192.168.1.20:5273")]
+    [InlineData("http://dara.example")]
+    [InlineData("http://localhost.dara.example")]
+    public void PlainHttpToAnotherComputerNeedsTheConsentOfTheApp(string server)
+    {
+        var options = new DaraClientOptions(new Uri(server), Path.Combine(Path.GetTempPath(), "dara-never-created"));
+
+        Assert.Throws<ArgumentException>(() => new DaraClient(options));
+
+        Assert.False(Directory.Exists(options.DataFolder));
+    }
+
+    [Theory]
+    [InlineData("https://dara.example")]
+    [InlineData("http://127.0.0.1:5273")]
+    [InlineData("http://[::1]:5273")]
+    [InlineData("http://localhost:5273")]
+    public void HttpsAndThisComputerAreSecure(string server)
+    {
+        Assert.True(DaraClientOptions.IsSecure(new Uri(server)));
+    }
 }

@@ -25,6 +25,19 @@ public class HostCompositionTests
         await modules.Authorization.DisposeAsync();
     }
 
+    // without a database the modules would work in memory and lose everything at a restart
+    [Fact]
+    public void HostWithoutADatabaseDoesNotStart()
+    {
+        var settings = TestHost.DefaultSettings();
+        settings["ConnectionStrings:Dara"] = "";
+
+        var refusal = Assert.Throws<InvalidOperationException>(
+            () => Program.CreateApplicationBuilder(settings.Select(s => $"--{s.Key}={s.Value}").ToArray()));
+
+        Assert.Contains("ConnectionStrings__Dara", refusal.Message);
+    }
+
     // the api copies the .env of a developer to its output; the tests must work the same with and without it
     [Fact]
     public void NoEnvFileIsNextToTheTests()
