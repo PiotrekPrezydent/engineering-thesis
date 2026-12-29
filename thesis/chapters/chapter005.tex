@@ -75,7 +75,7 @@ Testy automatyczne podzielono według zakresu: jednostkowe~\cite{istqb2024founda
 	\end{tabularx}
 \end{table}
 
-Wszystkie testy z~tabeli zakończyły się powodzeniem. Nie uruchomiono 12 dodatkowych przypadków, które łączą się z~usługą dostawcy modelu i~wymagają klucza API. Widoki panelu i~polecenia aplikacji konsolowej nie mają własnych testów automatycznych. W~panelu testy obejmują tylko klasę, która przygotowuje ustawienia wtyczki do zapisu. Widoki sprawdzano ręcznie, a~aplikację konsolową uruchamiają scenariusze z~podrozdziału~\ref{subsec:testy_grupy}.
+Wszystkie testy z~tabeli zakończyły się powodzeniem. Pozostałe 12 przypadków łączy się z~usługą dostawcy modelu i~wymaga klucza API, dlatego nie ma ich w~tabeli. Uruchomiono je dwa razy 29~grudnia, na wersji \texttt{53a33e83}. Za pierwszym razem powiodło się 10 z~nich, a~za drugim wszystkie. Przyczyną jednego z~dwóch niepowodzeń było to, że Gemini~3.1 Flash-Lite nie ułożył planu w~ciągu 60 sekund. Przyczyny drugiego nie zapisano. Widoki panelu i~polecenia aplikacji konsolowej nie mają własnych testów automatycznych. W~panelu testy obejmują tylko klasę, która przygotowuje ustawienia wtyczki do zapisu. Widoki sprawdzano ręcznie, a~aplikację konsolową uruchamiają scenariusze z~podrozdziału~\ref{subsec:testy_grupy}.
 
 Większość testów integracyjnych korzysta z~bazy w~pamięci, ponieważ uruchamia się ona szybko i~nie wymaga instalacji. Baza taka nie wykonuje jednak zapytań SQL ani transakcji, a~dokumentacja Entity Framework Core odradza używanie jej w~miejsce prawdziwej~\cite{microsoft2026eftesting}. Kolumna \texttt{rowversion} pozostaje w~niej pusta. Miejsca, w~których ta różnica ma znaczenie, sprawdza osobny projekt testów na bazach w~LocalDB.
 
