@@ -121,6 +121,23 @@ public class ExecutionPlanGeneratorTests
         Assert.Equal(["Error: path must match pattern /.*", "{{result:1}}"], answers);
     }
 
+    // the measurement tool reads this line from the log of the server
+    [Fact]
+    public async Task LogHasTheResponsesOfTheModelAndTheCallsSentBack()
+    {
+        var model = new ScriptedChatClientProvider(
+            Calls((SaveFileAlias, """{"path":"a.txt","content":"x"}"""), (GetLevelAlias, """{"unit":"percent"}""")),
+            Calls((SaveFileAlias, """{"path":"/a.txt","content":"x"}""")),
+            Text("done"));
+        var log = new RecordingLogger<ExecutionPlanGenerator>();
+        var request = Request();
+
+        await GenerateAsync(new ExecutionPlanGenerator([model], new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5), log), request);
+
+        Assert.Equal($"Planning of run {request.AgentRunId.Value} took 3 response(s) of the model, 2 call(s) sent back",
+            Assert.Single(log.Messages));
+    }
+
     [Fact]
     public async Task CallLeftWithAnErrorInTheLastRoundIsAFailure()
     {

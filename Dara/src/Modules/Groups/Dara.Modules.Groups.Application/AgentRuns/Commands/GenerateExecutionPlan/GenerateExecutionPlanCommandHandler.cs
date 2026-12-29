@@ -116,8 +116,8 @@ public class GenerateExecutionPlanCommandHandler : ICommandHandler<GenerateExecu
         }
 
         var sentAt = TimeZoneInfo.ConvertTime(new DateTimeOffset(agentRun.StartedAt, TimeSpan.Zero), _timeProvider.LocalTimeZone);
-        var request = new PlanGenerationRequest(await ReadPromptAsync(agentRun.MessageId), sentAt, agentRun.AuthorName, configuration,
-            apiKey, agentRun.Group);
+        var request = new PlanGenerationRequest(agentRun.Id, await ReadPromptAsync(agentRun.MessageId), sentAt, agentRun.AuthorName,
+            configuration, apiKey, agentRun.Group);
 
         // the generator has its own time limit
         return await _generator.GenerateAsync(request, cancellationToken);

@@ -101,8 +101,14 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
         catch (Exception exception)
         {
             var reason = ProviderFailureReason.Of(exception);
-            _logger.LogWarning("plan generation failed: {Reason} ({Failure})", reason, ProviderFailureReason.Describe(exception));
+            _logger.LogWarning("Planning of run {AgentRunId} failed: {Reason} ({Failure})", request.AgentRunId.Value, reason,
+                ProviderFailureReason.Describe(exception));
             return Failed(reason, usage.Total);
+        }
+        finally
+        {
+            _logger.LogInformation("Planning of run {AgentRunId} took {Responses} response(s) of the model, {RejectedCalls} call(s) sent back",
+                request.AgentRunId.Value, usage.Responses, usage.RejectedCalls);
         }
     }
 
@@ -135,7 +141,9 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
             }
 
             messages.AddRange(response.Messages);
-            messages.Add(new ChatMessage(ChatRole.Tool, Judge(requested, tools, functions, calls, out lastError)));
+            messages.Add(new ChatMessage(ChatRole.Tool, Judge(requested, tools, functions, calls, out var problems)));
+            usage.AddRejected(problems.Count);
+            lastError = problems.FirstOrDefault();
         }
 
         return new PlanGenerationFailed($"the model did not finish the plan within {_options.MaximumIterations} responses", usage.Total);
@@ -157,9 +165,9 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
     }
 
     // every call of the response against the calls accepted before it and the calls before it in the response; one error rejects
-    // the whole response, because the numbers of the later calls would move. The first error is the one a failure reports
+    // the whole response, because the numbers of the later calls would move. The first problem is the one a failure reports
     private static List<AIContent> Judge(IReadOnlyList<FunctionCallContent> requested, IReadOnlyList<RunTool> tools,
-        IReadOnlyDictionary<string, PlanningToolFunction> functions, List<ToolCall> calls, out string? firstError)
+        IReadOnlyDictionary<string, PlanningToolFunction> functions, List<ToolCall> calls, out IReadOnlyList<string> problems)
     {
         var accepted = new List<ToolCall>();
         var errors = new List<string?>();
@@ -172,15 +180,15 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
             }
 
             var call = function.ToCall(content.Arguments);
-            var problems = ToolCallRules.Check(tools, call, calls.Concat(accepted).ToList());
-            errors.Add(problems.Count > 0 ? ErrorPrefix + string.Join("; ", problems) : null);
+            var broken = ToolCallRules.Check(tools, call, calls.Concat(accepted).ToList());
+            errors.Add(broken.Count > 0 ? ErrorPrefix + string.Join("; ", broken) : null);
 
             // a call with errors still takes its place, so the numbers the model counted stay
             accepted.Add(call);
         }
 
-        firstError = errors.FirstOrDefault(e => e is not null);
-        if (firstError is null)
+        problems = errors.OfType<string>().ToList();
+        if (problems.Count == 0)
         {
             var first = calls.Count + 1;
             calls.AddRange(accepted);

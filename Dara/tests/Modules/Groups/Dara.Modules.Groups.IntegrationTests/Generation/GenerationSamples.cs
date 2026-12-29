@@ -62,6 +62,6 @@ internal static class GenerationSamples
     {
         var configuration = new AgentConfigurationSnapshot(OwnerId, new AgentConfigurationId(Guid.NewGuid()), null, provider, model,
             new Uri("http://localhost:11434"), "");
-        return new PlanGenerationRequest(prompt, TestTime.Now, "Bob's phone", configuration, apiKey, group ?? SampleGroup);
+        return new PlanGenerationRequest(new AgentRunId(Guid.NewGuid()), prompt, TestTime.Now, "Bob's phone", configuration, apiKey, group ?? SampleGroup);
     }
 }
