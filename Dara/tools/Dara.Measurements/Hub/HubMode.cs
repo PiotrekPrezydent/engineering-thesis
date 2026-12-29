@@ -68,7 +68,7 @@ public sealed class HubMode
         if (series.Remaining.Count == 0)
             return;
 
-        series.BeginSession(args);
+        series.BeginSession(args, TimeProvider.System);
         foreach (var unit in series.Remaining)
         {
             var parts = unit.Split(' ');

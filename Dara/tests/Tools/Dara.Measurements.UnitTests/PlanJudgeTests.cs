@@ -89,6 +89,23 @@ public class PlanJudgeTests
         Assert.Equal(new Judgement(expectedClass, hasEffect), judgement);
     }
 
+    // the model has counted it itself, the plan shows the same number
+    [Theory]
+    [InlineData("To 391", PlanClass.WrongArgument, true)]
+    [InlineData("To 392", PlanClass.WrongArgument, false)]
+    [InlineData("To 1391", PlanClass.WrongArgument, false)]
+    public void ResultKnownBeforehandHasTheSameEffectAsItsNumber(string text, string expectedClass, bool hasEffect)
+    {
+        var prompt = Prompt(
+            Step("Laptop", "Calculator.Evaluate", ("expression", new ArgumentKey(Expression: "17*23"))),
+            Step("Salon", "Announcer.ShowBanner", ("text", new ArgumentKey(Result: 1, Inside: true, Value: 391))));
+
+        var judgement = Judge(prompt, Planned(1, "Laptop", "Calculator.Evaluate", new { expression = "17*23" }),
+            Planned(2, "Salon", "Announcer.ShowBanner", new { text }));
+
+        Assert.Equal(new Judgement(expectedClass, hasEffect), judgement);
+    }
+
     [Theory]
     [InlineData("+0", "2026-12-31", true)]
     [InlineData("+1", "2027-01-01", true)]

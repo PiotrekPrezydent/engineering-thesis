@@ -1,5 +1,7 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Dara.Clients.Sdk;
+using Dara.Clients.Sdk.Events.ToolCalls;
 using Dara.Contracts.Groups.Values;
 using Dara.Contracts.Identity.Values;
 using Dara.Contracts.Plugins.Requests;
@@ -28,6 +30,7 @@ public sealed class PlanWorld : IAsyncDisposable
     private readonly Dictionary<Guid, string> _names = [];
     private readonly HashSet<(Guid Installation, string Method)> _tools = [];
     private readonly Dictionary<(string Device, string Method, string Parameter), string?> _defaults = [];
+    private readonly ConcurrentDictionary<Guid, DateTime> _firstCalls = [];
     private readonly string _data;
 
     private PlanWorld(Devices devices, string data)
@@ -94,6 +97,9 @@ public sealed class PlanWorld : IAsyncDisposable
         return Task.WhenAll(_hosts.Select(h => h.WhenToolCallsDoneAsync(cancellationToken)));
     }
 
+    // the moment when a device started the first method of the run, null when no method started
+    public DateTime? FirstCallAt(Guid agentRunId) => _firstCalls.TryGetValue(agentRunId, out var at) ? at : null;
+
     public ValueTask DisposeAsync() => _devices.DisposeAsync();
 
     private async Task BuildAsync(AnswerKey key, Func<Task> waitForQueues, CancellationToken cancellationToken)
@@ -101,7 +107,15 @@ public sealed class PlanWorld : IAsyncDisposable
         ResetData();
         Author = await _devices.AddAsync("Telefon", ClientKinds.Basic, "Phone", cancellationToken);
         foreach (var (name, appType, _) in DeviceList)
-            _hosts.Add(await _devices.AddAsync(name, ClientKinds.PluginHost, appType, cancellationToken));
+        {
+            var host = await _devices.AddAsync(name, ClientKinds.PluginHost, appType, cancellationToken);
+            host.EventRaised += e =>
+            {
+                if (e is ToolCallStarted { AgentRunId: { } run })
+                    _firstCalls.TryAdd(run, DateTime.UtcNow);
+            };
+            _hosts.Add(host);
+        }
 
         await waitForQueues();
         GroupId = await Devices.GroupAsync("Dom", [Author, .. _hosts], cancellationToken);

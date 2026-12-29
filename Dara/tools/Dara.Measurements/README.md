@@ -34,7 +34,8 @@ $env:DARA_MEASUREMENTS_SQL = 'Server=(localdb)\DaraMeasurements;Integrated Secur
 $measure = "$work\art\tools\Dara.Measurements\Release\net10.0\Dara.Measurements.exe"
 ```
 
-Connect the computer to power, turn off sleep and updates, close other programs. All series of the thesis use the same
+Connect the computer to power, leave its lid open, turn off updates and close other programs. The program asks Windows not to
+fall asleep while a series runs. A sleep that came anyway is in `state.json` and in the report, with the unit that was running. All series of the thesis use the same
 build and the same computer.
 
 ## Quality of plans
@@ -67,14 +68,16 @@ Two measures of a plan:
 - `class` compares the plan with the steps of the key, or with one of its `alternatives`: `correct` is exactly that plan in any
   order, everything else names the first difference.
 - `expected_effect` asks what the plan would change and show. It also accepts extra calls of the functions in `readOnly` and
-  extra arguments in `harmless` and `harmlessValues`. A plan of reads only where the key has no steps is still wrong. The
-  measure does not see that an extra read may fail and stop the plan.
+  extra arguments in `harmless` and `harmlessValues`. Where the result of a step is known beforehand (`value`, 391 for
+  17 * 23), a text with that number is as good as the reference to the step. A plan of reads only where the key has no steps is
+  still wrong. The measure does not see that an extra read may fail and stop the plan.
 - Both refuse a text that the function would refuse, by the regular expressions of `patterns`: the server knows the length of a
   banner, but not its letters.
 - A relative time of the key, `+1T08:00`, counts from the date in the instruction, the day when the attempt was sent.
 
-Files: `plans.csv` (one row for an attempt), `plan-times.csv` (time, tokens, responses of the model and calls that the server
-sent back to it, both from the log of the server), `executions.csv`, `provider-errors.csv`.
+Files: `plans.csv` (one row for an attempt; `answer` is the text of the model when it made no plan), `plan-times.csv` (time, tokens, responses of the model and calls that the server
+sent back to it, both from the log of the server), `executions.csv` (`first_call_ms` is the time from the approval of the plan to
+the start of its first method on a device), `provider-errors.csv`.
 
 ## Latency of the hub
 
@@ -119,12 +122,26 @@ plans), `runs.csv` and `boxplot.csv` (latency). It can be started again at any t
   failed attempt, `timeout`, and stays in the median and p95 of the time of planning.
 - The interval of Wilson assumes independent attempts, and these repeat the prompts of one set. It is about repeating the same prompts,
   not about other ones: for a fixed set the spread of the share is never larger than Wilson takes.
+- A second interval is about other prompts: it draws whole prompts from the set with repetition 10,000 times, each with all its
+  attempts and the same ones for both models. It is also made for the difference between the two models. The seed of the drawing is
+  constant, so `analyze` gives the same interval every time.
 - A message is as late as its last receiver. A lost one is infinitely late. p95 is the nearest rank. A setting has the median
   of the medians and of the p95 of its runs, and the largest maximum and queue.
 - The medians of the first and the last quarter of the messages of a run show whether the latency was steady: at most 20%
   apart is. A fall in all runs of a setting says that the warm-up was too short, a rise that the server does not keep up, and
   a change in one run usually that the computer was busy with something else.
 - The whiskers of the box plot end at the last value within 1.5 of the height of the box.
+
+## What to keep
+
+The csv files are the results, `series.json` says what was measured (the commit, the models, the set, the seed) and
+`state.json` how it went (the starts of the program, the computer, the interrupted units, the times asleep). Keep them together, for
+example packed next to the folder `analysis`; `analyze` works on the unpacked files and refuses changed ones, also when git
+changed only their line ends:
+
+```powershell
+Compress-Archive C:\dara-measurements\results\hub\*.csv, C:\dara-measurements\results\hub\*.json C:\repositories\engineering-thesis\thesis\data\hub\series.zip
+```
 
 ## Trials
 
@@ -140,7 +157,7 @@ the program does not write a trial to `thesis/data`.
 
 ## What it does not measure
 
-- the time of the decision of a person, the time of a single call on a device and the cost of a separate process of a plugin;
+- the time of the decision of a person, the time of the later calls of a plan and the cost of a separate process of a plugin;
 - a network between the computers, many instances of the server;
 - peaks of the hub queue shorter than 100 ms. Under too much load messages wait in the outbox, not in that queue, so read the time
   in the outbox next to it.

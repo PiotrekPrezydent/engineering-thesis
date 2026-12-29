@@ -4,6 +4,8 @@ namespace Dara.Measurements.Analysis;
 public static class Statistics
 {
     private const double Z = 1.96;
+    public const int Draws = 10_000;
+    public const int DrawSeed = 1;
 
     // the share of successes with its 95% interval of Wilson
     public static (double Share, double Low, double High) Wilson(int successes, int attempts)
@@ -14,6 +16,24 @@ public static class Statistics
         var spread = Z * Math.Sqrt(p * (1 - p) / n + Z * Z / (4 * n * n));
         var scale = 1 + Z * Z / n;
         return (p, (middle - spread) / scale, (middle + spread) / scale);
+    }
+
+    // the 95% interval of a value of a set, for example of prompts: as many are drawn from it with repetition many times and
+    // value gets the numbers of the drawn ones. The seed is constant, so the same data always give the same interval
+    public static (double Low, double High) Resampled(int count, Func<IReadOnlyList<int>, double> value)
+    {
+        var random = new Random(DrawSeed);
+        var drawn = new int[count];
+        var values = new double[Draws];
+        for (var i = 0; i < Draws; i++)
+        {
+            for (var j = 0; j < count; j++)
+                drawn[j] = random.Next(count);
+            values[i] = value(drawn);
+        }
+
+        Array.Sort(values);
+        return (Quantile(values, 0.025), Quantile(values, 0.975));
     }
 
     // the chance that k attempts drawn from the n made are all correct: C(successes, k) / C(n, k)

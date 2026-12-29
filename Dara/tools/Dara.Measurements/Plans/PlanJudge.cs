@@ -43,7 +43,8 @@ public sealed partial class PlanJudge(AnswerKey key, IReadOnlyDictionary<(string
             prompt.CorrectPlans.Any(steps => Compare(steps, plan, sentOn, byEffect: true) == PlanClass.Correct));
     }
 
-    // byEffect: extra reads and the harmless arguments of the key do not count. A plan of reads only, where the author should
+    // byEffect: extra reads and the harmless arguments of the key do not count, and a result that is known beforehand may be
+    // written as its number. A plan of reads only, where the author should
     // get an answer and no plan, stays wrong
     private string Compare(IReadOnlyList<StepKey> steps, IReadOnlyList<PlannedStep> plan, DateOnly sentOn, bool byEffect)
     {
@@ -93,7 +94,7 @@ public sealed partial class PlanJudge(AnswerKey key, IReadOnlyDictionary<(string
                 return false;
 
             foreach (var (name, argument) in expected.Arguments)
-                if (!argument.Accepts(given.TryGetValue(name, out var value) ? value : null, sentOn, n => numbers.TryGetValue(n, out var number) ? number : null))
+                if (!argument.Accepts(given.TryGetValue(name, out var value) ? value : null, sentOn, n => numbers.TryGetValue(n, out var number) ? number : null, byEffect))
                     return false;
 
             return given.Where(a => !expected.Arguments.ContainsKey(a.Key))

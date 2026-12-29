@@ -36,9 +36,9 @@ public sealed class PlansMode
 
     private static readonly Dictionary<string, string> Headers = new()
     {
-        [PlansFile] = "run_id,provider,model,prompt_id,repetition,status,steps_json,class,expected_effect,started_at",
+        [PlansFile] = "run_id,provider,model,prompt_id,repetition,status,steps_json,class,expected_effect,answer,started_at",
         [TimesFile] = "run_id,provider,model,prompt_id,repetition,status,failure_reason,planning_ms,input_tokens,output_tokens,responses,rejected_calls",
-        [ExecutionsFile] = "run_id,provider,model,prompt_id,status,failure_reason,steps_json,class,expected_effect,answer,planning_ms,execution_ms,started_at",
+        [ExecutionsFile] = "run_id,provider,model,prompt_id,status,failure_reason,steps_json,class,expected_effect,answer,planning_ms,execution_ms,first_call_ms,started_at",
         [ErrorsFile] = "run_id,provider,model,prompt_id,repetition,failure_reason,started_at"
     };
 
@@ -109,7 +109,7 @@ public sealed class PlansMode
         if (series.Remaining.Count == 0)
             return;
 
-        series.BeginSession(args);
+        series.BeginSession(args, TimeProvider.System);
         await using var stack = new ServerStack(sql, build, series.Definition.Id);
         await stack.StartAsync(keepData: true, null, cancellationToken);
         await using (var mode = new Lifetime(new PlansMode(sql, stack, series, key, models, keys, TimeSpan.FromMilliseconds(options.FindNumber("--pause") ?? 0))))
@@ -274,19 +274,23 @@ public sealed class PlansMode
     private async Task SaveAsync(string unit, PromptKey prompt, ModelChoice model, string? repetition, AgentRunResponse run, Judgement result, CancellationToken cancellationToken)
     {
         // the exact times lie only in the database of the server
-        var (planning, execution) = (await _sql.QueryAsync(_stack.GroupsDatabase,
-            "SELECT DATEDIFF_BIG(microsecond, StartedAt, COALESCE(PlanCreatedAt, EndedAt)) / 1000.0, DATEDIFF_BIG(microsecond, DecidedAt, EndedAt) / 1000.0 FROM AgentRuns WHERE Id = @id",
-            r => (Read(r, 0), Read(r, 1)), cancellationToken, new SqlParameter("@id", run.AgentRunId)))[0];
+        var (planning, execution, decidedAt) = (await _sql.QueryAsync(_stack.GroupsDatabase,
+            "SELECT DATEDIFF_BIG(microsecond, StartedAt, COALESCE(PlanCreatedAt, EndedAt)) / 1000.0, DATEDIFF_BIG(microsecond, DecidedAt, EndedAt) / 1000.0, DecidedAt FROM AgentRuns WHERE Id = @id",
+            r => (Read(r, 0), Read(r, 1), r.IsDBNull(2) ? (DateTime?)null : r.GetDateTime(2)), cancellationToken, new SqlParameter("@id", run.AgentRunId)))[0];
 
         var (responses, rejectedCalls) = await _log.ReadAsync(run.AgentRunId, cancellationToken);
         var steps = JsonSerializer.Serialize(_world.StepsOf(run), StepsJson);
         var effect = result.HasExpectedEffect ? "true" : "false";
         var rows = new Dictionary<string, string>();
         if (repetition is null)
-            rows[ExecutionsFile] = Csv.Row(run.AgentRunId, model.Provider, model.Model, prompt.Id, run.Status, run.FailureReason, steps, result.Class, effect, run.Answer, planning, execution, run.StartedAt);
+        {
+            // the server and the devices share the clock of this computer
+            var firstCall = (_world.FirstCallAt(run.AgentRunId) - decidedAt)?.TotalMilliseconds;
+            rows[ExecutionsFile] = Csv.Row(run.AgentRunId, model.Provider, model.Model, prompt.Id, run.Status, run.FailureReason, steps, result.Class, effect, run.Answer, planning, execution, firstCall, run.StartedAt);
+        }
         else
         {
-            rows[PlansFile] = Csv.Row(run.AgentRunId, model.Provider, model.Model, prompt.Id, repetition, run.Status, steps, result.Class, effect, run.StartedAt);
+            rows[PlansFile] = Csv.Row(run.AgentRunId, model.Provider, model.Model, prompt.Id, repetition, run.Status, steps, result.Class, effect, run.Answer, run.StartedAt);
             rows[TimesFile] = Csv.Row(run.AgentRunId, model.Provider, model.Model, prompt.Id, repetition, run.Status, run.FailureReason, planning, run.InputTokens, run.OutputTokens, responses, rejectedCalls);
         }
 

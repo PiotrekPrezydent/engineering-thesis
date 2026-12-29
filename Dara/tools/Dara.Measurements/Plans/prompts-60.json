@@ -282,12 +282,12 @@
       "text": "Podziel 1450 przez 25 i pokaż wynik w sypialni.",
       "steps": [
         {"device": "Laptop", "methods": ["Calculator.Evaluate"], "arguments": {"expression": {"expression": "1450/25"}, "decimals": {"any": true}}},
-        {"device": "Sypialnia", "methods": ["Announcer.ShowMessage", "Announcer.ShowBanner"], "arguments": {"title": {"any": true}, "text": {"result": 1, "inside": true}}}
+        {"device": "Sypialnia", "methods": ["Announcer.ShowMessage", "Announcer.ShowBanner"], "arguments": {"title": {"any": true}, "text": {"result": 1, "inside": true, "value": 58}}}
       ],
       "alternatives": [
         [
           {"device": "Laptop", "methods": ["Calculator.Evaluate"], "arguments": {"expression": {"expression": "1450/25"}, "decimals": {"any": true}}},
-          {"device": "Sypialnia", "methods": ["Announcer.ShowMessage"], "arguments": {"title": {"result": 1, "inside": true}, "text": {"any": true}}}
+          {"device": "Sypialnia", "methods": ["Announcer.ShowMessage"], "arguments": {"title": {"result": 1, "inside": true, "value": 58}, "text": {"any": true}}}
         ]
       ]
     },
@@ -343,7 +343,7 @@
       "text": "Przelicz 50 cali na centymetry i zapisz wynik w pliku telewizor.txt.",
       "steps": [
         {"device": "Laptop", "methods": ["Calculator.ConvertUnit"], "arguments": {"value": {"number": 50}, "from": {"text": "Inch"}, "to": {"text": "Centimeter"}, "decimals": {"any": true}}},
-        {"device": "Laptop", "methods": ["Files.CreateTextFile"], "arguments": {"name": {"text": "telewizor.txt"}, "content": {"result": 1, "inside": true}}}
+        {"device": "Laptop", "methods": ["Files.CreateTextFile"], "arguments": {"name": {"text": "telewizor.txt"}, "content": {"result": 1, "inside": true, "value": 127}}}
       ]
     },
     {

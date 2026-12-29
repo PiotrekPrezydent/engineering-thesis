@@ -1,12 +1,14 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Dara.Measurements.Plans;
 
 // one of: Text (letter case and the characters around it do not matter), Number, Boolean, Time (2027-02-15T10:00 or days
 // from the date in the instruction: +0, +1T08:00), Expression (without spaces), Result (the result of the given step of
-// the key, Inside: also as a part of a text), Any, AnyOf (one of the given)
-public sealed record ArgumentKey(
+// the key, Inside: also as a part of a text), Any, AnyOf (one of the given). Value: the number of that result when it is
+// known beforehand, a text with this number has the same effect
+public sealed partial record ArgumentKey(
     string? Text = null,
     decimal? Number = null,
     bool? Boolean = null,
@@ -14,16 +16,17 @@ public sealed record ArgumentKey(
     string? Expression = null,
     int? Result = null,
     bool Inside = false,
+    decimal? Value = null,
     bool Any = false,
     IReadOnlyList<ArgumentKey>? AnyOf = null)
 {
     // numberOf: the number that a step of the key has in the checked plan, null when the plan does not have it
-    public bool Accepts(JsonElement? value, DateOnly sentOn, Func<int, int?> numberOf)
+    public bool Accepts(JsonElement? value, DateOnly sentOn, Func<int, int?> numberOf, bool byEffect)
     {
         if (Any)
             return true;
         if (AnyOf is not null)
-            return AnyOf.Any(k => k.Accepts(value, sentOn, numberOf));
+            return AnyOf.Any(k => k.Accepts(value, sentOn, numberOf, byEffect));
         if (value is not { } given)
             return false;
 
@@ -39,6 +42,8 @@ public sealed record ArgumentKey(
                 && time.DateTime == TimeFrom(Time, sentOn);
         if (Expression is not null)
             return string.Concat(text.Where(c => !char.IsWhiteSpace(c))) == Expression;
+        if (byEffect && Value is not null && NumberInText().Matches(text).Any(m => decimal.Parse(m.Value.Replace(',', '.'), CultureInfo.InvariantCulture) == Value))
+            return true;
         if (Result is not null && numberOf(Result.Value) is { } step)
             return Inside ? text.Contains($"{{{{result:{step}}}}}", StringComparison.Ordinal) : text.Trim() == $"{{{{result:{step}}}}}";
 
@@ -65,4 +70,7 @@ public sealed record ArgumentKey(
             end--;
         return text[start..end];
     }
+
+    [GeneratedRegex(@"\d+([.,]\d+)?")]
+    private static partial Regex NumberInText();
 }

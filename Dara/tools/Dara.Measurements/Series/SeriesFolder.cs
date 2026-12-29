@@ -24,6 +24,7 @@ public sealed class SeriesFolder : IDisposable
     private readonly FileStream _lock;
     private readonly Dictionary<string, SeriesFile> _files = new(StringComparer.Ordinal);
     private readonly SeriesState _state;
+    private WakeKeeper? _wakeKeeper;
 
     private SeriesFolder(string path, FileStream @lock, SeriesDefinition definition, SeriesState state)
     {
@@ -97,13 +98,15 @@ public sealed class SeriesFolder : IDisposable
     }
 
     // a session is one start of the program; a unit that was running when the last one ended goes to the interrupted ones
-    public void BeginSession(IReadOnlyList<string> command)
+    public void BeginSession(IReadOnlyList<string> command, TimeProvider clock)
     {
         if (_state.Running is { } unit)
             _state.Interrupted.Add(unit);
 
         _state.Running = null;
-        _state.Sessions.Add(new Session(DateTime.UtcNow, string.Join(' ', command), MachineInfo.Read()));
+        _state.Pauses ??= [];
+        _wakeKeeper = new WakeKeeper(clock);
+        _state.Sessions.Add(new Session(clock.GetUtcNow().UtcDateTime, string.Join(' ', command), MachineInfo.Read()));
         SaveState();
     }
 
@@ -126,6 +129,7 @@ public sealed class SeriesFolder : IDisposable
         foreach (var (name, text) in rows)
             _files[name].Append(text);
 
+        NotePauses();
         _state.Done.Add(unit);
         _state.Running = null;
         SaveState();
@@ -133,13 +137,21 @@ public sealed class SeriesFolder : IDisposable
 
     public void Dispose()
     {
+        _wakeKeeper?.Dispose();
         foreach (var file in _files.Values)
             file.Dispose();
         _lock.Dispose();
     }
 
+    private void NotePauses()
+    {
+        foreach (var pause in _wakeKeeper?.TakePauses() ?? [])
+            _state.Pauses!.Add(pause with { Unit = _state.Running?.Unit });
+    }
+
     private void SaveState()
     {
+        NotePauses();
         _state.Files = _files.ToDictionary(f => f.Key, f => f.Value.State);
         WriteAtomically(System.IO.Path.Combine(Path, StateFile), JsonSerializer.Serialize(_state, Json));
     }

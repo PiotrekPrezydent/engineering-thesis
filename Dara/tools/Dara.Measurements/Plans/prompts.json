@@ -125,7 +125,7 @@
       "text": "Policz kalkulatorem 17 * 23 i pokaż wynik w sypialni.",
       "steps": [
         {"device": "Laptop", "methods": ["Calculator.Evaluate"], "arguments": {"expression": {"expression": "17*23"}}},
-        {"device": "Sypialnia", "methods": ["Announcer.ShowBanner", "Announcer.ShowMessage"], "arguments": {"title": {"any": true}, "text": {"result": 1, "inside": true}}}
+        {"device": "Sypialnia", "methods": ["Announcer.ShowBanner", "Announcer.ShowMessage"], "arguments": {"title": {"any": true}, "text": {"result": 1, "inside": true, "value": 391}}}
       ]
     },
     {

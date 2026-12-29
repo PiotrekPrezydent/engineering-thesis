@@ -57,5 +57,10 @@ public static class AnalyzeMode
         var broken = state.Interrupted.Select(u => u.Unit).ToList();
         if (broken.Count > 0)
             report.Line($"Przerwane i powtórzone od początku: {string.Join("; ", broken)}.");
+
+        if (state.Pauses is { Count: > 0 } pauses)
+            report.Line($"**Komputer był uśpiony w trakcie serii:** {string.Join("; ", pauses.Select(p => $"{p.From:yyyy-MM-dd HH:mm} UTC na {p.Seconds} s ({p.Unit ?? "między biegami"})"))}.");
+        else if (state.Pauses is not null)
+            report.Line("Komputer nie był uśpiony w trakcie serii.");
     }
 }

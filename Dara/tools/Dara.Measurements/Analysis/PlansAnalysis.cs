@@ -41,6 +41,7 @@ public static class PlansAnalysis
 
         if (attempts.All(a => a.HasExpectedEffect is not null))
             WriteEffects(report, attempts, models);
+        WriteIntervals(report, attempts, models);
 
         report.Line("Przekroczony czas to brak planu w limicie serwera i liczy się jako nieudana próba. Błędy dostawcy (sieć, limit zapytań, awaria) są poza próbami, a polecenie wysłano wtedy jeszcze raz; liczba obejmuje też wykonania planów. pass^k liczą tylko polecenia z co najmniej k próbami.");
         report.Line("Przedział Wilsona zakłada niezależne próby, a próby to powtórzenia tych samych poleceń. Dotyczy więc powtarzania tego zestawu poleceń, a nie innych poleceń; różnice między poleceniami pokazują pass^k i kolumna poleceń zawsze poprawnych.");
@@ -74,6 +75,40 @@ public static class PlansAnalysis
             var own = attempts.Where(a => a.Model == model && (category is null || a.Category == category)).ToList();
             var expected = own.Count(a => a.HasExpectedEffect == true);
             return [model, name, $"{own.Count}", $"{own.Count(a => a.IsCorrect)}", $"{expected}", Share(expected, own.Count)];
+        }
+    }
+
+    // the attempts of a prompt are not independent, so this interval draws whole prompts; both models get the same drawn
+    // ones, because they answered the same prompts
+    private static void WriteIntervals(Report report, List<Attempt> attempts, List<string> models)
+    {
+        // a series that still runs may lack a prompt of one model
+        var prompts = attempts.GroupBy(a => a.Prompt).Where(g => g.Select(a => a.Model).Distinct().Count() == models.Count).ToList();
+        if (prompts.Count < 2)
+            return;
+
+        var rows = new List<string[]>();
+        AddMeasure("Plan zgodny z kluczem", a => a.IsCorrect);
+        if (attempts.All(a => a.HasExpectedEffect is not null))
+            AddMeasure("Oczekiwany skutek", a => a.HasExpectedEffect == true);
+        report.Table("Przedziały z losowania poleceń", ["Miara", "Model", "Odsetek", "Przedział 95%"], rows);
+        report.Line($"Przedział powstaje z {Statistics.Draws} losowań (ziarno {Statistics.DrawSeed}): za każdym razem losuje się ze zwracaniem {prompts.Count} poleceń, każde ze wszystkimi jego próbami i te same dla obu modeli. Obejmuje więc różnice między poleceniami, których nie obejmuje przedział Wilsona. Przedział różnicy, który zawiera zero, nie wskazuje lepszego modelu. Gdy wszystkie polecenia wypadły tak samo, przedział ma zerową szerokość i nic nie mówi.");
+
+        void AddMeasure(string name, Func<Attempt, bool> isGood)
+        {
+            var counts = models.ToDictionary(m => m, m => prompts.Select(p => (Good: p.Count(a => a.Model == m && isGood(a)), All: p.Count(a => a.Model == m))).ToArray());
+            foreach (var model in models)
+                AddRow(model, "%", " - ", drawn => ShareOf(model, drawn));
+            if (models.Count == 2)
+                AddRow($"różnica: {models[0]} - {models[1]}", " p.p.", " do ", drawn => ShareOf(models[0], drawn) - ShareOf(models[1], drawn));
+
+            void AddRow(string label, string unit, string between, Func<IReadOnlyList<int>, double> value)
+            {
+                var (low, high) = Statistics.Resampled(prompts.Count, value);
+                rows.Add([name, label, $"{Report.Number(value(Enumerable.Range(0, prompts.Count).ToList()))}{unit}", $"{Report.Number(low)}{between}{Report.Number(high)}"]);
+            }
+
+            double ShareOf(string model, IReadOnlyList<int> drawn) => 100.0 * drawn.Sum(i => counts[model][i].Good) / drawn.Sum(i => counts[model][i].All);
         }
     }
 
@@ -153,6 +188,15 @@ public static class PlansAnalysis
         {
             r["prompt_id"], $"{r["provider"]}:{r["model"]}", r["class"], r["status"], Seconds(r["planning_ms"]), Seconds(r["execution_ms"])
         }));
+
+        // an older series has no such column, and a plan without a call has no time
+        var firstCalls = rows.Select(r => r.TryGetValue("first_call_ms", out var text) ? Csv.Number(text) : null).OfType<double>().Order().ToList();
+        if (firstCalls.Count > 0)
+        {
+            report.Table("Od zatwierdzenia planu do początku pierwszej metody na urządzeniu", ["Wykonania", "Mediana [ms]", "p95 [ms]", "Najdłużej [ms]"],
+                [[$"{firstCalls.Count}", Report.Number(Statistics.Median(firstCalls), "0"), Report.Number(Statistics.NearestRank(firstCalls, 95), "0"), Report.Number(firstCalls[^1], "0")]]);
+            report.Line("Czas obejmuje zapis decyzji, zlecenie wywołania, sygnał do urządzenia i pobranie wywołania. Serwer i urządzenia działały na jednym komputerze, więc nie obejmuje sieci.");
+        }
 
         static string Seconds(string text) => Csv.Number(text) is { } value ? Report.Number(value / 1000, "0.000") : "-";
     }
