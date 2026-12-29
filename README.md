@@ -157,7 +157,8 @@ konfiguracje agenta) i wybierasz w konfiguracji `Gemini`. Bez klucza przebieg ko
    `docker compose stop`).
 3. `dotnet run --project tools/Dara.MigrationService -- --seed dev`: migracje baz `Dara_<Moduł>` i seed; `--reset`
    najpierw usuwa bazy. `--reset` i `--seed` działają tylko w środowisku `Development` (ustawia je `dotnet run`) i na
-   serwerze baz tego komputera; w innym wypadku program odmawia, chyba że dostanie `--force`. API nie migruje i bez aktualnych migracji nie startuje.
+   serwerze baz tego komputera; w innym wypadku program odmawia, chyba że dostanie `--force`. API nie migruje baz
+   ani nie sprawdza ich wersji, dlatego po zmianie kodu najpierw trzeba je zatrzymać i uruchomić ten program.
 4. `dotnet run --project src/Api/Dara.Storage.Api`, w drugim terminalu `dotnet run --project src/Api/Dara.Api`.
 5. Klient: `dotnet run --project src/Clients/Dara.Clients.Cli -- --instance bob-laptop --register-code <kod z panelu>
    --name Bob-Laptop`; kolejne starty tylko z `--instance bob-laptop` (sesja zapisana w `%LOCALAPPDATA%/Dara/<instancja>`).
