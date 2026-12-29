@@ -2,7 +2,7 @@
 \addtocontents{toc}{\protect\setcounter{tocdepth}{0}}
 \chapter{Podręcznik użytkownika}
 \label{cha:podrecznik}
-Podręcznik prowadzi przez kolejne czynności: od zalogowania, przez podłączenie urządzenia i~wydanie polecenia, do odwołania urządzenia. Na końcu zestawiono polecenia konsoli i~opisano przygotowanie własnej wtyczki. Panel działa w~przeglądarce, a~jego napisy są w~języku angielskim, dlatego nazwy przycisków i~pól podano w~takim brzmieniu, w~jakim widać je na ekranie. Wszystkie opisane czynności wykonano na serwerze uruchomionym lokalnie, z~przykładowymi danymi. Zamiast prawdziwego modelu językowego użyto programu testowego, który zwraca przygotowane wcześniej wywołania. Plany widoczne na zrzutach nie pokazują więc możliwości żadnego modelu, a~liczba tokenów jest tylko oszacowana na podstawie długości tekstu.
+Podręcznik prowadzi przez kolejne czynności: od zalogowania, przez podłączenie urządzenia i~wydanie polecenia, do odebrania dostępu urządzeniu. Na końcu zestawiono polecenia aplikacji konsolowej i~opisano przygotowanie własnej wtyczki. Panel działa w~przeglądarce, a~jego napisy są w~języku angielskim, dlatego nazwy przycisków i~pól podano w~takim brzmieniu, w~jakim widać je na ekranie. Wszystkie opisane czynności wykonano na serwerze uruchomionym lokalnie, z~przykładowymi danymi. Zamiast prawdziwego modelu językowego użyto programu testowego, który zwraca przygotowane wcześniej wywołania. Plany widoczne na zrzutach nie pokazują więc możliwości żadnego modelu, a~liczba tokenów jest tylko oszacowana na podstawie długości tekstu.
 
 \section{Logowanie}
 \label{sec:podrecznik_logowanie}
@@ -12,14 +12,14 @@ Menu po lewej stronie prowadzi do grup (\textit{Groups}), urządzeń i~innych pr
 
 \section{Dodanie urządzenia}
 \label{sec:podrecznik_urzadzenie}
-Urządzenie wykonuje polecenia za pośrednictwem klienta konsolowego. Aby je dodać:
+Urządzenie wykonuje polecenia za pośrednictwem aplikacji konsolowej. Aby je dodać:
 \begin{enumerate}
 	\item W~panelu otworzyć \textit{Clients} i~wybrać \textit{Add client}. Pojawi się kod rejestracji (\textit{Registration code}), który działa tylko raz i~traci ważność po 10 minutach.
-	\item Na urządzeniu uruchomić klienta i~nadać mu nazwę, na przykład parametrem \texttt{-{}-name Kuchnia}.
-	\item W~konsoli klienta wpisać \texttt{register} i~kod skopiowany z~panelu.
+	\item Uruchomić na nim aplikację konsolową i~nadać mu nazwę, na przykład parametrem \texttt{-{}-name Kuchnia}.
+	\item W~oknie aplikacji konsolowej wpisać \texttt{register} i~kod skopiowany z~panelu.
 \end{enumerate}
 
-Konsola potwierdza zalogowanie i~połączenie, a~na liście w~panelu pojawia się urządzenie w~stanie \textit{Connected}. Przy następnym uruchomieniu klient loguje się sam.
+Aplikacja potwierdza zalogowanie i~połączenie, a~na liście w~panelu pojawia się urządzenie w~stanie \textit{Connected}. Przy następnym uruchomieniu aplikacja loguje się sama.
 
 \section{Dodanie i~instalacja wtyczki}
 \label{sec:podrecznik_wtyczka}
@@ -29,7 +29,7 @@ Instalacja odbywa się na stronie urządzenia. Po wybraniu go w~widoku \textit{C
 
 Niepotrzebną wtyczkę usuwa z~urządzenia przycisk \textit{Uninstall}. Nowe wydanie własnej wtyczki urządzenie pobiera samo. Jeżeli wtyczka należy do innego konta, przy instalacji pojawia się spis zmian, a~nowe wydanie lub opisy zaczynają obowiązywać dopiero po wybraniu \textit{Update}.
 
-W~tym samym miejscu ustala się, z~czego może korzystać model (rys.~\ref{fig:podrecznik_ustawienia}). Pokazana na rysunku przykładowa wtyczka symuluje oświetlenie i~nie łączy się z~żadnym sprzętem. Wyłączona metoda nie jest mu w~ogóle przedstawiana. W~ustawieniach widać tylko parametry z~zaznaczeniem \textit{Configurable}. Do wyboru są trzy możliwości: wartość dobiera model (\textit{The model decides}), model dostaje wartość domyślną i~może ją zmienić (\textit{Default, the model may change it}) albo wartość jest stała i~niewidoczna dla modelu (\textit{Fixed, the model does not see it}). Jeżeli parametr jest też ukryty (\textit{hidden}), przyjmuje wartość z~kodu wtyczki, chyba że użytkownik poda własną, stałą. Zmiany zatwierdza \textit{Save settings}.
+W~tym samym miejscu ustala się, z~czego może korzystać model (rysunek~\ref{fig:podrecznik_ustawienia}). Pokazana na rysunku przykładowa wtyczka symuluje oświetlenie i~nie łączy się z~żadnym sprzętem. Wyłączonej metody model w~ogóle nie otrzymuje. W~ustawieniach widać tylko parametry z~zaznaczeniem \textit{Configurable}. Do wyboru są trzy możliwości: wartość dobiera model (\textit{The model decides}), model dostaje wartość domyślną i~może ją zmienić (\textit{Default, the model may change it}) albo wartość jest stała i~niewidoczna dla modelu (\textit{Fixed, the model does not see it}). Jeżeli parametr jest też ukryty (\textit{hidden}), przyjmuje wartość z~kodu wtyczki, chyba że użytkownik poda własną, stałą. Zmiany zatwierdza \textit{Save settings}.
 
 \begin{figure}[htbp]
 	\centering
@@ -44,14 +44,14 @@ Polecenia wydaje się w~grupie, a~plan może obejmować tylko urządzenia, któr
 \begin{enumerate}
 	\item W~widoku \textit{Groups} wpisać nazwę i~wybrać \textit{Create group}. W~ustawieniach grupy (\textit{Settings}) znajdują się jej identyfikator (\textit{Group id}) i~kod dołączenia (\textit{Join code}).
 	\item W~tych samych ustawieniach wskazać konfigurację modelu i~wybrać \textit{Choose agent}.
-	\item W~konsoli urządzenia wpisać \texttt{group join}, identyfikator grupy i~kod dołączenia, oddzielone spacjami.
+	\item W~oknie aplikacji konsolowej na urządzeniu wpisać \texttt{group join}, identyfikator grupy i~kod dołączenia, oddzielone spacjami.
 \end{enumerate}
 
-Inna osoba, która ma już konto na tym serwerze, dodaje do grupy swoje urządzenie tym samym poleceniem \texttt{group join}, wpisanym w~jego konsoli. Może też dołączyć w~panelu: w~widoku \textit{Groups} podaje identyfikator i~kod, a~następnie wybiera \textit{Join group}. Sam panel nie wnosi do grupy żadnych funkcji, ale pozwala pisać wiadomości i~wydawać polecenia. Od chwili dołączenia każdy członek grupy może wydać polecenie, które używa funkcji włączonych na urządzeniach pozostałych. Plan zatwierdza autor polecenia, a~właściciel urządzenia nie jest pytany o~zgodę. Kto udostępnia swoje urządzenie, powinien więc wcześniej wyłączyć metody, z~których inni nie mają korzystać. Kod dołączenia warto przekazywać tylko zaufanym osobom. Jeżeli trafił w~niepowołane ręce, właściciel grupy tworzy nowy przyciskiem \textit{New join code}. Może też usunąć członka (\textit{Remove}), a~każdy inny członek może sam opuścić grupę (\textit{Leave group}). Oba zdarzenia widać w~rozmowie grupy. Nazwę grupy zmienia przycisk \textit{Rename}, a~całą grupę wraz z~wiadomościami usuwa \textit{Delete group}.
+Inna osoba, która ma już konto na tym serwerze, dodaje do grupy swoje urządzenie tym samym poleceniem \texttt{group join}, wpisanym na tym urządzeniu. Może też dołączyć w~panelu: w~widoku \textit{Groups} podaje identyfikator i~kod, a~następnie wybiera \textit{Join group}. Sam panel nie wnosi do grupy żadnych funkcji, ale pozwala pisać wiadomości i~wydawać polecenia. Od chwili dołączenia każdy członek grupy może wydać polecenie, które używa funkcji włączonych na urządzeniach pozostałych. Plan zatwierdza autor polecenia, a~właściciel urządzenia nie jest pytany o~zgodę. Kto udostępnia swoje urządzenie, powinien więc wcześniej wyłączyć metody, z~których inni nie mają korzystać. Kod dołączenia warto przekazywać tylko zaufanym osobom. Jeżeli trafił w~niepowołane ręce, właściciel grupy tworzy nowy przyciskiem \textit{New join code}. Może też usunąć członka (\textit{Remove}), a~każdy inny członek może sam opuścić grupę (\textit{Leave group}). Oba zdarzenia widać w~rozmowie grupy. Nazwę grupy zmienia przycisk \textit{Rename}, a~całą grupę wraz z~wiadomościami usuwa \textit{Delete group}.
 
 \section{Polecenie i~decyzja o~planie}
 \label{sec:podrecznik_polecenie}
-Strona grupy ma dwie karty. Wiadomości z~karty \textit{Chat} trafiają tylko do członków grupy, a~tekst wysłany z~karty \textit{Agent} jest poleceniem dla modelu. Model nie zna wcześniejszych poleceń, więc każde musi być zrozumiałe samo. Po wysłaniu polecenia przyciskiem \textit{Send} pod jego treścią pojawia się plan (rys.~\ref{fig:podrecznik_plan}). Stan \textit{Waiting for approval} oznacza, że nic nie zostało jeszcze wykonane.
+Strona grupy ma dwie karty. Wiadomości z~karty \textit{Chat} trafiają tylko do członków grupy, a~tekst wysłany z~karty \textit{Agent} jest poleceniem dla modelu. Model nie zna wcześniejszych poleceń, więc każde musi być zrozumiałe samo. Po wysłaniu polecenia przyciskiem \textit{Send} pod jego treścią pojawia się plan (rysunek~\ref{fig:podrecznik_plan}). Stan \textit{Waiting for approval} oznacza, że nic nie zostało jeszcze wykonane.
 
 \begin{figure}[htbp]
 	\centering
@@ -64,14 +64,14 @@ Każdy krok zawiera nazwę urządzenia i~metody, a~po rozwinięciu \textit{Plann
 \begin{itemize}
 	\item \textit{Approve} uruchamia wykonywanie kroków po kolei,
 	\item \textit{Reject} odrzuca plan; przebieg otrzymuje stan \textit{Rejected}, a~żaden krok nie zostaje wykonany,
-	\item \textit{Cancel} po potwierdzeniu przyciskiem \textit{Yes, cancel} kończy przebieg: następne kroki nie zostaną wykonane, a~funkcja, która już działa na urządzeniu, dostaje prośbę o~przerwanie. Nie każda wtyczka na nią reaguje, więc część skutków może pozostać.
+	\item \textit{Cancel} kończy przebieg, gdy użytkownik potwierdzi to przyciskiem \textit{Yes, cancel}: następne kroki nie zostaną wykonane, a~funkcja, która już działa na urządzeniu, dostaje prośbę o~przerwanie. Nie każda wtyczka na nią reaguje, więc część skutków może pozostać.
 \end{itemize}
 
 Plan może czekać na decyzję dowolnie długo. Odrzuconego planu nie można poprawić. Należy wysłać nowe polecenie, sformułowane dokładniej. Odpowiedź i~wyniki kroków zobaczą oprócz autora także właściciel grupy i~członkowie, których urządzenia miały w~chwili wysłania polecenia włączone funkcje.
 
 \section{Wynik polecenia}
 \label{sec:podrecznik_wynik}
-Stany kroków zmieniają się w~panelu na bieżąco. Po ostatnim z~nich pod planem pojawia się odpowiedź, a~przebieg otrzymuje stan \textit{Completed}. Jeżeli krok się nie powiedzie, przebieg kończy się stanem \textit{Failed}, a~przy planie widać przyczynę. Następne kroki nie są wtedy wykonywane, ale skutki wcześniejszych pozostają. Przycisk \textit{Details} otwiera stronę z~pełnym zapisem (rys.~\ref{fig:podrecznik_wynik}). Przy każdym kroku można tam sprawdzić przesłane argumenty (\textit{Arguments sent}) i~zwrócony wynik (\textit{Result}). Te same kroki wypisuje konsola urządzenia, które je wykonało (rys.~\ref{fig:podrecznik_konsola}).
+Stany kroków zmieniają się w~panelu na bieżąco. Po ostatnim z~nich pod planem pojawia się odpowiedź, a~przebieg otrzymuje stan \textit{Completed}. Jeżeli krok się nie powiedzie, przebieg kończy się stanem \textit{Failed}, a~przy planie widać przyczynę. Następne kroki nie są wtedy wykonywane, ale skutki wcześniejszych pozostają. Przycisk \textit{Details} otwiera stronę z~pełnym zapisem (rysunek~\ref{fig:podrecznik_wynik}). Przy każdym kroku można tam sprawdzić przesłane argumenty (\textit{Arguments sent}) i~zwrócony wynik (\textit{Result}). Te same kroki wypisuje aplikacja konsolowa urządzenia, które je wykonało (rysunek~\ref{fig:podrecznik_konsola}).
 
 \begin{figure}[htbp]
 	\centering
@@ -83,26 +83,26 @@ Stany kroków zmieniają się w~panelu na bieżąco. Po ostatnim z~nich pod plan
 \begin{figure}[htbp]
 	\centering
 	\includegraphics[width=0.9\textwidth]{figures/device-console.png}
-	\caption{Konsola urządzenia podczas wykonywania pierwszego kroku planu}
+	\caption{Aplikacja konsolowa urządzenia podczas wykonywania pierwszego kroku planu}
 	\label{fig:podrecznik_konsola}
 \end{figure}
 
-\section{Odwołanie urządzenia}
+\section{Odebranie dostępu urządzeniu}
 \label{sec:podrecznik_odwolanie}
-Urządzenie zgubione, sprzedane lub nieużywane należy odwołać. Na jego stronie w~widoku \textit{Clients} służy do tego przycisk \textit{Revoke client}, a~potem \textit{Yes, revoke}. Klient zostaje rozłączony i~nie może się ponownie zalogować. Operacji nie można cofnąć: aby wrócić do korzystania z~urządzenia, trzeba je zarejestrować od nowa. Odwołane urządzenia nie są widoczne na liście, dopóki nie zaznaczy się \textit{Show revoked}. Jeżeli urządzenie jest właścicielem grupy, należy ją wcześniej usunąć i~założyć od nowa z~innego klienta. Grupy bez właściciela nie można zmienić ani usunąć.
+Urządzeniu zgubionemu, sprzedanemu lub nieużywanemu należy odebrać dostęp do konta. Na jego stronie w~widoku \textit{Clients} służy do tego przycisk \textit{Revoke client}, a~potem \textit{Yes, revoke}. Urządzenie zostaje rozłączone i~nie może się ponownie zalogować. Operacji nie można cofnąć: aby wrócić do korzystania z~urządzenia, trzeba je zarejestrować od nowa. Na liście urządzeń takich nie widać, dopóki nie zaznaczy się \textit{Show revoked}. Jeżeli urządzenie jest właścicielem grupy, panel ostrzega o~tym przed potwierdzeniem. Grupę należy wtedy najpierw usunąć i~założyć od nowa z~innego urządzenia albo z~panelu, ponieważ grupy bez właściciela nie można zmienić ani usunąć.
 
-\section{Polecenia konsoli}
+\section{Polecenia aplikacji konsolowej}
 \label{sec:podrecznik_konsola}
-Klient konsolowy pozwala wykonać te same czynności co panel, bez otwierania przeglądarki. Najważniejsze polecenia zawiera tabela~\ref{tab:polecenia_konsoli}, a~pełną listę wypisuje \texttt{help}. Identyfikatory grup, wtyczek i~przebiegów podają polecenia, które wyświetlają listy.
+Aplikacja konsolowa pozwala bez otwierania przeglądarki zarządzać wtyczkami urządzenia, korzystać z~grup i~decydować o~planach. Zmiany dotyczące całego konta, na przykład udostępnienie wtyczki lub odebranie dostępu urządzeniu, są możliwe tylko w~panelu. Najważniejsze polecenia zawiera tabela~\ref{tab:polecenia_konsoli}, a~pełną listę wypisuje \texttt{help}. Identyfikatory grup, wtyczek i~przebiegów podają polecenia, które wyświetlają listy.
 
 \begin{table}[htbp]
 	\centering
 	\small
-	\caption{Najważniejsze polecenia konsoli}
+	\caption{Najważniejsze polecenia aplikacji konsolowej}
 	\label{tab:polecenia_konsoli}
 	\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
 		\toprule
-		Polecenie & Działanie \\
+		\textbf{Polecenie} & \textbf{Działanie} \\
 		\midrule
 		\texttt{register <kod>} & dodaje urządzenie do konta \\
 		\texttt{status} & pokazuje konto, urządzenie i~stan połączenia \\
@@ -115,7 +115,7 @@ Klient konsolowy pozwala wykonać te same czynności co panel, bez otwierania pr
 		\texttt{run show <przebieg>} & pokazuje plan, stan kroków i~wynik \\
 		\texttt{run approve <przebieg>}, \texttt{run reject <przebieg>} & zatwierdza lub odrzuca plan \\
 		\texttt{run cancel <przebieg>} & anuluje przebieg \\
-		\texttt{exit} & zamyka klienta i~procesy wtyczek \\
+		\texttt{exit} & zamyka aplikację i~procesy wtyczek \\
 		\bottomrule
 	\end{tabularx}
 \end{table}

@@ -3,9 +3,9 @@
 \markboth{Wykorzystanie narzędzi sztucznej inteligencji}{Wykorzystanie narzędzi sztucznej inteligencji}
 \addcontentsline{toc}{section}{\textbf{Wykorzystanie narzędzi sztucznej inteligencji}}
 
-Zarządzenie nr 184/2026 Rektora Uniwersytetu Rzeszowskiego wymaga ujawnienia, w~jakim zakresie i~w~jaki sposób w~pracy dyplomowej użyto narzędzi sztucznej inteligencji, oraz oddzielenia ich wytworów od wkładu autora. Niniejsza sekcja dotyczy narzędzi użytych podczas tworzenia pracy. Modele językowe, z~którymi łączy się zbudowany system, są częścią jego działania i~zostały opisane w~rozdziałach \ref{cha:projektowanie}-\ref{cha:testowanie}.
+Zarządzenie nr 184/2026 Rektora Uniwersytetu Rzeszowskiego wymaga ujawnienia, w~jakim zakresie i~w~jaki sposób w~pracy dyplomowej użyto narzędzi sztucznej inteligencji, oraz oddzielenia ich wytworów od wkładu autora. Ta część pracy dotyczy narzędzi użytych podczas tworzenia pracy. Modele językowe, z~którymi łączy się zbudowany system, są częścią jego działania i~zostały opisane w~rozdziałach \ref{cha:projektowanie}-\ref{cha:testowanie}.
 
-Od marca do września 2026 roku narzędzia Gemini, Claude i~ChatGPT służyły jako druga opinia przy decyzjach projektowych, na przykład o~granicach kontekstów, oraz do przygotowania zarysów tego, jak powinien wyglądać tekst pracy. Kodu nimi nie tworzono.
+Od marca do września 2026 roku z~narzędzi Gemini, Claude i~ChatGPT korzystano przy ocenie decyzji projektowych, na przykład o~granicach kontekstów, oraz przy przygotowaniu zarysów tekstu pracy. Kodu nimi nie tworzono.
 
 Od października 2026 roku używano programu Claude Code firmy Anthropic z~modelami Claude Opus i~Claude Sonnet. W~październiku posłużył on do opisania istniejącego kodu, sprawdzenia działania systemu i~porównania tekstu pracy z~kodem, a~kod powstawał z~jego udziałem od listopada. Program ten czyta i~zmienia pliki projektu, uruchamia testy oraz przeszukuje sieć. Pracę podzielono na zadania z~pisemnym planem. Gdy zadanie wymagało wyboru, model przedstawiał warianty z~uzasadnieniem, a~autor wskazywał jeden z~nich lub podawał własny. W~sprawach szczegółowych, których autor nie rozstrzygnął, przyjmowano wariant zalecany przez model. Zakres użycia przedstawia tabela~\ref{tab:uzycie_si}.
 
@@ -28,7 +28,7 @@ Od października 2026 roku używano programu Claude Code firmy Anthropic z~model
 		\addlinespace
 		Rozdziały 4-6 i~streszczenia & pierwsza wersja tekstu na podstawie kodu i~notatek projektowych oraz jej późniejsze poprawki & układ rozdziałów, pierwsza wersja streszczeń, decyzje opisane w~tekście \\
 		\addlinespace
-		Testy i~pomiary & zestaw poleceń z~kluczem, program pomiarowy, skrypt scenariuszy, uruchomienie pomiarów, zestawienie wyników i~podział niepoprawnych planów według przyczyn & decyzja o~pomiarze na prawdziwych modelach językowych \\
+		Testy i~pomiary & zestaw poleceń z~kluczem, program pomiarowy, skrypt scenariuszy, uruchomienie pomiarów, zestawienie wyników i~podział planów niezgodnych z~kluczem według przyczyn & decyzja o~pomiarze na prawdziwych modelach językowych \\
 		\addlinespace
 		Rysunki & wykonanie na podstawie kodu & pomysł diagramu przypadków użycia i~diagramów bazy danych \\
 		\addlinespace
@@ -38,6 +38,6 @@ Od października 2026 roku używano programu Claude Code firmy Anthropic z~model
 \end{table}
 \endgroup
 
-Treści przygotowane przez model sprawdzano kilkoma sposobami. Zdania o~działaniu systemu porównywano z~kodem w~repozytorium, a~zgodność listingów z~plikami źródłowymi sprawdzał skrypt. Kod uruchamiano razem z~testami automatycznymi, a~osobna sesja modelu szukała w~nim błędów. Źródła wyszukał i~sprawdził w~sieci model. Przy kilku pozycjach, do których pełnej treści nie miał dostępu, oparł się na streszczeniu lub danych bibliograficznych. Autor osobiście uruchamiał system i~sprawdzał jego funkcje oraz czytał kod i~tekst pracy.
+Treści przygotowane przez model sprawdzano kilkoma sposobami. Zdania o~działaniu systemu porównywano z~kodem w~repozytorium, a~zgodność listingów z~plikami źródłowymi sprawdzał skrypt. Kod uruchamiano razem z~testami automatycznymi, a~błędów szukano w~nim także za pomocą modelu, w~osobnej rozmowie. Źródła wyszukano i~sprawdzono w~sieci za pomocą modelu. Przy kilku pozycjach, których pełna treść nie była dostępna, sprawdzenie oparto na streszczeniu lub danych bibliograficznych. Autor osobiście uruchamiał system i~sprawdzał jego funkcje oraz czytał kod i~tekst pracy.
 
-Wyniki podane w~rozdziale~\ref{cha:testowanie} pochodzą z~uruchomienia zbudowanego systemu. Model językowy nie oceniał planów ani nie szacował żadnej wartości: plany porównywał z~kluczem program, a~liczby w~tabelach obliczono z~zapisanych plików. Narzędzie podzieliło tylko niepoprawne plany według przyczyn, bez zmiany ich oceny.
+Wyniki podane w~rozdziale~\ref{cha:testowanie} pochodzą z~uruchomienia zbudowanego systemu. Model językowy nie oceniał planów ani nie szacował żadnej wartości: plany porównywał z~kluczem program, a~liczby w~tabelach obliczono z~zapisanych plików. Za pomocą narzędzia podzielono jedynie plany niezgodne z~kluczem według przyczyn, bez zmiany ich oceny.

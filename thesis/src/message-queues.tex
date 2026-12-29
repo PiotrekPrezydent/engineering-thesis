@@ -13,17 +13,17 @@
   \node[table box] (state) at (-1.3, -1.9) {instalacja\\wtyczki};
   \node[table box] (outbox) at (1.2, -1.9) {skrzynka\\nadawcza};
   \node[scope name] (t1) at (0, -2.75) {transakcja 1};
-  \node[work] (publisher) at (0, -4.2) {proces skrzynki nadawczej};
+  \node[work] (publisher) at (0, -4.2) {usługa skrzynki nadawczej};
 
   \node[work, fill=fillmain, minimum width=30mm] (bus) at (5.5, -4.2) {szyna zdarzeń\\w pamięci procesu};
 
   \node[title] (groups) at (11, 0.9) {moduł Groups};
   \node[table box, minimum width=36mm] (inbox) at (11, 0) {skrzynka odbiorcza};
   \node[scope name] (t2) at (11, -0.7) {transakcja 2};
-  \node[work] (reader) at (11, -1.9) {proces skrzynki odbiorczej};
+  \node[work] (reader) at (11, -1.9) {usługa skrzynki odbiorczej};
   \node[table box, minimum width=36mm] (queue) at (11, -3.2) {komenda wewnętrzna};
   \node[scope name] (t3) at (11, -3.9) {transakcja 3};
-  \node[work] (runner) at (11, -5.1) {proces komend wewnętrznych};
+  \node[work] (runner) at (11, -5.1) {usługa komend wewnętrznych};
   \node[table box, minimum width=36mm] (member) at (11, -6.4) {funkcje członka grupy};
   \node[scope name] (t4) at (11, -7.1) {transakcja 4};
 

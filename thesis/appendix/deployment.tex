@@ -13,22 +13,22 @@ Do zbudowania i~uruchomienia systemu potrzebne są .NET SDK w~wersji 10 lub nows
 	\label{tab:wdrozenie_czesci}
 	\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}Xl@{}}
 		\toprule
-		Część & Zadanie & Adres \\
+		\textbf{Część} & \textbf{Zadanie} & \textbf{Adres} \\
 		\midrule
 		SQL Server & bazy danych czterech modułów & \texttt{127.0.0.1,1433} \\
 		\texttt{Dara.MigrationService} & przygotowanie baz i~pierwszego konta; kończy działanie po wykonaniu zadania & brak \\
 		\texttt{Dara.Storage.Api} & przechowywanie plików wtyczek & \texttt{http://localhost:5290} \\
 		\texttt{Dara.Api} & serwer centralny i~panel & \texttt{http://localhost:5273} \\
-		\texttt{Dara.Clients.Cli} & klient na urządzeniu, sam łączy się z~serwerem & brak \\
+		\texttt{Dara.Clients.Cli} & aplikacja konsolowa na urządzeniu, sama łączy się z~serwerem & brak \\
 		\bottomrule
 	\end{tabularx}
 \end{table}
 
 Serwer centralny może działać tylko w~jednej instancji, ponieważ spis połączonych urządzeń przechowuje w~pamięci.
 
-\section{Ustawienia i~sekrety}
+\section{Ustawienia, hasła i~klucze}
 \label{sec:wdrozenie_sekrety}
-Haseł i~kluczy nie zapisano w~kodzie. Programy odczytują je ze zmiennych środowiska albo z~trzech plików \texttt{.env}, których nie obejmuje system kontroli wersji. Jeżeli ta sama wartość występuje w~obu miejscach, pierwszeństwo ma zmienna środowiska. Pliki tworzy skrypt \texttt{scripts/setup-dev.ps1}. Losuje on brakujące sekrety i~nie zmienia wartości już ustawionych. Najważniejsze ustawienia zawiera tabela~\ref{tab:wdrozenie_ustawienia}.
+Haseł i~kluczy nie zapisano w~kodzie. Programy odczytują je ze zmiennych środowiska albo z~trzech plików \texttt{.env}, których nie obejmuje system kontroli wersji. Jeżeli ta sama wartość występuje w~obu miejscach, pierwszeństwo ma zmienna środowiska. Pliki tworzy skrypt \texttt{scripts/setup-dev.ps1}. Skrypt losuje brakujące hasła i~klucze, a~wartości już ustawionych nie zmienia. Najważniejsze ustawienia zawiera tabela~\ref{tab:wdrozenie_ustawienia}.
 
 \begin{table}[htbp]
 	\centering
@@ -37,7 +37,7 @@ Haseł i~kluczy nie zapisano w~kodzie. Programy odczytują je ze zmiennych środ
 	\label{tab:wdrozenie_ustawienia}
 	\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
 		\toprule
-		Zmienna & Znaczenie \\
+		\textbf{Zmienna} & \textbf{Znaczenie} \\
 		\midrule
 		\texttt{ConnectionStrings\_\_Dara} & połączenie z~serwerem bazy danych \\
 		\texttt{Jwt\_\_SigningKey} & klucz podpisujący tokeny dostępu \\
@@ -59,16 +59,16 @@ Klucz szyfrujący należy zachować razem z~kopią zapasową bazy. Bez niego nie
 	\item Przygotować bazy i~pierwsze konto:\\ \texttt{dotnet run -{}-project tools/Dara.MigrationService}\\ Serwer centralny sam nie zmienia struktury baz ani jej nie sprawdza, dlatego krok ten trzeba powtórzyć po każdej aktualizacji.
 	\item Uruchomić serwer plików:\\ \texttt{dotnet run -{}-project src/Api/Dara.Storage.Api}
 	\item W~drugim oknie uruchomić serwer centralny:\\ \texttt{dotnet run -{}-project src/Api/Dara.Api}\\ Panel jest dostępny pod adresem \texttt{http://localhost:5273}.
-	\item Na urządzeniu uruchomić klienta:\\ {\small\texttt{dotnet run -{}-project src/Clients/Dara.Clients.Cli -{}- -{}-name Kuchnia}}\\ Dalsze czynności opisuje podrozdział~\ref{sec:podrecznik_urzadzenie}.
+	\item Na urządzeniu uruchomić aplikację konsolową:\\ {\small\texttt{dotnet run -{}-project src/Clients/Dara.Clients.Cli -{}- -{}-name Kuchnia}}\\ Dalsze czynności opisuje podrozdział~\ref{sec:podrecznik_urzadzenie}.
 \end{enumerate}
 
-Pierwsze konto ma domyślnie nazwę \texttt{admin} i~nie daje szczególnych praw do danych innych użytkowników. Jego hasło zapisane jest w~pliku \texttt{.env} programu \texttt{Dara.MigrationService}. Następne konto zakłada to samo narzędzie, które pyta o~hasło dla niego:\\ {\small\texttt{dotnet run -{}-project tools/Dara.MigrationService -{}- -{}-add-user jan -{}-email jan@example.com}}\\ Do samych prób można w~trzecim kroku dodać \texttt{-{}- -{}-seed dev}, co tworzy przykładowe konta i~grupę.
+Pierwsze konto ma domyślnie nazwę \texttt{admin} i~nie daje szczególnych praw do danych innych użytkowników. Jego hasło zapisane jest w~pliku \texttt{.env} programu \texttt{Dara.MigrationService}. Następne konta zakłada się tym samym narzędziem, które prosi o~podanie hasła dla nowego konta:\\ {\small\texttt{dotnet run -{}-project tools/Dara.MigrationService -{}- -{}-add-user jan -{}-email jan@example.com}}\\ Do samych prób można w~trzecim kroku dodać \texttt{-{}- -{}-seed dev}, co tworzy przykładowe konta i~grupę.
 
 Podczas przygotowywania podręcznika system działał na lokalnej bazie SQL Server LocalDB i~przez połączenie HTTP w~obrębie jednego komputera. Bazy z~pliku \texttt{docker-compose.yml} ani połączenia HTTPS wtedy nie sprawdzano.
 
 \section{Połączenie szyfrowane}
 \label{sec:wdrozenie_https}
-Połączenie HTTP wystarcza tylko do prób na jednym komputerze. Hasła, tokeny i~treść poleceń przesyłane są w~nim jawnie, więc serwer dostępny dla innych urządzeń powinien używać HTTPS. Klient konsolowy domyślnie odrzuca adres HTTP innego komputera, a~adres serwera przyjmuje w~parametrze \mbox{\texttt{-{}-server}}. Profil \texttt{https} serwera centralnego udostępnia adres \texttt{https://localhost:7105} i~wymaga wcześniejszego zaufania certyfikatowi deweloperskiemu poleceniem \texttt{dotnet dev-certs https} \mbox{\texttt{-{}-trust}}. Taki certyfikat służy wyłącznie do pracy lokalnej. W~docelowym środowisku potrzebny jest certyfikat wystawiony dla używanej nazwy serwera.
+Połączenie HTTP wystarcza tylko do prób na jednym komputerze. Hasła, tokeny i~treść poleceń przesyłane są w~nim jawnie, więc serwer dostępny dla innych urządzeń powinien używać HTTPS. Aplikacja konsolowa domyślnie odrzuca adres HTTP innego komputera, a~adres serwera przyjmuje w~parametrze \mbox{\texttt{-{}-server}}. Profil \texttt{https} serwera centralnego udostępnia adres \texttt{https://localhost:7105} i~wymaga wcześniejszego zaufania certyfikatowi deweloperskiemu poleceniem \texttt{dotnet dev-certs https} \mbox{\texttt{-{}-trust}}. Taki certyfikat służy wyłącznie do pracy lokalnej. W~docelowym środowisku potrzebny jest certyfikat wystawiony dla używanej nazwy serwera.
 
 \section{Utrzymanie}
 \label{sec:wdrozenie_utrzymanie}
@@ -76,7 +76,7 @@ Administratorem jest w~tej pracy osoba, która ma dostęp do komputera z~serwere
 \begin{itemize}
 	\item \textbf{Kontrola stanu:} adres \texttt{/health} zwraca słowo \texttt{Healthy}, \texttt{Degraded} albo \texttt{Unhealthy}. Wartość \texttt{Degraded} oznacza, że w~kolejce modułu są wiadomości odłożone po błędach albo czekające zbyt długo. Szczegóły znajdują się w~dzienniku serwera.
 	\item \textbf{Ponowienie odłożonych wiadomości:} po usunięciu przyczyny błędu przywraca je do kolejek polecenie\\ {\small\texttt{dotnet run -{}-project tools/Dara.MigrationService -{}- -{}-retry-parked}}
-	\item \textbf{Wymiana klucza szyfrującego:} nowy klucz wpisuje się w~miejsce dotychczasowego. W~zmiennej {\small\texttt{Modules\_\_Groups\_\_ApiKeyProtection\_\_KeyVersion}} podaje się kolejny numer, a~poprzedni klucz przenosi do\\ {\small\texttt{Modules\_\_Groups\_\_ApiKeyProtection\_\_PreviousKeys\_\_1}}, gdzie cyfra na końcu jest jego numerem. Następne uruchomienie programu \texttt{Dara.MigrationService} szyfruje zapisane sekrety nowym kluczem.
+	\item \textbf{Wymiana klucza szyfrującego:} nowy klucz wpisuje się w~miejsce dotychczasowego. W~zmiennej {\small\texttt{Modules\_\_Groups\_\_ApiKeyProtection\_\_KeyVersion}} podaje się kolejny numer, a~poprzedni klucz przenosi do\\ {\small\texttt{Modules\_\_Groups\_\_ApiKeyProtection\_\_PreviousKeys\_\_1}}, gdzie cyfra na końcu jest jego numerem. Następne uruchomienie programu \texttt{Dara.MigrationService} szyfruje nowym kluczem zapisane klucze dostawców.
 	\item \textbf{Dopuszczenie adresu prywatnego:} serwer łączy się z~adresami podanymi przez użytkowników tylko wtedy, gdy są publiczne. Lokalny serwer modelu wpisuje się w~postaci \texttt{host:port} do zmiennej {\small\texttt{Modules\_\_Groups\_\_Outbound\_\_AllowedPrivateHosts\_\_0}}, a~dodatkowy serwer plików do zmiennej {\small\texttt{Modules\_\_Plugins\_\_Outbound\_\_AllowedPrivateHosts\_\_1}}, ponieważ pozycję 0 zajmuje serwer domyślny. Z~dopuszczonego adresu mogą korzystać wszystkie konta.
 	\item \textbf{Kopia zapasowa:} obejmuje cztery bazy danych, folder serwera plików oraz pliki \texttt{.env} z~kluczami.
 \end{itemize}
