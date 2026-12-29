@@ -5,8 +5,8 @@ using Dara.Clients.Sdk;
 
 namespace Dara.Clients.Cli.Commands.Plugins;
 
-// the plugins this client sees and a new plugin from a file on this computer; the documentation is a json file with the methods of the
-// release ({"methods":[{"methodKey":..., "description":..., "parameters":[...]}]})
+// the plugins this client sees and a new plugin from a file on this computer; the documentation is a json file with the
+// methods of the release ({"methods":[{"methodKey":..., "description":..., "parameters":[...]}]})
 public sealed class PluginCommands(DaraClient client, PluginPrinter printer, ConsoleOutput output) : ICommandSet
 {
     public IEnumerable<ConsoleCommand> Commands =>
