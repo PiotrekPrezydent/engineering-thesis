@@ -1,7 +1,8 @@
 @using System.Text.Encodings.Web
 @using System.Text.Json
 
-@* one step of a plan: the executor runs the method; the arguments and the result are folded until asked for *@
+@* one step of a plan: the executor runs the method; the arguments are open while the plan waits for a decision,
+   otherwise they and the result are folded until asked for *@
 <li class="plan-step">
     <div class="row-between">
         <div class="plan-step-head">
@@ -11,7 +12,7 @@
         </div>
         <StatusBadge Status="@Step.Status" />
     </div>
-    <details class="plan-step-json">
+    <details class="plan-step-json" open="@WaitsForDecision">
         <summary class="small muted">@(Step.SentArgumentsJson is null ? "Planned arguments" : "Arguments sent")</summary>
         <pre class="code-block">@Pretty(Step.SentArgumentsJson ?? Step.ArgumentsJson)</pre>
     </details>
@@ -30,6 +31,7 @@
 
 @code {
     [Parameter, EditorRequired] public PlanStepResponse Step { get; set; } = default!;
+    [Parameter] public bool WaitsForDecision { get; set; }
 
     // letters stay letters instead of \u codes, razor encodes the text for html
     private static readonly JsonSerializerOptions Indented = new()

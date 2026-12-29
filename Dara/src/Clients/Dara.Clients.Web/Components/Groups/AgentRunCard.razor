@@ -34,7 +34,7 @@
             <ol class="plan-steps">
                 @foreach (var step in run.Steps.OrderBy(s => s.Number))
                 {
-                    <PlanStepRow @key="step.ToolCallId" Step="step" />
+                    <PlanStepRow @key="step.ToolCallId" Step="step" WaitsForDecision="run.Status == AgentRunStatuses.AwaitingApproval" />
                 }
             </ol>
         }
