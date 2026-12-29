@@ -123,6 +123,7 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot, IDispo
         services.AddLogging(e =>
         {
             e.ClearProviders();
+            e.AddConfiguration(configuration.GetSection("Logging"));
             e.AddProvider(new ModuleLoggerProvider(this.GetModuleName()));
             // on SQL Server ef logs every command at Information; its warnings and errors stay
             e.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.Warning);
