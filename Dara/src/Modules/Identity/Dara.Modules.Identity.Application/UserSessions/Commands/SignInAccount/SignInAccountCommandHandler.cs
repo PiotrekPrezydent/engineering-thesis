@@ -28,7 +28,8 @@ public class SignInAccountCommandHandler : ICommandHandler<SignInAccountCommand,
 
     public async Task<AccountSignInResult> HandleAsync(SignInAccountCommand command)
     {
-        var user = await _credentialsVerifier.VerifyAsync(command.Login, command.Password);
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var user = await _credentialsVerifier.VerifyAsync(command.Login, command.Password, now);
         if (user == null)
             return AccountSignInResult.Failed(AuthError.InvalidCredentials);
 
@@ -36,7 +37,7 @@ public class SignInAccountCommandHandler : ICommandHandler<SignInAccountCommand,
         var session = await _sessions.FindByClientIdAsync(mainClient.Id)
             ?? throw new InvalidOperationException($"the main client {mainClient.Id.Value} has no session");
 
-        var signIn = session.StartPanelSignIn(_timeProvider.GetUtcNow().UtcDateTime, _options.PanelSignInIdleLifetime);
+        var signIn = session.StartPanelSignIn(now, _options.PanelSignInIdleLifetime);
         return AccountSignInResult.SignedIn(user.Id.Value, mainClient.Id.Value, signIn.Id.Value);
     }
 }

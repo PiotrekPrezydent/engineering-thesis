@@ -26,6 +26,10 @@ public class UserEntityTypeConfiguration : IEntityTypeConfiguration<User>
         builder.HasIndex(u => u.Login).IsUnique();
         builder.HasIndex(u => u.NormalizedEmail).IsUnique();
 
+        // concurrency token: of a sign-in and a change of the password at the same time only one is saved; the codes have rows of
+        // their own and a used one is deleted once, so they do not need it
+        builder.Property<byte[]>("RowVersion").IsRowVersion();
+
         builder.OwnsMany(u => u.ClientRegistrationCodes, codes =>
         {
             codes.ToTable(ClientRegistrationCode.DbTableName);

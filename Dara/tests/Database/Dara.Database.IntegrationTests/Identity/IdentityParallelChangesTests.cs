@@ -1,9 +1,11 @@
 using Dara.BuildingBlocks.Application.Exceptions;
 using Dara.Database.IntegrationTests.Hosting;
 using Dara.Database.IntegrationTests.SqlServer;
+using Dara.Modules.Identity.Application.UserSessions.Authentication;
 using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.Clients.Kinds;
 using Dara.Modules.Identity.Domain.Users;
+using Dara.Modules.Identity.Domain.Users.Passwords;
 using Dara.Modules.Identity.Domain.UserSessions;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -90,6 +92,30 @@ public class IdentityParallelChangesTests(LocalDbInstance server)
         }
 
         async Task<int> CountClientsAsync() => int.Parse((await module.Database.ReadAsync("SELECT COUNT(*) FROM Clients"))[0][0]);
+    }
+
+    // a change of the password ends the other sign-ins, one with the old password at that moment would stay
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OldPasswordDoesNotSignInDuringItsChange(bool signInFirst)
+    {
+        await using var module = await SqlModule.CreateAsync(server, ModuleSchema.Identity);
+        await module.SaveAsync(async services =>
+            await services.GetRequiredService<IUserRepository>().AddAsync(IdentityData.NewUser(services, "alice")));
+
+        var refused = signInFirst ? await module.RaceAsync(SignInAsync, ChangeAsync) : await module.RaceAsync(ChangeAsync, SignInAsync);
+
+        Assert.IsType<ConcurrencyConflictException>(refused);
+
+        async Task SignInAsync(IServiceProvider services) =>
+            Assert.NotNull(await services.GetRequiredService<CredentialsVerifier>().VerifyAsync("alice", IdentityData.Password, Later));
+
+        async Task ChangeAsync(IServiceProvider services)
+        {
+            var user = await services.GetRequiredService<IUserRepository>().FindByLoginAsync("alice");
+            user!.ChangePassword(IdentityData.Password, "another horse battery", services.GetRequiredService<IPasswordHasher>());
+        }
     }
 
     [Fact]

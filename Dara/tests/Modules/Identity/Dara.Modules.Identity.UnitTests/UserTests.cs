@@ -77,11 +77,11 @@ public class UserTests
     {
         var password = new string('p', length);
         var user = User.Register("alice", "a@test.local", password, MainClientId, Now, _hasher, _checker);
-        Assert.Equal(PasswordCheck.Success, user.VerifyPassword(password, _hasher));
+        Assert.Equal(PasswordCheck.Success, user.SignIn(password, _hasher, Now));
 
         var changed = new string('q', length);
         user.ChangePassword(password, changed, _hasher);
-        Assert.Equal(PasswordCheck.Success, user.VerifyPassword(changed, _hasher));
+        Assert.Equal(PasswordCheck.Success, user.SignIn(changed, _hasher, Now));
     }
 
     [Theory]
@@ -103,16 +103,16 @@ public class UserTests
     }
 
     [Fact]
-    public void VerifyPasswordReplacesAnOldHash()
+    public void SignInReplacesAnOldHash()
     {
         var user = User.Register("alice", "a@test.local", Password, MainClientId, Now, new FakePasswordHasher("old:"), _checker);
 
-        Assert.Equal(PasswordCheck.Failed, user.VerifyPassword("wrong-password", _hasher));
+        Assert.Equal(PasswordCheck.Failed, user.SignIn("wrong-password", _hasher, Now));
         Assert.Equal("old:" + Password, user.PasswordHash);
 
-        Assert.Equal(PasswordCheck.SuccessRehashNeeded, user.VerifyPassword(Password, _hasher));
+        Assert.Equal(PasswordCheck.SuccessRehashNeeded, user.SignIn(Password, _hasher, Now));
         Assert.Equal("hash:" + Password, user.PasswordHash);
-        Assert.Equal(PasswordCheck.Success, user.VerifyPassword(Password, _hasher));
+        Assert.Equal(PasswordCheck.Success, user.SignIn(Password, _hasher, Now));
     }
 
     [Fact]
@@ -168,7 +168,7 @@ public class UserTests
         user.ChangePassword(Password, "password-2", _hasher);
 
         Assert.Equal("hash:password-2", user.PasswordHash);
-        Assert.Equal(PasswordCheck.Success, user.VerifyPassword("password-2", _hasher));
+        Assert.Equal(PasswordCheck.Success, user.SignIn("password-2", _hasher, Now));
     }
 
     [Fact]

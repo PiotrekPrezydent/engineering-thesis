@@ -115,7 +115,7 @@ public class IdentityCommandsTests
         var hasher = new CountingHasher(scope.ServiceProvider.GetRequiredService<IPasswordHasher>());
         var verifier = new CredentialsVerifier(scope.ServiceProvider.GetRequiredService<IUserRepository>(), hasher);
 
-        Assert.Null(await verifier.VerifyAsync(login, password));
+        Assert.Null(await verifier.VerifyAsync(login, password, host.Now));
 
         Assert.Equal(1, hasher.Checks);
     }

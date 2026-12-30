@@ -21,7 +21,7 @@ public class CredentialsVerifier
     }
 
     // null when the login or the password is wrong
-    public async Task<User?> VerifyAsync(string? login, string? password)
+    public async Task<User?> VerifyAsync(string? login, string? password, DateTime now)
     {
         var normalizedLogin = AccountLogin.Normalize(login);
         var user = normalizedLogin == null ? null : await _userRepository.FindByLoginAsync(normalizedLogin);
@@ -33,7 +33,7 @@ public class CredentialsVerifier
             return null;
         }
 
-        return user.VerifyPassword(password, _passwordHasher) == PasswordCheck.Failed ? null : user;
+        return user.SignIn(password, _passwordHasher, now) == PasswordCheck.Failed ? null : user;
     }
 
     private string UnknownUserHash()

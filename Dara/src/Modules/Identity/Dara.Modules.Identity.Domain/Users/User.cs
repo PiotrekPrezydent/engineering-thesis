@@ -22,6 +22,10 @@ public class User : Entity, IAggregateRoot
     public string PasswordHash { get; private set; }
     public DateTime RegisteredAt { get; private set; }
 
+    // the last sign-in of the panel. Nothing reads it, but it must stay: it writes the row of the account, so its concurrency
+    // token refuses a sign-in with the old password at the moment of its change, and a change that did not see the sign-in
+    public DateTime? LastSignedInAt { get; private set; }
+
     // open codes only: a used code is removed at once, an expired one when the next code is created or by the
     // cleanup in the background
     public IReadOnlyList<ClientRegistrationCode> ClientRegistrationCodes => _clientRegistrationCodes.AsReadOnly();
@@ -61,10 +65,14 @@ public class User : Entity, IAggregateRoot
         return user;
     }
 
-    // a hash made with older settings of the hasher is replaced by a new one on a successful check
-    public PasswordCheck VerifyPassword(string password, IPasswordHasher hasher)
+    // a refused sign-in changes nothing; a hash made with older settings of the hasher is replaced by a new one
+    public PasswordCheck SignIn(string password, IPasswordHasher hasher, DateTime now)
     {
         var check = hasher.Verify(PasswordHash, password);
+        if (check == PasswordCheck.Failed)
+            return check;
+
+        LastSignedInAt = now;
         if (check == PasswordCheck.SuccessRehashNeeded)
             PasswordHash = hasher.Hash(password);
 
