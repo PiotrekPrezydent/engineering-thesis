@@ -35,7 +35,7 @@ public class AccessInformationTests(AccessWorld world) : IClassFixture<AccessWor
     public async Task ClientReadsItsOwnRelationsAndThoseOfItsAccount()
     {
         var relations = await world.Host.QueryAsync<GetSubjectRelationsQuery, List<RelationTupleDto>>(
-            new GetSubjectRelationsQuery(world[BensPhone], world[Ben]));
+            new GetSubjectRelationsQuery([new("client", world[BensPhone]), new("user", world[Ben])]));
 
         Assert.Equal(
             [

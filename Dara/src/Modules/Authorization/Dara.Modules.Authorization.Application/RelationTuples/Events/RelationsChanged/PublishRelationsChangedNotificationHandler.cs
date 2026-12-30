@@ -20,13 +20,13 @@ internal class PublishRelationsChangedNotificationHandler :
     {
         var e = notification.DomainEvent;
         await _eventBus.PublishAsync(new RelationsChangedIntegrationEvent(notification.EventIdOf<RelationsChangedIntegrationEvent>(), e.OccurredOn,
-            e.ObjectType, Guid.Parse(e.ObjectId), e.Relation, e.SubjectType, Guid.Parse(e.SubjectId), e.SubjectRelation, isGranted: true));
+            e.ObjectType, Guid.Parse(e.ObjectId), e.SubjectType, Guid.Parse(e.SubjectId), e.SubjectRelation));
     }
 
     public async Task HandleAsync(RelationRevokedNotification notification)
     {
         var e = notification.DomainEvent;
         await _eventBus.PublishAsync(new RelationsChangedIntegrationEvent(notification.EventIdOf<RelationsChangedIntegrationEvent>(), e.OccurredOn,
-            e.ObjectType, Guid.Parse(e.ObjectId), e.Relation, e.SubjectType, Guid.Parse(e.SubjectId), e.SubjectRelation, isGranted: false));
+            e.ObjectType, Guid.Parse(e.ObjectId), e.SubjectType, Guid.Parse(e.SubjectId), e.SubjectRelation));
     }
 }

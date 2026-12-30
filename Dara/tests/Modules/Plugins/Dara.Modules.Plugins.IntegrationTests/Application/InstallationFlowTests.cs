@@ -98,7 +98,7 @@ public class InstallationFlowTests
 
         await Assert.ThrowsAsync<ClientNotYetRegisteredException>(() => Scenario.InstallAsync(host, clientId, pluginId));
 
-        await host.EventBus.PublishAsync(new ClientRegisteredIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, clientId, Guid.NewGuid(), ClientKinds.Basic, "Panel", true));
+        await host.EventBus.PublishAsync(new ClientRegisteredIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, clientId, Guid.NewGuid(), ClientKinds.Basic, "Panel"));
         await host.WaitForEmptyQueuesAsync();
 
         await AssertBrokenAsync<SubscriberMustHostPluginsRule>(() => Scenario.InstallAsync(host, clientId, pluginId));

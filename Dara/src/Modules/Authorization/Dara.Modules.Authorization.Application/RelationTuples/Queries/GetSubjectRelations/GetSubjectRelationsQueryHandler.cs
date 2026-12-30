@@ -8,10 +8,6 @@ namespace Dara.Modules.Authorization.Application.RelationTuples.Queries.GetSubje
 
 internal class GetSubjectRelationsQueryHandler : IQueryHandler<GetSubjectRelationsQuery, List<RelationTupleDto>>
 {
-    // names from identity; this module knows the other modules only by the names in the graph
-    private const string ClientType = "client";
-    private const string UserType = "user";
-
     private readonly IReadModel _readModel;
 
     public GetSubjectRelationsQueryHandler(IReadModel readModel)
@@ -21,11 +17,12 @@ internal class GetSubjectRelationsQueryHandler : IQueryHandler<GetSubjectRelatio
 
     public async Task<List<RelationTupleDto>> HandleAsync(GetSubjectRelationsQuery query)
     {
-        var clientId = query.ClientId.ToString();
-        var userId = query.UserId.ToString();
+        var types = query.Subjects.Select(s => s.Type).ToList();
+        var ids = query.Subjects.Select(s => s.Id.ToString()).ToList();
+
+        // an id belongs to one type only, so the pairs need no comparison
         var tuples = await _readModel.Query<RelationTuple>()
-            .Where(t => t.IsActive && t.SubjectRelation == null
-                && ((t.SubjectType == ClientType && t.SubjectId == clientId) || (t.SubjectType == UserType && t.SubjectId == userId)))
+            .Where(t => t.IsActive && t.SubjectRelation == null && types.Contains(t.SubjectType) && ids.Contains(t.SubjectId))
             .OrderBy(t => t.ObjectType).ThenBy(t => t.Relation).ThenBy(t => t.ObjectId)
             .ToListAsync();
 

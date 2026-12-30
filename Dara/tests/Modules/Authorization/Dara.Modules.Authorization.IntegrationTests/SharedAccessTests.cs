@@ -76,7 +76,8 @@ public class SharedAccessTests
         Assert.DoesNotContain(CleosPlugin, await ReadOwnAsync());
 
         async Task<IEnumerable<string>> ReadOwnAsync() =>
-            (await world.Host.QueryAsync<GetSubjectRelationsQuery, List<RelationTupleDto>>(new GetSubjectRelationsQuery(world[DansPhone], world[Dan])))
+            (await world.Host.QueryAsync<GetSubjectRelationsQuery, List<RelationTupleDto>>(
+                    new GetSubjectRelationsQuery([new("client", world[DansPhone]), new("user", world[Dan])])))
                 .Select(r => world.NameOf(r.ObjectId));
     }
 
@@ -120,12 +121,14 @@ public class SharedAccessTests
         await world.GrantAsync(CleosPanel, CleosPlugin, "reader", User, Emil);
         await world.GrantAsync(CleosPanel, CleosPlugin, "reader", User, Emil);
         await world.Host.WaitForEmptyQueuesAsync();
+        var change = ("plugin", world[CleosPlugin], "user", world[Emil]);
+        Assert.Equal([change], Learned());
+
         await world.RevokeAsync(CleosPanel, CleosPlugin, "reader", User, Emil);
         await world.Host.WaitForEmptyQueuesAsync();
+        Assert.Equal([change, change], Learned());
 
-        Assert.Equal(
-            [("plugin", world[CleosPlugin], "reader", "user", world[Emil], true), ("plugin", world[CleosPlugin], "reader", "user", world[Emil], false)],
-            world.Host.Published.Of<RelationsChangedIntegrationEvent>()
-                .Select(e => (e.ObjectType, e.ObjectId, e.Relation, e.SubjectType, e.SubjectId, e.IsGranted)));
+        IEnumerable<(string, Guid, string, Guid)> Learned() => world.Host.Published.Of<RelationsChangedIntegrationEvent>()
+            .Select(e => (e.ObjectType, e.ObjectId, e.SubjectType, e.SubjectId));
     }
 }

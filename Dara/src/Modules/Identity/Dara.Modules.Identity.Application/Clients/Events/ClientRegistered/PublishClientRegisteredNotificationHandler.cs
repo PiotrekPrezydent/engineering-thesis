@@ -17,6 +17,6 @@ internal class PublishClientRegisteredNotificationHandler : IDomainEventNotifica
     {
         var domainEvent = notification.DomainEvent;
         await _eventBus.PublishAsync(new ClientRegisteredIntegrationEvent(notification.EventIdOf<ClientRegisteredIntegrationEvent>(), domainEvent.OccurredOn,
-            domainEvent.ClientId.Value, domainEvent.UserId.Value, domainEvent.Kind.ToString(), domainEvent.Name, domainEvent.IsMain));
+            domainEvent.ClientId.Value, domainEvent.UserId.Value, domainEvent.Kind.ToString(), domainEvent.Name));
     }
 }

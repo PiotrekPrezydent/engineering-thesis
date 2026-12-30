@@ -121,7 +121,7 @@ public class ClientsAsMembersTests
     }
 
     private static ClientRegisteredIntegrationEvent Registered(Guid clientId, string name, string kind) =>
-        new(Guid.NewGuid(), DateTime.UtcNow, clientId, Guid.NewGuid(), kind, name, false);
+        new(Guid.NewGuid(), DateTime.UtcNow, clientId, Guid.NewGuid(), kind, name);
 
     private static async Task RevokeLaptopAsync(GroupsModuleHost host, PlanningScenario scenario)
     {

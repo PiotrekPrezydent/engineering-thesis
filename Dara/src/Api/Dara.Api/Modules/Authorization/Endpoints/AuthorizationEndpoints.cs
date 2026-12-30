@@ -16,6 +16,7 @@ using Dara.Modules.Authorization.Application.RelationTuples.Commands.RevokeRelat
 using Dara.Modules.Authorization.Application.RelationTuples.Queries.Dtos;
 using Dara.Modules.Authorization.Application.RelationTuples.Queries.GetResourceRelations;
 using Dara.Modules.Authorization.Application.RelationTuples.Queries.GetSubjectRelations;
+using Dara.Modules.Identity.Application.AccessControl;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Dara.Api.Modules.Authorization.Endpoints;
@@ -69,7 +70,7 @@ public static class AuthorizationEndpoints
     private static async Task<Ok<ListResponse<RelationTupleResponse>>> GetMyRelationsAsync(ActingClient acting, IAuthorizationModule authorization)
     {
         var tuples = await authorization.ExecuteQueryAsync<GetSubjectRelationsQuery, List<RelationTupleDto>>(
-            new GetSubjectRelationsQuery(acting.ClientId, acting.UserId));
+            new GetSubjectRelationsQuery([new(IdentityAuth.Client.Value, acting.ClientId), new(IdentityAuth.User.Value, acting.UserId)]));
 
         return TypedResults.Ok(new ListResponse<RelationTupleResponse>(tuples.Select(t => t.ToResponse()).ToList()));
     }

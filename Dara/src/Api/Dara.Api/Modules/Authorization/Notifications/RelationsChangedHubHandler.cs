@@ -2,6 +2,7 @@ using Dara.Api.Hubs;
 using Dara.Api.Hubs.Delivery;
 using Dara.Contracts.Notifications;
 using Dara.Modules.Authorization.Integration.RelationTuples;
+using Dara.Modules.Identity.Application.AccessControl;
 
 namespace Dara.Api.Modules.Authorization.Notifications;
 
@@ -9,9 +10,6 @@ namespace Dara.Api.Modules.Authorization.Notifications;
 // (client); a set of subjects (group#member) or another type gets no signal
 public sealed class RelationsChangedHubHandler : HubEventHandler<RelationsChangedIntegrationEvent>
 {
-    private const string UserSubject = "user";
-    private const string ClientSubject = "client";
-
     public RelationsChangedHubHandler(HubDeliveryQueue queue) : base(queue)
     {
     }
@@ -21,13 +19,12 @@ public sealed class RelationsChangedHubHandler : HubEventHandler<RelationsChange
         if (integrationEvent.SubjectRelation is not null)
             yield break;
 
-        var group = integrationEvent.SubjectType switch
-        {
-            UserSubject => HubGroups.User(integrationEvent.SubjectId),
-            ClientSubject => HubGroups.Client(integrationEvent.SubjectId),
-            _ => null
-        };
-        if (group is null)
+        string group;
+        if (integrationEvent.SubjectType == IdentityAuth.User.Value)
+            group = HubGroups.User(integrationEvent.SubjectId);
+        else if (integrationEvent.SubjectType == IdentityAuth.Client.Value)
+            group = HubGroups.Client(integrationEvent.SubjectId);
+        else
             yield break;
 
         var notification = new AccessChangedNotification(integrationEvent.ObjectType, integrationEvent.ObjectId);

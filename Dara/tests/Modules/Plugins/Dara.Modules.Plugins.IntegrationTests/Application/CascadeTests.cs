@@ -52,7 +52,7 @@ public class CascadeTests
 
         await host.EventBus.PublishAsync(Revoked(clientId, userId));
         await host.WaitForEmptyQueuesAsync();
-        await host.EventBus.PublishAsync(new ClientRegisteredIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, clientId, userId, ClientKinds.PluginHost, "Pc", false));
+        await host.EventBus.PublishAsync(new ClientRegisteredIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, clientId, userId, ClientKinds.PluginHost, "Pc"));
         await host.WaitForEmptyQueuesAsync();
 
         await AssertBrokenAsync<SubscriberMustNotBeRevokedRule>(() => Scenario.InstallAsync(host, clientId, pluginId));

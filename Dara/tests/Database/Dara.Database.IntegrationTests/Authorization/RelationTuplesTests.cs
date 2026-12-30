@@ -91,7 +91,7 @@ public class RelationTuplesTests(LocalDbInstance server)
     {
         await using var module = await CreateSharedPluginsAsync();
 
-        var relations = await module.QueryAsync<GetSubjectRelationsQuery, List<RelationTupleDto>>(new GetSubjectRelationsQuery(Panel, Owner));
+        var relations = await module.QueryAsync<GetSubjectRelationsQuery, List<RelationTupleDto>>(new GetSubjectRelationsQuery([new("client", Panel), new("user", Owner)]));
 
         Assert.Equal(
         [

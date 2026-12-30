@@ -42,7 +42,7 @@ internal static class Scenario
     {
         var userId = Guid.NewGuid();
         var clientId = Guid.NewGuid();
-        await host.EventBus.PublishAsync(new ClientRegisteredIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, clientId, userId, ClientKinds.PluginHost, "Pc", false));
+        await host.EventBus.PublishAsync(new ClientRegisteredIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, clientId, userId, ClientKinds.PluginHost, "Pc"));
 
         await Eventually.WaitUntilAsync(
             () => host.ReadAsync(rm => rm.Query<PluginSubscriber>().AnyAsync(s => s.Id == new ClientId(clientId), Token)),
