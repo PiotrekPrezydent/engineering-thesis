@@ -191,6 +191,8 @@ Opcjonalnie profil `https` API (`https://localhost:7105`) działa po jednorazowy
 ### Testy
 
 `dotnet test` z folderu `Dara` uruchamia wszystkie testy solucji (`global.json` włącza Microsoft.Testing.Platform).
+Stron panelu w przeglądarce żaden test nie otwiera: testy panelu sprawdzają jego wywołania API i szkic ustawień
+funkcji, a wygląd i kliknięcia sprawdza się ręcznie w uruchomionej aplikacji.
 Scenariusze przebiegu agenta z prawdziwymi dostawcami modeli (`tests/Modules/Groups/Dara.Modules.Groups.AgentRunTests`)
 są jawne i zwykłe uruchomienie je pomija. Uruchamia je
 `dotnet test --project tests/Modules/Groups/Dara.Modules.Groups.AgentRunTests --explicit only` albo `test agent-run`

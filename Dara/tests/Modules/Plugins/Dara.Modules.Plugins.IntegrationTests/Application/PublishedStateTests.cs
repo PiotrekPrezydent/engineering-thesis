@@ -62,6 +62,23 @@ public class PublishedStateTests
         Assert.Equal(("c", false, null), (parameter.Name, parameter.IsRequired, parameter.DefaultJson));
     }
 
+    // the method and the parameter exist, so only the missing part can be the reason
+    [Theory]
+    [InlineData("disable_method", null, null, null)]
+    [InlineData("fixed_parameter_value", "Tools.Dim", null, "1")]
+    [InlineData("fixed_parameter_value", "Tools.Dim", "a", null)]
+    [InlineData("default_parameter_value", "Tools.Dim", "a", null)]
+    public async Task SettingWithoutOneOfItsPartsIsRefused(string kind, string? method, string? parameter, string? value)
+    {
+        await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
+        var (_, clientId, _, installationId) = await Scenario.InstalledPluginAsync(host, Scenario.Plugin(members: Members), Dim);
+
+        await Assert.ThrowsAsync<IncompleteSettingException>(() => host.ExecuteAsync(
+            new ChangeInstallationSettingsCommand(installationId, clientId, [new SettingToSave(kind, method, parameter, value)])));
+
+        Assert.Empty(Assert.Single(await Scenario.GetInstallationsAsync(host, clientId)).Settings);
+    }
+
     // the next release has no parameter a, so the user has to look at the settings of the method first
     [Fact]
     public async Task MethodWhoseFixedParameterIsGoneIsNotPublished()

@@ -7,6 +7,7 @@ public sealed record RetentionPolicy
     public TimeSpan Processed { get; }
 
     // the inbox knows a repeated event by its row, so the row has to outlive the longest retry of a publisher
+    // (about an hour by default); the publisher is another module, so nothing here can compare the two
     public TimeSpan Inbox { get; }
 
     // time between two rounds of deletion
