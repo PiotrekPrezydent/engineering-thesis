@@ -1,11 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-  </PropertyGroup>
-
   <ItemGroup>
     <!-- PasswordHasher<T> (Microsoft.Extensions.Identity.Core) comes with the shared ASP.NET Core framework -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

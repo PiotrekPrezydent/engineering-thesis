@@ -2,9 +2,6 @@
 
     <PropertyGroup>
         <AllowMissingPrunePackageData>true</AllowMissingPrunePackageData>
-        <TargetFramework>net10.0</TargetFramework>
-        <ImplicitUsings>enable</ImplicitUsings>
-        <Nullable>enable</Nullable>
     </PropertyGroup>
 
     <!-- Dara/src/.env (secrets of a local run of both servers, template Dara/src/.env.example), loaded at startup by DotEnv;
