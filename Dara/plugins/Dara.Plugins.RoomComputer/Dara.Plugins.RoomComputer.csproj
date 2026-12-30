@@ -13,4 +13,9 @@
         <None Update="Dara.Plugins.RoomComputer.documentation.json" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
+    <!-- the guard is tested by itself: a call of the function would open the address on the computer of the tests -->
+    <ItemGroup>
+        <InternalsVisibleTo Include="Dara.Plugins.UnitTests" />
+    </ItemGroup>
+
 </Project>
