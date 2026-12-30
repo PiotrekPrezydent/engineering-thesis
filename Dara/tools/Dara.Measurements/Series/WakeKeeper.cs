@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 
 namespace Dara.Measurements.Series;
@@ -16,8 +15,9 @@ public sealed class WakeKeeper : IDisposable
 
     private readonly TimeProvider _clock;
     private readonly ManualResetEvent _stop = new(false);
-    private readonly ConcurrentQueue<Pause> _pauses = new();
     private readonly Thread _thread;
+    private readonly Lock _lock = new();
+    private List<Pause> _pauses = [];
     private long _lastTick;
 
     public WakeKeeper(TimeProvider clock)
@@ -29,13 +29,16 @@ public sealed class WakeKeeper : IDisposable
         _thread.Start();
     }
 
-    // the pauses noted since the last call
+    // the pauses since the last call, with one that ended a moment ago and that the thread has not seen yet
     public IReadOnlyList<Pause> TakePauses()
     {
-        var pauses = new List<Pause>();
-        while (_pauses.TryDequeue(out var pause))
-            pauses.Add(pause);
-        return pauses;
+        lock (_lock)
+        {
+            NotePause();
+            var pauses = _pauses;
+            _pauses = [];
+            return pauses;
+        }
     }
 
     public void Dispose()
@@ -52,12 +55,18 @@ public sealed class WakeKeeper : IDisposable
 
         while (!_stop.WaitOne(Tick))
         {
-            var now = _clock.GetTimestamp();
-            var length = _clock.GetElapsedTime(_lastTick, now);
-            _lastTick = now;
-            if (length >= ShortestPause)
-                _pauses.Enqueue(new Pause(_clock.GetUtcNow().UtcDateTime - length, Math.Round(length.TotalSeconds), Unit: null));
+            lock (_lock)
+                NotePause();
         }
+    }
+
+    private void NotePause()
+    {
+        var now = _clock.GetTimestamp();
+        var length = _clock.GetElapsedTime(_lastTick, now);
+        _lastTick = now;
+        if (length >= ShortestPause)
+            _pauses.Add(new Pause(_clock.GetUtcNow().UtcDateTime - length, Math.Round(length.TotalSeconds), Unit: null));
     }
 
     [DllImport("kernel32.dll")]

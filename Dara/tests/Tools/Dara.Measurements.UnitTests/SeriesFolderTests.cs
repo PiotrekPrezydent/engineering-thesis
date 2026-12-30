@@ -8,7 +8,7 @@ public class SeriesFolderTests
 {
     // a time measured over a sleep of the computer is no result, so the series has to say when it slept
     [Fact]
-    public async Task SleepOfTheComputerIsSavedWithTheUnitThatWasRunning()
+    public void SleepOfTheComputerIsSavedWithTheUnitThatWasRunning()
     {
         var folder = Directory.CreateTempSubdirectory("dara-measurements-tests-").FullName;
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 30, 1, 0, 0, TimeSpan.Zero));
@@ -23,8 +23,6 @@ public class SeriesFolderTests
 
                 series.Begin("A1 2");
                 clock.Advance(TimeSpan.FromHours(1));
-                // the program looks at the clock every second
-                await Task.Delay(TimeSpan.FromSeconds(2.5), TestContext.Current.CancellationToken);
                 series.Complete("A1 2", new Dictionary<string, string>());
             }
 
