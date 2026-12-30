@@ -1,7 +1,7 @@
 using Dara.BuildingBlocks.Application.Exceptions;
 using Dara.Database.IntegrationTests.Hosting;
 using Dara.Database.IntegrationTests.SqlServer;
-using Dara.Modules.Identity.Application.UserSessions.Authentication;
+using Dara.Modules.Identity.Application.PanelSignIns.Authentication;
 using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.Clients.Kinds;
 using Dara.Modules.Identity.Domain.Users;
@@ -140,7 +140,7 @@ public class IdentityParallelChangesTests(LocalDbInstance server)
     private static async Task<ClientId> AddSessionAsync(SqlModule module, string token)
     {
         var clientId = new ClientId(Guid.NewGuid());
-        await module.AddAsync(UserSession.StartWithTokens(clientId, new UserId(Guid.NewGuid()), token, IdentityData.Now, Lifetime));
+        await module.AddAsync(UserSession.Start(clientId, new UserId(Guid.NewGuid()), token, IdentityData.Now, Lifetime));
         return clientId;
     }
 

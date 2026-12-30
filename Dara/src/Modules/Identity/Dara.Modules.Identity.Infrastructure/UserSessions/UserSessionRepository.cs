@@ -1,6 +1,5 @@
 using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.UserSessions;
-using Dara.Modules.Identity.Domain.UserSessions.PanelSignIns;
 using Dara.Modules.Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -28,10 +27,5 @@ public class UserSessionRepository : IUserSessionRepository
     public async Task<UserSession?> FindByTokenHashAsync(string tokenHash)
     {
         return await _context.UserSessions.FirstOrDefaultAsync(s => s.Tokens.Any(t => t.TokenHash == tokenHash));
-    }
-
-    public async Task<UserSession?> FindByPanelSignInIdAsync(PanelSignInId signInId)
-    {
-        return await _context.UserSessions.FirstOrDefaultAsync(s => s.PanelSignIns.Any(p => p.Id == signInId));
     }
 }

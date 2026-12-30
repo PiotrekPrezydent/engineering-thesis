@@ -58,7 +58,7 @@ public class RegisterClientCommandHandler : ICommandHandler<RegisterClientComman
 
         var lifetime = _options.RefreshTokenLifetime;
         var token = _tokenFactory.Create();
-        await _sessions.AddAsync(UserSession.StartWithTokens(client.Id, user.Id, token.Hash, now, lifetime));
+        await _sessions.AddAsync(UserSession.Start(client.Id, user.Id, token.Hash, now, lifetime));
 
         return ClientTokensResult.Issued(user.Id.Value, client.Id.Value, token.Token, now + lifetime);
     }

@@ -2,7 +2,7 @@ using Dara.Modules.Identity.Domain.Users;
 using Dara.Modules.Identity.Domain.Users.Passwords;
 using Dara.Modules.Identity.Domain.Users.Rules;
 
-namespace Dara.Modules.Identity.Application.UserSessions.Authentication;
+namespace Dara.Modules.Identity.Application.PanelSignIns.Authentication;
 
 // the password check of the panel sign-in; an unknown login still costs one slow hash,
 // so the response time does not tell whether the account exists

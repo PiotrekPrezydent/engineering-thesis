@@ -10,7 +10,7 @@ using Dara.Modules.Identity.Application.Clients.Commands.RegisterClient;
 using Dara.Modules.Identity.Application.Options;
 using Dara.Modules.Identity.Application.Results;
 using Dara.Modules.Identity.Application.UserSessions.Commands.RefreshSession;
-using Dara.Modules.Identity.Application.UserSessions.Commands.SignInAccount;
+using Dara.Modules.Identity.Application.PanelSignIns.Commands.SignInAccount;
 using Dara.Modules.Identity.Application.UserSessions.Commands.SignInClient;
 using Dara.Modules.Identity.Application.Users.Commands.CreateClientRegistrationCode;
 using Dara.Modules.Identity.Application.Users.Commands.RegisterUser;

@@ -40,8 +40,8 @@ public class IdentityUniqueValuesTests(LocalDbInstance server)
         await module.AddAsync(Phone(0), Phone(1));
 
         await module.AssertSecondIsRefusedAsync("IX_Clients_UserId_IsMain",
-            services => AddAsync(services, Client.CreateMain(new ClientId(Guid.NewGuid()), userId, "alice", IdentityData.Now)),
-            services => AddAsync(services, Client.CreateMain(new ClientId(Guid.NewGuid()), userId, "alice", IdentityData.Now)));
+            services => AddAsync(services, Client.CreateMain(userId, "alice", IdentityData.Now)),
+            services => AddAsync(services, Client.CreateMain(userId, "alice", IdentityData.Now)));
 
         Client Phone(int earlier) => Client.Register(userId, ClientKind.PluginHost, ClientDeviceType.Phone, null, earlier, IdentityData.Now);
     }
@@ -54,8 +54,8 @@ public class IdentityUniqueValuesTests(LocalDbInstance server)
         var (clientId, userId) = (new ClientId(Guid.NewGuid()), new UserId(Guid.NewGuid()));
 
         await module.AssertSecondIsRefusedAsync("IX_UserSessions_ClientId",
-            services => AddAsync(services, UserSession.StartWithTokens(clientId, userId, "first", IdentityData.Now, TimeSpan.FromDays(30))),
-            services => AddAsync(services, UserSession.StartWithTokens(clientId, userId, "second", IdentityData.Now, TimeSpan.FromDays(30))));
+            services => AddAsync(services, UserSession.Start(clientId, userId, "first", IdentityData.Now, TimeSpan.FromDays(30))),
+            services => AddAsync(services, UserSession.Start(clientId, userId, "second", IdentityData.Now, TimeSpan.FromDays(30))));
     }
 
     private static async Task AddAsync(IServiceProvider services, object entity) =>

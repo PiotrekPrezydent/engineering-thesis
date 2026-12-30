@@ -21,7 +21,7 @@ public static class ClaimsPrincipalExtensions
         return RequiredGuid(principal, AuthClaims.Session);
     }
 
-    // the session of the panel cookie, not a client token
+    // the sign-in of the panel cookie, not a client token
     public static bool IsPanel(this ClaimsPrincipal principal)
     {
         return principal.HasClaim(AuthClaims.Scope, AuthClaims.ScopeAccount) && principal.HasClaim(c => c.Type == AuthClaims.Session);

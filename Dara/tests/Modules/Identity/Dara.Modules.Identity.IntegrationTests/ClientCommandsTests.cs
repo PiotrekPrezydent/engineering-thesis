@@ -50,7 +50,7 @@ public class ClientCommandsTests
         Assert.Equal(ClientDeviceType.Phone, registered.DeviceType);
         Assert.Equal("Phone 1", registered.Name);
 
-        var session = await host.ReadAsync(r => r.Query<UserSession>().Single(s => s.Mode == SessionMode.Tokens));
+        var session = await host.ReadAsync(r => r.Query<UserSession>().Single());
         Assert.Equal(client.ClientId, session.ClientId.Value);
         Assert.DoesNotContain(client.RefreshToken, session.Tokens.Select(t => t.TokenHash));
     }
@@ -211,7 +211,7 @@ public class ClientCommandsTests
         await AssertBrokenAsync<ClientMustNotBeRevokedRule>(() => host.IssueLoginCodeAsync(userId, client.ClientId));
         await AssertBrokenAsync<ClientMustNotBeRevokedRule>(() =>
             host.ExecuteAsync(new RenameClientCommand(userId, client.ClientId, "Other")));
-        Assert.NotNull(await host.ReadAsync(r => r.Query<UserSession>().Single(s => s.Mode == SessionMode.Tokens).RevokedAt));
+        Assert.NotNull(await host.ReadAsync(r => r.Query<UserSession>().Single().RevokedAt));
     }
 
     [Fact]

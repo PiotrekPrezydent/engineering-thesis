@@ -1,5 +1,5 @@
 using Dara.BuildingBlocks.Application;
-using Dara.Modules.Identity.Application.UserSessions.Authentication;
+using Dara.Modules.Identity.Application.PanelSignIns.Authentication;
 
 namespace Dara.Modules.Identity.Application;
 

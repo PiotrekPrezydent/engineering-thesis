@@ -10,7 +10,7 @@ using Dara.Modules.Identity.Application;
 using Dara.Modules.Identity.Application.AccessControl;
 using Dara.Modules.Identity.Application.Options;
 using Dara.Modules.Identity.Application.Ports;
-using Dara.Modules.Identity.Application.UserSessions.Authentication;
+using Dara.Modules.Identity.Application.PanelSignIns.Authentication;
 using Dara.Modules.Identity.Domain.Users;
 using Dara.Modules.Identity.Domain.Users.Passwords;
 using Dara.Modules.Identity.Infrastructure.Codes;

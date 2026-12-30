@@ -1,27 +1,27 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.Modules.Identity.Application.Options;
+using Dara.Modules.Identity.Application.PanelSignIns.Authentication;
 using Dara.Modules.Identity.Application.Results;
-using Dara.Modules.Identity.Application.UserSessions.Authentication;
 using Dara.Modules.Identity.Domain.Clients;
-using Dara.Modules.Identity.Domain.UserSessions;
+using Dara.Modules.Identity.Domain.PanelSignIns;
 
-namespace Dara.Modules.Identity.Application.UserSessions.Commands.SignInAccount;
+namespace Dara.Modules.Identity.Application.PanelSignIns.Commands.SignInAccount;
 
-// every sign-in of the panel is a new sign-in of a browser in the session of the main client of the account; it
-// publishes nothing, the main client exists as long as the account does
+// every sign-in is a new one (another browser) and acts as the main client of the account; it publishes nothing, the main
+// client exists as long as the account does
 public class SignInAccountCommandHandler : ICommandHandler<SignInAccountCommand, AccountSignInResult>
 {
     private readonly CredentialsVerifier _credentialsVerifier;
     private readonly IClientRepository _clients;
-    private readonly IUserSessionRepository _sessions;
+    private readonly IPanelSignInRepository _signIns;
     private readonly IdentityOptions _options;
     private readonly TimeProvider _timeProvider;
 
-    public SignInAccountCommandHandler(CredentialsVerifier credentialsVerifier, IClientRepository clients, IUserSessionRepository sessions, IdentityOptions options, TimeProvider timeProvider)
+    public SignInAccountCommandHandler(CredentialsVerifier credentialsVerifier, IClientRepository clients, IPanelSignInRepository signIns, IdentityOptions options, TimeProvider timeProvider)
     {
         _credentialsVerifier = credentialsVerifier;
         _clients = clients;
-        _sessions = sessions;
+        _signIns = signIns;
         _options = options;
         _timeProvider = timeProvider;
     }
@@ -33,11 +33,17 @@ public class SignInAccountCommandHandler : ICommandHandler<SignInAccountCommand,
         if (user == null)
             return AccountSignInResult.Failed(AuthError.InvalidCredentials);
 
-        var mainClient = await _clients.GetMainAsync(user.Id);
-        var session = await _sessions.FindByClientIdAsync(mainClient.Id)
-            ?? throw new InvalidOperationException($"the main client {mainClient.Id.Value} has no session");
+        // the rows of old browsers go here, no job cleans them
+        foreach (var earlier in await _signIns.GetOfAccountAsync(user.Id))
+        {
+            if (earlier.IsOver(now, _options.PanelSignInIdleLifetime))
+                _signIns.Remove(earlier);
+        }
 
-        var signIn = session.StartPanelSignIn(now, _options.PanelSignInIdleLifetime);
+        var mainClient = await _clients.GetMainAsync(user.Id);
+        var signIn = PanelSignIn.Start(user.Id, mainClient.Id, now);
+        await _signIns.AddAsync(signIn);
+
         return AccountSignInResult.SignedIn(user.Id.Value, mainClient.Id.Value, signIn.Id.Value);
     }
 }

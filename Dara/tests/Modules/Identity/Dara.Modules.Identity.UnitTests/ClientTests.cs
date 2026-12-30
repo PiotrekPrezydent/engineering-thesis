@@ -203,14 +203,12 @@ public class ClientTests
     [Fact]
     public void MainClientTakesNoChange()
     {
-        var mainClientId = new ClientId(Guid.NewGuid());
-        var main = Client.CreateMain(mainClientId, UserId, "owner", Now);
+        var main = Client.CreateMain(UserId, "owner", Now);
 
-        Assert.Equal(mainClientId, main.Id);
         Assert.Equal(ClientKind.Basic, main.Kind);
         Assert.True(main.IsMain);
         var registered = Assert.IsType<ClientRegisteredDomainEvent>(Assert.Single(main.DomainEvents));
-        Assert.Equal((mainClientId, UserId, true), (registered.ClientId, registered.UserId, registered.IsMain));
+        Assert.Equal((main.Id, UserId, true), (registered.ClientId, registered.UserId, registered.IsMain));
         Assert.False(main.HasLoginCode("l1"));
         AssertBroken<ClientMustNotBeMainRule>(() => main.Revoke(Now));
         AssertBroken<ClientMustNotBeMainRule>(() => main.Rename("Other"));

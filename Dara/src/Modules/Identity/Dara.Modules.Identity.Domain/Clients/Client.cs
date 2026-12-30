@@ -55,11 +55,10 @@ public class Client : Entity, IAggregateRoot
         return new Client(new ClientId(Guid.NewGuid()), userId, kind, isMain: false, clientName, deviceType, now);
     }
 
-    // created with the account, in the same unit of work; the account already knows the id. The name is the login of the
-    // account, neither of them changes
-    public static Client CreateMain(ClientId mainClientId, UserId userId, string login, DateTime now)
+    // created with the account, in the same unit of work. The name is the login of the account, neither of them changes
+    public static Client CreateMain(UserId userId, string login, DateTime now)
     {
-        return new Client(mainClientId, userId, ClientKind.Basic, isMain: true, login, ClientDeviceType.Other, now);
+        return new Client(new ClientId(Guid.NewGuid()), userId, ClientKind.Basic, isMain: true, login, ClientDeviceType.Other, now);
     }
 
     // for a copy of the app of an existing client, e.g. on another computer; a new code replaces the previous one

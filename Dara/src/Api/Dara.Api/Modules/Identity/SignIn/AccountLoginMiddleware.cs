@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Dara.Api.Extensions;
 using Dara.Contracts.Identity.Requests;
-using Dara.Modules.Identity.Application.UserSessions.Authentication;
+using Dara.Modules.Identity.Application.PanelSignIns.Authentication;
 using Microsoft.AspNetCore.RateLimiting;
 
 namespace Dara.Api.Modules.Identity.SignIn;

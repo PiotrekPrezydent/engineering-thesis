@@ -1,7 +1,7 @@
 using Dara.Modules.Identity.Domain.Users;
 using Dara.Modules.Identity.Domain.Users.Rules;
 
-namespace Dara.Modules.Identity.Application.UserSessions.Authentication;
+namespace Dara.Modules.Identity.Application.PanelSignIns.Authentication;
 
 // the login a person typed at the panel sign-in, in the one form the account keeps. The module looks the account up by it
 // and the host counts the attempts by it, so another spelling of a login gives no more guesses

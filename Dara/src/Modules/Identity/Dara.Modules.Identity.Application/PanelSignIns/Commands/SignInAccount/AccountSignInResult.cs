@@ -1,6 +1,6 @@
 using Dara.Modules.Identity.Application.Results;
 
-namespace Dara.Modules.Identity.Application.UserSessions.Commands.SignInAccount;
+namespace Dara.Modules.Identity.Application.PanelSignIns.Commands.SignInAccount;
 
 // the account, its main client (the subject of the cookie in Authorization) and the sign-in of this browser
 public record AccountSignInResult(AuthError? Error, Guid UserId, Guid MainClientId, Guid PanelSignInId)

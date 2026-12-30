@@ -218,6 +218,33 @@ namespace Dara.MigrationService.Migrations.Identity
                     b.ToTable("Clients", (string)null);
                 });
 
+            modelBuilder.Entity("Dara.Modules.Identity.Domain.PanelSignIns.PanelSignIn", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("LastUsedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("MainClientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("PanelSignIns", (string)null);
+                });
+
             modelBuilder.Entity("Dara.Modules.Identity.Domain.UserSessions.UserSession", b =>
                 {
                     b.Property<Guid>("Id")
@@ -234,10 +261,6 @@ namespace Dara.MigrationService.Migrations.Identity
 
                     b.Property<DateTime>("LastRefreshedAt")
                         .HasColumnType("datetime2");
-
-                    b.Property<string>("Mode")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime?>("RevokedAt")
                         .HasColumnType("datetime2");
@@ -345,33 +368,6 @@ namespace Dara.MigrationService.Migrations.Identity
 
             modelBuilder.Entity("Dara.Modules.Identity.Domain.UserSessions.UserSession", b =>
                 {
-                    b.OwnsMany("Dara.Modules.Identity.Domain.UserSessions.PanelSignIns.PanelSignIn", "PanelSignIns", b1 =>
-                        {
-                            b1.Property<Guid>("Id")
-                                .HasColumnType("uniqueidentifier");
-
-                            b1.Property<DateTime>("CreatedAt")
-                                .HasColumnType("datetime2");
-
-                            b1.Property<DateTime?>("EndedAt")
-                                .HasColumnType("datetime2");
-
-                            b1.Property<DateTime>("LastUsedAt")
-                                .HasColumnType("datetime2");
-
-                            b1.Property<Guid>("SessionId")
-                                .HasColumnType("uniqueidentifier");
-
-                            b1.HasKey("Id");
-
-                            b1.HasIndex("SessionId");
-
-                            b1.ToTable("UserSessionPanelSignIns", (string)null);
-
-                            b1.WithOwner()
-                                .HasForeignKey("SessionId");
-                        });
-
                     b.OwnsMany("Dara.Modules.Identity.Domain.UserSessions.RefreshTokens.RefreshToken", "Tokens", b1 =>
                         {
                             b1.Property<Guid>("Id")
@@ -410,8 +406,6 @@ namespace Dara.MigrationService.Migrations.Identity
                             b1.WithOwner()
                                 .HasForeignKey("SessionId");
                         });
-
-                    b.Navigation("PanelSignIns");
 
                     b.Navigation("Tokens");
                 });

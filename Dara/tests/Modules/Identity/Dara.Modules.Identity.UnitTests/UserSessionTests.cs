@@ -1,14 +1,12 @@
 using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.Clients.Rules;
 using Dara.Modules.Identity.Domain.UserSessions;
-using Dara.Modules.Identity.Domain.UserSessions.Rules;
 using Dara.Modules.Identity.Domain.Users;
 using static Dara.Testing.BusinessRuleAssert;
 
 namespace Dara.Modules.Identity.UnitTests;
 
-// the refresh token rules of the session of a client with tokens, which starts signed in with the registration of the
-// client, and the kinds of sessions
+// the refresh token rules of the session of a client, which starts signed in with the registration of the client
 public class UserSessionTests
 {
     private static readonly DateTime Now = new(2026, 11, 26, 12, 0, 0, DateTimeKind.Utc);
@@ -18,7 +16,7 @@ public class UserSessionTests
 
     private static UserSession Start(string tokenHash, DateTime now)
     {
-        return UserSession.StartWithTokens(new ClientId(Guid.NewGuid()), UserId, tokenHash, now, Lifetime);
+        return UserSession.Start(new ClientId(Guid.NewGuid()), UserId, tokenHash, now, Lifetime);
     }
 
     [Fact]
@@ -198,31 +196,5 @@ public class UserSessionTests
         Assert.Equal(Now, session.RevokedAt);
         Assert.Equal(RefreshOutcome.Revoked, session.Refresh("t1", "t2", Now, Lifetime, Grace));
         AssertBroken<ClientMustNotBeRevokedRule>(() => session.SignIn("t2", Now, Lifetime));
-    }
-
-    [Fact]
-    public void SessionWithTokensTakesNoSignInOfTheBrowser()
-    {
-        var session = Start("t1", Now);
-
-        AssertBroken<SessionMustMatchSignInModeRule>(() => session.StartPanelSignIn(Now, Lifetime));
-
-        Assert.Empty(session.PanelSignIns);
-        Assert.Equal(RefreshOutcome.Refreshed, session.Refresh("t1", "t2", Now, Lifetime, Grace));
-    }
-
-    [Fact]
-    public void PanelSessionTakesNoTokenAndNoRevocation()
-    {
-        var session = UserSession.StartPanel(new ClientId(Guid.NewGuid()), UserId, Now);
-        // a sign-in with a token opens an ended session, so the refused one must leave the end as it is
-        session.SignOut(Now);
-
-        AssertBroken<SessionMustMatchSignInModeRule>(() => session.SignIn("t1", Now.AddMinutes(1), Lifetime));
-        AssertBroken<SessionMustMatchSignInModeRule>(() => session.Revoke(Now.AddMinutes(1)));
-
-        Assert.Equal(Now, session.EndedAt);
-        Assert.False(session.IsRevoked);
-        Assert.Empty(session.Tokens);
     }
 }

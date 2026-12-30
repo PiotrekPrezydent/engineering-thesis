@@ -1,6 +1,6 @@
 using System.Security.Claims;
 using Dara.Modules.Identity.Application;
-using Dara.Modules.Identity.Application.UserSessions.Authentication;
+using Dara.Modules.Identity.Application.PanelSignIns.Authentication;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 

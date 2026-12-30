@@ -1,11 +1,11 @@
 using Dara.Modules.Identity.Application.Results;
-using Dara.Modules.Identity.Application.UserSessions.Authentication;
-using Dara.Modules.Identity.Application.UserSessions.Commands.SignOutAccount;
+using Dara.Modules.Identity.Application.PanelSignIns.Authentication;
+using Dara.Modules.Identity.Application.PanelSignIns.Commands.SignOutAccount;
 using Dara.Modules.Identity.Application.Users.Commands.RegisterUser;
 using Dara.Modules.Identity.Application.Users.Queries.Dtos;
 using Dara.Modules.Identity.Application.Users.Queries.GetUser;
 using Dara.Modules.Identity.Application.Users.Queries.GetUsers;
-using Dara.Modules.Identity.Domain.UserSessions;
+using Dara.Modules.Identity.Domain.PanelSignIns;
 using Dara.Modules.Identity.Domain.Users;
 using Dara.Modules.Identity.Domain.Users.Passwords;
 using Dara.Modules.Identity.Domain.Users.Rules;
@@ -79,7 +79,7 @@ public class IdentityCommandsTests
 
         Assert.Equal(AuthError.InvalidCredentials, wrongPassword.Error);
         Assert.Equal(AuthError.InvalidCredentials, unknownLogin.Error);
-        Assert.Empty(await host.ReadAsync(r => r.Query<UserSession>().ToList().SelectMany(s => s.PanelSignIns).ToList()));
+        Assert.Empty(await host.ReadAsync(r => r.Query<PanelSignIn>().ToList()));
     }
 
     [Fact]
@@ -148,6 +148,26 @@ public class IdentityCommandsTests
         host.Clock.Advance(Moment);
         Assert.Null(await host.AuthenticateAsync(forgotten.PanelSignInId));
         Assert.Equal(alice, await host.AuthenticateAsync(used.PanelSignInId));
+    }
+
+    // nothing else cleans the rows of browsers that never come back
+    [Fact]
+    public async Task NextSignInRemovesTheSignInsOfTheAccountThatAreOver()
+    {
+        await using var host = await IdentityModuleHost.StartAsync(TestContext.Current.CancellationToken);
+        var alice = await host.RegisterAsync("alice");
+        await host.RegisterAsync("bob");
+        var forgottenOfBob = await host.SignInAccountAsync("bob");
+        await host.SignInAccountAsync("alice");
+        host.Clock.Advance(TimeSpan.FromDays(30));
+        var valid = await host.SignInAccountAsync("alice");
+        var signedOut = await host.SignInAccountAsync("alice");
+        await host.ExecuteAsync(new SignOutAccountCommand(alice, signedOut.PanelSignInId));
+
+        var next = await host.SignInAccountAsync("alice");
+
+        var left = await host.ReadAsync(r => r.Query<PanelSignIn>().Select(s => s.Id.Value).ToList());
+        Assert.Equivalent(new[] { forgottenOfBob.PanelSignInId, valid.PanelSignInId, next.PanelSignInId }, left, strict: true);
     }
 
     // a use is saved at most every five minutes, so the thirty days may count from up to five minutes before the last request

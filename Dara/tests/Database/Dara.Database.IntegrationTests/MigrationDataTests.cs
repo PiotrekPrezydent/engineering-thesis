@@ -87,6 +87,29 @@ public class MigrationDataTests(LocalDbInstance server)
         }
     }
 
+    // nobody has to sign in again after an update of the server
+    [Fact]
+    public async Task BrowsersAndClientsStaySignedIn()
+    {
+        await using var database = await CreateAtAsync(ModuleSchema.Identity, "20261230000943_RefuseSignInDuringPasswordChange");
+        var (account, panel, phone, active, signedOut) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        await database.ExecuteAsync("""
+            DECLARE @panelSession uniqueidentifier = NEWID(), @phoneSession uniqueidentifier = NEWID();
+            INSERT UserSessions (Id, ClientId, UserId, Mode, CreatedAt, LastRefreshedAt)
+            VALUES (@panelSession, @panel, @account, 'Panel', '2026-12-01', '2026-12-01'), (@phoneSession, @phone, @account, 'Tokens', '2026-12-02', '2026-12-02');
+            INSERT UserSessionRefreshTokens (Id, TokenHash, IssuedAt, ExpiresAt, SessionId) VALUES (NEWID(), 'hash', '2026-12-02', '2027-01-02', @phoneSession);
+            INSERT UserSessionPanelSignIns (Id, CreatedAt, LastUsedAt, EndedAt, SessionId)
+            VALUES (@active, '2026-12-03', '2026-12-04', NULL, @panelSession), (@signedOut, '2026-12-05', '2026-12-06', '2026-12-07', @panelSession);
+            """, ("@account", account), ("@panel", panel), ("@phone", phone), ("@active", active), ("@signedOut", signedOut));
+
+        await MigrateAsync(database);
+
+        Assert.Equal([[active.ToString(), account.ToString(), panel.ToString(), "3 4", "null"], [signedOut.ToString(), account.ToString(), panel.ToString(), "5 6", "7"]],
+            await database.ReadAsync("SELECT Id, UserId, MainClientId, CONCAT(DAY(CreatedAt), ' ', DAY(LastUsedAt)), DAY(EndedAt) FROM PanelSignIns ORDER BY CreatedAt"));
+        Assert.Equal([[phone.ToString(), "hash"]],
+            await database.ReadAsync("SELECT session.ClientId, token.TokenHash FROM UserSessions AS session LEFT JOIN UserSessionRefreshTokens AS token ON token.SessionId = session.Id"));
+    }
+
     // the last ones: spaces at the end, which sql server does not count as a part of the length
     [Theory]
     [InlineData(500, 0)]

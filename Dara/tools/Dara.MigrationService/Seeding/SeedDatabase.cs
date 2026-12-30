@@ -62,18 +62,15 @@ public sealed class SeedDatabase
         _now = now;
     }
 
-    // an account like RegisterUserCommandHandler: the id of the main client first, then the account, its main client
-    // (named after the login) and the session of the panel; the same hasher as the api
+    // an account with its main client like RegisterUserCommandHandler; the same hasher as the api
     public User SeedUser(string login, string email, string password)
     {
-        var mainClientId = new ClientId(Guid.NewGuid());
         var user = User.Register(login, email, password, _now, _hasher, NoUsersYet.Instance);
         _contexts.Identity.Users.Add(user);
 
-        var mainClient = Client.CreateMain(mainClientId, user.Id, user.Login, _now);
+        var mainClient = Client.CreateMain(user.Id, user.Login, _now);
         _mainClients.Add(user.Id.Value, mainClient);
         AddClient(mainClient);
-        _contexts.Identity.UserSessions.Add(UserSession.StartPanel(mainClientId, user.Id, _now));
         return user;
     }
 
@@ -89,7 +86,7 @@ public sealed class SeedDatabase
         var client = Client.Register(user.Id, kind, deviceType, name, sameTypeCount, _now);
         AddClient(client);
 
-        var session = UserSession.StartWithTokens(client.Id, user.Id, new RefreshTokenFactory().Create().Hash, _now,
+        var session = UserSession.Start(client.Id, user.Id, new RefreshTokenFactory().Create().Hash, _now,
             new IdentityOptions().RefreshTokenLifetime);
         session.SignOut(_now);
         _contexts.Identity.UserSessions.Add(session);
