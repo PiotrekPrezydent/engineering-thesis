@@ -24,6 +24,8 @@ public class RoomComputerTests
     [InlineData("https://school.org")]
     [InlineData("https://slides.example.com@evil.org")]
     [InlineData("file:///C:/Windows/System32/calc.exe")]
+    // a program from a share of an allowed host
+    [InlineData("file://slides.example.com/share/run.exe")]
     [InlineData("ms-settings:privacy")]
     public void AnyOtherAddressIsRefused(string address)
     {
