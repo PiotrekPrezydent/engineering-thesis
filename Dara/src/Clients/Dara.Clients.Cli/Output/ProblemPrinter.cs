@@ -73,6 +73,7 @@ public sealed class ProblemPrinter(ConsoleOutput output)
             GroupsErrorCodes.OwnerCannotLeave => "the owner cannot leave the group, only delete it",
             GroupsErrorCodes.ToolCallNotAwaiting => "the tool call does not wait any more (done, timed out or cancelled)",
             PluginsErrorCodes.ClientCannotHostPlugins => "only a client of the kind PluginHost hosts plugins",
+            PluginsErrorCodes.ClientNotReady => "the server does not know this client in plugins yet: try again in a moment",
             PluginsErrorCodes.PluginRejected => "the file is not a plugin the server takes, see the problems above",
             PluginsErrorCodes.FileStorageUnavailable => "the file server of the plugin does not answer",
             PluginsErrorCodes.PluginAlreadyInstalled => "the plugin is already installed on this client: installs lists it",

@@ -20,7 +20,7 @@ public class RevokeSubscriberCommandHandler : ICommandHandler<RevokeSubscriberCo
         if (subscriber is null)
         {
             // the revocation came before the registration
-            subscriber = PluginSubscriber.Register(clientId, new UserId(command.UserId));
+            subscriber = PluginSubscriber.Register(clientId, new UserId(command.UserId), command.HostsPlugins);
             await _subscribers.AddAsync(subscriber);
         }
 

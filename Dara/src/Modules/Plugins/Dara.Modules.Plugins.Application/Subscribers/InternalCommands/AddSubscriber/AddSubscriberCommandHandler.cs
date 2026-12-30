@@ -22,6 +22,6 @@ public class AddSubscriberCommandHandler : ICommandHandler<AddSubscriberCommand>
             return;
         }
 
-        await _subscribers.AddAsync(PluginSubscriber.Register(clientId, new UserId(command.UserId)));
+        await _subscribers.AddAsync(PluginSubscriber.Register(clientId, new UserId(command.UserId), command.HostsPlugins));
     }
 }

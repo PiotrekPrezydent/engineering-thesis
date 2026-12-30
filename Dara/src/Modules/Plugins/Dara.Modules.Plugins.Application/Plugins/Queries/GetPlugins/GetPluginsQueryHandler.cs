@@ -65,7 +65,7 @@ public class GetPluginsQueryHandler : IQueryHandler<GetPluginsQuery, List<Plugin
     // null for a client that cannot have plugins or was revoked
     private async Task<HashSet<PluginId>?> FindInstalledAsync(ClientId clientId)
     {
-        if (!await _readModel.Query<PluginSubscriber>().AnyAsync(s => s.Id == clientId && !s.IsRevoked))
+        if (!await _readModel.Query<PluginSubscriber>().AnyAsync(s => s.Id == clientId && s.HostsPlugins && !s.IsRevoked))
         {
             return null;
         }

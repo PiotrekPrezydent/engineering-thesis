@@ -18,6 +18,7 @@ public class PluginSubscriberEntityTypeConfiguration : IEntityTypeConfiguration<
         builder.Property(s => s.UserId).IsRequired();
         builder.HasIndex(s => s.UserId);
 
+        builder.Property(s => s.HostsPlugins);
         builder.Property(s => s.IsRevoked);
     }
 }

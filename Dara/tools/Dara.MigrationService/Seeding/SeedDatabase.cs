@@ -159,11 +159,8 @@ public sealed class SeedDatabase
         _contexts.Groups.Members.Add(member);
 
         // AddSubscriberCommandHandler: only a plugin host subscribes to plugins
-        if (client.Kind == IdentityClientKind.PluginHost)
-        {
-            var subscriber = PluginSubscriber.Register(new PluginsClientId(client.Id.Value), new PluginsUserId(client.UserId.Value));
-            _contexts.Plugins.PluginSubscribers.Add(subscriber);
-        }
+        _contexts.Plugins.PluginSubscribers.Add(PluginSubscriber.Register(new PluginsClientId(client.Id.Value),
+            new PluginsUserId(client.UserId.Value), client.Kind == IdentityClientKind.PluginHost));
 
         // PublishClientRegisteredRelationsHandler: the main client manages the account, every other one is managed by it
         var userId = client.UserId.Value;

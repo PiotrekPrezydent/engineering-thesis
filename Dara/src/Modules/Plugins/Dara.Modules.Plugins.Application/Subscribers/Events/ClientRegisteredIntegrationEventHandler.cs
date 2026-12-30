@@ -5,7 +5,6 @@ using Dara.Modules.Plugins.Application.Subscribers.InternalCommands.AddSubscribe
 
 namespace Dara.Modules.Plugins.Application.Subscribers.Events;
 
-// the only place that decides who may have plugins: only a plugin host becomes a subscriber
 public class ClientRegisteredIntegrationEventHandler : IIntegrationEventHandler<ClientRegisteredIntegrationEvent>
 {
     private readonly IInternalCommandScheduler _commandScheduler;
@@ -17,9 +16,7 @@ public class ClientRegisteredIntegrationEventHandler : IIntegrationEventHandler<
 
     public async Task HandleAsync(ClientRegisteredIntegrationEvent integrationEvent)
     {
-        if (integrationEvent.Kind == ClientKinds.PluginHost)
-        {
-            await _commandScheduler.EnqueueAsync(new AddSubscriberCommand(integrationEvent.ClientId, integrationEvent.UserId));
-        }
+        await _commandScheduler.EnqueueAsync(new AddSubscriberCommand(integrationEvent.ClientId, integrationEvent.UserId,
+            integrationEvent.Kind == ClientKinds.PluginHost));
     }
 }

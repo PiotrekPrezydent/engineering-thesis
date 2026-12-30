@@ -23,5 +23,5 @@ internal static class PluginsData
 
     public static AssemblyContents Contents(char hash) => new(new string(hash, 64), []);
 
-    public static PluginSubscriber Subscriber() => PluginSubscriber.Register(new ClientId(Guid.NewGuid()), NewUserId());
+    public static PluginSubscriber Subscriber() => PluginSubscriber.Register(new ClientId(Guid.NewGuid()), NewUserId(), hostsPlugins: true);
 }

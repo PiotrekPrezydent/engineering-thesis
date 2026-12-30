@@ -22,7 +22,7 @@ public class InstallPluginCommandHandler : ICommandHandler<InstallPluginCommand,
     public async Task<Guid> HandleAsync(InstallPluginCommand command)
     {
         var subscriber = await _subscribers.FindByIdAsync(new ClientId(command.ClientId))
-            ?? throw new ClientCannotHostPluginsException(command.ClientId);
+            ?? throw new ClientNotYetRegisteredException(command.ClientId);
         var plugin = await _plugins.GetByIdAsync(new PluginId(command.PluginId));
         if (await _installations.ExistsAsync(subscriber.Id, plugin.Id))
         {

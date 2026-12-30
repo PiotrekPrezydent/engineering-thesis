@@ -33,7 +33,8 @@ public static class PluginsProblems
             .Rule<PluginMustNotBeRemovedRule>(StatusCodes.Status404NotFound, CommonErrorCodes.NotFound)
             .Rule<TargetMustChangeRule>(StatusCodes.Status409Conflict, CommonErrorCodes.Conflict)
             .Rule<SubscriberMustNotBeRevokedRule>(StatusCodes.Status409Conflict, PluginsErrorCodes.ClientCannotHostPlugins)
-            .Exception<ClientCannotHostPluginsException>(StatusCodes.Status409Conflict, PluginsErrorCodes.ClientCannotHostPlugins)
+            .Rule<SubscriberMustHostPluginsRule>(StatusCodes.Status409Conflict, PluginsErrorCodes.ClientCannotHostPlugins)
+            .Exception<ClientNotYetRegisteredException>(StatusCodes.Status409Conflict, PluginsErrorCodes.ClientNotReady)
             .Exception<PluginAlreadyInstalledException>(StatusCodes.Status409Conflict, PluginsErrorCodes.PluginAlreadyInstalled)
             // two parallel installs of the same plugin: the second one stops on the unique index
             .UniqueIndex(PluginInstallationEntityTypeConfiguration.OnePluginPerSubscriberIndex, PluginsErrorCodes.PluginAlreadyInstalled)

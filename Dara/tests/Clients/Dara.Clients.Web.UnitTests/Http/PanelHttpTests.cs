@@ -105,10 +105,13 @@ public sealed class PanelHttpTests : IAsyncDisposable
         Assert.Null(Acting.ActingClientId);
     }
 
-    [Fact]
-    public async Task ParallelChangeIsSentAgainAndOtherConflictsAreShown()
+    [Theory]
+    [InlineData(CommonErrorCodes.ConcurrencyConflict)]
+    [InlineData(GroupsErrorCodes.MemberNotReady)]
+    [InlineData(PluginsErrorCodes.ClientNotReady)]
+    public async Task ConflictThatClearsByItselfIsSentAgainAndOthersAreShown(string code)
     {
-        var conflicts = new Queue<HttpResponseMessage?>([Problem(HttpStatusCode.Conflict, CommonErrorCodes.ConcurrencyConflict), null]);
+        var conflicts = new Queue<HttpResponseMessage?>([Problem(HttpStatusCode.Conflict, code), null]);
         _server.Answer = _ => conflicts.Dequeue();
         Assert.True((await Http.PostAsync(Groups, null, Token)).Ok);
         Assert.Equal(2, _server.ActAsOf(Groups).Count);

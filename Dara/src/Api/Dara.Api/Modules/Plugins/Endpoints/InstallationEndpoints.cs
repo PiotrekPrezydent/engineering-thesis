@@ -85,7 +85,8 @@ public static class InstallationEndpoints
         return TypedResults.Ok(installation.ToResponse());
     }
 
-    // a client that is not a plugin host 409 client_cannot_host_plugins, the same plugin again 409 plugin_already_installed
+    // a client that is not a plugin host 409 client_cannot_host_plugins, one that plugins do not know yet 409
+    // client_not_ready, the same plugin again 409 plugin_already_installed
     private static async Task<Results<Created<CreatedResponse>, ProblemHttpResult>> InstallPluginAsync(InstallPluginRequest request,
         ActingClient acting, PermissionChecker checker, IPluginsModule plugins, CancellationToken cancellationToken)
     {

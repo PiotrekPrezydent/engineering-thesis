@@ -16,7 +16,7 @@ public sealed class InstallationsApi(PanelHttp http)
     public Task<ApiResult<InstallationResponse>> GetAsync(Guid installationId, Guid? actAs = null, CancellationToken cancellation = default)
         => http.GetAsync<InstallationResponse>(InstallationRoutes.Installation(installationId), cancellation, actAs);
 
-    // 409 client_cannot_host_plugins, plugin_already_installed
+    // 409 client_cannot_host_plugins, client_not_ready, plugin_already_installed
     public Task<ApiResult<CreatedResponse>> InstallAsync(Guid pluginId, Guid? actAs = null, CancellationToken cancellation = default)
         => http.PostAsync<CreatedResponse>(InstallationRoutes.Installations, new InstallPluginRequest(pluginId), cancellation, actAs);
 

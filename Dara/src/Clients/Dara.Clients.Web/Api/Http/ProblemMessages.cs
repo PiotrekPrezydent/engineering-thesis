@@ -51,6 +51,7 @@ public static class ProblemMessages
         [PluginsErrorCodes.PluginFileMismatch] = "The file on the storage server differs from the release.",
         [PluginsErrorCodes.FileStorageUnavailable] = "The storage server cannot be reached. Try again later.",
         [PluginsErrorCodes.ClientCannotHostPlugins] = "Only a plugin host client can install plugins.",
+        [PluginsErrorCodes.ClientNotReady] = "The client is not ready in plugins yet. Try again in a moment.",
         [PluginsErrorCodes.PluginAlreadyInstalled] = "The client already has this plugin.",
         [PluginsErrorCodes.InvalidSettingKind] = "This installation setting kind is unknown.",
 

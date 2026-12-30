@@ -3,7 +3,7 @@ using Dara.Contracts.Errors;
 
 namespace Dara.Clients.Sdk.Api.Http;
 
-// the server answers 409 member_not_ready and concurrency_conflict and 429 without saving anything, so these are tried
+// the server answers 409 member_not_ready, client_not_ready and concurrency_conflict and 429 without saving anything, so these are tried
 // again after a short pause, also for POST; a 429 waits as long as its Retry-After says, and one that asks for a longer
 // pause than a caller would wait goes to the caller. Every other refusal, a timeout and a 5xx go to the caller at once
 internal static class RetryPolicy
@@ -39,6 +39,7 @@ internal static class RetryPolicy
     {
         return problem.StatusCode == HttpStatusCode.TooManyRequests
             || problem.StatusCode == HttpStatusCode.Conflict
-            && (problem.Is(GroupsErrorCodes.MemberNotReady) || problem.Is(CommonErrorCodes.ConcurrencyConflict));
+            && (problem.Is(GroupsErrorCodes.MemberNotReady) || problem.Is(PluginsErrorCodes.ClientNotReady)
+                || problem.Is(CommonErrorCodes.ConcurrencyConflict));
     }
 }

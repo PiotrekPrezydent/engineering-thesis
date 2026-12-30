@@ -446,6 +446,9 @@ namespace Dara.MigrationService.Migrations.Plugins
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("HostsPlugins")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsRevoked")
                         .HasColumnType("bit");
 

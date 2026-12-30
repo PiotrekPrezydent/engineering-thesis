@@ -17,9 +17,7 @@ public class ClientRevokedIntegrationEventHandler : IIntegrationEventHandler<Cli
 
     public async Task HandleAsync(ClientRevokedIntegrationEvent integrationEvent)
     {
-        if (integrationEvent.Kind == ClientKinds.PluginHost)
-        {
-            await _commandScheduler.EnqueueAsync(new RevokeSubscriberCommand(integrationEvent.ClientId, integrationEvent.UserId));
-        }
+        await _commandScheduler.EnqueueAsync(new RevokeSubscriberCommand(integrationEvent.ClientId, integrationEvent.UserId,
+            integrationEvent.Kind == ClientKinds.PluginHost));
     }
 }

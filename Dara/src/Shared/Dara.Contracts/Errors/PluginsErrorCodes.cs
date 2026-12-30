@@ -28,6 +28,8 @@ public static class PluginsErrorCodes
 
     // 409, only a client of the kind PluginHost installs plugins
     public const string ClientCannotHostPlugins = "client_cannot_host_plugins";
+    // 409, plugins do not know the client of the request yet; it registered a moment ago, the request can be tried again
+    public const string ClientNotReady = "client_not_ready";
     // 409, the client already has this plugin
     public const string PluginAlreadyInstalled = "plugin_already_installed";
 

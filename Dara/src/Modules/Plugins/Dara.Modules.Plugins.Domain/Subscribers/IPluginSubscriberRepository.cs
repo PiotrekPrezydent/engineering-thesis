@@ -9,6 +9,6 @@ public interface IPluginSubscriberRepository : IRepository
     // of an existing installation
     Task<PluginSubscriber> GetByIdAsync(ClientId id);
 
-    // null for a client that cannot have plugins
+    // null for a client that did not come from identity yet
     Task<PluginSubscriber?> FindByIdAsync(ClientId id);
 }

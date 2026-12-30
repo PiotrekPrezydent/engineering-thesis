@@ -127,7 +127,7 @@ public class PluginsPersistenceTests(LocalDbInstance sqlServer)
 
         await using (var context = Context(database))
         {
-            var subscriber = PluginSubscriber.Register(clientId, userId);
+            var subscriber = PluginSubscriber.Register(clientId, userId, hostsPlugins: true);
             await new PluginSubscriberRepository(context).AddAsync(subscriber);
             await new PluginInstallationRepository(context).AddAsync(PluginInstallation.Create(subscriber, plugin));
             await context.SaveChangesAsync(Token);
@@ -161,7 +161,7 @@ public class PluginsPersistenceTests(LocalDbInstance sqlServer)
     {
         await using var database = await sqlServer.CreateDatabaseAsync(ModuleSchema.Plugins);
         var (_, plugin) = await SavePluginAsync(database);
-        var installation = PluginInstallation.Create(PluginSubscriber.Register(new ClientId(Guid.NewGuid()), new UserId(Guid.NewGuid())), plugin);
+        var installation = PluginInstallation.Create(PluginSubscriber.Register(new ClientId(Guid.NewGuid()), new UserId(Guid.NewGuid()), hostsPlugins: true), plugin);
         InstallationSetting[] settings =
         [
             new DisableMethod("Files.Delete"),

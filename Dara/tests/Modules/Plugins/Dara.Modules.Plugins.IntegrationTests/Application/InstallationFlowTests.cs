@@ -1,4 +1,5 @@
 using Dara.BuildingBlocks.Domain.Exceptions;
+using Dara.Modules.Identity.Integration.Clients;
 using Dara.Modules.Plugins.Application.Installations.Commands.ChangeInstallationSettings;
 using Dara.Modules.Plugins.Application.Installations.Commands.ConfirmInstallation;
 using Dara.Modules.Plugins.Application.Installations.Commands.InstallPlugin;
@@ -9,6 +10,7 @@ using Dara.Modules.Plugins.Application.Plugins.Queries.GetPlugins;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
 using Dara.Modules.Plugins.Domain.PluginInstallations.Rules;
 using Dara.Modules.Plugins.Domain.PluginInstallations.Settings;
+using Dara.Modules.Plugins.Domain.Subscribers.Rules;
 using static Dara.Testing.BusinessRuleAssert;
 
 namespace Dara.Modules.Plugins.IntegrationTests.Application;
@@ -87,16 +89,20 @@ public class InstallationFlowTests
         Assert.Equal(InstallationStatus.Installed, Assert.Single(await Scenario.GetInstallationsAsync(host, clientId)).Status);
     }
 
-    // a panel or a client the module does not know
+    // a client registered a moment ago tries again, a panel never can
     [Fact]
-    public async Task ClientThatIsNotAPluginHostCannotInstall()
+    public async Task OnlyAPluginHostTheModuleKnowsInstalls()
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
         var clientId = Guid.NewGuid();
         var pluginId = await Scenario.AddPluginAsync(host, Guid.NewGuid(), "Tools", Scenario.Plugin());
 
-        await Assert.ThrowsAsync<ClientCannotHostPluginsException>(() => Scenario.InstallAsync(host, clientId, pluginId));
+        await Assert.ThrowsAsync<ClientNotYetRegisteredException>(() => Scenario.InstallAsync(host, clientId, pluginId));
 
+        await host.EventBus.PublishAsync(new ClientRegisteredIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, clientId, Guid.NewGuid(), ClientKinds.Basic, "Panel", true));
+        await host.WaitForEmptyQueuesAsync();
+
+        await AssertBrokenAsync<SubscriberMustHostPluginsRule>(() => Scenario.InstallAsync(host, clientId, pluginId));
         Assert.Empty(await Scenario.GetInstallationsAsync(host, clientId));
         Assert.Empty(await GetInstallableAsync(host, pluginId, clientId));
     }

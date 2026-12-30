@@ -56,6 +56,7 @@ public class PluginInstallation : Entity, IAggregateRoot
 
     private PluginInstallation(PluginSubscriber subscriber, Plugin plugin)
     {
+        CheckRule(new SubscriberMustHostPluginsRule(subscriber.HostsPlugins));
         CheckRule(new SubscriberMustNotBeRevokedRule(subscriber.IsRevoked));
         CheckRule(new PluginMustNotBeRemovedRule(plugin.IsRemoved));
 

@@ -29,7 +29,7 @@ public class PluginInstallationTests
             Describe("Files.Save", "Saves a file", DescribeParameter("path", isConfigurable: true, isHidden: true)),
             Describe("Files.Delete", "Deletes files", DescribeParameter("count", isConfigurable: true))
         ]);
-        _installation = PluginInstallation.Create(PluginSubscriber.Register(new ClientId(Guid.NewGuid()), User()), _plugin);
+        _installation = PluginInstallation.Create(PluginSubscriber.Register(new ClientId(Guid.NewGuid()), User(), hostsPlugins: true), _plugin);
     }
 
     private void Confirm()
@@ -163,7 +163,7 @@ public class PluginInstallationTests
     [InlineData(false)]
     public void ChangesOfTheAuthorReachByThemselvesOnlyClientsOfTheSameAccount(bool sameAccount)
     {
-        var subscriber = PluginSubscriber.Register(new ClientId(Guid.NewGuid()), sameAccount ? _plugin.OwnerId : User());
+        var subscriber = PluginSubscriber.Register(new ClientId(Guid.NewGuid()), sameAccount ? _plugin.OwnerId : User(), hostsPlugins: true);
         var installation = PluginInstallation.Create(subscriber, _plugin);
         var accepted = (installation.TargetReleaseId, installation.TargetDocumentationId);
 
@@ -181,7 +181,7 @@ public class PluginInstallationTests
     [Fact]
     public void OlderReleaseThatComesLateDoesNotMoveTheTargetBack()
     {
-        var subscriber = PluginSubscriber.Register(new ClientId(Guid.NewGuid()), _plugin.OwnerId);
+        var subscriber = PluginSubscriber.Register(new ClientId(Guid.NewGuid()), _plugin.OwnerId, hostsPlugins: true);
         var installation = PluginInstallation.Create(subscriber, _plugin);
         var older = _plugin.CurrentReleaseId;
         _plugin.Upload(Contents('b'));
