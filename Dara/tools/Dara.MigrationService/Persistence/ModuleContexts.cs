@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.MigrationService.Persistence;
 
-// the four module contexts on SQL Server, each on its own database Dara_<Module> (ModuleConnectionStrings.Of)
+// the four module contexts, each on its own database
 public sealed class ModuleContexts : IAsyncDisposable
 {
     public IdentityContext Identity { get; }
@@ -17,16 +17,20 @@ public sealed class ModuleContexts : IAsyncDisposable
 
     public IReadOnlyList<DbContext> All => [Identity, Authorization, Groups, Plugins];
 
+    // on SQL Server, in the databases Dara_<Module> (ModuleConnectionStrings.Of)
     public ModuleContexts(IConfiguration configuration)
+        : this(module => MigrationDatabases.SqlServerOptions(ModuleConnectionStrings.Of(configuration, module)))
     {
-        Identity = new IdentityContext(Options(configuration, "Identity"));
-        Authorization = new AuthorizationContext(Options(configuration, "Authorization"));
-        Groups = new GroupsContext(Options(configuration, "Groups"));
-        Plugins = new PluginsContext(Options(configuration, "Plugins"));
     }
 
-    private static DbContextOptions Options(IConfiguration configuration, string module) =>
-        MigrationDatabases.SqlServerOptions(ModuleConnectionStrings.Of(configuration, module));
+    // optionsOf: of the context of a module, by its name
+    public ModuleContexts(Func<string, DbContextOptions> optionsOf)
+    {
+        Identity = new IdentityContext(optionsOf("Identity"));
+        Authorization = new AuthorizationContext(optionsOf("Authorization"));
+        Groups = new GroupsContext(optionsOf("Groups"));
+        Plugins = new PluginsContext(optionsOf("Plugins"));
+    }
 
     public async ValueTask DisposeAsync()
     {

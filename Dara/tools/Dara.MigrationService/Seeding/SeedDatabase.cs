@@ -7,6 +7,9 @@ using Dara.Modules.Authorization.Domain.RelationTuples;
 using Dara.Modules.Groups.Application.AccessControl;
 using Dara.Modules.Groups.Application.AgentOwners;
 using Dara.Modules.Groups.Domain.AgentOwners;
+using Dara.Modules.Groups.Domain.GroupMessages;
+using Dara.Modules.Groups.Domain.GroupMessages.Authors;
+using Dara.Modules.Groups.Domain.GroupMessages.Contents;
 using Dara.Modules.Groups.Domain.Groups;
 using Dara.Modules.Groups.Domain.Members;
 using Dara.Modules.Identity.Application.AccessControl;
@@ -87,17 +90,12 @@ public sealed class SeedDatabase
         return client;
     }
 
-    // a file storage server of an account; the default one takes the plugins added without a server
-    // (RegisterStorageServerCommandHandler, the seed alone creates the default one)
-    public FileStorageServer SeedStorageServer(User owner, string name, string serverTypeName, string url, string? authConfig,
-        bool isDefault = false)
+    // the server that takes the plugins added without a server; no command creates it, only the seed. The api scans it by itself
+    public FileStorageServer SeedDefaultStorageServer(User owner, string name, string serverTypeName, string url, string? authConfig)
     {
         var ownerId = new PluginsUserId(owner.Id.Value);
         var id = new FileStorageServerId(Guid.NewGuid());
-        var encrypted = _protector.ProtectAuthConfig(ownerId, id, authConfig);
-        var server = isDefault
-            ? FileStorageServer.CreateDefault(id, ownerId, name, serverTypeName, url, encrypted)
-            : FileStorageServer.Register(id, ownerId, name, serverTypeName, url, encrypted);
+        var server = FileStorageServer.CreateDefault(id, ownerId, name, serverTypeName, url, _protector.ProtectAuthConfig(ownerId, id, authConfig));
         _contexts.Plugins.FileStorageServers.Add(server);
 
         // PublishStorageServerRegisteredRelationsNotificationHandler
@@ -142,6 +140,11 @@ public sealed class SeedDatabase
     public void SeedGroupMember(Group group, Client client)
     {
         group.Join(_members[client.Id.Value], group.JoinCode.Value, _now);
+
+        // RecordMemberJoinedMessageNotificationHandler: the chat of the group tells who joined
+        var memberId = new MemberId(client.Id.Value);
+        _contexts.Groups.GroupMessages.Add(group.RecordMessage(new GroupMessageId(Guid.NewGuid()), MessageChannel.Chat,
+            new MemberAuthor(memberId), new MemberJoined(memberId), _now));
 
         // PublishMemberJoinedGroupRelationsNotificationHandler
         AddTuples(RelationChanges.Add(GroupsAuth.Group, group.Id.Value, GroupsAuth.Relations.Member, GroupsAuth.Member, client.Id.Value));

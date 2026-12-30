@@ -21,8 +21,7 @@ public static class DefaultSeed
     public static User Seed(SeedDatabase database, DefaultSeedSettings settings)
     {
         var serverAdmin = database.SeedUser(settings.ServerAdminLogin, settings.ServerAdminEmail, settings.ServerAdminPassword);
-        database.SeedStorageServer(serverAdmin, StorageServerName, StorageServerType, settings.StorageUrl, settings.StorageAuthConfig,
-            isDefault: true);
+        database.SeedDefaultStorageServer(serverAdmin, StorageServerName, StorageServerType, settings.StorageUrl, settings.StorageAuthConfig);
         return serverAdmin;
     }
 

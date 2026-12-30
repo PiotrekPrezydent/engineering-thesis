@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Dara.BuildingBlocks.Application;
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.DataAccess;
@@ -8,79 +7,45 @@ using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 using Dara.Database.IntegrationTests.SqlServer;
 using Dara.Modules.Authorization.Application;
-using Dara.Modules.Authorization.Infrastructure;
 using Dara.Modules.Groups.Application;
-using Dara.Modules.Groups.Application.Ports;
-using Dara.Modules.Groups.Infrastructure;
 using Dara.Modules.Identity.Application;
-using Dara.Modules.Identity.Application.Options;
-using Dara.Modules.Identity.Infrastructure;
 using Dara.Modules.Plugins.Application;
-using Dara.Modules.Plugins.Infrastructure;
 using Dara.Testing;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 
 namespace Dara.Database.IntegrationTests.Hosting;
 
-// one module on a database of SQL Server, put together like in the api; the others stay in memory and only define their part of
-// the relation graph. The workers run only when a test starts them
+// one module on a database of SQL Server; the others stay in memory and only define their part of the relation graph. The workers
+// run only when a test starts them
 public sealed class SqlModule : IAsyncDisposable
 {
-    private readonly IdentityCompositionRoot _identity;
-    private readonly GroupsCompositionRoot _groups;
-    private readonly PluginsCompositionRoot _plugins;
-    private readonly AuthorizationCompositionRoot _authorization;
+    private readonly ModuleSet _modules;
     private readonly Type _moduleInterface;
-    private IReadOnlyList<IHostedService> _workers = [];
 
     private SqlModule(SqlDatabase database)
     {
         Database = database;
-        _identity = new(new IdentityOptions { PasswordHashIterations = 1000 }) { Database = MemoryUnlessTested("Identity") };
-        _groups = new(new NoConnections()) { Database = MemoryUnlessTested("Groups") };
-        _plugins = new() { Database = MemoryUnlessTested("Plugins") };
-        _authorization = new() { Database = MemoryUnlessTested("Authorization") };
+        _modules = new ModuleSet(new Dictionary<string, string> { [database.Module.Name] = database.ConnectionString });
         (Root, _moduleInterface) = database.Module.Name switch
         {
-            "Identity" => ((IModuleCompositionRoot)_identity, typeof(IIdentityModule)),
-            "Groups" => (_groups, typeof(IGroupsModule)),
-            "Plugins" => (_plugins, typeof(IPluginsModule)),
-            _ => (_authorization, typeof(IAuthorizationModule))
+            "Identity" => (_modules.Identity, typeof(IIdentityModule)),
+            "Groups" => (_modules.Groups, typeof(IGroupsModule)),
+            "Plugins" => (_modules.Plugins, typeof(IPluginsModule)),
+            _ => (_modules.Authorization, typeof(IAuthorizationModule))
         };
-
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            [$"ConnectionStrings:{database.Module.Name}"] = database.ConnectionString,
-            ["Messaging:Retry:BaseDelay"] = "00:00:00.010",
-            ["Messaging:Retry:MaxDelay"] = "00:00:00.200",
-            ["Modules:Groups:ApiKeyProtection:Key"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
-        }).Build();
-
-        var graphBuilder = AuthorizationCompositionRoot.GetBuilder();
-        // authorization is the last one, it builds the graph
-        foreach (var root in new IModuleCompositionRoot[] { _identity, _groups, _plugins, _authorization })
-            root.Initialize(configuration, EventBus, graphBuilder);
     }
 
     public SqlDatabase Database { get; }
     public IModuleCompositionRoot Root { get; }
-    public InMemoryEventBus EventBus { get; } = new();
+    public InMemoryEventBus EventBus => _modules.EventBus;
 
     public static async Task<SqlModule> CreateAsync(LocalDbInstance server, ModuleSchema module)
     {
         return new SqlModule(await server.CreateDatabaseAsync(module));
     }
 
-    public async Task StartWorkersAsync()
-    {
-        using (var scope = Root.CreateScope())
-            _workers = scope.ServiceProvider.GetServices<IHostedService>().ToList();
-        foreach (var worker in _workers)
-            await worker.StartAsync(TestContext.Current.CancellationToken);
-    }
+    public Task StartWorkersAsync() => _modules.StartWorkersAsync(Root);
 
     // every call has its own scope, like a call of the api
     public async Task ExecuteAsync<TCommand>(TCommand command) where TCommand : ICommand
@@ -136,23 +101,9 @@ public sealed class SqlModule : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        foreach (var worker in _workers.Reverse())
-            await worker.StopAsync(CancellationToken.None);
-
-        await _authorization.DisposeAsync();
-        await _plugins.DisposeAsync();
-        await _groups.DisposeAsync();
-        await _identity.DisposeAsync();
+        await _modules.DisposeAsync();
         await Database.DisposeAsync();
     }
 
-    // the module of the test finds the SQL Server in the configuration
-    private Action<DbContextOptionsBuilder>? MemoryUnlessTested(string module) => Database.Module.Name == module ? null : InMemoryDatabase.Create();
-
     private IModule ModuleOf(AsyncServiceScope scope) => (IModule)scope.ServiceProvider.GetRequiredService(_moduleInterface);
-
-    private sealed class NoConnections : IClientConnections
-    {
-        public bool IsConnected(Guid clientId) => false;
-    }
 }
