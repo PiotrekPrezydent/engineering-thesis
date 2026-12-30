@@ -1,6 +1,5 @@
-using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands;
-using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Mapping;
 using Dara.BuildingBlocks.Application.Commands;
+using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Mapping;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 using Microsoft.EntityFrameworkCore;
 

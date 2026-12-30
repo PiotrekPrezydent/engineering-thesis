@@ -2,7 +2,6 @@ using Dara.BuildingBlocks.Application.Commands;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
 using Dara.Modules.Plugins.Domain.Plugins;
 using Dara.Modules.Plugins.Domain.Plugins.Documentation;
-using Dara.Modules.Plugins.Domain.Plugins.Releases;
 
 namespace Dara.Modules.Plugins.Application.PluginInstallations.Commands.AcceptDocumentation;
 

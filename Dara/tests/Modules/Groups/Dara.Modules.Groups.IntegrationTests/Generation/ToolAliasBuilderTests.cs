@@ -1,9 +1,6 @@
 using System.Text.RegularExpressions;
-using Dara.Modules.Groups.Domain.AgentRuns;
 using Dara.Modules.Groups.Domain.Members;
-using Dara.Modules.Groups.Domain.Members.Tools;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
-using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
 using static Dara.Modules.Groups.IntegrationTests.Generation.GenerationSamples;
 
 namespace Dara.Modules.Groups.IntegrationTests.Generation;

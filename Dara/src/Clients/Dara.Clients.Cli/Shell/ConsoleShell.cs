@@ -5,7 +5,6 @@ using Dara.Clients.Cli.Startup;
 using Dara.Clients.Sdk;
 using Dara.Clients.Sdk.Configuration;
 using Dara.Clients.Sdk.Events;
-using Dara.Clients.Sdk.Events.Session;
 using Dara.Clients.Sdk.State;
 
 namespace Dara.Clients.Cli.Shell;

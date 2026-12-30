@@ -1,9 +1,8 @@
 using System.Reflection;
+using Dara.BuildingBlocks.Application.Commands;
+using Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Mapping;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Persistence;
-using Dara.BuildingBlocks.Application.Commands;
-using Dara.BuildingBlocks.Infrastructure.Configuration;
-using Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 using Dara.BuildingBlocks.Infrastructure.Processing.Commands;
 using Microsoft.EntityFrameworkCore;

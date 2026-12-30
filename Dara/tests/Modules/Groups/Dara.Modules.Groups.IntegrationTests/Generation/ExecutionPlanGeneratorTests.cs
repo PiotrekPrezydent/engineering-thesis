@@ -4,7 +4,6 @@ using Dara.Modules.Groups.Application.AgentRuns.Planning;
 using Dara.Modules.Groups.Domain.AgentRuns.ToolCalls;
 using Dara.Modules.Groups.Domain.Types;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
-using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
 using Dara.Modules.Groups.IntegrationTests.Fakes;
 using Dara.Testing;
 using Microsoft.Extensions.AI;

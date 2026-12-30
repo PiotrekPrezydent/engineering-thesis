@@ -1,7 +1,6 @@
 using Dara.Clients.Cli.Commands.Core;
 using Dara.Clients.Cli.Input;
 using Dara.Clients.Cli.Output;
-using Dara.Clients.Cli.Shell;
 using Dara.Clients.Sdk;
 using Dara.Clients.Sdk.Configuration;
 

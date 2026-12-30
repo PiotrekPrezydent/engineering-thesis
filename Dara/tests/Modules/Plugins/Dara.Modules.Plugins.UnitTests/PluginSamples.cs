@@ -5,7 +5,6 @@ using Dara.Modules.Plugins.Domain.Plugins;
 using Dara.Modules.Plugins.Domain.Plugins.Documentation;
 using Dara.Modules.Plugins.Domain.Plugins.Releases;
 using Dara.Modules.Plugins.Domain.Plugins.Signatures;
-using Dara.Modules.Plugins.Domain.Types;
 using static Dara.Testing.TestTime;
 
 namespace Dara.Modules.Plugins.UnitTests;
@@ -31,7 +30,8 @@ internal static class PluginSamples
     public static MethodSignature SaveFile => Method("Files", "Save",
         Parameter("path"),
         Parameter("content"),
-        Parameter("overwrite", Boolean, false, "false")) with { ReturnType = Boolean };
+        Parameter("overwrite", Boolean, false, "false")) with
+    { ReturnType = Boolean };
 
     public static AssemblyContents Contents(char hash = 'a', IReadOnlyList<MethodSignature>? methods = null)
         => new(Hash(hash), methods ?? [SaveFile]);

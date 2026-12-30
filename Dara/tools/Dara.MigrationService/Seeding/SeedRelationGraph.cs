@@ -1,10 +1,10 @@
+using Dara.BuildingBlocks.Application.AccessControl;
 using Dara.Modules.Authorization.Domain.RelationGraphs;
 using Dara.Modules.Authorization.Infrastructure;
 using Dara.Modules.Authorization.Infrastructure.RelationGraphs;
 using Dara.Modules.Groups.Infrastructure;
 using Dara.Modules.Identity.Infrastructure;
 using Dara.Modules.Plugins.Infrastructure;
-using Dara.BuildingBlocks.Application.AccessControl;
 
 namespace Dara.MigrationService.Seeding;
 

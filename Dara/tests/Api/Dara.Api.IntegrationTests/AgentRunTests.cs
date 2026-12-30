@@ -1,6 +1,5 @@
 using Dara.Api.IntegrationTests.Hosting;
 using Dara.Contracts.Groups.Requests;
-using Dara.Contracts.Groups.Responses;
 using Dara.Contracts.Groups.Routes;
 using Dara.Contracts.Groups.Values;
 using Dara.Contracts.Http;

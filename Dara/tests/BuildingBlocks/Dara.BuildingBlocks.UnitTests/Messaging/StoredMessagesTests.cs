@@ -1,5 +1,4 @@
 using Dara.BuildingBlocks.Application.Events;
-using Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Services;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 using Dara.BuildingBlocks.Integration;

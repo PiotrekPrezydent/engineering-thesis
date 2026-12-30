@@ -2,10 +2,10 @@ using System.Reflection;
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.Events;
 using Dara.BuildingBlocks.Application.Queries;
-using Dara.BuildingBlocks.Integration;
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.BuildingBlocks.Infrastructure.Mediation.Decorators;
 using Dara.BuildingBlocks.Infrastructure.Mediation.HandlerResolving;
+using Dara.BuildingBlocks.Integration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dara.BuildingBlocks.Infrastructure.Configuration.Mediation;

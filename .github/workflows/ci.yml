@@ -41,6 +41,13 @@ jobs:
       - name: Build without warnings
         run: dotnet build -c Release -warnaserror
 
+      # the rules are in .editorconfig, "dotnet format" repairs what these two steps find
+      - name: Check the layout
+        run: dotnet format whitespace . --folder --exclude artifacts --verify-no-changes
+
+      - name: Check the usings and the names
+        run: dotnet format style --no-restore --verify-no-changes
+
       # the scenarios with real model providers are explicit, so this run leaves them out and needs no keys
       - name: Test
         run: dotnet test --no-build -c Release

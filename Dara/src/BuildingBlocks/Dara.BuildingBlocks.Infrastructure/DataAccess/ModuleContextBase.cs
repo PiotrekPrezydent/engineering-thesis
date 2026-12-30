@@ -2,8 +2,8 @@ using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Domain.Entities;
 using Dara.BuildingBlocks.Infrastructure.DataAccess.Entities;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox;
-using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands;
+using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dara.BuildingBlocks.Infrastructure.DataAccess;
@@ -24,7 +24,7 @@ public class ModuleContextBase : DbContext, IReadModel
 
         var name = GetType().Assembly.GetName().Name!;
         var dotIndex = name.LastIndexOf('.');
-        var domainAssembly = AppDomain.CurrentDomain.Load(name.Substring(0, dotIndex+1)+"Domain");
+        var domainAssembly = AppDomain.CurrentDomain.Load(name.Substring(0, dotIndex + 1) + "Domain");
 
         var typedIdTypes = domainAssembly.GetTypes()
             .Where(t => t.IsSubclassOf(typeof(BaseEntityId)) && !t.IsAbstract);

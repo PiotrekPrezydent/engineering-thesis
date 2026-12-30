@@ -74,7 +74,8 @@ public class ToolJsonSchemaTests
             """, ToolJsonSchema.Node(new ObjectType([
                 new PropertyDescription("zip", new StringType(), true),
                 new PropertyDescription("note", new StringType(), false)
-            ]) { AdditionalProperties = new IntegerType() }));
+            ])
+        { AdditionalProperties = new IntegerType() }));
     }
 
     [Fact]

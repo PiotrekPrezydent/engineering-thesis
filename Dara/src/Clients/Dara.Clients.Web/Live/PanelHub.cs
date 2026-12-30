@@ -4,7 +4,6 @@ using Dara.Clients.Web.Session;
 using Dara.Contracts.Hub;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.SignalR.Client;
-using Microsoft.Extensions.Logging;
 
 namespace Dara.Clients.Web.Live;
 

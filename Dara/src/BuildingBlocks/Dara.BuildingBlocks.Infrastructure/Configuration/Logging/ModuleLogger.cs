@@ -16,14 +16,14 @@ public class ModuleLogger : ILogger
         _logQueue = logQueue;
         _onExceptionLog = onExceptionLog;
     }
-    
+
     public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
     {
         var date = DateTime.UtcNow;
         var message = formatter(state, exception);
-        
+
         _logQueue.Enqueue(new ModuleLogEntry(date, logLevel, _categoryName, message, exception, Activity.Current?.TraceId.ToString()));
-        if(logLevel >= LogLevel.Error || exception is not null)
+        if (logLevel >= LogLevel.Error || exception is not null)
             _onExceptionLog.Invoke();
     }
 

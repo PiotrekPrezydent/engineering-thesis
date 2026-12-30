@@ -9,10 +9,10 @@ public class InboxMessageEntityTypeConfiguration : IEntityTypeConfiguration<Inbo
 {
     public void Configure(EntityTypeBuilder<InboxMessage> builder)
     {
-        builder.ToTable(nameof(InboxMessage)+"s");
+        builder.ToTable(nameof(InboxMessage) + "s");
 
         builder.HasKey(x => x.Id);
-        builder.Property(x=>x.Id).ValueGeneratedNever();
+        builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.LastError).HasMaxLength(RetryableMessage.MaxErrorLength);
         builder.Property(x => x.TraceParent).HasMaxLength(MessageTrace.MaxLength);
 

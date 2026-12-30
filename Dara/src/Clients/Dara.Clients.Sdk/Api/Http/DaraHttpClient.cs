@@ -3,7 +3,6 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Dara.Clients.Sdk.Session;
-using Dara.Contracts.Http;
 
 namespace Dara.Clients.Sdk.Api.Http;
 

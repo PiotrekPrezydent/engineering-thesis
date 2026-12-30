@@ -5,7 +5,6 @@ using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.Groups.Rules;
 using Dara.Modules.Identity.Integration.Clients;
 using Dara.Modules.Plugins.Integration.PluginInstallations;
-using Dara.Modules.Plugins.Integration.Tools;
 using Dara.Testing;
 using static Dara.Modules.Groups.IntegrationTests.Fakes.ScriptedPlanningChatClient;
 using static Dara.Testing.BusinessRuleAssert;

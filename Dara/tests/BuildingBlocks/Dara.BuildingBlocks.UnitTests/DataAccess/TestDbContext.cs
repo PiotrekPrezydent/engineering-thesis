@@ -1,7 +1,7 @@
-using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox;
 using Dara.BuildingBlocks.Infrastructure.DataAccess.Entities;
-using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
+using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands;
+using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dara.BuildingBlocks.UnitTests.DataAccess;

@@ -1,4 +1,3 @@
-using Dara.Plugins.Files.Functions;
 
 namespace Dara.Plugins.UnitTests;
 

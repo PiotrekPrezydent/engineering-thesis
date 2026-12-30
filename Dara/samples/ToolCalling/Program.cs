@@ -1,4 +1,4 @@
-﻿using ToolCalling.Tests;
+using ToolCalling.Tests;
 
 namespace ToolCalling;
 

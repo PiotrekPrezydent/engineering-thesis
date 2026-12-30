@@ -12,7 +12,7 @@ public record DomainEventNotificationBase<TEvent> : IDomainEventNotification<TEv
 
     public Guid NotificationId { get; }
     public TEvent DomainEvent { get; }
-    
+
     public DomainEventNotificationBase(Guid notificationId, TEvent domainEvent)
     {
         NotificationId = notificationId;

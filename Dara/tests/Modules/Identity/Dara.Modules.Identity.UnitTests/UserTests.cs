@@ -1,4 +1,3 @@
-using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.Users;
 using Dara.Modules.Identity.Domain.Users.Passwords;
 using Dara.Modules.Identity.Domain.Users.Rules;

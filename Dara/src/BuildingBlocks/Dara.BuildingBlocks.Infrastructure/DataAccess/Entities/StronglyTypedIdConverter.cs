@@ -13,12 +13,12 @@ public class StronglyTypedIdConverter<TId> : ValueConverter<TId, Guid>
             CreateFactory())
     {
     }
-    
+
     private static Expression<Func<Guid, TId>> CreateFactory()
     {
         var parameter = Expression.Parameter(typeof(Guid), "value");
         var constructor = typeof(TId).GetConstructor(new[] { typeof(Guid) });
-        
+
         if (constructor == null)
             throw new InvalidOperationException($"wrong number of parameters for {typeof(TId)}");
 

@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Dara.Modules.Groups.Application.AgentRuns.Commands.CancelAgentRun;
 using Dara.Modules.Groups.Application.AgentRuns.Commands.RejectExecutionPlan;
-using Dara.Modules.Groups.Application.AgentRuns.Queries.Dtos;
 using Dara.Modules.Groups.Application.Groups.Commands.DeleteGroup;
 using Dara.Modules.Groups.Application.MemberToolCalls.Commands.RejectToolCall;
 using Dara.Modules.Groups.Application.MemberToolCalls.Commands.ReportToolCallResult;

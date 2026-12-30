@@ -1,7 +1,7 @@
 using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.Clients.Rules;
-using Dara.Modules.Identity.Domain.UserSessions;
 using Dara.Modules.Identity.Domain.Users;
+using Dara.Modules.Identity.Domain.UserSessions;
 using static Dara.Testing.BusinessRuleAssert;
 
 namespace Dara.Modules.Identity.UnitTests;

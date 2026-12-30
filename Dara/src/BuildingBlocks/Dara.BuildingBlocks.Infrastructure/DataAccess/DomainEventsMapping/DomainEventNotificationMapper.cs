@@ -11,8 +11,8 @@ public class DomainEventNotificationMapper : IDomainEventNotificationMapper
 
     public Type? GetNotificationTypeForDomainEvent(Type domainEventType)
     {
-        return _map.TryGetValue(domainEventType, out var notificationType) 
-            ? notificationType 
+        return _map.TryGetValue(domainEventType, out var notificationType)
+            ? notificationType
             : null;
     }
 }

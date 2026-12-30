@@ -1,5 +1,5 @@
-using Microsoft.Data.SqlClient;
 using Dara.Measurements.Common;
+using Microsoft.Data.SqlClient;
 
 namespace Dara.Measurements.Servers;
 

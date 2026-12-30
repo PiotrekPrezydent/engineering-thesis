@@ -7,9 +7,7 @@ using Dara.Contracts.Groups.Routes;
 using Dara.Contracts.Groups.Values;
 using Dara.Contracts.Http;
 using Dara.Contracts.Plugins.Requests;
-using Dara.Contracts.Plugins.Responses;
 using Dara.Contracts.Plugins.Routes;
-using Dara.Contracts.Plugins.Values;
 using Dara.Testing;
 
 [assembly: AssemblyFixture(typeof(Dara.Api.IntegrationTests.Hosting.World))]

@@ -1,7 +1,6 @@
 using Dara.Contracts.Hub;
 using Dara.Contracts.Notifications;
 using Microsoft.AspNetCore.SignalR.Client;
-using Microsoft.Extensions.Logging;
 
 namespace Dara.Clients.Web.Live;
 

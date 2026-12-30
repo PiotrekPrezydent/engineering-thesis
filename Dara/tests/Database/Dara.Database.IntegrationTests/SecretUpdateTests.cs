@@ -7,7 +7,6 @@ using Dara.Database.IntegrationTests.SqlServer;
 using Dara.MigrationService.Secrets;
 using Dara.Modules.Groups.Application.AgentOwners;
 using Dara.Modules.Groups.Domain.AgentOwners;
-using Dara.Modules.Groups.Domain.Groups;
 using Dara.Modules.Groups.Infrastructure.Persistence;
 using Dara.Modules.Plugins.Application.FileStorageServers;
 using Dara.Modules.Plugins.Domain.FileStorageServers;

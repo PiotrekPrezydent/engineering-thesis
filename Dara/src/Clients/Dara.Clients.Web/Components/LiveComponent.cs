@@ -1,6 +1,5 @@
 using Dara.Clients.Web.Live;
 using Microsoft.AspNetCore.Components;
-using Microsoft.Extensions.Logging;
 
 namespace Dara.Clients.Web.Components;
 

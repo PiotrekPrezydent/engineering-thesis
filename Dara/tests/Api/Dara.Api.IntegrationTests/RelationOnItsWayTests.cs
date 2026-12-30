@@ -8,7 +8,6 @@ using Dara.Modules.Identity.Application.Clients.Queries.Dtos;
 using Dara.Modules.Identity.Application.Clients.Queries.GetAccountClients;
 using Dara.Modules.Identity.Application.Users.Commands.RegisterUser;
 using Dara.Testing;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 

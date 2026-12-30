@@ -1,7 +1,6 @@
 using Dara.Api.IntegrationTests.Hosting;
 using Dara.Api.IntegrationTests.Routes;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.StaticAssets;
 using Microsoft.Extensions.DependencyInjection;

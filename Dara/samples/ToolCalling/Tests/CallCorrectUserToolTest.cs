@@ -1,6 +1,6 @@
-using ToolCalling.Plugins;
 using Google.GenAI;
 using Microsoft.Extensions.AI;
+using ToolCalling.Plugins;
 
 namespace ToolCalling.Tests;
 
@@ -40,7 +40,7 @@ public class CallCorrectUserToolTest : ITest
         
         When you have enough information to complete the request, stop making tool calls and provide a concise summary of the planned actions.
         """;
-    
+
     // note:
     // ai having information of capabilities for each client successfully chosed correct ones to call and used previous calls result as arguments when needed
     // bob phone requested to take photo from his laptop and save it to his phone
@@ -49,7 +49,7 @@ public class CallCorrectUserToolTest : ITest
     {
         var client = new Client(apiKey: api);
         var chatClient = client.AsIChatClient("gemini-3.1-flash-lite");
-        
+
         var bobPhoneFunctions = GetBobPhoneFunctions().Select(FunctionDataTransformer.Transform).ToList();
         var bobLaptopFunctions = GetBobLaptopFunctions().Select(FunctionDataTransformer.Transform).ToList();
 
@@ -70,10 +70,10 @@ public class CallCorrectUserToolTest : ITest
         }
 
         var availableUsers = "Bob-Phone" + "\n" + "Bob-Laptop";
-        
+
         var systemPrompt = string.Format(SystemPromptFormat, availableUsers);
         var prompt = "Bob-Phone" + " : " + "Take photo from my laptop camera and save it to my phone.";
-        
+
         var messages = new List<ChatMessage>
         {
             new(ChatRole.System, systemPrompt),
@@ -87,7 +87,7 @@ public class CallCorrectUserToolTest : ITest
             var response = await chatClient.GetResponseAsync(
                 messages,
                 chatOptions);
-            
+
             Console.WriteLine("RESPONSE MESSAGES COUNT: " + response.Messages.Count);
             // 
             foreach (var message in response.Messages)
@@ -100,13 +100,13 @@ public class CallCorrectUserToolTest : ITest
                 Console.WriteLine("");
                 messages.Add(message);
             }
-            
-            
+
+
             var functionCalls = response.Messages
                 .SelectMany(m => m.Contents)
                 .OfType<FunctionCallContent>()
                 .ToList();
-        
+
             Console.WriteLine("FUNCTION CALLS COUNT: " + functionCalls.Count);
             if (functionCalls.Count == 0)
             {
@@ -119,11 +119,11 @@ public class CallCorrectUserToolTest : ITest
                         Console.WriteLine(content);
                     }
                 }
-                
+
                 return;
             }
-            
-            
+
+
             foreach (var functionCall in functionCalls)
             {
                 Console.WriteLine("TOOL CALL DATA:");
@@ -144,11 +144,11 @@ public class CallCorrectUserToolTest : ITest
 
                 string mock = $"RESULT-OF({functionCall.Name}-{functionCall.CallId})";
                 var result = new FunctionResultContent(functionCall.CallId, mock);
-                messages.Add(new ChatMessage(ChatRole.Tool,[result]));
+                messages.Add(new ChatMessage(ChatRole.Tool, [result]));
             }
-            
+
         }
-        
+
         Console.WriteLine($"STOPPED AFTER {MaxRounds} REQUESTS, THE MODEL STILL CALLS TOOLS");
     }
 
@@ -157,7 +157,7 @@ public class CallCorrectUserToolTest : ITest
     {
         if (value == null)
             return "*NULL*";
-        
+
         return value.ToString() ?? "ToStringNULL";
     }
 
@@ -169,14 +169,14 @@ public class CallCorrectUserToolTest : ITest
 
         var save = CommonFunctionDatas.SaveFile;
         save.Name = "Bob-Phone_" + save.Name;
-        
+
         var path = CommonFunctionDatas.PhotosDirectory;
         path.Name = "Bob-Phone_" + path.Name;
-        
+
         result.Add(camera);
         result.Add(save);
         result.Add(path);
-        
+
         return result;
     }
 
@@ -191,11 +191,11 @@ public class CallCorrectUserToolTest : ITest
 
         var path = CommonFunctionDatas.PhotosDirectory;
         path.Name = "Bob-Laptop_" + path.Name;
-        
+
         result.Add(camera);
         result.Add(save);
         result.Add(path);
-        
+
         return result;
     }
 }

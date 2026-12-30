@@ -4,8 +4,8 @@ using Dara.Modules.Identity.Application.Ports;
 using Dara.Modules.Identity.Application.Results;
 using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.Clients.Kinds;
-using Dara.Modules.Identity.Domain.UserSessions;
 using Dara.Modules.Identity.Domain.Users;
+using Dara.Modules.Identity.Domain.UserSessions;
 
 namespace Dara.Modules.Identity.Application.Clients.Commands.RegisterClient;
 

@@ -1,8 +1,8 @@
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.PanelSignIns;
-using Dara.Modules.Identity.Domain.UserSessions;
 using Dara.Modules.Identity.Domain.Users;
+using Dara.Modules.Identity.Domain.UserSessions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Identity.Infrastructure.Persistence;

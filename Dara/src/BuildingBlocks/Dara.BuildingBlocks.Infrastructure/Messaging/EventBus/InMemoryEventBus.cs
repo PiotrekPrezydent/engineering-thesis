@@ -9,15 +9,15 @@ namespace Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 public class InMemoryEventBus : IEventBus
 {
     readonly IDictionary<Type, List<IIntegrationEventHandler>> _eventHandlers = new Dictionary<Type, List<IIntegrationEventHandler>>();
-    
+
     public void Subscribe<TEvent>(IIntegrationEventHandler<TEvent> handler) where TEvent : IIntegrationEvent
     {
         var eventType = typeof(TEvent);
-        
-        if(_eventHandlers.TryGetValue(eventType, out var eventHandler))
+
+        if (_eventHandlers.TryGetValue(eventType, out var eventHandler))
             eventHandler.Add(handler);
         else
-            _eventHandlers.Add(eventType,[handler]);
+            _eventHandlers.Add(eventType, [handler]);
     }
 
     public async Task PublishAsync<TEvent>(TEvent @event) where TEvent : IIntegrationEvent

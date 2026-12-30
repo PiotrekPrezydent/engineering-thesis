@@ -1,6 +1,6 @@
-using Dara.Modules.Identity.Application.Results;
 using Dara.Modules.Identity.Application.PanelSignIns.Authentication;
 using Dara.Modules.Identity.Application.PanelSignIns.Commands.SignOutAccount;
+using Dara.Modules.Identity.Application.Results;
 using Dara.Modules.Identity.Application.Users.Commands.RegisterUser;
 using Dara.Modules.Identity.Application.Users.Queries.Dtos;
 using Dara.Modules.Identity.Application.Users.Queries.GetUser;

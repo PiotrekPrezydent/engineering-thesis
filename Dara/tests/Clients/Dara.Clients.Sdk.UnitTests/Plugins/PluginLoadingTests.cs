@@ -2,8 +2,8 @@ using System.Reflection;
 using System.Runtime.Loader;
 using Dara.Clients.Sdk.Plugins.Files;
 using Dara.Clients.Sdk.Plugins.Loading;
-using Dara.Modules.Plugins.IntegrationTests;
 using Dara.Contracts.Plugins.Responses;
+using Dara.Modules.Plugins.IntegrationTests;
 
 namespace Dara.Clients.Sdk.UnitTests.Plugins;
 

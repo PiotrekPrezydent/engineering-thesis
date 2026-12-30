@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Dara.BuildingBlocks.Application.DataAccess;
-using Dara.BuildingBlocks.Application.Events;
 using Dara.BuildingBlocks.Domain.Events;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventMessages;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;

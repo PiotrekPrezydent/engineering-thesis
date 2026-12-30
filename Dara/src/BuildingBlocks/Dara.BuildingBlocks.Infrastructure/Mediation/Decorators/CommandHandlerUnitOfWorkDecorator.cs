@@ -7,13 +7,13 @@ public class CommandHandlerUnitOfWorkDecorator<TCommand> : ICommandHandler<TComm
 {
     readonly IUnitOfWork _unitOfWork;
     readonly ICommandHandler<TCommand> _decorated;
-    
+
     public CommandHandlerUnitOfWorkDecorator(IUnitOfWork unitOfWork, ICommandHandler<TCommand> decorated)
     {
         _unitOfWork = unitOfWork;
         _decorated = decorated;
     }
-    
+
     public async Task HandleAsync(TCommand command)
     {
         await _decorated.HandleAsync(command);

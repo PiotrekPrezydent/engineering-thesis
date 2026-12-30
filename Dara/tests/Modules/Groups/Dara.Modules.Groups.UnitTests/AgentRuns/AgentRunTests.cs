@@ -4,10 +4,10 @@ using Dara.Modules.Groups.Domain.AgentRuns.ExecutionPlans;
 using Dara.Modules.Groups.Domain.AgentRuns.Rules;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.Groups.Rules;
-using static Dara.Testing.TestTime;
 using static Dara.Modules.Groups.UnitTests.AgentRuns.RunSamples;
 using static Dara.Modules.Groups.UnitTests.GroupsSamples;
 using static Dara.Testing.BusinessRuleAssert;
+using static Dara.Testing.TestTime;
 
 namespace Dara.Modules.Groups.UnitTests.AgentRuns;
 

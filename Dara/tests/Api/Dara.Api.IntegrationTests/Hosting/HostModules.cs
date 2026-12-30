@@ -4,7 +4,6 @@ using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 using Dara.Modules.Authorization.Infrastructure;
 using Dara.Modules.Groups.Infrastructure;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
-using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
 using Dara.Modules.Identity.Infrastructure;
 using Dara.Modules.Plugins.Infrastructure;
 using Dara.Testing;

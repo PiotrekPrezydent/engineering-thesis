@@ -7,14 +7,14 @@ public class CommandHandlerUnitOfWorkDecorator<TCommand, TResult> : ICommandHand
     where TCommand : ICommand<TResult>
 {
     readonly IUnitOfWork _unitOfWork;
-    readonly ICommandHandler<TCommand,TResult> _decorated;
-    
+    readonly ICommandHandler<TCommand, TResult> _decorated;
+
     public CommandHandlerUnitOfWorkDecorator(IUnitOfWork unitOfWork, ICommandHandler<TCommand, TResult> decorated)
     {
         _unitOfWork = unitOfWork;
         _decorated = decorated;
     }
-    
+
     public async Task<TResult> HandleAsync(TCommand command)
     {
         var result = await _decorated.HandleAsync(command);

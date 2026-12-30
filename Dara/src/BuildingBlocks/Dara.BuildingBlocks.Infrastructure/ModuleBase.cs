@@ -6,7 +6,7 @@ using Dara.BuildingBlocks.Infrastructure.Processing.Commands;
 
 namespace Dara.BuildingBlocks.Infrastructure;
 
-public abstract class ModuleBase : IModule 
+public abstract class ModuleBase : IModule
 {
     private readonly ICommandExecutor _commandExecutor;
     private readonly IHandlersResolver _handlersResolver;

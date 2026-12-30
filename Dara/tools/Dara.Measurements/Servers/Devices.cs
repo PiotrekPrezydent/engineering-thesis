@@ -2,7 +2,6 @@ using Dara.Clients.Sdk;
 using Dara.Clients.Sdk.Api.Http;
 using Dara.Clients.Sdk.Configuration;
 using Dara.Clients.Sdk.State;
-using Dara.Measurements.Common;
 
 namespace Dara.Measurements.Servers;
 

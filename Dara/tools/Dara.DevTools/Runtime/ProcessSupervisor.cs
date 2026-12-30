@@ -176,7 +176,7 @@ public sealed class ProcessSupervisor
         if (launch.IsNone)
         {
             Record(new RunStateEntry(part.Name, part.Kind, LaunchMode.Background, options.StartedBy, null, DateTime.UtcNow, null)
-                { ExitCode = 0, EndedAtUtc = DateTime.UtcNow, Address = address, Details = DetailsOf(part) });
+            { ExitCode = 0, EndedAtUtc = DateTime.UtcNow, Address = address, Details = DetailsOf(part) });
             _context.Say($"{part.Name}: ready");
             return true;
         }
@@ -203,7 +203,8 @@ public sealed class ProcessSupervisor
         }
 
         var entry = new RunStateEntry(part.Name, part.Kind, mode, options.StartedBy, process.ProcessId, process.StartedAtUtc,
-            logFile) { Address = address, Details = DetailsOf(part) };
+            logFile)
+        { Address = address, Details = DetailsOf(part) };
         Track(process, entry);
         try
         {

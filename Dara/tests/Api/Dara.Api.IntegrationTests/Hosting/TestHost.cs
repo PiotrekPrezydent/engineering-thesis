@@ -8,7 +8,6 @@ using Dara.Contracts.Identity.Values;
 using Dara.Modules.Authorization.Application;
 using Dara.Modules.Authorization.Infrastructure;
 using Dara.Modules.Groups.Application;
-using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
 using Dara.Modules.Identity.Application;
 using Dara.Modules.Identity.Application.Users.Commands.RegisterUser;
 using Dara.Modules.Plugins.Application;

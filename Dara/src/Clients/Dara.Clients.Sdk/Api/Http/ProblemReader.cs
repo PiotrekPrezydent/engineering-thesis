@@ -37,7 +37,8 @@ internal static class ProblemReader
                 Text(root, ProblemFields.Rule),
                 Text(root, "type"),
                 Texts(root, ProblemFields.Problems),
-                Text(root, ProblemFields.TraceId)) { RetryAfter = retryAfter };
+                Text(root, ProblemFields.TraceId))
+            { RetryAfter = retryAfter };
         }
         catch (JsonException)
         {

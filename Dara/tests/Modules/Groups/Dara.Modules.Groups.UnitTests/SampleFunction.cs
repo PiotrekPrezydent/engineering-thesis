@@ -1,5 +1,4 @@
 using Dara.Modules.Groups.Domain.Members.Tools;
-using Dara.Modules.Groups.Domain.Types;
 
 namespace Dara.Modules.Groups.UnitTests;
 

@@ -1,6 +1,5 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Domain.Exceptions;
-using Dara.BuildingBlocks.Domain.Rules;
 using Dara.BuildingBlocks.Infrastructure.Mediation.Decorators;
 using Dara.BuildingBlocks.UnitTests.Messages;
 using Microsoft.Extensions.Logging;

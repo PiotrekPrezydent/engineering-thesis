@@ -19,7 +19,7 @@ public class Files
     private const int DefaultFileKilobytes = 64;
 
     public string CreateTextFile(
-        [StringLength(100, MinimumLength = 1)] [RegularExpression(NamePattern)] string name,
+        [StringLength(100, MinimumLength = 1)][RegularExpression(NamePattern)] string name,
         string content,
         bool overwrite = false,
         string rootFolder = "",
@@ -43,7 +43,7 @@ public class Files
     }
 
     public string ReadTextFile(
-        [StringLength(100, MinimumLength = 1)] [RegularExpression(NamePattern)] string name,
+        [StringLength(100, MinimumLength = 1)][RegularExpression(NamePattern)] string name,
         string rootFolder = "",
         int maxFileKilobytes = DefaultFileKilobytes)
     {
@@ -78,7 +78,7 @@ public class Files
     }
 
     public bool DeleteFile(
-        [StringLength(100, MinimumLength = 1)] [RegularExpression(NamePattern)] string name,
+        [StringLength(100, MinimumLength = 1)][RegularExpression(NamePattern)] string name,
         string rootFolder = "",
         bool allowDelete = true)
     {

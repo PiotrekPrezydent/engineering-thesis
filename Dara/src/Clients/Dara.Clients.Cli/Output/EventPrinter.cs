@@ -1,10 +1,10 @@
+using Dara.Clients.Sdk.Configuration;
 using Dara.Clients.Sdk.Events;
 using Dara.Clients.Sdk.Events.Connection;
 using Dara.Clients.Sdk.Events.Hub;
 using Dara.Clients.Sdk.Events.Plugins;
 using Dara.Clients.Sdk.Events.Session;
 using Dara.Clients.Sdk.Events.ToolCalls;
-using Dara.Clients.Sdk.Configuration;
 using Dara.Contracts.Notifications;
 
 namespace Dara.Clients.Cli.Output;

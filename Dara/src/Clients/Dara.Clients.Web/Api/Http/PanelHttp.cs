@@ -3,8 +3,6 @@ using Dara.Clients.Web.Session;
 using Dara.Contracts.Http;
 using Dara.Contracts.Identity.Routes;
 using Microsoft.AspNetCore.Components;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 
 namespace Dara.Clients.Web.Api.Http;
 

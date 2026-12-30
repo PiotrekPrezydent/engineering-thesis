@@ -7,9 +7,9 @@ public static class DecoratorExtensions
     public static IServiceCollection AddTypeWiseDecorator(this IServiceCollection services, Type decoratorType)
     {
         var decoratorInterface = decoratorType.GetInterfaces().FirstOrDefault();
-        if(decoratorInterface == null)
+        if (decoratorInterface == null)
             throw new Exception($"Decorator is not implementing any interface");
-        
+
         IEnumerable<ServiceDescriptor> descriptorsToChange;
 
         if (decoratorInterface.IsGenericType)
@@ -21,13 +21,13 @@ public static class DecoratorExtensions
         {
             descriptorsToChange = services.Where(e => e.ServiceType == decoratorInterface);
         }
-        
-        
+
+
         foreach (var descriptor in descriptorsToChange.ToList())
         {
             var usedDecoratorType = decoratorType;
-            
-            if(decoratorInterface.IsGenericType)
+
+            if (decoratorInterface.IsGenericType)
                 usedDecoratorType = usedDecoratorType.MakeGenericType(descriptor.ServiceType.GetGenericArguments());
 
             var newDescriptor = new ServiceDescriptor(descriptor.ServiceType, sp =>
@@ -39,7 +39,7 @@ public static class DecoratorExtensions
                     innerInstance = descriptor.ImplementationFactory(sp);
                 else
                     innerInstance = ActivatorUtilities.CreateInstance(sp, descriptor.ImplementationType!);
-                
+
                 return ActivatorUtilities.CreateInstance(sp, usedDecoratorType, innerInstance);
             }, descriptor.Lifetime);
 

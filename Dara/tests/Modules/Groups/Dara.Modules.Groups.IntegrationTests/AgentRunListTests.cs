@@ -1,7 +1,7 @@
 using Dara.Modules.Groups.Application.AgentRuns.Queries.GetAgentRuns;
+using Dara.Modules.Groups.Application.GroupMessages.Commands.SendGroupMessage;
 using Dara.Modules.Groups.Application.Groups.Commands.ChooseGroupAgent;
 using Dara.Modules.Groups.Application.Groups.Commands.CreateGroup;
-using Dara.Modules.Groups.Application.GroupMessages.Commands.SendGroupMessage;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using static Dara.Modules.Groups.IntegrationTests.Fakes.ScriptedPlanningChatClient;
 

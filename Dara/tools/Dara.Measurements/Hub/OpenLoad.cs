@@ -33,7 +33,8 @@ public static class OpenLoad
                 if (isPrecise)
                     _ = timeEndPeriod(1);
             }
-        }) { IsBackground = true, Priority = ThreadPriority.AboveNormal, Name = "open load" }.Start();
+        })
+        { IsBackground = true, Priority = ThreadPriority.AboveNormal, Name = "open load" }.Start();
         return done.Task;
     }
 

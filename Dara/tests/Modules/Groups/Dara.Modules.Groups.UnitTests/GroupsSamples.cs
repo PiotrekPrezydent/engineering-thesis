@@ -1,9 +1,7 @@
 using Dara.Modules.Groups.Domain.AgentOwners;
-using Dara.Modules.Groups.Domain.AgentRuns;
 using Dara.Modules.Groups.Domain.Groups;
 using Dara.Modules.Groups.Domain.Members;
 using Dara.Modules.Groups.Domain.Members.Tools;
-using Dara.Modules.Groups.Domain.Types;
 using static Dara.Testing.TestTime;
 
 namespace Dara.Modules.Groups.UnitTests;

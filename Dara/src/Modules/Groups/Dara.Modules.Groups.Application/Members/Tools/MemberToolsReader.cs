@@ -1,6 +1,5 @@
 using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.Modules.Groups.Application.Ports;
-using Dara.Modules.Groups.Domain.AgentOwners;
 using Dara.Modules.Groups.Domain.AgentRuns;
 using Dara.Modules.Groups.Domain.Members;
 using Microsoft.EntityFrameworkCore;

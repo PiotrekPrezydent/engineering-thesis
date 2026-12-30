@@ -8,9 +8,9 @@ public static class AnsiColors
     public const string Magenta = "\x1b[35m";
     public const string Cyan = "\x1b[36m";
     public const string White = "\x1b[37m";
-    
+
     public const string Gray = "\x1b[90m";
     public const string BrightMagenta = "\x1b[95m";
-    
+
     public const string Reset = "\x1b[0m";
 }

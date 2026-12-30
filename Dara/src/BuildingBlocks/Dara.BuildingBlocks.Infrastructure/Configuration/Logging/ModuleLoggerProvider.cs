@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Dara.BuildingBlocks.Infrastructure.Configuration.Logging;
 
@@ -12,7 +11,7 @@ public class ModuleLoggerProvider : ILoggerProvider
     private readonly Timer _timer;
     private readonly TimeSpan _interval = TimeSpan.FromSeconds(2);
     private DateTime _lastFlushTime;
-    
+
     // one flush at a time, so the entries stay in order
     private readonly object _flushLock = new();
     // Change does nothing on a disposed timer, so the check and the change go together
@@ -24,15 +23,15 @@ public class ModuleLoggerProvider : ILoggerProvider
         _moduleName = moduleName;
         _logQueue = new ConcurrentQueue<ModuleLogEntry>();
         _lastFlushTime = DateTime.UtcNow;
-        
+
         _timer = new Timer(_ => FlushOnTimer(), null, _interval, _interval);
     }
-    
+
     public ILogger CreateLogger(string categoryName)
     {
-        return new ModuleLogger(categoryName,  _logQueue, TriggerExceptionFlush);
+        return new ModuleLogger(categoryName, _logQueue, TriggerExceptionFlush);
     }
-    
+
     public void Dispose()
     {
         lock (_timerLock)
@@ -77,7 +76,7 @@ public class ModuleLoggerProvider : ILoggerProvider
             Monitor.Exit(_flushLock);
         }
     }
-    
+
     const string TimeColor = AnsiColors.Cyan;
     const string ModuleColor = AnsiColors.Yellow;
     const string CategoryColor = AnsiColors.BrightMagenta;
@@ -86,27 +85,27 @@ public class ModuleLoggerProvider : ILoggerProvider
     private static int MaxTextSize => Console.IsOutputRedirected ? 200 : (int)(Console.WindowWidth * 0.6);
 
     private static string InSquareBrackets(string text, string color) => $"{color}[{text}]{AnsiColors.Reset}";
-    
+
     private void FlushLogs()
     {
         try
         {
             var sb = new StringBuilder();
             var currentLogs = new List<ModuleLogEntry>();
-            
+
             while (_logQueue.TryDequeue(out var log))
                 currentLogs.Add(log);
-            
+
             if (currentLogs.Count == 0)
                 return;
             sb.AppendLine("\n");
-            sb.Append(InSquareBrackets(_moduleName,ModuleColor));
+            sb.Append(InSquareBrackets(_moduleName, ModuleColor));
             sb.Append(" ######## ");
             sb.Append(InSquareBrackets(_lastFlushTime.ToString("HH:mm:ss.ffffff"), TimeColor));
             sb.Append(" -------- ");
             sb.Append(InSquareBrackets(DateTime.UtcNow.ToString("HH:mm:ss.ffffff"), TimeColor));
             sb.AppendLine();
-            
+
             var groupedLogs = currentLogs.GroupBy(l => l.Category);
             foreach (var group in groupedLogs)
             {
@@ -126,10 +125,10 @@ public class ModuleLoggerProvider : ILoggerProvider
                         sb.Append(" ");
                         sb.Append(InSquareBrackets(log.Category, CategoryColor));
                         sb.Append(" ");
-                        sb.Append(InSquareBrackets(_moduleName,ModuleColor));
+                        sb.Append(InSquareBrackets(_moduleName, ModuleColor));
                         sb.AppendLine();
                     }
-              
+
                     if (log.Message.Length > MaxTextSize)
                     {
                         sb.AppendLine();
@@ -137,7 +136,7 @@ public class ModuleLoggerProvider : ILoggerProvider
                         sb.Append(" ");
                         sb.Append(log.Message.Substring(0, MaxTextSize));
                         sb.AppendLine();
-                        sb.Append(InSquareBrackets(new string('=',5),TimeColor));
+                        sb.Append(InSquareBrackets(new string('=', 5), TimeColor));
                         sb.Append(" ");
                         sb.AppendLine(log.Message.Substring(MaxTextSize));
                         sb.AppendLine();
@@ -155,10 +154,10 @@ public class ModuleLoggerProvider : ILoggerProvider
                     }
                 }
             }
-            
+
             Console.Write(sb.ToString());
         }
-        catch(Exception ex)
+        catch (Exception ex)
         {
             Console.WriteLine(ex);
         }
@@ -197,11 +196,11 @@ public class ModuleLoggerProvider : ILoggerProvider
         {
             LogLevel.Trace => "TRC",
             LogLevel.Debug => "DBG",
-            LogLevel.Information => "INF", 
-            LogLevel.Warning => "WRN", 
-            LogLevel.Error => "ERR", 
-            LogLevel.Critical => "FTL", 
-            _ => "???", 
+            LogLevel.Information => "INF",
+            LogLevel.Warning => "WRN",
+            LogLevel.Error => "ERR",
+            LogLevel.Critical => "FTL",
+            _ => "???",
         };
-    } 
+    }
 }

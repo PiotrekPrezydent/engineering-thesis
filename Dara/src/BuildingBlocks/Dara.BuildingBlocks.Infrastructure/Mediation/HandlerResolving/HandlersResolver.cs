@@ -1,7 +1,6 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.Events;
 using Dara.BuildingBlocks.Application.Queries;
-using Dara.BuildingBlocks.Domain.Events;
 using Dara.BuildingBlocks.Integration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -16,13 +15,13 @@ public class HandlersResolver : IHandlersResolver
         _serviceProvider = serviceProvider;
     }
 
-    public ICommandHandler<TCommand> GetCommandHandler<TCommand>() 
+    public ICommandHandler<TCommand> GetCommandHandler<TCommand>()
         where TCommand : ICommand
     {
         return _serviceProvider.GetRequiredService<ICommandHandler<TCommand>>();
     }
 
-    public ICommandHandler<TCommand, TResult> GetCommandHandler<TCommand, TResult>() 
+    public ICommandHandler<TCommand, TResult> GetCommandHandler<TCommand, TResult>()
         where TCommand : ICommand<TResult>
     {
         return _serviceProvider.GetRequiredService<ICommandHandler<TCommand, TResult>>();

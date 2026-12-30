@@ -5,8 +5,8 @@ using Dara.Modules.Groups.Domain.AgentRuns.ToolCalls;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.Groups;
 using Dara.Modules.Groups.Domain.MemberToolCalls;
-using static Dara.Testing.TestTime;
 using static Dara.Modules.Groups.UnitTests.GroupsSamples;
+using static Dara.Testing.TestTime;
 
 namespace Dara.Modules.Groups.UnitTests.AgentRuns;
 

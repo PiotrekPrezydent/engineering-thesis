@@ -3,7 +3,6 @@ using Dara.Modules.Groups.Application.AgentOwners.Commands.AddApiKey;
 using Dara.Modules.Groups.Application.AgentRuns.Queries.Dtos;
 using Dara.Modules.Groups.Application.AgentRuns.Queries.GetAgentRun;
 using Dara.Modules.Groups.Application.GroupMessages.Commands.SendGroupMessage;
-using Dara.Modules.Groups.Application.GroupMessages.Queries.Dtos;
 using Dara.Modules.Groups.Application.GroupMessages.Queries.GetGroupMessages;
 using Dara.Modules.Groups.Application.Groups.Commands.ChooseGroupAgent;
 using Dara.Modules.Groups.Application.Groups.Commands.CreateGroup;

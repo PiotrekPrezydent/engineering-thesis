@@ -8,9 +8,9 @@ using Dara.Modules.Groups.Domain.GroupMessages.Events;
 using Dara.Modules.Groups.Domain.Groups;
 using Dara.Modules.Groups.Domain.Groups.Events;
 using Dara.Modules.Groups.Domain.Groups.Rules;
-using static Dara.Testing.TestTime;
 using static Dara.Modules.Groups.UnitTests.GroupsSamples;
 using static Dara.Testing.BusinessRuleAssert;
+using static Dara.Testing.TestTime;
 
 namespace Dara.Modules.Groups.UnitTests.Groups;
 

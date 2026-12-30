@@ -1,6 +1,6 @@
 using System.Text.Json;
-using ToolCalling.Plugins;
 using Microsoft.Extensions.AI;
+using ToolCalling.Plugins;
 
 namespace ToolCalling.Tests;
 
@@ -25,7 +25,7 @@ public class CheckFunctionDeclarationTest : ITest
     }
 
     public int B;
-    public int C  { get; set; }
+    public int C { get; set; }
 
     MyEnum[] M1(CheckFunctionDeclarationTest dd = default!)
     {
@@ -41,13 +41,13 @@ public class CheckFunctionDeclarationTest : ITest
 
     public void M2(string[] args)
     {
-        
+
     }
 
     public void M3(FunctionData[] args)
     {
-        
+
     }
-    
-    
+
+
 }

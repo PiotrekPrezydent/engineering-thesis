@@ -4,7 +4,7 @@ public static class FunctionSamples
 {
     public static FunctionData SampleA = new()
     {
-        Name = "MyTestFunction", 
+        Name = "MyTestFunction",
         Description = "",
         Parameters = new List<ParameterData>
         {
@@ -21,18 +21,18 @@ public static class FunctionSamples
                 IsNullable = true,
                 DefaultValue = 1
             },
-            
+
             new()
             {
                 Name = "tags",
                 Type = "array",
                 IsRequired = false,
                 Items = new ParameterData
-                { 
+                {
                     Type = "string"
                 }
             },
-            
+
             new()
             {
                 Name = "metadata",

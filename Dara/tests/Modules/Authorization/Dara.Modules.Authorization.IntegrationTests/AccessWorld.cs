@@ -57,12 +57,21 @@ public sealed class AccessWorld : IAsyncLifetime
 
     private static readonly Dictionary<string, ResourceType> TypesOfObjects = new()
     {
-        [Anna] = User, [Ben] = User, [Cleo] = User, [Dan] = User, [Emil] = User,
-        [AnnasGroup] = Group, [BensGroup] = Group,
-        [BensRun] = AgentRun, [EmilsRun] = AgentRun,
-        [CleosCall] = ToolCall, [DansCall] = ToolCall,
-        [AnnasServer] = Server, [EmilsServer] = Server,
-        [CleosPlugin] = Plugin, [EmilsPlugin] = Plugin,
+        [Anna] = User,
+        [Ben] = User,
+        [Cleo] = User,
+        [Dan] = User,
+        [Emil] = User,
+        [AnnasGroup] = Group,
+        [BensGroup] = Group,
+        [BensRun] = AgentRun,
+        [EmilsRun] = AgentRun,
+        [CleosCall] = ToolCall,
+        [DansCall] = ToolCall,
+        [AnnasServer] = Server,
+        [EmilsServer] = Server,
+        [CleosPlugin] = Plugin,
+        [EmilsPlugin] = Plugin,
         [BensInstallation] = Installation
     };
 

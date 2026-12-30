@@ -4,7 +4,6 @@ using Dara.BuildingBlocks.Application.Events;
 using Dara.BuildingBlocks.Application.Exceptions;
 using Dara.BuildingBlocks.Domain.Entities;
 using Dara.BuildingBlocks.Domain.Events;
-using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.BuildingBlocks.Infrastructure.DataAccess.DomainEventsMapping;
 using Dara.BuildingBlocks.Infrastructure.DataAccess.Entities;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventMessages;
@@ -25,7 +24,7 @@ public class UnitOfWork : IUnitOfWork
     private readonly MessageSerializer _serializer;
     private readonly QueueSignal<OutboxMessage> _outboxSignal;
     private readonly TimeProvider _timeProvider;
-    
+
     public UnitOfWork(DbContext context, IOutboxMessagesTypeMapper outboxMessagesTypeMapper, IEventMessageRepository<OutboxMessage> outboxRepository,
         MessageSerializer serializer, QueueSignal<OutboxMessage> outboxSignal, IDomainEventNotificationMapper domainEventNotificationMapper, TimeProvider timeProvider)
     {

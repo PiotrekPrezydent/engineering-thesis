@@ -4,10 +4,8 @@ using Dara.Modules.Groups.Application.AgentRuns.InternalCommands.GenerateExecuti
 using Dara.Modules.Groups.Application.AgentRuns.Queries.Dtos;
 using Dara.Modules.Groups.Application.AgentRuns.Queries.GetAgentRun;
 using Dara.Modules.Groups.Domain.AgentOwners;
-using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Workers;
 using Dara.Modules.Groups.Integration.AgentRuns;
-using Dara.Modules.Groups.IntegrationTests.Fakes;
 using Dara.Testing;
 using Microsoft.EntityFrameworkCore;
 using static Dara.Modules.Groups.IntegrationTests.Fakes.ScriptedPlanningChatClient;

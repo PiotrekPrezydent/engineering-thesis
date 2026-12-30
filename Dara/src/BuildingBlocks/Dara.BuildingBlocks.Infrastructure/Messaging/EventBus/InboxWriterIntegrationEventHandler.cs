@@ -11,17 +11,17 @@ namespace Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 
 public class InboxWriterIntegrationEventHandler<TIntegrationEvent> : IIntegrationEventHandler<TIntegrationEvent> where TIntegrationEvent : IIntegrationEvent
 {
-    readonly IModuleCompositionRoot  _compositionRoot;
-    
+    readonly IModuleCompositionRoot _compositionRoot;
+
     public InboxWriterIntegrationEventHandler(IModuleCompositionRoot compositionRoot)
     {
         _compositionRoot = compositionRoot;
     }
-    
+
     public async Task HandleAsync(TIntegrationEvent integrationEvent)
     {
         using var scope = _compositionRoot.CreateScope();
-        
+
         var repository = scope.ServiceProvider.GetRequiredService<IInboxRepository>();
         var context = scope.ServiceProvider.GetRequiredService<DbContext>();
         var mapper = scope.ServiceProvider.GetRequiredService<IInboxMessagesTypeMapper>();
@@ -34,17 +34,17 @@ public class InboxWriterIntegrationEventHandler<TIntegrationEvent> : IIntegratio
 
         var data = serializer.Write(integrationEvent);
         var type = mapper.GetTypeNameForMessageWithType(integrationEvent.GetType());
-        
+
         var message = new InboxMessage(
             integrationEvent.EventId,
             integrationEvent.OccurredOn,
             type,
             data,
             MessageTrace.Current);
-        
+
         await repository.AddAsync(message, CancellationToken.None);
         await context.SaveChangesAsync(CancellationToken.None);
-        
+
         signal.Notify();
     }
 }
