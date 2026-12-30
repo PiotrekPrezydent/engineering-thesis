@@ -1,7 +1,6 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Application.Queries;
-using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 using Dara.Modules.Authorization.Infrastructure;
 using Dara.Modules.Identity.Application;
@@ -46,12 +45,10 @@ public class IdentityModuleHost : IAsyncDisposable
 
     private IdentityModuleHost(IdentityOptions options, string? clientCodesKey)
     {
-        Root = new RootWithClock(options, Clock);
+        Root = new RootWithClock(options, Clock) { Database = InMemoryDatabase.Create() };
 
-        // no connection string: the module keeps its state in memory; the module names its settings after the assembly of
-        // its root, so they have another name here than in the module itself
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { [$"Modules:{Root.GetModuleName()}:ClientCodes:Key"] = clientCodesKey })
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Modules:Identity:ClientCodes:Key"] = clientCodesKey })
             .Build();
 
         Root.Initialize(configuration, EventBus, AuthorizationCompositionRoot.GetBuilder());

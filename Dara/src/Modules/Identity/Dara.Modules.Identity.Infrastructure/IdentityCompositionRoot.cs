@@ -41,6 +41,8 @@ public class IdentityCompositionRoot : ModuleCompositionRootBase
         _options = options;
     }
 
+    public override string ModuleName => "Identity";
+
     protected override void ConfigureReferences(ModuleReferencesConfiguration.ModuleReferencesConfigurationBuilder builder)
     {
         builder

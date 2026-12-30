@@ -23,6 +23,8 @@ public class AuthorizationCompositionRoot : ModuleCompositionRootBase
     // the host gives one builder to every module and initializes this module last, when the others have filled it
     public static IRelationGraphBuilder GetBuilder() => new RelationGraphBuilder();
 
+    public override string ModuleName => "Authorization";
+
     protected override void ConfigureReferences(ModuleReferencesConfiguration.ModuleReferencesConfigurationBuilder builder)
     {
         builder

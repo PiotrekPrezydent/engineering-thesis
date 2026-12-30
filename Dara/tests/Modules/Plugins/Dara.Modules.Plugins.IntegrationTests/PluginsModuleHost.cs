@@ -24,8 +24,7 @@ public class PluginsModuleHost : IAsyncDisposable
 {
     private readonly IReadOnlyList<IHostedService> _workers;
 
-    // no connection string keeps the module in memory; retries in milliseconds, so a test with a failing handler does
-    // not wait seconds
+    // retries in milliseconds, so a test with a failing handler does not wait seconds
     private static readonly Dictionary<string, string?> DefaultSettings = new()
     {
         ["Messaging:Retry:BaseDelay"] = "00:00:00.010",
@@ -48,7 +47,9 @@ public class PluginsModuleHost : IAsyncDisposable
 
     private PluginsModuleHost(IReadOnlyDictionary<string, string?>? settings, bool supportedStorage, TimeProvider? clock)
     {
-        Root = clock is null ? new PluginsCompositionRoot { StorageHandlers = supportedStorage ? null : [Files] } : new RootWithClock(clock) { StorageHandlers = [Files] };
+        Root = clock is null
+            ? new PluginsCompositionRoot { Database = InMemoryDatabase.Create(), StorageHandlers = supportedStorage ? null : [Files] }
+            : new RootWithClock(clock) { Database = InMemoryDatabase.Create(), StorageHandlers = [Files] };
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(DefaultSettings)
             .AddInMemoryCollection(settings ?? new Dictionary<string, string?>())
@@ -132,7 +133,6 @@ public class PluginsModuleHost : IAsyncDisposable
         await Root.DisposeAsync();
     }
 
-    // the module names its settings after the assembly of its root, so they have another name here than in the module itself
     private class RootWithClock(TimeProvider clock) : PluginsCompositionRoot
     {
         protected override void ConfigureServices(IServiceCollection services)

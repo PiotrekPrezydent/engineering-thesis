@@ -16,7 +16,7 @@ public class FileStorageServerEntityTypeConfiguration : IEntityTypeConfiguration
 
         builder.Property(s => s.OwnerId).IsRequired();
         builder.HasIndex(s => s.OwnerId);
-        // at most one default server; the in-memory provider does not check it
+        // at most one default server
         builder.HasIndex(s => s.IsDefault).IsUnique().HasFilter("[IsDefault] = 1");
         builder.Property(s => s.EncryptedAuthConfig)
             .HasConversion(authConfig => authConfig!.CipherText, cipherText => new EncryptedAuthConfig(cipherText));

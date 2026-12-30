@@ -30,6 +30,22 @@ public static class ModuleQueues
             outbox.Failed ?? inbox.Failed ?? commands.Failed);
     }
 
+    // an event the module has not told the others about yet
+    public static Task<bool> HasWaitingOutboxAsync(this IModuleCompositionRoot root, CancellationToken cancellationToken) =>
+        root.IsAnyWaitingAsync<OutboxMessage>(cancellationToken);
+
+    // an event of another module this one has not handled yet
+    public static Task<bool> HasWaitingInboxAsync(this IModuleCompositionRoot root, CancellationToken cancellationToken) =>
+        root.IsAnyWaitingAsync<InboxMessage>(cancellationToken);
+
+    // a parked message does not wait, it moves only when someone starts it again
+    private static async Task<bool> IsAnyWaitingAsync<TMessage>(this IModuleCompositionRoot root, CancellationToken cancellationToken) where TMessage : RetryableMessage
+    {
+        await using var scope = root.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<DbContext>().Set<TMessage>()
+            .AnyAsync(m => m.ProcessedDate == null && m.ParkedAt == null, cancellationToken);
+    }
+
     private static async Task<(int Pending, int Parked, DateTime? Oldest, string? Failed)> ReadAsync<TMessage>(
         DbSet<TMessage> messages, Expression<Func<TMessage, DateTime?>> createdAt, Expression<Func<TMessage, string>> describe,
         CancellationToken cancellationToken) where TMessage : RetryableMessage

@@ -31,6 +31,8 @@ public class PluginsCompositionRoot : ModuleCompositionRootBase
     // one handler per type of file storage server; null: the supported ones, tests give a handler in memory
     public IReadOnlyList<IFileStorageHandler>? StorageHandlers { get; init; }
 
+    public override string ModuleName => "Plugins";
+
     protected override void ConfigureReferences(ModuleReferencesConfiguration.ModuleReferencesConfigurationBuilder builder)
     {
         builder

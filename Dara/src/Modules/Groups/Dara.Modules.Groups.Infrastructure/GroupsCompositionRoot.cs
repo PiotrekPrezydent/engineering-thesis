@@ -51,6 +51,8 @@ public class GroupsCompositionRoot : ModuleCompositionRootBase
         _generatorOptions = generatorOptions;
     }
 
+    public override string ModuleName => "Groups";
+
     protected override void ConfigureReferences(ModuleReferencesConfiguration.ModuleReferencesConfigurationBuilder builder)
     {
         builder

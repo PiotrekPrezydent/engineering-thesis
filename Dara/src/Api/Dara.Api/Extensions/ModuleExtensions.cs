@@ -1,7 +1,6 @@
 using Dara.BuildingBlocks.Application;
 using Dara.BuildingBlocks.Application.AccessControl;
 using Dara.BuildingBlocks.Application.Messaging;
-using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -15,7 +14,8 @@ namespace Dara.Api.Extensions;
 // - the root is a keyed singleton made by a factory: the host disposes what a factory returns, so at shutdown it
 //   disposes the root and with it the container of the module (its workers and singletons). the key is the module
 //   type, so each module resolves its own root. the host creates the root at its first resolve (the first request to
-//   the module); a module that no request reached is not disposed.
+//   the module); a module that no request reached is not disposed. what asks every module takes the roots without a
+//   key, there as instances, which the host does not dispose.
 // - one module scope per host scope (a keyed IServiceScope): the host scope disposes it at the end of a request, so
 //   host calls do not share a module DbContext.
 // - the workers of the module are instances: the host starts and stops them, the container of the module owns and
@@ -45,12 +45,13 @@ public static class ModuleExtensions
 
         var key = typeof(TModule);
         services.AddKeyedSingleton<IModuleCompositionRoot>(key, (_, _) => root);
+        services.AddSingleton(root);
         services.AddKeyedScoped<IServiceScope>(key, (sp, k) => sp.GetRequiredKeyedService<IModuleCompositionRoot>(k).CreateScope());
         services.AddScoped<TModule>(sp => sp.GetRequiredKeyedService<IServiceScope>(key).ServiceProvider.GetRequiredService<TModule>());
 
         var healthOptions = new ModuleQueuesHealthOptions();
         services.AddHealthChecks().Add(new HealthCheckRegistration(
-            root.GetModuleName(),
+            root.ModuleName,
             _ => new ModuleQueuesHealthCheck(root, healthOptions),
             failureStatus: null,
             tags: null));

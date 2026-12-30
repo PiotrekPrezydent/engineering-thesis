@@ -1,5 +1,5 @@
-using Dara.BuildingBlocks.Infrastructure.DataAccess.Entities;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox;
+using Dara.BuildingBlocks.Infrastructure.DataAccess.Entities;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands;
 using Microsoft.EntityFrameworkCore;
@@ -22,7 +22,6 @@ public class TestDbContext : DbContext
     {
         modelBuilder.ApplyConfiguration(new InternalCommandEntityTypeConfiguration());
         modelBuilder.ApplyConfiguration(new OutboxMessageEntityTypeConfiguration());
-        modelBuilder.Entity<OutboxMessage>().Property(m => m.Sequence).HasValueGenerator<InMemorySequenceGenerator>();
         modelBuilder.ApplyConfiguration(new InboxMessageEntityTypeConfiguration());
         modelBuilder.Entity<Effect>().HasKey(e => e.Id);
         modelBuilder.Entity<TestAggregate>().HasKey(a => a.Id);

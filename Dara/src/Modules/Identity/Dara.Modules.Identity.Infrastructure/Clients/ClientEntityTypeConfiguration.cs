@@ -19,7 +19,7 @@ public class ClientEntityTypeConfiguration : IEntityTypeConfiguration<Client>
 
         builder.Property(c => c.UserId).IsRequired();
         builder.HasIndex(c => c.UserId);
-        // one main client per account; the in-memory provider does not check it
+        // one main client per account
         builder.HasIndex(c => c.UserId, "IX_Clients_UserId_IsMain").IsUnique().HasFilter("[IsMain] = 1");
         builder.Property(c => c.Kind).HasConversion<string>();
         builder.Property(c => c.Name).HasMaxLength(ClientNameMustBeValidRule.MaxLength).IsRequired();

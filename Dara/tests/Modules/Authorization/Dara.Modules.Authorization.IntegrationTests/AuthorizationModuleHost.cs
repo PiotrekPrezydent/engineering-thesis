@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.Queries;
-using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 using Dara.BuildingBlocks.Integration.AccessControl;
@@ -24,10 +23,10 @@ namespace Dara.Modules.Authorization.IntegrationTests;
 // that they would publish
 public sealed class AuthorizationModuleHost : IAsyncDisposable
 {
-    private readonly GroupsCompositionRoot _groups = new(new NoConnections());
-    private readonly IdentityCompositionRoot _identity = new();
-    private readonly PluginsCompositionRoot _plugins = new();
-    private readonly AuthorizationCompositionRoot _root = new();
+    private readonly GroupsCompositionRoot _groups = new(new NoConnections()) { Database = InMemoryDatabase.Create() };
+    private readonly IdentityCompositionRoot _identity = new() { Database = InMemoryDatabase.Create() };
+    private readonly PluginsCompositionRoot _plugins = new() { Database = InMemoryDatabase.Create() };
+    private readonly AuthorizationCompositionRoot _root = new() { Database = InMemoryDatabase.Create() };
     private readonly InMemoryEventBus _eventBus = new();
     private readonly IReadOnlyList<IHostedService> _workers;
 
@@ -49,13 +48,12 @@ public sealed class AuthorizationModuleHost : IAsyncDisposable
         _workers = scope.ServiceProvider.GetServices<IHostedService>().ToList();
     }
 
-    // no connection string keeps the modules in memory
-    private IConfiguration CreateConfiguration() => new ConfigurationBuilder()
+    private static IConfiguration CreateConfiguration() => new ConfigurationBuilder()
         .AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Messaging:Retry:BaseDelay"] = "00:00:00.010",
             ["Messaging:Retry:MaxDelay"] = "00:00:00.200",
-            [$"Modules:{_groups.GetModuleName()}:ApiKeyProtection:Key"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+            ["Modules:Groups:ApiKeyProtection:Key"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
         })
         .Build();
 

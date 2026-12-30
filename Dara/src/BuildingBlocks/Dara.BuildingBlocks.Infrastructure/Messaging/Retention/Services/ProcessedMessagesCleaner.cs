@@ -56,7 +56,7 @@ public class ProcessedMessagesCleaner : BackgroundService
         }
     }
 
-    // the in-memory database of tests has no bulk delete
+    // only a relational database has a bulk delete; tests may give the module another one
     private bool IsRelational()
     {
         using var scope = _compositionRoot.CreateScope();

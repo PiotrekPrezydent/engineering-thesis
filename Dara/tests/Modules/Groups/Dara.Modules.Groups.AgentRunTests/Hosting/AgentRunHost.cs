@@ -39,7 +39,7 @@ public sealed class AgentRunHost : IAsyncDisposable
 
     private AgentRunHost()
     {
-        Root = new GroupsCompositionRoot(new ConnectedClients(), chatClientProviders: null, GeneratorOptions);
+        Root = new GroupsCompositionRoot(new ConnectedClients(), chatClientProviders: null, GeneratorOptions) { Database = InMemoryDatabase.Create() };
         Root.Initialize(CreateConfiguration(), EventBus, AuthorizationCompositionRoot.GetBuilder());
         _published
             .Record<AgentRunStartedIntegrationEvent>(EventBus)
@@ -55,8 +55,7 @@ public sealed class AgentRunHost : IAsyncDisposable
         _workers = scope.ServiceProvider.GetServices<IHostedService>().ToList();
     }
 
-    // no connection string keeps the module in memory; a random key protects the api keys of the accounts; the endpoints of
-    // the slots may be private
+    // a random key protects the api keys of the accounts; the endpoints of the slots may be private
     private static IConfiguration CreateConfiguration() => new ConfigurationBuilder()
         .AddInMemoryCollection(new Dictionary<string, string?>
         {

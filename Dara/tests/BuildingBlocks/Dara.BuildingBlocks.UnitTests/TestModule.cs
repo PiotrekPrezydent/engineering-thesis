@@ -45,6 +45,8 @@ public sealed class TestModule : IModuleCompositionRoot, IAsyncDisposable
         .WithRetry(new RetryPolicy(TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(100)))
         .Build();
 
+    public string ModuleName => "Test";
+
     private readonly ServiceProvider _provider;
     private readonly List<IHostedService> _started = [];
 
@@ -53,11 +55,13 @@ public sealed class TestModule : IModuleCompositionRoot, IAsyncDisposable
     public TestModule(ModuleMessagingConfiguration? options = null, Action<IServiceCollection>? configure = null, TimeProvider? clock = null)
     {
         var services = new ServiceCollection();
-        var databaseName = $"test-module-{Guid.NewGuid():N}";
+        var database = InMemoryDatabase.Create();
 
-        services.AddDbContext<TestDbContext>((sp, o) => o
-            .UseInMemoryDatabase(databaseName)
-            .AddInterceptors(new FailingRecordsInterceptor(sp.GetRequiredService<Probe>())));
+        services.AddDbContext<TestDbContext>((sp, options) =>
+        {
+            database(options);
+            options.AddInterceptors(new FailingRecordsInterceptor(sp.GetRequiredService<Probe>()));
+        });
         services.AddScoped<DbContext>(sp => sp.GetRequiredService<TestDbContext>());
         services.AddLogging();
         services.AddSingleton(options ?? FastOptions);

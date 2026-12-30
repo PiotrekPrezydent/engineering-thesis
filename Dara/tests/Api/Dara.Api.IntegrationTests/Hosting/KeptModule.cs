@@ -10,6 +10,8 @@ namespace Dara.Api.IntegrationTests.Hosting;
 // database would. The host that made the module disposes it
 public sealed class KeptModule(IModuleCompositionRoot module) : IModuleCompositionRoot
 {
+    public string ModuleName => module.ModuleName;
+
     public void Initialize(IConfiguration configuration, IEventBus eventBus, IRelationGraphBuilder graphBuilder)
     {
     }

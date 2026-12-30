@@ -13,7 +13,7 @@ namespace Dara.BuildingBlocks.Infrastructure.DataAccess.Entities;
 // as sql: column = @guid (the id column is the guid through its converter, the guid parameter takes the default mapping)
 public static class EntityIdMatchTranslation
 {
-    // the registration of a module on SQL Server calls this (ModuleDataAccessVisitor)
+    // a module on SQL Server uses it (ModuleDatabase)
     public static DbContextOptionsBuilder UseEntityIdMatchTranslation(this DbContextOptionsBuilder builder)
     {
         ((IDbContextOptionsBuilderInfrastructure)builder).AddOrUpdateExtension(new Extension());

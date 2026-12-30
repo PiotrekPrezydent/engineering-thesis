@@ -43,8 +43,13 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot, IDispo
     // the configuration the host gives to Initialize; set before any Configure method runs
     protected IConfiguration Configuration { get; private set; } = null!;
 
+    public abstract string ModuleName { get; }
+
+    // null: SQL Server with the address of the configuration; tests give a database in memory
+    public Action<DbContextOptionsBuilder>? Database { get; init; }
+
     // Modules:<Module> of the configuration, the settings of this module only (its options, Messaging)
-    protected IConfiguration ModuleSection => Configuration.GetSection($"Modules:{this.GetModuleName()}");
+    protected IConfiguration ModuleSection => Configuration.GetSection($"Modules:{ModuleName}");
 
     public IServiceScope CreateScope()
     {
@@ -100,11 +105,8 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot, IDispo
         var processing = processingBuilder.Build();
         var messaging = messagingBuilder.Build();
 
-        // the database of the module, none keeps its state in memory
-        var connectionString = ModuleConnectionStrings.Of(configuration, this.GetModuleName());
-
         ModuleMediationVisitor mediationVisitor = new(references,services);
-        ModuleDataAccessVisitor dataAccessVisitor = new(references,services, connectionString);
+        ModuleDataAccessVisitor dataAccessVisitor = new(references,services, Database ?? SqlServer(configuration));
         ModuleProcessingVisitor processingVisitor = new(references,services);
         ModuleMessagingVisitor messagingVisitor = new(references,services);
 
@@ -123,7 +125,7 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot, IDispo
         {
             e.ClearProviders();
             e.AddConfiguration(configuration.GetSection("Logging"));
-            e.AddProvider(new ModuleLoggerProvider(this.GetModuleName()));
+            e.AddProvider(new ModuleLoggerProvider(ModuleName));
             // on SQL Server ef logs every command at Information; its warnings and errors stay
             e.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.Warning);
         });
@@ -151,6 +153,12 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot, IDispo
         {
             OnServiceProviderCreated(scope.ServiceProvider);
         }
+    }
+
+    private Action<DbContextOptionsBuilder> SqlServer(IConfiguration configuration)
+    {
+        var connectionString = ModuleConnectionStrings.Of(configuration, ModuleName);
+        return options => options.UseModuleDatabase(connectionString);
     }
 
     // Messaging of the configuration (shared by every module), then Modules:<Module>:Messaging (only what differs),

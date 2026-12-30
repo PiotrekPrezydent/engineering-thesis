@@ -3,7 +3,6 @@ using System.Security.Cryptography;
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Application.Queries;
-using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
 using Dara.BuildingBlocks.Integration.AccessControl;
 using Dara.Modules.Authorization.Infrastructure;
@@ -33,11 +32,10 @@ public class GroupsModuleHost : IAsyncDisposable
 {
     private readonly IReadOnlyList<IHostedService> _workers;
 
-    // no connection string keeps the module in memory; retries in milliseconds, so a test with a failing handler does not
-    // wait seconds; a random key for the api keys of the accounts
-    private static IConfiguration CreateConfiguration(GroupsCompositionRoot root, string? allowedPrivateHost)
+    // retries in milliseconds, so a test with a failing handler does not wait seconds; a random key for the api keys of the
+    // accounts
+    private static IConfiguration CreateConfiguration(string? allowedPrivateHost)
     {
-        var section = $"Modules:{root.GetModuleName()}";
         var settings = new Dictionary<string, string?>
         {
             ["Messaging:Retry:BaseDelay"] = "00:00:00.010",
@@ -45,7 +43,7 @@ public class GroupsModuleHost : IAsyncDisposable
             ["Modules:Groups:ApiKeyProtection:Key"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
         };
         if (allowedPrivateHost is not null)
-            settings[$"{section}:Outbound:AllowedPrivateHosts:0"] = allowedPrivateHost;
+            settings["Modules:Groups:Outbound:AllowedPrivateHosts:0"] = allowedPrivateHost;
 
         return new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
     }
@@ -62,10 +60,10 @@ public class GroupsModuleHost : IAsyncDisposable
         var generatorOptions = new ExecutionPlanGeneratorOptions(settings.ModelTimeoutSeconds);
         IReadOnlyList<IChatClientProvider>? providers = settings.RealProviders ? null : [model];
         Root = settings.TimeoutClock is null && settings.PlanClock is null && settings.ModuleClock is null
-            ? new GroupsCompositionRoot(Connections, providers, generatorOptions)
-            : new RootWithClocks(Connections, providers, generatorOptions, settings);
+            ? new GroupsCompositionRoot(Connections, providers, generatorOptions) { Database = InMemoryDatabase.Create() }
+            : new RootWithClocks(Connections, providers, generatorOptions, settings) { Database = InMemoryDatabase.Create() };
 
-        Root.Initialize(CreateConfiguration(Root, settings.AllowedPrivateHost), EventBus, AuthorizationCompositionRoot.GetBuilder());
+        Root.Initialize(CreateConfiguration(settings.AllowedPrivateHost), EventBus, AuthorizationCompositionRoot.GetBuilder());
         Published
             .Record<GroupCreatedIntegrationEvent>(EventBus)
             .Record<GroupDeletedIntegrationEvent>(EventBus)
@@ -148,7 +146,6 @@ public class GroupsModuleHost : IAsyncDisposable
         await Root.DisposeAsync();
     }
 
-    // the module names its settings after the assembly of its root, so they have another name here than in the module itself
     private class RootWithClocks(IClientConnections connections, IReadOnlyList<IChatClientProvider>? providers,
         ExecutionPlanGeneratorOptions generatorOptions, GroupsHostSettings settings) : GroupsCompositionRoot(connections, providers, generatorOptions)
     {

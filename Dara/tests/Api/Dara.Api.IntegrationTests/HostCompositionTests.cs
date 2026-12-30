@@ -25,7 +25,6 @@ public class HostCompositionTests
         await modules.Authorization.DisposeAsync();
     }
 
-    // without a database the modules would work in memory and lose everything at a restart
     [Fact]
     public void HostWithoutADatabaseDoesNotStart()
     {

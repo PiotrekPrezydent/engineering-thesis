@@ -25,7 +25,7 @@ public class PluginEntityTypeConfiguration : IEntityTypeConfiguration<Plugin>
         builder.Property(p => p.CurrentDocumentationId).IsRequired();
         builder.HasIndex(p => new { p.ServerId, p.OwnerId });
 
-        // a removed plugin frees its name; the in-memory provider does not check it
+        // a removed plugin frees its name
         builder.Property(p => p.Name).HasMaxLength(PluginNameMustBeValidRule.MaxLength);
         builder.HasIndex(p => new { p.ServerId, p.OwnerId, p.Name })
             .IsUnique()

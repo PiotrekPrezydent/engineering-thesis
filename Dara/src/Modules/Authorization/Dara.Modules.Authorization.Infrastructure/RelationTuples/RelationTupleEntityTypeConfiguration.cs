@@ -26,7 +26,7 @@ public class RelationTupleEntityTypeConfiguration : IEntityTypeConfiguration<Rel
         builder.Property(t => t.SubjectRelation).HasMaxLength(RelationLength).IsUnicode(false);
 
         // a tuple exists once; also serves the checks (object, relation -> subjects). Without HasFilter(null) ef skips the
-        // rows with a null SubjectRelation, so almost all of them; the in-memory provider does not check it
+        // rows with a null SubjectRelation, so almost all of them
         builder.HasIndex(t => new { t.ObjectType, t.ObjectId, t.Relation, t.SubjectType, t.SubjectId, t.SubjectRelation })
             .IsUnique()
             .HasFilter(null)

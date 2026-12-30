@@ -29,16 +29,20 @@ namespace Dara.Database.IntegrationTests.Hosting;
 // the relation graph. The workers run only when a test starts them
 public sealed class SqlModule : IAsyncDisposable
 {
-    private readonly IdentityCompositionRoot _identity = new(new IdentityOptions { PasswordHashIterations = 1000 });
-    private readonly GroupsCompositionRoot _groups = new(new NoConnections());
-    private readonly PluginsCompositionRoot _plugins = new();
-    private readonly AuthorizationCompositionRoot _authorization = new();
+    private readonly IdentityCompositionRoot _identity;
+    private readonly GroupsCompositionRoot _groups;
+    private readonly PluginsCompositionRoot _plugins;
+    private readonly AuthorizationCompositionRoot _authorization;
     private readonly Type _moduleInterface;
     private IReadOnlyList<IHostedService> _workers = [];
 
     private SqlModule(SqlDatabase database)
     {
         Database = database;
+        _identity = new(new IdentityOptions { PasswordHashIterations = 1000 }) { Database = MemoryUnlessTested("Identity") };
+        _groups = new(new NoConnections()) { Database = MemoryUnlessTested("Groups") };
+        _plugins = new() { Database = MemoryUnlessTested("Plugins") };
+        _authorization = new() { Database = MemoryUnlessTested("Authorization") };
         (Root, _moduleInterface) = database.Module.Name switch
         {
             "Identity" => ((IModuleCompositionRoot)_identity, typeof(IIdentityModule)),
@@ -141,6 +145,9 @@ public sealed class SqlModule : IAsyncDisposable
         await _identity.DisposeAsync();
         await Database.DisposeAsync();
     }
+
+    // the module of the test finds the SQL Server in the configuration
+    private Action<DbContextOptionsBuilder>? MemoryUnlessTested(string module) => Database.Module.Name == module ? null : InMemoryDatabase.Create();
 
     private IModule ModuleOf(AsyncServiceScope scope) => (IModule)scope.ServiceProvider.GetRequiredService(_moduleInterface);
 

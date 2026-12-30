@@ -26,8 +26,7 @@ public sealed class ModuleContexts : IAsyncDisposable
     }
 
     private static DbContextOptions Options(IConfiguration configuration, string module) =>
-        MigrationDatabases.SqlServerOptions(ModuleConnectionStrings.Of(configuration, module)
-            ?? throw new InvalidOperationException("No ConnectionStrings:Dara"));
+        MigrationDatabases.SqlServerOptions(ModuleConnectionStrings.Of(configuration, module));
 
     public async ValueTask DisposeAsync()
     {

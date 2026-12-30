@@ -30,12 +30,12 @@ public sealed record HostModules(
             new InMemoryEventBus(),
             connections,
             files,
-            new IdentityCompositionRoot(),
+            new IdentityCompositionRoot { Database = InMemoryDatabase.Create() },
             model is null
-                ? new GroupsCompositionRoot(connections)
-                : new GroupsCompositionRoot(connections, [model], new ExecutionPlanGeneratorOptions()),
-            new PluginsCompositionRoot { StorageHandlers = [files] },
-            new AuthorizationCompositionRoot());
+                ? new GroupsCompositionRoot(connections) { Database = InMemoryDatabase.Create() }
+                : new GroupsCompositionRoot(connections, [model], new ExecutionPlanGeneratorOptions()) { Database = InMemoryDatabase.Create() },
+            new PluginsCompositionRoot { Database = InMemoryDatabase.Create(), StorageHandlers = [files] },
+            new AuthorizationCompositionRoot { Database = InMemoryDatabase.Create() });
     }
 
     // the same modules with their state for the next host

@@ -22,7 +22,7 @@ public class UserEntityTypeConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.NormalizedEmail).HasMaxLength(EmailMustHaveValidFormatRule.MaxLength).IsRequired();
         builder.Property(u => u.PasswordHash).IsRequired();
 
-        // a relational provider keeps both unique; the in-memory one does not, so the domain checks them too
+        // the domain asks first and answers with a reason; the indexes stop two registrations at the same moment
         builder.HasIndex(u => u.Login).IsUnique();
         builder.HasIndex(u => u.NormalizedEmail).IsUnique();
 
