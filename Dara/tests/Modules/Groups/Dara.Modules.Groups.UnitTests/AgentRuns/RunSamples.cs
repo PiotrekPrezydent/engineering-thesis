@@ -82,7 +82,7 @@ internal sealed class RunSamples
     // the device answers and the end of the call reaches the run
     public static void Complete(AgentRun run, MemberToolCall call, string? resultJson)
     {
-        call.Complete(call.MemberId, true, resultJson, null, Now);
+        call.Complete(call.MemberId, [call.MemberId], true, resultJson, null, Now);
         End(run, call);
     }
 

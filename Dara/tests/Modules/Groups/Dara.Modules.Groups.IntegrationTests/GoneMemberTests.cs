@@ -1,10 +1,15 @@
+using Dara.Modules.Groups.Application.Groups.Commands.DeleteGroup;
 using Dara.Modules.Groups.Application.Groups.Commands.LeaveGroup;
 using Dara.Modules.Groups.Application.Groups.Commands.RemoveMember;
+using Dara.Modules.Groups.Application.MemberToolCalls.Commands.RejectToolCall;
+using Dara.Modules.Groups.Application.MemberToolCalls.Commands.ReportToolCallResult;
 using Dara.Modules.Groups.Application.MemberToolCalls.Commands.RequestMemberToolCall;
 using Dara.Modules.Groups.Domain.GroupMessages;
+using Dara.Modules.Groups.Domain.MemberToolCalls.Rules;
 using Dara.Modules.Groups.Integration.AgentRuns;
 using Dara.Modules.Groups.Integration.MemberToolCalls;
 using static Dara.Modules.Groups.IntegrationTests.Fakes.ScriptedPlanningChatClient;
+using static Dara.Testing.BusinessRuleAssert;
 
 namespace Dara.Modules.Groups.IntegrationTests;
 
@@ -40,6 +45,49 @@ public class GoneMemberTests
 
         await run.AssertStoppedAsync(call);
         Assert.Contains(LaptopIsGone, (await run.GetAsync()).FailureReason);
+    }
+
+    // the call is taken back a moment later, until then a device that connects again finds nothing to run
+    [Theory]
+    [InlineData("removed")]
+    [InlineData("left")]
+    [InlineData("group deleted")]
+    public async Task CallNotYetTakenBackIsNeitherGivenToTheDeviceNorAnswered(string reason)
+    {
+        await using var run = await PlannedRun.CreateAsync();
+        await run.ApproveAsync();
+        var call = await run.WaitForCallAsync(run.LaptopId, "Camera.TakePhoto");
+        await run.Host.WaitForEmptyQueuesAsync();
+        await run.Host.StopWorkersAsync();
+
+        await (reason == "group deleted"
+            ? run.Host.ExecuteAsync(new DeleteGroupCommand(run.Scenario.GroupId))
+            : RemoveLaptopAsync(run.Host, run.Scenario, removed: reason == "removed"));
+
+        Assert.Empty(await run.GetInboxAsync(run.LaptopId));
+        await AssertBrokenAsync<ExecutorMustBeInGroupRule>(() =>
+            run.Host.ExecuteAsync(new ReportToolCallResultCommand(call.ToolCallId, run.LaptopId, true, "\"photo-bytes\"", null)));
+        await AssertBrokenAsync<ExecutorMustBeInGroupRule>(() =>
+            run.Host.ExecuteAsync(new RejectToolCallCommand(call.ToolCallId, run.LaptopId, "no camera")));
+        Assert.Equal("Waiting", (await run.GetCallAsync(call.ToolCallId)).Status);
+    }
+
+    // back in the group before its call was taken back: the run goes on, so the device has to get the call again
+    [Fact]
+    public async Task DeviceThatIsBackInTheGroupFinishesItsCall()
+    {
+        await using var run = await PlannedRun.CreateAsync();
+        await run.ApproveAsync();
+        await run.WaitForCallAsync(run.LaptopId, "Camera.TakePhoto");
+        await run.Host.WaitForEmptyQueuesAsync();
+        await run.Host.StopWorkersAsync();
+
+        await RemoveLaptopAsync(run.Host, run.Scenario, removed: true);
+        await run.Scenario.JoinAsync(run.Host, run.LaptopId);
+
+        var call = Assert.Single(await run.GetInboxAsync(run.LaptopId));
+        await run.Host.ExecuteAsync(new ReportToolCallResultCommand(call.ToolCallId, run.LaptopId, true, "\"photo-bytes\"", null));
+        Assert.Equal("Completed", (await run.GetCallAsync(call.ToolCallId)).Status);
     }
 
     [Theory]

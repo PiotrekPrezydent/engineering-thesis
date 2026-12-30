@@ -54,8 +54,8 @@ public static class ToolCallEndpoints
         return TypedResults.Ok(call.ToResponse());
     }
 
-    // a call that no longer waits (rejected, timed out, cancelled, a second result) 409 tool_call_not_awaiting; a result
-    // that is no json or is outside ToolCallResultLimits 400 invalid_tool_call_result
+    // a call that no longer waits (rejected, timed out, cancelled, a second result) or whose group the device is gone from 409
+    // tool_call_not_awaiting; a result that is no json or is outside ToolCallResultLimits 400 invalid_tool_call_result
     private static async Task<NoContent> ReportToolCallResultAsync(Guid toolCallId,
         ReportToolCallResultRequest request, ActingClient acting, IGroupsModule groups)
     {

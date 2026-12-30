@@ -40,6 +40,7 @@ public static class GroupsProblems
             .Rule<AgentRunMustBeInStatusRule>(StatusCodes.Status409Conflict, CommonErrorCodes.Conflict)
             .Rule<PlanMustHaveNoStepInProgressRule>(StatusCodes.Status409Conflict, CommonErrorCodes.Conflict)
             .Rule<ToolCallMustBeWaitingRule>(StatusCodes.Status409Conflict, GroupsErrorCodes.ToolCallNotAwaiting)
+            .Rule<ExecutorMustBeInGroupRule>(StatusCodes.Status409Conflict, GroupsErrorCodes.ToolCallNotAwaiting)
             .Rule<ToolCallResultMustNotBeTooLargeRule>(StatusCodes.Status400BadRequest, GroupsErrorCodes.InvalidToolCallResult)
             .Rule<ToolCallResultMustBeJsonRule>(StatusCodes.Status400BadRequest, GroupsErrorCodes.InvalidToolCallResult)
             .Rule<ToolCallReasonMustNotBeTooLongRule>(StatusCodes.Status400BadRequest, GroupsErrorCodes.InvalidToolCallResult)

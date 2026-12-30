@@ -1,4 +1,6 @@
 using Dara.BuildingBlocks.Application.Commands;
+using Dara.BuildingBlocks.Application.DataAccess;
+using Dara.Modules.Groups.Application.Groups;
 using Dara.Modules.Groups.Domain.Members;
 using Dara.Modules.Groups.Domain.MemberToolCalls;
 
@@ -8,18 +10,21 @@ namespace Dara.Modules.Groups.Application.MemberToolCalls.Commands.ReportToolCal
 public class ReportToolCallResultCommandHandler : ICommandHandler<ReportToolCallResultCommand>
 {
     private readonly IMemberToolCallRepository _repository;
+    private readonly IReadModel _readModel;
     private readonly TimeProvider _timeProvider;
 
-    public ReportToolCallResultCommandHandler(IMemberToolCallRepository repository, TimeProvider timeProvider)
+    public ReportToolCallResultCommandHandler(IMemberToolCallRepository repository, IReadModel readModel, TimeProvider timeProvider)
     {
         _repository = repository;
+        _readModel = readModel;
         _timeProvider = timeProvider;
     }
 
     public async Task HandleAsync(ReportToolCallResultCommand command)
     {
         var toolCall = await _repository.GetByIdAsync(new MemberToolCallId(command.ToolCallId));
-        toolCall.Complete(new MemberId(command.ExecutorId), command.Succeeded, command.ResultJson, command.Error,
+        var memberIds = await _readModel.FindMemberIdsAsync(toolCall.GroupId);
+        toolCall.Complete(new MemberId(command.ExecutorId), memberIds ?? [], command.Succeeded, command.ResultJson, command.Error,
             _timeProvider.GetUtcNow().UtcDateTime);
     }
 }

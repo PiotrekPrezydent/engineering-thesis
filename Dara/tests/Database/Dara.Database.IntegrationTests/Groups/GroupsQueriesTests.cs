@@ -197,7 +197,7 @@ public class GroupsQueriesTests(LocalDbInstance server)
                 var saved = await services.GetRequiredService<IAgentRunRepository>().GetByIdAsync(run.Id);
                 var call = saved.RequestStep(saved.Plan!.NextStep!.ToolCallId, new Dictionary<MemberToolCallId, string>(), Now)!;
                 if (i == 3)
-                    call.Complete(home.Phone.Id, true, "87", null, Now);
+                    call.Complete(home.Phone.Id, [home.Phone.Id], true, "87", null, Now);
                 calls.Add(call);
                 await services.GetRequiredService<IMemberToolCallRepository>().AddAsync(call);
             });
@@ -212,6 +212,9 @@ public class GroupsQueriesTests(LocalDbInstance server)
 
         Assert.Equal(new[] { 2, 0, 1 }.Select(i => calls[i].Id.Value), assigned.Select(c => c.ToolCallId));
         Assert.Equal(new[] { 2, 0 }.Select(i => calls[i].Id.Value), overdue.Select(c => c.ToolCallId));
+
+        await module.Database.ExecuteAsync("UPDATE Groups SET MemberIds = '[]' WHERE Id = @id", ("@id", home.Group.Id.Value));
+        Assert.Empty(await module.QueryAsync<GetAssignedToolCallsQuery, List<AssignedToolCallDto>>(new GetAssignedToolCallsQuery(home.Phone.Id.Value)));
     }
 
     private static Task SetTimeAsync(SqlModule module, GroupMessage message, DateTime time) =>

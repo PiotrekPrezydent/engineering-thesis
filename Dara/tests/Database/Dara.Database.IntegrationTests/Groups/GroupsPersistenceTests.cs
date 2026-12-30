@@ -227,7 +227,7 @@ public class GroupsPersistenceTests(LocalDbInstance server)
             var call = await new MemberToolCallRepository(context).GetByIdAsync(callId);
             Assert.True(call.IsWaiting);
             Assert.Equal(new CalledTool(Files, GetLevel.MethodKey, GetLevel.Returns), call.Tool);
-            call.Complete(phoneId, true, "87", null, Now.AddMinutes(4));
+            call.Complete(phoneId, [phoneId], true, "87", null, Now.AddMinutes(4));
             (await new AgentRunRepository(context).GetByIdAsync(runId)).Abort("the group was deleted", Now.AddMinutes(5));
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }

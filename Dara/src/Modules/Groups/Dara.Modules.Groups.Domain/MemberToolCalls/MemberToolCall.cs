@@ -65,10 +65,10 @@ public class MemberToolCall : Entity, IAggregateRoot
         return new MemberToolCall(id, groupId, memberId, agentRunId, tool, arguments, now);
     }
 
-    // the executor ran the method
-    public void Complete(MemberId executorId, bool succeeded, string? resultJson, string? error, DateTime now)
+    // the executor ran the method; memberIds: who is in the group now
+    public void Complete(MemberId executorId, IReadOnlyCollection<MemberId> memberIds, bool succeeded, string? resultJson, string? error, DateTime now)
     {
-        CheckAnswer(executorId);
+        CheckAnswer(executorId, memberIds);
         CheckRule(new ToolCallResultMustNotBeTooLargeRule(resultJson));
         CheckRule(new ToolCallResultMustBeJsonRule(resultJson));
         CheckRule(new ToolCallReasonMustNotBeTooLongRule(error));
@@ -95,9 +95,9 @@ public class MemberToolCall : Entity, IAggregateRoot
     }
 
     // the executor ran nothing, for example the method was disabled in the meantime
-    public void Reject(MemberId executorId, string reason, DateTime now)
+    public void Reject(MemberId executorId, IReadOnlyCollection<MemberId> memberIds, string reason, DateTime now)
     {
-        CheckAnswer(executorId);
+        CheckAnswer(executorId, memberIds);
         CheckRule(new ToolCallReasonMustNotBeTooLongRule(reason));
 
         End(MemberToolCallStatus.Rejected, ReasonOrUnknown(reason), now);
@@ -119,10 +119,11 @@ public class MemberToolCall : Entity, IAggregateRoot
     }
 
     // the executor goes first, another client learns nothing about the call
-    private void CheckAnswer(MemberId executorId)
+    private void CheckAnswer(MemberId executorId, IReadOnlyCollection<MemberId> memberIds)
     {
         CheckRule(new OnlyExecutorCanAnswerToolCallRule(MemberId, executorId));
         CheckRule(new ToolCallMustBeWaitingRule(Status));
+        CheckRule(new ExecutorMustBeInGroupRule(executorId, memberIds));
     }
 
     private void End(MemberToolCallStatus status, string? reason, DateTime now)

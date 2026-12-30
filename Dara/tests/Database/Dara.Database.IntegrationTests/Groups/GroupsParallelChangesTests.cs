@@ -75,7 +75,7 @@ public class GroupsParallelChangesTests(LocalDbInstance server)
         await module.SaveAsync(services => RequestStepAsync(services, run.Id));
 
         var refused = await module.RaceAsync(
-            async services => (await services.GetRequiredService<IMemberToolCallRepository>().GetByIdAsync(callId)).Complete(home.Phone.Id, true, "87", null, Now),
+            async services => (await services.GetRequiredService<IMemberToolCallRepository>().GetByIdAsync(callId)).Complete(home.Phone.Id, [home.Phone.Id], true, "87", null, Now),
             async services => (await services.GetRequiredService<IMemberToolCallRepository>().GetByIdAsync(callId)).TimeOut(Now));
 
         Assert.IsType<ConcurrencyConflictException>(refused);

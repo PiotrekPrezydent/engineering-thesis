@@ -1,4 +1,6 @@
 using Dara.BuildingBlocks.Application.Commands;
+using Dara.BuildingBlocks.Application.DataAccess;
+using Dara.Modules.Groups.Application.Groups;
 using Dara.Modules.Groups.Domain.Members;
 using Dara.Modules.Groups.Domain.MemberToolCalls;
 
@@ -8,17 +10,20 @@ namespace Dara.Modules.Groups.Application.MemberToolCalls.Commands.RejectToolCal
 public class RejectToolCallCommandHandler : ICommandHandler<RejectToolCallCommand>
 {
     private readonly IMemberToolCallRepository _repository;
+    private readonly IReadModel _readModel;
     private readonly TimeProvider _timeProvider;
 
-    public RejectToolCallCommandHandler(IMemberToolCallRepository repository, TimeProvider timeProvider)
+    public RejectToolCallCommandHandler(IMemberToolCallRepository repository, IReadModel readModel, TimeProvider timeProvider)
     {
         _repository = repository;
+        _readModel = readModel;
         _timeProvider = timeProvider;
     }
 
     public async Task HandleAsync(RejectToolCallCommand command)
     {
         var toolCall = await _repository.GetByIdAsync(new MemberToolCallId(command.ToolCallId));
-        toolCall.Reject(new MemberId(command.ExecutorId), command.Reason, _timeProvider.GetUtcNow().UtcDateTime);
+        var memberIds = await _readModel.FindMemberIdsAsync(toolCall.GroupId);
+        toolCall.Reject(new MemberId(command.ExecutorId), memberIds ?? [], command.Reason, _timeProvider.GetUtcNow().UtcDateTime);
     }
 }
