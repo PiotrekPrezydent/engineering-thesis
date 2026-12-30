@@ -16,7 +16,7 @@ public class OutboxMessageProcessor : EventMessageProcessor<OutboxMessage>
     private readonly OutboxMessageContext _messageContext;
 
     public OutboxMessageProcessor(DbContext context, IHandlersResolver handlersResolver, IOutboxMessagesTypeMapper typeMapper,
-        OutboxMessageContext messageContext, ModuleMessagingConfiguration options, TimeProvider timeProvider, ILogger<OutboxMessageProcessor> logger)
+        OutboxMessageContext messageContext, ModuleMessagingOptions options, TimeProvider timeProvider, ILogger<OutboxMessageProcessor> logger)
         : base(context, options, timeProvider, logger)
     {
         _handlersResolver = handlersResolver;

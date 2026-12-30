@@ -85,7 +85,7 @@ flowchart TB
 | `src/Modules` | moduły `Identity` (konta i urządzenia), `Authorization` (uprawnienia), `Groups` (grupy, agent, plany), `Plugins` (wtyczki, wydania, instalacje) |
 | `src/BuildingBlocks` | wspólne części modułów: warstwy, kolejki wiadomości, kontrola dostępu |
 | `src/Clients` | `Dara.Clients.Sdk` (biblioteka kliencka), `Dara.Clients.Cli` (klient konsolowy), `Dara.Clients.Web` (panel) |
-| `src/Shared` | `Dara.Contracts` (kontrakty HTTP i huba) i `Dara.Analyzers` (generatory kodu) |
+| `src/Shared` | `Dara.Contracts` (kontrakty HTTP i huba) |
 | `plugins` | 19 przykładowych wtyczek |
 | `tests` | testy jednostkowe i integracyjne, także na prawdziwym SQL Server LocalDB |
 | `tools` | `Dara.DevTools` (uruchamianie środowiska), `Dara.MigrationService` (migracje i dane startowe), `Dara.Measurements` (pomiary do pracy) |

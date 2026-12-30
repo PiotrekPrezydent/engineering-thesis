@@ -14,12 +14,12 @@ public sealed class EventMessageWorker<TMessage> : BackgroundService where TMess
 {
     private readonly QueueSignal<TMessage> _signal;
     private readonly IModuleCompositionRoot _compositionRoot;
-    private readonly ModuleMessagingConfiguration _options;
+    private readonly ModuleMessagingOptions _options;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<EventMessageWorker<TMessage>> _logger;
     private readonly UnrecordedFailures _unrecorded;
 
-    public EventMessageWorker(QueueSignal<TMessage> signal, IModuleCompositionRoot compositionRoot, ModuleMessagingConfiguration options, TimeProvider timeProvider, ILogger<EventMessageWorker<TMessage>> logger)
+    public EventMessageWorker(QueueSignal<TMessage> signal, IModuleCompositionRoot compositionRoot, ModuleMessagingOptions options, TimeProvider timeProvider, ILogger<EventMessageWorker<TMessage>> logger)
     {
         _signal = signal;
         _compositionRoot = compositionRoot;

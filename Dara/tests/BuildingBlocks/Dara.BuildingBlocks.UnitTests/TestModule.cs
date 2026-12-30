@@ -38,12 +38,12 @@ namespace Dara.BuildingBlocks.UnitTests;
 // the internal commands, outbox and inbox services and test handlers driven by the Probe
 public sealed class TestModule : IModuleCompositionRoot, IAsyncDisposable
 {
-    // a new instance each time, so a test can change it; a worker that misses a signal or the time of a retry sleeps longer
-    // than a test waits
-    public static ModuleMessagingConfiguration FastOptions => ModuleMessagingConfiguration.GetBuilder()
-        .WithIdleTimeout(TimeSpan.FromMinutes(5))
-        .WithRetry(new RetryPolicy(TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(100)))
-        .Build();
+    // a worker that misses a signal or the time of a retry sleeps longer than a test waits
+    public static ModuleMessagingOptions FastOptions => new()
+    {
+        IdleTimeout = TimeSpan.FromMinutes(5),
+        Retry = new RetryPolicy(TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(100))
+    };
 
     public string ModuleName => "Test";
 
@@ -52,7 +52,7 @@ public sealed class TestModule : IModuleCompositionRoot, IAsyncDisposable
 
     public Probe Probe { get; }
 
-    public TestModule(ModuleMessagingConfiguration? options = null, Action<IServiceCollection>? configure = null, TimeProvider? clock = null)
+    public TestModule(ModuleMessagingOptions? options = null, Action<IServiceCollection>? configure = null, TimeProvider? clock = null)
     {
         var services = new ServiceCollection();
         var database = InMemoryDatabase.Create();

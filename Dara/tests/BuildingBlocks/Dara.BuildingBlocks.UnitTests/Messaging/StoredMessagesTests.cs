@@ -26,10 +26,7 @@ public abstract class StoredMessagesTests<TMessage> where TMessage : RetryableMe
     protected static TestModule NewModule(TimeProvider? clock = null, RetryPolicy? retry = null, int? batchSize = null)
     {
         var options = TestModule.FastOptions;
-        if (retry != null)
-            options.Retry = retry;
-        if (batchSize != null)
-            options.BatchSize = batchSize.Value;
+        options = options with { Retry = retry ?? options.Retry, BatchSize = batchSize ?? options.BatchSize };
 
         return new TestModule(options, services =>
         {

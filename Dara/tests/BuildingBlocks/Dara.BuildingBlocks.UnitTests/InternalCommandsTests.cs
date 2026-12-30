@@ -38,10 +38,12 @@ public class InternalCommandsTests
     {
         var clock = new FakeTimeProvider(Now);
         var delay = TimeSpan.FromMinutes(1);
-        var options = TestModule.FastOptions;
-        options.Retry = new RetryPolicy(delay, TimeSpan.FromMinutes(5));
-        // one at a time, so a later command starts after the failure of the first one is handled
-        options.InternalCommandsParallelism = 1;
+        var options = TestModule.FastOptions with
+        {
+            Retry = new RetryPolicy(delay, TimeSpan.FromMinutes(5)),
+            // one at a time, so a later command starts after the failure of the first one is handled
+            InternalCommandsParallelism = 1
+        };
         await using var module = new TestModule(options, clock: clock);
         module.Probe.FailureRecordsLost = true;
         module.Probe.FailFirst("failed", 1);
@@ -223,9 +225,7 @@ public class InternalCommandsTests
     [InlineData(2)]
     public async Task ModuleRunsNoMoreCommandsAtOnceThanItsLimit(int limit)
     {
-        var options = TestModule.FastOptions;
-        options.InternalCommandsParallelism = limit;
-        await using var module = new TestModule(options);
+        await using var module = new TestModule(TestModule.FastOptions with { InternalCommandsParallelism = limit });
         string[] names = ["a", "b", "c", "d", "e", "f"];
         foreach (var name in names)
             module.Probe.Hold(name);
@@ -246,9 +246,8 @@ public class InternalCommandsTests
     [Fact]
     public async Task GroupRunsNoMoreCommandsAtOnceThanItsLimit()
     {
-        var options = TestModule.FastOptions;
-        options.ConcurrencyLimits = new Dictionary<string, int> { ["plan-generation"] = 2 };
-        await using var module = new TestModule(options);
+        var limits = new Dictionary<string, int> { ["plan-generation"] = 2 };
+        await using var module = new TestModule(TestModule.FastOptions with { ConcurrencyLimits = limits });
         string[] names = ["a", "b", "c"];
         foreach (var name in names)
             module.Probe.Hold(name);
@@ -338,10 +337,8 @@ public class InternalCommandsTests
         await module.WaitUntilProcessedAsync("queued now");
     }
 
-    private static ModuleMessagingConfiguration WithAttempts(int maxAttempts)
+    private static ModuleMessagingOptions WithAttempts(int maxAttempts) => TestModule.FastOptions with
     {
-        var options = TestModule.FastOptions;
-        options.Retry = new RetryPolicy(TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(100), maxAttempts);
-        return options;
-    }
+        Retry = new RetryPolicy(TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(100), maxAttempts)
+    };
 }

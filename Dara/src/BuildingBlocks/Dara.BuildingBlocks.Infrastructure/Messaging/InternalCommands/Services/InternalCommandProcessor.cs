@@ -21,11 +21,11 @@ public class InternalCommandProcessor : IInternalCommandProcessor
     private readonly IInternalCommandsTypeMapper _typeMapper;
     private readonly ICommandExecutor _commandExecutor;
     private readonly CommandCancellation _cancellation;
-    private readonly ModuleMessagingConfiguration _options;
+    private readonly ModuleMessagingOptions _options;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<InternalCommandProcessor> _logger;
 
-    public InternalCommandProcessor(DbContext context, IInternalCommandRepository repository, IInternalCommandsTypeMapper typeMapper, ICommandExecutor commandExecutor, CommandCancellation cancellation, ModuleMessagingConfiguration options, TimeProvider timeProvider, ILogger<InternalCommandProcessor> logger)
+    public InternalCommandProcessor(DbContext context, IInternalCommandRepository repository, IInternalCommandsTypeMapper typeMapper, ICommandExecutor commandExecutor, CommandCancellation cancellation, ModuleMessagingOptions options, TimeProvider timeProvider, ILogger<InternalCommandProcessor> logger)
     {
         _context = context;
         _repository = repository;

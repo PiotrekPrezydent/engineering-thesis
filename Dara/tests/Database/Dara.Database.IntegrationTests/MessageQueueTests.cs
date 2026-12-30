@@ -110,7 +110,7 @@ public class MessageQueueTests(LocalDbInstance server)
     private static async Task<ProcessedMessagesCleaner> StartCleanerAsync(SqlModule module, TimeProvider clock)
     {
         using var scope = module.Root.CreateScope();
-        var cleaner = new ProcessedMessagesCleaner(module.Root, scope.ServiceProvider.GetRequiredService<ModuleMessagingConfiguration>(), clock,
+        var cleaner = new ProcessedMessagesCleaner(module.Root, scope.ServiceProvider.GetRequiredService<ModuleMessagingOptions>(), clock,
             NullLogger<ProcessedMessagesCleaner>.Instance);
         await cleaner.StartAsync(TestContext.Current.CancellationToken);
         return cleaner;

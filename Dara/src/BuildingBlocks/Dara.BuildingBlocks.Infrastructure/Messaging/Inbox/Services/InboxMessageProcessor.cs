@@ -15,7 +15,7 @@ public class InboxMessageProcessor : EventMessageProcessor<InboxMessage>
     private readonly IInboxMessagesTypeMapper _typeMapper;
 
     public InboxMessageProcessor(DbContext context, IHandlersResolver handlersResolver, IInboxMessagesTypeMapper typeMapper,
-        ModuleMessagingConfiguration options, TimeProvider timeProvider, ILogger<InboxMessageProcessor> logger)
+        ModuleMessagingOptions options, TimeProvider timeProvider, ILogger<InboxMessageProcessor> logger)
         : base(context, options, timeProvider, logger)
     {
         _handlersResolver = handlersResolver;

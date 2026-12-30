@@ -1,13 +1,7 @@
 using Dara.BuildingBlocks.Application.AccessControl;
-using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
-using Dara.BuildingBlocks.Infrastructure.Common.Types;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
-using Dara.BuildingBlocks.Infrastructure.Configuration.DataAccess;
-using Dara.BuildingBlocks.Infrastructure.Configuration.Mediation;
-using Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
-using Dara.BuildingBlocks.Infrastructure.Configuration.Processing;
-using Dara.BuildingBlocks.Infrastructure.Configuration.References;
 using Dara.BuildingBlocks.Infrastructure.Outbound;
+using Dara.BuildingBlocks.Infrastructure.Processing.Commands;
 using Dara.BuildingBlocks.Infrastructure.Secrets;
 using Dara.Modules.Plugins.Application;
 using Dara.Modules.Plugins.Application.AccessControl;
@@ -20,48 +14,19 @@ using Dara.Modules.Plugins.Infrastructure.Persistence;
 using Dara.Modules.Plugins.Infrastructure.Releases;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using static Dara.Modules.Plugins.Application.AccessControl.PluginsAuth.Permissions;
 using static Dara.Modules.Plugins.Application.AccessControl.PluginsAuth.Relations;
 
 namespace Dara.Modules.Plugins.Infrastructure;
 
-public class PluginsCompositionRoot : ModuleCompositionRootBase
+public class PluginsCompositionRoot : ModuleCompositionRootBase<IPluginsModule, PluginsModule, PluginsContext>
 {
     // one handler per type of file storage server; null: the supported ones, tests give a handler in memory
     public IReadOnlyList<IFileStorageHandler>? StorageHandlers { get; init; }
 
     public override string ModuleName => "Plugins";
-
-    protected override void ConfigureReferences(ModuleReferencesConfiguration.ModuleReferencesConfigurationBuilder builder)
-    {
-        builder
-            .WithApplicationAssembly(IPluginsModule.ContainingAssembly)
-            .WithInfrastructureAssembly(PluginsModule.ContainingAssembly)
-            .WithDeclaredModuleInterface(IPluginsModule.AsTypeKey)
-            .WithCompositionRoot(this);
-    }
-
-    protected override void ConfigureDataAccess(ModuleDataAccessConfiguration.ModuleDataAccessConfigurationBuilder builder)
-    {
-        AddStandardDataAccess<PluginsContext>(builder);
-    }
-
-    protected override void ConfigureMediation(ModuleMediationConfiguration.ModuleMediationConfigurationBuilder builder)
-    {
-        AddStandardMediation(builder);
-    }
-
-    protected override void ConfigureProcessing(ModuleProcessingConfiguration.ModuleProcessingConfigurationBuilder builder)
-    {
-        builder
-            .WithCommandExecutor(ITypeKey<UnusedFileCleaningCommandExecutor>.Instance);
-    }
-
-    protected override void ConfigureMessaging(ModuleMessagingConfiguration.ModuleMessagingConfigurationBuilder builder)
-    {
-        AddStandardMessaging<PluginsContext>(builder);
-    }
 
     protected override void ConfigureRelations(IRelationGraphBuilder graphBuilder)
     {
@@ -102,6 +67,7 @@ public class PluginsCompositionRoot : ModuleCompositionRootBase
 
     protected override void ConfigureServices(IServiceCollection services)
     {
+        services.Replace(ServiceDescriptor.Scoped<ICommandExecutor, UnusedFileCleaningCommandExecutor>());
         services.AddSingleton(ModuleSection.Get<PluginsOptions>() ?? new PluginsOptions());
         services.AddOutbound(ModuleSection);
         services.AddSecretProtection(Configuration);

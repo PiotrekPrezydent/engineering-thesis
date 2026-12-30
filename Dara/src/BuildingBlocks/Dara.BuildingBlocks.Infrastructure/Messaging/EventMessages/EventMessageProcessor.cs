@@ -7,11 +7,11 @@ namespace Dara.BuildingBlocks.Infrastructure.Messaging.EventMessages;
 public abstract class EventMessageProcessor<TMessage> : IEventMessageProcessor<TMessage> where TMessage : EventMessage
 {
     private readonly DbContext _context;
-    private readonly ModuleMessagingConfiguration _options;
+    private readonly ModuleMessagingOptions _options;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger _logger;
 
-    protected EventMessageProcessor(DbContext context, ModuleMessagingConfiguration options, TimeProvider timeProvider, ILogger logger)
+    protected EventMessageProcessor(DbContext context, ModuleMessagingOptions options, TimeProvider timeProvider, ILogger logger)
     {
         _context = context;
         _options = options;

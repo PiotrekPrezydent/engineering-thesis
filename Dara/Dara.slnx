@@ -70,7 +70,6 @@
     <File Path="scripts/update-solution.ps1" />
   </Folder>
   <Folder Name="/Shared/">
-    <Project Path="src/Shared/Dara.Analyzers/Dara.Analyzers.csproj" />
     <Project Path="src/Shared/Dara.Contracts/Dara.Contracts.csproj" />
   </Folder>
   <Folder Name="/Solution Items/">

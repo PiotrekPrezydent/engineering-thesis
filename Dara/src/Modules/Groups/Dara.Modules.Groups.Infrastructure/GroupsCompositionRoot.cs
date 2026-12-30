@@ -1,11 +1,6 @@
 using Dara.BuildingBlocks.Application.AccessControl;
-using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
-using Dara.BuildingBlocks.Infrastructure.Configuration.DataAccess;
-using Dara.BuildingBlocks.Infrastructure.Configuration.Mediation;
 using Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
-using Dara.BuildingBlocks.Infrastructure.Configuration.Processing;
-using Dara.BuildingBlocks.Infrastructure.Configuration.References;
 using Dara.BuildingBlocks.Infrastructure.Outbound;
 using Dara.BuildingBlocks.Infrastructure.Secrets;
 using Dara.Modules.Groups.Application;
@@ -27,7 +22,7 @@ using static Dara.Modules.Groups.Application.AccessControl.GroupsAuth.Relations;
 
 namespace Dara.Modules.Groups.Infrastructure;
 
-public class GroupsCompositionRoot : ModuleCompositionRootBase
+public class GroupsCompositionRoot : ModuleCompositionRootBase<IGroupsModule, GroupsModule, GroupsContext>
 {
     // calls of models wait for the network, so they never take every parallel internal command
     private const int ModelCallsConcurrencyLimit = 2;
@@ -53,36 +48,11 @@ public class GroupsCompositionRoot : ModuleCompositionRootBase
 
     public override string ModuleName => "Groups";
 
-    protected override void ConfigureReferences(ModuleReferencesConfiguration.ModuleReferencesConfigurationBuilder builder)
+    // Modules:Groups:Messaging:ConcurrencyLimits replaces the limit
+    protected override ModuleMessagingOptions DefaultMessaging => new()
     {
-        builder
-            .WithApplicationAssembly(IGroupsModule.ContainingAssembly)
-            .WithInfrastructureAssembly(GroupsModule.ContainingAssembly)
-            .WithDeclaredModuleInterface(IGroupsModule.AsTypeKey)
-            .WithCompositionRoot(this);
-    }
-
-    protected override void ConfigureDataAccess(ModuleDataAccessConfiguration.ModuleDataAccessConfigurationBuilder builder)
-    {
-        AddStandardDataAccess<GroupsContext>(builder);
-    }
-
-    protected override void ConfigureMediation(ModuleMediationConfiguration.ModuleMediationConfigurationBuilder builder)
-    {
-        AddStandardMediation(builder);
-    }
-
-    protected override void ConfigureProcessing(ModuleProcessingConfiguration.ModuleProcessingConfigurationBuilder builder)
-    {
-        AddStandardProcessing(builder);
-    }
-
-    // Modules:Groups:Messaging:ConcurrencyLimits replaces the default limit
-    protected override void ConfigureMessaging(ModuleMessagingConfiguration.ModuleMessagingConfigurationBuilder builder)
-    {
-        AddStandardMessaging<GroupsContext>(builder);
-        builder.WithConcurrencyLimits(new Dictionary<string, int> { [GenerateExecutionPlanCommand.ModelCallsConcurrencyGroup] = ModelCallsConcurrencyLimit });
-    }
+        ConcurrencyLimits = new Dictionary<string, int> { [GenerateExecutionPlanCommand.ModelCallsConcurrencyGroup] = ModelCallsConcurrencyLimit }
+    };
 
     // a member is only a subject; keys and configurations of the agent have no resource, routes use the user of identity
     protected override void ConfigureRelations(IRelationGraphBuilder graphBuilder)

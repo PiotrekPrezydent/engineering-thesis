@@ -19,10 +19,6 @@
       <ProjectReference Include="..\Dara.BuildingBlocks.Application\Dara.BuildingBlocks.Application.csproj" />
       <ProjectReference Include="..\Dara.BuildingBlocks.Domain\Dara.BuildingBlocks.Domain.csproj" />
       <ProjectReference Include="..\Dara.BuildingBlocks.Integration\Dara.BuildingBlocks.Integration.csproj" />
-
-        <ProjectReference Include="..\..\Shared\Dara.Analyzers\Dara.Analyzers.csproj"
-                          OutputItemType="Analyzer"
-                          ReferenceOutputAssembly="false" />
     </ItemGroup>
 
     <ItemGroup>

@@ -23,7 +23,7 @@ public class ProcessedMessagesCleaner : BackgroundService
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<ProcessedMessagesCleaner> _logger;
 
-    public ProcessedMessagesCleaner(IModuleCompositionRoot compositionRoot, ModuleMessagingConfiguration options, TimeProvider timeProvider, ILogger<ProcessedMessagesCleaner> logger)
+    public ProcessedMessagesCleaner(IModuleCompositionRoot compositionRoot, ModuleMessagingOptions options, TimeProvider timeProvider, ILogger<ProcessedMessagesCleaner> logger)
     {
         _compositionRoot = compositionRoot;
         _retention = options.Retention;
