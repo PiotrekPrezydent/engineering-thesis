@@ -31,7 +31,9 @@ public class RelationTuple : Entity, IAggregateRoot
     // inactive until it is added or granted
     public static RelationTuple Create(RelationGraph graph, string objectType, Guid objectId, string relation, SubjectReference subject)
     {
-        var tuple = new RelationTuple
+        CheckRule(new RelationMustBeDeclaredRule(graph, objectType, relation, subject));
+
+        return new RelationTuple
         {
             Id = new RelationTupleId(Guid.NewGuid()),
             ObjectType = objectType,
@@ -41,8 +43,6 @@ public class RelationTuple : Entity, IAggregateRoot
             SubjectId = subject.Id.ToString(),
             SubjectRelation = subject.Relation
         };
-        tuple.CheckRule(new RelationMustBeDeclaredRule(graph, objectType, relation, subject));
-        return tuple;
     }
 
     // by the module that owns the object

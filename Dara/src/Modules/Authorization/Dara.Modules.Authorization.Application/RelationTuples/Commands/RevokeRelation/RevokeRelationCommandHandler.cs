@@ -1,5 +1,4 @@
 using Dara.BuildingBlocks.Application.Commands;
-using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Authorization.Application.Access;
 using Dara.Modules.Authorization.Domain.RelationGraphs;
 using Dara.Modules.Authorization.Domain.RelationTuples;
@@ -28,21 +27,15 @@ public class RevokeRelationCommandHandler : ICommandHandler<RevokeRelationComman
         var relation = command.Relation.Value;
         var subject = new SubjectReference(command.SubjectType.Type.Value, command.SubjectId, command.SubjectType.UsersetRelation?.Value);
 
-        Check(new RelationMustBeDeclaredRule(_graph, objectType, relation, subject));
-        Check(new RelationMustBeGrantableRule(_graph, objectType, relation));
+        BusinessRules.Check(new RelationMustBeDeclaredRule(_graph, objectType, relation, subject));
+        BusinessRules.Check(new RelationMustBeGrantableRule(_graph, objectType, relation));
 
         var managesAccess = await new AccessEvaluator(_graph, _tupleReader).ManagesAccessAsync(command.CallerId, objectType, command.ObjectId, relation);
-        Check(new GranterMustManageAccessRule(managesAccess));
+        BusinessRules.Check(new GranterMustManageAccessRule(managesAccess));
 
         var tuple = await _tuples.FindAsync(objectType, command.ObjectId, relation, subject);
-        Check(new RelationMustBeEstablishedRule(tuple));
+        BusinessRules.Check(new RelationMustBeEstablishedRule(tuple));
 
         tuple!.Revoke(_graph, managesAccess);
-    }
-
-    private static void Check(IBusinessRule rule)
-    {
-        if (rule.IsBroken())
-            throw new BusinessRuleValidationException(rule);
     }
 }

@@ -10,9 +10,6 @@ public enum AuthError
     InvalidLoginCode,
     // the kind of a new client is not PluginHost or Basic
     InvalidClientKind,
-    // no client, or one of another account: the panel does not learn about clients of others
-    ClientNotFound,
-    ClientRevoked,
     RefreshInvalid,
     RefreshExpired,
     RefreshReused,

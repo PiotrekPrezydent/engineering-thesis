@@ -3,7 +3,6 @@ using Dara.Modules.Identity.Application.Clients.Commands.RevokeClient;
 using Dara.Modules.Identity.Application.Clients.Queries.Dtos;
 using Dara.Modules.Identity.Application.Clients.Queries.GetAccountClients;
 using Dara.Modules.Identity.Application.Clients.Queries.GetRecentlyRevokedClients;
-using Dara.Modules.Identity.Application.Results;
 using Dara.Modules.Identity.Application.Users.Queries.Dtos;
 using Dara.Modules.Identity.Application.Users.Queries.GetUser;
 using Dara.Modules.Identity.Domain.Clients.Rules;
@@ -29,7 +28,7 @@ public class ClientOwnershipTests
         {
             await AssertBrokenAsync<ClientMustBelongToUserRule>(() => host.ExecuteAsync(new RenameClientCommand(bob, clientId, "Bob's now")));
             await AssertBrokenAsync<ClientMustBelongToUserRule>(() => host.ExecuteAsync(new RevokeClientCommand(bob, clientId)));
-            Assert.Equal(AuthError.ClientNotFound, (await host.IssueLoginCodeAsync(bob, clientId)).Error);
+            await AssertBrokenAsync<ClientMustBelongToUserRule>(() => host.IssueLoginCodeAsync(bob, clientId));
         }
 
         Assert.Equal(before, await GetClientsAsync(host, alice));

@@ -1,4 +1,3 @@
-using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Identity.Domain.Clients.Events;
 using Dara.Modules.Identity.Domain.Clients.Kinds;
 using Dara.Modules.Identity.Domain.Clients.LoginCodes;
@@ -51,7 +50,7 @@ public class Client : Entity, IAggregateRoot
     public static Client Register(UserId userId, ClientKind kind, ClientDeviceType deviceType, string? name, int sameTypeCount, DateTime now)
     {
         var clientName = string.IsNullOrWhiteSpace(name) ? ClientDeviceTypeLabels.DefaultName(deviceType, sameTypeCount) : name.Trim();
-        CheckStaticRule(new ClientNameMustBeValidRule(clientName));
+        CheckRule(new ClientNameMustBeValidRule(clientName));
 
         return new Client(new ClientId(Guid.NewGuid()), userId, kind, isMain: false, clientName, deviceType, now);
     }
@@ -61,12 +60,6 @@ public class Client : Entity, IAggregateRoot
     public static Client CreateMain(ClientId mainClientId, UserId userId, string login, DateTime now)
     {
         return new Client(mainClientId, userId, ClientKind.Basic, isMain: true, login, ClientDeviceType.Other, now);
-    }
-
-    // a client of another account looks to the caller like an unknown one or breaks this rule
-    public void EnsureOwnedBy(UserId userId)
-    {
-        CheckRule(new ClientMustBelongToUserRule(UserId == userId));
     }
 
     // for a copy of the app of an existing client, e.g. on another computer; a new code replaces the previous one
@@ -131,12 +124,5 @@ public class Client : Entity, IAggregateRoot
     {
         CheckRule(new ClientMustNotBeMainRule(IsMain));
         CheckRule(new ClientMustNotBeRevokedRule(IsRevoked));
-    }
-
-    // the client does not exist yet when its name is checked, so the instance method of Entity does not fit
-    private static void CheckStaticRule(IBusinessRule rule)
-    {
-        if (rule.IsBroken())
-            throw new BusinessRuleValidationException(rule);
     }
 }

@@ -32,8 +32,7 @@ public class ClientCommandsTests
         var userId = await host.RegisterAsync("alice");
 
         var code = await host.CreateRegistrationCodeAsync(userId);
-        Assert.True(code.Succeeded);
-        Assert.Equal(8, code.Code!.Length);
+        Assert.Equal(8, code.Code.Length);
         Assert.All(code.Code, c => Assert.DoesNotContain(c.ToString(), "01ILO"));
         var codeHash = await host.ReadAsync(r => r.Query<User>().Single().ClientRegistrationCodes.Single().Hash);
         Assert.NotEqual(code.Code, codeHash);
@@ -63,8 +62,8 @@ public class ClientCommandsTests
         var userId = await host.RegisterAsync("alice");
         var code = await host.CreateRegistrationCodeAsync(userId);
 
-        Assert.True((await host.RegisterClientWithCodeAsync(code.Code!)).Succeeded);
-        Assert.Equal(AuthError.InvalidRegistrationCode, (await host.RegisterClientWithCodeAsync(code.Code!)).Error);
+        Assert.True((await host.RegisterClientWithCodeAsync(code.Code)).Succeeded);
+        Assert.Equal(AuthError.InvalidRegistrationCode, (await host.RegisterClientWithCodeAsync(code.Code)).Error);
         Assert.Equal(AuthError.InvalidRegistrationCode, (await host.RegisterClientWithCodeAsync("")).Error);
         Assert.Equal(AuthError.InvalidRegistrationCode, (await host.RegisterClientWithCodeAsync("ABCDEFGH")).Error);
     }
@@ -79,10 +78,10 @@ public class ClientCommandsTests
         Assert.Equal(host.Now.AddMinutes(10), used.ExpiresAt);
 
         host.Clock.Advance(TimeSpan.FromMinutes(10) - Moment);
-        Assert.True((await host.RegisterClientWithCodeAsync(used.Code!)).Succeeded);
+        Assert.True((await host.RegisterClientWithCodeAsync(used.Code)).Succeeded);
 
         host.Clock.Advance(Moment);
-        Assert.Equal(AuthError.InvalidRegistrationCode, (await host.RegisterClientWithCodeAsync(late.Code!)).Error);
+        Assert.Equal(AuthError.InvalidRegistrationCode, (await host.RegisterClientWithCodeAsync(late.Code)).Error);
     }
 
     [Fact]
@@ -93,8 +92,7 @@ public class ClientCommandsTests
         var registered = await host.RegisterClientAsync(userId);
 
         var code = await host.IssueLoginCodeAsync(userId, registered.ClientId);
-        Assert.True(code.Succeeded);
-        var signedIn = await host.SignInWithCodeAsync(code.Code!.ToLowerInvariant());
+        var signedIn = await host.SignInWithCodeAsync(code.Code.ToLowerInvariant());
 
         Assert.True(signedIn.Succeeded);
         Assert.Equal(registered.ClientId, signedIn.ClientId);
@@ -113,9 +111,9 @@ public class ClientCommandsTests
         var first = await host.IssueLoginCodeAsync(userId, client.ClientId);
         var second = await host.IssueLoginCodeAsync(userId, client.ClientId);
 
-        Assert.Equal(AuthError.InvalidLoginCode, (await host.SignInWithCodeAsync(first.Code!)).Error);
-        Assert.True((await host.SignInWithCodeAsync(second.Code!)).Succeeded);
-        Assert.Equal(AuthError.InvalidLoginCode, (await host.SignInWithCodeAsync(second.Code!)).Error);
+        Assert.Equal(AuthError.InvalidLoginCode, (await host.SignInWithCodeAsync(first.Code)).Error);
+        Assert.True((await host.SignInWithCodeAsync(second.Code)).Succeeded);
+        Assert.Equal(AuthError.InvalidLoginCode, (await host.SignInWithCodeAsync(second.Code)).Error);
         Assert.Equal(AuthError.InvalidLoginCode, (await host.SignInWithCodeAsync("")).Error);
     }
 
@@ -127,8 +125,8 @@ public class ClientCommandsTests
         var bobId = await host.RegisterAsync("bob");
         var alicesClient = await host.RegisterClientAsync(aliceId);
 
-        Assert.Equal(AuthError.ClientNotFound, (await host.IssueLoginCodeAsync(bobId, alicesClient.ClientId)).Error);
-        Assert.Equal(AuthError.ClientNotFound, (await host.IssueLoginCodeAsync(aliceId, Guid.NewGuid())).Error);
+        await AssertBrokenAsync<ClientMustBelongToUserRule>(() => host.IssueLoginCodeAsync(bobId, alicesClient.ClientId));
+        await AssertBrokenAsync<ClientMustBelongToUserRule>(() => host.IssueLoginCodeAsync(aliceId, Guid.NewGuid()));
     }
 
     [Fact]
@@ -143,10 +141,10 @@ public class ClientCommandsTests
         Assert.Equal(host.Now.AddMinutes(10), used.ExpiresAt);
 
         host.Clock.Advance(TimeSpan.FromMinutes(10) - Moment);
-        Assert.True((await host.SignInWithCodeAsync(used.Code!)).Succeeded);
+        Assert.True((await host.SignInWithCodeAsync(used.Code)).Succeeded);
 
         host.Clock.Advance(Moment);
-        Assert.Equal(AuthError.InvalidLoginCode, (await host.SignInWithCodeAsync(late.Code!)).Error);
+        Assert.Equal(AuthError.InvalidLoginCode, (await host.SignInWithCodeAsync(late.Code)).Error);
         Assert.True((await host.RefreshAsync(computer.RefreshToken!)).Succeeded);
     }
 
@@ -209,8 +207,8 @@ public class ClientCommandsTests
         await host.ExecuteAsync(new RevokeClientCommand(userId, client.ClientId));
 
         Assert.Equal(AuthError.RefreshRevoked, (await host.RefreshAsync(client.RefreshToken!)).Error);
-        Assert.Equal(AuthError.InvalidLoginCode, (await host.SignInWithCodeAsync(openCode.Code!)).Error);
-        Assert.Equal(AuthError.ClientRevoked, (await host.IssueLoginCodeAsync(userId, client.ClientId)).Error);
+        Assert.Equal(AuthError.InvalidLoginCode, (await host.SignInWithCodeAsync(openCode.Code)).Error);
+        await AssertBrokenAsync<ClientMustNotBeRevokedRule>(() => host.IssueLoginCodeAsync(userId, client.ClientId));
         await AssertBrokenAsync<ClientMustNotBeRevokedRule>(() =>
             host.ExecuteAsync(new RenameClientCommand(userId, client.ClientId, "Other")));
         Assert.NotNull(await host.ReadAsync(r => r.Query<UserSession>().Single(s => s.Mode == SessionMode.Tokens).RevokedAt));

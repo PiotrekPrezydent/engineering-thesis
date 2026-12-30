@@ -182,15 +182,6 @@ public class ClientTests
     }
 
     [Fact]
-    public void ClientOfAnotherAccountIsRefused()
-    {
-        var bobsClient = Register(userId: new UserId(Guid.NewGuid()));
-
-        AssertBroken<ClientMustBelongToUserRule>(() => bobsClient.EnsureOwnedBy(UserId));
-        bobsClient.EnsureOwnedBy(bobsClient.UserId);
-    }
-
-    [Fact]
     public void RevokedClientLosesItsCodeAndTakesNoChange()
     {
         var client = Register();

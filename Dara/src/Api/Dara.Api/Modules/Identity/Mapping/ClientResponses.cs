@@ -23,9 +23,8 @@ public static class ClientResponses
             connections.IsConnected(client.ClientId));
     }
 
-    // only for a result that succeeded
-    public static ClientCodeResponse ToResponse(this ClientCodeResult result)
+    public static ClientCodeResponse ToResponse(this ClientCode code)
     {
-        return new ClientCodeResponse(result.Code!, result.ExpiresAt!.Value);
+        return new ClientCodeResponse(code.Code, code.ExpiresAt);
     }
 }

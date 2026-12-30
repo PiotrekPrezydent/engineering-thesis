@@ -92,30 +92,20 @@ public static class ClientEndpoints
     }
 
     // a code for one new client of the account, shown once
-    private static async Task<Results<Ok<ClientCodeResponse>, ProblemHttpResult>> CreateRegistrationCodeAsync(ActingClient acting,
-        IIdentityModule identity)
+    private static async Task<Ok<ClientCodeResponse>> CreateRegistrationCodeAsync(ActingClient acting, IIdentityModule identity)
     {
-        var result = await identity.ExecuteCommandAsync<CreateClientRegistrationCodeCommand, ClientCodeResult>(
+        var code = await identity.ExecuteCommandAsync<CreateClientRegistrationCodeCommand, ClientCode>(
             new CreateClientRegistrationCodeCommand(acting.UserId));
 
-        return Code(result);
+        return TypedResults.Ok(code.ToResponse());
     }
 
     // a code for a new copy of the app of an existing client, shown once; the main client gets none (409 main_client)
-    private static async Task<Results<Ok<ClientCodeResponse>, ProblemHttpResult>> IssueLoginCodeAsync(Guid clientId, ActingClient acting,
-        IIdentityModule identity)
+    private static async Task<Ok<ClientCodeResponse>> IssueLoginCodeAsync(Guid clientId, ActingClient acting, IIdentityModule identity)
     {
-        var result = await identity.ExecuteCommandAsync<IssueClientLoginCodeCommand, ClientCodeResult>(
+        var code = await identity.ExecuteCommandAsync<IssueClientLoginCodeCommand, ClientCode>(
             new IssueClientLoginCodeCommand(acting.UserId, clientId));
 
-        return Code(result);
-    }
-
-    private static Results<Ok<ClientCodeResponse>, ProblemHttpResult> Code(ClientCodeResult result)
-    {
-        if (!result.Succeeded)
-            return result.Error!.Value.ToProblem();
-
-        return TypedResults.Ok(result.ToResponse());
+        return TypedResults.Ok(code.ToResponse());
     }
 }

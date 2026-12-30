@@ -1,4 +1,3 @@
-using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.Users.ClientRegistrationCodes;
 using Dara.Modules.Identity.Domain.Users.Passwords;
@@ -52,12 +51,11 @@ public class User : Entity, IAggregateRoot
         var trimmedEmail = (email ?? string.Empty).Trim();
 
         // format first, so the uniqueness checks never query with an invalid value
-        CheckRules(
-            new LoginMustHaveValidFormatRule(normalizedLogin),
-            new EmailMustHaveValidFormatRule(trimmedEmail),
-            new PasswordMustMeetPolicyRule(password),
-            new LoginMustBeUniqueRule(normalizedLogin, checker),
-            new EmailMustBeUniqueRule(NormalizeEmail(trimmedEmail), checker));
+        CheckRule(new LoginMustHaveValidFormatRule(normalizedLogin));
+        CheckRule(new EmailMustHaveValidFormatRule(trimmedEmail));
+        CheckRule(new PasswordMustMeetPolicyRule(password));
+        CheckRule(new LoginMustBeUniqueRule(normalizedLogin, checker));
+        CheckRule(new EmailMustBeUniqueRule(NormalizeEmail(trimmedEmail), checker));
 
         return new User(normalizedLogin, trimmedEmail, hasher.Hash(password), now);
     }
@@ -138,15 +136,5 @@ public class User : Entity, IAggregateRoot
     public static string NormalizeEmail(string? email)
     {
         return (email ?? string.Empty).Trim().ToUpperInvariant();
-    }
-
-    // the user does not exist yet when its rules are checked, so the instance method of Entity does not fit
-    private static void CheckRules(params IBusinessRule[] rules)
-    {
-        foreach (var rule in rules)
-        {
-            if (rule.IsBroken())
-                throw new BusinessRuleValidationException(rule);
-        }
     }
 }

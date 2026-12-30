@@ -1,4 +1,3 @@
-using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.Clients.Rules;
 using Dara.Modules.Identity.Domain.Users;
@@ -12,10 +11,8 @@ internal static class OwnedClient
     public static async Task<Client> GetAsync(this IClientRepository clients, Guid userId, Guid clientId)
     {
         var client = await clients.FindByIdAsync(new ClientId(clientId));
-        if (client == null)
-            throw new BusinessRuleValidationException(new ClientMustBelongToUserRule(false));
+        BusinessRules.Check(new ClientMustBelongToUserRule(client?.UserId == new UserId(userId)));
 
-        client.EnsureOwnedBy(new UserId(userId));
-        return client;
+        return client!;
     }
 }

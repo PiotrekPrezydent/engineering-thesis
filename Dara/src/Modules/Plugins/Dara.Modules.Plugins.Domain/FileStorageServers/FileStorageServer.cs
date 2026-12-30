@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Plugins.Domain.Common;
 using Dara.Modules.Plugins.Domain.FileStorageServers.Events;
 using Dara.Modules.Plugins.Domain.FileStorageServers.Rules;
@@ -79,9 +78,7 @@ public class FileStorageServer : Entity, IAggregateRoot
     // the plain credentials as they are encrypted; null when there are none
     public static string? ReadAuthConfig(string? authConfig)
     {
-        var rule = new StorageServerAuthConfigMustBeJsonObjectRule(authConfig);
-        if (rule.IsBroken())
-            throw new BusinessRuleValidationException(rule);
+        CheckRule(new StorageServerAuthConfigMustBeJsonObjectRule(authConfig));
 
         return string.IsNullOrWhiteSpace(authConfig) || authConfig.Trim() == EmptyAuthConfig ? null : authConfig.Trim();
     }

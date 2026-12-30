@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Dara.Api.Modules.Identity;
 
-// a refused sign-in, registration, refresh or code: a result of the module, not an exception, so the endpoint answers
+// a refused sign-in, registration or refresh: a result of the module, not an exception, so the endpoint answers
 // with it itself
 public static class AuthErrorProblems
 {
@@ -17,8 +17,6 @@ public static class AuthErrorProblems
             AuthError.InvalidRegistrationCode => Unauthorized(IdentityErrorCodes.InvalidRegistrationCode),
             AuthError.InvalidLoginCode => Unauthorized(IdentityErrorCodes.InvalidLoginCode),
             AuthError.InvalidClientKind => ApiProblems.BadRequest(IdentityErrorCodes.InvalidClientKind),
-            AuthError.ClientNotFound => ApiProblems.NotFound(IdentityErrorCodes.ClientNotFound),
-            AuthError.ClientRevoked => ApiProblems.Conflict(IdentityErrorCodes.ClientRevoked),
             AuthError.RefreshInvalid => Unauthorized(IdentityErrorCodes.RefreshInvalid),
             AuthError.RefreshExpired => Unauthorized(IdentityErrorCodes.RefreshExpired),
             AuthError.RefreshReused => Unauthorized(IdentityErrorCodes.RefreshReused),

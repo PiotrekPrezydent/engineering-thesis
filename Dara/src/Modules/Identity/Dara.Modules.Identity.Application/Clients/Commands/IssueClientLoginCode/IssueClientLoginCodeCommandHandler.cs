@@ -6,9 +6,8 @@ using Dara.Modules.Identity.Domain.Clients;
 
 namespace Dara.Modules.Identity.Application.Clients.Commands.IssueClientLoginCode;
 
-// a client of another account looks like an unknown one, the main client breaks ClientMustNotBeMainRule; a new code
-// replaces the previous one
-public class IssueClientLoginCodeCommandHandler : ICommandHandler<IssueClientLoginCodeCommand, ClientCodeResult>
+// a new code replaces the previous one
+public class IssueClientLoginCodeCommandHandler : ICommandHandler<IssueClientLoginCodeCommand, ClientCode>
 {
     private readonly IClientRepository _clients;
     private readonly IClientCodeFactory _codeFactory;
@@ -23,20 +22,15 @@ public class IssueClientLoginCodeCommandHandler : ICommandHandler<IssueClientLog
         _timeProvider = timeProvider;
     }
 
-    public async Task<ClientCodeResult> HandleAsync(IssueClientLoginCodeCommand command)
+    public async Task<ClientCode> HandleAsync(IssueClientLoginCodeCommand command)
     {
-        var client = await _clients.FindByIdAsync(new ClientId(command.ClientId));
-        if (client == null || client.UserId.Value != command.UserId)
-            return ClientCodeResult.Failed(AuthError.ClientNotFound);
-
-        if (client.IsRevoked)
-            return ClientCodeResult.Failed(AuthError.ClientRevoked);
+        var client = await _clients.GetAsync(command.UserId, command.ClientId);
 
         var now = _timeProvider.GetUtcNow().UtcDateTime;
         var lifetime = _options.ClientLoginCodeLifetime;
         var code = _codeFactory.Create();
 
         client.IssueLoginCode(code.Hash, now, lifetime);
-        return ClientCodeResult.Issued(code.Code, now + lifetime);
+        return new ClientCode(code.Code, now + lifetime);
     }
 }

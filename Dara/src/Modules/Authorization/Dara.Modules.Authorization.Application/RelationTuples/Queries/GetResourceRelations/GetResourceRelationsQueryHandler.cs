@@ -1,6 +1,5 @@
 using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Application.Queries;
-using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Authorization.Application.Access;
 using Dara.Modules.Authorization.Application.RelationTuples.Queries.Dtos;
 using Dara.Modules.Authorization.Domain.RelationGraphs;
@@ -26,10 +25,8 @@ public class GetResourceRelationsQueryHandler : IQueryHandler<GetResourceRelatio
     public async Task<List<RelationTupleDto>> HandleAsync(GetResourceRelationsQuery query)
     {
         var resourceType = query.ResourceType.Value;
-        var rule = new GranterMustManageAccessRule(
-            await new AccessEvaluator(_graph, _tupleReader).ManagesAccessAsync(query.CallerId, resourceType, query.ResourceId));
-        if (rule.IsBroken())
-            throw new BusinessRuleValidationException(rule);
+        var managesAccess = await new AccessEvaluator(_graph, _tupleReader).ManagesAccessAsync(query.CallerId, resourceType, query.ResourceId);
+        BusinessRules.Check(new GranterMustManageAccessRule(managesAccess));
 
         var resourceId = query.ResourceId.ToString();
         var tuples = await _readModel.Query<RelationTuple>()

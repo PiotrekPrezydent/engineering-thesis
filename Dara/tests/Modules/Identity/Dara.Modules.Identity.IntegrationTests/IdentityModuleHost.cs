@@ -119,9 +119,9 @@ public class IdentityModuleHost : IAsyncDisposable
         return ExecuteAsync<RegisterUserCommand, Guid>(new RegisterUserCommand(login, $"{login}@test.local", Password));
     }
 
-    public Task<ClientCodeResult> CreateRegistrationCodeAsync(Guid userId)
+    public Task<ClientCode> CreateRegistrationCodeAsync(Guid userId)
     {
-        return ExecuteAsync<CreateClientRegistrationCodeCommand, ClientCodeResult>(new CreateClientRegistrationCodeCommand(userId));
+        return ExecuteAsync<CreateClientRegistrationCodeCommand, ClientCode>(new CreateClientRegistrationCodeCommand(userId));
     }
 
     public Task<ClientTokensResult> RegisterClientWithCodeAsync(string code, string? type = "Pc", string? name = null, string kind = "PluginHost")
@@ -133,8 +133,7 @@ public class IdentityModuleHost : IAsyncDisposable
     public async Task<ClientTokensResult> RegisterClientAsync(Guid userId, string? type = "Pc", string? name = null, string kind = "PluginHost")
     {
         var code = await CreateRegistrationCodeAsync(userId);
-        Assert.True(code.Succeeded, $"registration code: {code.Error}");
-        var tokens = await RegisterClientWithCodeAsync(code.Code!, type, name, kind);
+        var tokens = await RegisterClientWithCodeAsync(code.Code, type, name, kind);
         Assert.True(tokens.Succeeded, $"registration: {tokens.Error}");
         return tokens;
     }
@@ -144,9 +143,9 @@ public class IdentityModuleHost : IAsyncDisposable
         return ExecuteAsync<RefreshSessionCommand, ClientTokensResult>(new RefreshSessionCommand(refreshToken));
     }
 
-    public Task<ClientCodeResult> IssueLoginCodeAsync(Guid userId, Guid clientId)
+    public Task<ClientCode> IssueLoginCodeAsync(Guid userId, Guid clientId)
     {
-        return ExecuteAsync<IssueClientLoginCodeCommand, ClientCodeResult>(new IssueClientLoginCodeCommand(userId, clientId));
+        return ExecuteAsync<IssueClientLoginCodeCommand, ClientCode>(new IssueClientLoginCodeCommand(userId, clientId));
     }
 
     public Task<ClientTokensResult> SignInWithCodeAsync(string code)
@@ -158,8 +157,7 @@ public class IdentityModuleHost : IAsyncDisposable
     public async Task<ClientTokensResult> SignInClientAsync(Guid userId, Guid clientId)
     {
         var code = await IssueLoginCodeAsync(userId, clientId);
-        Assert.True(code.Succeeded, $"login code: {code.Error}");
-        return await SignInWithCodeAsync(code.Code!);
+        return await SignInWithCodeAsync(code.Code);
     }
 
     public Task<AccountSignInResult> SignInAccountAsync(string login, string password = Password)

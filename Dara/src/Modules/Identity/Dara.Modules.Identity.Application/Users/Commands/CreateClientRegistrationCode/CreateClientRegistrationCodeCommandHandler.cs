@@ -6,7 +6,7 @@ using Dara.Modules.Identity.Domain.Users;
 
 namespace Dara.Modules.Identity.Application.Users.Commands.CreateClientRegistrationCode;
 
-public class CreateClientRegistrationCodeCommandHandler : ICommandHandler<CreateClientRegistrationCodeCommand, ClientCodeResult>
+public class CreateClientRegistrationCodeCommandHandler : ICommandHandler<CreateClientRegistrationCodeCommand, ClientCode>
 {
     private readonly IUserRepository _users;
     private readonly IClientCodeFactory _codeFactory;
@@ -21,7 +21,7 @@ public class CreateClientRegistrationCodeCommandHandler : ICommandHandler<Create
         _timeProvider = timeProvider;
     }
 
-    public async Task<ClientCodeResult> HandleAsync(CreateClientRegistrationCodeCommand command)
+    public async Task<ClientCode> HandleAsync(CreateClientRegistrationCodeCommand command)
     {
         var user = await _users.GetByIdAsync(new UserId(command.UserId));
 
@@ -30,6 +30,6 @@ public class CreateClientRegistrationCodeCommandHandler : ICommandHandler<Create
         var code = _codeFactory.Create();
 
         user.CreateClientRegistrationCode(code.Hash, now, lifetime);
-        return ClientCodeResult.Issued(code.Code, now + lifetime);
+        return new ClientCode(code.Code, now + lifetime);
     }
 }
