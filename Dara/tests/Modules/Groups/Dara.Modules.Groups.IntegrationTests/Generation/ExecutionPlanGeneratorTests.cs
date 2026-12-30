@@ -191,11 +191,29 @@ public class ExecutionPlanGeneratorTests
     [Fact]
     public async Task ProviderExceptionIsAFailureWithoutTheKey()
     {
-        var (generator, _) = Create(Throws(new InvalidOperationException("bad request for key test-key")));
+        var model = new ScriptedChatClientProvider(Throws(new InvalidOperationException("bad request for key test-key")));
+        var log = new RecordingLogger<ExecutionPlanGenerator>();
 
-        var failed = Assert.IsType<PlanGenerationFailed>(await GenerateAsync(generator));
+        var failed = Assert.IsType<PlanGenerationFailed>(
+            await GenerateAsync(new ExecutionPlanGenerator([model], new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5), log)));
 
         Assert.Equal("the model provider failed", failed.Reason);
+        Assert.Empty(log.Exceptions);
+        Assert.DoesNotContain(log.Messages, m => m.Contains("test-key"));
+    }
+
+    // a bug behind the answer of the model: the group does not blame the provider and the log says where to look
+    [Fact]
+    public async Task ErrorOfTheServerIsNotAFailureOfTheProvider()
+    {
+        var model = new ScriptedChatClientProvider(Nothing());
+        var log = new RecordingLogger<ExecutionPlanGenerator>();
+
+        var failed = Assert.IsType<PlanGenerationFailed>(
+            await GenerateAsync(new ExecutionPlanGenerator([model], new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5), log)));
+
+        Assert.Equal("the server failed to plan the run", failed.Reason);
+        Assert.Contains(nameof(ExecutionPlanGenerator), Assert.Single(log.Exceptions).StackTrace);
     }
 
     [Fact]

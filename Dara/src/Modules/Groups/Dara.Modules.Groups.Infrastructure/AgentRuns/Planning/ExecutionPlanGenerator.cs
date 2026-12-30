@@ -86,7 +86,7 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
         var usage = new UsageMeter();
         try
         {
-            using var client = provider.Create(request.ApiKey, configuration.ModelName, configuration.Endpoint);
+            using var client = OfProvider(() => provider.Create(request.ApiKey, configuration.ModelName, configuration.Endpoint));
             return await PlanAsync(client, PlanningPrompt.CreateMessages(request, aliases), options, tools, functions, usage, timeout.Token);
         }
         // whatever a provider throws then, the reason is the cancel
@@ -94,16 +94,22 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
         {
             return new PlanGenerationCancelled(usage.Total);
         }
-        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+        catch (Exception) when (timeout.IsCancellationRequested)
         {
             return Failed($"the model did not finish the plan within {_options.TimeoutSeconds} s", usage.Total);
         }
+        catch (ModelProviderException failure)
+        {
+            var reason = ProviderFailureReason.Of(failure.Cause);
+            _logger.LogWarning("Planning of run {AgentRunId} failed: {Reason} ({Failure})", request.AgentRunId.Value, reason,
+                ProviderFailureReason.Describe(failure.Cause));
+            return Failed(reason, usage.Total);
+        }
+        // a bug of this server: asking the model again would end the same way and cost the account another plan
         catch (Exception exception)
         {
-            var reason = ProviderFailureReason.Of(exception);
-            _logger.LogWarning("Planning of run {AgentRunId} failed: {Reason} ({Failure})", request.AgentRunId.Value, reason,
-                ProviderFailureReason.Describe(exception));
-            return Failed(reason, usage.Total);
+            _logger.LogError(exception, "Planning of run {AgentRunId} failed in the server", request.AgentRunId.Value);
+            return Failed("the server failed to plan the run", usage.Total);
         }
         finally
         {
@@ -122,7 +128,7 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
 
         for (var iteration = 0; iteration < _options.MaximumIterations; iteration++)
         {
-            var response = await client.GetResponseAsync(messages, options, cancellationToken);
+            var response = await OfProviderAsync(() => client.GetResponseAsync(messages, options, cancellationToken));
             usage.Add(response);
             GiveMissingCallIds(response, iteration);
 
@@ -147,6 +153,31 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
         }
 
         return new PlanGenerationFailed($"the model did not finish the plan within {_options.MaximumIterations} responses", usage.Total);
+    }
+
+    // what the code of a provider throws, also while its client is made of the key; the text of such an error is never logged
+    private static T OfProvider<T>(Func<T> call)
+    {
+        try
+        {
+            return call();
+        }
+        catch (Exception exception)
+        {
+            throw new ModelProviderException(exception);
+        }
+    }
+
+    private static async Task<T> OfProviderAsync<T>(Func<Task<T>> call)
+    {
+        try
+        {
+            return await call();
+        }
+        catch (Exception exception)
+        {
+            throw new ModelProviderException(exception);
+        }
     }
 
     // an adapter finds the tool of an answer by the id of its call, and gemini may send calls without one. The new content has no
@@ -213,5 +244,10 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
     {
         var trimmed = text.Trim();
         return trimmed.Length <= MaxAnswerLength ? trimmed : trimmed[..MaxAnswerLength] + "...";
+    }
+
+    private sealed class ModelProviderException(Exception cause) : Exception("the model provider failed")
+    {
+        public Exception Cause { get; } = cause;
     }
 }

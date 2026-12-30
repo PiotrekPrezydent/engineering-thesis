@@ -50,6 +50,12 @@ public class ScriptedPlanningChatClient : IChatClient
         return new ScriptedRound([], null, exception);
     }
 
+    // no answer and no exception, which no adapter of a provider should ever give
+    public static ScriptedRound Nothing()
+    {
+        return new ScriptedRound([], null, null, IsMissing: true);
+    }
+
     // the answer comes only after the gate opens, so a test can hold a generation in the middle
     public static ScriptedRound WaitsFor(Task gate, ScriptedRound then)
     {
@@ -73,6 +79,9 @@ public class ScriptedPlanningChatClient : IChatClient
 
         if (round.Exception is not null)
             throw round.Exception;
+
+        if (round.IsMissing)
+            return null!;
 
         var message = round.Text is not null
             ? new ChatMessage(ChatRole.Assistant, round.Text)
