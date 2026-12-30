@@ -17,6 +17,9 @@ public class Member : Entity, IAggregateRoot
 
     public string Name { get; private set; }
 
+    // the number of the event that gave the name, 0 for the name from the registration
+    public long NameSequence { get; private set; }
+
     // a revoked client stays in its groups as history, but it does nothing there
     public bool IsRevoked { get; private set; }
 
@@ -63,9 +66,14 @@ public class Member : Entity, IAggregateRoot
         Name = Name.Length > 0 ? Name : name;
     }
 
-    public void Rename(string name)
+    // events may come in another order than they happened, so an older name changes nothing
+    public void Rename(long sequence, string name)
     {
+        if (sequence < NameSequence)
+            return;
+
         Name = name;
+        NameSequence = sequence;
     }
 
     // runs already started keep the tools they froze

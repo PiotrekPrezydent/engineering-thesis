@@ -3,7 +3,8 @@ using Dara.BuildingBlocks.Application.Commands;
 
 namespace Dara.Modules.Groups.Application.Members.Commands.RenameMember;
 
-public record RenameMemberCommand(Guid MemberId, string Name) : IOrderedInternalCommand
+// the name is numbered by identity
+public record RenameMemberCommand(Guid MemberId, long SourceSequence, string Name) : IOrderedInternalCommand
 {
     // queued commands of one member run in order
     [JsonIgnore]

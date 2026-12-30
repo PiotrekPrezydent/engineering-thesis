@@ -16,6 +16,6 @@ public class ClientRenamedIntegrationEventHandler : IIntegrationEventHandler<Cli
 
     public async Task HandleAsync(ClientRenamedIntegrationEvent integrationEvent)
     {
-        await _commandScheduler.EnqueueAsync(new RenameMemberCommand(integrationEvent.ClientId, integrationEvent.Name));
+        await _commandScheduler.EnqueueAsync(new RenameMemberCommand(integrationEvent.ClientId, integrationEvent.SourceSequence, integrationEvent.Name));
     }
 }

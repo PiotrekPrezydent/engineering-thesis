@@ -499,6 +499,9 @@ namespace Dara.MigrationService.Migrations.Groups
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<long>("NameSequence")
+                        .HasColumnType("bigint");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");
 

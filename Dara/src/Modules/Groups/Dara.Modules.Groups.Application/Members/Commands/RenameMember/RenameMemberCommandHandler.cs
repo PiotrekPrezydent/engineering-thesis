@@ -3,7 +3,7 @@ using Dara.Modules.Groups.Domain.Members;
 
 namespace Dara.Modules.Groups.Application.Members.Commands.RenameMember;
 
-// the name may come before the client itself
+// the name may come before the client itself, and an older one after a newer one changes nothing
 public class RenameMemberCommandHandler : ICommandHandler<RenameMemberCommand>
 {
     private readonly IMemberRepository _members;
@@ -16,6 +16,6 @@ public class RenameMemberCommandHandler : ICommandHandler<RenameMemberCommand>
     public async Task HandleAsync(RenameMemberCommand command)
     {
         var member = await _members.GetOrAddPendingAsync(new MemberId(command.MemberId));
-        member.Rename(command.Name);
+        member.Rename(command.SourceSequence, command.Name);
     }
 }

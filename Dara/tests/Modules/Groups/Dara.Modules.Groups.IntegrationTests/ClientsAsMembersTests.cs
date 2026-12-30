@@ -38,7 +38,7 @@ public class ClientsAsMembersTests
         var scenario = await PlanningScenario.CreateAsync(host);
         await scenario.SendAsync(host, scenario.PhoneId, MessageChannel.Chat, "hello");
 
-        await host.EventBus.PublishAsync(new ClientRenamedIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, scenario.PhoneId, scenario.BobId, "Pixel"));
+        await host.EventBus.PublishAsync(new ClientRenamedIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, scenario.PhoneId, scenario.BobId, 1, "Pixel"));
         await host.WaitForEmptyQueuesAsync();
 
         var group = (await scenario.GetGroupAsync(host, scenario.LaptopId))!;
@@ -57,7 +57,7 @@ public class ClientsAsMembersTests
         var clientId = Guid.NewGuid();
         await host.EventBus.PublishAsync(new InstalledPluginFunctionsChangedIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, clientId, Guid.NewGuid(), 1,
             [PlanningScenario.TakePhoto()]));
-        await host.EventBus.PublishAsync(new ClientRenamedIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, clientId, Guid.NewGuid(), "New name"));
+        await host.EventBus.PublishAsync(new ClientRenamedIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, clientId, Guid.NewGuid(), 2, "New name"));
         await host.WaitForEmptyQueuesAsync();
 
         await host.EventBus.PublishAsync(Registered(clientId, "Old name", "PluginHost"));
@@ -66,6 +66,22 @@ public class ClientsAsMembersTests
         var created = await host.ExecuteAsync<CreateGroupCommand, CreateGroupResult>(new CreateGroupCommand(clientId, "Home"));
         Assert.Equal([new GroupMemberDto(clientId, "New name", "PluginHost", false, true, 1, false)],
             (await PlanningScenario.GetGroupAsync(host, created.GroupId, clientId))!.Members);
+    }
+
+    // an event that failed once comes again after the later ones
+    [Fact]
+    public async Task NameThatComesAfterANewerOneChangesNothing()
+    {
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken);
+        var scenario = await PlanningScenario.CreateAsync(host);
+
+        foreach (var (sequence, name) in new[] { (8, "Newer"), (7, "Older") })
+        {
+            await host.EventBus.PublishAsync(new ClientRenamedIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, scenario.PhoneId, scenario.BobId, sequence, name));
+            await host.WaitForEmptyQueuesAsync();
+        }
+
+        Assert.Equal("Newer", (await scenario.GetGroupAsync(host, scenario.LaptopId))!.OwnerName);
     }
 
     [Fact]

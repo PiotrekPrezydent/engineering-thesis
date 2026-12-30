@@ -47,6 +47,23 @@ public class ClientEventsTests
         Assert.InRange(renamed.OccurredOn, host.Now.AddMinutes(-1), host.Now);
     }
 
+    // the events may come in another order, so a reader needs the number to tell the newer name
+    [Fact]
+    public async Task LaterNameHasAHigherNumber()
+    {
+        await using var host = await IdentityModuleHost.StartAsync(TestContext.Current.CancellationToken);
+        var published = Record(host);
+        var alice = await host.RegisterAsync("alice");
+        var phone = (await host.RegisterClientAsync(alice, "phone")).ClientId;
+
+        await host.ExecuteAsync(new RenameClientCommand(alice, phone, "First"));
+        await host.ExecuteAsync(new RenameClientCommand(alice, phone, "Second"));
+        await host.Root.WaitForEmptyQueuesAsync(TestContext.Current.CancellationToken);
+
+        var events = published.Of<ClientRenamedIntegrationEvent>();
+        Assert.True(events.Single(e => e.Name == "Second").SourceSequence > events.Single(e => e.Name == "First").SourceSequence);
+    }
+
     [Fact]
     public async Task RenameToTheSameNameIsNotPublished()
     {
