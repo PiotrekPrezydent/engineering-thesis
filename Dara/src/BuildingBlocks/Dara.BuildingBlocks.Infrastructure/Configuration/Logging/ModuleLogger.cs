@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 
 namespace Dara.BuildingBlocks.Infrastructure.Configuration.Logging;
@@ -21,7 +22,7 @@ public class ModuleLogger : ILogger
         var date = DateTime.UtcNow;
         var message = formatter(state, exception);
         
-        _logQueue.Enqueue(new ModuleLogEntry(date, logLevel, _categoryName, message, exception));
+        _logQueue.Enqueue(new ModuleLogEntry(date, logLevel, _categoryName, message, exception, Activity.Current?.TraceId.ToString()));
         if(logLevel >= LogLevel.Error || exception is not null)
             _onExceptionLog.Invoke();
     }
@@ -31,6 +32,7 @@ public class ModuleLogger : ILogger
         return true;
     }
 
+    // the trace id of an entry links it with its request, so no one opens a scope here
     public IDisposable? BeginScope<TState>(TState state) where TState : notnull
     {
         return null;

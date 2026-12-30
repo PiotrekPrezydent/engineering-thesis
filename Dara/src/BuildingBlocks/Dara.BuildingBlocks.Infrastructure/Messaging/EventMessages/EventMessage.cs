@@ -15,7 +15,7 @@ public abstract class EventMessage : RetryableMessage
     // ReSharper disable once EntityFramework.ModelValidation.UnlimitedStringLength
     public string Content { get; private set; }
 
-    protected EventMessage(Guid id, DateTime occurredOn, string type, string content) : base(occurredOn)
+    protected EventMessage(Guid id, DateTime occurredOn, string type, string content, string? traceParent) : base(occurredOn, traceParent)
     {
         Id = id;
         OccurredOn = occurredOn;

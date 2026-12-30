@@ -14,6 +14,7 @@ public class InboxMessageEntityTypeConfiguration : IEntityTypeConfiguration<Inbo
         builder.HasKey(x => x.Id);
         builder.Property(x=>x.Id).ValueGeneratedNever();
         builder.Property(x => x.LastError).HasMaxLength(RetryableMessage.MaxErrorLength);
+        builder.Property(x => x.TraceParent).HasMaxLength(MessageTrace.MaxLength);
 
         // the worker and the health check read only the messages that wait, so the history does not slow them
         builder.HasIndex(x => new { x.ParkedAt, x.NextAttemptAt })

@@ -26,8 +26,8 @@ public class InternalCommand : RetryableMessage
     public string? ConcurrencyGroup { get; private set; }
 
     // ready at once by the clock; the place in the queue may be ahead of it when the clock went back
-    public InternalCommand(Guid id, DateTime now, DateTime enqueuedAt, string type, string data, string? orderingKey, string? concurrencyGroup)
-        : base(now)
+    public InternalCommand(Guid id, DateTime now, DateTime enqueuedAt, string type, string data, string? orderingKey, string? concurrencyGroup,
+        string? traceParent) : base(now, traceParent)
     {
         Id = id;
         EnqueuedAt = enqueuedAt;

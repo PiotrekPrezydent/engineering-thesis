@@ -12,9 +12,9 @@ namespace Dara.BuildingBlocks.UnitTests.Messaging;
 // the state of the background work that the server reports to its operator
 public class ModuleQueuesTests
 {
-    private static OutboxMessage Outbox(int minutesAgo) => new(Guid.NewGuid(), Now.AddMinutes(-minutesAgo), "Sent", "{}");
-    private static InboxMessage Inbox(int minutesAgo) => new(Guid.NewGuid(), Now.AddMinutes(-minutesAgo), "Received", "{}");
-    private static InternalCommand Command(int minutesAgo) => new(Guid.NewGuid(), Now, Now.AddMinutes(-minutesAgo), "Command", "{}", null, null);
+    private static OutboxMessage Outbox(int minutesAgo) => new(Guid.NewGuid(), Now.AddMinutes(-minutesAgo), "Sent", "{}", null);
+    private static InboxMessage Inbox(int minutesAgo) => new(Guid.NewGuid(), Now.AddMinutes(-minutesAgo), "Received", "{}", null);
+    private static InternalCommand Command(int minutesAgo) => new(Guid.NewGuid(), Now, Now.AddMinutes(-minutesAgo), "Command", "{}", null, null, null);
 
     private static T Processed<T>(T message) where T : RetryableMessage
     {

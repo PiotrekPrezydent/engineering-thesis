@@ -23,13 +23,17 @@ public abstract class RetryableMessage
     // set after a permanent failure or the last attempt; a parked message is neither retried nor holds back others
     public DateTime? ParkedAt { get; protected set; }
 
+    // the request the message comes from (MessageTrace)
+    public string? TraceParent { get; protected set; }
+
     protected RetryableMessage()
     {
     }
 
-    protected RetryableMessage(DateTime createdAt)
+    protected RetryableMessage(DateTime createdAt, string? traceParent)
     {
         NextAttemptAt = createdAt;
+        TraceParent = traceParent;
     }
 
     public void MarkProcessed(DateTime now)

@@ -17,6 +17,7 @@ public class InternalCommandEntityTypeConfiguration : IEntityTypeConfiguration<I
         builder.Property(x => x.Type).IsRequired();
         builder.Property(x => x.Data).IsRequired();
         builder.Property(x => x.LastError).HasMaxLength(RetryableMessage.MaxErrorLength);
+        builder.Property(x => x.TraceParent).HasMaxLength(MessageTrace.MaxLength);
 
         // the worker and the health check read only the commands that wait, so the history does not slow them; the
         // worker takes the oldest first

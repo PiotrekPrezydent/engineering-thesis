@@ -77,7 +77,7 @@ public class UnitOfWork : IUnitOfWork
         var notification = (IDomainEventNotification<IDomainEvent>)Activator.CreateInstance(notificationType, domainEvent.EventId, domainEvent)!;
         var type = _outboxMessagesTypeMapper.GetTypeNameForMessageWithType(notificationType);
         var data = _serializer.Write(notification);
-        await _outboxRepository.AddAsync(new OutboxMessage(notification.NotificationId, occurredOn, type, data), CancellationToken.None);
+        await _outboxRepository.AddAsync(new OutboxMessage(notification.NotificationId, occurredOn, type, data, MessageTrace.Current), CancellationToken.None);
     }
 
     // callers outside this project do not know ef core, so a lost race gets an exception of its own

@@ -137,7 +137,7 @@ public class InternalCommandsTests
     {
         await using var module = new TestModule();
         var id = Guid.NewGuid();
-        await module.SaveAsync(new InternalCommand(id, DateTime.UtcNow, DateTime.UtcNow, type, data, null, null));
+        await module.SaveAsync(new InternalCommand(id, DateTime.UtcNow, DateTime.UtcNow, type, data, null, null, null));
 
         await module.StartAsync<InternalCommandsBackgroundWorker>();
         await Eventually.WaitUntilAsync(async () => (await ReadAsync()).Attempts > 0, "the unreadable command tried");

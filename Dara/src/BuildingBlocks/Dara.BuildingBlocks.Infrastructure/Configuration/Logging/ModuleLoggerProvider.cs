@@ -133,7 +133,7 @@ public class ModuleLoggerProvider : ILoggerProvider
                     if (log.Message.Length > MaxTextSize)
                     {
                         sb.AppendLine();
-                        sb.Append(InSquareBrackets(log.EntryTime.ToString(".ffff"), TimeColor));
+                        AppendEntryStart(sb, log);
                         sb.Append(" ");
                         sb.Append(log.Message.Substring(0, MaxTextSize));
                         sb.AppendLine();
@@ -144,7 +144,7 @@ public class ModuleLoggerProvider : ILoggerProvider
                     }
                     else
                     {
-                        sb.Append(InSquareBrackets(log.EntryTime.ToString(".ffff"), TimeColor));
+                        AppendEntryStart(sb, log);
                         sb.Append(" ");
                         sb.AppendLine(log.Message);
                     }
@@ -165,6 +165,16 @@ public class ModuleLoggerProvider : ILoggerProvider
         finally
         {
             _lastFlushTime = DateTime.UtcNow;
+        }
+    }
+
+    private static void AppendEntryStart(StringBuilder sb, ModuleLogEntry log)
+    {
+        sb.Append(InSquareBrackets(log.EntryTime.ToString(".ffff"), TimeColor));
+        if (log.TraceId is not null)
+        {
+            sb.Append(" ");
+            sb.Append(InSquareBrackets(log.TraceId, AnsiColors.Gray));
         }
     }
 

@@ -9,7 +9,7 @@ namespace Dara.BuildingBlocks.UnitTests.Messaging;
 
 public class InboxTests : StoredMessagesTests<InboxMessage>
 {
-    protected override InboxMessage NewMessage(Guid id, DateTime occurredOn, string type, string content) => new(id, occurredOn, type, content);
+    protected override InboxMessage NewMessage(Guid id, DateTime occurredOn, string type, string content) => new(id, occurredOn, type, content, null);
 
     protected override InboxMessage NewMessage(Guid id, DateTime occurredOn, string name) =>
         NewMessage(id, occurredOn, nameof(TestIntegrationEvent), JsonSerializer.Serialize(new TestIntegrationEvent(id, occurredOn, name)));

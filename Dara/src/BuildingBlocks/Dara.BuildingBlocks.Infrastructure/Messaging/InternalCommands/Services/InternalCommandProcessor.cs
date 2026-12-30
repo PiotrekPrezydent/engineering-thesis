@@ -47,6 +47,7 @@ public class InternalCommandProcessor : IInternalCommandProcessor
         if (command == null || command.ProcessedDate != null || command.ParkedAt != null)
             return;
 
+        using var trace = MessageTrace.Continue(command.Type, command.TraceParent);
         _logger.LogDebug("Processing internal command {CommandId} {CommandType}, attempt {Attempt}", commandId, command.Type, command.Attempts + 1);
 
         var payload = _serializer.Read<ICommand>(command.Type, command.Data, _typeMapper.GetTypeForCommandWithTypeName);
@@ -69,6 +70,7 @@ public class InternalCommandProcessor : IInternalCommandProcessor
         if (command == null || command.ProcessedDate != null || command.ParkedAt != null)
             return;
 
+        using var trace = MessageTrace.Continue(command.Type, command.TraceParent);
         command.RecordFailure(error, _timeProvider.GetUtcNow().UtcDateTime, _options.Retry);
         await _context.SaveChangesAsync(ct);
 

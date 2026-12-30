@@ -12,7 +12,7 @@ namespace Dara.BuildingBlocks.UnitTests.Messaging;
 
 public class OutboxTests : StoredMessagesTests<OutboxMessage>
 {
-    protected override OutboxMessage NewMessage(Guid id, DateTime occurredOn, string type, string content) => new(id, occurredOn, type, content);
+    protected override OutboxMessage NewMessage(Guid id, DateTime occurredOn, string type, string content) => new(id, occurredOn, type, content, null);
 
     protected override OutboxMessage NewMessage(Guid id, DateTime occurredOn, string name) =>
         NewMessage(id, occurredOn, nameof(TestNotification), JsonSerializer.Serialize(new TestNotification(id, new TestDomainEvent(name))));

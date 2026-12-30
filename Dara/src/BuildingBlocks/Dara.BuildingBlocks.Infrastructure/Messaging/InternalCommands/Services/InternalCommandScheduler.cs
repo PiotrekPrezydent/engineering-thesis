@@ -43,7 +43,8 @@ public class InternalCommandScheduler : IInternalCommandScheduler
         var concurrencyGroup = (command as IConcurrencyLimitedInternalCommand)?.ConcurrencyGroup;
 
         var now = _timeProvider.GetUtcNow().UtcDateTime;
-        var internalCommand = new InternalCommand(Guid.NewGuid(), now, NextEnqueuedAt(now), typeName, data, orderingKey, concurrencyGroup);
+        var internalCommand = new InternalCommand(Guid.NewGuid(), now, NextEnqueuedAt(now), typeName, data, orderingKey, concurrencyGroup,
+            MessageTrace.Current);
         _context.Set<InternalCommand>().Add(internalCommand);
 
         // a signal before the save would wake a worker that finds nothing and sleeps until its timeout

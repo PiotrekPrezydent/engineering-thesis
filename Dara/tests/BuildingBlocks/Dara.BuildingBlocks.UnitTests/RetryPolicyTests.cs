@@ -115,7 +115,7 @@ public class RetryPolicyTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new RetryPolicy(TimeSpan.FromSeconds(baseSeconds), TimeSpan.FromSeconds(maxSeconds), attempts));
     }
 
-    private static InternalCommand NewCommand() => new(Guid.NewGuid(), Now, Now, "Type", "{}", null, null);
+    private static InternalCommand NewCommand() => new(Guid.NewGuid(), Now, Now, "Type", "{}", null, null, null);
 
     private class BrokenRule : IBusinessRule
     {

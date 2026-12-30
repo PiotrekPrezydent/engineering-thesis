@@ -21,7 +21,7 @@ public static class HandlersRegistration
         typeof(IIntegrationEventHandler<>)
     ];
 
-    // every handler of the module; a command runs inside one unit of work
+    // every handler of the module; a command runs inside one unit of work and is logged with its outcome
     public static IServiceCollection AddModuleHandlers(this IServiceCollection services, Assembly application)
     {
         services.AddScoped<IHandlersResolver, HandlersResolver>();
@@ -34,6 +34,8 @@ public static class HandlersRegistration
 
         services.AddTypeWiseDecorator(typeof(CommandHandlerUnitOfWorkDecorator<,>));
         services.AddTypeWiseDecorator(typeof(CommandHandlerUnitOfWorkDecorator<>));
+        services.AddTypeWiseDecorator(typeof(CommandHandlerLoggingDecorator<,>));
+        services.AddTypeWiseDecorator(typeof(CommandHandlerLoggingDecorator<>));
 
         return services;
     }

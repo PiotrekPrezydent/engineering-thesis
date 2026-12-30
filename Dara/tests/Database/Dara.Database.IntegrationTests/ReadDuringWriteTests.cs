@@ -21,7 +21,7 @@ public class ReadDuringWriteTests(LocalDbInstance server)
         await using var reader = database.NewContext();
         // a reader that waits for the writer fails after this time
         reader.Database.SetCommandTimeout(TimeSpan.FromSeconds(5));
-        var message = new InboxMessage(Guid.NewGuid(), Now, "Changed", "{}");
+        var message = new InboxMessage(Guid.NewGuid(), Now, "Changed", "{}", null);
         writer.Add(message);
         await writer.SaveChangesAsync(cancellationToken);
 

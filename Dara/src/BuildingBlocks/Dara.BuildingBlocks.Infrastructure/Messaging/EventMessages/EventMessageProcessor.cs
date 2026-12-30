@@ -1,4 +1,5 @@
 using Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
+using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -27,6 +28,7 @@ public abstract class EventMessageProcessor<TMessage> : IEventMessageProcessor<T
         if (await FindWaitingAsync(messageId, cancellationToken) is not { } message)
             return;
 
+        using var trace = MessageTrace.Continue(message.Type, message.TraceParent);
         _logger.LogDebug("Processing message {MessageId} {MessageType}: {Content}", messageId, message.Type, message.Content);
 
         await HandleAsync(message);
@@ -44,6 +46,7 @@ public abstract class EventMessageProcessor<TMessage> : IEventMessageProcessor<T
         if (await FindWaitingAsync(messageId, cancellationToken) is not { } message)
             return;
 
+        using var trace = MessageTrace.Continue(message.Type, message.TraceParent);
         message.RecordFailure(error, _timeProvider.GetUtcNow().UtcDateTime, _options.Retry);
         await _context.SaveChangesAsync(cancellationToken);
 

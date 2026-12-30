@@ -39,8 +39,8 @@ public class InboxWriterIntegrationEventHandler<TIntegrationEvent> : IIntegratio
             integrationEvent.EventId,
             integrationEvent.OccurredOn,
             type,
-            data
-            );
+            data,
+            MessageTrace.Current);
         
         await repository.AddAsync(message, CancellationToken.None);
         await context.SaveChangesAsync(CancellationToken.None);
