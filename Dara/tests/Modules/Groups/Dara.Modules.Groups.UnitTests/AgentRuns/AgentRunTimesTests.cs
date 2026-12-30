@@ -23,7 +23,7 @@ public class AgentRunTimesTests
         run.CreatePlan([_samples.Call("Network.Ping"), _samples.Call("Battery.GetLevel")], TokenUsage.None, Minute(3));
         run.ApprovePlan(_samples.PhoneClient.Id, Minute(4));
         var first = run.RequestStep(Step(run, 1).ToolCallId, new Dictionary<MemberToolCallId, string>(), Minute(5))!;
-        first.Complete(first.MemberId, [first.MemberId], true, null, null, Minute(6));
+        first.Complete(first.MemberId, [first.MemberId], null, Minute(6));
         run.EndStep(first.Id, first.Status, null, Minute(7));
 
         Assert.Equal((Minute(1), Minute(2), Minute(3), Minute(4)), (prompt.SentAt, run.StartedAt, run.PlanCreatedAt!.Value, run.DecidedAt!.Value));
@@ -32,7 +32,7 @@ public class AgentRunTimesTests
 
         var second = run.RequestStep(Step(run, 2).ToolCallId, new Dictionary<MemberToolCallId, string>(), Minute(8))!;
         Assert.Null(second.EndedAt);
-        second.Complete(second.MemberId, [second.MemberId], true, "87", null, Minute(9));
+        second.Complete(second.MemberId, [second.MemberId], "87", Minute(9));
         run.EndStep(second.Id, second.Status, null, Minute(10));
 
         Assert.Equal((Minute(2), Minute(4), Minute(10)), (run.StartedAt, run.DecidedAt!.Value, run.EndedAt!.Value));
@@ -120,7 +120,7 @@ public class AgentRunTimesTests
 
         switch (status)
         {
-            case MemberToolCallStatus.Failed: call.Complete(call.MemberId, [call.MemberId], false, null, "broken", Minute(1)); break;
+            case MemberToolCallStatus.Failed: call.Fail(call.MemberId, [call.MemberId], "broken", Minute(1)); break;
             case MemberToolCallStatus.Rejected: call.Reject(call.MemberId, [call.MemberId], "off", Minute(1)); break;
             case MemberToolCallStatus.TimedOut: call.TimeOut(Minute(1)); break;
             default: call.Cancel(Minute(1)); break;

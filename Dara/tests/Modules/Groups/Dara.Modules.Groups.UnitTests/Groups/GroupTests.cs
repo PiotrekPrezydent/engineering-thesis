@@ -22,7 +22,7 @@ public class GroupTests
 
     public GroupTests()
     {
-        _agentOwner = AgentOwner.Create(_owner.Member.UserId);
+        _agentOwner = AgentOwner.Create(_owner.Member.UserId!);
     }
 
     private AgentConfiguration AddConfiguration(Uri? endpoint = null)

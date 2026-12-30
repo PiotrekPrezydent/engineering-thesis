@@ -24,7 +24,11 @@ internal class ReportToolCallResultCommandHandler : ICommandHandler<ReportToolCa
     {
         var toolCall = await _repository.GetByIdAsync(new MemberToolCallId(command.ToolCallId));
         var memberIds = await _readModel.FindActiveMemberIdsAsync(toolCall.GroupId);
-        toolCall.Complete(new MemberId(command.ExecutorId), memberIds ?? [], command.Succeeded, command.ResultJson, command.Error,
-            _timeProvider.GetUtcNow().UtcDateTime);
+        var executorId = new MemberId(command.ExecutorId);
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        if (command.Succeeded)
+            toolCall.Complete(executorId, memberIds ?? [], command.ResultJson, now);
+        else
+            toolCall.Fail(executorId, memberIds ?? [], command.Error, now);
     }
 }

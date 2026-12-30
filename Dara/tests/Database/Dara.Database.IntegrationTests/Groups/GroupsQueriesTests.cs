@@ -197,7 +197,7 @@ public class GroupsQueriesTests(LocalDbInstance server)
                 var saved = await services.GetRequiredService<IAgentRunRepository>().GetByIdAsync(run.Id);
                 var call = saved.RequestStep(saved.Plan!.NextStep!.ToolCallId, new Dictionary<MemberToolCallId, string>(), Now)!;
                 if (i == 3)
-                    call.Complete(home.Phone.Id, [home.Phone.Id], true, "87", null, Now);
+                    call.Complete(home.Phone.Id, [home.Phone.Id], "87", Now);
                 calls.Add(call);
                 await services.GetRequiredService<IMemberToolCallRepository>().AddAsync(call);
             });

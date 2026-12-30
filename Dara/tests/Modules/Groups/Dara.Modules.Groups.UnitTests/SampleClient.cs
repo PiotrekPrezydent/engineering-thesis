@@ -9,7 +9,7 @@ internal record SampleClient(Member Member)
     public MemberId Id => Member.Id;
 
     // as an agent run takes it
-    public MemberSnapshot Snapshot => new(Member.Id, Member.UserId, Member.Name,
+    public MemberSnapshot Snapshot => new(Member.Id, Member.UserId!, Member.Name,
         Member.Installations.SelectMany(i => i.Tools.Select(t => RunTool.From(i.Id, t))).ToList());
 
     public RunTool Tool(string functionName) => Snapshot.Tools.Single(t => t.ToolId.MethodKey == functionName);

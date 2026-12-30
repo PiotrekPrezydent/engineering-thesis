@@ -22,19 +22,23 @@ internal class GetAgentUsageQueryHandler : IQueryHandler<GetAgentUsageQuery, Lis
         var userId = new UserId(query.UserId);
         var runs = await _readModel.Query<AgentRun>()
             .Where(r => r.Configuration.AgentOwnerId == userId)
-            .Select(r => new { r.Configuration, r.TokenUsage })
+            .Select(r => new
+            {
+                r.Configuration.ConfigurationId, r.Configuration.ApiKeyId, r.Configuration.ProviderName, r.Configuration.ModelName,
+                r.TokenUsage.InputTokens, r.TokenUsage.OutputTokens
+            })
             .ToListAsync();
 
         return runs
-            .GroupBy(r => (r.Configuration.ConfigurationId, r.Configuration.ApiKeyId, r.Configuration.ProviderName, r.Configuration.ModelName))
+            .GroupBy(r => (r.ConfigurationId, r.ApiKeyId, r.ProviderName, r.ModelName))
             .Select(g => new AgentUsageDto(
                 g.Key.ConfigurationId.Value,
                 g.Key.ApiKeyId?.Value,
                 g.Key.ProviderName,
                 g.Key.ModelName,
                 g.Count(),
-                g.Sum(r => r.TokenUsage.InputTokens),
-                g.Sum(r => r.TokenUsage.OutputTokens)))
+                g.Sum(r => r.InputTokens),
+                g.Sum(r => r.OutputTokens)))
             .OrderBy(u => u.ProviderName)
             .ThenBy(u => u.ModelName)
             .ToList();

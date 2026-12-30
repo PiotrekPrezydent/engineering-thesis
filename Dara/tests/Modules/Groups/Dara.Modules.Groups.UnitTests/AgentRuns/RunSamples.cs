@@ -21,7 +21,7 @@ internal sealed class RunSamples
 
     public RunSamples()
     {
-        AgentOwner = AgentOwner.Create(PhoneClient.Member.UserId);
+        AgentOwner = AgentOwner.Create(PhoneClient.Member.UserId!);
         var apiKey = AgentOwner.AddApiKey(new ApiKeyId(Guid.NewGuid()), "my key", "google", new EncryptedApiKey("encrypted"));
         Configuration = AgentOwner.AddConfiguration("home agent", "google", "gemini-2.5-flash", apiKey.Id, null, "be short");
 
@@ -82,7 +82,7 @@ internal sealed class RunSamples
     // the device answers and the end of the call reaches the run
     public static void Complete(AgentRun run, MemberToolCall call, string? resultJson)
     {
-        call.Complete(call.MemberId, [call.MemberId], true, resultJson, null, Now);
+        call.Complete(call.MemberId, [call.MemberId], resultJson, Now);
         End(run, call);
     }
 

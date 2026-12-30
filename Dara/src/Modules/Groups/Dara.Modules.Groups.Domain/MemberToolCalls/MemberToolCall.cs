@@ -66,18 +66,11 @@ public class MemberToolCall : Entity, IAggregateRoot
     }
 
     // the executor ran the method; memberIds: who is in the group now
-    public void Complete(MemberId executorId, IReadOnlyCollection<MemberId> memberIds, bool succeeded, string? resultJson, string? error, DateTime now)
+    public void Complete(MemberId executorId, IReadOnlyCollection<MemberId> memberIds, string? resultJson, DateTime now)
     {
         CheckAnswer(executorId, memberIds);
         CheckRule(new ToolCallResultMustNotBeTooLargeRule(resultJson));
         CheckRule(new ToolCallResultMustBeJsonRule(resultJson));
-        CheckRule(new ToolCallReasonMustNotBeTooLongRule(error));
-
-        if (!succeeded)
-        {
-            End(MemberToolCallStatus.Failed, ReasonOrUnknown(error), now);
-            return;
-        }
 
         // a method without a result answers with nothing
         var result = resultJson ?? "null";
@@ -92,6 +85,15 @@ public class MemberToolCall : Entity, IAggregateRoot
 
         ResultJson = result;
         End(MemberToolCallStatus.Completed, reason: null, now);
+    }
+
+    // the method ran and threw
+    public void Fail(MemberId executorId, IReadOnlyCollection<MemberId> memberIds, string? reason, DateTime now)
+    {
+        CheckAnswer(executorId, memberIds);
+        CheckRule(new ToolCallReasonMustNotBeTooLongRule(reason));
+
+        End(MemberToolCallStatus.Failed, ReasonOrUnknown(reason), now);
     }
 
     // the executor ran nothing, for example the method was disabled in the meantime

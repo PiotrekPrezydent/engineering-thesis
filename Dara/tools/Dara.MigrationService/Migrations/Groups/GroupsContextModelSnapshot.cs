@@ -514,7 +514,7 @@ namespace Dara.MigrationService.Migrations.Groups
                     b.Property<long>("NameSequence")
                         .HasColumnType("bigint");
 
-                    b.Property<Guid>("UserId")
+                    b.Property<Guid?>("UserId")
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");

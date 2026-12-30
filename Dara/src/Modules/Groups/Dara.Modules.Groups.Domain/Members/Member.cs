@@ -11,8 +11,8 @@ public class Member : Entity, IAggregateRoot
 {
     public MemberId Id { get; private set; }
 
-    // leads from the owner of a group to the agent configurations of the account; empty for a pending member
-    public UserId UserId { get; private set; }
+    // leads from the owner of a group to the agent configurations of the account; null for a pending member
+    public UserId? UserId { get; private set; }
 
     public ClientKind Kind { get; private set; }
 
@@ -29,14 +29,14 @@ public class Member : Entity, IAggregateRoot
     private List<MemberInstallation> _installations;
 
     // false until the client itself comes from identity, such a member is not ready for groups
-    public bool IsRegistered => UserId.Value != Guid.Empty;
+    public bool IsRegistered => UserId is not null;
 
     // ef core fills the properties
 #pragma warning disable CS8618
     private Member() { }
 #pragma warning restore CS8618
 
-    private Member(MemberId id, UserId userId, ClientKind kind, string name)
+    private Member(MemberId id, UserId? userId, ClientKind kind, string name)
     {
         Id = id;
         UserId = userId;
@@ -53,7 +53,7 @@ public class Member : Entity, IAggregateRoot
     // an event about the client came before the client; only plugin hosts get tools, so it counts as one until it registers
     public static Member CreatePending(MemberId id)
     {
-        return new Member(id, new UserId(Guid.Empty), ClientKind.PluginHost, "");
+        return new Member(id, userId: null, ClientKind.PluginHost, "");
     }
 
     // a repeated event changes nothing, and a name that came earlier is newer than the one from the registration

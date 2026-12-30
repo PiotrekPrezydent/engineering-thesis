@@ -29,7 +29,7 @@ public class MemberToolCallTests
     {
         var call = NewCall();
 
-        call.Complete(Phone, [Phone], true, ResultOf(MaxResultBytes), null, Now);
+        call.Complete(Phone, [Phone], ResultOf(MaxResultBytes), Now);
 
         Assert.Equal(MemberToolCallStatus.Completed, call.Status);
         Assert.Equal(MaxResultBytes, call.ResultJson!.Length);
@@ -40,9 +40,9 @@ public class MemberToolCallTests
     {
         var call = NewCall();
 
-        AssertBroken<ToolCallResultMustNotBeTooLargeRule>(() => call.Complete(Phone, [Phone], true, ResultOf(MaxResultBytes + 1), null, Now));
+        AssertBroken<ToolCallResultMustNotBeTooLargeRule>(() => call.Complete(Phone, [Phone], ResultOf(MaxResultBytes + 1), Now));
         // the limit is in bytes: half as many letters of two bytes are too many too
-        AssertBroken<ToolCallResultMustNotBeTooLargeRule>(() => call.Complete(Phone, [Phone], true, $"\"{new string('ż', MaxResultBytes / 2)}\"", null, Now));
+        AssertBroken<ToolCallResultMustNotBeTooLargeRule>(() => call.Complete(Phone, [Phone], $"\"{new string('ż', MaxResultBytes / 2)}\"", Now));
 
         Assert.True(call.IsWaiting);
     }
@@ -52,9 +52,20 @@ public class MemberToolCallTests
     {
         var call = NewCall();
 
-        AssertBroken<ToolCallResultMustBeJsonRule>(() => call.Complete(Phone, [Phone], true, "heads", null, Now));
+        AssertBroken<ToolCallResultMustBeJsonRule>(() => call.Complete(Phone, [Phone], "heads", Now));
 
         Assert.True(call.IsWaiting);
+    }
+
+    [Fact]
+    public void FailureKeepsItsReasonAndNoResult()
+    {
+        var call = NewCall();
+
+        call.Fail(Phone, [Phone], "file not found", Now);
+
+        Assert.Equal((MemberToolCallStatus.Failed, "file not found", null), (call.Status, call.FailureReason, call.ResultJson));
+        AssertBroken<ToolCallMustBeWaitingRule>(() => call.Complete(Phone, [Phone], "\"late\"", Now));
     }
 
     [Fact]
@@ -63,7 +74,7 @@ public class MemberToolCallTests
         var call = NewCall();
         var tooLong = new string('e', MaxReasonLength + 1);
 
-        AssertBroken<ToolCallReasonMustNotBeTooLongRule>(() => call.Complete(Phone, [Phone], false, null, tooLong, Now));
+        AssertBroken<ToolCallReasonMustNotBeTooLongRule>(() => call.Fail(Phone, [Phone], tooLong, Now));
         AssertBroken<ToolCallReasonMustNotBeTooLongRule>(() => call.Reject(Phone, [Phone], tooLong, Now));
         Assert.True(call.IsWaiting);
 
@@ -75,6 +86,6 @@ public class MemberToolCallTests
     [Fact]
     public void AnswerOfAnotherClientIsRefusedBeforeItIsRead()
     {
-        AssertBroken<OnlyExecutorCanAnswerToolCallRule>(() => NewCall().Complete(new MemberId(Guid.NewGuid()), [Phone], true, "heads", null, Now));
+        AssertBroken<OnlyExecutorCanAnswerToolCallRule>(() => NewCall().Complete(new MemberId(Guid.NewGuid()), [Phone], "heads", Now));
     }
 }

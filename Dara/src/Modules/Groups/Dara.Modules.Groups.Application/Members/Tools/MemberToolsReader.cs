@@ -25,17 +25,15 @@ public class MemberToolsReader
         if (connected.Count == 0)
             return [];
 
-        // a pending member has an empty user id
-        var pending = new UserId(Guid.Empty);
         var members = await _readModel.Query<Member>()
             .Include(m => m.Installations)
-            .Where(m => connected.Contains(m.Id) && !m.IsRevoked && m.Kind == ClientKind.PluginHost && m.UserId != pending)
+            .Where(m => connected.Contains(m.Id) && !m.IsRevoked && m.Kind == ClientKind.PluginHost && m.UserId != null)
             .ToListAsync();
 
         return members
             .Select(m => new MemberSnapshot(
                 m.Id,
-                m.UserId,
+                m.UserId!,
                 m.Name,
                 m.Installations.SelectMany(i => i.Tools.Select(t => RunTool.From(i.Id, t))).ToList()))
             .ToList();

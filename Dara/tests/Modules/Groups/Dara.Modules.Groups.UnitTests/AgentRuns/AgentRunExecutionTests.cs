@@ -190,7 +190,7 @@ public class AgentRunExecutionTests
         var run = _samples.ApprovedBatteryRun();
         var call = Request(run, 1)!;
 
-        call.Complete(_samples.PhoneClient.Id, [_samples.PhoneClient.Id], false, null, reason, Now);
+        call.Fail(_samples.PhoneClient.Id, [_samples.PhoneClient.Id], reason, Now);
         End(run, call);
 
         Assert.False(string.IsNullOrWhiteSpace(call.FailureReason));
@@ -203,8 +203,8 @@ public class AgentRunExecutionTests
         var call = Request(_samples.ApprovedBatteryRun(), 1)!;
         var laptop = _samples.LaptopClient.Id;
 
-        AssertBroken<OnlyExecutorCanAnswerToolCallRule>(() => call.Complete(laptop, [laptop], true, "10", null, Now));
-        AssertBroken<OnlyExecutorCanAnswerToolCallRule>(() => call.Complete(laptop, [laptop], false, null, "no", Now));
+        AssertBroken<OnlyExecutorCanAnswerToolCallRule>(() => call.Complete(laptop, [laptop], "10", Now));
+        AssertBroken<OnlyExecutorCanAnswerToolCallRule>(() => call.Fail(laptop, [laptop], "no", Now));
         AssertBroken<OnlyExecutorCanAnswerToolCallRule>(() => call.Reject(laptop, [laptop], "no", Now));
 
         Assert.Equal(MemberToolCallStatus.Waiting, call.Status);
@@ -216,10 +216,10 @@ public class AgentRunExecutionTests
         var call = Request(_samples.ApprovedBatteryRun(), 1)!;
         var phone = _samples.PhoneClient.Id;
 
-        call.Complete(phone, [phone], true, "10", null, Now);
+        call.Complete(phone, [phone], "10", Now);
 
-        AssertBroken<ToolCallMustBeWaitingRule>(() => call.Complete(phone, [phone], true, "20", null, Now));
-        AssertBroken<ToolCallMustBeWaitingRule>(() => call.Complete(phone, [phone], false, null, "late error", Now));
+        AssertBroken<ToolCallMustBeWaitingRule>(() => call.Complete(phone, [phone], "20", Now));
+        AssertBroken<ToolCallMustBeWaitingRule>(() => call.Fail(phone, [phone], "late error", Now));
         AssertBroken<ToolCallMustBeWaitingRule>(() => call.TimeOut(Now));
         AssertBroken<ToolCallMustBeWaitingRule>(() => call.Cancel(Now));
         Assert.Equal((MemberToolCallStatus.Completed, "10"), (call.Status, call.ResultJson));
@@ -247,7 +247,7 @@ public class AgentRunExecutionTests
         call.Cancel(Now);
         End(run, call);
 
-        AssertBroken<ToolCallMustBeWaitingRule>(() => call.Complete(phone, [phone], true, "33", null, Now));
+        AssertBroken<ToolCallMustBeWaitingRule>(() => call.Complete(phone, [phone], "33", Now));
         Assert.Equal(PlanStepStatus.Cancelled, Step(run, 1).Status);
         Assert.Equal(AgentRunStatus.Cancelled, run.Status);
         Assert.IsType<PlanStepChangedDomainEvent>(Assert.Single(run.DomainEvents));

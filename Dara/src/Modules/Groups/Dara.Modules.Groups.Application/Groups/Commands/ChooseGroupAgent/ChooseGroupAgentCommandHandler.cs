@@ -29,7 +29,7 @@ internal class ChooseGroupAgentCommandHandler : ICommandHandler<ChooseGroupAgent
         {
             configurationId = new AgentConfigurationId(id);
             var owner = await _members.GetByIdAsync(group.OwnerId);
-            groupOwner = await _owners.FindByIdAsync(owner.UserId);
+            groupOwner = owner.UserId is { } userId ? await _owners.FindByIdAsync(userId) : null;
         }
 
         group.ChooseAgent(new MemberId(command.EditorId), groupOwner, configurationId);

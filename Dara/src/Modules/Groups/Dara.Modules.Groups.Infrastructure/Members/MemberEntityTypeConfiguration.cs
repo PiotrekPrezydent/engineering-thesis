@@ -15,7 +15,7 @@ internal class MemberEntityTypeConfiguration : IEntityTypeConfiguration<Member>
         builder.HasKey(m => m.Id);
         builder.Property(m => m.Id).ValueGeneratedNever();
 
-        builder.Property(m => m.UserId).IsRequired();
+        builder.Property(m => m.UserId);
         builder.Property(m => m.Kind).HasConversion<string>();
         builder.Property(m => m.Name).IsRequired();
         builder.Property(m => m.IsRevoked);

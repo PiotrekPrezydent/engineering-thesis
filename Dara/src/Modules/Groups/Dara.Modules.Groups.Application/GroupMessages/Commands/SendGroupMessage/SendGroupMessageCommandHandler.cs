@@ -73,7 +73,7 @@ internal class SendGroupMessageCommandHandler : ICommandHandler<SendGroupMessage
             return null;
 
         var owner = await _members.GetByIdAsync(group.OwnerId);
-        var agentOwner = await _owners.FindByIdAsync(owner.UserId);
+        var agentOwner = owner.UserId is { } userId ? await _owners.FindByIdAsync(userId) : null;
         return agentOwner?.TakeSnapshot(configurationId);
     }
 }
