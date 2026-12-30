@@ -53,7 +53,7 @@ public class GroupChatTests
         var scenario = await PlanningScenario.CreateAsync(host);
 
         if (removed)
-            await host.ExecuteAsync(new RemoveMemberCommand(scenario.GroupId, scenario.LaptopId));
+            await host.ExecuteAsync(new RemoveMemberCommand(scenario.GroupId, scenario.PhoneId, scenario.LaptopId));
         else
             await host.ExecuteAsync(new LeaveGroupCommand(scenario.GroupId, scenario.LaptopId));
         await host.WaitForEmptyQueuesAsync();
@@ -176,7 +176,7 @@ public class GroupChatTests
         var message = Assert.Single((await scenario.GetMessagesAsync(host, MessageChannel.Agent)).Items);
         Assert.Equal((record.MessageId, new MessageAuthorDto("Server", null, "Server"), "restarted"), (message.MessageId, message.Author, message.Content.Text));
 
-        await host.ExecuteAsync(new DeleteGroupCommand(scenario.GroupId));
+        await host.ExecuteAsync(new DeleteGroupCommand(scenario.GroupId, scenario.PhoneId));
         await host.ExecuteAsync(record with { MessageId = Guid.NewGuid() });
         Assert.Single((await scenario.GetMessagesAsync(host, MessageChannel.Agent)).Items);
     }

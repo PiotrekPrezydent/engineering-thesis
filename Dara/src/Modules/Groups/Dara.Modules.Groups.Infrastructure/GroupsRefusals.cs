@@ -24,7 +24,7 @@ public static class GroupsRefusals
             .Rule<AuthorMustNotBeRevokedRule>(RefusalKind.Conflict, IdentityErrorCodes.ClientRevoked)
             .Rule<OwnerCannotLeaveNonEmptyGroupRule>(RefusalKind.Conflict, GroupsErrorCodes.OwnerCannotLeave)
             .Rule<OwnerCannotBeRemovedRule>(RefusalKind.Conflict, GroupsErrorCodes.OwnerCannotBeRemoved)
-            .Rule<OnlyGroupOwnerCanChooseAgentRule>(RefusalKind.Forbidden, CommonErrorCodes.Forbidden)
+            .Rule<OnlyGroupOwnerCanManageGroupRule>(RefusalKind.Forbidden, CommonErrorCodes.Forbidden)
             .Rule<OnlyActualGroupMemberCanSendMessageRule>(RefusalKind.Forbidden, CommonErrorCodes.Forbidden)
             .Rule<AuthorMustBeGroupMemberRule>(RefusalKind.Forbidden, CommonErrorCodes.Forbidden)
             .Rule<OnlyAuthorCanDecideAboutPlanRule>(RefusalKind.Forbidden, CommonErrorCodes.Forbidden)

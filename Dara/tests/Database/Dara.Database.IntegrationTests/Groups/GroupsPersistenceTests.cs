@@ -139,7 +139,7 @@ public class GroupsPersistenceTests(LocalDbInstance server)
             var group = Group.Create(phoneId, "Home", Now);
             group.Join(laptop, group.JoinCode.Value, Now);
             group.ChooseAgent(phoneId, owner, configurationId);
-            group.RegenerateJoinCode(new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc), Now);
+            group.RegenerateJoinCode(phoneId, new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc), Now);
             groupId = group.Id;
             await new GroupRepository(context).AddAsync(group);
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);

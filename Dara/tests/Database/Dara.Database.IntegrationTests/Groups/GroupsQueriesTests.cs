@@ -156,7 +156,7 @@ public class GroupsQueriesTests(LocalDbInstance server)
         var (deleted, garden) = (Group.Create(home.Phone.Id, "Deleted", Now), Group.Create(home.Phone.Id, "Garden", Now));
         var tablet = Home.NewMember("Tablet");
         garden.Join(tablet, garden.JoinCode.Value, Now);
-        deleted.Delete(Now);
+        deleted.Delete(home.Phone.Id, Now);
         await module.AddAsync(tablet, deleted, garden);
 
         var groups = await module.QueryAsync<GetMemberGroupsQuery, List<MemberGroupDto>>(new GetMemberGroupsQuery(home.Phone.Id.Value));

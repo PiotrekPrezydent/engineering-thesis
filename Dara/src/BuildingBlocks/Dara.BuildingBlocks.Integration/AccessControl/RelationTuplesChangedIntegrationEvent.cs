@@ -1,6 +1,7 @@
 namespace Dara.BuildingBlocks.Integration.AccessControl;
 
-// the relations a module changed in one domain event, in their order; only authorization listens
+// the relations a module changed in one domain event, in their order; every module publishes it and only authorization listens,
+// so it is shared: no module has to know that authorization exists
 public record RelationTuplesChangedIntegrationEvent : IntegrationEventBase
 {
     // grows with every change the module made, an older change can come after a newer one

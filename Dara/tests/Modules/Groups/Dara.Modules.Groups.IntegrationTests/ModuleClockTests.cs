@@ -82,8 +82,8 @@ public class ModuleClockTests
         var (host, scenario) = await StartAsync();
         await using var _ = host;
         await AssertBrokenAsync<JoinCodeMustExpireInFutureRule>(() =>
-            host.ExecuteAsync<RegenerateJoinCodeCommand, RegenerateJoinCodeResult>(new RegenerateJoinCodeCommand(scenario.GroupId, Now)));
-        var code = await host.ExecuteAsync<RegenerateJoinCodeCommand, RegenerateJoinCodeResult>(new RegenerateJoinCodeCommand(scenario.GroupId, Minute(10)));
+            host.ExecuteAsync<RegenerateJoinCodeCommand, RegenerateJoinCodeResult>(new RegenerateJoinCodeCommand(scenario.GroupId, scenario.PhoneId, Now)));
+        var code = await host.ExecuteAsync<RegenerateJoinCodeCommand, RegenerateJoinCodeResult>(new RegenerateJoinCodeCommand(scenario.GroupId, scenario.PhoneId, Minute(10)));
         var lastOne = Guid.NewGuid();
         await host.ExecuteAsync(new CreateMemberCommand(lastOne, scenario.EveId, "PluginHost", "Eve-Pc"));
 
@@ -122,7 +122,7 @@ public class ModuleClockTests
         MoveTo(2);
         await host.ExecuteAsync(new LeaveGroupCommand(garage.GroupId, scenario.StrangerId));
         MoveTo(3);
-        await host.ExecuteAsync(new DeleteGroupCommand(scenario.GroupId));
+        await host.ExecuteAsync(new DeleteGroupCommand(scenario.GroupId, scenario.PhoneId));
 
         var left = await ReadGroupAsync(host, garage.GroupId);
         var deleted = await ReadGroupAsync(host, scenario.GroupId);

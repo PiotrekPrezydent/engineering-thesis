@@ -1,9 +1,10 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.Modules.Groups.Domain.Groups;
+using Dara.Modules.Groups.Domain.Members;
 
 namespace Dara.Modules.Groups.Application.Groups.Commands.DeleteGroup;
 
-// soft delete; runs in progress are stopped later by the handler of the event, who may delete is the permission delete_group
+// soft delete; runs in progress are stopped later by the handler of the event
 internal class DeleteGroupCommandHandler : ICommandHandler<DeleteGroupCommand>
 {
     private readonly IGroupRepository _groups;
@@ -18,6 +19,6 @@ internal class DeleteGroupCommandHandler : ICommandHandler<DeleteGroupCommand>
     public async Task HandleAsync(DeleteGroupCommand command)
     {
         var group = await _groups.GetByIdAsync(new GroupId(command.GroupId));
-        group.Delete(_timeProvider.GetUtcNow().UtcDateTime);
+        group.Delete(new MemberId(command.EditorId), _timeProvider.GetUtcNow().UtcDateTime);
     }
 }

@@ -27,7 +27,7 @@ public class PublishedRelationsTests
         ], await ReadChangesAsync(host));
 
         // a new name changes no rights
-        await host.ExecuteAsync(new RenameGroupCommand(scenario.GroupId, "Office"));
+        await host.ExecuteAsync(new RenameGroupCommand(scenario.GroupId, scenario.PhoneId, "Office"));
         Assert.Equal(3, (await ReadChangesAsync(host)).Count);
     }
 
@@ -43,7 +43,7 @@ public class PublishedRelationsTests
         if (leaves)
             await host.ExecuteAsync(new LeaveGroupCommand(scenario.GroupId, scenario.LaptopId));
         else
-            await host.ExecuteAsync(new RemoveMemberCommand(scenario.GroupId, scenario.LaptopId));
+            await host.ExecuteAsync(new RemoveMemberCommand(scenario.GroupId, scenario.PhoneId, scenario.LaptopId));
 
         AssertSame([new(Remove, "group", scenario.GroupId, "member", "member", scenario.LaptopId)], (await ReadChangesAsync(host)).Skip(before));
     }
@@ -71,7 +71,7 @@ public class PublishedRelationsTests
         var scenario = await PlanningScenario.CreateAsync(host);
         var before = (await ReadChangesAsync(host)).Count;
 
-        await host.ExecuteAsync(new DeleteGroupCommand(scenario.GroupId));
+        await host.ExecuteAsync(new DeleteGroupCommand(scenario.GroupId, scenario.PhoneId));
 
         AssertSame([new(RemoveObject, "group", scenario.GroupId)], (await ReadChangesAsync(host)).Skip(before));
     }

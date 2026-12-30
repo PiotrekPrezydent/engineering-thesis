@@ -119,7 +119,7 @@ public class CancelAgentRunTests
     {
         await using var run = await StartedRun.CreateAsync("AwaitingApproval");
         await run.Host.StopWorkersAsync();
-        await run.Host.ExecuteAsync(new DeleteGroupCommand(run.Scenario.GroupId));
+        await run.Host.ExecuteAsync(new DeleteGroupCommand(run.Scenario.GroupId, run.Scenario.PhoneId));
 
         await run.CancelAsync(byOwner ? run.Scenario.PhoneId : run.Scenario.LaptopId);
 
@@ -138,7 +138,7 @@ public class CancelAgentRunTests
             handler => handler.HandleAsync(new SendGroupMessageCommand(scenario.GroupId, scenario.PhoneId, nameof(MessageChannel.Agent), "save a photo")),
             async () =>
             {
-                await host.ExecuteAsync(new DeleteGroupCommand(scenario.GroupId));
+                await host.ExecuteAsync(new DeleteGroupCommand(scenario.GroupId, scenario.PhoneId));
                 await host.WaitForEmptyQueuesAsync();
             });
         await host.WaitForEmptyQueuesAsync();

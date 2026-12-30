@@ -1,9 +1,9 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.Modules.Groups.Domain.Groups;
+using Dara.Modules.Groups.Domain.Members;
 
 namespace Dara.Modules.Groups.Application.Groups.Commands.RenameGroup;
 
-// who may rename the group is the permission rename_group, checked before the command
 internal class RenameGroupCommandHandler : ICommandHandler<RenameGroupCommand>
 {
     private readonly IGroupRepository _groups;
@@ -16,6 +16,6 @@ internal class RenameGroupCommandHandler : ICommandHandler<RenameGroupCommand>
     public async Task HandleAsync(RenameGroupCommand command)
     {
         var group = await _groups.GetByIdAsync(new GroupId(command.GroupId));
-        group.Rename(command.Name);
+        group.Rename(new MemberId(command.EditorId), command.Name);
     }
 }

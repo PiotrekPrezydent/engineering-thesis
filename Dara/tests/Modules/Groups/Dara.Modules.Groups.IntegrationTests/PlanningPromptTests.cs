@@ -32,7 +32,7 @@ public class PlanningPromptTests
     {
         await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, Text("hello"));
         var scenario = await PlanningScenario.CreateAsync(host);
-        await host.ExecuteAsync(new RenameGroupCommand(scenario.GroupId, "{clients}"));
+        await host.ExecuteAsync(new RenameGroupCommand(scenario.GroupId, scenario.PhoneId, "{clients}"));
         await host.EventBus.PublishAsync(new ClientRenamedIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, scenario.LaptopId, scenario.BobId, 1, "{group}"));
         await host.WaitForEmptyQueuesAsync();
 

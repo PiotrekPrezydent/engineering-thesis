@@ -24,7 +24,7 @@ public class ChangesForClientsTests
 
         await scenario.JoinAsync(host, scenario.StrangerId);
         await host.ExecuteAsync(new LeaveGroupCommand(scenario.GroupId, scenario.LaptopId));
-        await host.ExecuteAsync(new RemoveMemberCommand(scenario.GroupId, scenario.StrangerId));
+        await host.ExecuteAsync(new RemoveMemberCommand(scenario.GroupId, scenario.PhoneId, scenario.StrangerId));
 
         var created = await SingleAsync<GroupCreatedIntegrationEvent>(host);
         Assert.Equal((scenario.GroupId, scenario.PhoneId, "Home"), (created.GroupId, created.OwnerId, created.Name));
@@ -48,7 +48,7 @@ public class ChangesForClientsTests
         Assert.Empty(host.Published.Of<GroupAgentChangedIntegrationEvent>());
 
         await host.ExecuteAsync(new ChooseGroupAgentCommand(scenario.GroupId, scenario.PhoneId, scenario.ConfigurationId));
-        await host.ExecuteAsync(new DeleteGroupCommand(scenario.GroupId));
+        await host.ExecuteAsync(new DeleteGroupCommand(scenario.GroupId, scenario.PhoneId));
 
         var changed = await SingleAsync<GroupAgentChangedIntegrationEvent>(host);
         Assert.Equal(scenario.GroupId, changed.GroupId);

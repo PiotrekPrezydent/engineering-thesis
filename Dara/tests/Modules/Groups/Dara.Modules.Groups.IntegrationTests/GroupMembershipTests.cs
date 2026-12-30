@@ -60,7 +60,7 @@ public class GroupMembershipTests
         await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken);
         var scenario = await PlanningScenario.CreateAsync(host);
 
-        await host.ExecuteAsync(new RenameGroupCommand(scenario.GroupId, " Office "));
+        await host.ExecuteAsync(new RenameGroupCommand(scenario.GroupId, scenario.PhoneId, " Office "));
 
         Assert.Equal("Office", (await scenario.GetGroupAsync(host, scenario.LaptopId))!.Name);
         Assert.Equal("Office", Assert.Single(await scenario.GetGroupsAsync(host, scenario.LaptopId)).Name);
@@ -167,11 +167,11 @@ public class GroupMembershipTests
         await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken);
         var scenario = await PlanningScenario.CreateAsync(host);
 
-        await host.ExecuteAsync(new RemoveMemberCommand(scenario.GroupId, scenario.LaptopId));
+        await host.ExecuteAsync(new RemoveMemberCommand(scenario.GroupId, scenario.PhoneId, scenario.LaptopId));
 
         await AssertOutsideAsync(host, scenario, scenario.LaptopId);
         await AssertBrokenAsync<NonActualMemberCannotLeaveGroupRule>(() =>
-            host.ExecuteAsync(new RemoveMemberCommand(scenario.GroupId, scenario.LaptopId)));
+            host.ExecuteAsync(new RemoveMemberCommand(scenario.GroupId, scenario.PhoneId, scenario.LaptopId)));
 
         await RegenerateAsync(host, scenario, null);
         await AssertBrokenAsync<ProvidedGroupJoiningCodeMustBeValidRule>(() => scenario.JoinAsync(host, scenario.LaptopId));
@@ -185,7 +185,7 @@ public class GroupMembershipTests
         var scenario = await PlanningScenario.CreateAsync(host);
 
         await AssertBrokenAsync<OwnerCannotBeRemovedRule>(() =>
-            host.ExecuteAsync(new RemoveMemberCommand(scenario.GroupId, scenario.PhoneId)));
+            host.ExecuteAsync(new RemoveMemberCommand(scenario.GroupId, scenario.PhoneId, scenario.PhoneId)));
 
         Assert.Equal([scenario.PhoneId, scenario.LaptopId], (await scenario.GetGroupAsync(host, scenario.PhoneId))!.Members.Select(m => m.MemberId));
     }
@@ -196,13 +196,13 @@ public class GroupMembershipTests
         await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken);
         var scenario = await PlanningScenario.CreateAsync(host);
 
-        await host.ExecuteAsync(new DeleteGroupCommand(scenario.GroupId));
+        await host.ExecuteAsync(new DeleteGroupCommand(scenario.GroupId, scenario.PhoneId));
 
         await AssertGoneAsync(host, scenario);
     }
 
     private static Task<RegenerateJoinCodeResult> RegenerateAsync(GroupsModuleHost host, PlanningScenario scenario, DateTime? expiresAt) =>
-        host.ExecuteAsync<RegenerateJoinCodeCommand, RegenerateJoinCodeResult>(new RegenerateJoinCodeCommand(scenario.GroupId, expiresAt));
+        host.ExecuteAsync<RegenerateJoinCodeCommand, RegenerateJoinCodeResult>(new RegenerateJoinCodeCommand(scenario.GroupId, scenario.PhoneId, expiresAt));
 
     // the owner is alone in the group now
     private static async Task AssertOutsideAsync(GroupsModuleHost host, PlanningScenario scenario, Guid memberId)
@@ -223,6 +223,6 @@ public class GroupMembershipTests
 
         await Assert.ThrowsAsync<EntityNotFoundException>(() => scenario.JoinAsync(host, scenario.StrangerId));
         await Assert.ThrowsAsync<EntityNotFoundException>(() => scenario.SendAsync(host, scenario.PhoneId, MessageChannel.Chat, "anyone?"));
-        await Assert.ThrowsAsync<EntityNotFoundException>(() => host.ExecuteAsync(new RenameGroupCommand(scenario.GroupId, "Back")));
+        await Assert.ThrowsAsync<EntityNotFoundException>(() => host.ExecuteAsync(new RenameGroupCommand(scenario.GroupId, scenario.PhoneId, "Back")));
     }
 }

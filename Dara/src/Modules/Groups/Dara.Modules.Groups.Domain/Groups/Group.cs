@@ -86,9 +86,9 @@ public class Group : Entity, IAggregateRoot
         AddDomainEvent(new MemberLeftGroupDomainEvent(Id, memberId, MemberIds));
     }
 
-    // who may do it is a permission checked before the command
-    public void RemoveMember(MemberId memberId)
+    public void RemoveMember(MemberId editorId, MemberId memberId)
     {
+        CheckRule(new OnlyGroupOwnerCanManageGroupRule(OwnerId, editorId));
         CheckRule(new OwnerCannotBeRemovedRule(OwnerId, memberId));
         CheckRule(new NonActualMemberCannotLeaveGroupRule(MemberIds, memberId));
 
@@ -119,16 +119,19 @@ public class Group : Entity, IAggregateRoot
     }
 
     // the old code stops working at once
-    public void RegenerateJoinCode(DateTime? expiresAt, DateTime now)
+    public void RegenerateJoinCode(MemberId editorId, DateTime? expiresAt, DateTime now)
     {
+        CheckRule(new OnlyGroupOwnerCanManageGroupRule(OwnerId, editorId));
         var joinCode = JoinCode.New(expiresAt);
         CheckRule(new JoinCodeMustExpireInFutureRule(joinCode, now));
 
         JoinCode = joinCode;
     }
 
-    public void Rename(string name)
+    public void Rename(MemberId editorId, string name)
     {
+        CheckRule(new OnlyGroupOwnerCanManageGroupRule(OwnerId, editorId));
+
         SetName(name);
     }
 
@@ -136,7 +139,7 @@ public class Group : Entity, IAggregateRoot
     // without a configuration id the group has no agent
     public void ChooseAgent(MemberId editorId, AgentOwner? groupOwner, AgentConfigurationId? configurationId)
     {
-        CheckRule(new OnlyGroupOwnerCanChooseAgentRule(OwnerId, editorId));
+        CheckRule(new OnlyGroupOwnerCanManageGroupRule(OwnerId, editorId));
         CheckRule(new AgentConfigurationMustBelongToGroupOwnerRule(groupOwner, configurationId));
 
         SetAgent(configurationId);
@@ -149,15 +152,11 @@ public class Group : Entity, IAggregateRoot
             SetAgent(null);
     }
 
-    // runs in progress are stopped by their own commands
-    public void Delete(DateTime now)
+    public void Delete(MemberId editorId, DateTime now)
     {
-        if (DeletedAt is not null)
-            return;
+        CheckRule(new OnlyGroupOwnerCanManageGroupRule(OwnerId, editorId));
 
-        DeletedAt = now;
-
-        AddDomainEvent(new GroupDeletedDomainEvent(Id, MemberIds));
+        Delete(now);
     }
 
     // a text in the agent channel is a prompt, the same command starts its run
@@ -209,6 +208,17 @@ public class Group : Entity, IAggregateRoot
             .ToList();
 
         return AgentRun.Start(Id, message.Id, author, configuration, new GroupSnapshot(Name, participants), now);
+    }
+
+    // runs in progress are stopped by their own commands
+    private void Delete(DateTime now)
+    {
+        if (DeletedAt is not null)
+            return;
+
+        DeletedAt = now;
+
+        AddDomainEvent(new GroupDeletedDomainEvent(Id, MemberIds));
     }
 
     private void SetAgent(AgentConfigurationId? configurationId)

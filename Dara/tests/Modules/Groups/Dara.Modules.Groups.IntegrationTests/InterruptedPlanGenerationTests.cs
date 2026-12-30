@@ -32,7 +32,7 @@ public class InterruptedPlanGenerationTests
         {
             "cancelled" => host.ExecuteAsync(new CancelAgentRunCommand(runId, scenario.LaptopId)),
             "author left" => host.ExecuteAsync(new LeaveGroupCommand(scenario.GroupId, scenario.LaptopId)),
-            _ => host.ExecuteAsync(new DeleteGroupCommand(scenario.GroupId))
+            _ => host.ExecuteAsync(new DeleteGroupCommand(scenario.GroupId, scenario.PhoneId))
         });
 
         await host.WaitForEmptyQueuesAsync();

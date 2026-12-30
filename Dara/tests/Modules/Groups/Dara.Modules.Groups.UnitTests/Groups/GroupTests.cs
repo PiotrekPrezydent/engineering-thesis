@@ -52,7 +52,7 @@ public class GroupTests
 
         var group = GroupOf(_owner);
 
-        AssertBroken<GroupNameMustBeValidRule>(() => group.Rename(name!));
+        AssertBroken<GroupNameMustBeValidRule>(() => group.Rename(_owner.Id, name!));
         Assert.Equal("Home", group.Name);
     }
 
@@ -64,9 +64,40 @@ public class GroupTests
         var group = GroupOf(_owner);
 
         // spaces around the name are not a part of it
-        group.Rename($"  {new string('a', length)}  ");
+        group.Rename(_owner.Id, $"  {new string('a', length)}  ");
 
         Assert.Equal(new string('a', length), group.Name);
+    }
+
+    [Fact]
+    public void MemberWhoIsNotTheOwnerChangesNothing()
+    {
+        var group = GroupOf(_owner, _member);
+        var other = Client("Tablet");
+        group.Join(other.Member, group.JoinCode.Value, Now);
+        var code = group.JoinCode;
+        group.ClearDomainEvents();
+
+        AssertBroken<OnlyGroupOwnerCanManageGroupRule>(() => group.Rename(_member.Id, "Mine"));
+        AssertBroken<OnlyGroupOwnerCanManageGroupRule>(() => group.RemoveMember(_member.Id, other.Id));
+        AssertBroken<OnlyGroupOwnerCanManageGroupRule>(() => group.RegenerateJoinCode(_member.Id, null, Now));
+        AssertBroken<OnlyGroupOwnerCanManageGroupRule>(() => group.Delete(_member.Id, Now));
+
+        Assert.Equal(("Home", code, (DateTime?)null), (group.Name, group.JoinCode, group.DeletedAt));
+        Assert.Equal([_owner.Id, _member.Id, other.Id], group.MemberIds);
+        Assert.Empty(group.DomainEvents);
+    }
+
+    [Fact]
+    public void PreviousOwnerLosesTheGroupWithTheHandOver()
+    {
+        var group = GroupOf(_owner, _member);
+
+        group.HandOver(_owner.Id, _member.Member);
+
+        AssertBroken<OnlyGroupOwnerCanManageGroupRule>(() => group.Delete(_owner.Id, Now));
+        group.Rename(_member.Id, "Taken over");
+        Assert.Equal("Taken over", group.Name);
     }
 
     // the account of a revoked owner must not lose its group
@@ -127,8 +158,8 @@ public class GroupTests
     {
         var group = GroupOf(_owner);
 
-        group.Delete(Now.AddMinutes(1));
-        group.Delete(Now.AddMinutes(2));
+        group.Delete(_owner.Id, Now.AddMinutes(1));
+        group.Delete(_owner.Id, Now.AddMinutes(2));
 
         Assert.Equal(Now.AddMinutes(1), group.DeletedAt);
         Assert.Single(group.DomainEvents.OfType<GroupDeletedDomainEvent>());
@@ -140,7 +171,7 @@ public class GroupTests
         var group = GroupOf(_owner);
         var oldCode = group.JoinCode.Value;
 
-        group.RegenerateJoinCode(null, Now);
+        group.RegenerateJoinCode(_owner.Id, null, Now);
 
         AssertBroken<ProvidedGroupJoiningCodeMustBeValidRule>(() => group.Join(_member.Member, oldCode, Now));
         group.Join(_member.Member, group.JoinCode.Value, Now);
@@ -152,7 +183,7 @@ public class GroupTests
     {
         var group = GroupOf(_owner);
         var expiresAt = Now.AddHours(1);
-        group.RegenerateJoinCode(expiresAt, Now);
+        group.RegenerateJoinCode(_owner.Id, expiresAt, Now);
         var late = Client("Late phone");
 
         group.Join(_member.Member, group.JoinCode.Value, expiresAt.AddTicks(-1));
@@ -177,11 +208,11 @@ public class GroupTests
         var group = GroupOf(_owner);
         var oldCode = group.JoinCode;
 
-        AssertBroken<JoinCodeMustExpireInFutureRule>(() => group.RegenerateJoinCode(Now.AddTicks(-1), Now));
-        AssertBroken<JoinCodeMustExpireInFutureRule>(() => group.RegenerateJoinCode(Now, Now));
+        AssertBroken<JoinCodeMustExpireInFutureRule>(() => group.RegenerateJoinCode(_owner.Id, Now.AddTicks(-1), Now));
+        AssertBroken<JoinCodeMustExpireInFutureRule>(() => group.RegenerateJoinCode(_owner.Id, Now, Now));
         Assert.Equal(oldCode, group.JoinCode);
 
-        group.RegenerateJoinCode(Now.AddTicks(1), Now);
+        group.RegenerateJoinCode(_owner.Id, Now.AddTicks(1), Now);
         Assert.Equal(Now.AddTicks(1), group.JoinCode.ExpiresAt);
     }
 
@@ -223,7 +254,7 @@ public class GroupTests
         var group = GroupOf(_owner, _member);
         var configuration = AddConfiguration();
 
-        AssertBroken<OnlyGroupOwnerCanChooseAgentRule>(() => group.ChooseAgent(_member.Id, _agentOwner, configuration.Id));
+        AssertBroken<OnlyGroupOwnerCanManageGroupRule>(() => group.ChooseAgent(_member.Id, _agentOwner, configuration.Id));
         AssertBroken<AgentConfigurationMustBelongToGroupOwnerRule>(() => group.ChooseAgent(_owner.Id, null, configuration.Id));
         AssertBroken<AgentConfigurationMustBelongToGroupOwnerRule>(() =>
             group.ChooseAgent(_owner.Id, _agentOwner, new AgentConfigurationId(Guid.NewGuid())));

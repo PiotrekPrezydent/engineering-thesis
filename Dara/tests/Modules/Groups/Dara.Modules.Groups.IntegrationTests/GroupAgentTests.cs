@@ -36,7 +36,7 @@ public class GroupAgentTests
         var eves = await host.ExecuteAsync<AddAgentConfigurationCommand, Guid>(
             new AddAgentConfigurationCommand(scenario.EveId, "eve", "google", "gemini", null, null, ""));
 
-        await AssertBrokenAsync<OnlyGroupOwnerCanChooseAgentRule>(() =>
+        await AssertBrokenAsync<OnlyGroupOwnerCanManageGroupRule>(() =>
             host.ExecuteAsync(new ChooseGroupAgentCommand(scenario.GroupId, scenario.LaptopId, scenario.ConfigurationId)));
         await AssertBrokenAsync<AgentConfigurationMustBelongToGroupOwnerRule>(() =>
             host.ExecuteAsync(new ChooseGroupAgentCommand(scenario.GroupId, scenario.PhoneId, eves)));

@@ -29,7 +29,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 namespace Dara.Api.Modules.Groups.Endpoints;
 
 // the groups of the acting client, their members, messages and chosen agent; the filter of a route checks what the client may
-// do, a command gets the client only when it needs it
+// do, and a command that changes a group gets the client, because the group keeps the rule of its owner
 public static class GroupEndpoints
 {
     public const int DefaultMessageLimit = 50;
@@ -96,16 +96,17 @@ public static class GroupEndpoints
         return TypedResults.Ok(group.ToResponse());
     }
 
-    private static async Task<NoContent> RenameGroupAsync(Guid groupId, RenameGroupRequest request, IGroupsModule groups)
+    private static async Task<NoContent> RenameGroupAsync(Guid groupId, RenameGroupRequest request, ActingClient acting,
+        IGroupsModule groups)
     {
-        await groups.ExecuteCommandAsync(new RenameGroupCommand(groupId, request.Name));
+        await groups.ExecuteCommandAsync(new RenameGroupCommand(groupId, acting.ClientId, request.Name));
         return TypedResults.NoContent();
     }
 
     // soft delete; the module aborts the runs in progress afterwards, one command per run
-    private static async Task<NoContent> DeleteGroupAsync(Guid groupId, IGroupsModule groups)
+    private static async Task<NoContent> DeleteGroupAsync(Guid groupId, ActingClient acting, IGroupsModule groups)
     {
-        await groups.ExecuteCommandAsync(new DeleteGroupCommand(groupId));
+        await groups.ExecuteCommandAsync(new DeleteGroupCommand(groupId, acting.ClientId));
         return TypedResults.NoContent();
     }
 
@@ -124,18 +125,18 @@ public static class GroupEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<NoContent> RemoveMemberAsync(Guid groupId, Guid memberId, IGroupsModule groups)
+    private static async Task<NoContent> RemoveMemberAsync(Guid groupId, Guid memberId, ActingClient acting, IGroupsModule groups)
     {
-        await groups.ExecuteCommandAsync(new RemoveMemberCommand(groupId, memberId));
+        await groups.ExecuteCommandAsync(new RemoveMemberCommand(groupId, acting.ClientId, memberId));
         return TypedResults.NoContent();
     }
 
     // the new code replaces the old one at once; without a date it does not expire
     private static async Task<Ok<JoinCodeResponse>> RegenerateJoinCodeAsync(Guid groupId, RegenerateJoinCodeRequest request,
-        IGroupsModule groups)
+        ActingClient acting, IGroupsModule groups)
     {
         var code = await groups.ExecuteCommandAsync<RegenerateJoinCodeCommand, RegenerateJoinCodeResult>(
-            new RegenerateJoinCodeCommand(groupId, request.ExpiresAt));
+            new RegenerateJoinCodeCommand(groupId, acting.ClientId, request.ExpiresAt));
 
         return TypedResults.Ok(code.ToResponse());
     }

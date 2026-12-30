@@ -62,7 +62,7 @@ public class GoneMemberTests
         await run.Host.StopWorkersAsync();
 
         await (reason == "group deleted"
-            ? run.Host.ExecuteAsync(new DeleteGroupCommand(run.Scenario.GroupId))
+            ? run.Host.ExecuteAsync(new DeleteGroupCommand(run.Scenario.GroupId, run.Scenario.PhoneId))
             : RemoveLaptopAsync(run.Host, run.Scenario, removed: reason == "removed"));
 
         Assert.Empty(await run.GetInboxAsync(run.LaptopId));
@@ -190,7 +190,7 @@ public class GoneMemberTests
     }
 
     private static Task RemoveLaptopAsync(GroupsModuleHost host, PlanningScenario scenario, bool removed) => removed
-        ? host.ExecuteAsync(new RemoveMemberCommand(scenario.GroupId, scenario.LaptopId))
+        ? host.ExecuteAsync(new RemoveMemberCommand(scenario.GroupId, scenario.PhoneId, scenario.LaptopId))
         : host.ExecuteAsync(new LeaveGroupCommand(scenario.GroupId, scenario.LaptopId));
 
     // the author, the clients and the chat learn the same reason

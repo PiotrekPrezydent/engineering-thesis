@@ -1,6 +1,7 @@
 namespace Dara.BuildingBlocks.Application.AccessControl;
 
-// every module adds its own resources; no Build here, only authorization builds the graph
+// the language in which every module describes the access to its own resources; it is shared, so a module does not depend on
+// authorization, which implements it. No Build here, only authorization builds the graph
 public interface IRelationGraphBuilder
 {
     IResourceSchemaBuilder DefineResource(ResourceType resourceType);
