@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Identity.Infrastructure.Clients;
 
-public class ClientRepository : IClientRepository
+internal class ClientRepository : IClientRepository
 {
     private readonly IdentityContext _context;
 

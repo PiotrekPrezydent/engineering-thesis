@@ -5,7 +5,7 @@ using Dara.Modules.Groups.Integration.Groups;
 namespace Dara.Modules.Groups.Application.Groups.Events.MemberLeftGroup;
 
 // the members who stayed and the one who left are told
-public class PublishMemberLeftGroupNotificationHandler : IDomainEventNotificationHandler<MemberLeftGroupNotification>
+internal class PublishMemberLeftGroupNotificationHandler : IDomainEventNotificationHandler<MemberLeftGroupNotification>
 {
     private readonly IEventBus _eventBus;
 

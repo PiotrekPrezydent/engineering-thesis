@@ -6,7 +6,7 @@ using Dara.Modules.Plugins.Integration.Installations;
 namespace Dara.Modules.Groups.Application.Members.IntegrationEvents;
 
 // the client is the member; the whole state of one installation replaces the tools of that installation only
-public class InstalledPluginFunctionsChangedIntegrationEventHandler : IIntegrationEventHandler<InstalledPluginFunctionsChangedIntegrationEvent>
+internal class InstalledPluginFunctionsChangedIntegrationEventHandler : IIntegrationEventHandler<InstalledPluginFunctionsChangedIntegrationEvent>
 {
     private readonly IInternalCommandScheduler _commandScheduler;
 

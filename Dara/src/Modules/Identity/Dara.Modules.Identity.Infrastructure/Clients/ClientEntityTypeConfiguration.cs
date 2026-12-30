@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Dara.Modules.Identity.Infrastructure.Clients;
 
 // the open login code is kept in the row of the client
-public class ClientEntityTypeConfiguration : IEntityTypeConfiguration<Client>
+internal class ClientEntityTypeConfiguration : IEntityTypeConfiguration<Client>
 {
     public void Configure(EntityTypeBuilder<Client> builder)
     {

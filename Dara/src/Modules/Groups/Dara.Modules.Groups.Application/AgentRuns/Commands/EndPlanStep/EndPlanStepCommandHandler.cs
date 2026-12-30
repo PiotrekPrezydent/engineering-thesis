@@ -6,7 +6,7 @@ namespace Dara.Modules.Groups.Application.AgentRuns.Commands.EndPlanStep;
 
 // the run asks for the next step, fails at the first call that did not complete, or completes after the last one; a step that
 // already ended stays as it is
-public class EndPlanStepCommandHandler : ICommandHandler<EndPlanStepCommand>
+internal class EndPlanStepCommandHandler : ICommandHandler<EndPlanStepCommand>
 {
     private readonly IAgentRunRepository _repository;
     private readonly TimeProvider _timeProvider;

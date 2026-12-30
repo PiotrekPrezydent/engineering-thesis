@@ -6,7 +6,7 @@ using Dara.Modules.Identity.Domain.Users;
 
 namespace Dara.Modules.Identity.Application.Users.Commands.CreateClientRegistrationCode;
 
-public class CreateClientRegistrationCodeCommandHandler : ICommandHandler<CreateClientRegistrationCodeCommand, ClientCode>
+internal class CreateClientRegistrationCodeCommandHandler : ICommandHandler<CreateClientRegistrationCodeCommand, ClientCode>
 {
     private readonly IUserRepository _users;
     private readonly IClientCodeFactory _codeFactory;

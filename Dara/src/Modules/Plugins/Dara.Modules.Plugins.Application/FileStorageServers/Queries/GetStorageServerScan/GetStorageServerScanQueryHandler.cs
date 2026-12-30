@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Plugins.Application.FileStorageServers.Queries.GetStorageServerScan;
 
-public class GetStorageServerScanQueryHandler : IQueryHandler<GetStorageServerScanQuery, StorageServerScanDto?>
+internal class GetStorageServerScanQueryHandler : IQueryHandler<GetStorageServerScanQuery, StorageServerScanDto?>
 {
     private readonly IReadModel _readModel;
 

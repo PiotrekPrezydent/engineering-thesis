@@ -4,7 +4,7 @@ using Dara.Modules.Groups.Domain.MemberToolCalls;
 namespace Dara.Modules.Groups.Application.MemberToolCalls.Commands.TimeOutToolCall;
 
 // a call that ended in the meantime stays as it is; the end of the call fails the step and the run
-public class TimeOutToolCallCommandHandler : ICommandHandler<TimeOutToolCallCommand>
+internal class TimeOutToolCallCommandHandler : ICommandHandler<TimeOutToolCallCommand>
 {
     private readonly IMemberToolCallRepository _repository;
     private readonly TimeProvider _timeProvider;

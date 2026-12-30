@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dara.Modules.Plugins.Application.Installations.Events.PluginInstallationChanged;
 
 // runs in the outbox loop after the save: publishes the current state of the installation and tells the client
-public class PluginInstallationChangedNotificationHandler : IDomainEventNotificationHandler<PluginInstallationChangedNotification>
+internal class PluginInstallationChangedNotificationHandler : IDomainEventNotificationHandler<PluginInstallationChangedNotification>
 {
     private readonly IReadModel _readModel;
     private readonly IEventBus _eventBus;

@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Dara.Modules.Groups.Infrastructure.Members;
 
-public class MemberInstallationEntityTypeConfiguration : IEntityTypeConfiguration<MemberInstallation>
+internal class MemberInstallationEntityTypeConfiguration : IEntityTypeConfiguration<MemberInstallation>
 {
     public void Configure(EntityTypeBuilder<MemberInstallation> builder)
     {

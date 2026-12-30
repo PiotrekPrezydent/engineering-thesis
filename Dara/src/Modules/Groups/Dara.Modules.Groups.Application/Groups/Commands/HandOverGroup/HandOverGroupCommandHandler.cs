@@ -7,7 +7,7 @@ using Dara.Modules.Groups.Domain.Members;
 namespace Dara.Modules.Groups.Application.Groups.Commands.HandOverGroup;
 
 // a successor that did not come from identity yet is an error, the queue tries again
-public class HandOverGroupCommandHandler : ICommandHandler<HandOverGroupCommand>
+internal class HandOverGroupCommandHandler : ICommandHandler<HandOverGroupCommand>
 {
     private readonly IGroupRepository _groups;
     private readonly IMemberRepository _members;

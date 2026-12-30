@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Dara.Modules.Plugins.Infrastructure.StorageServerScans;
 
 // a row next to the row of the server, with the same id
-public class StorageServerScanEntityTypeConfiguration : IEntityTypeConfiguration<StorageServerScan>
+internal class StorageServerScanEntityTypeConfiguration : IEntityTypeConfiguration<StorageServerScan>
 {
     public void Configure(EntityTypeBuilder<StorageServerScan> builder)
     {

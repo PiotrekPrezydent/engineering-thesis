@@ -6,7 +6,7 @@ namespace Dara.Modules.Authorization.Application.Access.Queries.LookupResources;
 // checks every object of the type that has a relation, also of other accounts: the cost grows with all objects of the type
 // in the database, only the number of queries does not. Good for thousands of objects; with many more, start from the
 // relations of the caller instead
-public class LookupResourcesQueryHandler : IQueryHandler<LookupResourcesQuery, IReadOnlyList<Guid>>
+internal class LookupResourcesQueryHandler : IQueryHandler<LookupResourcesQuery, IReadOnlyList<Guid>>
 {
     private readonly RelationGraph _graph;
     private readonly IRelationTupleReader _tuples;

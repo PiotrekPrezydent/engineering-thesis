@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Identity.Application.Clients.Queries.GetRecentlyRevokedClients;
 
-public class GetRecentlyRevokedClientsQueryHandler : IQueryHandler<GetRecentlyRevokedClientsQuery, List<(Guid ClientId, DateTime RevokedAt)>>
+internal class GetRecentlyRevokedClientsQueryHandler : IQueryHandler<GetRecentlyRevokedClientsQuery, List<(Guid ClientId, DateTime RevokedAt)>>
 {
     private readonly IReadModel _readModel;
 

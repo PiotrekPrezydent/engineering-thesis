@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Dara.Modules.Plugins.Infrastructure.Subscribers;
 
-public class PluginSubscriberEntityTypeConfiguration : IEntityTypeConfiguration<PluginSubscriber>
+internal class PluginSubscriberEntityTypeConfiguration : IEntityTypeConfiguration<PluginSubscriber>
 {
     public void Configure(EntityTypeBuilder<PluginSubscriber> builder)
     {

@@ -4,7 +4,7 @@ using Dara.Modules.Groups.Domain.Members;
 namespace Dara.Modules.Groups.Application.Members.Commands.RenameMember;
 
 // the name may come before the client itself, and an older one after a newer one changes nothing
-public class RenameMemberCommandHandler : ICommandHandler<RenameMemberCommand>
+internal class RenameMemberCommandHandler : ICommandHandler<RenameMemberCommand>
 {
     private readonly IMemberRepository _members;
 

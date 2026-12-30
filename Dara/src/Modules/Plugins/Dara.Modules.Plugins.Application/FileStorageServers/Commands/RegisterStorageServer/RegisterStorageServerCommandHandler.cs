@@ -8,7 +8,7 @@ using Dara.Modules.Plugins.Domain.FileStorageServers;
 
 namespace Dara.Modules.Plugins.Application.FileStorageServers.Commands.RegisterStorageServer;
 
-public class RegisterStorageServerCommandHandler : ICommandHandler<RegisterStorageServerCommand, Guid>
+internal class RegisterStorageServerCommandHandler : ICommandHandler<RegisterStorageServerCommand, Guid>
 {
     private readonly IFileStorageServerRepository _servers;
     private readonly IFileStorageHandlers _handlers;

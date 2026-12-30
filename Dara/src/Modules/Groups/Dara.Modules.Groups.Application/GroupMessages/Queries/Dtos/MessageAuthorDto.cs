@@ -8,7 +8,7 @@ public record MessageAuthorDto(string Kind, Guid? MemberId, string Name)
     public const string ServerName = "Server";
 
     // the name of a member comes from its projection, the agent is named by its model
-    public static MessageAuthorDto From(MessageAuthor author, string? memberName)
+    internal static MessageAuthorDto From(MessageAuthor author, string? memberName)
     {
         return author switch
         {

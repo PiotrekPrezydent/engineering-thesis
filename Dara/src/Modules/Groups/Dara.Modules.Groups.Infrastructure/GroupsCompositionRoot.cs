@@ -43,7 +43,7 @@ public class GroupsCompositionRoot : ModuleCompositionRootBase
     }
 
     // tests give a scripted provider, so no test calls the api of a model provider; null: the supported ones
-    public GroupsCompositionRoot(IClientConnections clientConnections, IReadOnlyList<IChatClientProvider>? chatClientProviders,
+    internal GroupsCompositionRoot(IClientConnections clientConnections, IReadOnlyList<IChatClientProvider>? chatClientProviders,
         ExecutionPlanGeneratorOptions generatorOptions)
     {
         _clientConnections = clientConnections;

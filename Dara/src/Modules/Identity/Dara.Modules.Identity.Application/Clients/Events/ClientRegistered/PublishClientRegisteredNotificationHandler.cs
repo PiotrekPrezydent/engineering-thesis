@@ -4,7 +4,7 @@ using Dara.Modules.Identity.Integration.Clients;
 
 namespace Dara.Modules.Identity.Application.Clients.Events.ClientRegistered;
 
-public class PublishClientRegisteredNotificationHandler : IDomainEventNotificationHandler<ClientRegisteredNotification>
+internal class PublishClientRegisteredNotificationHandler : IDomainEventNotificationHandler<ClientRegisteredNotification>
 {
     private readonly IEventBus _eventBus;
 

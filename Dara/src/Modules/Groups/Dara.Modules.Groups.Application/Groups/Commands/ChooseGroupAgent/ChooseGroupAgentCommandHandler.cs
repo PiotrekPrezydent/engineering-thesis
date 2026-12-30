@@ -6,7 +6,7 @@ using Dara.Modules.Groups.Domain.Members;
 namespace Dara.Modules.Groups.Application.Groups.Commands.ChooseGroupAgent;
 
 // the choice decides whose key and tokens the group uses, so only a configuration of the account behind the owner fits
-public class ChooseGroupAgentCommandHandler : ICommandHandler<ChooseGroupAgentCommand>
+internal class ChooseGroupAgentCommandHandler : ICommandHandler<ChooseGroupAgentCommand>
 {
     private readonly IGroupRepository _groups;
     private readonly IMemberRepository _members;

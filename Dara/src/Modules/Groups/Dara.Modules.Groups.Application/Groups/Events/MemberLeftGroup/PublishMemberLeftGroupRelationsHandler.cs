@@ -8,7 +8,7 @@ using static Dara.Modules.Groups.Application.AccessControl.GroupsAuth.Relations;
 namespace Dara.Modules.Groups.Application.Groups.Events.MemberLeftGroup;
 
 // the runs of the member stay readable through author and participant
-public class PublishMemberLeftGroupRelationsHandler : IDomainEventNotificationHandler<MemberLeftGroupNotification>
+internal class PublishMemberLeftGroupRelationsHandler : IDomainEventNotificationHandler<MemberLeftGroupNotification>
 {
     private readonly IEventBus _eventBus;
     private readonly IOutboxMessageContext _messageContext;

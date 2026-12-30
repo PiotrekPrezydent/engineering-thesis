@@ -4,7 +4,7 @@ using Dara.Modules.Groups.Application.AgentRuns.Planning;
 namespace Dara.Modules.Groups.Application.AgentRuns.Events.AgentRunEnded;
 
 // a model still working on the plan of a stopped run would keep a place that another run waits for
-public class InterruptPlanGenerationNotificationHandler : IDomainEventNotificationHandler<AgentRunCancelledNotification>
+internal class InterruptPlanGenerationNotificationHandler : IDomainEventNotificationHandler<AgentRunCancelledNotification>
 {
     private readonly RunningPlanGenerations _generations;
 

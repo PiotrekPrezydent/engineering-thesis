@@ -4,7 +4,7 @@ using Dara.Modules.Plugins.Domain.StorageServerScans;
 
 namespace Dara.Modules.Plugins.Application.FileStorageServers.InternalCommands.EndStorageServerScan;
 
-public class EndStorageServerScanCommandHandler : ICommandHandler<EndStorageServerScanCommand>
+internal class EndStorageServerScanCommandHandler : ICommandHandler<EndStorageServerScanCommand>
 {
     private readonly IStorageServerScanRepository _scans;
     private readonly TimeProvider _timeProvider;

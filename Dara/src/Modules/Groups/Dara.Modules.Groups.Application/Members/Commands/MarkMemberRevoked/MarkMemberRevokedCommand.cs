@@ -3,7 +3,7 @@ using Dara.BuildingBlocks.Application.Commands;
 
 namespace Dara.Modules.Groups.Application.Members.Commands.MarkMemberRevoked;
 
-public record MarkMemberRevokedCommand(Guid MemberId, Guid SuccessorId) : IOrderedInternalCommand
+internal record MarkMemberRevokedCommand(Guid MemberId, Guid SuccessorId) : IOrderedInternalCommand
 {
     // queued commands of one member run in order
     [JsonIgnore]

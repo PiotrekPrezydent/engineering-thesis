@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Dara.Modules.Authorization.Infrastructure.RelationTuples;
 
-public class RemovedObjectEntityTypeConfiguration : IEntityTypeConfiguration<RemovedObject>
+internal class RemovedObjectEntityTypeConfiguration : IEntityTypeConfiguration<RemovedObject>
 {
     public void Configure(EntityTypeBuilder<RemovedObject> builder)
     {

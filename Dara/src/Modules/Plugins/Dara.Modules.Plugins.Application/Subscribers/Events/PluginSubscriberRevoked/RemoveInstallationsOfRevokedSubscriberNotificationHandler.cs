@@ -7,7 +7,7 @@ namespace Dara.Modules.Plugins.Application.Subscribers.Events.PluginSubscriberRe
 
 // runs after the save, so it finds every installation saved before the revocation; one saved later removes itself
 // (RemoveInstallationWithoutParentsNotificationHandler)
-public class RemoveInstallationsOfRevokedSubscriberNotificationHandler : IDomainEventNotificationHandler<PluginSubscriberRevokedNotification>
+internal class RemoveInstallationsOfRevokedSubscriberNotificationHandler : IDomainEventNotificationHandler<PluginSubscriberRevokedNotification>
 {
     private readonly IInternalCommandScheduler _commandScheduler;
     private readonly IPluginInstallationRepository _installations;

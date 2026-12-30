@@ -8,7 +8,7 @@ namespace Dara.Modules.Identity.Application.UserSessions.Commands.RefreshSession
 
 // rotation: the presented token is used up and a new one is issued; a token repeated at once, after a lost answer, gets a
 // new one too; a refusal is saved (a reuse ends the session)
-public class RefreshSessionCommandHandler : ICommandHandler<RefreshSessionCommand, ClientTokensResult>
+internal class RefreshSessionCommandHandler : ICommandHandler<RefreshSessionCommand, ClientTokensResult>
 {
     private readonly IUserSessionRepository _sessions;
     private readonly IRefreshTokenFactory _tokenFactory;

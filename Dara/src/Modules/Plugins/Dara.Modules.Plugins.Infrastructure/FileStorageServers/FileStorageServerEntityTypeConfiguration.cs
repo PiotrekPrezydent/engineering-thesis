@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Dara.Modules.Plugins.Infrastructure.FileStorageServers;
 
-public class FileStorageServerEntityTypeConfiguration : IEntityTypeConfiguration<FileStorageServer>
+internal class FileStorageServerEntityTypeConfiguration : IEntityTypeConfiguration<FileStorageServer>
 {
     public void Configure(EntityTypeBuilder<FileStorageServer> builder)
     {

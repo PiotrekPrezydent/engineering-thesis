@@ -4,7 +4,7 @@ using Dara.Modules.Plugins.Domain.Plugins;
 
 namespace Dara.Modules.Plugins.Application.FileStorageServers.Commands.RemoveStorageServer;
 
-public class RemoveStorageServerCommandHandler : ICommandHandler<RemoveStorageServerCommand>
+internal class RemoveStorageServerCommandHandler : ICommandHandler<RemoveStorageServerCommand>
 {
     private readonly IFileStorageServerRepository _servers;
     private readonly IPluginRepository _plugins;

@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Plugins.Application.Installations.Queries.GetReleaseFile;
 
-public class GetReleaseFileQueryHandler : IQueryHandler<GetReleaseFileQuery, Stream?>
+internal class GetReleaseFileQueryHandler : IQueryHandler<GetReleaseFileQuery, Stream?>
 {
     private readonly IReadModel _readModel;
     private readonly ReleaseFileStorage _files;

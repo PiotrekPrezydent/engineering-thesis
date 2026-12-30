@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dara.Modules.Groups.Application.GroupMessages.Events.GroupMessageSent;
 
 // the outbox runs after the save, so the run of a prompt exists already; the message does not know it, the run does
-public class PublishGroupMessageSentNotificationHandler : IDomainEventNotificationHandler<GroupMessageSentNotification>
+internal class PublishGroupMessageSentNotificationHandler : IDomainEventNotificationHandler<GroupMessageSentNotification>
 {
     private readonly IEventBus _eventBus;
     private readonly IReadModel _readModel;

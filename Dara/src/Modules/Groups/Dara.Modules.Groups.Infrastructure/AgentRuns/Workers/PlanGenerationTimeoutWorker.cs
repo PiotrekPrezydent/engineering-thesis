@@ -10,7 +10,7 @@ namespace Dara.Modules.Groups.Infrastructure.AgentRuns.Workers;
 
 // ends the runs that got no plan, for example because their queued command kept failing; without it such a run would take one of
 // the places of its author for ever
-public class PlanGenerationTimeoutWorker : TimeoutWorker
+internal class PlanGenerationTimeoutWorker : TimeoutWorker
 {
     public PlanGenerationTimeoutWorker(IModuleCompositionRoot compositionRoot, PlanGenerationTimeoutOptions options, TimeProvider timeProvider,
         ILogger<PlanGenerationTimeoutWorker> logger) : base(compositionRoot, options.PlanTimeout, options.CheckInterval, timeProvider, logger)

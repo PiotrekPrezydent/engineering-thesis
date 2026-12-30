@@ -8,7 +8,7 @@ using static Dara.Modules.Groups.Application.AccessControl.GroupsAuth.Relations;
 namespace Dara.Modules.Groups.Application.MemberToolCalls.Events.MemberToolCallRequested;
 
 // the executor reads its call, and whoever reads the run that asked for it
-public class PublishMemberToolCallRequestedRelationsHandler : IDomainEventNotificationHandler<MemberToolCallRequestedNotification>
+internal class PublishMemberToolCallRequestedRelationsHandler : IDomainEventNotificationHandler<MemberToolCallRequestedNotification>
 {
     private readonly IEventBus _eventBus;
     private readonly IOutboxMessageContext _messageContext;

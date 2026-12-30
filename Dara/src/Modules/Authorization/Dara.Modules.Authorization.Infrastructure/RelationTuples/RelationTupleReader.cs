@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dara.Modules.Authorization.Infrastructure.RelationTuples;
 
 // one query per call, on the unique index of RelationTuples (object type, object id, relation), read only
-public class RelationTupleReader : IRelationTupleReader
+internal class RelationTupleReader : IRelationTupleReader
 {
     private readonly AuthorizationContext _context;
 

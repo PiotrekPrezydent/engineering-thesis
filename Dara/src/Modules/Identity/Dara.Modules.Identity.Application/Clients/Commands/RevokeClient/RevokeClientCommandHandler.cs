@@ -7,7 +7,7 @@ namespace Dara.Modules.Identity.Application.Clients.Commands.RevokeClient;
 // the client takes no change any more, its open login code goes and its session ends with its refresh tokens, all
 // in one unit of work; the host closes its hub connections on ClientRevoked; the main client breaks
 // ClientMustNotBeMainRule
-public class RevokeClientCommandHandler : ICommandHandler<RevokeClientCommand>
+internal class RevokeClientCommandHandler : ICommandHandler<RevokeClientCommand>
 {
     private readonly IClientRepository _clients;
     private readonly IUserSessionRepository _sessions;

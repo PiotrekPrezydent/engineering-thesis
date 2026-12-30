@@ -5,7 +5,7 @@ using Dara.Modules.Groups.Application.MemberToolCalls.Commands.RequestMemberTool
 namespace Dara.Modules.Groups.Application.AgentRuns.Events.PlanStepReady;
 
 // runs after the save, so the tool call of the step is made by its own durable command
-public class PlanStepReadyNotificationHandler : IDomainEventNotificationHandler<PlanStepReadyNotification>
+internal class PlanStepReadyNotificationHandler : IDomainEventNotificationHandler<PlanStepReadyNotification>
 {
     private readonly IInternalCommandScheduler _commandScheduler;
 

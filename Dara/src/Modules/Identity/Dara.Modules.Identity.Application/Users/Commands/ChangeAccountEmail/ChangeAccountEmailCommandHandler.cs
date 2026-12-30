@@ -4,7 +4,7 @@ using Dara.Modules.Identity.Domain.Users.Passwords;
 
 namespace Dara.Modules.Identity.Application.Users.Commands.ChangeAccountEmail;
 
-public class ChangeAccountEmailCommandHandler : ICommandHandler<ChangeAccountEmailCommand>
+internal class ChangeAccountEmailCommandHandler : ICommandHandler<ChangeAccountEmailCommand>
 {
     private readonly IUserRepository _users;
     private readonly IPasswordHasher _hasher;

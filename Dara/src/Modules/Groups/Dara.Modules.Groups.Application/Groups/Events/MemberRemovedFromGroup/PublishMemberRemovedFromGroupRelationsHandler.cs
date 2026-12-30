@@ -8,7 +8,7 @@ using static Dara.Modules.Groups.Application.AccessControl.GroupsAuth.Relations;
 namespace Dara.Modules.Groups.Application.Groups.Events.MemberRemovedFromGroup;
 
 // the runs of the member stay readable through author and participant
-public class PublishMemberRemovedFromGroupRelationsHandler : IDomainEventNotificationHandler<MemberRemovedFromGroupNotification>
+internal class PublishMemberRemovedFromGroupRelationsHandler : IDomainEventNotificationHandler<MemberRemovedFromGroupNotification>
 {
     private readonly IEventBus _eventBus;
     private readonly IOutboxMessageContext _messageContext;

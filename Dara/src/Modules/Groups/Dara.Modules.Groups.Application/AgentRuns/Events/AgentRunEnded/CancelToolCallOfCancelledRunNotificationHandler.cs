@@ -5,7 +5,7 @@ using Dara.Modules.Groups.Application.MemberToolCalls.Commands.CancelToolCall;
 namespace Dara.Modules.Groups.Application.AgentRuns.Events.AgentRunEnded;
 
 // the call that waits for its executor is cancelled in its own transaction; a late result then gets a conflict
-public class CancelToolCallOfCancelledRunNotificationHandler : IDomainEventNotificationHandler<AgentRunCancelledNotification>
+internal class CancelToolCallOfCancelledRunNotificationHandler : IDomainEventNotificationHandler<AgentRunCancelledNotification>
 {
     private readonly IInternalCommandScheduler _commandScheduler;
 

@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Plugins.Infrastructure.Plugins;
 
-public class PluginRepository : IPluginRepository
+internal class PluginRepository : IPluginRepository
 {
     private readonly PluginsContext _context;
 

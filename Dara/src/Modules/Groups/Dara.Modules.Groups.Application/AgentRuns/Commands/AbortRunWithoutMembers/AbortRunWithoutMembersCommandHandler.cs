@@ -6,7 +6,7 @@ using Dara.Modules.Groups.Domain.AgentRuns;
 namespace Dara.Modules.Groups.Application.AgentRuns.Commands.AbortRunWithoutMembers;
 
 // the members are read now, so a member that already came back does not stop the run
-public class AbortRunWithoutMembersCommandHandler : ICommandHandler<AbortRunWithoutMembersCommand>
+internal class AbortRunWithoutMembersCommandHandler : ICommandHandler<AbortRunWithoutMembersCommand>
 {
     private readonly IAgentRunRepository _repository;
     private readonly IReadModel _readModel;

@@ -6,7 +6,7 @@ using Dara.Modules.Plugins.Domain.FileStorageServers;
 namespace Dara.Modules.Plugins.Application.FileStorageServers.Commands.RequestStorageServerScan;
 
 // the server itself is not changed here, so two requests at once never conflict; the queued command checks the time again
-public class RequestStorageServerScanCommandHandler : ICommandHandler<RequestStorageServerScanCommand>
+internal class RequestStorageServerScanCommandHandler : ICommandHandler<RequestStorageServerScanCommand>
 {
     private readonly IFileStorageServerRepository _servers;
     private readonly IInternalCommandScheduler _commandScheduler;

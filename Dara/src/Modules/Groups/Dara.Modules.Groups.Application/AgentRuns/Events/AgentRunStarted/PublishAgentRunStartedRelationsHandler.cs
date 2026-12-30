@@ -9,7 +9,7 @@ namespace Dara.Modules.Groups.Application.AgentRuns.Events.AgentRunStarted;
 
 // the run belongs to its group, its author and the members whose tools it froze; one event with all of them, the
 // inbox would drop a second one of this type
-public class PublishAgentRunStartedRelationsHandler : IDomainEventNotificationHandler<AgentRunStartedNotification>
+internal class PublishAgentRunStartedRelationsHandler : IDomainEventNotificationHandler<AgentRunStartedNotification>
 {
     private readonly IEventBus _eventBus;
     private readonly IOutboxMessageContext _messageContext;

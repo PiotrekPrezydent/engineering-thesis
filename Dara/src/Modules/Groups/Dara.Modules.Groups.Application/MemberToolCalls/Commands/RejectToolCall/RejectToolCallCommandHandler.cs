@@ -7,7 +7,7 @@ using Dara.Modules.Groups.Domain.MemberToolCalls;
 namespace Dara.Modules.Groups.Application.MemberToolCalls.Commands.RejectToolCall;
 
 // the same rules as a result: only the executor and only once
-public class RejectToolCallCommandHandler : ICommandHandler<RejectToolCallCommand>
+internal class RejectToolCallCommandHandler : ICommandHandler<RejectToolCallCommand>
 {
     private readonly IMemberToolCallRepository _repository;
     private readonly IReadModel _readModel;

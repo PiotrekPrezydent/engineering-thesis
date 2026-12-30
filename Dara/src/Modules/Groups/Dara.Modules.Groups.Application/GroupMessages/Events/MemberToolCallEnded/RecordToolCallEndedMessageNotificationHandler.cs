@@ -10,7 +10,7 @@ using Dara.Modules.Groups.Domain.MemberToolCalls;
 namespace Dara.Modules.Groups.Application.GroupMessages.Events.MemberToolCallEnded;
 
 // well or badly; the executor is the author, the server when it ended the call itself, after its time or with its run
-public class RecordToolCallEndedMessageNotificationHandler : IDomainEventNotificationHandler<MemberToolCallEndedNotification>
+internal class RecordToolCallEndedMessageNotificationHandler : IDomainEventNotificationHandler<MemberToolCallEndedNotification>
 {
     private readonly IInternalCommandScheduler _commandScheduler;
 

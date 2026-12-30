@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Dara.Modules.Authorization.Infrastructure.RelationTuples;
 
-public class RelationTupleEntityTypeConfiguration : IEntityTypeConfiguration<RelationTuple>
+internal class RelationTupleEntityTypeConfiguration : IEntityTypeConfiguration<RelationTuple>
 {
     // names and ids are ascii: the index of six columns stays far below the 1700 bytes of SQL Server
     public const int TypeLength = 128;

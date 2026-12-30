@@ -9,7 +9,7 @@ using Dara.Modules.Groups.Domain.GroupMessages.Contents;
 namespace Dara.Modules.Groups.Application.GroupMessages.Events.MemberJoinedGroup;
 
 // the member itself is the author; the id of the message is the id of the notification
-public class RecordMemberJoinedMessageNotificationHandler : IDomainEventNotificationHandler<MemberJoinedGroupNotification>
+internal class RecordMemberJoinedMessageNotificationHandler : IDomainEventNotificationHandler<MemberJoinedGroupNotification>
 {
     private readonly IInternalCommandScheduler _commandScheduler;
 

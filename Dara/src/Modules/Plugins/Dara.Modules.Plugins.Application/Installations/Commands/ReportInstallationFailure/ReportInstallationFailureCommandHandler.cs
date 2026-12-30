@@ -4,7 +4,7 @@ using Dara.Modules.Plugins.Domain.Plugins.Releases;
 
 namespace Dara.Modules.Plugins.Application.Installations.Commands.ReportInstallationFailure;
 
-public class ReportInstallationFailureCommandHandler : ICommandHandler<ReportInstallationFailureCommand>
+internal class ReportInstallationFailureCommandHandler : ICommandHandler<ReportInstallationFailureCommand>
 {
     private readonly IPluginInstallationRepository _installations;
 

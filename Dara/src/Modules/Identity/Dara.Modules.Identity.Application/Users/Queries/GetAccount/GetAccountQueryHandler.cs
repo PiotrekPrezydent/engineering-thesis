@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Identity.Application.Users.Queries.GetAccount;
 
-public class GetAccountQueryHandler : IQueryHandler<GetAccountQuery, AccountDto?>
+internal class GetAccountQueryHandler : IQueryHandler<GetAccountQuery, AccountDto?>
 {
     private readonly IReadModel _readModel;
 

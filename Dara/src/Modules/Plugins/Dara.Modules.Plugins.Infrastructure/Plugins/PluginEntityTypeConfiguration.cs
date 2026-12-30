@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Dara.Modules.Plugins.Infrastructure.Plugins;
 
 // releases and documentations have tables of their own, the domain keeps no id of the plugin in them
-public class PluginEntityTypeConfiguration : IEntityTypeConfiguration<Plugin>
+internal class PluginEntityTypeConfiguration : IEntityTypeConfiguration<Plugin>
 {
     // two parallel saves of one name break it, the http host knows it by this name
     public const string OneNamePerOwnerOnServerIndex = "IX_Plugins_ServerId_OwnerId_Name";

@@ -5,7 +5,7 @@ using Dara.Modules.Groups.Integration.Groups;
 namespace Dara.Modules.Groups.Application.Groups.Events.GroupCreated;
 
 // the host tells the client of the owner
-public class PublishGroupCreatedNotificationHandler : IDomainEventNotificationHandler<GroupCreatedNotification>
+internal class PublishGroupCreatedNotificationHandler : IDomainEventNotificationHandler<GroupCreatedNotification>
 {
     private readonly IEventBus _eventBus;
 

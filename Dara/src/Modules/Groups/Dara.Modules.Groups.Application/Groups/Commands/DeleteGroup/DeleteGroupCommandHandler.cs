@@ -4,7 +4,7 @@ using Dara.Modules.Groups.Domain.Groups;
 namespace Dara.Modules.Groups.Application.Groups.Commands.DeleteGroup;
 
 // soft delete; runs in progress are stopped later by the handler of the event, who may delete is the permission delete_group
-public class DeleteGroupCommandHandler : ICommandHandler<DeleteGroupCommand>
+internal class DeleteGroupCommandHandler : ICommandHandler<DeleteGroupCommand>
 {
     private readonly IGroupRepository _groups;
     private readonly TimeProvider _timeProvider;

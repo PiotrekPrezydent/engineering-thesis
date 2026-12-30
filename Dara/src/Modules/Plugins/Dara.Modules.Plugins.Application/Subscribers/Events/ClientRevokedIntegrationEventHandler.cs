@@ -6,7 +6,7 @@ using Dara.Modules.Plugins.Application.Subscribers.InternalCommands.RevokeSubscr
 namespace Dara.Modules.Plugins.Application.Subscribers.Events;
 
 // the revoked client gets no more plugins and every installation of it goes
-public class ClientRevokedIntegrationEventHandler : IIntegrationEventHandler<ClientRevokedIntegrationEvent>
+internal class ClientRevokedIntegrationEventHandler : IIntegrationEventHandler<ClientRevokedIntegrationEvent>
 {
     private readonly IInternalCommandScheduler _commandScheduler;
 

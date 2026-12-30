@@ -8,7 +8,7 @@ using static Dara.Modules.Groups.Application.AccessControl.GroupsAuth.Relations;
 namespace Dara.Modules.Groups.Application.Groups.Events.GroupCreated;
 
 // the owner is the first member
-public class PublishGroupCreatedRelationsHandler : IDomainEventNotificationHandler<GroupCreatedNotification>
+internal class PublishGroupCreatedRelationsHandler : IDomainEventNotificationHandler<GroupCreatedNotification>
 {
     private readonly IEventBus _eventBus;
     private readonly IOutboxMessageContext _messageContext;

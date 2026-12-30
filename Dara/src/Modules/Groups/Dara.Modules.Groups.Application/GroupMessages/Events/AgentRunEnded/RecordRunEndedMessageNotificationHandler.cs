@@ -15,7 +15,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dara.Modules.Groups.Application.GroupMessages.Events.AgentRunEnded;
 
 // the agent tells the end of a plan that went through, the server any other end; an answer with text is a message of its own
-public class RecordRunEndedMessageNotificationHandler :
+internal class RecordRunEndedMessageNotificationHandler :
     IDomainEventNotificationHandler<AgentRunCompletedNotification>,
     IDomainEventNotificationHandler<AgentRunFailedNotification>,
     IDomainEventNotificationHandler<AgentRunCancelledNotification>,

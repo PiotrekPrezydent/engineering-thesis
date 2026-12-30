@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dara.Modules.Groups.Application.AgentOwners.Events.AgentConfigurationRemoved;
 
 // a command for each group, so one that fails is repeated without the others
-public class ClearGroupAgentsNotificationHandler : IDomainEventNotificationHandler<AgentConfigurationRemovedNotification>
+internal class ClearGroupAgentsNotificationHandler : IDomainEventNotificationHandler<AgentConfigurationRemovedNotification>
 {
     private readonly IReadModel _readModel;
     private readonly IInternalCommandScheduler _commandScheduler;

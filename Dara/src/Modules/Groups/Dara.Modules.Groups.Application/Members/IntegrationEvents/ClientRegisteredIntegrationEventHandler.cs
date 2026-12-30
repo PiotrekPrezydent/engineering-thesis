@@ -6,7 +6,7 @@ using Dara.Modules.Identity.Integration.Clients;
 namespace Dara.Modules.Groups.Application.Members.IntegrationEvents;
 
 // every client becomes a member, the main client of an account too
-public class ClientRegisteredIntegrationEventHandler : IIntegrationEventHandler<ClientRegisteredIntegrationEvent>
+internal class ClientRegisteredIntegrationEventHandler : IIntegrationEventHandler<ClientRegisteredIntegrationEvent>
 {
     private readonly IInternalCommandScheduler _commandScheduler;
 

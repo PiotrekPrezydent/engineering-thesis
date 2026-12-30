@@ -4,7 +4,7 @@ using Dara.BuildingBlocks.Application.Commands;
 namespace Dara.Modules.Groups.Application.MemberToolCalls.Commands.RequestMemberToolCall;
 
 // internal, queued when a step of the plan is ready; the tool call id comes from the plan
-public record RequestMemberToolCallCommand(Guid AgentRunId, Guid ToolCallId) : IOrderedInternalCommand
+internal record RequestMemberToolCallCommand(Guid AgentRunId, Guid ToolCallId) : IOrderedInternalCommand
 {
     // queued commands of one run run in order
     [JsonIgnore]

@@ -4,4 +4,4 @@ namespace Dara.Modules.Groups.Application.AgentRuns.Commands.AbortAgentRun;
 
 // internal, queued when the group of the run was deleted. Not ordered with the other commands of the run: it would wait
 // for the model that makes the plan, which it is meant to interrupt
-public record AbortAgentRunCommand(Guid AgentRunId, string Reason) : ICommand;
+internal record AbortAgentRunCommand(Guid AgentRunId, string Reason) : ICommand;

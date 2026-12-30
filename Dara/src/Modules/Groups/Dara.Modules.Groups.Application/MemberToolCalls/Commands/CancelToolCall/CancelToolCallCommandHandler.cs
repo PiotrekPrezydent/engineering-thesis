@@ -4,7 +4,7 @@ using Dara.Modules.Groups.Domain.MemberToolCalls;
 namespace Dara.Modules.Groups.Application.MemberToolCalls.Commands.CancelToolCall;
 
 // only a waiting call; the device may have started already, its late result gets a conflict
-public class CancelToolCallCommandHandler : ICommandHandler<CancelToolCallCommand>
+internal class CancelToolCallCommandHandler : ICommandHandler<CancelToolCallCommand>
 {
     private readonly IMemberToolCallRepository _repository;
     private readonly TimeProvider _timeProvider;

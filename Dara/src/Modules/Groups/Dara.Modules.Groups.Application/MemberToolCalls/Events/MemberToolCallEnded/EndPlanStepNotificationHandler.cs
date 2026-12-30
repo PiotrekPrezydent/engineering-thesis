@@ -5,7 +5,7 @@ using Dara.Modules.Groups.Application.AgentRuns.Commands.EndPlanStep;
 namespace Dara.Modules.Groups.Application.MemberToolCalls.Events.MemberToolCallEnded;
 
 // the end of a call wakes its run in another transaction: the next step or the end; a call made by hand has no run
-public class EndPlanStepNotificationHandler : IDomainEventNotificationHandler<MemberToolCallEndedNotification>
+internal class EndPlanStepNotificationHandler : IDomainEventNotificationHandler<MemberToolCallEndedNotification>
 {
     private readonly IInternalCommandScheduler _commandScheduler;
 

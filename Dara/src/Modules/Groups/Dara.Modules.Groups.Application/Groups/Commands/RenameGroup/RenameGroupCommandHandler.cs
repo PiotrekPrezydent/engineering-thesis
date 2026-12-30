@@ -4,7 +4,7 @@ using Dara.Modules.Groups.Domain.Groups;
 namespace Dara.Modules.Groups.Application.Groups.Commands.RenameGroup;
 
 // who may rename the group is the permission rename_group, checked before the command
-public class RenameGroupCommandHandler : ICommandHandler<RenameGroupCommand>
+internal class RenameGroupCommandHandler : ICommandHandler<RenameGroupCommand>
 {
     private readonly IGroupRepository _groups;
 

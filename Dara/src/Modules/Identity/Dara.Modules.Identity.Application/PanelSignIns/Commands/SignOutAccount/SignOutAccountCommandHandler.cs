@@ -4,7 +4,7 @@ using Dara.Modules.Identity.Domain.PanelSignIns;
 namespace Dara.Modules.Identity.Application.PanelSignIns.Commands.SignOutAccount;
 
 // a sign-in of another account or an unknown one is left as it is; a repeated sign-out changes nothing
-public class SignOutAccountCommandHandler : ICommandHandler<SignOutAccountCommand>
+internal class SignOutAccountCommandHandler : ICommandHandler<SignOutAccountCommand>
 {
     private readonly IPanelSignInRepository _signIns;
     private readonly TimeProvider _timeProvider;

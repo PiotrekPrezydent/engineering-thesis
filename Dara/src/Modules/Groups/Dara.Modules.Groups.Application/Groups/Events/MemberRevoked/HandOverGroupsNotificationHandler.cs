@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dara.Modules.Groups.Application.Groups.Events.MemberRevoked;
 
 // a command for each group, a group changes in its own transaction
-public class HandOverGroupsNotificationHandler : IDomainEventNotificationHandler<MemberRevokedNotification>
+internal class HandOverGroupsNotificationHandler : IDomainEventNotificationHandler<MemberRevokedNotification>
 {
     private readonly IReadModel _readModel;
     private readonly IInternalCommandScheduler _commandScheduler;

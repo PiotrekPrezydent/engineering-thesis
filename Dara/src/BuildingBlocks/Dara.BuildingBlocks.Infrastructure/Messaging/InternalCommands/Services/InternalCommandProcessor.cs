@@ -1,3 +1,4 @@
+using System.Reflection;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Mapping;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Persistence;
 using Dara.BuildingBlocks.Application.Commands;
@@ -12,6 +13,9 @@ namespace Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Services
 
 public class InternalCommandProcessor : IInternalCommandProcessor
 {
+    private static readonly MethodInfo ExecuteMethod =
+        typeof(InternalCommandProcessor).GetMethod(nameof(ExecuteAsync), BindingFlags.Instance | BindingFlags.NonPublic)!;
+
     private readonly DbContext _context;
     private readonly IInternalCommandRepository _repository;
     private readonly IInternalCommandsTypeMapper _typeMapper;
@@ -47,7 +51,7 @@ public class InternalCommandProcessor : IInternalCommandProcessor
         command.MarkProcessed(_timeProvider.GetUtcNow().UtcDateTime);
 
         _cancellation.Set(ct);
-        await ExecuteAsync((dynamic)payload);
+        await (Task)ExecuteMethod.MakeGenericMethod(payload.GetType()).Invoke(this, [payload])!;
 
         // a handler without the unit of work decorator; nothing to save after a committed handler
         await _context.SaveChangesAsync(CancellationToken.None);
@@ -71,9 +75,9 @@ public class InternalCommandProcessor : IInternalCommandProcessor
             _logger.LogWarning("Internal command {CommandId} {CommandType} failed {Attempts} time(s), next attempt at {NextAttemptAt:O}", commandId, command.Type, command.Attempts, command.NextAttemptAt);
     }
 
-    // dynamic gives the runtime type of the command, so the container finds its handler
-    private Task ExecuteAsync<TCommand>(TCommand command) where TCommand : ICommand
+    // called with the runtime type of the command, so the container finds its handler; dynamic does not see an internal type
+    private async Task ExecuteAsync<TCommand>(TCommand command) where TCommand : ICommand
     {
-        return _commandExecutor.ExecuteAsync(command);
+        await _commandExecutor.ExecuteAsync(command);
     }
 }

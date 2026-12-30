@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 namespace Dara.Modules.Groups.Infrastructure.Workers;
 
 // ends what waits longer than the limit; each one in its own scope and transaction, a failed one waits for the next check
-public abstract class TimeoutWorker : BackgroundService
+internal abstract class TimeoutWorker : BackgroundService
 {
     private readonly IModuleCompositionRoot _compositionRoot;
     private readonly TimeSpan _limit;

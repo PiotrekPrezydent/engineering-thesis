@@ -4,7 +4,7 @@ using Dara.Modules.Plugins.Domain.Subscribers;
 
 namespace Dara.Modules.Plugins.Application.Subscribers.InternalCommands.RevokeSubscriber;
 
-public class RevokeSubscriberCommandHandler : ICommandHandler<RevokeSubscriberCommand>
+internal class RevokeSubscriberCommandHandler : ICommandHandler<RevokeSubscriberCommand>
 {
     private readonly IPluginSubscriberRepository _subscribers;
 

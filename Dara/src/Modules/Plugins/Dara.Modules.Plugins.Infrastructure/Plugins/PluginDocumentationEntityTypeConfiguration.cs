@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Dara.Modules.Plugins.Infrastructure.Plugins;
 
 // an edit is a new row, so the texts are one json column
-public class PluginDocumentationEntityTypeConfiguration : IEntityTypeConfiguration<PluginDocumentation>
+internal class PluginDocumentationEntityTypeConfiguration : IEntityTypeConfiguration<PluginDocumentation>
 {
     public void Configure(EntityTypeBuilder<PluginDocumentation> builder)
     {

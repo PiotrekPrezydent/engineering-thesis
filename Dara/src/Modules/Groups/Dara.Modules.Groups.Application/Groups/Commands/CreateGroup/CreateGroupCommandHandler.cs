@@ -6,7 +6,7 @@ using Dara.Modules.Groups.Domain.Members;
 namespace Dara.Modules.Groups.Application.Groups.Commands.CreateGroup;
 
 // the owner must already be a member, like a client that joins
-public class CreateGroupCommandHandler : ICommandHandler<CreateGroupCommand, CreateGroupResult>
+internal class CreateGroupCommandHandler : ICommandHandler<CreateGroupCommand, CreateGroupResult>
 {
     private readonly IGroupRepository _groups;
     private readonly IMemberRepository _members;

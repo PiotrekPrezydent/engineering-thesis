@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Dara.Modules.Plugins.Infrastructure.Plugins;
 
 // signatures never change, so they are one json column
-public class PluginReleaseEntityTypeConfiguration : IEntityTypeConfiguration<PluginRelease>
+internal class PluginReleaseEntityTypeConfiguration : IEntityTypeConfiguration<PluginRelease>
 {
     // sha-256 as hex
     private const int HashLength = 64;

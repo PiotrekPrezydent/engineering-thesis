@@ -6,7 +6,7 @@ using Dara.Modules.Groups.Integration.AgentRuns;
 namespace Dara.Modules.Groups.Application.AgentRuns.Events.AgentRunRejected;
 
 // nothing of the plan ran; the author and the participants are told
-public class PublishAgentRunRejectedNotificationHandler : IDomainEventNotificationHandler<AgentRunRejectedNotification>
+internal class PublishAgentRunRejectedNotificationHandler : IDomainEventNotificationHandler<AgentRunRejectedNotification>
 {
     private readonly IEventBus _eventBus;
 

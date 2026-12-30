@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Plugins.Infrastructure.FileStorageServers;
 
-public class FileStorageServerRepository : IFileStorageServerRepository
+internal class FileStorageServerRepository : IFileStorageServerRepository
 {
     private readonly PluginsContext _context;
 

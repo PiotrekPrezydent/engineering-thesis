@@ -5,7 +5,7 @@ namespace Dara.Modules.Groups.Application.AgentRuns.Commands.AbortAgentRun;
 
 // the server stops the run; a run that ended in the meantime stays as it is. The run is read without its group, so a deleted
 // group does not hide it
-public class AbortAgentRunCommandHandler : ICommandHandler<AbortAgentRunCommand>
+internal class AbortAgentRunCommandHandler : ICommandHandler<AbortAgentRunCommand>
 {
     private readonly IAgentRunRepository _repository;
     private readonly TimeProvider _timeProvider;

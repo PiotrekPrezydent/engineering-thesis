@@ -4,7 +4,7 @@ using Dara.BuildingBlocks.Application.Commands;
 namespace Dara.Modules.Plugins.Application.Installations.InternalCommands.RemoveInstallation;
 
 // queued per installation after its plugin was removed
-public record RemoveInstallationCommand(Guid ClientId, Guid InstallationId) : IOrderedInternalCommand
+internal record RemoveInstallationCommand(Guid ClientId, Guid InstallationId) : IOrderedInternalCommand
 {
     // queued commands of one client run in order
     [JsonIgnore]

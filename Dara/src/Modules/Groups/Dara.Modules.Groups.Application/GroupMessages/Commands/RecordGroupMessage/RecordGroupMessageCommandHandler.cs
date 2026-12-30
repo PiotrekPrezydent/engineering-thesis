@@ -5,7 +5,7 @@ using Dara.Modules.Groups.Domain.Groups;
 
 namespace Dara.Modules.Groups.Application.GroupMessages.Commands.RecordGroupMessage;
 
-public class RecordGroupMessageCommandHandler : ICommandHandler<RecordGroupMessageCommand>
+internal class RecordGroupMessageCommandHandler : ICommandHandler<RecordGroupMessageCommand>
 {
     private readonly IGroupRepository _groups;
     private readonly IGroupMessageRepository _messages;

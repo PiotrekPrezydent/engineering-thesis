@@ -5,7 +5,7 @@ using Dara.Modules.Groups.Integration.Groups;
 namespace Dara.Modules.Groups.Application.Groups.Events.MemberJoinedGroup;
 
 // the members are told, the new one too
-public class PublishMemberJoinedGroupNotificationHandler : IDomainEventNotificationHandler<MemberJoinedGroupNotification>
+internal class PublishMemberJoinedGroupNotificationHandler : IDomainEventNotificationHandler<MemberJoinedGroupNotification>
 {
     private readonly IEventBus _eventBus;
 

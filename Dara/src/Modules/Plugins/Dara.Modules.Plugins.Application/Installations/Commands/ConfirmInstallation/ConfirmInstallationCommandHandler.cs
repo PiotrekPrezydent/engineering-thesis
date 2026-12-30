@@ -5,7 +5,7 @@ using Dara.Modules.Plugins.Domain.Plugins.Releases;
 
 namespace Dara.Modules.Plugins.Application.Installations.Commands.ConfirmInstallation;
 
-public class ConfirmInstallationCommandHandler : ICommandHandler<ConfirmInstallationCommand>
+internal class ConfirmInstallationCommandHandler : ICommandHandler<ConfirmInstallationCommand>
 {
     private readonly IPluginInstallationRepository _installations;
     private readonly IPluginRepository _plugins;

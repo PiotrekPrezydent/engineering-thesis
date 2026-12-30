@@ -8,7 +8,7 @@ namespace Dara.Modules.Plugins.Application.Installations.Events.PluginInstallati
 
 // the plugin may be removed or the client revoked while the installation is being saved; their cleanup does not see it
 // then, so the new installation looks at both after its own save
-public class RemoveInstallationWithoutParentsNotificationHandler : IDomainEventNotificationHandler<PluginInstallationCreatedNotification>
+internal class RemoveInstallationWithoutParentsNotificationHandler : IDomainEventNotificationHandler<PluginInstallationCreatedNotification>
 {
     private readonly IInternalCommandScheduler _commandScheduler;
     private readonly IPluginRepository _plugins;

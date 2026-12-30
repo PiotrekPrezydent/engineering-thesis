@@ -11,7 +11,7 @@ namespace Dara.Modules.Identity.Application.Clients.Commands.RegisterClient;
 
 // the code tells the account; the used code, the new client and its session with the first refresh token are saved
 // together, so a code is used once
-public class RegisterClientCommandHandler : ICommandHandler<RegisterClientCommand, ClientTokensResult>
+internal class RegisterClientCommandHandler : ICommandHandler<RegisterClientCommand, ClientTokensResult>
 {
     private readonly IUserRepository _users;
     private readonly IClientRepository _clients;

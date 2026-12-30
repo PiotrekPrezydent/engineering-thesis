@@ -6,7 +6,7 @@ using Dara.Modules.Groups.Domain.Members;
 namespace Dara.Modules.Groups.Application.Members.Commands.CreateMember;
 
 // tools or a name may have come before the client, then the pending member gets its data; a repeat changes nothing
-public class CreateMemberCommandHandler : ICommandHandler<CreateMemberCommand>
+internal class CreateMemberCommandHandler : ICommandHandler<CreateMemberCommand>
 {
     private readonly IMemberRepository _members;
 

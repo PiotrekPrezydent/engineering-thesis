@@ -4,7 +4,7 @@ using Dara.Modules.Identity.Integration.Clients;
 
 namespace Dara.Modules.Identity.Application.Clients.Events.ClientRenamed;
 
-public class PublishClientRenamedNotificationHandler : IDomainEventNotificationHandler<ClientRenamedNotification>
+internal class PublishClientRenamedNotificationHandler : IDomainEventNotificationHandler<ClientRenamedNotification>
 {
     private readonly IEventBus _eventBus;
     private readonly IOutboxMessageContext _messageContext;

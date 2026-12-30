@@ -6,7 +6,7 @@ using Dara.Modules.Plugins.Domain.FileStorageServers;
 
 namespace Dara.Modules.Plugins.Application.FileStorageServers.Commands.ChangeStorageServer;
 
-public class ChangeStorageServerCommandHandler : ICommandHandler<ChangeStorageServerCommand>
+internal class ChangeStorageServerCommandHandler : ICommandHandler<ChangeStorageServerCommand>
 {
     private readonly IFileStorageServerRepository _servers;
     private readonly IOutboundAddressPolicy _outbound;

@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Dara.Modules.Groups.Infrastructure.AgentRuns;
 
 // steps change state often, so each one is a row of its own and not an item of a json list
-public class ExecutionPlanEntityTypeConfiguration : IEntityTypeConfiguration<ExecutionPlan>
+internal class ExecutionPlanEntityTypeConfiguration : IEntityTypeConfiguration<ExecutionPlan>
 {
     public void Configure(EntityTypeBuilder<ExecutionPlan> builder)
     {

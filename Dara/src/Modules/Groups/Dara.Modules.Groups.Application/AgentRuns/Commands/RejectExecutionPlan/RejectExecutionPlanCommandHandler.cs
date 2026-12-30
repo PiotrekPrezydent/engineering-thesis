@@ -5,7 +5,7 @@ using Dara.Modules.Groups.Domain.Members;
 namespace Dara.Modules.Groups.Application.AgentRuns.Commands.RejectExecutionPlan;
 
 // the author decides about the whole plan at once, nothing of it runs
-public class RejectExecutionPlanCommandHandler : ICommandHandler<RejectExecutionPlanCommand>
+internal class RejectExecutionPlanCommandHandler : ICommandHandler<RejectExecutionPlanCommand>
 {
     private readonly IAgentRunRepository _repository;
     private readonly TimeProvider _timeProvider;

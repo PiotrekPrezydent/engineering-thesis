@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dara.Modules.Groups.Application.AgentRuns.Queries.GetOverduePlanGenerations;
 
 // the oldest first and at most one batch, the worker asks again for the rest
-public class GetOverduePlanGenerationsQueryHandler : IQueryHandler<GetOverduePlanGenerationsQuery, List<OverduePlanGenerationDto>>
+internal class GetOverduePlanGenerationsQueryHandler : IQueryHandler<GetOverduePlanGenerationsQuery, List<OverduePlanGenerationDto>>
 {
     private const int BatchSize = 100;
 

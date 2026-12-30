@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Plugins.Application.Installations.Queries.GetClientManifest;
 
-public class GetClientManifestQueryHandler : IQueryHandler<GetClientManifestQuery, List<ManifestEntryDto>>
+internal class GetClientManifestQueryHandler : IQueryHandler<GetClientManifestQuery, List<ManifestEntryDto>>
 {
     private readonly IReadModel _readModel;
 

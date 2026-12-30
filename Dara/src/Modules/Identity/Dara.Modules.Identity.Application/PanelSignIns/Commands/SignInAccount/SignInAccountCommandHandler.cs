@@ -9,7 +9,7 @@ namespace Dara.Modules.Identity.Application.PanelSignIns.Commands.SignInAccount;
 
 // every sign-in is a new one (another browser) and acts as the main client of the account; it publishes nothing, the main
 // client exists as long as the account does
-public class SignInAccountCommandHandler : ICommandHandler<SignInAccountCommand, AccountSignInResult>
+internal class SignInAccountCommandHandler : ICommandHandler<SignInAccountCommand, AccountSignInResult>
 {
     private readonly CredentialsVerifier _credentialsVerifier;
     private readonly IClientRepository _clients;

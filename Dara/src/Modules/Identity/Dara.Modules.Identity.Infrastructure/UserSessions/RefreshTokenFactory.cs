@@ -6,7 +6,7 @@ using Dara.Modules.Identity.Application.Ports;
 namespace Dara.Modules.Identity.Infrastructure.UserSessions;
 
 // 32 random bytes in base64url; the stored hash is SHA-256, a slow hash adds nothing for 256 random bits
-public class RefreshTokenFactory : IRefreshTokenFactory
+internal class RefreshTokenFactory : IRefreshTokenFactory
 {
     private const int TokenBytes = 32;
 

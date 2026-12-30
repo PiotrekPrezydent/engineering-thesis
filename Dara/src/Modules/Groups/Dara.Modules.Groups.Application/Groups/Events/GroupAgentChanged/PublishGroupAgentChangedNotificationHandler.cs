@@ -5,7 +5,7 @@ using Dara.Modules.Groups.Integration.Groups;
 namespace Dara.Modules.Groups.Application.Groups.Events.GroupAgentChanged;
 
 // the members read the new agent over http
-public class PublishGroupAgentChangedNotificationHandler : IDomainEventNotificationHandler<GroupAgentChangedNotification>
+internal class PublishGroupAgentChangedNotificationHandler : IDomainEventNotificationHandler<GroupAgentChangedNotification>
 {
     private readonly IEventBus _eventBus;
 

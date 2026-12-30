@@ -13,7 +13,7 @@ namespace Dara.Modules.Plugins.Infrastructure.Releases;
 
 // reads a plugin .dll with MetadataLoadContext, so no code of the plugin ever runs on the server; a new context per file,
 // everything is copied to plain records before it is disposed
-public sealed class MetadataPluginAssemblyReader : IPluginAssemblyReader
+internal sealed class MetadataPluginAssemblyReader : IPluginAssemblyReader
 {
     // the shared framework of the running server, only Microsoft.NETCore.App
     private static readonly Lazy<FrameworkAssemblies> Framework = new(ReadFramework);

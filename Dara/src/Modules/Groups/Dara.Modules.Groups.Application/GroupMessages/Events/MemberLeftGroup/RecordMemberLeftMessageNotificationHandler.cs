@@ -9,7 +9,7 @@ using Dara.Modules.Groups.Domain.GroupMessages.Contents;
 namespace Dara.Modules.Groups.Application.GroupMessages.Events.MemberLeftGroup;
 
 // the member itself is the author; the id of the message is the id of the notification
-public class RecordMemberLeftMessageNotificationHandler : IDomainEventNotificationHandler<MemberLeftGroupNotification>
+internal class RecordMemberLeftMessageNotificationHandler : IDomainEventNotificationHandler<MemberLeftGroupNotification>
 {
     private readonly IInternalCommandScheduler _commandScheduler;
 

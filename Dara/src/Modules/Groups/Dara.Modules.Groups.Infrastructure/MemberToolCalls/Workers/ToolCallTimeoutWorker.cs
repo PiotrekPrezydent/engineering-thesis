@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace Dara.Modules.Groups.Infrastructure.MemberToolCalls.Workers;
 
 // ends the calls a device did not answer in time
-public class ToolCallTimeoutWorker : TimeoutWorker
+internal class ToolCallTimeoutWorker : TimeoutWorker
 {
     public ToolCallTimeoutWorker(IModuleCompositionRoot compositionRoot, ToolCallTimeoutOptions options, TimeProvider timeProvider,
         ILogger<ToolCallTimeoutWorker> logger) : base(compositionRoot, options.ResultTimeout, options.CheckInterval, timeProvider, logger)

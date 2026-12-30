@@ -8,7 +8,7 @@ using static Dara.Modules.Groups.Application.AccessControl.GroupsAuth.Relations;
 namespace Dara.Modules.Groups.Application.Groups.Events.MemberJoinedGroup;
 
 // a member from the join to the leave
-public class PublishMemberJoinedGroupRelationsHandler : IDomainEventNotificationHandler<MemberJoinedGroupNotification>
+internal class PublishMemberJoinedGroupRelationsHandler : IDomainEventNotificationHandler<MemberJoinedGroupNotification>
 {
     private readonly IEventBus _eventBus;
     private readonly IOutboxMessageContext _messageContext;

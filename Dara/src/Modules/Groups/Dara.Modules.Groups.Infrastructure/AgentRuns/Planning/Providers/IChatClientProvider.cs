@@ -4,7 +4,7 @@ namespace Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
 
 // creates the chat client of one model provider, the name is the one kept in the agent configuration; the endpoint is the
 // address of an own model server, a cloud provider leaves it out
-public interface IChatClientProvider
+internal interface IChatClientProvider
 {
     string ProviderName { get; }
 

@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Dara.Modules.Groups.Infrastructure.AgentRuns;
 
-public class AgentRunEntityTypeConfiguration : IEntityTypeConfiguration<AgentRun>
+internal class AgentRunEntityTypeConfiguration : IEntityTypeConfiguration<AgentRun>
 {
     public void Configure(EntityTypeBuilder<AgentRun> builder)
     {

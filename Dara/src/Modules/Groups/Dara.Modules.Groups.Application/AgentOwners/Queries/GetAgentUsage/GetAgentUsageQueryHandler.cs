@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dara.Modules.Groups.Application.AgentOwners.Queries.GetAgentUsage;
 
 // by the owner of the key in the configuration a run froze, so leaving a group or removing a configuration loses nothing
-public class GetAgentUsageQueryHandler : IQueryHandler<GetAgentUsageQuery, List<AgentUsageDto>>
+internal class GetAgentUsageQueryHandler : IQueryHandler<GetAgentUsageQuery, List<AgentUsageDto>>
 {
     private readonly IReadModel _readModel;
 

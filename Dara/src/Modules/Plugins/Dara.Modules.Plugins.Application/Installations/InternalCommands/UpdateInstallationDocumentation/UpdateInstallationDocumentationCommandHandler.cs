@@ -5,7 +5,7 @@ using Dara.Modules.Plugins.Domain.Subscribers;
 
 namespace Dara.Modules.Plugins.Application.Installations.InternalCommands.UpdateInstallationDocumentation;
 
-public class UpdateInstallationDocumentationCommandHandler : ICommandHandler<UpdateInstallationDocumentationCommand>
+internal class UpdateInstallationDocumentationCommandHandler : ICommandHandler<UpdateInstallationDocumentationCommand>
 {
     private readonly IPluginInstallationRepository _installations;
     private readonly IPluginRepository _plugins;

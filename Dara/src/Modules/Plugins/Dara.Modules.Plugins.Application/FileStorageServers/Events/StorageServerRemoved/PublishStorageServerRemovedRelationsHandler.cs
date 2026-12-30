@@ -6,7 +6,7 @@ using Dara.Modules.Plugins.Application.AccessControl;
 
 namespace Dara.Modules.Plugins.Application.FileStorageServers.Events.StorageServerRemoved;
 
-public class PublishStorageServerRemovedRelationsHandler : IDomainEventNotificationHandler<StorageServerRemovedNotification>
+internal class PublishStorageServerRemovedRelationsHandler : IDomainEventNotificationHandler<StorageServerRemovedNotification>
 {
     private readonly IEventBus _eventBus;
     private readonly IOutboxMessageContext _messageContext;

@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dara.Modules.Groups.Application.AgentRuns.Events.MemberGone;
 
 // a command for each run in progress, the run itself knows whether it still needs the member
-public class AbortRunsWithoutMemberNotificationHandler :
+internal class AbortRunsWithoutMemberNotificationHandler :
     IDomainEventNotificationHandler<MemberLeftGroupNotification>,
     IDomainEventNotificationHandler<MemberRemovedFromGroupNotification>,
     IDomainEventNotificationHandler<MemberRevokedNotification>

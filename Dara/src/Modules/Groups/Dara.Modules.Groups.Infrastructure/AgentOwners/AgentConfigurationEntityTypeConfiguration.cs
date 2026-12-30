@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Dara.Modules.Groups.Infrastructure.AgentOwners;
 
-public class AgentConfigurationEntityTypeConfiguration : IEntityTypeConfiguration<AgentConfiguration>
+internal class AgentConfigurationEntityTypeConfiguration : IEntityTypeConfiguration<AgentConfiguration>
 {
     public void Configure(EntityTypeBuilder<AgentConfiguration> builder)
     {

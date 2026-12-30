@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Plugins.Application.Plugins.Queries.GetPlugin;
 
-public class GetPluginQueryHandler : IQueryHandler<GetPluginQuery, PluginDetailsDto>
+internal class GetPluginQueryHandler : IQueryHandler<GetPluginQuery, PluginDetailsDto>
 {
     private readonly IReadModel _readModel;
 

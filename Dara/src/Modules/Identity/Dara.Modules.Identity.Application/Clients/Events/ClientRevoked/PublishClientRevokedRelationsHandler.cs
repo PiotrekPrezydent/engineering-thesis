@@ -6,7 +6,7 @@ using Dara.Modules.Identity.Application.AccessControl;
 
 namespace Dara.Modules.Identity.Application.Clients.Events.ClientRevoked;
 
-public class PublishClientRevokedRelationsHandler : IDomainEventNotificationHandler<ClientRevokedNotification>
+internal class PublishClientRevokedRelationsHandler : IDomainEventNotificationHandler<ClientRevokedNotification>
 {
     private readonly IEventBus _eventBus;
     private readonly IOutboxMessageContext _messageContext;

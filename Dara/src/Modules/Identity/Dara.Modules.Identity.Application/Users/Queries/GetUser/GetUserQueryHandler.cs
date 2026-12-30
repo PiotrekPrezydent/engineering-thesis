@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Identity.Application.Users.Queries.GetUser;
 
-public class GetUserQueryHandler : IQueryHandler<GetUserQuery, UserDto?>
+internal class GetUserQueryHandler : IQueryHandler<GetUserQuery, UserDto?>
 {
     private readonly IReadModel _readModel;
 

@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Dara.Modules.Groups.Infrastructure.AgentOwners;
 
-public class ApiKeyEntityTypeConfiguration : IEntityTypeConfiguration<ApiKey>
+internal class ApiKeyEntityTypeConfiguration : IEntityTypeConfiguration<ApiKey>
 {
     private const string TableName = "AgentApiKeys";
 

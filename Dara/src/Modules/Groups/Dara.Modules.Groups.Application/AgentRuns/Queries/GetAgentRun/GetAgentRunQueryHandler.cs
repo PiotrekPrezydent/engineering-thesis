@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dara.Modules.Groups.Application.AgentRuns.Queries.GetAgentRun;
 
 // the plan with what the tool calls did, the answer of the run, the frozen tools and the configuration without the key
-public class GetAgentRunQueryHandler : IQueryHandler<GetAgentRunQuery, AgentRunDto?>
+internal class GetAgentRunQueryHandler : IQueryHandler<GetAgentRunQuery, AgentRunDto?>
 {
     private readonly IReadModel _readModel;
 

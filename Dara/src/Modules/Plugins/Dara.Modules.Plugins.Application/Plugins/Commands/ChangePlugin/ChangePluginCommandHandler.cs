@@ -3,7 +3,7 @@ using Dara.Modules.Plugins.Domain.Plugins;
 
 namespace Dara.Modules.Plugins.Application.Plugins.Commands.ChangePlugin;
 
-public class ChangePluginCommandHandler : ICommandHandler<ChangePluginCommand>
+internal class ChangePluginCommandHandler : ICommandHandler<ChangePluginCommand>
 {
     private readonly IPluginRepository _plugins;
 

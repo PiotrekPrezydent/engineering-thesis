@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Authorization.Application.RelationTuples.Queries.GetSubjectRelations;
 
-public class GetSubjectRelationsQueryHandler : IQueryHandler<GetSubjectRelationsQuery, List<RelationTupleDto>>
+internal class GetSubjectRelationsQueryHandler : IQueryHandler<GetSubjectRelationsQuery, List<RelationTupleDto>>
 {
     // names from identity; this module knows the other modules only by the names in the graph
     private const string ClientType = "client";

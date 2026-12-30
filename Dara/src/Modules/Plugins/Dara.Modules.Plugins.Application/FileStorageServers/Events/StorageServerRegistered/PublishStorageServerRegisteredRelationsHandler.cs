@@ -7,7 +7,7 @@ using static Dara.Modules.Plugins.Application.AccessControl.PluginsAuth.Relation
 
 namespace Dara.Modules.Plugins.Application.FileStorageServers.Events.StorageServerRegistered;
 
-public class PublishStorageServerRegisteredRelationsHandler : IDomainEventNotificationHandler<StorageServerRegisteredNotification>
+internal class PublishStorageServerRegisteredRelationsHandler : IDomainEventNotificationHandler<StorageServerRegisteredNotification>
 {
     private readonly IEventBus _eventBus;
     private readonly IOutboxMessageContext _messageContext;

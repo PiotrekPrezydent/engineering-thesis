@@ -11,7 +11,7 @@ namespace Dara.Modules.Groups.Application.MemberToolCalls.Queries.GetAssignedToo
 
 // read by the index (MemberId, Status); a call of a group the device is gone from is not given out, the server takes it back a
 // moment later; the installation and the method key come from the called tool
-public class GetAssignedToolCallsQueryHandler : IQueryHandler<GetAssignedToolCallsQuery, List<AssignedToolCallDto>>
+internal class GetAssignedToolCallsQueryHandler : IQueryHandler<GetAssignedToolCallsQuery, List<AssignedToolCallDto>>
 {
     private readonly IReadModel _readModel;
 

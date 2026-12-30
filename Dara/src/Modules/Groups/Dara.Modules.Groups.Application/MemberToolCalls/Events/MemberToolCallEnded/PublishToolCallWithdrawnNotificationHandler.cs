@@ -6,7 +6,7 @@ using Dara.Modules.Groups.Integration.MemberToolCalls;
 namespace Dara.Modules.Groups.Application.MemberToolCalls.Events.MemberToolCallEnded;
 
 // a cancel and a timeout end the call without its executor, which may still run the method; any other end is its own answer
-public class PublishToolCallWithdrawnNotificationHandler : IDomainEventNotificationHandler<MemberToolCallEndedNotification>
+internal class PublishToolCallWithdrawnNotificationHandler : IDomainEventNotificationHandler<MemberToolCallEndedNotification>
 {
     private readonly IEventBus _eventBus;
 

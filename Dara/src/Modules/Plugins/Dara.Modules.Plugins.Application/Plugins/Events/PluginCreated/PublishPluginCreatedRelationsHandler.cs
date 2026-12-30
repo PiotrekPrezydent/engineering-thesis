@@ -7,7 +7,7 @@ using static Dara.Modules.Plugins.Application.AccessControl.PluginsAuth.Relation
 
 namespace Dara.Modules.Plugins.Application.Plugins.Events.PluginCreated;
 
-public class PublishPluginCreatedRelationsHandler : IDomainEventNotificationHandler<PluginCreatedNotification>
+internal class PublishPluginCreatedRelationsHandler : IDomainEventNotificationHandler<PluginCreatedNotification>
 {
     private readonly IEventBus _eventBus;
     private readonly IOutboxMessageContext _messageContext;

@@ -4,7 +4,7 @@ using Dara.Modules.Groups.Domain.AgentOwners;
 namespace Dara.Modules.Groups.Application.AgentOwners.Commands.RemoveAgentConfiguration;
 
 // groups that chose the configuration lose their agent later, each by its own command
-public class RemoveAgentConfigurationCommandHandler : ICommandHandler<RemoveAgentConfigurationCommand>
+internal class RemoveAgentConfigurationCommandHandler : ICommandHandler<RemoveAgentConfigurationCommand>
 {
     private readonly IAgentOwnerRepository _owners;
 

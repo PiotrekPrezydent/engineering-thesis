@@ -8,7 +8,7 @@ namespace Dara.Modules.Identity.Infrastructure.Users.Passwords;
 
 // PasswordHasher<T>: PBKDF2-HMAC-SHA512 with a random salt and PasswordHashIterations; the settings are kept in the hash,
 // so an old password still works, and a hash with fewer iterations is replaced on the next sign-in
-public class AspNetPasswordHasher : IPasswordHasher
+internal class AspNetPasswordHasher : IPasswordHasher
 {
     private readonly PasswordHasher<User> _hasher;
 

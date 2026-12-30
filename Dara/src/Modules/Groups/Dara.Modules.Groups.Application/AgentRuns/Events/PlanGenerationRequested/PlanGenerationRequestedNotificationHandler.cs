@@ -5,7 +5,7 @@ using Dara.Modules.Groups.Application.AgentRuns.Commands.GenerateExecutionPlan;
 namespace Dara.Modules.Groups.Application.AgentRuns.Events.PlanGenerationRequested;
 
 // runs in the outbox loop after the run is saved, so the command that sends the prompt never waits for the model
-public class PlanGenerationRequestedNotificationHandler : IDomainEventNotificationHandler<PlanGenerationRequestedNotification>
+internal class PlanGenerationRequestedNotificationHandler : IDomainEventNotificationHandler<PlanGenerationRequestedNotification>
 {
     private readonly IInternalCommandScheduler _commandScheduler;
 

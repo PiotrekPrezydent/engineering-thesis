@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Dara.Modules.Plugins.Application.FileStorageServers.InternalCommands.ScanStorageServer;
 
-public class ScanStorageServerCommandHandler : ICommandHandler<ScanStorageServerCommand>
+internal class ScanStorageServerCommandHandler : ICommandHandler<ScanStorageServerCommand>
 {
     private const string UnknownTypeReason = "This type of file storage server is not supported any more";
     private const string NoListReason = "The server gave no list of its files, check that it works and that its address and credentials are right";

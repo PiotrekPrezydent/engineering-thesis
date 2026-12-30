@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Identity.Infrastructure.PanelSignIns;
 
-public class PanelSignInRepository : IPanelSignInRepository
+internal class PanelSignInRepository : IPanelSignInRepository
 {
     private readonly IdentityContext _context;
 

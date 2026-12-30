@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Groups.Infrastructure.Members;
 
-public class MemberRepository : IMemberRepository
+internal class MemberRepository : IMemberRepository
 {
     private readonly GroupsContext _context;
 

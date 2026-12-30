@@ -5,7 +5,7 @@ using Dara.Modules.Authorization.Domain.RelationTuples;
 
 namespace Dara.Modules.Authorization.Application.RelationTuples.Commands.GrantRelation;
 
-public class GrantRelationCommandHandler : ICommandHandler<GrantRelationCommand>
+internal class GrantRelationCommandHandler : ICommandHandler<GrantRelationCommand>
 {
     private readonly IRelationTupleRepository _tuples;
     private readonly IRelationTupleReader _tupleReader;

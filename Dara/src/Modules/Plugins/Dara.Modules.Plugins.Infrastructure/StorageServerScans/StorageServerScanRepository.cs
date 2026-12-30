@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Plugins.Infrastructure.StorageServerScans;
 
-public class StorageServerScanRepository : IStorageServerScanRepository
+internal class StorageServerScanRepository : IStorageServerScanRepository
 {
     private readonly PluginsContext _context;
 

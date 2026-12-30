@@ -6,7 +6,7 @@ using Dara.Modules.Plugins.Domain.Plugins.Releases;
 
 namespace Dara.Modules.Plugins.Application.Installations.Commands.ChangeInstallationTarget;
 
-public class ChangeInstallationTargetCommandHandler : ICommandHandler<ChangeInstallationTargetCommand>
+internal class ChangeInstallationTargetCommandHandler : ICommandHandler<ChangeInstallationTargetCommand>
 {
     private readonly IPluginInstallationRepository _installations;
     private readonly IPluginRepository _plugins;

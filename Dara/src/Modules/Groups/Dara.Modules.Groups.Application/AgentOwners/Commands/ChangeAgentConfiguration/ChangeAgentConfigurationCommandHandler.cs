@@ -6,7 +6,7 @@ using Dara.Modules.Groups.Domain.AgentOwners;
 namespace Dara.Modules.Groups.Application.AgentOwners.Commands.ChangeAgentConfiguration;
 
 // only future runs see the change, a run keeps the configuration it froze
-public class ChangeAgentConfigurationCommandHandler : ICommandHandler<ChangeAgentConfigurationCommand>
+internal class ChangeAgentConfigurationCommandHandler : ICommandHandler<ChangeAgentConfigurationCommand>
 {
     private readonly IAgentOwnerRepository _owners;
     private readonly IModelProviders _providers;

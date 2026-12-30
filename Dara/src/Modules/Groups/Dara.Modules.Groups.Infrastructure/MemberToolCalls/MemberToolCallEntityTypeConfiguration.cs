@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Dara.Modules.Groups.Infrastructure.MemberToolCalls;
 
-public class MemberToolCallEntityTypeConfiguration : IEntityTypeConfiguration<MemberToolCall>
+internal class MemberToolCallEntityTypeConfiguration : IEntityTypeConfiguration<MemberToolCall>
 {
     public void Configure(EntityTypeBuilder<MemberToolCall> builder)
     {

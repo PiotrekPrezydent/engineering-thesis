@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Groups.Application.AgentOwners.Queries.GetAgentConfigurations;
 
-public class GetAgentConfigurationsQueryHandler : IQueryHandler<GetAgentConfigurationsQuery, List<AgentConfigurationDto>>
+internal class GetAgentConfigurationsQueryHandler : IQueryHandler<GetAgentConfigurationsQuery, List<AgentConfigurationDto>>
 {
     private readonly IReadModel _readModel;
 

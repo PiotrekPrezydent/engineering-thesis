@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Groups.Infrastructure.AgentRuns;
 
-public class AgentRunRepository : IAgentRunRepository
+internal class AgentRunRepository : IAgentRunRepository
 {
     private readonly GroupsContext _context;
 

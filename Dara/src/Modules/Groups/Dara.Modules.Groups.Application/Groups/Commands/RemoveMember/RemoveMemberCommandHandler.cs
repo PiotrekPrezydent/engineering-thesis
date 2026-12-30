@@ -5,7 +5,7 @@ using Dara.Modules.Groups.Domain.Members;
 namespace Dara.Modules.Groups.Application.Groups.Commands.RemoveMember;
 
 // who may remove is the permission remove_group_member, checked before the command; the owner cannot be removed
-public class RemoveMemberCommandHandler : ICommandHandler<RemoveMemberCommand>
+internal class RemoveMemberCommandHandler : ICommandHandler<RemoveMemberCommand>
 {
     private readonly IGroupRepository _groups;
 

@@ -4,7 +4,7 @@ using Dara.BuildingBlocks.Application.Commands;
 namespace Dara.Modules.Groups.Application.AgentRuns.Commands.GenerateExecutionPlan;
 
 // internal, queued when the run started
-public record GenerateExecutionPlanCommand(Guid AgentRunId) : IOrderedInternalCommand, IConcurrencyLimitedInternalCommand
+internal record GenerateExecutionPlanCommand(Guid AgentRunId) : IOrderedInternalCommand, IConcurrencyLimitedInternalCommand
 {
     public const string ModelCallsConcurrencyGroup = "model-calls";
 

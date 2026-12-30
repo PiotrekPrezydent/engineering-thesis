@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Dara.Modules.Groups.Infrastructure.AgentRuns;
 
-public class PlanStepEntityTypeConfiguration : IEntityTypeConfiguration<PlanStep>
+internal class PlanStepEntityTypeConfiguration : IEntityTypeConfiguration<PlanStep>
 {
     public void Configure(EntityTypeBuilder<PlanStep> builder)
     {

@@ -5,7 +5,7 @@ using Dara.Modules.Groups.Integration.AgentRuns;
 namespace Dara.Modules.Groups.Application.AgentRuns.Events.AgentRunStarted;
 
 // the author and the participants are told
-public class PublishAgentRunStartedNotificationHandler : IDomainEventNotificationHandler<AgentRunStartedNotification>
+internal class PublishAgentRunStartedNotificationHandler : IDomainEventNotificationHandler<AgentRunStartedNotification>
 {
     private readonly IEventBus _eventBus;
 

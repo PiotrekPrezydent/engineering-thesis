@@ -4,7 +4,7 @@ using Dara.BuildingBlocks.Application.Commands;
 namespace Dara.Modules.Plugins.Application.Subscribers.InternalCommands.AddSubscriber;
 
 // queued when a client registers
-public record AddSubscriberCommand(Guid ClientId, Guid UserId, bool HostsPlugins) : IOrderedInternalCommand
+internal record AddSubscriberCommand(Guid ClientId, Guid UserId, bool HostsPlugins) : IOrderedInternalCommand
 {
     // queued commands of one client run in order
     [JsonIgnore]

@@ -6,7 +6,7 @@ using Dara.Modules.Groups.Domain.AgentOwners;
 namespace Dara.Modules.Groups.Application.AgentOwners.Commands.AddApiKey;
 
 // the first key or configuration of an account creates its agent owner
-public class AddApiKeyCommandHandler : ICommandHandler<AddApiKeyCommand, Guid>
+internal class AddApiKeyCommandHandler : ICommandHandler<AddApiKeyCommand, Guid>
 {
     private readonly IAgentOwnerRepository _owners;
     private readonly ISecretProtector _protector;

@@ -7,7 +7,7 @@ using static Dara.Modules.Identity.Application.AccessControl.IdentityAuth.Relati
 
 namespace Dara.Modules.Identity.Application.Clients.Events.ClientRegistered;
 
-public class PublishClientRegisteredRelationsHandler : IDomainEventNotificationHandler<ClientRegisteredNotification>
+internal class PublishClientRegisteredRelationsHandler : IDomainEventNotificationHandler<ClientRegisteredNotification>
 {
     private readonly IEventBus _eventBus;
     private readonly IOutboxMessageContext _messageContext;

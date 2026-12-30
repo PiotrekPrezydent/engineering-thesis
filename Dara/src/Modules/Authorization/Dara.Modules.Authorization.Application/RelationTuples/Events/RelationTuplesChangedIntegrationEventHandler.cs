@@ -9,7 +9,7 @@ namespace Dara.Modules.Authorization.Application.RelationTuples.Events;
 // late change changes nothing: a member that left must not get its rights back from a message that waited for a retry.
 // The sender is not checked: every module runs in this process and publishes from its own code, so a
 // name of the module in the event would prove nothing; an undeclared type or relation is refused by the graph
-public class RelationTuplesChangedIntegrationEventHandler : IIntegrationEventHandler<RelationTuplesChangedIntegrationEvent>
+internal class RelationTuplesChangedIntegrationEventHandler : IIntegrationEventHandler<RelationTuplesChangedIntegrationEvent>
 {
     private readonly IRelationTupleRepository _tuples;
     private readonly RelationGraph _graph;

@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dara.Modules.Groups.Application.MemberToolCalls.Queries.GetToolCall;
 
 // the call with its result and the name of its executor
-public class GetToolCallQueryHandler : IQueryHandler<GetToolCallQuery, ToolCallDto?>
+internal class GetToolCallQueryHandler : IQueryHandler<GetToolCallQuery, ToolCallDto?>
 {
     private readonly IReadModel _readModel;
 

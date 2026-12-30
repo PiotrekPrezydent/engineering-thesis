@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dara.Modules.Groups.Application.GroupMessages.Events.ExecutionPlanCreated;
 
 // the plan waits for its author; the agent is named by the provider and the model the run froze
-public class RecordPlanProposedMessageNotificationHandler : IDomainEventNotificationHandler<ExecutionPlanCreatedNotification>
+internal class RecordPlanProposedMessageNotificationHandler : IDomainEventNotificationHandler<ExecutionPlanCreatedNotification>
 {
     private readonly IReadModel _readModel;
     private readonly IInternalCommandScheduler _commandScheduler;

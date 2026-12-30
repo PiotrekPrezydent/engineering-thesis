@@ -5,7 +5,7 @@ using Dara.Modules.Identity.Integration.Clients;
 
 namespace Dara.Modules.Groups.Application.Members.IntegrationEvents;
 
-public class ClientRenamedIntegrationEventHandler : IIntegrationEventHandler<ClientRenamedIntegrationEvent>
+internal class ClientRenamedIntegrationEventHandler : IIntegrationEventHandler<ClientRenamedIntegrationEvent>
 {
     private readonly IInternalCommandScheduler _commandScheduler;
 

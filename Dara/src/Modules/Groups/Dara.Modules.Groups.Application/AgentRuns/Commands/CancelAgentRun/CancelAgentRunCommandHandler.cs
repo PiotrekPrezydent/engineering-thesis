@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dara.Modules.Groups.Application.AgentRuns.Commands.CancelAgentRun;
 
 // the call that waits is cancelled by the event of the run, in its own transaction
-public class CancelAgentRunCommandHandler : ICommandHandler<CancelAgentRunCommand>
+internal class CancelAgentRunCommandHandler : ICommandHandler<CancelAgentRunCommand>
 {
     private readonly IAgentRunRepository _repository;
     private readonly IReadModel _readModel;

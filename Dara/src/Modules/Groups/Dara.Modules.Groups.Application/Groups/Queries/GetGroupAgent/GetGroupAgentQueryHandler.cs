@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dara.Modules.Groups.Application.Groups.Queries.GetGroupAgent;
 
 // the name, provider and model of the chosen configuration; never the key, the endpoint or the system prompt
-public class GetGroupAgentQueryHandler : IQueryHandler<GetGroupAgentQuery, GroupAgentDto?>
+internal class GetGroupAgentQueryHandler : IQueryHandler<GetGroupAgentQuery, GroupAgentDto?>
 {
     private readonly IReadModel _readModel;
 

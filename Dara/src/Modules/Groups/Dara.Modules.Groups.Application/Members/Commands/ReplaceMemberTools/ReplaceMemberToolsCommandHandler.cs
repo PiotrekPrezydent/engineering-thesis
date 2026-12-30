@@ -7,7 +7,7 @@ namespace Dara.Modules.Groups.Application.Members.Commands.ReplaceMemberTools;
 
 // a state not newer than the applied one changes nothing, an empty list removes the tools of this installation only; the
 // tools may come before the client itself
-public class ReplaceMemberToolsCommandHandler : ICommandHandler<ReplaceMemberToolsCommand>
+internal class ReplaceMemberToolsCommandHandler : ICommandHandler<ReplaceMemberToolsCommand>
 {
     private readonly IMemberRepository _members;
     private readonly ILogger<ReplaceMemberToolsCommandHandler> _logger;

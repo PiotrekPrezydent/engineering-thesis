@@ -6,7 +6,7 @@ using Dara.Modules.Plugins.Domain.Subscribers;
 
 namespace Dara.Modules.Plugins.Application.Installations.Commands.InstallPlugin;
 
-public class InstallPluginCommandHandler : ICommandHandler<InstallPluginCommand, Guid>
+internal class InstallPluginCommandHandler : ICommandHandler<InstallPluginCommand, Guid>
 {
     private readonly IPluginSubscriberRepository _subscribers;
     private readonly IPluginRepository _plugins;

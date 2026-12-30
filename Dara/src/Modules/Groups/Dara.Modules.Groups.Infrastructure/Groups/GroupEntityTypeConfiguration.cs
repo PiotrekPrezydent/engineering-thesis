@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Dara.Modules.Groups.Infrastructure.Groups;
 
-public class GroupEntityTypeConfiguration : IEntityTypeConfiguration<Group>
+internal class GroupEntityTypeConfiguration : IEntityTypeConfiguration<Group>
 {
     public void Configure(EntityTypeBuilder<Group> builder)
     {

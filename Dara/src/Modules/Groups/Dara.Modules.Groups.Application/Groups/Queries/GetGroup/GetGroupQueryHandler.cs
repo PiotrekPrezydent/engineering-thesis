@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dara.Modules.Groups.Application.Groups.Queries.GetGroup;
 
 // members with their kind, tools and connection, the join code only for the owner
-public class GetGroupQueryHandler : IQueryHandler<GetGroupQuery, GroupDto?>
+internal class GetGroupQueryHandler : IQueryHandler<GetGroupQuery, GroupDto?>
 {
     private readonly IReadModel _readModel;
     private readonly IClientConnections _connections;

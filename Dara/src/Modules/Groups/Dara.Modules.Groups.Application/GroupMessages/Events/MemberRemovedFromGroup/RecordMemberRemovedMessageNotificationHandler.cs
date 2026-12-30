@@ -9,7 +9,7 @@ using Dara.Modules.Groups.Domain.GroupMessages.Contents;
 namespace Dara.Modules.Groups.Application.GroupMessages.Events.MemberRemovedFromGroup;
 
 // the member did not do it, so the server is the author; the id of the message is the id of the notification
-public class RecordMemberRemovedMessageNotificationHandler : IDomainEventNotificationHandler<MemberRemovedFromGroupNotification>
+internal class RecordMemberRemovedMessageNotificationHandler : IDomainEventNotificationHandler<MemberRemovedFromGroupNotification>
 {
     private readonly IInternalCommandScheduler _commandScheduler;
 

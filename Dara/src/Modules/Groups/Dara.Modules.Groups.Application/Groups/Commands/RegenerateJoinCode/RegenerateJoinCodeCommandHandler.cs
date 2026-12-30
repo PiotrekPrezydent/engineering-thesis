@@ -4,7 +4,7 @@ using Dara.Modules.Groups.Domain.Groups;
 namespace Dara.Modules.Groups.Application.Groups.Commands.RegenerateJoinCode;
 
 // the old code stops working, the new one replaces it whole; who may do it is the permission regenerate_group_join_code
-public class RegenerateJoinCodeCommandHandler : ICommandHandler<RegenerateJoinCodeCommand, RegenerateJoinCodeResult>
+internal class RegenerateJoinCodeCommandHandler : ICommandHandler<RegenerateJoinCodeCommand, RegenerateJoinCodeResult>
 {
     private readonly IGroupRepository _groups;
     private readonly TimeProvider _timeProvider;

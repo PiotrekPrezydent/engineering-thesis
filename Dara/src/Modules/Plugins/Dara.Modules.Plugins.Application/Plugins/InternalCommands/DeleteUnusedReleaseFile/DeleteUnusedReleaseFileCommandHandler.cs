@@ -8,7 +8,7 @@ namespace Dara.Modules.Plugins.Application.Plugins.InternalCommands.DeleteUnused
 
 // every release has a file key of its own, so no other upload can be waiting to save a release with this one; a server that
 // does not answer fails the command, which is retried like the other commands of the module
-public class DeleteUnusedReleaseFileCommandHandler : ICommandHandler<DeleteUnusedReleaseFileCommand>
+internal class DeleteUnusedReleaseFileCommandHandler : ICommandHandler<DeleteUnusedReleaseFileCommand>
 {
     private readonly IPluginRepository _plugins;
     private readonly IFileStorageServerRepository _servers;

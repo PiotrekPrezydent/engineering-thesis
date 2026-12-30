@@ -7,7 +7,7 @@ namespace Dara.Modules.Identity.Infrastructure.PanelSignIns;
 
 // no concurrency token: parallel requests of the panel only move LastUsedAt, and ef saves only the changed columns, so a
 // sign-out is never lost
-public class PanelSignInEntityTypeConfiguration : IEntityTypeConfiguration<PanelSignIn>
+internal class PanelSignInEntityTypeConfiguration : IEntityTypeConfiguration<PanelSignIn>
 {
     public void Configure(EntityTypeBuilder<PanelSignIn> builder)
     {

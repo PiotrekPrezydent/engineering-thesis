@@ -12,7 +12,7 @@ namespace Dara.Modules.Plugins.Infrastructure.Files;
 // a release file goes to its server before the release is saved, and the save runs after the handler (two uploads at once, a
 // name already taken), so only here is it known that the command failed; the files it sent are then queued for removal. Only
 // a process stopped between the upload and the save leaves a file behind
-public class UnusedFileCleaningCommandExecutor : ICommandExecutor
+internal class UnusedFileCleaningCommandExecutor : ICommandExecutor
 {
     private readonly CommandExecutor _commands;
     private readonly ReleaseFileStorage _files;

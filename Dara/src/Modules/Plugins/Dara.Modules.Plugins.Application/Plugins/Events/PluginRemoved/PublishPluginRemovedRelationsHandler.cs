@@ -6,7 +6,7 @@ using Dara.Modules.Plugins.Application.AccessControl;
 
 namespace Dara.Modules.Plugins.Application.Plugins.Events.PluginRemoved;
 
-public class PublishPluginRemovedRelationsHandler : IDomainEventNotificationHandler<PluginRemovedNotification>
+internal class PublishPluginRemovedRelationsHandler : IDomainEventNotificationHandler<PluginRemovedNotification>
 {
     private readonly IEventBus _eventBus;
     private readonly IOutboxMessageContext _messageContext;

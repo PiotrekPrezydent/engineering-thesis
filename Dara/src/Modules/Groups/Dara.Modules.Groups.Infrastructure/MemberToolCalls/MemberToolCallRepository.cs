@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Groups.Infrastructure.MemberToolCalls;
 
-public class MemberToolCallRepository : IMemberToolCallRepository
+internal class MemberToolCallRepository : IMemberToolCallRepository
 {
     private readonly GroupsContext _context;
 

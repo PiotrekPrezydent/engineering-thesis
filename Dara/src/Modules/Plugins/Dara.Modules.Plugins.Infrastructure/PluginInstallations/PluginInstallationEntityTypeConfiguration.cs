@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Dara.Modules.Plugins.Infrastructure.PluginInstallations;
 
-public class PluginInstallationEntityTypeConfiguration : IEntityTypeConfiguration<PluginInstallation>
+internal class PluginInstallationEntityTypeConfiguration : IEntityTypeConfiguration<PluginInstallation>
 {
     // two parallel installs of one plugin break it, the http host knows it by this name
     public const string OnePluginPerSubscriberIndex = "IX_PluginInstallations_SubscriberId_PluginId";

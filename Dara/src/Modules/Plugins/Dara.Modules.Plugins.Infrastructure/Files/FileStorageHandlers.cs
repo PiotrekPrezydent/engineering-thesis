@@ -3,7 +3,7 @@ using Dara.Modules.Plugins.Application.Files;
 namespace Dara.Modules.Plugins.Infrastructure.Files;
 
 // the handlers the host gave to the composition root, by the type of the server
-public sealed class FileStorageHandlers : IFileStorageHandlers
+internal sealed class FileStorageHandlers : IFileStorageHandlers
 {
     private readonly IReadOnlyDictionary<string, IFileStorageHandler> _handlers;
 

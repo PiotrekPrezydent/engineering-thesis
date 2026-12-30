@@ -8,7 +8,7 @@ namespace Dara.Modules.Authorization.Application.RelationTuples.Commands.RevokeR
 
 // on the same terms as a grant; the access of the caller is checked before the tuple is read, so a caller without it
 // does not learn which relations exist
-public class RevokeRelationCommandHandler : ICommandHandler<RevokeRelationCommand>
+internal class RevokeRelationCommandHandler : ICommandHandler<RevokeRelationCommand>
 {
     private readonly IRelationTupleRepository _tuples;
     private readonly IRelationTupleReader _tupleReader;

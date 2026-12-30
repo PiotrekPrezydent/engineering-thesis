@@ -4,7 +4,7 @@ using Dara.Modules.Groups.Domain.AgentRuns;
 namespace Dara.Modules.Groups.Application.AgentRuns.Commands.TimeOutPlanGeneration;
 
 // a run that got its plan or ended in the meantime stays as it is
-public class TimeOutPlanGenerationCommandHandler : ICommandHandler<TimeOutPlanGenerationCommand>
+internal class TimeOutPlanGenerationCommandHandler : ICommandHandler<TimeOutPlanGenerationCommand>
 {
     private readonly IAgentRunRepository _repository;
     private readonly TimeProvider _timeProvider;

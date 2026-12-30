@@ -4,7 +4,7 @@ using Dara.Modules.Groups.Domain.AgentOwners;
 
 namespace Dara.Modules.Groups.Application.AgentOwners.Commands.ChangeApiKey;
 
-public class ChangeApiKeyCommandHandler : ICommandHandler<ChangeApiKeyCommand>
+internal class ChangeApiKeyCommandHandler : ICommandHandler<ChangeApiKeyCommand>
 {
     private readonly IAgentOwnerRepository _owners;
     private readonly ISecretProtector _protector;

@@ -4,7 +4,7 @@ using Dara.Modules.Plugins.Domain.Subscribers;
 
 namespace Dara.Modules.Plugins.Application.Subscribers.InternalCommands.AddSubscriber;
 
-public class AddSubscriberCommandHandler : ICommandHandler<AddSubscriberCommand>
+internal class AddSubscriberCommandHandler : ICommandHandler<AddSubscriberCommand>
 {
     private readonly IPluginSubscriberRepository _subscribers;
 

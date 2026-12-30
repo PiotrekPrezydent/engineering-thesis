@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Dara.Modules.Groups.Infrastructure.GroupMessages;
 
-public class GroupMessageEntityTypeConfiguration : IEntityTypeConfiguration<GroupMessage>
+internal class GroupMessageEntityTypeConfiguration : IEntityTypeConfiguration<GroupMessage>
 {
     public void Configure(EntityTypeBuilder<GroupMessage> builder)
     {

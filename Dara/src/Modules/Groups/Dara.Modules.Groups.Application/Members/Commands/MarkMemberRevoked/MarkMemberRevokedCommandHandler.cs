@@ -4,7 +4,7 @@ using Dara.Modules.Groups.Domain.Members;
 namespace Dara.Modules.Groups.Application.Members.Commands.MarkMemberRevoked;
 
 // the member stays in its groups as history, its tools are gone from future runs
-public class MarkMemberRevokedCommandHandler : ICommandHandler<MarkMemberRevokedCommand>
+internal class MarkMemberRevokedCommandHandler : ICommandHandler<MarkMemberRevokedCommand>
 {
     private readonly IMemberRepository _members;
 

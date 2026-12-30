@@ -17,7 +17,7 @@ namespace Dara.Modules.Groups.Application.AgentRuns.Commands.GenerateExecutionPl
 
 // the run is read again after the model answers, because it may be cancelled in the meantime; the cancel and the stop of the server
 // interrupt the model
-public class GenerateExecutionPlanCommandHandler : ICommandHandler<GenerateExecutionPlanCommand>
+internal class GenerateExecutionPlanCommandHandler : ICommandHandler<GenerateExecutionPlanCommand>
 {
     private readonly IAgentRunRepository _agentRuns;
     private readonly IAgentOwnerRepository _agentOwners;

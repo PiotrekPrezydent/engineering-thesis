@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Authorization.Infrastructure.RelationTuples;
 
-public class RelationTupleRepository : IRelationTupleRepository
+internal class RelationTupleRepository : IRelationTupleRepository
 {
     private readonly AuthorizationContext _context;
 

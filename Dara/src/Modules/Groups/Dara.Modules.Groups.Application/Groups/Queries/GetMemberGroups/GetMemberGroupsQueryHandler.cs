@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Groups.Application.Groups.Queries.GetMemberGroups;
 
-public class GetMemberGroupsQueryHandler : IQueryHandler<GetMemberGroupsQuery, List<MemberGroupDto>>
+internal class GetMemberGroupsQueryHandler : IQueryHandler<GetMemberGroupsQuery, List<MemberGroupDto>>
 {
     private readonly IReadModel _readModel;
 

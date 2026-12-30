@@ -5,7 +5,7 @@ namespace Dara.Modules.Groups.Application.GroupMessages.Queries.Dtos;
 // Kind says which of the other fields is filled; the result of a tool call never comes here
 public record MessageContentDto(string Kind, string? Text, Guid? MemberId, Guid? AgentRunId, Guid? ToolCallId)
 {
-    public static MessageContentDto From(MessageContent content)
+    internal static MessageContentDto From(MessageContent content)
     {
         return content switch
         {

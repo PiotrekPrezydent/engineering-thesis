@@ -5,7 +5,7 @@ using Dara.Modules.Identity.Domain.Users;
 namespace Dara.Modules.Identity.Application.Clients.Commands.RemoveExpiredClientCodes;
 
 // a limited number at once; what is left goes in the next round
-public class RemoveExpiredClientCodesCommandHandler : ICommandHandler<RemoveExpiredClientCodesCommand>
+internal class RemoveExpiredClientCodesCommandHandler : ICommandHandler<RemoveExpiredClientCodesCommand>
 {
     private const int MaxOwners = 200;
 

@@ -6,7 +6,7 @@ using Dara.Modules.Groups.Domain.Groups;
 namespace Dara.Modules.Groups.Application.Groups.Commands.ClearGroupAgent;
 
 // a group that chose another configuration since then stays as it is
-public class ClearGroupAgentCommandHandler : ICommandHandler<ClearGroupAgentCommand>
+internal class ClearGroupAgentCommandHandler : ICommandHandler<ClearGroupAgentCommand>
 {
     private readonly IGroupRepository _groups;
 

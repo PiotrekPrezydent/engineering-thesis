@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Identity.Application.Clients.Queries.GetClient;
 
-public class GetClientQueryHandler : IQueryHandler<GetClientQuery, ClientDto?>
+internal class GetClientQueryHandler : IQueryHandler<GetClientQuery, ClientDto?>
 {
     private readonly IReadModel _readModel;
 

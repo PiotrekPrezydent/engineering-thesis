@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dara.Modules.Groups.Application.AgentRuns.Queries.GetAgentRuns;
 
 // the newest first; steps are counted in sql
-public class GetAgentRunsQueryHandler : IQueryHandler<GetAgentRunsQuery, AgentRunsPage>
+internal class GetAgentRunsQueryHandler : IQueryHandler<GetAgentRunsQuery, AgentRunsPage>
 {
     private readonly IReadModel _readModel;
 

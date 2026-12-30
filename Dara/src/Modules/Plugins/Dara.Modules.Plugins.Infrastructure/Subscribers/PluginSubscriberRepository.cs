@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Plugins.Infrastructure.Subscribers;
 
-public class PluginSubscriberRepository : IPluginSubscriberRepository
+internal class PluginSubscriberRepository : IPluginSubscriberRepository
 {
     private readonly PluginsContext _context;
 

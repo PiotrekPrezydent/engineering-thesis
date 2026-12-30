@@ -7,7 +7,7 @@ namespace Dara.Modules.Groups.Application.AgentOwners.Commands.AddAgentConfigura
 
 // the first key or configuration of an account creates its agent owner; the rules of the key and the endpoint are in it,
 // only the server knows its providers and only the operator which private addresses are allowed
-public class AddAgentConfigurationCommandHandler : ICommandHandler<AddAgentConfigurationCommand, Guid>
+internal class AddAgentConfigurationCommandHandler : ICommandHandler<AddAgentConfigurationCommand, Guid>
 {
     private readonly IAgentOwnerRepository _owners;
     private readonly IModelProviders _providers;

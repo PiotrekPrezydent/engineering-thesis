@@ -4,7 +4,7 @@ using Dara.Modules.Identity.Domain.Clients;
 namespace Dara.Modules.Identity.Application.Clients.Commands.RenameClient;
 
 // a client of another account breaks ClientMustBelongToUserRule
-public class RenameClientCommandHandler : ICommandHandler<RenameClientCommand>
+internal class RenameClientCommandHandler : ICommandHandler<RenameClientCommand>
 {
     private readonly IClientRepository _clients;
 

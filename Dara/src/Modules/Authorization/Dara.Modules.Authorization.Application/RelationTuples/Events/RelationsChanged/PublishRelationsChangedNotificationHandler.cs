@@ -5,7 +5,7 @@ using Dara.Modules.Authorization.Integration.RelationTuples;
 namespace Dara.Modules.Authorization.Application.RelationTuples.Events.RelationsChanged;
 
 // a retry publishes the same event id
-public class PublishRelationsChangedNotificationHandler :
+internal class PublishRelationsChangedNotificationHandler :
     IDomainEventNotificationHandler<RelationGrantedNotification>,
     IDomainEventNotificationHandler<RelationRevokedNotification>
 {

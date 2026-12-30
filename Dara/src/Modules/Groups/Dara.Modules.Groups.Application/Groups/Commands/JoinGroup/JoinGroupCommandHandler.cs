@@ -6,7 +6,7 @@ using Dara.Modules.Groups.Domain.Members;
 namespace Dara.Modules.Groups.Application.Groups.Commands.JoinGroup;
 
 // the group checks the code, a second join and a revoked client
-public class JoinGroupCommandHandler : ICommandHandler<JoinGroupCommand>
+internal class JoinGroupCommandHandler : ICommandHandler<JoinGroupCommand>
 {
     private readonly IGroupRepository _groups;
     private readonly IMemberRepository _members;

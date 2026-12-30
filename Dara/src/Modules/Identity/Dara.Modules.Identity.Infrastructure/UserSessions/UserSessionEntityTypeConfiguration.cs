@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Dara.Modules.Identity.Infrastructure.UserSessions;
 
-public class UserSessionEntityTypeConfiguration : IEntityTypeConfiguration<UserSession>
+internal class UserSessionEntityTypeConfiguration : IEntityTypeConfiguration<UserSession>
 {
     public void Configure(EntityTypeBuilder<UserSession> builder)
     {

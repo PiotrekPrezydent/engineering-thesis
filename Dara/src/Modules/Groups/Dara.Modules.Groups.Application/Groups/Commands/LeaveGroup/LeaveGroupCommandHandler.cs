@@ -5,7 +5,7 @@ using Dara.Modules.Groups.Domain.Members;
 namespace Dara.Modules.Groups.Application.Groups.Commands.LeaveGroup;
 
 // the owner leaves only as the last member, the group goes with it
-public class LeaveGroupCommandHandler : ICommandHandler<LeaveGroupCommand>
+internal class LeaveGroupCommandHandler : ICommandHandler<LeaveGroupCommand>
 {
     private readonly IGroupRepository _groups;
     private readonly TimeProvider _timeProvider;

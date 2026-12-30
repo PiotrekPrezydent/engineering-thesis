@@ -7,7 +7,7 @@ using Dara.Modules.Groups.Domain.MemberToolCalls;
 namespace Dara.Modules.Groups.Application.MemberToolCalls.Commands.ReportToolCallResult;
 
 // only the executor answers and only once; a result that does not fit the return type fails the call
-public class ReportToolCallResultCommandHandler : ICommandHandler<ReportToolCallResultCommand>
+internal class ReportToolCallResultCommandHandler : ICommandHandler<ReportToolCallResultCommand>
 {
     private readonly IMemberToolCallRepository _repository;
     private readonly IReadModel _readModel;

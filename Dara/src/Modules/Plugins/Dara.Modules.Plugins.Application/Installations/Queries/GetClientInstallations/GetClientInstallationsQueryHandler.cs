@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Plugins.Application.Installations.Queries.GetClientInstallations;
 
-public class GetClientInstallationsQueryHandler : IQueryHandler<GetClientInstallationsQuery, List<InstallationDto>>
+internal class GetClientInstallationsQueryHandler : IQueryHandler<GetClientInstallationsQuery, List<InstallationDto>>
 {
     private readonly IReadModel _readModel;
 

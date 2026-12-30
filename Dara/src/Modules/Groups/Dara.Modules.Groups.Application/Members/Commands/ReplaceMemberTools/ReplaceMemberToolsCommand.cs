@@ -5,7 +5,7 @@ using Dara.Modules.Plugins.Integration.Tools;
 namespace Dara.Modules.Groups.Application.Members.Commands.ReplaceMemberTools;
 
 // the whole state of one installation, numbered by plugins; the tools stay in its published language, so the queue holds plain json
-public record ReplaceMemberToolsCommand(Guid MemberId, Guid InstallationId, long SourceSequence, IReadOnlyList<ToolDto> Tools)
+internal record ReplaceMemberToolsCommand(Guid MemberId, Guid InstallationId, long SourceSequence, IReadOnlyList<ToolDto> Tools)
     : IOrderedInternalCommand
 {
     // queued commands of one member run in order

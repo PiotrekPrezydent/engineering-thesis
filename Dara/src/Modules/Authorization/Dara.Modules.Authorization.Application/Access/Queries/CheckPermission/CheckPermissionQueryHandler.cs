@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Dara.Modules.Authorization.Application.Access.Queries.CheckPermission;
 
-public class CheckPermissionQueryHandler : IQueryHandler<CheckPermissionQuery, bool>
+internal class CheckPermissionQueryHandler : IQueryHandler<CheckPermissionQuery, bool>
 {
     private readonly RelationGraph _graph;
     private readonly IRelationTupleReader _tuples;

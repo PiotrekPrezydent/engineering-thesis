@@ -12,7 +12,7 @@ namespace Dara.Modules.Plugins.Infrastructure.FileStorageServers.Workers;
 
 // brings the plugins that lie on the default file storage server into the module without anybody asking; the servers of
 // accounts are never asked in the background
-public class DefaultStorageServerScanWorker : BackgroundService
+internal class DefaultStorageServerScanWorker : BackgroundService
 {
     // shorter than the interval of the scans, because the last scan ends a moment after the check that queued it
     private static readonly TimeSpan MaxCheckInterval = TimeSpan.FromMinutes(1);

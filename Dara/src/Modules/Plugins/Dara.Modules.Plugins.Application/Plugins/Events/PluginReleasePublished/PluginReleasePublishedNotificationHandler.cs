@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dara.Modules.Plugins.Application.Plugins.Events.PluginReleasePublished;
 
 // one queued command per installation, which decides itself whether it follows the author
-public class PluginReleasePublishedNotificationHandler : IDomainEventNotificationHandler<PluginReleasePublishedNotification>
+internal class PluginReleasePublishedNotificationHandler : IDomainEventNotificationHandler<PluginReleasePublishedNotification>
 {
     private readonly IInternalCommandScheduler _commandScheduler;
     private readonly IReadModel _readModel;

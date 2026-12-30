@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Identity.Application.Clients.Events.ClientRevoked;
 
-public class PublishClientRevokedNotificationHandler : IDomainEventNotificationHandler<ClientRevokedNotification>
+internal class PublishClientRevokedNotificationHandler : IDomainEventNotificationHandler<ClientRevokedNotification>
 {
     private readonly IEventBus _eventBus;
     private readonly IReadModel _readModel;

@@ -5,7 +5,7 @@ using Dara.Modules.Groups.Integration.AgentRuns;
 namespace Dara.Modules.Groups.Application.AgentRuns.Events.PlanGenerationFailed;
 
 // the reason is for the author, never with a key
-public class PublishPlanGenerationFailedNotificationHandler : IDomainEventNotificationHandler<PlanGenerationFailedNotification>
+internal class PublishPlanGenerationFailedNotificationHandler : IDomainEventNotificationHandler<PlanGenerationFailedNotification>
 {
     private readonly IEventBus _eventBus;
 

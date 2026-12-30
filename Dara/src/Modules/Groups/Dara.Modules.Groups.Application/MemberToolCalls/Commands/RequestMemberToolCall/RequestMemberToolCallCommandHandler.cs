@@ -9,7 +9,7 @@ namespace Dara.Modules.Groups.Application.MemberToolCalls.Commands.RequestMember
 
 // fills the results of the earlier calls into the arguments and saves the step as requested together with the new call, so the
 // executor learns about the call only after both are saved
-public class RequestMemberToolCallCommandHandler : ICommandHandler<RequestMemberToolCallCommand>
+internal class RequestMemberToolCallCommandHandler : ICommandHandler<RequestMemberToolCallCommand>
 {
     private readonly IAgentRunRepository _agentRuns;
     private readonly IMemberToolCallRepository _toolCalls;

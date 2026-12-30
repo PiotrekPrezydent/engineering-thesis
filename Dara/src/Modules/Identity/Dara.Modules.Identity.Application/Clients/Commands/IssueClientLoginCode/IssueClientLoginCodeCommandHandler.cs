@@ -7,7 +7,7 @@ using Dara.Modules.Identity.Domain.Clients;
 namespace Dara.Modules.Identity.Application.Clients.Commands.IssueClientLoginCode;
 
 // a new code replaces the previous one
-public class IssueClientLoginCodeCommandHandler : ICommandHandler<IssueClientLoginCodeCommand, ClientCode>
+internal class IssueClientLoginCodeCommandHandler : ICommandHandler<IssueClientLoginCodeCommand, ClientCode>
 {
     private readonly IClientRepository _clients;
     private readonly IClientCodeFactory _codeFactory;

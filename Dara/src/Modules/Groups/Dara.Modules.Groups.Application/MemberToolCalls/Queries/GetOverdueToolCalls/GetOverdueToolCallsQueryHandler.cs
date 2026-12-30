@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dara.Modules.Groups.Application.MemberToolCalls.Queries.GetOverdueToolCalls;
 
 // read by the index (Status, CreatedAt), the oldest first and at most one batch, the worker asks again for the rest
-public class GetOverdueToolCallsQueryHandler : IQueryHandler<GetOverdueToolCallsQuery, List<OverdueToolCallDto>>
+internal class GetOverdueToolCallsQueryHandler : IQueryHandler<GetOverdueToolCallsQuery, List<OverdueToolCallDto>>
 {
     private const int BatchSize = 100;
 

@@ -5,7 +5,7 @@ using Dara.Modules.Groups.Integration.AgentRuns;
 namespace Dara.Modules.Groups.Application.AgentRuns.Events.ExecutionPlanCreated;
 
 // only a signal for the author, the client reads the plan over http
-public class PublishExecutionPlanCreatedNotificationHandler : IDomainEventNotificationHandler<ExecutionPlanCreatedNotification>
+internal class PublishExecutionPlanCreatedNotificationHandler : IDomainEventNotificationHandler<ExecutionPlanCreatedNotification>
 {
     private readonly IEventBus _eventBus;
 

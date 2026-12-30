@@ -6,7 +6,7 @@ namespace Dara.Modules.Plugins.Infrastructure.Files;
 
 // Dara.Storage.Api: the url of the server is its bucket (http://localhost:5290/dara-plugins), a file is <url>/<file key> and
 // the url itself lists the files; the api key of the auth config goes in the X-Api-Key header
-public sealed class DaraStorageFileStorageHandler : IFileStorageHandler
+internal sealed class DaraStorageFileStorageHandler : IFileStorageHandler
 {
     public const string TypeName = "dara-storage";
 

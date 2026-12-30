@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Groups.Infrastructure.AgentOwners;
 
-public class AgentOwnerRepository : IAgentOwnerRepository
+internal class AgentOwnerRepository : IAgentOwnerRepository
 {
     private readonly GroupsContext _context;
 

@@ -9,7 +9,7 @@ namespace Dara.Modules.Identity.Application.UserSessions.Commands.SignInClient;
 
 // the code tells which client signs in; the code is used up in Client and the session of the client gets new tokens
 // in the same unit of work; the tokens of the earlier copy of the app end
-public class SignInClientCommandHandler : ICommandHandler<SignInClientCommand, ClientTokensResult>
+internal class SignInClientCommandHandler : ICommandHandler<SignInClientCommand, ClientTokensResult>
 {
     private readonly IClientRepository _clients;
     private readonly IUserSessionRepository _sessions;

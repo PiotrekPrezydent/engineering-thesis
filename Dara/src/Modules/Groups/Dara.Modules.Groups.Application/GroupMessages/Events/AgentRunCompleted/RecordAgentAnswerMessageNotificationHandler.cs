@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dara.Modules.Groups.Application.GroupMessages.Events.AgentRunCompleted;
 
 // the model answered with text, without a plan; a run with a plan ends with RunEnded instead
-public class RecordAgentAnswerMessageNotificationHandler : IDomainEventNotificationHandler<AgentRunCompletedNotification>
+internal class RecordAgentAnswerMessageNotificationHandler : IDomainEventNotificationHandler<AgentRunCompletedNotification>
 {
     private readonly IReadModel _readModel;
     private readonly IInternalCommandScheduler _commandScheduler;

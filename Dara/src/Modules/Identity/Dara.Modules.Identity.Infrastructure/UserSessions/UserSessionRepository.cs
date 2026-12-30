@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Identity.Infrastructure.UserSessions;
 
-public class UserSessionRepository : IUserSessionRepository
+internal class UserSessionRepository : IUserSessionRepository
 {
     private readonly IdentityContext _context;
 

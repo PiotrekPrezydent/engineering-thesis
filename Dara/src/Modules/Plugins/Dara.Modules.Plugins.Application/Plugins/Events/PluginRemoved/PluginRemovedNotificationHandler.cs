@@ -7,7 +7,7 @@ using Dara.Modules.Plugins.Domain.PluginInstallations;
 namespace Dara.Modules.Plugins.Application.Plugins.Events.PluginRemoved;
 
 // runs in the outbox loop after the save: one queued command per installation of the plugin and one for its files
-public class PluginRemovedNotificationHandler : IDomainEventNotificationHandler<PluginRemovedNotification>
+internal class PluginRemovedNotificationHandler : IDomainEventNotificationHandler<PluginRemovedNotification>
 {
     private readonly IInternalCommandScheduler _commandScheduler;
     private readonly IPluginInstallationRepository _installations;

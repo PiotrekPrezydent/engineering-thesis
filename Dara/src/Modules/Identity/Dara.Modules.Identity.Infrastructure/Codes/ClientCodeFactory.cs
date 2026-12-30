@@ -9,7 +9,7 @@ namespace Dara.Modules.Identity.Infrastructure.Codes;
 // a short code has only about 40 bits, so a plain hash of it is guessed at once from a copy of the database; HMAC-SHA256
 // with a key kept outside the database leaves only the endpoints, where a code lives 10 minutes, is used once and the
 // attempts have a rate limit
-public class ClientCodeFactory : IClientCodeFactory
+internal class ClientCodeFactory : IClientCodeFactory
 {
     private const int KeySize = 32;
 

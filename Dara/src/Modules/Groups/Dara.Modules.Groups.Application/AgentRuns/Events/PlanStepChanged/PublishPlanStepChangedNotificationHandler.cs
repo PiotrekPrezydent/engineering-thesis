@@ -5,7 +5,7 @@ using Dara.Modules.Groups.Integration.AgentRuns;
 namespace Dara.Modules.Groups.Application.AgentRuns.Events.PlanStepChanged;
 
 // the author follows the plan step by step
-public class PublishPlanStepChangedNotificationHandler : IDomainEventNotificationHandler<PlanStepChangedNotification>
+internal class PublishPlanStepChangedNotificationHandler : IDomainEventNotificationHandler<PlanStepChangedNotification>
 {
     private readonly IEventBus _eventBus;
 

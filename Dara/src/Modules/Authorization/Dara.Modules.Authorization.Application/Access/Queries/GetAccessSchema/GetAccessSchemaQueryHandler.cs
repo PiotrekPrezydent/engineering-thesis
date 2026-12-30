@@ -4,7 +4,7 @@ using Dara.Modules.Authorization.Domain.RelationGraphs;
 
 namespace Dara.Modules.Authorization.Application.Access.Queries.GetAccessSchema;
 
-public class GetAccessSchemaQueryHandler : IQueryHandler<GetAccessSchemaQuery, List<AccessResourceDto>>
+internal class GetAccessSchemaQueryHandler : IQueryHandler<GetAccessSchemaQuery, List<AccessResourceDto>>
 {
     private readonly RelationGraph _graph;
 

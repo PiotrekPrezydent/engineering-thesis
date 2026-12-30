@@ -7,7 +7,7 @@ using Dara.Modules.Groups.Integration.AgentRuns;
 namespace Dara.Modules.Groups.Application.AgentRuns.Events.AgentRunEnded;
 
 // the author and the participants learn how the run ended; a cancel by the server has its reason
-public class PublishAgentRunEndedNotificationHandler :
+internal class PublishAgentRunEndedNotificationHandler :
     IDomainEventNotificationHandler<AgentRunCompletedNotification>,
     IDomainEventNotificationHandler<AgentRunFailedNotification>,
     IDomainEventNotificationHandler<AgentRunCancelledNotification>

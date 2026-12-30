@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Dara.Modules.Groups.Infrastructure.AgentOwners;
 
 // keys and configurations have tables of their own, the domain keeps no id of the owner in them
-public class AgentOwnerEntityTypeConfiguration : IEntityTypeConfiguration<AgentOwner>
+internal class AgentOwnerEntityTypeConfiguration : IEntityTypeConfiguration<AgentOwner>
 {
     public void Configure(EntityTypeBuilder<AgentOwner> builder)
     {

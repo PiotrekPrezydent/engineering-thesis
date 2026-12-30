@@ -8,7 +8,7 @@ namespace Dara.Modules.Identity.Application.Users.Commands.RegisterUser;
 // called only by the administrator of the server (Dara.MigrationService --add-user), the api has no endpoint for it; the
 // account and its main client are saved together; other clients register themselves with a code of the panel
 // (RegisterClientCommand)
-public class RegisterUserCommandHandler : ICommandHandler<RegisterUserCommand, Guid>
+internal class RegisterUserCommandHandler : ICommandHandler<RegisterUserCommand, Guid>
 {
     private readonly IUserRepository _userRepository;
     private readonly IClientRepository _clients;

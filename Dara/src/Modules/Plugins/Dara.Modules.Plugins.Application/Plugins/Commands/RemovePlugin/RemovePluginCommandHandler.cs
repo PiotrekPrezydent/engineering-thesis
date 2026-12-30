@@ -3,7 +3,7 @@ using Dara.Modules.Plugins.Domain.Plugins;
 
 namespace Dara.Modules.Plugins.Application.Plugins.Commands.RemovePlugin;
 
-public class RemovePluginCommandHandler : ICommandHandler<RemovePluginCommand>
+internal class RemovePluginCommandHandler : ICommandHandler<RemovePluginCommand>
 {
     private readonly IPluginRepository _plugins;
 

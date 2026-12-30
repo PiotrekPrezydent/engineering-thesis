@@ -14,7 +14,7 @@ namespace Dara.Modules.Plugins.Application.FileStorageServers.InternalCommands.I
 
 // a file that cannot be a plugin is refused until it changes, a file the server does not give now waits for the next scan;
 // neither fails the command, so the other files of the scan go on
-public class ImportServerFileCommandHandler : ICommandHandler<ImportServerFileCommand>
+internal class ImportServerFileCommandHandler : ICommandHandler<ImportServerFileCommand>
 {
     private readonly IFileStorageServerRepository _servers;
     private readonly IStorageServerScanRepository _scans;

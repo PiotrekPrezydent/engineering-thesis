@@ -10,7 +10,7 @@ namespace Dara.Modules.Identity.Infrastructure.Codes;
 
 // removes the codes nobody used in time, right after the start and then every ExpiredClientCodesInterval; a failed round is
 // logged and the next one tries again
-public class ExpiredClientCodesWorker : BackgroundService
+internal class ExpiredClientCodesWorker : BackgroundService
 {
     private readonly IModuleCompositionRoot _compositionRoot;
     private readonly IdentityOptions _options;

@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Authorization.Application.RelationTuples.Queries.GetResourceRelations;
 
-public class GetResourceRelationsQueryHandler : IQueryHandler<GetResourceRelationsQuery, List<RelationTupleDto>>
+internal class GetResourceRelationsQueryHandler : IQueryHandler<GetResourceRelationsQuery, List<RelationTupleDto>>
 {
     private readonly IReadModel _readModel;
     private readonly IRelationTupleReader _tupleReader;

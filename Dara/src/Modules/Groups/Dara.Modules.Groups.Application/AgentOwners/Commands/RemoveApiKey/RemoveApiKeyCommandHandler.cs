@@ -4,7 +4,7 @@ using Dara.Modules.Groups.Domain.AgentOwners;
 namespace Dara.Modules.Groups.Application.AgentOwners.Commands.RemoveApiKey;
 
 // a key a configuration uses stays
-public class RemoveApiKeyCommandHandler : ICommandHandler<RemoveApiKeyCommand>
+internal class RemoveApiKeyCommandHandler : ICommandHandler<RemoveApiKeyCommand>
 {
     private readonly IAgentOwnerRepository _owners;
 

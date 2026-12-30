@@ -10,7 +10,7 @@ namespace Dara.Modules.Groups.Application.AgentRuns.Events.GroupDeleted;
 
 // a command for each run in progress, so one that fails is repeated without the others; a run saved after this read finds no
 // group when it asks for its plan
-public class AbortRunsOfDeletedGroupNotificationHandler : IDomainEventNotificationHandler<GroupDeletedNotification>
+internal class AbortRunsOfDeletedGroupNotificationHandler : IDomainEventNotificationHandler<GroupDeletedNotification>
 {
     private readonly IReadModel _readModel;
     private readonly IInternalCommandScheduler _commandScheduler;

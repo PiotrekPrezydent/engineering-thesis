@@ -8,7 +8,7 @@ using static Dara.Modules.Groups.Application.AccessControl.GroupsAuth.Relations;
 namespace Dara.Modules.Groups.Application.Groups.Events.GroupOwnerChanged;
 
 // a group has one owner; the relation of the membership comes from the join
-public class PublishGroupOwnerChangedRelationsHandler : IDomainEventNotificationHandler<GroupOwnerChangedNotification>
+internal class PublishGroupOwnerChangedRelationsHandler : IDomainEventNotificationHandler<GroupOwnerChangedNotification>
 {
     private readonly IEventBus _eventBus;
     private readonly IOutboxMessageContext _messageContext;

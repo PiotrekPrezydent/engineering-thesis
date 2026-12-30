@@ -5,7 +5,7 @@ using Dara.Modules.Groups.Domain.Members;
 namespace Dara.Modules.Groups.Application.AgentRuns.Commands.ApproveExecutionPlan;
 
 // the author decides about the whole plan at once, only while it waits
-public class ApproveExecutionPlanCommandHandler : ICommandHandler<ApproveExecutionPlanCommand>
+internal class ApproveExecutionPlanCommandHandler : ICommandHandler<ApproveExecutionPlanCommand>
 {
     private readonly IAgentRunRepository _repository;
     private readonly TimeProvider _timeProvider;

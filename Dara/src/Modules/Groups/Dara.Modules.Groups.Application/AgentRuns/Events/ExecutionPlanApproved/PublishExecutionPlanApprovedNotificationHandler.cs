@@ -6,7 +6,7 @@ using Dara.Modules.Groups.Integration.AgentRuns;
 namespace Dara.Modules.Groups.Application.AgentRuns.Events.ExecutionPlanApproved;
 
 // the plan runs now; the author and the participants are told
-public class PublishExecutionPlanApprovedNotificationHandler : IDomainEventNotificationHandler<ExecutionPlanApprovedNotification>
+internal class PublishExecutionPlanApprovedNotificationHandler : IDomainEventNotificationHandler<ExecutionPlanApprovedNotification>
 {
     private readonly IEventBus _eventBus;
 

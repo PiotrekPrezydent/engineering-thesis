@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Groups.Infrastructure.GroupMessages;
 
-public class GroupMessageRepository : IGroupMessageRepository
+internal class GroupMessageRepository : IGroupMessageRepository
 {
     private readonly GroupsContext _context;
 

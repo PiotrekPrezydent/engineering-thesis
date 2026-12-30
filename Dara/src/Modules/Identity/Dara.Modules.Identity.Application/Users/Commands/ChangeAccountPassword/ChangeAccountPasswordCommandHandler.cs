@@ -5,7 +5,7 @@ using Dara.Modules.Identity.Domain.Users.Passwords;
 
 namespace Dara.Modules.Identity.Application.Users.Commands.ChangeAccountPassword;
 
-public class ChangeAccountPasswordCommandHandler : ICommandHandler<ChangeAccountPasswordCommand>
+internal class ChangeAccountPasswordCommandHandler : ICommandHandler<ChangeAccountPasswordCommand>
 {
     private readonly IUserRepository _users;
     private readonly IPanelSignInRepository _signIns;

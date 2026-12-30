@@ -5,7 +5,7 @@ using Dara.Modules.Plugins.Application.Subscribers.InternalCommands.AddSubscribe
 
 namespace Dara.Modules.Plugins.Application.Subscribers.Events;
 
-public class ClientRegisteredIntegrationEventHandler : IIntegrationEventHandler<ClientRegisteredIntegrationEvent>
+internal class ClientRegisteredIntegrationEventHandler : IIntegrationEventHandler<ClientRegisteredIntegrationEvent>
 {
     private readonly IInternalCommandScheduler _commandScheduler;
 

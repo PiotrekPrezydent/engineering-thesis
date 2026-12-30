@@ -5,7 +5,7 @@ using Dara.Modules.Groups.Integration.MemberToolCalls;
 namespace Dara.Modules.Groups.Application.MemberToolCalls.Events.MemberToolCallRequested;
 
 // the call is saved, the hub tells its executor to read the inbox
-public class PublishToolCallAssignedNotificationHandler : IDomainEventNotificationHandler<MemberToolCallRequestedNotification>
+internal class PublishToolCallAssignedNotificationHandler : IDomainEventNotificationHandler<MemberToolCallRequestedNotification>
 {
     private readonly IEventBus _eventBus;
 

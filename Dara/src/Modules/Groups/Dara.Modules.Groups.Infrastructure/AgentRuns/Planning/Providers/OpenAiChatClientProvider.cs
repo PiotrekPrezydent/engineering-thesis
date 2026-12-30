@@ -15,7 +15,7 @@ namespace Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
 // openai and every server compatible with it (the endpoint of the configuration), one client per plan generation. The cloud
 // takes tools together with reasoning only over its responses api, the compatible servers know the chat completions. An own
 // server may need no key, the client still sends one
-public class OpenAiChatClientProvider : IChatClientProvider
+internal class OpenAiChatClientProvider : IChatClientProvider
 {
     public const string Name = "openai";
 
