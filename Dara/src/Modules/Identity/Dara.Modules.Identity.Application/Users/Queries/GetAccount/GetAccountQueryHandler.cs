@@ -18,7 +18,11 @@ internal class GetAccountQueryHandler : IQueryHandler<GetAccountQuery, AccountDt
     public async Task<AccountDto?> HandleAsync(GetAccountQuery query)
     {
         var userId = new UserId(query.UserId);
-        var user = await _readModel.Query<User>().FirstOrDefaultAsync(u => u.Id == userId);
+        // without the hash of the password and the codes
+        var user = await _readModel.Query<User>()
+            .Where(u => u.Id == userId)
+            .Select(u => new { u.Id, u.Login, u.Email })
+            .FirstOrDefaultAsync();
         return user == null ? null : new AccountDto(user.Id.Value, user.Login, user.Email);
     }
 }

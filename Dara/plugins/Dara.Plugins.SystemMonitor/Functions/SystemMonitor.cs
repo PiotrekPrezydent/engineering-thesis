@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics;
 using System.Globalization;
@@ -42,7 +43,7 @@ public class SystemMonitor
                 {
                     rows.Add(new Row(process.Id, process.ProcessName, process.WorkingSet64, process.TotalProcessorTime));
                 }
-                catch (Exception)
+                catch (Exception ex) when (IsUnreadable(ex))
                 {
                     // no access to this process, skipped
                 }
@@ -86,7 +87,7 @@ public class SystemMonitor
                 {
                     memory += process.WorkingSet64;
                 }
-                catch (Exception)
+                catch (Exception ex) when (IsUnreadable(ex))
                 {
                     // no access to this process, its memory is not counted
                 }
@@ -97,7 +98,7 @@ public class SystemMonitor
                     if (oldest is null || started < oldest)
                         oldest = started;
                 }
-                catch (Exception)
+                catch (Exception ex) when (IsUnreadable(ex))
                 {
                     // start time unknown when access is denied
                 }
@@ -118,6 +119,9 @@ public class SystemMonitor
 
         return Show([result]);
     }
+
+    // a process of another account, or one that ended after it was listed
+    private static bool IsUnreadable(Exception exception) => exception is Win32Exception or InvalidOperationException or NotSupportedException;
 
     private static string MemoryLine()
     {
@@ -171,7 +175,7 @@ public class SystemMonitor
 
             lines.Add($"drive {drive.Name}: {(drive.AvailableFreeSpace / Gb).ToString("F1", CultureInfo.InvariantCulture)} GB free of {(drive.TotalSize / Gb).ToString("F1", CultureInfo.InvariantCulture)} GB");
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             lines.Add($"{drive.Name} not ready");
         }

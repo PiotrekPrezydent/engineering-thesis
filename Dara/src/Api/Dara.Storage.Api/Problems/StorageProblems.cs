@@ -8,6 +8,12 @@ public static class StorageProblems
         return Of(status, "InvalidRequest", detail);
     }
 
+    // does not tell a missing key from a wrong one
+    public static IResult Unauthorized()
+    {
+        return Of(StatusCodes.Status401Unauthorized, "Unauthorized", "The header X-Api-Key needs a key of this server");
+    }
+
     public static IResult InvalidName(string detail)
     {
         return Of(StatusCodes.Status400BadRequest, "InvalidName", detail);

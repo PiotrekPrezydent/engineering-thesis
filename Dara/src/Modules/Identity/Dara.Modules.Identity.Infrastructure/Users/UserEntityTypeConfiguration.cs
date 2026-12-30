@@ -17,7 +17,7 @@ internal class UserEntityTypeConfiguration : IEntityTypeConfiguration<User>
         builder.HasKey(u => u.Id);
         builder.Property(u => u.Id).ValueGeneratedNever();
 
-        builder.Property(u => u.Login).HasMaxLength(32).IsRequired();
+        builder.Property(u => u.Login).HasMaxLength(LoginMustHaveValidFormatRule.MaxLength).IsRequired();
         builder.Property(u => u.Email).HasMaxLength(EmailMustHaveValidFormatRule.MaxLength).IsRequired();
         builder.Property(u => u.NormalizedEmail).HasMaxLength(EmailMustHaveValidFormatRule.MaxLength).IsRequired();
         builder.Property(u => u.PasswordHash).IsRequired();

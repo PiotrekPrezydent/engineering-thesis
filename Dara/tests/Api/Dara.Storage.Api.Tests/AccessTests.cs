@@ -36,6 +36,7 @@ public sealed class AccessTests
         var response = await server.NewClient(key).GetAsync("/bucket", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
     }
 
     [Theory]

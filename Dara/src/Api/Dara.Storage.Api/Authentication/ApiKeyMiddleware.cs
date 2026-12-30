@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Dara.Storage.Api.Configuration;
+using Dara.Storage.Api.Problems;
 
 namespace Dara.Storage.Api.Authentication;
 
@@ -22,7 +23,7 @@ public sealed class ApiKeyMiddleware
     {
         if (!IsAuthorized(context.Request))
         {
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            await StorageProblems.Unauthorized().ExecuteAsync(context);
             return;
         }
 
