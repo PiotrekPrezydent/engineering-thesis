@@ -1,10 +1,10 @@
 using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Identity.Integration.Clients;
-using Dara.Modules.Plugins.Application.Installations.Commands.ChangeInstallationSettings;
-using Dara.Modules.Plugins.Application.Installations.Commands.ConfirmInstallation;
-using Dara.Modules.Plugins.Application.Installations.Commands.InstallPlugin;
-using Dara.Modules.Plugins.Application.Installations.Commands.ReportInstallationFailure;
-using Dara.Modules.Plugins.Application.Installations.Queries.Dtos;
+using Dara.Modules.Plugins.Application.PluginInstallations.Commands.ChangeInstallationSettings;
+using Dara.Modules.Plugins.Application.PluginInstallations.Commands.ConfirmInstallation;
+using Dara.Modules.Plugins.Application.PluginInstallations.Commands.InstallPlugin;
+using Dara.Modules.Plugins.Application.PluginInstallations.Commands.ReportInstallationFailure;
+using Dara.Modules.Plugins.Application.PluginInstallations.Queries.Dtos;
 using Dara.Modules.Plugins.Application.Plugins.Queries.Dtos;
 using Dara.Modules.Plugins.Application.Plugins.Queries.GetPlugins;
 using Dara.Modules.Plugins.Domain.PluginInstallations;

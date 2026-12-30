@@ -9,10 +9,11 @@ namespace Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 // value, and its snapshot is a json copy, so lists changed in place are seen too
 public static class JsonColumnExtensions
 {
-    // a module with polymorphic types copies these options and adds its type info resolver
+    // a module with polymorphic types adds them with JsonSubtypes; a computed property is not stored
     public static readonly JsonSerializerOptions DefaultOptions = new()
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        IgnoreReadOnlyProperties = true,
         AllowOutOfOrderMetadataProperties = true,
         Converters = { new JsonStringEnumConverter() }
     };

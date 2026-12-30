@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json;
 using Dara.BuildingBlocks.Application;
 using Dara.BuildingBlocks.Application.AccessControl;
 using Dara.BuildingBlocks.Application.DataAccess;
@@ -43,6 +44,9 @@ public abstract class ModuleCompositionRootBase<TModule, TImplementation, TConte
     // what the module has when the configuration says nothing
     protected virtual ModuleMessagingOptions DefaultMessaging => new();
 
+    // the json of the messages in the queues of the module; one with polymorphic value objects adds their subtypes
+    protected virtual JsonSerializerOptions MessageJson => JsonSerializerOptions.Default;
+
     private ServiceProvider Services => _services ?? throw new InvalidOperationException($"{GetType().FullName} is not initialized.");
 
     public IServiceScope CreateScope() => Services.CreateScope();
@@ -74,7 +78,7 @@ public abstract class ModuleCompositionRootBase<TModule, TImplementation, TConte
         services.AddScoped<ICommandExecutor, CommandExecutor>();
         services.AddModuleDataAccess<TContext>(Infrastructure, Database ?? SqlServer(configuration));
         services.AddModuleHandlers(Application);
-        services.AddModuleMessaging<TContext>(Application, ReadMessagingOptions());
+        services.AddModuleMessaging<TContext>(Application, ReadMessagingOptions(), MessageJson);
         services.AddLogging(ConfigureLogging);
         // last, so a module can replace a service from above
         ConfigureServices(services);

@@ -1,11 +1,10 @@
 using Dara.Modules.Groups.Application.Groups.Commands.CreateGroup;
 using Dara.Modules.Groups.Application.Groups.Commands.JoinGroup;
 using Dara.Modules.Groups.Application.Groups.Queries.Dtos;
-using Dara.Modules.Groups.Domain.AgentRuns.Rules;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.Groups.Rules;
 using Dara.Modules.Identity.Integration.Clients;
-using Dara.Modules.Plugins.Integration.Installations;
+using Dara.Modules.Plugins.Integration.PluginInstallations;
 using Dara.Modules.Plugins.Integration.Tools;
 using Dara.Testing;
 using static Dara.Modules.Groups.IntegrationTests.Fakes.ScriptedPlanningChatClient;

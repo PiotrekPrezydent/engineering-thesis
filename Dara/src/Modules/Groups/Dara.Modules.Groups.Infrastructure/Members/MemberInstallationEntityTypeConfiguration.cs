@@ -20,7 +20,7 @@ internal class MemberInstallationEntityTypeConfiguration : IEntityTypeConfigurat
 
         // the type is recursive and polymorphic, so the tools with their parameters and results are one json column
         builder.Property(i => i.Tools)
-            .HasJsonConversion(TypeDescriptorPolymorphism.JsonOptions)
+            .HasJsonConversion(GroupsJson.Columns)
             .IsRequired();
     }
 }

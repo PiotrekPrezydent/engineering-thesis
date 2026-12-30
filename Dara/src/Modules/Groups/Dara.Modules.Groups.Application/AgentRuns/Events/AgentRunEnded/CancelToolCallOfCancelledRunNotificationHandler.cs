@@ -1,6 +1,6 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.Events;
-using Dara.Modules.Groups.Application.MemberToolCalls.Commands.CancelToolCall;
+using Dara.Modules.Groups.Application.MemberToolCalls.InternalCommands.CancelToolCall;
 
 namespace Dara.Modules.Groups.Application.AgentRuns.Events.AgentRunEnded;
 

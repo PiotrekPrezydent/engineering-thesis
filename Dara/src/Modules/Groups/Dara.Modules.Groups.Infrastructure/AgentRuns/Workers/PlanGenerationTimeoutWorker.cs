@@ -1,6 +1,6 @@
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.Modules.Groups.Application;
-using Dara.Modules.Groups.Application.AgentRuns.Commands.TimeOutPlanGeneration;
+using Dara.Modules.Groups.Application.AgentRuns.InternalCommands.TimeOutPlanGeneration;
 using Dara.Modules.Groups.Application.AgentRuns.Queries.Dtos;
 using Dara.Modules.Groups.Application.AgentRuns.Queries.GetOverduePlanGenerations;
 using Dara.Modules.Groups.Infrastructure.Workers;

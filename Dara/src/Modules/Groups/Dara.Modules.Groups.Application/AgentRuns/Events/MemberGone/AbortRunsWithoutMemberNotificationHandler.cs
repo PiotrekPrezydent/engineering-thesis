@@ -1,7 +1,7 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Application.Events;
-using Dara.Modules.Groups.Application.AgentRuns.Commands.AbortRunWithoutMembers;
+using Dara.Modules.Groups.Application.AgentRuns.InternalCommands.AbortRunWithoutMembers;
 using Dara.Modules.Groups.Application.Groups.Events.MemberLeftGroup;
 using Dara.Modules.Groups.Application.Groups.Events.MemberRemovedFromGroup;
 using Dara.Modules.Groups.Application.Members.Events.MemberRevoked;

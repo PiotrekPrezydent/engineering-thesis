@@ -1,10 +1,11 @@
-using Dara.Modules.Groups.Application.GroupMessages.Commands.RecordGroupMessage;
+using Dara.Modules.Groups.Application.GroupMessages.InternalCommands.RecordGroupMessage;
 using Dara.Modules.Groups.Application.GroupMessages.Queries.Dtos;
 using Dara.Modules.Groups.Application.GroupMessages.Queries.GetGroupMessages;
 using Dara.Modules.Groups.Application.Groups.Commands.CreateGroup;
-using Dara.Modules.Groups.Application.Groups.Commands.RemoveMember;
-using Dara.Modules.Groups.Application.Groups.Commands.LeaveGroup;
 using Dara.Modules.Groups.Application.Groups.Commands.DeleteGroup;
+using Dara.Modules.Groups.Application.Groups.Commands.LeaveGroup;
+using Dara.Modules.Groups.Application.Groups.Commands.RemoveMember;
+using Dara.Modules.Groups.Domain.AgentRuns;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.GroupMessages.Authors;
 using Dara.Modules.Groups.Domain.GroupMessages.Contents;
@@ -128,7 +129,7 @@ public class GroupChatTests
         await host.WaitForEmptyQueuesAsync();
 
         Assert.Equal(answer, (await scenario.GetMessagesAsync(host, MessageChannel.Agent)).Items[0].Content.Text);
-        Assert.Equal("Completed", Assert.Single(await scenario.ReadRunsAsync(host)).Status.Value);
+        Assert.Equal(AgentRunStatus.Completed, Assert.Single(await scenario.ReadRunsAsync(host)).Status);
     }
 
     [Fact]

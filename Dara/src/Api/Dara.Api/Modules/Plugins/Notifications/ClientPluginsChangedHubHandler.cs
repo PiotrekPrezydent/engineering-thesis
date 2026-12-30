@@ -1,7 +1,7 @@
 using Dara.Api.Hubs;
 using Dara.Api.Hubs.Delivery;
 using Dara.Contracts.Notifications;
-using Dara.Modules.Plugins.Integration.Installations;
+using Dara.Modules.Plugins.Integration.PluginInstallations;
 
 namespace Dara.Api.Modules.Plugins.Notifications;
 

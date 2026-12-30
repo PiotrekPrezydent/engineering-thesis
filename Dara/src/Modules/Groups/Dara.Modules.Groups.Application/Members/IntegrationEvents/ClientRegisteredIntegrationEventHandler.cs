@@ -1,6 +1,6 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Integration;
-using Dara.Modules.Groups.Application.Members.Commands.CreateMember;
+using Dara.Modules.Groups.Application.Members.InternalCommands.CreateMember;
 using Dara.Modules.Identity.Integration.Clients;
 
 namespace Dara.Modules.Groups.Application.Members.IntegrationEvents;

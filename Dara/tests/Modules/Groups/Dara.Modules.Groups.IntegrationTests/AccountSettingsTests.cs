@@ -9,7 +9,7 @@ using Dara.Modules.Groups.Application.AgentOwners.Commands.RemoveApiKey;
 using Dara.Modules.Groups.Application.AgentOwners.Queries.Dtos;
 using Dara.Modules.Groups.Application.AgentOwners.Queries.GetAgentConfigurations;
 using Dara.Modules.Groups.Application.AgentOwners.Queries.GetApiKeys;
-using Dara.Modules.Groups.Application.AgentRuns.Commands.GenerateExecutionPlan;
+using Dara.Modules.Groups.Application.AgentRuns.InternalCommands.GenerateExecutionPlan;
 using Dara.Modules.Groups.Domain.AgentOwners.Rules;
 using Microsoft.Extensions.AI;
 using static Dara.Modules.Groups.IntegrationTests.Fakes.ScriptedPlanningChatClient;

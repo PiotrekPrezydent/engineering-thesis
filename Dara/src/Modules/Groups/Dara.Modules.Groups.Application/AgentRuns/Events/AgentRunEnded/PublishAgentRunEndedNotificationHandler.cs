@@ -44,6 +44,6 @@ internal class PublishAgentRunEndedNotificationHandler :
         IReadOnlyList<MemberId> participantIds, AgentRunStatus status, string? failureReason)
     {
         await _eventBus.PublishAsync(new AgentRunEndedIntegrationEvent(eventId, occurredOn, agentRunId.Value, groupId, authorId.Value,
-            participantIds.Select(id => id.Value).ToList(), status.Value, failureReason));
+            participantIds.Select(id => id.Value).ToList(), status.ToString(), failureReason));
     }
 }

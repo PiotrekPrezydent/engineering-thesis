@@ -1,10 +1,10 @@
 using Dara.Modules.Identity.Integration.Clients;
-using Dara.Modules.Plugins.Application.Installations.Commands.ChangeInstallationSettings;
-using Dara.Modules.Plugins.Application.Installations.Commands.UninstallPlugin;
-using Dara.Modules.Plugins.Application.Installations.Queries.Dtos;
+using Dara.Modules.Plugins.Application.PluginInstallations.Commands.ChangeInstallationSettings;
+using Dara.Modules.Plugins.Application.PluginInstallations.Commands.UninstallPlugin;
+using Dara.Modules.Plugins.Application.PluginInstallations.Queries.Dtos;
 using Dara.Modules.Plugins.Application.Plugins.Commands;
 using Dara.Modules.Plugins.Application.Plugins.Commands.ChangeDocumentation;
-using Dara.Modules.Plugins.Integration.Installations;
+using Dara.Modules.Plugins.Integration.PluginInstallations;
 
 namespace Dara.Modules.Plugins.IntegrationTests.Application;
 

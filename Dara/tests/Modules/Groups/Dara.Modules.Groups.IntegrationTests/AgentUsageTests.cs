@@ -3,7 +3,7 @@ using Dara.Modules.Groups.Application.AgentOwners.Commands.ChangeAgentConfigurat
 using Dara.Modules.Groups.Application.AgentOwners.Queries.Dtos;
 using Dara.Modules.Groups.Application.AgentOwners.Queries.GetAgentUsage;
 using Dara.Modules.Groups.Application.AgentRuns.Commands.CancelAgentRun;
-using Dara.Modules.Groups.Application.AgentRuns.Commands.GenerateExecutionPlan;
+using Dara.Modules.Groups.Application.AgentRuns.InternalCommands.GenerateExecutionPlan;
 using Dara.Testing;
 using static Dara.Modules.Groups.IntegrationTests.Fakes.ScriptedPlanningChatClient;
 

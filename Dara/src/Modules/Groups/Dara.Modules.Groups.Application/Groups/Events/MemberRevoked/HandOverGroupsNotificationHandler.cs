@@ -1,7 +1,7 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Application.Events;
-using Dara.Modules.Groups.Application.Groups.Commands.HandOverGroup;
+using Dara.Modules.Groups.Application.Groups.InternalCommands.HandOverGroup;
 using Dara.Modules.Groups.Application.Members.Events.MemberRevoked;
 using Dara.Modules.Groups.Domain.Groups;
 using Microsoft.EntityFrameworkCore;

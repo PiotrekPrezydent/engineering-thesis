@@ -1,4 +1,4 @@
-using Dara.Modules.Plugins.Application.Installations.Commands.AcceptDocumentation;
+using Dara.Modules.Plugins.Application.PluginInstallations.Commands.AcceptDocumentation;
 using Dara.Modules.Plugins.Application.Plugins.Commands;
 using Dara.Modules.Plugins.Application.Plugins.Commands.ChangeDocumentation;
 

@@ -1,10 +1,10 @@
-using Dara.Modules.Plugins.Application.Installations.Commands.AcceptDocumentation;
-using Dara.Modules.Plugins.Application.Installations.Queries.Dtos;
+using Dara.Modules.Plugins.Application.PluginInstallations.Commands.AcceptDocumentation;
+using Dara.Modules.Plugins.Application.PluginInstallations.Queries.Dtos;
 using Dara.Modules.Plugins.Application.Plugins.Commands;
 using Dara.Modules.Plugins.Application.Plugins.Commands.ChangeDocumentation;
 using Dara.Modules.Plugins.Application.Plugins.Queries.Dtos;
 using Dara.Modules.Plugins.Domain.PluginInstallations.Rules;
-using Dara.Modules.Plugins.Integration.Installations;
+using Dara.Modules.Plugins.Integration.PluginInstallations;
 using Dara.Testing;
 
 namespace Dara.Modules.Plugins.IntegrationTests.Application;

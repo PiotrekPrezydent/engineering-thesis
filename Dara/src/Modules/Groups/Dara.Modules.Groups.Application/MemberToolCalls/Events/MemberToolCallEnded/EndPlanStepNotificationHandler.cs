@@ -1,6 +1,6 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.Events;
-using Dara.Modules.Groups.Application.AgentRuns.Commands.EndPlanStep;
+using Dara.Modules.Groups.Application.AgentRuns.InternalCommands.EndPlanStep;
 
 namespace Dara.Modules.Groups.Application.MemberToolCalls.Events.MemberToolCallEnded;
 

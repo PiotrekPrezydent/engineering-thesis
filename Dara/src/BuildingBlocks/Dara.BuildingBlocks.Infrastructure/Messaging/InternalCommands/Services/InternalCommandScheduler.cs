@@ -1,6 +1,5 @@
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Mapping;
-using System.Text.Json;
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 using Microsoft.EntityFrameworkCore;
@@ -16,15 +15,18 @@ public class InternalCommandScheduler : IInternalCommandScheduler
 
     private readonly DbContext _context;
     private readonly IInternalCommandsTypeMapper _typeMapper;
+    private readonly MessageSerializer _serializer;
     private readonly QueueSignal<InternalCommand> _signal;
     private readonly TimeProvider _timeProvider;
 
     private bool _signalsAfterSave;
 
-    public InternalCommandScheduler(DbContext context, IInternalCommandsTypeMapper typeMapper, QueueSignal<InternalCommand> signal, TimeProvider timeProvider)
+    public InternalCommandScheduler(DbContext context, IInternalCommandsTypeMapper typeMapper, MessageSerializer serializer,
+        QueueSignal<InternalCommand> signal, TimeProvider timeProvider)
     {
         _context = context;
         _typeMapper = typeMapper;
+        _serializer = serializer;
         _signal = signal;
         _timeProvider = timeProvider;
     }
@@ -35,7 +37,7 @@ public class InternalCommandScheduler : IInternalCommandScheduler
 
         var commandType = command.GetType();
         var typeName = _typeMapper.GetTypeNameForCommandWithType(commandType);
-        var data = JsonSerializer.Serialize(command, commandType);
+        var data = _serializer.Write(command);
 
         var orderingKey = (command as IOrderedInternalCommand)?.OrderingKey;
         var concurrencyGroup = (command as IConcurrencyLimitedInternalCommand)?.ConcurrencyGroup;

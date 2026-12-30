@@ -1,7 +1,7 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Application.Events;
-using Dara.Modules.Groups.Application.AgentRuns.Commands.AbortAgentRun;
+using Dara.Modules.Groups.Application.AgentRuns.InternalCommands.AbortAgentRun;
 using Dara.Modules.Groups.Application.Groups.Events.GroupDeleted;
 using Dara.Modules.Groups.Domain.AgentRuns;
 using Microsoft.EntityFrameworkCore;

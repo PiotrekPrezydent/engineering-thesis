@@ -1,6 +1,6 @@
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.Modules.Groups.Application;
-using Dara.Modules.Groups.Application.MemberToolCalls.Commands.TimeOutToolCall;
+using Dara.Modules.Groups.Application.MemberToolCalls.InternalCommands.TimeOutToolCall;
 using Dara.Modules.Groups.Application.MemberToolCalls.Queries.Dtos;
 using Dara.Modules.Groups.Application.MemberToolCalls.Queries.GetOverdueToolCalls;
 using Dara.Modules.Groups.Infrastructure.Workers;

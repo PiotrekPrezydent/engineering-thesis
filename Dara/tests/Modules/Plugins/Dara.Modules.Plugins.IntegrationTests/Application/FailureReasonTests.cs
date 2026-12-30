@@ -1,4 +1,4 @@
-using Dara.Modules.Plugins.Application.Installations.Commands.ReportInstallationFailure;
+using Dara.Modules.Plugins.Application.PluginInstallations.Commands.ReportInstallationFailure;
 
 namespace Dara.Modules.Plugins.IntegrationTests.Application;
 

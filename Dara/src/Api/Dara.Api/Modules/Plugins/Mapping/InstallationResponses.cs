@@ -1,5 +1,5 @@
 using Dara.Contracts.Plugins.Responses;
-using Dara.Modules.Plugins.Application.Installations.Queries.Dtos;
+using Dara.Modules.Plugins.Application.PluginInstallations.Queries.Dtos;
 
 namespace Dara.Api.Modules.Plugins.Mapping;
 

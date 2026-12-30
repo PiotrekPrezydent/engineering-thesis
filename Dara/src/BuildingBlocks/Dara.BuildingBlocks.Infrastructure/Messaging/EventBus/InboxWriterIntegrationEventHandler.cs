@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Mapping;
@@ -26,13 +25,14 @@ public class InboxWriterIntegrationEventHandler<TIntegrationEvent> : IIntegratio
         var repository = scope.ServiceProvider.GetRequiredService<IInboxRepository>();
         var context = scope.ServiceProvider.GetRequiredService<DbContext>();
         var mapper = scope.ServiceProvider.GetRequiredService<IInboxMessagesTypeMapper>();
+        var serializer = scope.ServiceProvider.GetRequiredService<MessageSerializer>();
         var signal = scope.ServiceProvider.GetRequiredService<QueueSignal<InboxMessage>>();
 
         // a retried outbox message publishes the same event again; the inbox already has it, so this is a success
         if (await repository.ExistsAsync(integrationEvent.EventId, CancellationToken.None))
             return;
 
-        var data = JsonSerializer.Serialize(integrationEvent,integrationEvent.GetType());
+        var data = serializer.Write(integrationEvent);
         var type = mapper.GetTypeNameForMessageWithType(integrationEvent.GetType());
         
         var message = new InboxMessage(

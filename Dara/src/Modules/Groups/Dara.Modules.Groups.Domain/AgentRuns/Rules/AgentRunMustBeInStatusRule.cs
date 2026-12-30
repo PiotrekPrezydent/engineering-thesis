@@ -15,7 +15,7 @@ public class AgentRunMustBeInStatusRule : IBusinessRule
     }
 
     public string Message =>
-        $"Cannot {_action}: the agent run is {_current.Value}, it must be {string.Join(" or ", _allowed.Select(s => s.Value))}";
+        $"Cannot {_action}: the agent run is {_current}, it must be {string.Join(" or ", _allowed)}";
 
     public bool IsBroken()
     {

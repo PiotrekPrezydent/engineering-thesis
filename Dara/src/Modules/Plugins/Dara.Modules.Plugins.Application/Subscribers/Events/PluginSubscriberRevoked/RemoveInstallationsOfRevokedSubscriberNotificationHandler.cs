@@ -1,6 +1,6 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.Events;
-using Dara.Modules.Plugins.Application.Installations.InternalCommands.RemoveInstallation;
+using Dara.Modules.Plugins.Application.PluginInstallations.InternalCommands.RemoveInstallation;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
 
 namespace Dara.Modules.Plugins.Application.Subscribers.Events.PluginSubscriberRevoked;

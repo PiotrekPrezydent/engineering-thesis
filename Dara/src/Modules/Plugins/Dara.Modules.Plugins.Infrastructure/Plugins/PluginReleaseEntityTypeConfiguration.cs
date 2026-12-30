@@ -1,6 +1,6 @@
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.Modules.Plugins.Domain.Plugins.Releases;
-using Dara.Modules.Plugins.Infrastructure.Types;
+using Dara.Modules.Plugins.Infrastructure.Persistence.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -23,6 +23,6 @@ internal class PluginReleaseEntityTypeConfiguration : IEntityTypeConfiguration<P
         builder.Property(r => r.Hash).HasMaxLength(HashLength).IsUnicode(false);
         builder.HasIndex(r => r.Hash);
 
-        builder.Property(r => r.Methods).HasJsonConversion(TypeDescriptorPolymorphism.JsonOptions);
+        builder.Property(r => r.Methods).HasJsonConversion(PluginsJson.Columns);
     }
 }

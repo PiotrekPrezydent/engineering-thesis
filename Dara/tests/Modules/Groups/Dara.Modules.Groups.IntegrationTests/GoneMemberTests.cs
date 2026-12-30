@@ -3,7 +3,7 @@ using Dara.Modules.Groups.Application.Groups.Commands.LeaveGroup;
 using Dara.Modules.Groups.Application.Groups.Commands.RemoveMember;
 using Dara.Modules.Groups.Application.MemberToolCalls.Commands.RejectToolCall;
 using Dara.Modules.Groups.Application.MemberToolCalls.Commands.ReportToolCallResult;
-using Dara.Modules.Groups.Application.MemberToolCalls.Commands.RequestMemberToolCall;
+using Dara.Modules.Groups.Application.MemberToolCalls.InternalCommands.RequestMemberToolCall;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.MemberToolCalls.Rules;
 using Dara.Modules.Groups.Integration.AgentRuns;

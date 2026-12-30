@@ -24,7 +24,7 @@ internal class MemberToolCallEntityTypeConfiguration : IEntityTypeConfiguration<
         {
             tool.Property(t => t.InstallationId).IsRequired();
             tool.Property(t => t.MethodKey).IsRequired();
-            tool.Property(t => t.Returns).HasJsonConversion(TypeDescriptorPolymorphism.JsonOptions);
+            tool.Property(t => t.Returns).HasJsonConversion(GroupsJson.Columns);
         });
         builder.Navigation(c => c.Tool).IsRequired();
 

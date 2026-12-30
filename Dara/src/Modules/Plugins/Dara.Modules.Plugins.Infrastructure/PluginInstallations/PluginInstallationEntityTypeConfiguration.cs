@@ -1,5 +1,6 @@
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
+using Dara.Modules.Plugins.Infrastructure.Persistence.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -27,7 +28,7 @@ internal class PluginInstallationEntityTypeConfiguration : IEntityTypeConfigurat
         builder.Ignore(i => i.Status);
 
         // the attributes of the setting give the kinds
-        builder.Property(i => i.Settings).HasJsonConversion();
+        builder.Property(i => i.Settings).HasJsonConversion(PluginsJson.Columns);
 
         // concurrency token, the domain does not know it
         builder.Property<byte[]>("RowVersion").IsRowVersion();

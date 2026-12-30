@@ -1,5 +1,5 @@
 using Dara.Modules.Identity.Integration.Clients;
-using Dara.Modules.Plugins.Application.Installations.Commands.InstallPlugin;
+using Dara.Modules.Plugins.Application.PluginInstallations.Commands.InstallPlugin;
 using Dara.Modules.Plugins.Application.Plugins.Commands.RemovePlugin;
 using Dara.Modules.Plugins.Domain.Subscribers.Rules;
 using Dara.Testing;

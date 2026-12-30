@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Dara.BuildingBlocks.Application.AccessControl;
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
@@ -5,15 +6,16 @@ using Dara.BuildingBlocks.Infrastructure.Outbound;
 using Dara.BuildingBlocks.Infrastructure.Secrets;
 using Dara.Modules.Groups.Application;
 using Dara.Modules.Groups.Application.AccessControl;
-using Dara.Modules.Groups.Application.Members.Tools;
-using Dara.Modules.Groups.Application.AgentRuns.Commands.GenerateExecutionPlan;
+using Dara.Modules.Groups.Application.AgentRuns.InternalCommands.GenerateExecutionPlan;
 using Dara.Modules.Groups.Application.AgentRuns.Planning;
+using Dara.Modules.Groups.Application.Members.Tools;
 using Dara.Modules.Groups.Application.Ports;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Workers;
 using Dara.Modules.Groups.Infrastructure.MemberToolCalls.Workers;
 using Dara.Modules.Groups.Infrastructure.Persistence;
+using Dara.Modules.Groups.Infrastructure.Persistence.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -53,6 +55,8 @@ public class GroupsCompositionRoot : ModuleCompositionRootBase<IGroupsModule, Gr
     {
         ConcurrencyLimits = new Dictionary<string, int> { [GenerateExecutionPlanCommand.ModelCallsConcurrencyGroup] = ModelCallsConcurrencyLimit }
     };
+
+    protected override JsonSerializerOptions MessageJson => GroupsJson.Messages;
 
     // a member is only a subject; keys and configurations of the agent have no resource, routes use the user of identity
     protected override void ConfigureRelations(IRelationGraphBuilder graphBuilder)

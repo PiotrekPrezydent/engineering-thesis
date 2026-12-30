@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json;
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.Events;
 using Dara.BuildingBlocks.Application.Messaging;
@@ -32,9 +33,10 @@ public static class MessagingRegistration
 {
     // the outbox, the inbox and the internal commands of the module with their workers
     public static IServiceCollection AddModuleMessaging<TContext>(this IServiceCollection services, Assembly application,
-        ModuleMessagingOptions options) where TContext : DbContext
+        ModuleMessagingOptions options, JsonSerializerOptions json) where TContext : DbContext
     {
         services.AddSingleton(options);
+        services.AddSingleton(new MessageSerializer(json));
         services.AddSingleton(TimeProvider.System);
         // one signal per type of message
         services.AddSingleton(typeof(QueueSignal<>));

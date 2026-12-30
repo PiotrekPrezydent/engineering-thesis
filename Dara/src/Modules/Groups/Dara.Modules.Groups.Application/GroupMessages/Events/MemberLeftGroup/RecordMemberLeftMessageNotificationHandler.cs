@@ -1,6 +1,6 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.Events;
-using Dara.Modules.Groups.Application.GroupMessages.Commands.RecordGroupMessage;
+using Dara.Modules.Groups.Application.GroupMessages.InternalCommands.RecordGroupMessage;
 using Dara.Modules.Groups.Application.Groups.Events.MemberLeftGroup;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.GroupMessages.Authors;

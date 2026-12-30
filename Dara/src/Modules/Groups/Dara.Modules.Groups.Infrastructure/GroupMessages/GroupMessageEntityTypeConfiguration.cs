@@ -1,6 +1,7 @@
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.Groups;
+using Dara.Modules.Groups.Infrastructure.Persistence.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -19,8 +20,8 @@ internal class GroupMessageEntityTypeConfiguration : IEntityTypeConfiguration<Gr
         builder.Property(m => m.Channel).HasConversion<string>();
 
         // the same json as in the queue: the kind comes from the attributes of the domain types
-        builder.Property(m => m.Author).HasJsonConversion().IsRequired();
-        builder.Property(m => m.Content).HasJsonConversion().IsRequired();
+        builder.Property(m => m.Author).HasJsonConversion(GroupsJson.Columns).IsRequired();
+        builder.Property(m => m.Content).HasJsonConversion(GroupsJson.Columns).IsRequired();
 
         // pages of a channel go from the newest, the id breaks ties of one time
         builder.HasIndex(m => new { m.GroupId, m.Channel, m.SentAt, m.Id });

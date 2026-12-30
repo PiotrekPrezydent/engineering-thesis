@@ -1,4 +1,4 @@
-using Dara.Modules.Plugins.Application.Installations.Commands.ChangeInstallationTarget;
+using Dara.Modules.Plugins.Application.PluginInstallations.Commands.ChangeInstallationTarget;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
 using Dara.Testing;
 

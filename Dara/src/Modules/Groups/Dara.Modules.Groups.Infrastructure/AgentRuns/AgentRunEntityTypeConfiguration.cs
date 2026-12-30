@@ -17,9 +17,7 @@ internal class AgentRunEntityTypeConfiguration : IEntityTypeConfiguration<AgentR
         builder.HasKey(r => r.Id);
         builder.Property(r => r.Id).ValueGeneratedNever();
 
-        builder.Property(r => r.Status)
-            .HasConversion(status => status.Value, value => new AgentRunStatus(value))
-            .IsRequired();
+        builder.Property(r => r.Status).HasConversion<string>();
 
         builder.Property(r => r.AuthorName).IsRequired();
 
@@ -39,7 +37,7 @@ internal class AgentRunEntityTypeConfiguration : IEntityTypeConfiguration<AgentR
 
         // frozen at the start, members with tools whose types are recursive and polymorphic
         builder.Property(r => r.Group)
-            .HasJsonConversion(TypeDescriptorPolymorphism.JsonOptions)
+            .HasJsonConversion(GroupsJson.Columns)
             .IsRequired();
         builder.Ignore(r => r.ParticipantIds);
 

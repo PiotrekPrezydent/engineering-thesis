@@ -4,7 +4,7 @@ using Dara.BuildingBlocks.Application.Events;
 using Dara.Modules.Groups.Application.AgentRuns.Events.AgentRunEnded;
 using Dara.Modules.Groups.Application.AgentRuns.Events.AgentRunRejected;
 using Dara.Modules.Groups.Application.AgentRuns.Events.PlanGenerationFailed;
-using Dara.Modules.Groups.Application.GroupMessages.Commands.RecordGroupMessage;
+using Dara.Modules.Groups.Application.GroupMessages.InternalCommands.RecordGroupMessage;
 using Dara.Modules.Groups.Domain.AgentRuns;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.GroupMessages.Authors;

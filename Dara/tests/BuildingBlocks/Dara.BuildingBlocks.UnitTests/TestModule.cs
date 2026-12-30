@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.AccessControl;
 using Dara.BuildingBlocks.Infrastructure.Common;
@@ -66,6 +67,7 @@ public sealed class TestModule : IModuleCompositionRoot, IAsyncDisposable
         services.AddLogging();
         services.AddSingleton(options ?? FastOptions);
         services.AddSingleton(clock ?? TimeProvider.System);
+        services.AddSingleton(new MessageSerializer(JsonSerializerOptions.Default));
         services.AddSingleton<IModuleCompositionRoot>(this);
         services.AddSingleton<Probe>();
 

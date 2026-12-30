@@ -25,7 +25,7 @@ internal class PlanStepEntityTypeConfiguration : IEntityTypeConfiguration<PlanSt
 
         // the source of an argument is a closed hierarchy, written with its discriminator
         builder.Property(s => s.Call)
-            .HasJsonConversion(ArgumentSourcePolymorphism.JsonOptions)
+            .HasJsonConversion(GroupsJson.Columns)
             .IsRequired();
     }
 }

@@ -1,7 +1,7 @@
 using Dara.BuildingBlocks.Integration.AccessControl;
 using Dara.Modules.Plugins.Application.FileStorageServers.Commands.RegisterStorageServer;
 using Dara.Modules.Plugins.Application.FileStorageServers.Commands.RemoveStorageServer;
-using Dara.Modules.Plugins.Application.Installations.Commands.UninstallPlugin;
+using Dara.Modules.Plugins.Application.PluginInstallations.Commands.UninstallPlugin;
 using Dara.Modules.Plugins.Application.Plugins.Commands.ChangePlugin;
 using Dara.Modules.Plugins.Application.Plugins.Commands.RemovePlugin;
 using Dara.Modules.Plugins.IntegrationTests.Fakes;

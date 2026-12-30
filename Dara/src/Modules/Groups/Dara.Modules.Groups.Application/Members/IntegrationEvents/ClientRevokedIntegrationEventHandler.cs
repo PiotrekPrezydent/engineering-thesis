@@ -1,6 +1,6 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Integration;
-using Dara.Modules.Groups.Application.Members.Commands.MarkMemberRevoked;
+using Dara.Modules.Groups.Application.Members.InternalCommands.MarkMemberRevoked;
 using Dara.Modules.Identity.Integration.Clients;
 
 namespace Dara.Modules.Groups.Application.Members.IntegrationEvents;

@@ -1,6 +1,6 @@
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.Modules.Identity.Application;
-using Dara.Modules.Identity.Application.Clients.Commands.RemoveExpiredClientCodes;
+using Dara.Modules.Identity.Application.Clients.InternalCommands.RemoveExpiredClientCodes;
 using Dara.Modules.Identity.Application.Options;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;

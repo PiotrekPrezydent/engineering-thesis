@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using Dara.Modules.Plugins.Application.Files;
-using Dara.Modules.Plugins.Application.Installations.Queries.GetReleaseFile;
+using Dara.Modules.Plugins.Application.PluginInstallations.Queries.GetReleaseFile;
 
 namespace Dara.Modules.Plugins.IntegrationTests.Application;
 

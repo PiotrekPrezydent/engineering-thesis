@@ -1,5 +1,5 @@
-using Dara.BuildingBlocks.Application.Secrets;
 using Dara.BuildingBlocks.Application.AccessControl;
+using Dara.BuildingBlocks.Application.Secrets;
 using Dara.BuildingBlocks.Integration.AccessControl;
 using Dara.MigrationService.Persistence;
 using Dara.Modules.Authorization.Domain.RelationGraphs;
@@ -13,11 +13,11 @@ using Dara.Modules.Identity.Application.AccessControl;
 using Dara.Modules.Identity.Application.Options;
 using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.Clients.Kinds;
+using Dara.Modules.Identity.Domain.UserSessions;
 using Dara.Modules.Identity.Domain.Users;
 using Dara.Modules.Identity.Domain.Users.Passwords;
-using Dara.Modules.Identity.Domain.UserSessions;
-using Dara.Modules.Identity.Infrastructure.Users.Passwords;
 using Dara.Modules.Identity.Infrastructure.UserSessions;
+using Dara.Modules.Identity.Infrastructure.Users.Passwords;
 using Dara.Modules.Plugins.Application.AccessControl;
 using Dara.Modules.Plugins.Application.FileStorageServers;
 using Dara.Modules.Plugins.Domain.FileStorageServers;
@@ -100,7 +100,7 @@ public sealed class SeedDatabase
             : FileStorageServer.Register(id, ownerId, name, serverTypeName, url, encrypted);
         _contexts.Plugins.FileStorageServers.Add(server);
 
-        // PublishStorageServerRegisteredRelationsHandler
+        // PublishStorageServerRegisteredRelationsNotificationHandler
         AddTuples(RelationChanges.Add(PluginsAuth.StorageServer, server.Id.Value, PluginsAuth.Relations.Owner, PluginsAuth.User, owner.Id.Value));
         return server;
     }
@@ -127,7 +127,7 @@ public sealed class SeedDatabase
         var group = Group.Create(new MemberId(owner.Id.Value), name, _now);
         _contexts.Groups.Groups.Add(group);
 
-        // PublishGroupCreatedRelationsHandler
+        // PublishGroupCreatedRelationsNotificationHandler
         AddTuples(
             RelationChanges.Add(GroupsAuth.Group, group.Id.Value, GroupsAuth.Relations.Owner, GroupsAuth.Member, owner.Id.Value),
             RelationChanges.Add(GroupsAuth.Group, group.Id.Value, GroupsAuth.Relations.Member, GroupsAuth.Member, owner.Id.Value));
@@ -143,7 +143,7 @@ public sealed class SeedDatabase
     {
         group.Join(_members[client.Id.Value], group.JoinCode.Value, _now);
 
-        // PublishMemberJoinedGroupRelationsHandler
+        // PublishMemberJoinedGroupRelationsNotificationHandler
         AddTuples(RelationChanges.Add(GroupsAuth.Group, group.Id.Value, GroupsAuth.Relations.Member, GroupsAuth.Member, client.Id.Value));
     }
 
@@ -162,7 +162,7 @@ public sealed class SeedDatabase
         _contexts.Plugins.PluginSubscribers.Add(PluginSubscriber.Register(new PluginsClientId(client.Id.Value),
             new PluginsUserId(client.UserId.Value), client.Kind == IdentityClientKind.PluginHost));
 
-        // PublishClientRegisteredRelationsHandler: the main client manages the account, every other one is managed by it
+        // PublishClientRegisteredRelationsNotificationHandler: the main client manages the account, every other one is managed by it
         var userId = client.UserId.Value;
         var clientId = client.Id.Value;
         if (client.IsMain)

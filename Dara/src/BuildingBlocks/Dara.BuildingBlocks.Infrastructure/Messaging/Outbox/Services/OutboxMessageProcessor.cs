@@ -13,20 +13,23 @@ public class OutboxMessageProcessor : EventMessageProcessor<OutboxMessage>
 {
     private readonly IHandlersResolver _handlersResolver;
     private readonly IOutboxMessagesTypeMapper _typeMapper;
+    private readonly MessageSerializer _serializer;
     private readonly OutboxMessageContext _messageContext;
 
     public OutboxMessageProcessor(DbContext context, IHandlersResolver handlersResolver, IOutboxMessagesTypeMapper typeMapper,
-        OutboxMessageContext messageContext, ModuleMessagingOptions options, TimeProvider timeProvider, ILogger<OutboxMessageProcessor> logger)
+        MessageSerializer serializer, OutboxMessageContext messageContext, ModuleMessagingOptions options, TimeProvider timeProvider,
+        ILogger<OutboxMessageProcessor> logger)
         : base(context, options, timeProvider, logger)
     {
         _handlersResolver = handlersResolver;
         _typeMapper = typeMapper;
+        _serializer = serializer;
         _messageContext = messageContext;
     }
 
     protected override async Task HandleAsync(OutboxMessage message)
     {
-        var notification = MessageContentReader.Read<IDomainEventNotification>(message.Type, message.Content, _typeMapper.GetTypeForMessageWithTypeName);
+        var notification = _serializer.Read<IDomainEventNotification>(message.Type, message.Content, _typeMapper.GetTypeForMessageWithTypeName);
         _messageContext.Set(message);
 
         // dynamic calls the method with the type of the notification, its handlers are registered for that type

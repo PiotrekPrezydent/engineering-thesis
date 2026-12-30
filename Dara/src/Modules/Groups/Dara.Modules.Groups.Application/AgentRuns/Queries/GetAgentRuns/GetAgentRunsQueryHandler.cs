@@ -69,7 +69,7 @@ internal class GetAgentRunsQueryHandler : IQueryHandler<GetAgentRunsQuery, Agent
 
         return new AgentRunsPage(
             page.Select(r => new AgentRunSummaryDto(r.Id.Value, r.GroupId.Value, r.AuthorId.Value, texts.GetValueOrDefault(r.MessageId.Value, string.Empty),
-                r.Status.Value, r.FailureReason, r.StartedAt, r.EndedAt, r.StepCount)).ToList(),
+                r.Status.ToString(), r.FailureReason, r.StartedAt, r.EndedAt, r.StepCount)).ToList(),
             nextCursor);
     }
 }

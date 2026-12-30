@@ -1,8 +1,8 @@
-using Dara.Modules.Groups.Application.Members.Commands.ReplaceMemberTools;
+using Dara.Modules.Groups.Application.Members.InternalCommands.ReplaceMemberTools;
 using Dara.Modules.Groups.Domain.Members;
 using Dara.Modules.Groups.Domain.Members.Tools;
 using Dara.Modules.Groups.Domain.Types;
-using Dara.Modules.Plugins.Integration.Installations;
+using Dara.Modules.Plugins.Integration.PluginInstallations;
 using Dara.Modules.Plugins.Integration.Tools;
 using Dara.Modules.Plugins.Integration.Types;
 using Dara.Testing;

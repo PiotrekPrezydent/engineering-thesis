@@ -44,7 +44,7 @@ internal class GetAgentRunQueryHandler : IQueryHandler<GetAgentRunQuery, AgentRu
             agentRun.AuthorId.Value,
             agentRun.MessageId.Value,
             content is TextContent text ? text.Text : string.Empty,
-            agentRun.Status.Value,
+            agentRun.Status.ToString(),
             agentRun.FailureReason,
             configuration.ConfigurationId.Value,
             configuration.ProviderName,

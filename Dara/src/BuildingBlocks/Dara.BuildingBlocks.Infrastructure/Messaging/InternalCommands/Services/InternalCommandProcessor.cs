@@ -19,17 +19,21 @@ public class InternalCommandProcessor : IInternalCommandProcessor
     private readonly DbContext _context;
     private readonly IInternalCommandRepository _repository;
     private readonly IInternalCommandsTypeMapper _typeMapper;
+    private readonly MessageSerializer _serializer;
     private readonly ICommandExecutor _commandExecutor;
     private readonly CommandCancellation _cancellation;
     private readonly ModuleMessagingOptions _options;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<InternalCommandProcessor> _logger;
 
-    public InternalCommandProcessor(DbContext context, IInternalCommandRepository repository, IInternalCommandsTypeMapper typeMapper, ICommandExecutor commandExecutor, CommandCancellation cancellation, ModuleMessagingOptions options, TimeProvider timeProvider, ILogger<InternalCommandProcessor> logger)
+    public InternalCommandProcessor(DbContext context, IInternalCommandRepository repository, IInternalCommandsTypeMapper typeMapper,
+        MessageSerializer serializer, ICommandExecutor commandExecutor, CommandCancellation cancellation, ModuleMessagingOptions options,
+        TimeProvider timeProvider, ILogger<InternalCommandProcessor> logger)
     {
         _context = context;
         _repository = repository;
         _typeMapper = typeMapper;
+        _serializer = serializer;
         _commandExecutor = commandExecutor;
         _cancellation = cancellation;
         _options = options;
@@ -45,7 +49,7 @@ public class InternalCommandProcessor : IInternalCommandProcessor
 
         _logger.LogDebug("Processing internal command {CommandId} {CommandType}, attempt {Attempt}", commandId, command.Type, command.Attempts + 1);
 
-        var payload = MessageContentReader.Read<ICommand>(command.Type, command.Data, _typeMapper.GetTypeForCommandWithTypeName);
+        var payload = _serializer.Read<ICommand>(command.Type, command.Data, _typeMapper.GetTypeForCommandWithTypeName);
 
         // tracked only; the unit of work of the command handler saves it together with the changes of the handler
         command.MarkProcessed(_timeProvider.GetUtcNow().UtcDateTime);

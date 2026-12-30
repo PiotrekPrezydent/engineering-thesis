@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Dara.Modules.Groups.Application.Members.Commands.CreateMember;
+using Dara.Modules.Groups.Application.Members.InternalCommands.CreateMember;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.Groups.Rules;
 using Dara.Modules.Groups.Integration.AgentRuns;

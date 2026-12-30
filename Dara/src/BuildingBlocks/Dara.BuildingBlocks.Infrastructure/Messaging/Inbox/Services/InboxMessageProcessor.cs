@@ -13,18 +13,20 @@ public class InboxMessageProcessor : EventMessageProcessor<InboxMessage>
 {
     private readonly IHandlersResolver _handlersResolver;
     private readonly IInboxMessagesTypeMapper _typeMapper;
+    private readonly MessageSerializer _serializer;
 
     public InboxMessageProcessor(DbContext context, IHandlersResolver handlersResolver, IInboxMessagesTypeMapper typeMapper,
-        ModuleMessagingOptions options, TimeProvider timeProvider, ILogger<InboxMessageProcessor> logger)
+        MessageSerializer serializer, ModuleMessagingOptions options, TimeProvider timeProvider, ILogger<InboxMessageProcessor> logger)
         : base(context, options, timeProvider, logger)
     {
         _handlersResolver = handlersResolver;
         _typeMapper = typeMapper;
+        _serializer = serializer;
     }
 
     protected override async Task HandleAsync(InboxMessage message)
     {
-        var integrationEvent = MessageContentReader.Read<IIntegrationEvent>(message.Type, message.Content, _typeMapper.GetTypeForMessageWithTypeName);
+        var integrationEvent = _serializer.Read<IIntegrationEvent>(message.Type, message.Content, _typeMapper.GetTypeForMessageWithTypeName);
 
         // dynamic calls the method with the type of the event, its handlers are registered for that type
         await DispatchAsync((dynamic)integrationEvent);

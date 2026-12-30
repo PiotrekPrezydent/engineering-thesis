@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
-using Dara.Modules.Groups.Application.AgentRuns.Commands.GenerateExecutionPlan;
+using Dara.Modules.Groups.Application.AgentRuns.InternalCommands.GenerateExecutionPlan;
 using Dara.Modules.Groups.Application.AgentRuns.Queries.Dtos;
 using Dara.Modules.Groups.Application.AgentRuns.Queries.GetAgentRun;
 using Dara.Modules.Groups.Domain.AgentOwners;

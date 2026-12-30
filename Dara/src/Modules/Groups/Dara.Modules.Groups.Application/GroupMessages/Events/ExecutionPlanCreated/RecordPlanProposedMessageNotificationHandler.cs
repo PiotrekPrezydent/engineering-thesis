@@ -1,8 +1,8 @@
 using Dara.BuildingBlocks.Application.Commands;
-using Dara.BuildingBlocks.Application.Events;
 using Dara.BuildingBlocks.Application.DataAccess;
-using Dara.Modules.Groups.Application.GroupMessages.Commands.RecordGroupMessage;
+using Dara.BuildingBlocks.Application.Events;
 using Dara.Modules.Groups.Application.AgentRuns.Events.ExecutionPlanCreated;
+using Dara.Modules.Groups.Application.GroupMessages.InternalCommands.RecordGroupMessage;
 using Dara.Modules.Groups.Domain.AgentRuns;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.GroupMessages.Authors;

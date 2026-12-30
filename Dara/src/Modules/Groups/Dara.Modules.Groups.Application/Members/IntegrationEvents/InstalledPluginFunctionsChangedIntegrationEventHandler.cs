@@ -1,7 +1,7 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Integration;
-using Dara.Modules.Groups.Application.Members.Commands.ReplaceMemberTools;
-using Dara.Modules.Plugins.Integration.Installations;
+using Dara.Modules.Groups.Application.Members.InternalCommands.ReplaceMemberTools;
+using Dara.Modules.Plugins.Integration.PluginInstallations;
 
 namespace Dara.Modules.Groups.Application.Members.IntegrationEvents;
 

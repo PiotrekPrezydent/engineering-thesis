@@ -9,7 +9,7 @@ using Dara.Modules.Plugins.Domain.Common;
 using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Infrastructure;
 using Dara.Modules.Plugins.Infrastructure.Persistence;
-using Dara.Modules.Plugins.Integration.Installations;
+using Dara.Modules.Plugins.Integration.PluginInstallations;
 using Dara.Modules.Plugins.IntegrationTests.Fakes;
 using Dara.Testing;
 using Microsoft.Extensions.Configuration;

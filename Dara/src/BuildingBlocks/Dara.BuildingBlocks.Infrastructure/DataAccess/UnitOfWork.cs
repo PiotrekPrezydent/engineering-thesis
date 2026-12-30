@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.RegularExpressions;
 using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Application.Events;
@@ -23,13 +22,16 @@ public class UnitOfWork : IUnitOfWork
     private readonly IDomainEventNotificationMapper _domainEventNotificationMapper;
     private readonly IOutboxMessagesTypeMapper _outboxMessagesTypeMapper;
     private readonly IEventMessageRepository<OutboxMessage> _outboxRepository;
+    private readonly MessageSerializer _serializer;
     private readonly QueueSignal<OutboxMessage> _outboxSignal;
     private readonly TimeProvider _timeProvider;
     
-    public UnitOfWork(DbContext context, IOutboxMessagesTypeMapper outboxMessagesTypeMapper, IEventMessageRepository<OutboxMessage> outboxRepository, QueueSignal<OutboxMessage> outboxSignal, IDomainEventNotificationMapper domainEventNotificationMapper, TimeProvider timeProvider)
+    public UnitOfWork(DbContext context, IOutboxMessagesTypeMapper outboxMessagesTypeMapper, IEventMessageRepository<OutboxMessage> outboxRepository,
+        MessageSerializer serializer, QueueSignal<OutboxMessage> outboxSignal, IDomainEventNotificationMapper domainEventNotificationMapper, TimeProvider timeProvider)
     {
         _outboxMessagesTypeMapper = outboxMessagesTypeMapper;
         _outboxRepository = outboxRepository;
+        _serializer = serializer;
         _outboxSignal = outboxSignal;
         _domainEventNotificationMapper = domainEventNotificationMapper;
         _context = context;
@@ -74,7 +76,7 @@ public class UnitOfWork : IUnitOfWork
 
         var notification = (IDomainEventNotification<IDomainEvent>)Activator.CreateInstance(notificationType, domainEvent.EventId, domainEvent)!;
         var type = _outboxMessagesTypeMapper.GetTypeNameForMessageWithType(notificationType);
-        var data = JsonSerializer.Serialize(notification, notificationType);
+        var data = _serializer.Write(notification);
         await _outboxRepository.AddAsync(new OutboxMessage(notification.NotificationId, occurredOn, type, data), CancellationToken.None);
     }
 

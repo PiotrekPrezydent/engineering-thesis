@@ -2,7 +2,7 @@ using Dara.Api.Authorization;
 using Dara.Api.Problems;
 using Dara.Contracts.Plugins.Routes;
 using Dara.Modules.Plugins.Application;
-using Dara.Modules.Plugins.Application.Installations.Queries.GetReleaseFile;
+using Dara.Modules.Plugins.Application.PluginInstallations.Queries.GetReleaseFile;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Net.Http.Headers;
 
