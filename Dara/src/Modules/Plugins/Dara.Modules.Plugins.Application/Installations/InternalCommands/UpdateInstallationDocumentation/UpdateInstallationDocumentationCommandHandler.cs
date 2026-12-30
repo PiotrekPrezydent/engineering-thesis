@@ -29,21 +29,7 @@ public class UpdateInstallationDocumentationCommandHandler : ICommandHandler<Upd
         }
 
         var plugin = await _plugins.GetByIdAsync(installation.PluginId);
-
-        // an installation on another release stays there: a new release has its own command, an older one was chosen by hand
-        if (plugin.IsRemoved || installation.TargetReleaseId != plugin.CurrentReleaseId
-            || installation.TargetDocumentationId == plugin.CurrentDocumentationId)
-        {
-            return;
-        }
-
-        // another account gets new descriptions only with its consent
-        var subscriber = await _subscribers.FindByIdAsync(installation.SubscriberId);
-        if (subscriber?.UserId != plugin.OwnerId)
-        {
-            return;
-        }
-
-        installation.ChangeTarget(plugin, plugin.CurrentReleaseId, plugin.CurrentDocumentationId);
+        var subscriber = await _subscribers.GetByIdAsync(installation.SubscriberId);
+        installation.FollowDocumentation(plugin, subscriber);
     }
 }

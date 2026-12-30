@@ -108,6 +108,27 @@ public class PluginInstallation : Entity, IAggregateRoot
         Changed();
     }
 
+    // the new release of an author goes by itself only to the clients of the same account, another account agrees to it with
+    // ChangeTarget; every release has its own command, so one that comes after a newer one changes nothing
+    public void FollowRelease(Plugin plugin, PluginSubscriber subscriber, PluginReleaseId releaseId)
+    {
+        if (!IsKeptByTheAuthor(plugin, subscriber) || releaseId != plugin.CurrentReleaseId || releaseId == TargetReleaseId)
+            return;
+
+        ChangeTarget(plugin, releaseId, plugin.CurrentDocumentationId);
+    }
+
+    // the descriptions go to the model, so another account agrees to them too; an installation on an older release was left
+    // there by hand or waits for its own command
+    public void FollowDocumentation(Plugin plugin, PluginSubscriber subscriber)
+    {
+        if (!IsKeptByTheAuthor(plugin, subscriber) || TargetReleaseId != plugin.CurrentReleaseId
+            || TargetDocumentationId == plugin.CurrentDocumentationId)
+            return;
+
+        ChangeTarget(plugin, plugin.CurrentReleaseId, plugin.CurrentDocumentationId);
+    }
+
     // a new release waits for the client, methods of the confirmed one keep working until then; another documentation of the
     // confirmed release has nothing to download, so it counts at once
     public void ChangeTarget(Plugin plugin, PluginReleaseId releaseId, PluginDocumentationId documentationId)
@@ -176,6 +197,11 @@ public class PluginInstallation : Entity, IAggregateRoot
 
         var length = char.IsHighSurrogate(reason[MaxFailureReasonLength - 1]) ? MaxFailureReasonLength - 1 : MaxFailureReasonLength;
         return reason[..length];
+    }
+
+    private static bool IsKeptByTheAuthor(Plugin plugin, PluginSubscriber subscriber)
+    {
+        return !plugin.IsRemoved && subscriber.UserId == plugin.OwnerId;
     }
 
     private void CheckPlugin(Plugin plugin)

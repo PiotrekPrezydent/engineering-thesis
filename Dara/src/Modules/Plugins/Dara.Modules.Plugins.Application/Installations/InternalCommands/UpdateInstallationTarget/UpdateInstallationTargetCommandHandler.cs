@@ -28,22 +28,8 @@ public class UpdateInstallationTargetCommandHandler : ICommandHandler<UpdateInst
             return;
         }
 
-        var releaseId = new PluginReleaseId(command.ReleaseId);
         var plugin = await _plugins.GetByIdAsync(installation.PluginId);
-
-        // a newer release has its own command, this one could come after it and move the target back
-        if (plugin.IsRemoved || plugin.CurrentReleaseId != releaseId || installation.TargetReleaseId == releaseId)
-        {
-            return;
-        }
-
-        // another account gets a release only with its consent
-        var subscriber = await _subscribers.FindByIdAsync(installation.SubscriberId);
-        if (subscriber?.UserId != plugin.OwnerId)
-        {
-            return;
-        }
-
-        installation.ChangeTarget(plugin, releaseId, plugin.CurrentDocumentationId);
+        var subscriber = await _subscribers.GetByIdAsync(installation.SubscriberId);
+        installation.FollowRelease(plugin, subscriber, new PluginReleaseId(command.ReleaseId));
     }
 }

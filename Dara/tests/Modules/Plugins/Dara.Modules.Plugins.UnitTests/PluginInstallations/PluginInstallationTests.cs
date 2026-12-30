@@ -157,6 +157,41 @@ public class PluginInstallationTests
         Assert.Equal(["Files.Save", "Files.Delete"], _installation.Settings.Select(s => s.MethodKey));
     }
 
+    // code and descriptions of another account come only after its user agreed to them
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ChangesOfTheAuthorReachByThemselvesOnlyClientsOfTheSameAccount(bool sameAccount)
+    {
+        var subscriber = PluginSubscriber.Register(new ClientId(Guid.NewGuid()), sameAccount ? _plugin.OwnerId : User());
+        var installation = PluginInstallation.Create(subscriber, _plugin);
+        var accepted = (installation.TargetReleaseId, installation.TargetDocumentationId);
+
+        _plugin.Upload(Contents('b', [SaveFile]));
+        installation.FollowRelease(_plugin, subscriber, _plugin.CurrentReleaseId);
+        Assert.Equal(sameAccount ? (_plugin.CurrentReleaseId, _plugin.CurrentDocumentationId) : accepted,
+            (installation.TargetReleaseId, installation.TargetDocumentationId));
+
+        _plugin.ChangeDocumentation([Describe("Files.Save", "Other words")], Now);
+        installation.FollowDocumentation(_plugin, subscriber);
+        Assert.Equal(sameAccount ? _plugin.CurrentDocumentationId : accepted.TargetDocumentationId, installation.TargetDocumentationId);
+    }
+
+    // the command of an older release may run again after the one of a newer release
+    [Fact]
+    public void OlderReleaseThatComesLateDoesNotMoveTheTargetBack()
+    {
+        var subscriber = PluginSubscriber.Register(new ClientId(Guid.NewGuid()), _plugin.OwnerId);
+        var installation = PluginInstallation.Create(subscriber, _plugin);
+        var older = _plugin.CurrentReleaseId;
+        _plugin.Upload(Contents('b'));
+        installation.FollowRelease(_plugin, subscriber, _plugin.CurrentReleaseId);
+
+        installation.FollowRelease(_plugin, subscriber, older);
+
+        Assert.Equal(_plugin.CurrentReleaseId, installation.TargetReleaseId);
+    }
+
     [Fact]
     public void ReleaseTheInstallationAlreadyWaitsForIsNoNewTarget()
     {
