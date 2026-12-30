@@ -152,7 +152,7 @@ public class RelationTuplesTests(LocalDbInstance server)
 
     private static async Task AddAsync(IServiceProvider services, string objectType, Guid objectId, string relation, string subjectType, Guid subjectId)
     {
-        var tuple = RelationTuple.Create(services.GetRequiredService<RelationGraph>(), objectType, objectId, relation, new SubjectReference(subjectType, subjectId));
+        var tuple = RelationTuple.Create(services.GetRequiredService<RelationGraph>(), new ObjectReference(objectType, objectId), relation, new SubjectReference(subjectType, subjectId));
         tuple.Add(sourceSequence: 0);
         await services.GetRequiredService<DbContext>().AddAsync(tuple, TestContext.Current.CancellationToken);
     }

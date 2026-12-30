@@ -23,17 +23,17 @@ internal class RevokeRelationCommandHandler : ICommandHandler<RevokeRelationComm
 
     public async Task HandleAsync(RevokeRelationCommand command)
     {
-        var objectType = command.ObjectType.Value;
+        var obj = new ObjectReference(command.ObjectType.Value, command.ObjectId);
         var relation = command.Relation.Value;
         var subject = new SubjectReference(command.SubjectType.Type.Value, command.SubjectId, command.SubjectType.UsersetRelation?.Value);
 
-        BusinessRules.Check(new RelationMustBeDeclaredRule(_graph, objectType, relation, subject));
-        BusinessRules.Check(new RelationMustBeGrantableRule(_graph, objectType, relation));
+        BusinessRules.Check(new RelationMustBeDeclaredRule(_graph, obj.Type, relation, subject));
+        BusinessRules.Check(new RelationMustBeGrantableRule(_graph, obj.Type, relation));
 
-        var managesAccess = await new AccessEvaluator(_graph, _tupleReader).ManagesAccessAsync(command.CallerId, objectType, command.ObjectId, relation);
+        var managesAccess = await new AccessEvaluator(_graph, _tupleReader).ManagesAccessAsync(command.CallerId, obj, relation);
         BusinessRules.Check(new GranterMustManageAccessRule(managesAccess));
 
-        var tuple = await _tuples.FindAsync(objectType, command.ObjectId, relation, subject);
+        var tuple = await _tuples.FindAsync(obj, relation, subject);
         BusinessRules.Check(new RelationMustBeEstablishedRule(tuple));
 
         tuple!.Revoke(_graph, managesAccess);

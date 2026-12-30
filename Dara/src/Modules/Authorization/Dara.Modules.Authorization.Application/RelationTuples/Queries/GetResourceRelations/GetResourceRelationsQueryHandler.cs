@@ -25,7 +25,7 @@ internal class GetResourceRelationsQueryHandler : IQueryHandler<GetResourceRelat
     public async Task<List<RelationTupleDto>> HandleAsync(GetResourceRelationsQuery query)
     {
         var resourceType = query.ResourceType.Value;
-        var managesAccess = await new AccessEvaluator(_graph, _tupleReader).ManagesAccessAsync(query.CallerId, resourceType, query.ResourceId);
+        var managesAccess = await new AccessEvaluator(_graph, _tupleReader).ManagesAccessAsync(query.CallerId, new ObjectReference(resourceType, query.ResourceId));
         BusinessRules.Check(new GranterMustManageAccessRule(managesAccess));
 
         var resourceId = query.ResourceId.ToString();

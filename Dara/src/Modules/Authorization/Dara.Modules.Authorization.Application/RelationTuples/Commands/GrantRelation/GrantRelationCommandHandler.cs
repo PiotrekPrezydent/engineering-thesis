@@ -20,19 +20,19 @@ internal class GrantRelationCommandHandler : ICommandHandler<GrantRelationComman
 
     public async Task HandleAsync(GrantRelationCommand command)
     {
-        var objectType = command.ObjectType.Value;
+        var obj = new ObjectReference(command.ObjectType.Value, command.ObjectId);
         var relation = command.Relation.Value;
         var subject = new SubjectReference(command.SubjectType.Type.Value, command.SubjectId, command.SubjectType.UsersetRelation?.Value);
 
         // what the graph refuses is refused for every object, so the access of the caller does not matter then
-        var managesAccess = _graph.IsRelationAllowed(objectType, relation, subject.Type, subject.Relation)
-            && _graph.FindGrantPermission(objectType, relation) is not null
-            && await new AccessEvaluator(_graph, _tupleReader).ManagesAccessAsync(command.CallerId, objectType, command.ObjectId, relation);
+        var managesAccess = _graph.IsRelationAllowed(obj.Type, relation, subject.Type, subject.Relation)
+            && _graph.FindGrantPermission(obj.Type, relation) is not null
+            && await new AccessEvaluator(_graph, _tupleReader).ManagesAccessAsync(command.CallerId, obj, relation);
 
-        var tuple = await _tuples.FindAsync(objectType, command.ObjectId, relation, subject);
+        var tuple = await _tuples.FindAsync(obj, relation, subject);
         if (tuple is null)
         {
-            tuple = RelationTuple.Create(_graph, objectType, command.ObjectId, relation, subject);
+            tuple = RelationTuple.Create(_graph, obj, relation, subject);
             await _tuples.AddAsync(tuple);
         }
 

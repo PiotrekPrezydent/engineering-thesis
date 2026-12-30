@@ -244,7 +244,7 @@ namespace Dara.MigrationService.Migrations.Authorization
                     b.ToTable("RelationTuples", (string)null);
                 });
 
-            modelBuilder.Entity("Dara.Modules.Authorization.Domain.RelationTuples.RemovedObject", b =>
+            modelBuilder.Entity("Dara.Modules.Authorization.Infrastructure.RelationTuples.RemovedObject", b =>
                 {
                     b.Property<string>("ObjectType")
                         .HasMaxLength(128)

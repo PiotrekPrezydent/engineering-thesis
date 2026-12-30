@@ -17,6 +17,9 @@ public class RelationTuple : Entity, IAggregateRoot
     public string SubjectId { get; private set; }
     public string? SubjectRelation { get; private set; }
 
+    private ObjectReference Object => new(ObjectType, Guid.Parse(ObjectId));
+    private SubjectReference Subject => new(SubjectType, Guid.Parse(SubjectId), SubjectRelation);
+
     // only an active tuple gives a permission
     public bool IsActive { get; private set; }
 
@@ -29,15 +32,15 @@ public class RelationTuple : Entity, IAggregateRoot
 #pragma warning restore CS8618
 
     // inactive until it is added or granted
-    public static RelationTuple Create(RelationGraph graph, string objectType, Guid objectId, string relation, SubjectReference subject)
+    public static RelationTuple Create(RelationGraph graph, ObjectReference obj, string relation, SubjectReference subject)
     {
-        CheckRule(new RelationMustBeDeclaredRule(graph, objectType, relation, subject));
+        CheckRule(new RelationMustBeDeclaredRule(graph, obj.Type, relation, subject));
 
         return new RelationTuple
         {
             Id = new RelationTupleId(Guid.NewGuid()),
-            ObjectType = objectType,
-            ObjectId = objectId.ToString(),
+            ObjectType = obj.Type,
+            ObjectId = obj.Id.ToString(),
             Relation = relation,
             SubjectType = subject.Type,
             SubjectId = subject.Id.ToString(),
@@ -65,7 +68,7 @@ public class RelationTuple : Entity, IAggregateRoot
             return;
 
         IsActive = true;
-        AddDomainEvent(new RelationGrantedDomainEvent(ObjectType, ObjectId, Relation, SubjectType, SubjectId, SubjectRelation));
+        AddDomainEvent(new RelationGrantedDomainEvent(Object, Relation, Subject));
     }
 
     // by a caller through the api, on the same terms as a grant
@@ -75,7 +78,7 @@ public class RelationTuple : Entity, IAggregateRoot
         CheckRule(new RelationMustBeEstablishedRule(this));
 
         IsActive = false;
-        AddDomainEvent(new RelationRevokedDomainEvent(ObjectType, ObjectId, Relation, SubjectType, SubjectId, SubjectRelation));
+        AddDomainEvent(new RelationRevokedDomainEvent(Object, Relation, Subject));
     }
 
     // one domain event may change a tuple more than once, so an equal sequence is not older

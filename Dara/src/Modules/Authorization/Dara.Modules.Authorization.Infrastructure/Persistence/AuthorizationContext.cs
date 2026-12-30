@@ -1,5 +1,6 @@
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.Modules.Authorization.Domain.RelationTuples;
+using Dara.Modules.Authorization.Infrastructure.RelationTuples;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Authorization.Infrastructure.Persistence;

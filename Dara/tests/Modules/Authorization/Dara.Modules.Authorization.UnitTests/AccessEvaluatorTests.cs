@@ -41,7 +41,7 @@ public class AccessEvaluatorTests
 
     private static Task<AccessDecision> CheckAsync(AccessEvaluator evaluator, SubjectReference caller, PermissionName permission, SubjectReference obj)
     {
-        return evaluator.CheckAsync(caller.Id, obj.Type, permission.Value, obj.Id, TestContext.Current.CancellationToken);
+        return evaluator.CheckAsync(caller.Id, permission.Value, obj.ToObject(), TestContext.Current.CancellationToken);
     }
 
     // folders one in another, the first one is the highest and D1 owns it

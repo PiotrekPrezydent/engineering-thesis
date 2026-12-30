@@ -1,5 +1,6 @@
 using Dara.BuildingBlocks.Application.Queries;
 using Dara.Modules.Authorization.Domain.RelationGraphs;
+using Dara.Modules.Authorization.Domain.RelationTuples;
 using Microsoft.Extensions.Logging;
 
 namespace Dara.Modules.Authorization.Application.Access.Queries.CheckPermission;
@@ -26,7 +27,7 @@ internal class CheckPermissionQueryHandler : IQueryHandler<CheckPermissionQuery,
         if (_graph.FindPermission(resourceType, permission) is null)
             throw new InvalidOperationException($"No module declares permission {permission} on {resourceType}");
 
-        var decision = await new AccessEvaluator(_graph, _tuples).CheckAsync(query.CallerId, resourceType, permission, query.ObjectId);
+        var decision = await new AccessEvaluator(_graph, _tuples).CheckAsync(query.CallerId, permission, new ObjectReference(resourceType, query.ObjectId));
         _logger.LogDebug("{Permission} ON {ResourceType}:{ObjectId} FOR {CallerId}: {Via}",
             permission, resourceType, query.ObjectId, query.CallerId, decision.Via ?? "denied");
         return decision.Allowed;

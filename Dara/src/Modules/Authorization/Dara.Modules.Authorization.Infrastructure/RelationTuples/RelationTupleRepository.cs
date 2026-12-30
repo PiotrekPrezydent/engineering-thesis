@@ -14,13 +14,13 @@ internal class RelationTupleRepository : IRelationTupleRepository
         _context = context;
     }
 
-    public async Task<RelationTuple?> FindAsync(string objectType, Guid objectId, string relation, SubjectReference subject)
+    public async Task<RelationTuple?> FindAsync(ObjectReference obj, string relation, SubjectReference subject)
     {
-        var objectKey = objectId.ToString();
-        var subjectKey = subject.Id.ToString();
+        var objectId = obj.Id.ToString();
+        var subjectId = subject.Id.ToString();
         var tuples = await GetCurrentAsync(t =>
-            t.ObjectType == objectType && t.ObjectId == objectKey && t.Relation == relation
-            && t.SubjectType == subject.Type && t.SubjectId == subjectKey && t.SubjectRelation == subject.Relation);
+            t.ObjectType == obj.Type && t.ObjectId == objectId && t.Relation == relation
+            && t.SubjectType == subject.Type && t.SubjectId == subjectId && t.SubjectRelation == subject.Relation);
         return tuples.SingleOrDefault();
     }
 
@@ -29,20 +29,20 @@ internal class RelationTupleRepository : IRelationTupleRepository
         await _context.RelationTuples.AddAsync(tuple);
     }
 
-    public async Task RemoveObjectAsync(string objectType, Guid objectId)
+    public async Task RemoveObjectAsync(ObjectReference obj)
     {
-        if (!await IsObjectRemovedAsync(objectType, objectId))
-            await _context.RemovedObjects.AddAsync(new RemovedObject(objectType, objectId));
+        if (!await IsObjectRemovedAsync(obj))
+            await _context.RemovedObjects.AddAsync(new RemovedObject(obj.Type, obj.Id.ToString()));
 
-        var key = objectId.ToString();
+        var id = obj.Id.ToString();
         var tuples = await GetCurrentAsync(t =>
-            (t.ObjectType == objectType && t.ObjectId == key) || (t.SubjectType == objectType && t.SubjectId == key));
+            (t.ObjectType == obj.Type && t.ObjectId == id) || (t.SubjectType == obj.Type && t.SubjectId == id));
         _context.RelationTuples.RemoveRange(tuples);
     }
 
-    public async Task<bool> IsObjectRemovedAsync(string objectType, Guid objectId)
+    public async Task<bool> IsObjectRemovedAsync(ObjectReference obj)
     {
-        return await _context.RemovedObjects.FindAsync(objectType, objectId.ToString()) is not null;
+        return await _context.RemovedObjects.FindAsync(obj.Type, obj.Id.ToString()) is not null;
     }
 
     // several changes may share one save: the local tuples have the ones added in it and not the ones removed in it

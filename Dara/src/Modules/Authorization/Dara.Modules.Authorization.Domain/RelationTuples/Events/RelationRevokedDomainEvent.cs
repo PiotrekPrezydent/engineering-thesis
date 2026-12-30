@@ -3,5 +3,4 @@ using Dara.BuildingBlocks.Domain.Events;
 namespace Dara.Modules.Authorization.Domain.RelationTuples.Events;
 
 // a caller took the relation back through the api
-public record RelationRevokedDomainEvent(string ObjectType, string ObjectId, string Relation, string SubjectType, string SubjectId, string? SubjectRelation)
-    : DomainEventBase;
+public record RelationRevokedDomainEvent(ObjectReference Object, string Relation, SubjectReference Subject) : DomainEventBase;

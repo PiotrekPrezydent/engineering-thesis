@@ -67,8 +67,8 @@ public class RelationTupleTests
         viewer.Revoke(Graph, managesAccess: true);
 
         var revoked = Assert.IsType<RelationRevokedDomainEvent>(Assert.Single(viewer.DomainEvents));
-        Assert.Equal(("folder", ObjectId.ToString(), "viewer"), (revoked.ObjectType, revoked.ObjectId, revoked.Relation));
-        Assert.Equal(("client", SubjectId.ToString(), null), (revoked.SubjectType, revoked.SubjectId, revoked.SubjectRelation));
+        Assert.Equal((new ObjectReference("folder", ObjectId), "viewer"), (revoked.Object, revoked.Relation));
+        Assert.Equal(new SubjectReference("client", SubjectId), revoked.Subject);
     }
 
     // the changes of a module can come in another order than it made them
@@ -114,6 +114,6 @@ public class RelationTupleTests
 
     private static RelationTuple Create(ResourceType resource, RelationName relation, ResourceType subject)
     {
-        return RelationTuple.Create(Graph, resource.Value, ObjectId, relation.Value, new SubjectReference(subject.Value, SubjectId));
+        return RelationTuple.Create(Graph, new ObjectReference(resource.Value, ObjectId), relation.Value, new SubjectReference(subject.Value, SubjectId));
     }
 }

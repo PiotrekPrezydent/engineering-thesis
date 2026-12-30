@@ -28,17 +28,18 @@ internal class RelationTuplesChangedIntegrationEventHandler : IIntegrationEventH
 
     private async Task ApplyAsync(RelationChange change, long sourceSequence)
     {
+        var obj = new ObjectReference(change.ObjectType, change.ObjectId);
         if (change.Kind == RelationChangeKind.RemoveObject)
         {
-            await _tuples.RemoveObjectAsync(change.ObjectType, change.ObjectId);
+            await _tuples.RemoveObjectAsync(obj);
             return;
         }
 
         var subject = new SubjectReference(change.SubjectType!, change.SubjectId!.Value);
-        if (await _tuples.IsObjectRemovedAsync(change.ObjectType, change.ObjectId) || await _tuples.IsObjectRemovedAsync(subject.Type, subject.Id))
+        if (await _tuples.IsObjectRemovedAsync(obj) || await _tuples.IsObjectRemovedAsync(subject.ToObject()))
             return;
 
-        var tuple = await FindOrCreateAsync(change.ObjectType, change.ObjectId, change.Relation!, subject);
+        var tuple = await FindOrCreateAsync(obj, change.Relation!, subject);
         if (change.Kind == RelationChangeKind.Add)
             tuple.Add(sourceSequence);
         else
@@ -46,13 +47,13 @@ internal class RelationTuplesChangedIntegrationEventHandler : IIntegrationEventH
     }
 
     // a removal can come before the addition it follows, so it also needs a tuple to remember its sequence
-    private async Task<RelationTuple> FindOrCreateAsync(string objectType, Guid objectId, string relation, SubjectReference subject)
+    private async Task<RelationTuple> FindOrCreateAsync(ObjectReference obj, string relation, SubjectReference subject)
     {
-        var existing = await _tuples.FindAsync(objectType, objectId, relation, subject);
+        var existing = await _tuples.FindAsync(obj, relation, subject);
         if (existing is not null)
             return existing;
 
-        var tuple = RelationTuple.Create(_graph, objectType, objectId, relation, subject);
+        var tuple = RelationTuple.Create(_graph, obj, relation, subject);
         await _tuples.AddAsync(tuple);
         return tuple;
     }

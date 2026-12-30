@@ -15,7 +15,7 @@ public sealed class AccessEvaluator
     private readonly RelationGraph _graph;
     private readonly IRelationTupleReader _tuples;
 
-    private readonly Dictionary<(ObjectKey Object, string Relation), IReadOnlyList<SubjectReference>> _subjects = [];
+    private readonly Dictionary<(ObjectReference Object, string Relation), IReadOnlyList<SubjectReference>> _subjects = [];
 
     // the value is the way that allows it
     private readonly Dictionary<Question, string?> _done = [];
@@ -29,7 +29,7 @@ public sealed class AccessEvaluator
         _tuples = tuples;
     }
 
-    public async Task<AccessDecision> CheckAsync(Guid callerId, string resourceType, string permission, Guid objectId,
+    public async Task<AccessDecision> CheckAsync(Guid callerId, string permission, ObjectReference obj,
         CancellationToken cancellationToken = default)
     {
         if (_callerId != callerId)
@@ -38,7 +38,7 @@ public sealed class AccessEvaluator
             _callerId = callerId;
         }
 
-        var via = await PermissionAsync(permission, new ObjectKey(resourceType, objectId), 0, cancellationToken);
+        var via = await PermissionAsync(permission, obj, 0, cancellationToken);
         return via is null ? AccessDecision.Denied : AccessDecision.AllowedVia(via);
     }
 
@@ -55,7 +55,7 @@ public sealed class AccessEvaluator
         var allowed = new List<Guid>();
         foreach (var objectId in objectIds)
         {
-            if ((await CheckAsync(callerId, resourceType, permission, objectId, cancellationToken)).Allowed)
+            if ((await CheckAsync(callerId, permission, new ObjectReference(resourceType, objectId), cancellationToken)).Allowed)
                 allowed.Add(objectId);
         }
 
@@ -64,27 +64,27 @@ public sealed class AccessEvaluator
 
     // whether the caller gives and takes back the relation of the object, without a relation: any of its relations; an
     // object the caller may not even read looks like a missing one
-    public async Task<bool> ManagesAccessAsync(Guid callerId, string resourceType, Guid objectId, string? relation = null,
+    public async Task<bool> ManagesAccessAsync(Guid callerId, ObjectReference obj, string? relation = null,
         CancellationToken cancellationToken = default)
     {
         var grantPermissions = relation is null
-            ? _graph.GetGrantPermissions(resourceType)
-            : new[] { _graph.FindGrantPermission(resourceType, relation) }.OfType<string>();
+            ? _graph.GetGrantPermissions(obj.Type)
+            : new[] { _graph.FindGrantPermission(obj.Type, relation) }.OfType<string>();
 
         foreach (var permission in grantPermissions)
         {
-            if ((await CheckAsync(callerId, resourceType, permission, objectId, cancellationToken)).Allowed)
+            if ((await CheckAsync(callerId, permission, obj, cancellationToken)).Allowed)
                 return true;
         }
 
-        if (_graph.FindReadPermission(resourceType) is { } read
-            && (await CheckAsync(callerId, resourceType, read, objectId, cancellationToken)).Allowed)
+        if (_graph.FindReadPermission(obj.Type) is { } read
+            && (await CheckAsync(callerId, read, obj, cancellationToken)).Allowed)
             return false;
 
-        throw new EntityNotFoundException(resourceType, objectId);
+        throw new EntityNotFoundException(obj.Type, obj.Id);
     }
 
-    private Task<string?> PermissionAsync(string permission, ObjectKey obj, int depth, CancellationToken cancellationToken)
+    private Task<string?> PermissionAsync(string permission, ObjectReference obj, int depth, CancellationToken cancellationToken)
     {
         // a permission the resource does not have gives nothing
         if (_graph.FindPermission(obj.Type, permission) is not { } rule)
@@ -93,7 +93,7 @@ public sealed class AccessEvaluator
         return OnceAsync(new Question(obj, permission, IsPermission: true), depth, () => RuleAsync(rule, obj, depth, cancellationToken));
     }
 
-    private Task<string?> RelationAsync(string relation, ObjectKey obj, int depth, CancellationToken cancellationToken)
+    private Task<string?> RelationAsync(string relation, ObjectReference obj, int depth, CancellationToken cancellationToken)
     {
         return OnceAsync(new Question(obj, relation, IsPermission: false), depth, async () =>
         {
@@ -103,7 +103,7 @@ public sealed class AccessEvaluator
 
             foreach (var set in subjects.Where(s => s.Relation is not null))
             {
-                if (await RelationAsync(set.Relation!, ObjectKey.Of(set), depth + 1, cancellationToken) is { } way)
+                if (await RelationAsync(set.Relation!, set.ToObject(), depth + 1, cancellationToken) is { } way)
                     return $"{obj}#{relation}@{set} > {way}";
             }
 
@@ -139,7 +139,7 @@ public sealed class AccessEvaluator
     }
 
     // the way that allows the rule on the object, or null
-    private async Task<string?> RuleAsync(CompiledRule rule, ObjectKey obj, int depth, CancellationToken cancellationToken)
+    private async Task<string?> RuleAsync(CompiledRule rule, ObjectReference obj, int depth, CancellationToken cancellationToken)
     {
         switch (rule)
         {
@@ -189,11 +189,11 @@ public sealed class AccessEvaluator
         }
     }
 
-    private async Task<string?> TraverseAsync(CompiledRule.TupleToUserset rule, ObjectKey obj, int depth, CancellationToken cancellationToken)
+    private async Task<string?> TraverseAsync(CompiledRule.TupleToUserset rule, ObjectReference obj, int depth, CancellationToken cancellationToken)
     {
         foreach (var subject in await SubjectsAsync(obj, rule.TupleRelation, cancellationToken))
         {
-            var parent = ObjectKey.Of(subject);
+            var parent = subject.ToObject();
             var way = rule.IsPermission
                 ? await PermissionAsync(rule.TargetName, parent, depth + 1, cancellationToken)
                 : await RelationAsync(rule.TargetName, parent, depth + 1, cancellationToken);
@@ -204,7 +204,7 @@ public sealed class AccessEvaluator
         return null;
     }
 
-    private async Task<IReadOnlyList<SubjectReference>> SubjectsAsync(ObjectKey obj, string relation, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<SubjectReference>> SubjectsAsync(ObjectReference obj, string relation, CancellationToken cancellationToken)
     {
         await ReadSubjectsAsync(obj.Type, relation, [obj.Id], cancellationToken);
         return _subjects[(obj, relation)];
@@ -213,13 +213,13 @@ public sealed class AccessEvaluator
     // one query for the objects whose subjects are not known yet; a tuple the graph does not allow any more gives nothing
     private async Task ReadSubjectsAsync(string resourceType, string relation, IReadOnlyCollection<Guid> objectIds, CancellationToken cancellationToken)
     {
-        var missing = objectIds.Where(id => !_subjects.ContainsKey((new ObjectKey(resourceType, id), relation))).Distinct().ToList();
+        var missing = objectIds.Where(id => !_subjects.ContainsKey((new ObjectReference(resourceType, id), relation))).Distinct().ToList();
         if (missing.Count == 0)
             return;
 
         var subjects = await _tuples.GetSubjectsAsync(resourceType, relation, missing, cancellationToken);
         foreach (var id in missing)
-            _subjects[(new ObjectKey(resourceType, id), relation)] = subjects[id]
+            _subjects[(new ObjectReference(resourceType, id), relation)] = subjects[id]
                 .Where(s => _graph.IsRelationAllowed(resourceType, relation, s.Type, s.Relation))
                 .ToList();
     }
@@ -274,21 +274,13 @@ public sealed class AccessEvaluator
         CancellationToken cancellationToken)
     {
         await ReadSubjectsAsync(resourceType, relation, objectIds, cancellationToken);
-        return objectIds.SelectMany(id => _subjects[(new ObjectKey(resourceType, id), relation)])
-            .Select(ObjectKey.Of)
+        return objectIds.SelectMany(id => _subjects[(new ObjectReference(resourceType, id), relation)])
+            .Select(s => s.ToObject())
             .Distinct()
             .GroupBy(parent => parent.Type, parent => parent.Id)
             .ToList();
     }
 
-    private readonly record struct ObjectKey(string Type, Guid Id)
-    {
-        // for a subject set (group:{id}#member) the object of the set
-        public static ObjectKey Of(SubjectReference subject) => new(subject.Type, subject.Id);
-
-        public override string ToString() => $"{Type}:{Id}";
-    }
-
     // a permission and a relation of one object may have the same name
-    private readonly record struct Question(ObjectKey Object, string Name, bool IsPermission);
+    private readonly record struct Question(ObjectReference Object, string Name, bool IsPermission);
 }
