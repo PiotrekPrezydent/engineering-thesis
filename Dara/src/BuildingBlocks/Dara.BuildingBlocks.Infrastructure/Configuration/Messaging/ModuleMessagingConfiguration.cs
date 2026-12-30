@@ -1,11 +1,11 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Infrastructure.Common.Types;
 using Dara.BuildingBlocks.Infrastructure.Common.Visitors;
+using Dara.BuildingBlocks.Infrastructure.Messaging.EventMessages;
+using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Persistence;
-using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Services;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Services;
-using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Persistence;
-using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Services;
+using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
 using Dara.Analyzers.Attributes;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Retention;
@@ -19,17 +19,17 @@ public partial class ModuleMessagingConfiguration : IVisitable<ModuleMessagingCo
 {
     public Type DomainNotificationOpenGenericType { get; set; }
 
-    [ObsoleteMethodOnRepeatedType(typeof(IOutboxRepository))]
-    public ITypeKey<IOutboxRepository> OutboxRepository { get; set; }
+    [ObsoleteMethodOnRepeatedType(typeof(IEventMessageRepository<OutboxMessage>))]
+    public ITypeKey<IEventMessageRepository<OutboxMessage>> OutboxRepository { get; set; }
 
-    [ObsoleteMethodOnRepeatedType(typeof(IOutboxMessageProcessor))]
-    public ITypeKey<IOutboxMessageProcessor> OutboxProcessor { get; set; }
+    [ObsoleteMethodOnRepeatedType(typeof(IEventMessageProcessor<OutboxMessage>))]
+    public ITypeKey<IEventMessageProcessor<OutboxMessage>> OutboxProcessor { get; set; }
 
     [ObsoleteMethodOnRepeatedType(typeof(IInboxRepository))]
     public ITypeKey<IInboxRepository> InboxRepository { get; set; }
 
-    [ObsoleteMethodOnRepeatedType(typeof(IInboxMessageProcessor))]
-    public ITypeKey<IInboxMessageProcessor> InboxProcessor { get; set; }
+    [ObsoleteMethodOnRepeatedType(typeof(IEventMessageProcessor<InboxMessage>))]
+    public ITypeKey<IEventMessageProcessor<InboxMessage>> InboxProcessor { get; set; }
 
     [ObsoleteMethodOnRepeatedType(typeof(IInternalCommandScheduler))]
     public ITypeKey<IInternalCommandScheduler> InternalCommandScheduler { get; set; }

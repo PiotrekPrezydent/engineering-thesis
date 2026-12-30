@@ -8,6 +8,8 @@ using Dara.BuildingBlocks.Infrastructure.DataAccess;
 using Dara.BuildingBlocks.Infrastructure.DataAccess.DomainEventsMapping;
 using Dara.BuildingBlocks.Infrastructure.Mediation.HandlerResolving;
 using Dara.BuildingBlocks.Application.Messaging;
+using Dara.BuildingBlocks.Infrastructure.Messaging.EventMessages;
+using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Mapping;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Persistence;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Services;
@@ -80,17 +82,18 @@ public sealed class TestModule : IModuleCompositionRoot, IAsyncDisposable
         var outboxMap = new BiDictionary<Type, string>();
         outboxMap.Add(typeof(TestNotification), nameof(TestNotification));
         services.AddSingleton<IOutboxMessagesTypeMapper>(new OutboxMessagesTypeMapper(outboxMap));
-        services.AddScoped<IOutboxRepository, OutboxRepository<TestDbContext>>();
+        services.AddScoped<IEventMessageRepository<OutboxMessage>, OutboxRepository<TestDbContext>>();
         services.AddScoped<OutboxMessageContext>();
-        services.AddTransient<IOutboxMessageProcessor, OutboxMessageProcessor>();
-        services.AddSingleton<OutboxBackgroundWorker>();
+        services.AddTransient<IEventMessageProcessor<OutboxMessage>, OutboxMessageProcessor>();
+        services.AddSingleton<EventMessageWorker<OutboxMessage>>();
 
         var inboxMap = new BiDictionary<Type, string>();
         inboxMap.Add(typeof(TestIntegrationEvent), nameof(TestIntegrationEvent));
         services.AddSingleton<IInboxMessagesTypeMapper>(new InboxMessagesTypeMapper(inboxMap));
         services.AddScoped<IInboxRepository, InboxRepository<TestDbContext>>();
-        services.AddTransient<IInboxMessageProcessor, InboxMessageProcessor>();
-        services.AddSingleton<InboxBackgroundWorker>();
+        services.AddScoped<IEventMessageRepository<InboxMessage>>(sp => sp.GetRequiredService<IInboxRepository>());
+        services.AddTransient<IEventMessageProcessor<InboxMessage>, InboxMessageProcessor>();
+        services.AddSingleton<EventMessageWorker<InboxMessage>>();
 
         services.AddScoped<ICommandHandler<EffectCommand>, EffectCommandHandler>();
         services.AddScoped<ICommandHandler<OrderedEffectCommand>, EffectCommandHandler>();

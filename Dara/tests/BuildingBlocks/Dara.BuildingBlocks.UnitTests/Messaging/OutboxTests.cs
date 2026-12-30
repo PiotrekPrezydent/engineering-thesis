@@ -1,7 +1,7 @@
 using System.Text.Json;
+using Dara.BuildingBlocks.Infrastructure.Messaging.EventMessages;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Services;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
-using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Services;
 using Dara.BuildingBlocks.UnitTests.Messages;
 using Dara.Testing;
 using Microsoft.Extensions.Time.Testing;
@@ -16,7 +16,7 @@ public class OutboxTests : StoredMessagesTests<OutboxMessage>
     protected override OutboxMessage NewMessage(Guid id, DateTime occurredOn, string name) =>
         NewMessage(id, occurredOn, nameof(TestNotification), JsonSerializer.Serialize(new TestNotification(id, new TestDomainEvent(name))));
 
-    protected override Task StartWorkerAsync(TestModule module) => module.StartAsync<OutboxBackgroundWorker>();
+    protected override Task StartWorkerAsync(TestModule module) => module.StartAsync<EventMessageWorker<OutboxMessage>>();
 
     // the events of one save may have the same time; the database numbers their messages
     [Fact]

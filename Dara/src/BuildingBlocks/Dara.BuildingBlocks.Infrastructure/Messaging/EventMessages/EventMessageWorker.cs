@@ -1,29 +1,25 @@
 using Dara.BuildingBlocks.Infrastructure.Configuration;
 using Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
-using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Persistence;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-namespace Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Services;
+namespace Dara.BuildingBlocks.Infrastructure.Messaging.EventMessages;
 
-// processes the ready outbox messages one by one, each in its own scope; a failed message gets Attempts, LastError and
-// NextAttemptAt in a new scope and waits for its retry (or is parked when no retry can help), while the later messages go on
-public class OutboxBackgroundWorker : BackgroundService
+// one for the outbox and one for the inbox of a module: processes the ready messages one by one, each in its own scope; a failed
+// message gets Attempts, LastError and NextAttemptAt in a new scope and waits for its retry (or is parked when no retry can help),
+// while the later messages go on
+public sealed class EventMessageWorker<TMessage> : BackgroundService where TMessage : EventMessage
 {
-    private readonly QueueSignal<OutboxMessage> _signal;
+    private readonly QueueSignal<TMessage> _signal;
     private readonly IModuleCompositionRoot _compositionRoot;
     private readonly ModuleMessagingConfiguration _options;
     private readonly TimeProvider _timeProvider;
-    private readonly ILogger<OutboxBackgroundWorker> _logger;
+    private readonly ILogger<EventMessageWorker<TMessage>> _logger;
     private readonly UnrecordedFailures _unrecorded;
 
-    private int _outboxWorkerLoops = 0;
-    private int _outboxProcessorCalls = 0;
-    private int _outboxTimeoutCount = 0;
-
-    public OutboxBackgroundWorker(QueueSignal<OutboxMessage> signal, IModuleCompositionRoot compositionRoot, ModuleMessagingConfiguration options, TimeProvider timeProvider, ILogger<OutboxBackgroundWorker> logger)
+    public EventMessageWorker(QueueSignal<TMessage> signal, IModuleCompositionRoot compositionRoot, ModuleMessagingConfiguration options, TimeProvider timeProvider, ILogger<EventMessageWorker<TMessage>> logger)
     {
         _signal = signal;
         _compositionRoot = compositionRoot;
@@ -35,13 +31,12 @@ public class OutboxBackgroundWorker : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger.LogInformation("Outbox worker started");
+        _logger.LogInformation("Worker of {Queue} started", typeof(TMessage).Name);
 
         try
         {
             while (!stoppingToken.IsCancellationRequested)
             {
-                _outboxWorkerLoops++;
                 TimeSpan sleep;
 
                 try
@@ -50,11 +45,11 @@ public class OutboxBackgroundWorker : BackgroundService
                 }
                 catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
                 {
-                    _logger.LogError(ex, "Error processing outbox");
+                    _logger.LogError(ex, "Error reading {Queue}", typeof(TMessage).Name);
                     sleep = Min(TimeSpan.FromSeconds(1), _options.IdleTimeout);
                 }
 
-                await WaitAsync(sleep, stoppingToken);
+                await _signal.WaitAsync(sleep, stoppingToken);
             }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -69,7 +64,7 @@ public class OutboxBackgroundWorker : BackgroundService
         IReadOnlyList<Guid> pendingIds;
         await using (var fetchScope = _compositionRoot.CreateAsyncScope())
         {
-            var repository = fetchScope.ServiceProvider.GetRequiredService<IOutboxRepository>();
+            var repository = fetchScope.ServiceProvider.GetRequiredService<IEventMessageRepository<TMessage>>();
             pendingIds = await repository.GetPendingMessagesAsync(_options.BatchSize, now, _unrecorded.GetWaiting(now).Keys.ToList(), stoppingToken);
         }
 
@@ -88,7 +83,7 @@ public class OutboxBackgroundWorker : BackgroundService
         DateTime? nextAttemptAt;
         await using (var fetchScope = _compositionRoot.CreateAsyncScope())
         {
-            var repository = fetchScope.ServiceProvider.GetRequiredService<IOutboxRepository>();
+            var repository = fetchScope.ServiceProvider.GetRequiredService<IEventMessageRepository<TMessage>>();
             nextAttemptAt = await repository.GetNextAttemptAtAsync(waiting.Keys.ToList(), stoppingToken);
         }
 
@@ -105,9 +100,8 @@ public class OutboxBackgroundWorker : BackgroundService
     {
         try
         {
-            _outboxProcessorCalls++;
             await using var messageScope = _compositionRoot.CreateAsyncScope();
-            var messageProcessor = messageScope.ServiceProvider.GetRequiredService<IOutboxMessageProcessor>();
+            var messageProcessor = messageScope.ServiceProvider.GetRequiredService<IEventMessageProcessor<TMessage>>();
             await messageProcessor.ProcessSingleMessageAsync(messageId, stoppingToken);
             _unrecorded.Remove(messageId);
         }
@@ -128,7 +122,7 @@ public class OutboxBackgroundWorker : BackgroundService
         try
         {
             await using var failureScope = _compositionRoot.CreateAsyncScope();
-            var messageProcessor = failureScope.ServiceProvider.GetRequiredService<IOutboxMessageProcessor>();
+            var messageProcessor = failureScope.ServiceProvider.GetRequiredService<IEventMessageProcessor<TMessage>>();
             await messageProcessor.RecordFailureAsync(messageId, error, CancellationToken.None);
             _unrecorded.Remove(messageId);
         }
@@ -139,30 +133,5 @@ public class OutboxBackgroundWorker : BackgroundService
         }
     }
 
-    private async Task WaitAsync(TimeSpan sleep, CancellationToken stoppingToken)
-    {
-        if (sleep <= TimeSpan.Zero)
-            return;
-
-        using var timeoutCts = new CancellationTokenSource(sleep, _timeProvider);
-        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, timeoutCts.Token);
-
-        try
-        {
-            await _signal.WaitAsync(linkedCts.Token);
-        }
-        catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
-        {
-            _outboxTimeoutCount++;
-        }
-    }
-
     private static TimeSpan Min(TimeSpan a, TimeSpan b) => a < b ? a : b;
-
-    public override void Dispose()
-    {
-        _logger.LogDebug("Outbox worker stopped after {Loops} loops, {ProcessorCalls} processor calls and {Timeouts} timeouts",
-            _outboxWorkerLoops, _outboxProcessorCalls, _outboxTimeoutCount);
-        base.Dispose();
-    }
 }

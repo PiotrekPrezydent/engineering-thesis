@@ -3,8 +3,6 @@ using Dara.BuildingBlocks.Domain.Repositories;
 using Dara.BuildingBlocks.Infrastructure.Common.Visitors;
 using Dara.BuildingBlocks.Infrastructure.Configuration.References;
 using Dara.BuildingBlocks.Infrastructure.DataAccess;
-using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Persistence;
-using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dara.BuildingBlocks.Infrastructure.Configuration.DataAccess;
@@ -29,18 +27,11 @@ public class ModuleDataAccessVisitor : IVisitor<ModuleDataAccessConfiguration>
         _serviceCollection.AddScoped(typeof(IReadModel), instance.ReadModel.Value);
 
         instance.ModuleContext.ExecuteGenericAction(new DbContextRegistrator(_serviceCollection, _connectionString));
-        
 
-        
-        var repositories = _referencesConfiguration.InfrastructureAssembly.GetTypes().Where(e=>typeof(IRepository).IsAssignableFrom(e)).ToList();
-        foreach (var repository in repositories)
-        {
-            var implementedInterface = repository.GetInterfaces().First();
-            if(implementedInterface == typeof(IOutboxRepository) || implementedInterface == typeof(IInboxRepository))
-                continue;
-            
-            _serviceCollection.AddScoped(implementedInterface,repository);
-        }
-        
+        // a repository is registered under the one interface its aggregate has in the domain
+        foreach (var repository in _referencesConfiguration.InfrastructureAssembly.GetTypes().Where(IsRepository))
+            _serviceCollection.AddScoped(repository.GetInterfaces().Single(IsRepository), repository);
     }
+
+    private static bool IsRepository(Type type) => type != typeof(IRepository) && typeof(IRepository).IsAssignableFrom(type);
 }

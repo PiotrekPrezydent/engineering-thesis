@@ -8,9 +8,9 @@ using Dara.BuildingBlocks.Domain.Events;
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.BuildingBlocks.Infrastructure.DataAccess.DomainEventsMapping;
 using Dara.BuildingBlocks.Infrastructure.DataAccess.Entities;
+using Dara.BuildingBlocks.Infrastructure.Messaging.EventMessages;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Mapping;
-using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Persistence;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -22,11 +22,11 @@ public class UnitOfWork : IUnitOfWork
     private readonly DbContext _context;
     private readonly IDomainEventNotificationMapper _domainEventNotificationMapper;
     private readonly IOutboxMessagesTypeMapper _outboxMessagesTypeMapper;
-    private readonly IOutboxRepository _outboxRepository;
+    private readonly IEventMessageRepository<OutboxMessage> _outboxRepository;
     private readonly QueueSignal<OutboxMessage> _outboxSignal;
     private readonly TimeProvider _timeProvider;
     
-    public UnitOfWork(DbContext context, IOutboxMessagesTypeMapper outboxMessagesTypeMapper, IOutboxRepository outboxRepository, QueueSignal<OutboxMessage> outboxSignal, IDomainEventNotificationMapper domainEventNotificationMapper, TimeProvider timeProvider)
+    public UnitOfWork(DbContext context, IOutboxMessagesTypeMapper outboxMessagesTypeMapper, IEventMessageRepository<OutboxMessage> outboxRepository, QueueSignal<OutboxMessage> outboxSignal, IDomainEventNotificationMapper domainEventNotificationMapper, TimeProvider timeProvider)
     {
         _outboxMessagesTypeMapper = outboxMessagesTypeMapper;
         _outboxRepository = outboxRepository;
@@ -56,7 +56,8 @@ public class UnitOfWork : IUnitOfWork
         AggregateRevision.RaiseForChangedChildren(_context);
 
         await SaveChangesAsync();
-        //fix for too many outbox calls
+
+        // most saves have no event, and a signal without one would only make the worker read an empty queue
         if (hasNewMessages)
             _outboxSignal.Notify();
     }

@@ -56,7 +56,7 @@ public class InternalCommandsBackgroundWorker : BackgroundService
                     sleep = Min(TimeSpan.FromSeconds(1), _options.IdleTimeout);
                 }
 
-                await WaitAsync(sleep, stoppingToken);
+                await _signal.WaitAsync(sleep, stoppingToken);
             }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -148,23 +148,6 @@ public class InternalCommandsBackgroundWorker : BackgroundService
         {
             _unrecorded.Add(commandId, _timeProvider.GetUtcNow().UtcDateTime);
             _logger.LogError(ex, "Could not record the failure of internal command {CommandId}", commandId);
-        }
-    }
-
-    private async Task WaitAsync(TimeSpan sleep, CancellationToken stoppingToken)
-    {
-        if (sleep <= TimeSpan.Zero)
-            return;
-
-        using var timeoutCts = new CancellationTokenSource(sleep, _timeProvider);
-        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, timeoutCts.Token);
-
-        try
-        {
-            await _signal.WaitAsync(linkedCts.Token);
-        }
-        catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
-        {
         }
     }
 

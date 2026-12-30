@@ -1,37 +1,17 @@
+using Dara.BuildingBlocks.Infrastructure.Messaging.EventMessages;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Persistence;
 
-public class OutboxRepository<TDbcontext> : IOutboxRepository where TDbcontext : DbContext
+public class OutboxRepository<TDbContext> : EventMessageRepository<OutboxMessage> where TDbContext : DbContext
 {
-    private readonly TDbcontext _dbContext;
-
-    public OutboxRepository(TDbcontext dbContext)
+    public OutboxRepository(TDbContext context) : base(context)
     {
-        _dbContext = dbContext;
     }
 
-    public async Task<IReadOnlyList<Guid>> GetPendingMessagesAsync(int batchSize, DateTime now, IReadOnlyCollection<Guid> except, CancellationToken ct)
+    // events of one moment leave in the order of their numbers
+    protected override IOrderedQueryable<OutboxMessage> InOrder(IQueryable<OutboxMessage> messages)
     {
-        return await _dbContext.Set<OutboxMessage>()
-            .Where(m => m.ProcessedDate == null && m.ParkedAt == null && m.NextAttemptAt <= now && !except.Contains(m.Id))
-            .OrderBy(m => m.OccurredOn)
-            .ThenBy(m => m.Sequence)
-            .Select(m=>m.Id)
-            .Take(batchSize)
-            .ToListAsync(ct);
-    }
-
-    public async Task<DateTime?> GetNextAttemptAtAsync(IReadOnlyCollection<Guid> except, CancellationToken ct)
-    {
-        return await _dbContext.Set<OutboxMessage>()
-            .Where(m => m.ProcessedDate == null && m.ParkedAt == null && !except.Contains(m.Id))
-            .Select(m => (DateTime?)m.NextAttemptAt)
-            .MinAsync(ct);
-    }
-
-    public async Task AddAsync(OutboxMessage message, CancellationToken ct)
-    {
-        await _dbContext.Set<OutboxMessage>().AddAsync(message, ct);
+        return base.InOrder(messages).ThenBy(m => m.Sequence);
     }
 }

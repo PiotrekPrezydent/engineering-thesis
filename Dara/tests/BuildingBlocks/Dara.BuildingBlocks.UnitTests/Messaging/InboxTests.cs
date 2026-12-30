@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
+using Dara.BuildingBlocks.Infrastructure.Messaging.EventMessages;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox;
-using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Services;
 using Dara.BuildingBlocks.UnitTests.Messages;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,7 +14,7 @@ public class InboxTests : StoredMessagesTests<InboxMessage>
     protected override InboxMessage NewMessage(Guid id, DateTime occurredOn, string name) =>
         NewMessage(id, occurredOn, nameof(TestIntegrationEvent), JsonSerializer.Serialize(new TestIntegrationEvent(id, occurredOn, name)));
 
-    protected override Task StartWorkerAsync(TestModule module) => module.StartAsync<InboxBackgroundWorker>();
+    protected override Task StartWorkerAsync(TestModule module) => module.StartAsync<EventMessageWorker<InboxMessage>>();
 
     [Fact]
     public async Task EventThatComesTwiceIsKeptOnce()

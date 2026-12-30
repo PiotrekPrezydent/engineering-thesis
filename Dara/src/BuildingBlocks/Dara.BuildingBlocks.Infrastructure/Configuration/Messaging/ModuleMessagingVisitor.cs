@@ -5,16 +5,15 @@ using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
 using Dara.BuildingBlocks.Infrastructure.Common.Visitors;
 using Dara.BuildingBlocks.Infrastructure.Configuration.References;
 using Dara.BuildingBlocks.Infrastructure.DataAccess.DomainEventsMapping;
+using Dara.BuildingBlocks.Infrastructure.Messaging.EventMessages;
+using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Persistence;
-using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Services;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Mapping;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Persistence;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Services;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Mapping;
-using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Persistence;
-using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Services;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Retention.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -39,13 +38,14 @@ public class ModuleMessagingVisitor : IVisitor<ModuleMessagingConfiguration>
         _services.AddSingleton(instance);
         _services.AddSingleton(instance.TimeProvider);
 
-        _services.AddScoped(typeof(IOutboxRepository),instance.OutboxRepository.Value);
+        _services.AddScoped(typeof(IEventMessageRepository<OutboxMessage>), instance.OutboxRepository.Value);
         _services.AddScoped<OutboxMessageContext>();
         _services.AddScoped<IOutboxMessageContext>(sp => sp.GetRequiredService<OutboxMessageContext>());
-        _services.AddTransient(typeof(IOutboxMessageProcessor),instance.OutboxProcessor.Value);
+        _services.AddTransient(typeof(IEventMessageProcessor<OutboxMessage>), instance.OutboxProcessor.Value);
 
-        _services.AddScoped(typeof(IInboxRepository),instance.InboxRepository.Value);
-        _services.AddTransient(typeof(IInboxMessageProcessor),instance.InboxProcessor.Value);
+        _services.AddScoped(typeof(IInboxRepository), instance.InboxRepository.Value);
+        _services.AddScoped<IEventMessageRepository<InboxMessage>>(sp => sp.GetRequiredService<IInboxRepository>());
+        _services.AddTransient(typeof(IEventMessageProcessor<InboxMessage>), instance.InboxProcessor.Value);
 
         var notifications = _referencesConfiguration.ApplicationAssembly
             .GetImplementationsOfOpenGeneric(instance.DomainNotificationOpenGenericType).ToList();
@@ -74,14 +74,14 @@ public class ModuleMessagingVisitor : IVisitor<ModuleMessagingConfiguration>
         // one signal per type of message
         _services.AddSingleton(typeof(QueueSignal<>));
 
-        _services.AddSingleton<OutboxBackgroundWorker>();
-        _services.AddSingleton<InboxBackgroundWorker>();
+        _services.AddSingleton<EventMessageWorker<OutboxMessage>>();
+        _services.AddSingleton<EventMessageWorker<InboxMessage>>();
         _services.AddSingleton<InternalCommandsBackgroundWorker>();
         _services.AddSingleton<ProcessedMessagesCleaner>();
 
         // the host reads the workers of the module as its hosted services (AddModule of the api)
-        _services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<OutboxBackgroundWorker>());
-        _services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<InboxBackgroundWorker>());
+        _services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<EventMessageWorker<OutboxMessage>>());
+        _services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<EventMessageWorker<InboxMessage>>());
         _services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<InternalCommandsBackgroundWorker>());
         _services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<ProcessedMessagesCleaner>());
     }

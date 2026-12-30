@@ -2,7 +2,8 @@ using System.Text.Json;
 using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Application.Events;
 using Dara.BuildingBlocks.Domain.Events;
-using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Services;
+using Dara.BuildingBlocks.Infrastructure.Messaging.EventMessages;
+using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
 using Dara.BuildingBlocks.UnitTests.DataAccess;
 using Dara.BuildingBlocks.UnitTests.Messages;
 using Dara.Testing;
@@ -31,6 +32,8 @@ public class UnitOfWorkTests
         Assert.Equal(names, events.Select(e => e.Name));
         Assert.Equal(messages.Select(m => m.OccurredOn), events.Select(e => e.OccurredOn));
         Assert.All(events, e => Assert.InRange(e.OccurredOn, Now, Now.AddMilliseconds(1)));
+        // two events of one moment could not be put in order by their reader
+        Assert.Distinct(events.Select(e => e.OccurredOn));
     }
 
     [Fact]
@@ -66,7 +69,7 @@ public class UnitOfWorkTests
     public async Task EverySaveWithAnEventWakesTheOutbox()
     {
         await using var module = new TestModule();
-        await module.StartAsync<OutboxBackgroundWorker>();
+        await module.StartAsync<EventMessageWorker<OutboxMessage>>();
 
         for (var saves = 1; saves <= 10; saves++)
         {

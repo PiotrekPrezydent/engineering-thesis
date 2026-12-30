@@ -1,75 +1,38 @@
-using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
+using Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
 using Dara.BuildingBlocks.Infrastructure.Mediation.HandlerResolving;
+using Dara.BuildingBlocks.Infrastructure.Messaging.EventMessages;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Mapping;
-using Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Persistence;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 using Dara.BuildingBlocks.Integration;
-using Dara.BuildingBlocks.Infrastructure.Configuration;
-using Dara.BuildingBlocks.Infrastructure.Configuration.Messaging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Dara.BuildingBlocks.Infrastructure.Messaging.Inbox.Services;
 
-public class InboxMessageProcessor : IInboxMessageProcessor
+public class InboxMessageProcessor : EventMessageProcessor<InboxMessage>
 {
-    private readonly DbContext _context;
     private readonly IHandlersResolver _handlersResolver;
     private readonly IInboxMessagesTypeMapper _typeMapper;
-    private readonly ModuleMessagingConfiguration _options;
-    private readonly TimeProvider _timeProvider;
-    
-    private readonly ILogger<InboxMessageProcessor> _logger;
 
-    public InboxMessageProcessor(DbContext context, IHandlersResolver handlersResolver, IInboxMessagesTypeMapper typeMapper, ModuleMessagingConfiguration options, TimeProvider timeProvider, ILogger<InboxMessageProcessor> logger)
+    public InboxMessageProcessor(DbContext context, IHandlersResolver handlersResolver, IInboxMessagesTypeMapper typeMapper,
+        ModuleMessagingConfiguration options, TimeProvider timeProvider, ILogger<InboxMessageProcessor> logger)
+        : base(context, options, timeProvider, logger)
     {
-        _context = context;
         _handlersResolver = handlersResolver;
         _typeMapper = typeMapper;
-        _options = options;
-        _timeProvider = timeProvider;
-
-        _logger = logger;
     }
 
-    public async Task ProcessSingleMessageAsync(Guid messageId, CancellationToken stoppingToken)
+    protected override async Task HandleAsync(InboxMessage message)
     {
-        var message = await _context.Set<InboxMessage>().FindAsync([messageId], stoppingToken);
-        if (message == null || message.ProcessedDate != null || message.ParkedAt != null)
-            return;
-        
-        _logger.LogDebug("Processing message {MessageId} {MessageType}: {Content}", messageId, message.Type, message.Content);
-        
         var integrationEvent = MessageContentReader.Read<IIntegrationEvent>(message.Type, message.Content, _typeMapper.GetTypeForMessageWithTypeName);
-        
-        await DispatchIntegrationEventAsync((dynamic)integrationEvent);
-        // one SaveChanges: ProcessedDate together with the internal commands the handlers queued in this scope
-        message.MarkProcessed(_timeProvider.GetUtcNow().UtcDateTime);
-        
-        await _context.SaveChangesAsync(CancellationToken.None);
-        
-        _logger.LogDebug("Processed message {MessageId} {Seconds} s after its event", messageId, (message.ProcessedDate! - message.OccurredOn).Value.TotalSeconds);
+
+        // dynamic calls the method with the type of the event, its handlers are registered for that type
+        await DispatchAsync((dynamic)integrationEvent);
     }
 
-    public async Task RecordFailureAsync(Guid messageId, Exception error, CancellationToken ct)
+    private async Task DispatchAsync<TIntegrationEvent>(TIntegrationEvent integrationEvent) where TIntegrationEvent : IIntegrationEvent
     {
-        var message = await _context.Set<InboxMessage>().FindAsync([messageId], ct);
-        if (message == null || message.ProcessedDate != null || message.ParkedAt != null)
-            return;
-
-        message.RecordFailure(error, _timeProvider.GetUtcNow().UtcDateTime, _options.Retry);
-        await _context.SaveChangesAsync(ct);
-
-        if (message.ParkedAt != null)
-            _logger.LogError(error, "Message {MessageId} {MessageType} failed {Attempts} time(s), it is parked", messageId, message.Type, message.Attempts);
-        else
-            _logger.LogWarning("Message {MessageId} {MessageType} failed {Attempts} time(s), next attempt at {NextAttemptAt:O}", messageId, message.Type, message.Attempts, message.NextAttemptAt);
-    }
-
-    async Task DispatchIntegrationEventAsync<TIntegrationEvent>(TIntegrationEvent integrationEvent) where TIntegrationEvent : IIntegrationEvent
-    {
-        var handlers = _handlersResolver.GetIntegrationEventHandlers<TIntegrationEvent>();
-        foreach (var handler in handlers)
+        foreach (var handler in _handlersResolver.GetIntegrationEventHandlers<TIntegrationEvent>())
             await handler.HandleAsync(integrationEvent);
     }
 }
