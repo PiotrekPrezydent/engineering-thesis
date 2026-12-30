@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="xunit.v3" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="Xunit" />
+        <Using Include="Dara.BuildingBlocks.Domain.Entities" />
+        <Using Include="Dara.BuildingBlocks.Domain.Repositories" />
+        <Using Include="Dara.BuildingBlocks.Domain.Rules" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\src\BuildingBlocks\Dara.BuildingBlocks.Infrastructure\Dara.BuildingBlocks.Infrastructure.csproj" />
+        <ProjectReference Include="..\..\Dara.Testing\Dara.Testing.csproj" />
+    </ItemGroup>
+
+</Project>

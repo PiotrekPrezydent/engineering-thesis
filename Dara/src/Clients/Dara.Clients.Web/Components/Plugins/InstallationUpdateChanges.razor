@@ -1,0 +1,64 @@
+@using System.Text.Json
+
+@* what an update changes for the model: the methods that are new, changed or gone, with the descriptions and flags the
+   consent accepts *@
+<details class="fn-card">
+    <summary>What changes</summary>
+    <div class="fn-body">
+        @if (changed.Count == 0 && removed.Count == 0)
+        {
+            <p class="muted">The methods and their descriptions stay the same.</p>
+        }
+        @foreach (var (method, isNew) in changed)
+        {
+            <div @key="method.Key">
+                <p>
+                    <span class="badge badge-neutral">@(isNew ? "new" : "changed")</span> <code>@method.Key</code>
+                    @(string.IsNullOrWhiteSpace(method.Description) ? "No description." : method.Description)
+                </p>
+                @if (method.Parameters.Count > 0)
+                {
+                    <table class="compact">
+                        <thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>Description</th><th>Configurable</th><th>Hidden</th></tr></thead>
+                        <tbody>
+                            @foreach (var parameter in method.Parameters)
+                            {
+                                <tr>
+                                    <td><code>@parameter.Name</code>@(parameter.IsRequired ? "" : "?")</td>
+                                    <td class="small"><code>@TypeText.Describe(parameter.Type)</code></td>
+                                    <td><code>@parameter.DefaultJson</code></td>
+                                    <td>@parameter.Description</td>
+                                    <td>@(parameter.IsConfigurable ? "yes" : "no")</td>
+                                    <td>@(parameter.IsHidden ? "yes" : "no")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        }
+        @foreach (var key in removed)
+        {
+            <p @key="key"><span class="badge badge-neutral">removed</span> <code>@key</code></p>
+        }
+    </div>
+</details>
+
+@code {
+    // the methods of the target release and the ones after the update
+    [Parameter, EditorRequired] public IReadOnlyList<MethodResponse> Current { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<MethodResponse> Next { get; set; } = [];
+
+    private List<(MethodResponse Method, bool IsNew)> changed = [];
+    private List<string> removed = [];
+
+    protected override void OnParametersSet()
+    {
+        var before = Current.ToDictionary(m => m.Key, Json);
+        changed = Next.Where(m => before.GetValueOrDefault(m.Key) != Json(m)).Select(m => (m, !before.ContainsKey(m.Key))).ToList();
+        removed = before.Keys.Except(Next.Select(m => m.Key)).ToList();
+    }
+
+    // the records hold lists, so they are compared as text
+    private static string Json(MethodResponse method) => JsonSerializer.Serialize(method, PanelJson.Options);
+}

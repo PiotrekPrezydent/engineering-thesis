@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+    <PropertyGroup>
+        <!-- the plugins of Dara/plugins land in Plugins/ of the build (Directory.Build.targets); the server lists them -->
+        <DaraCopyPlugins>true</DaraCopyPlugins>
+    </PropertyGroup>
+
+    <!-- Dara/src/.env (Storage__ApiKeys__0, template Dara/src/.env.example), loaded at startup by Program; only next
+         to the build, a published server gets its secrets where it runs -->
+    <ItemGroup>
+        <None Include="..\..\.env" Link=".env" Condition="Exists('..\..\.env')">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+            <CopyToPublishDirectory>Never</CopyToPublishDirectory>
+        </None>
+    </ItemGroup>
+
+</Project>

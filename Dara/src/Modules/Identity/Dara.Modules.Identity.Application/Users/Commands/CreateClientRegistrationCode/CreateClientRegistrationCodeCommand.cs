@@ -1,0 +1,7 @@
+using Dara.BuildingBlocks.Application.Commands;
+using Dara.Modules.Identity.Application.Results;
+
+namespace Dara.Modules.Identity.Application.Users.Commands.CreateClientRegistrationCode;
+
+// a code for a new client of the account
+public record CreateClientRegistrationCodeCommand(Guid UserId) : ICommand<ClientCode>;

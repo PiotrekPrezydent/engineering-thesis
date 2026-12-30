@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\Dara.BuildingBlocks.Infrastructure\Dara.BuildingBlocks.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\Shared\Dara.Contracts\Dara.Contracts.csproj" />
+    <ProjectReference Include="..\Dara.Modules.Groups.Application\Dara.Modules.Groups.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Google.GenAI" />
+    <PackageReference Include="Microsoft.Extensions.AI" />
+    <PackageReference Include="Microsoft.Extensions.AI.OpenAI" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Dara.Modules.Groups.IntegrationTests" />
+    <InternalsVisibleTo Include="Dara.Database.IntegrationTests" />
+    <InternalsVisibleTo Include="Dara.Api.IntegrationTests" />
+    <InternalsVisibleTo Include="Dara.Modules.Groups.AgentRunTests" />
+    <InternalsVisibleTo Include="Dara.MigrationService" />
+  </ItemGroup>
+
+</Project>

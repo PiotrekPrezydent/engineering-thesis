@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="xunit.v3" />
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    </ItemGroup>
+
+    <!-- plugin .dll files compiled in the test, the same helper as the tests of the plugins module -->
+    <ItemGroup>
+        <Compile Include="..\..\Modules\Plugins\Dara.Modules.Plugins.IntegrationTests\TestAssemblies.cs" LinkBase="Plugins" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="Xunit" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\src\Clients\Dara.Clients.Sdk\Dara.Clients.Sdk.csproj" />
+        <!-- only its executable next to the tests: the app that starts itself again as the process of a plugin -->
+        <ProjectReference Include="..\..\..\src\Clients\Dara.Clients.Cli\Dara.Clients.Cli.csproj" />
+    </ItemGroup>
+
+</Project>

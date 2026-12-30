@@ -1,0 +1,39 @@
+using Dara.Modules.Groups.Application.AgentRuns.Commands.ApproveExecutionPlan;
+using Dara.Modules.Groups.Application.AgentRuns.Commands.RejectExecutionPlan;
+using Dara.Modules.Groups.Domain.AgentRuns.Rules;
+using Dara.Modules.Groups.Integration.AgentRuns;
+using static Dara.Modules.Groups.IntegrationTests.Fakes.ScriptedPlanningChatClient;
+using static Dara.Testing.BusinessRuleAssert;
+
+namespace Dara.Modules.Groups.IntegrationTests;
+
+public class PlanDecisionTests
+{
+    [Fact]
+    public async Task OnlyTheAuthorDecidesAndOnlyOnce()
+    {
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, Calls(("BobLaptop_Camera_TakePhoto", "{}")));
+        var scenario = await PlanningScenario.CreateAsync(host);
+        var runId = await scenario.PlanAsync(host, "take a photo on my laptop");
+
+        await AssertBrokenAsync<OnlyAuthorCanDecideAboutPlanRule>(() => host.ExecuteAsync(new ApproveExecutionPlanCommand(runId, scenario.LaptopId)));
+        await AssertBrokenAsync<OnlyAuthorCanDecideAboutPlanRule>(() => host.ExecuteAsync(new RejectExecutionPlanCommand(runId, scenario.StrangerId)));
+        Assert.Equal("AwaitingApproval", (await PlanningScenario.GetRunAsync(host, runId)).Status);
+
+        await host.ExecuteAsync(new ApproveExecutionPlanCommand(runId, scenario.PhoneId));
+
+        await AssertBrokenAsync<AgentRunMustBeInStatusRule>(() => host.ExecuteAsync(new RejectExecutionPlanCommand(runId, scenario.PhoneId)));
+        Assert.Equal("Executing", (await PlanningScenario.GetRunAsync(host, runId)).Status);
+    }
+
+    [Fact]
+    public async Task FailedGenerationHasNoPlanToApprove()
+    {
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, Throws(new InvalidOperationException("down")));
+        var scenario = await PlanningScenario.CreateAsync(host);
+        var runId = await scenario.StartRunAsync(host, "take a photo");
+        await host.Published.WaitForAsync<ExecutionPlanGenerationFailedIntegrationEvent>(e => e.AgentRunId == runId, "failed plan");
+
+        await AssertBrokenAsync<AgentRunMustBeInStatusRule>(() => host.ExecuteAsync(new ApproveExecutionPlanCommand(runId, scenario.PhoneId)));
+    }
+}

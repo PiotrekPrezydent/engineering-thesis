@@ -1,0 +1,87 @@
+@inject MessagesApi Messages
+
+@* the field under the messages of one channel; a refused message keeps its text, with the reason under the field
+   (in the Agent channel also 409 agent_not_configured or too_many_runs_planning and 429) *@
+<form class="chat-composer" @onsubmit="SendAsync" @onsubmit:preventDefault>
+    <div class="composer-row">
+        <textarea class="input" rows="2" @bind="text" @bind:event="oninput" @onkeydown="KeyDownAsync" disabled="@Disabled"
+                  placeholder="@Placeholder" aria-label="@Placeholder"></textarea>
+        <button type="submit" class="btn btn-primary @(busy ? "is-busy" : "")" disabled="@(Disabled || busy)">Send</button>
+    </div>
+    @if (problem is not null)
+    {
+        <ProblemView Problem="problem" />
+    }
+    else
+    {
+        <p class="help">@Hint Ctrl+Enter sends.</p>
+    }
+</form>
+
+@code {
+    [Parameter, EditorRequired] public Guid GroupId { get; set; }
+    // one of MessageChannels
+    [Parameter, EditorRequired] public string Channel { get; set; } = MessageChannels.Chat;
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback<SendGroupMessageResponse> OnSent { get; set; }
+
+    private string text = "";
+    private bool busy;
+    private ApiProblem? problem;
+
+    private string Placeholder => Channel == MessageChannels.Agent ? "Write a prompt for the agent" : "Write to the members";
+
+    private string Hint => Channel == MessageChannels.Agent
+        ? "A message here is a prompt: it starts an agent run, and you decide on its plan."
+        : "A message here goes to the members only.";
+
+    private async Task KeyDownAsync(KeyboardEventArgs key)
+    {
+        if (key.Key == "Enter" && (key.CtrlKey || key.MetaKey))
+            await SendAsync();
+    }
+
+    private async Task SendAsync()
+    {
+        if (busy || Disabled)
+            return;
+
+        var sent = text;
+        var content = sent.Trim();
+        if (content.Length == 0)
+        {
+            problem = ApiProblem.Local("Write a message first.");
+            return;
+        }
+
+        // no maxlength on the field: it would cut a pasted text without a word
+        if (content.Length > GroupMessageLimits.MaxTextLength)
+        {
+            problem = ApiProblem.Local($"A message can have at most {GroupMessageLimits.MaxTextLength} characters, this one has {content.Length}.");
+            return;
+        }
+
+        busy = true;
+        problem = null;
+        ApiResult<SendGroupMessageResponse> result;
+        try
+        {
+            result = await Messages.SendAsync(GroupId, Channel, content);
+        }
+        finally
+        {
+            busy = false;
+        }
+
+        if (!result.Ok)
+        {
+            problem = result.Problem;
+            return;
+        }
+
+        // what was typed after it while the message was on its way stays in the field
+        if (text.StartsWith(sent, StringComparison.Ordinal))
+            text = text[sent.Length..].TrimStart();
+        await OnSent.InvokeAsync(result.Value);
+    }
+}

@@ -16,6 +16,8 @@
 \usepackage{amsmath}
 \usepackage{amsthm}
 \usepackage[hidelinks]{hyperref}
+% adres nie łamie się zaraz po ,,https:''
+\AtBeginDocument{\def\UrlBigBreaks{}\expandafter\def\expandafter\UrlNoBreaks\expandafter{\UrlNoBreaks\do\:}}
 \usepackage{float}
 \usepackage{listings}
 \usepackage{graphicx}
@@ -23,14 +25,29 @@
 \usepackage{booktabs} % Dla \toprule, \midrule, \bottomrule
 \usepackage{multirow}
 \usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{xltabular}
 \usepackage{amssymb}
-\usepackage{listings}
 \usepackage{xcolor}
 \usepackage{array}
 \usepackage{makecell}
 \usepackage[flushleft]{threeparttable}
 \usepackage[normalem]{ulem}
-\usepackage{lineno}
+
+% duży rysunek może zająć większą część strony z tekstem, osobną stronę dostaje dopiero prawie pełna
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.7}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.8}
+
+% Kroje TeX Gyre (odpowiedniki Times, Helvetica i Courier) mają pełne polskie znaki,
+% dzięki czemu tekst w pliku PDF można poprawnie przeszukiwać i kopiować.
+\usepackage{tgtermes}
+\usepackage{tgheros}
+\usepackage{tgcursor}
+% nazwy z kodu nie są dzielone łącznikiem, bo łącznik wyglądałby jak część nazwy
+\makeatletter\input{t1qcr.fd}\makeatother
+\DeclareFontFamily{T1}{qcr}{\hyphenchar\font=-1}
 % ---------------------------------------------
 
 % --- < bibliografia > ---
@@ -40,13 +57,17 @@
 % ------------------------
 % --- < listingi > ---
 
-% Użyj czcionki kroju Courier.
-\usepackage{courier}
-
-\usepackage{listings}
-\lstloadlanguages{TeX}
 \renewcommand{\lstlistlistingname}{Spis listingów}
 \renewcommand{\lstlistingname}{Listing}
+% nagłówki spisów rysunków, tabel i~listingów takie same jak nagłówki rozdziałów
+% (pakiet tocloft ustawia własne dopiero na początku dokumentu)
+\makeatletter
+\AtBeginDocument{%
+    \renewcommand{\listoffigures}{\chapter*{\listfigurename}\@starttoc{lof}}%
+    \renewcommand{\listoftables}{\chapter*{\listtablename}\@starttoc{lot}}%
+}
+\renewcommand{\lstlistoflistings}{\chapter*{\lstlistlistingname}\@starttoc{lol}}
+\makeatother
 
 
 \lstset{
@@ -69,9 +90,11 @@
            {Ź}{{\'Z}}1
            {Ż}{{\.Z}}1,
 	basicstyle=\footnotesize\ttfamily,
+	columns=fullflexible,                % Znaki kodu bez dodatkowych odstępów
+	keepspaces=true,
 }
 
-% defninicja stylu python
+% styl listingów z kodem
 \lstdefinestyle{mystyle}{
     commentstyle=\color{green},          % Kolor komentarzy
     keywordstyle=\color{blue},           % Kolor słów kluczowych
@@ -86,8 +109,34 @@
     showspaces=false,                    % Nie pokazuj spacji
     showstringspaces=false,              % Nie pokazuj spacji w ciągach znaków
     showtabs=false,                      % Nie pokazuj tabulacji
-    tabsize=2                            % Rozmiar tabulacji
+    tabsize=2,                           % Rozmiar tabulacji
+    captionpos=t,                        % Podpis nad listingiem, tak jak nad tabelą
+    xleftmargin=14pt,                    % Numery linii mieszczą się w polu tekstu
+    aboveskip=\medskipamount,
+    belowskip=\medskipamount
 }
+
+% kod C# systemu
+\lstdefinestyle{csharp}{
+    style=mystyle,
+    language={[Sharp]C},
+    morekeywords={var,record,async,await,init,yield}
+}
+
+% polecenia do przepisania; znak na początku wiersza oznacza dalszą część poprzedniego
+\lstdefinestyle{console}{
+    language={},
+    basicstyle=\ttfamily\footnotesize,
+    numbers=none,
+    breaklines=true,
+    breakatwhitespace=true,
+    breakindent=1.2em,
+    postbreak=\mbox{$\hookrightarrow$\space},
+    xleftmargin=1em,
+    aboveskip=\smallskipamount,
+    belowskip=\smallskipamount
+}
+\lstnewenvironment{polecenie}{\lstset{style=console}}{}
 
 \definecolor{lightgray}{rgb}{0.9,0.9,0.9}
     % \definecolor{blue}{rgb}{0,0,1}
@@ -116,15 +165,16 @@
 \noAlbum{131497}
 
 \titlePL{Projekt i implementacja rozproszonego asystenta AI z modularną architekturą wtyczek}
-\titleEN{}
+% Tytuł angielski: propozycja do uzgodnienia z promotorem.
+\titleEN{Design and Implementation of a Distributed AI Assistant with a Modular Plugin Architecture}
 
 \shorttitlePL{Asystent AI}
-\shorttitleEN{}
+\shorttitleEN{AI Assistant}
 
 \thesistype{Praca inżynierska}
 
 \thesisDone{Praca wykonana pod kierunkiem}
-\supervisor{dr inż. Przemysław Pardel}
+\supervisor{dr. inż. Przemysława Pardela}
 
 \degreeprogramme{Informatyka}
 
@@ -141,6 +191,7 @@
 %---------------------------------------------------------------------------
 \setcounter{secnumdepth}{4}
 \brokenpenalty=10000\relax
+\raggedbottom % niepełna strona nie jest rozciągana odstępami między akapitami
 
 % --------------------------------------------------------------------------
 % główna część pracy
@@ -163,7 +214,6 @@
 \setcounter{tocdepth}{2}
 \tableofcontents
 \clearpage
-\linenumbers
 % dodanie poszczególnych rozdziałów
 \include{chapters/chapter001}
 \include{chapters/chapter002}
@@ -171,41 +221,40 @@
 \include{chapters/chapter004}
 \include{chapters/chapter005}
 \include{chapters/chapter006}
+\include{chapters/ai-use}
 
-% Wyłączenie działania `ulem` na czas bibliografii
-\renewcommand{\emph}[1]{\textit{#1}}
 % Bibliografia
-% Dodanie bibliografi do spisu treści
-\addcontentsline{toc}{section}{\textbf{Bibliografia}}
-\bibliographystyle{plain}
-\bibliography{bibliografia}
-
-
-% Przywrócenie działania `ulem`
-\renewcommand{\emph}[1]{\uline{#1}}
-
 \clearpage
-% Dodanie spisu rysunków do spisu treści
+\phantomsection
+\addcontentsline{toc}{section}{\textbf{Bibliografia}}
+\bibliographystyle{plplain}
+{\raggedright % długie adresy nie rozciągają wierszy
+\bibliography{bibliografia}
+}
+
+% Wykazy: każdy tylko wtedy, gdy praca ma co najmniej 5 elementów danego rodzaju.
+\clearpage
+\phantomsection
 \addcontentsline{toc}{section}{\textbf{Spis rysunków}}
 \listoffigures
-\clearpage
 
-% Dodanie spisu tabel do spisu treści
+\clearpage
+\phantomsection
 \addcontentsline{toc}{section}{\textbf{Spis tabel}}
 \listoftables
-\clearpage
-
 
 \clearpage
-
-% Dodanie spisu tabel do spisu treści
+\phantomsection
 \addcontentsline{toc}{section}{\textbf{Spis listingów}}
 \lstlistoflistings
 \clearpage
 
 \include{chapters/abstract-pl}
 \include{chapters/abstract-en}
-% \appendix
+\appendix
+\include{appendix/user-manual}
+\include{appendix/deployment}
+\include{appendix/test-data}
 \include{appendix/statement-A}
 \include{appendix/statement-B}
 

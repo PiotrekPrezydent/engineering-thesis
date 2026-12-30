@@ -118,21 +118,27 @@
 \centerline{\sffamily Rzesz\'{o}w \@date}
 
 
-\clearpage \titlepage
+% pusta druga strona karty tytułowej
+\clearpage
+\thispagestyle{empty}
+\null
+\clearpage
 
+% karta z~podziękowaniami tylko wtedy, gdy je podano; numery stron odpowiadają kartkom, więc strony nieparzyste są po prawej
+\setcounter{page}{3}
+\ifx\@acknowledgements\@empty\else
+\thispagestyle{empty}
 \vspace*{15cm} \vfill
 \begin{flushright}
     \begin{minipage}[!h]{10cm}
         {\itshape \@acknowledgements}
     \end{minipage}
 \end{flushright}
-
 \clearpage
 \thispagestyle{empty}
-\vspace*{15cm} \vfill
+\null
 \clearpage
-
-\setcounter{page}{5}
+\fi
 
 }
 

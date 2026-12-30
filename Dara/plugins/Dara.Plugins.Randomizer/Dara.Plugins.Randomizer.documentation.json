@@ -1,0 +1,39 @@
+{
+  "methods": [
+    {
+      "methodKey": "Randomizer.RollDice",
+      "description": "Rolls dice written like 2d6+1, returns each roll and the total",
+      "parameters": [
+        { "parameterName": "notation", "description": "Number of dice, d, sides of a die and an optional modifier, for example 3d20-2; up to 20 dice of up to 1000 sides", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "seed", "description": "Fixed seed that repeats every draw for a show; empty draws anew on every call", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "Randomizer.PickRandom",
+      "description": "Picks random items from a comma separated list without repeating",
+      "parameters": [
+        { "parameterName": "options", "description": "Items to pick from, separated by commas, each one once", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "count", "description": "Number of items to pick", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "seed", "description": "Fixed seed that repeats every draw for a show; empty draws anew on every call", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxItems", "description": "Most items in one list", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "Randomizer.SplitIntoTeams",
+      "description": "Splits comma separated names into random teams of equal size",
+      "parameters": [
+        { "parameterName": "names", "description": "Names separated by commas, each one once; when they do not divide evenly some teams have one person more", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "teams", "description": "Number of teams", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "seed", "description": "Fixed seed that repeats every draw for a show; empty draws anew on every call", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxItems", "description": "Most names in one list", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "Randomizer.FlipCoin",
+      "description": "Flips a coin",
+      "parameters": [
+        { "parameterName": "seed", "description": "Fixed seed that repeats every draw for a show; empty draws anew on every call", "isConfigurable": true, "isHidden": true }
+      ]
+    }
+  ]
+}

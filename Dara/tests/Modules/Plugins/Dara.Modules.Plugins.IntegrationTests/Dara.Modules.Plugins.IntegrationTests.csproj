@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="xunit.v3" />
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="Xunit" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\..\src\Modules\Authorization\Dara.Modules.Authorization.Infrastructure\Dara.Modules.Authorization.Infrastructure.csproj" />
+        <ProjectReference Include="..\..\..\..\src\Modules\Plugins\Dara.Modules.Plugins.Infrastructure\Dara.Modules.Plugins.Infrastructure.csproj" />
+        <ProjectReference Include="..\..\..\Dara.Testing\Dara.Testing.csproj" />
+    </ItemGroup>
+
+    <!-- the sample plugins are built and copied next to the tests, which read them as files and never run them -->
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Announcer\Dara.Plugins.Announcer.csproj" />
+        <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Apps\Dara.Plugins.Apps.csproj" />
+        <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Archive\Dara.Plugins.Archive.csproj" />
+        <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Calculator\Dara.Plugins.Calculator.csproj" />
+        <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Calendar\Dara.Plugins.Calendar.csproj" />
+        <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Clock\Dara.Plugins.Clock.csproj" />
+        <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Feeds\Dara.Plugins.Feeds.csproj" />
+        <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Files\Dara.Plugins.Files.csproj" />
+        <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Lights\Dara.Plugins.Lights.csproj" />
+        <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Music\Dara.Plugins.Music.csproj" />
+        <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.NetworkProbe\Dara.Plugins.NetworkProbe.csproj" />
+        <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Notes\Dara.Plugins.Notes.csproj" />
+        <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.QrCode\Dara.Plugins.QrCode.csproj" />
+        <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Randomizer\Dara.Plugins.Randomizer.csproj" />
+        <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.RoomComputer\Dara.Plugins.RoomComputer.csproj" />
+        <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.SystemMonitor\Dara.Plugins.SystemMonitor.csproj" />
+        <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Weather\Dara.Plugins.Weather.csproj" />
+        <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.WebReader\Dara.Plugins.WebReader.csproj" />
+        <ProjectReference Include="..\..\..\..\plugins\Dara.Plugins.Wikipedia\Dara.Plugins.Wikipedia.csproj" />
+    </ItemGroup>
+
+</Project>

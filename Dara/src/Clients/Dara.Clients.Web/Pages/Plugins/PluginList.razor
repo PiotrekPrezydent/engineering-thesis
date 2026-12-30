@@ -1,0 +1,149 @@
+@page "/my/plugins"
+@inherits LiveComponent
+@inject PluginsApi Plugins
+@inject StorageServersApi Servers
+@inject AccessApi Access
+@inject NavigationManager Navigation
+
+@* the plugins the account may read (its own, shared with it, or on a storage server it may read), a filter by server,
+   and the upload of a new plugin to the default server or to a server the account may store plugins on *@
+<PageHeader Title="Plugins" Subtitle="Your plugins, the ones shared with you and the ones on storage servers you may read.">
+    <button type="button" class="btn btn-ghost" @onclick="ReloadAsync">Refresh</button>
+</PageHeader>
+
+@if (loading)
+{
+    <Loading />
+}
+else
+{
+    @if (servers.Count > 1)
+    {
+        <div class="field">
+            <label for="server-filter">Storage server</label>
+            <select id="server-filter" class="input" value="@(Server?.ToString() ?? "")" @onchange="Filter">
+                <option value="">All servers</option>
+                @foreach (var server in servers)
+                {
+                    <option value="@server.Id">@server.Name@(server.IsDefault ? " (default)" : "")</option>
+                }
+            </select>
+        </div>
+    }
+
+    <p class="muted">To add a plugin, upload its .dll file at the bottom of this page. The owner of a storage server adds the files that are already on it on the page of that server, under <a href="/my/storage">Storage</a>.</p>
+
+    <ProblemView Problem="problem" />
+    @if (plugins.Count == 0 && problem is null)
+    {
+        <EmptyState Title="No plugins" Text="Upload a plugin below, or ask its owner to share one with you." />
+    }
+    else if (plugins.Count > 0)
+    {
+        <Card>
+            <table>
+                <thead><tr><th>Name</th><th>Storage server</th><th>Current release</th>@if (Described) { <th>Description</th> }</tr></thead>
+                <tbody>
+                    @foreach (var plugin in plugins)
+                    {
+                        <tr>
+                            <td><a href="/my/plugins/@plugin.Id">@plugin.Name</a></td>
+                            <td><a href="/my/storage/@plugin.ServerId">@plugin.ServerName</a></td>
+                            <td class="tabular">@plugin.CurrentReleaseUploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                            @if (Described)
+                            {
+                                <td class="muted">@plugin.Description</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </Card>
+    }
+
+    <UploadBox Title="Upload plugin" Description="A new plugin from a .dll file. The server checks the file and lists what is wrong with it."
+               Servers="uploadServers" ServerId="Server" ButtonText="Upload plugin" SuccessText="Plugin uploaded." OnUploaded="Uploaded" />
+}
+
+@code {
+    // the filter of the list, also given by the page of a storage server
+    [SupplyParameterFromQuery(Name = "server")] public Guid? Server { get; set; }
+
+    // the name of the module; the contracts carry no constants for it
+    private const string StorageServerResource = "storage_server";
+    private const string StorePlugin = "store_plugin";
+
+    private List<StorageServerResponse> servers = [];
+    // the default server (an upload without a server) and the servers the account may store plugins on
+    private List<StorageServerResponse> uploadServers = [];
+    private List<PluginSummaryResponse> plugins = [];
+    private ApiProblem? problem;
+    private bool loading = true;
+    // a later read wins over an earlier one that answers late, per list
+    private int serverReads;
+    private int reads;
+
+    // the plugins found on a server by a scan have no description
+    private bool Described => plugins.Any(p => !string.IsNullOrWhiteSpace(p.Description));
+
+    protected override async Task OnInitializedAsync()
+    {
+        On<AccessChangedNotification>(_ => Reload(ReloadAsync));
+        OnConnected(() => Reload(ReloadAsync));
+        await LoadServersAsync();
+    }
+
+    protected override Task OnParametersSetAsync() => LoadPluginsAsync();
+
+    private async Task ReloadAsync()
+    {
+        await LoadServersAsync();
+        await LoadPluginsAsync();
+    }
+
+    private async Task LoadServersAsync()
+    {
+        var read = ++serverReads;
+        var result = await Servers.GetListAsync();
+        if (read != serverReads || !result.Ok)
+            return;
+
+        servers = (result.Value ?? []).OrderByDescending(s => s.IsDefault).ThenBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var others = servers.Where(s => !s.IsDefault).ToList();
+        var checks = await Task.WhenAll(others.Select(s => Access.CheckAsync(StorageServerResource, StorePlugin, s.Id)));
+        if (read != serverReads)
+            return;
+        var allowed = others.Where((_, i) => checks[i].Value?.Allowed == true).ToHashSet();
+        uploadServers = servers.Where(s => s.IsDefault || allowed.Contains(s)).ToList();
+    }
+
+    private async Task LoadPluginsAsync()
+    {
+        var read = ++reads;
+        var result = await Plugins.GetListAsync(Server);
+        if (read != reads)
+            return;
+
+        loading = false;
+        problem = result.Problem;
+        if (result.Ok)
+            plugins = (result.Value ?? []).OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    // the filter lives in the address, so a link to the page of a server opens the list of that server
+    private void Filter(ChangeEventArgs args)
+    {
+        var server = Guid.TryParse(args.Value?.ToString(), out var id) ? id : (Guid?)null;
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("server", server));
+    }
+
+    // the new plugin opens on its page; without its id in the answer the list is read again
+    private Task Uploaded(Guid pluginId)
+    {
+        if (pluginId == Guid.Empty)
+            return LoadPluginsAsync();
+
+        Navigation.NavigateTo($"/my/plugins/{pluginId}");
+        return Task.CompletedTask;
+    }
+}

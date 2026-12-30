@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="System.Reflection.MetadataLoadContext" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\Dara.BuildingBlocks.Infrastructure\Dara.BuildingBlocks.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\Shared\Dara.Contracts\Dara.Contracts.csproj" />
+    <ProjectReference Include="..\Dara.Modules.Plugins.Application\Dara.Modules.Plugins.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Dara.Modules.Plugins.IntegrationTests" />
+    <InternalsVisibleTo Include="Dara.Database.IntegrationTests" />
+    <InternalsVisibleTo Include="Dara.MigrationService" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,194 @@
+@inherits LiveComponent
+@inject ToolCallsApi ToolCalls
+@inject AgentRunsApi Runs
+@inject AccountSession Account
+@inject ActingClientState Acting
+
+@* the tool calls of one client, read only: the waiting ones from its inbox and the last ones from the runs it took
+   part in (the steps it executed); there is no route for the calls of an executor *@
+@if (Client.Kind != ClientKinds.PluginHost)
+{
+    <p class="muted">A @Client.Kind client runs no plugins, so no tool call goes to it.</p>
+}
+else if (loading)
+{
+    <Loading Inline="true" Text="Loading the tool calls..." />
+}
+else
+{
+    <ProblemView Problem="problem" />
+    @if (problem is null)
+    {
+        <h3>Waiting</h3>
+        @if (waiting.Count == 0)
+        {
+            <p class="muted">Nothing waits for this client.</p>
+        }
+        else
+        {
+            <table class="compact">
+                <thead><tr><th>Method</th><th>Arguments</th><th>Run</th></tr></thead>
+                <tbody>
+                    @foreach (var call in waiting)
+                    {
+                        <tr @key="call.ToolCallId">
+                            <td><code>@call.MethodKey</code></td>
+                            <td><code class="mono small">@Short(call.ArgumentsJson)</code></td>
+                            <td><a href="/my/runs/@call.AgentRunId">Open</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+
+        <h3>Recent</h3>
+        @if (recent.Count == 0)
+        {
+            <p class="muted">No tool calls in the last runs of its groups.</p>
+        }
+        else
+        {
+            <table class="compact">
+                <thead><tr><th>Run started</th><th>Method</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var item in recent)
+                    {
+                        <tr @key="item.Step.ToolCallId">
+                            <td class="tabular">@item.StartedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                            <td>
+                                <code>@item.Step.MethodKey</code>
+                                @if (!string.IsNullOrWhiteSpace(item.Step.FailureReason))
+                                {
+                                    <div class="help help-error">@item.Step.FailureReason</div>
+                                }
+                            </td>
+                            <td><StatusBadge Status="@item.Step.Status" /></td>
+                            <td class="actions"><a href="/my/runs/@item.AgentRunId">Open run</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public ClientResponse Client { get; set; } = default!;
+    // the X-Act-As of the calls: this client, or ActingClientState.MainClient for the own client of the session
+    [Parameter] public Guid? ActAs { get; set; }
+
+    // runs read for the history: the newest page, and the details only of those with tool calls
+    private const int RunPage = 20;
+    private const int RunDetails = 10;
+
+    private sealed record RecentCall(Guid AgentRunId, DateTime StartedAt, PlanStepResponse Step);
+
+    private List<AssignedToolCallResponse> waiting = [];
+    private List<RecentCall> recent = [];
+    private ApiProblem? problem;
+    // the runs that ended do not change, so they are read once
+    private readonly Dictionary<Guid, AgentRunResponse> endedRuns = [];
+    private bool reloading;
+    private bool loading = true;
+    private Guid loadedId;
+    // a later read wins over an earlier one that answers late
+    private int reads;
+
+    protected override void OnInitialized()
+    {
+        On<ToolCallAssignedNotification>(_ => Touch());
+        On<ToolCallWithdrawnNotification>(_ => Touch());
+        On<AgentRunEndedNotification>(_ => Touch());
+        OnConnected(() => Reload(LoadAsync));
+    }
+
+    // these signals reach only the connection of the client they are for, so the history of another client has nothing new
+    private void Touch()
+    {
+        if (Client.ClientId == (Acting.ActingClientId ?? Account.MainClient?.ClientId))
+            Reload(LoadSoonAsync);
+    }
+
+    // a run sends many signals at once and one read of the history covers them
+    private async Task LoadSoonAsync()
+    {
+        if (reloading)
+            return;
+
+        reloading = true;
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        reloading = false;
+        await LoadAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedId == Client.ClientId)
+            return;
+
+        loadedId = Client.ClientId;
+        loading = true;
+        waiting = [];
+        recent = [];
+        problem = null;
+        endedRuns.Clear();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var read = ++reads;
+        if (Client.Kind == ClientKinds.PluginHost)
+            await ReadAsync(read);
+        if (read == reads)
+            loading = false;
+    }
+
+    private async Task ReadAsync(int read)
+    {
+        var assigned = await ToolCalls.GetAssignedAsync(ActAs);
+        if (read != reads)
+            return;
+        if (!assigned.Ok)
+        {
+            problem = assigned.Problem;
+            return;
+        }
+
+        var page = await Runs.GetPageAsync(limit: RunPage, actAs: ActAs);
+        if (read != reads)
+            return;
+        if (!page.Ok || page.Value is null)
+        {
+            problem = page.Problem;
+            return;
+        }
+
+        var calls = new List<RecentCall>();
+        foreach (var summary in page.Value.Items.Where(r => r.CallCount > 0).Take(RunDetails))
+        {
+            if (!endedRuns.TryGetValue(summary.AgentRunId, out var run))
+            {
+                run = (await Runs.GetAsync(summary.AgentRunId, ActAs)).Value;
+                if (read != reads)
+                    return;
+                if (run is null)
+                    continue;
+                if (run.EndedAt is not null)
+                    endedRuns[run.AgentRunId] = run;
+            }
+
+            calls.AddRange(run.Steps
+                .Where(s => s.ExecutorId == Client.ClientId)
+                .Select(s => new RecentCall(run.AgentRunId, run.StartedAt, s)));
+        }
+
+        problem = null;
+        waiting = assigned.Value ?? [];
+        recent = calls.OrderByDescending(c => c.StartedAt).ThenByDescending(c => c.Step.Number).ToList();
+    }
+
+
+
+    private static string Short(string json) => json.Length <= 80 ? json : json[..77] + "...";
+}

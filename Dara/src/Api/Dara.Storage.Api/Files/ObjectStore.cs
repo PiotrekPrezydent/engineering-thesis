@@ -1,0 +1,164 @@
+using System.Security.Cryptography;
+using Dara.Storage.Api.Configuration;
+
+namespace Dara.Storage.Api.Files;
+
+// the files of the objects on the disk
+public sealed class ObjectStore
+{
+    private const int BufferBytes = 81920;
+
+    private readonly StorageOptions _options;
+
+    // held for every short step on names (open, create, replace, delete, list), never while bytes are read or written:
+    // a replaced object is missing for a moment and an upload needs its folder to stay
+    private readonly Lock _namesLock = new();
+
+    public ObjectStore(StorageOptions options)
+    {
+        _options = options;
+    }
+
+    // null when the names are not safe
+    public string? FindPath(string bucket, string key)
+    {
+        return ObjectNames.ResolvePath(_options.Root, bucket, key);
+    }
+
+    // no folder is an empty list; the files of running uploads are left out
+    public IReadOnlyList<(string Key, string Path)> List(string bucket)
+    {
+        var folder = Path.Combine(_options.Root, bucket);
+        lock (_namesLock)
+        {
+            if (!Directory.Exists(folder))
+                return [];
+
+            return Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+                .Where(path => !ObjectNames.IsTemporary(path))
+                .Select(path => (Path.GetRelativePath(folder, path).Replace(Path.DirectorySeparatorChar, '/'), path))
+                .ToList();
+        }
+    }
+
+    // null when there is no such object
+    public async Task<StoredObject?> OpenAsync(string path, CancellationToken cancellationToken)
+    {
+        FileStream file;
+        lock (_namesLock)
+        {
+            if (!File.Exists(path))
+                return null;
+
+            // without sharing deletes windows refuses to replace or delete an object somebody downloads
+            file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, BufferBytes, useAsync: true);
+        }
+
+        return await StoredObject.ReadAsync(file, cancellationToken);
+    }
+
+    // a and a/b cannot both be objects: on the disk a would be a file and a folder
+    public bool IsTaken(string path)
+    {
+        if (Directory.Exists(path))
+            return true;
+
+        for (var folder = Path.GetDirectoryName(path); folder != null && folder.Length > _options.Root.Length; folder = Path.GetDirectoryName(folder))
+        {
+            if (File.Exists(folder))
+                return true;
+        }
+
+        return false;
+    }
+
+    // sha-256 of the saved bytes; null when the content is over the limit, then nothing is saved. Written aside and then
+    // put in place, so a reader never sees half a file
+    public async Task<byte[]?> SaveAsync(string path, Stream content, CancellationToken cancellationToken)
+    {
+        var temporary = ObjectNames.TemporaryPath(path);
+        try
+        {
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            long total = 0;
+            await using (var file = CreateWithFolder(temporary))
+            {
+                var buffer = new byte[BufferBytes];
+                int read;
+                while ((read = await content.ReadAsync(buffer, cancellationToken)) > 0)
+                {
+                    total += read;
+                    if (total > _options.MaxObjectBytes)
+                        return null;
+
+                    hash.AppendData(buffer, 0, read);
+                    await file.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                }
+            }
+
+            PutInPlace(temporary, path);
+            return hash.GetHashAndReset();
+        }
+        finally
+        {
+            // only there when the upload was refused or cut off
+            DeleteWithEmptyFolder(temporary);
+        }
+    }
+
+    public void Delete(string path)
+    {
+        DeleteWithEmptyFolder(path);
+    }
+
+    // also removes the folder of the last file in it; the folder of the bucket itself stays
+    private void DeleteWithEmptyFolder(string path)
+    {
+        lock (_namesLock)
+        {
+            // the folder of a missing file may be missing too
+            if (File.Exists(path))
+                File.Delete(path);
+
+            var folder = Path.GetDirectoryName(path)!;
+            if (Path.GetDirectoryName(folder) != Path.TrimEndingDirectorySeparator(_options.Root))
+                DeleteWhenEmpty(folder);
+        }
+    }
+
+    // the new file keeps its folder from being removed as empty
+    private FileStream CreateWithFolder(string path)
+    {
+        lock (_namesLock)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            return File.Create(path);
+        }
+    }
+
+    // a replace and not a move: windows refuses a move over a file that is being read, while after a replace the reader
+    // keeps the old content
+    private void PutInPlace(string temporary, string path)
+    {
+        lock (_namesLock)
+        {
+            if (File.Exists(path))
+                File.Replace(temporary, path, destinationBackupFileName: null, ignoreMetadataErrors: true);
+            else
+                File.Move(temporary, path);
+        }
+    }
+
+    // the object is gone already, so a folder that another program holds open just stays
+    private static void DeleteWhenEmpty(string folder)
+    {
+        try
+        {
+            if (Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any())
+                Directory.Delete(folder);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+}

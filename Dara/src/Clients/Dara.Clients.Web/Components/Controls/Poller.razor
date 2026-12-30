@@ -1,0 +1,46 @@
+@implements IAsyncDisposable
+@inject ILogger<Poller> Logger
+
+@code {
+    private readonly CancellationTokenSource cancellation = new();
+    private Task? loop;
+
+    // called every Interval; return true to go on, false to stop for good. Refresh the view inside with
+    // await InvokeAsync(StateHasChanged) (the poller draws nothing itself)
+    [Parameter, EditorRequired] public Func<Task<bool>> OnTick { get; set; } = () => Task.FromResult(false);
+    [Parameter] public TimeSpan Interval { get; set; } = TimeSpan.FromSeconds(2);
+
+    protected override void OnInitialized() => loop = RunAsync(cancellation.Token);
+
+    private async Task RunAsync(CancellationToken token)
+    {
+        using var timer = new PeriodicTimer(Interval);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(token))
+            {
+                try
+                {
+                    if (!await OnTick())
+                        return;
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    // a failed tick must not end the polling; the next tick tries again
+                    Logger.LogWarning("A tick of the poller failed: {Message}", exception.Message);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        cancellation.Cancel();
+        if (loop is not null)
+            await loop;
+        cancellation.Dispose();
+    }
+}

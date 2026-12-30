@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Dara.Clients.Sdk.UnitTests" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\Shared\Dara.Contracts\Dara.Contracts.csproj" />
+    </ItemGroup>
+
+</Project>

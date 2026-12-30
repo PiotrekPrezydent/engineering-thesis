@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="xunit.v3" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="Xunit" />
+    </ItemGroup>
+
+    <!-- the types of the module, the same tests for every module -->
+    <ItemGroup>
+        <Compile Include="..\..\Types\*.cs" Link="Types\%(Filename)%(Extension)" />
+        <Using Include="Dara.Modules.Groups.Domain.Types" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\..\src\Modules\Groups\Dara.Modules.Groups.Domain\Dara.Modules.Groups.Domain.csproj" />
+        <ProjectReference Include="..\..\..\Dara.Testing\Dara.Testing.csproj" />
+    </ItemGroup>
+
+</Project>

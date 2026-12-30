@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\Dara.BuildingBlocks.Application\Dara.BuildingBlocks.Application.csproj" />
+    <ProjectReference Include="..\..\Identity\Dara.Modules.Identity.Integration\Dara.Modules.Identity.Integration.csproj" />
+    <ProjectReference Include="..\..\Plugins\Dara.Modules.Plugins.Integration\Dara.Modules.Plugins.Integration.csproj" />
+    <ProjectReference Include="..\Dara.Modules.Groups.Domain\Dara.Modules.Groups.Domain.csproj" />
+    <ProjectReference Include="..\Dara.Modules.Groups.Integration\Dara.Modules.Groups.Integration.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Dara.Modules.Groups.Infrastructure" />
+    <InternalsVisibleTo Include="Dara.Modules.Groups.IntegrationTests" />
+    <InternalsVisibleTo Include="Dara.Database.IntegrationTests" />
+    <InternalsVisibleTo Include="Dara.Modules.Groups.AgentRunTests" />
+  </ItemGroup>
+
+</Project>

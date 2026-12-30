@@ -1,0 +1,40 @@
+\documentclass[tikz, border=1mm]{standalone}
+\input{figure-style}
+
+\begin{document}
+\begin{tikzpicture}[
+    action/.style={box, fill=white, font=\scriptsize, minimum width=29mm, minimum height=10mm},
+    result/.style={box, font=\scriptsize\bfseries, minimum width=29mm, minimum height=10mm},
+    choice/.style={draw=ink, fill=fillsoft, diamond, aspect=2.1, align=center, inner sep=0.5pt, font=\scriptsize},
+    answer/.style={tag, fill=none}]
+  \node[action] (ask) at (0, 0) {Zapytanie\\do modelu};
+  \node[choice] (any) at (4.2, 0) {Odpowiedź\\zawiera\\wywołania?};
+  \node[action] (check) at (8.4, 0) {Sprawdzenie\\wszystkich wywołań};
+  \node[choice] (valid) at (12.6, 0) {Wszystkie\\poprawne?};
+
+  \node[action] (accept) at (8.4, 1.6) {Dopisanie do planu,\\wynik: \texttt{\{\{result:N\}\}}};
+  \node[action] (reject) at (8.4, 2.9) {Odrzucenie całości,\\wynik: opis błędów};
+
+  \node[choice] (error) at (4.2, -2.6) {Poprzednia\\była\\błędna?};
+  \node[choice] (empty) at (8.4, -2.6) {Plan zawiera\\wywołania?};
+  \node[result] (plan) at (12.6, -2.6) {Plan\\z~szablonem odpowiedzi};
+  \node[result] (text) at (8.4, -4.7) {Odpowiedź\\tekstowa};
+  \node[result] (failure) at (4.2, -4.7) {Nieudane\\przygotowanie planu};
+
+  \draw[flow] (ask) -- (any);
+  \draw[flow] (any) -- node[answer, above] {tak} (check);
+  \draw[flow] (check) -- (valid);
+  \draw[flow] (valid.north) |- node[answer, above, pos=0.7] {tak} (accept);
+  \draw[flow] (valid.east) -- ++(0.35, 0) |- node[answer, above, pos=0.78] {nie} (reject);
+  \draw (reject) -| (0, 1.6);
+  \draw[flow] (accept) -| (ask);
+
+  \draw[flow] (any) -- node[answer, right] {nie} (error);
+  \draw[flow] (error) -- node[answer, above] {nie} (empty);
+  \draw[flow] (error) -- node[answer, right] {tak} (failure);
+  \draw[flow] (empty) -- node[answer, above] {tak} (plan);
+  \draw[flow] (empty) -- node[answer, right] {nie} (text);
+  \draw[dep] (ask) |- (failure);
+  \node[answer, align=left, anchor=west] at (0.05, -1.7) {czwarta odpowiedź\\z~wywołaniami, 60~s\\lub błąd dostawcy};
+\end{tikzpicture}
+\end{document}

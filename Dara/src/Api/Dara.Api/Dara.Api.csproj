@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+    <PropertyGroup>
+        <AllowMissingPrunePackageData>true</AllowMissingPrunePackageData>
+    </PropertyGroup>
+
+    <!-- Dara/src/.env (secrets of a local run of both servers, template Dara/src/.env.example), loaded at startup by DotEnv;
+         only next to the build, a published server gets its secrets where it runs -->
+    <ItemGroup>
+        <None Include="..\..\.env" Link=".env" Condition="Exists('..\..\.env')">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+            <CopyToPublishDirectory>Never</CopyToPublishDirectory>
+        </None>
+    </ItemGroup>
+
+    <!-- manual checks of the routes (Rider, Visual Studio, VS Code REST Client), not part of the build -->
+    <ItemGroup>
+        <None Include="RequestExamples\**\*.http" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    </ItemGroup>
+
+    <!-- Microsoft.IdentityModel.Tokens of JwtBearer still asks for Microsoft.Bcl.Cryptography 10.0.2 with a known vulnerability, so the patched one is set here -->
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Bcl.Cryptography" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\..\Shared\Dara.Contracts\Dara.Contracts.csproj" />
+      <ProjectReference Include="..\..\BuildingBlocks\Dara.BuildingBlocks.Infrastructure\Dara.BuildingBlocks.Infrastructure.csproj" />
+      <ProjectReference Include="..\..\Modules\Identity\Dara.Modules.Identity.Application\Dara.Modules.Identity.Application.csproj" />
+      <ProjectReference Include="..\..\Modules\Identity\Dara.Modules.Identity.Infrastructure\Dara.Modules.Identity.Infrastructure.csproj" />
+      <ProjectReference Include="..\..\Modules\Identity\Dara.Modules.Identity.Integration\Dara.Modules.Identity.Integration.csproj" />
+      <ProjectReference Include="..\..\Modules\Authorization\Dara.Modules.Authorization.Infrastructure\Dara.Modules.Authorization.Infrastructure.csproj" />
+      <ProjectReference Include="..\..\Modules\Authorization\Dara.Modules.Authorization.Integration\Dara.Modules.Authorization.Integration.csproj" />
+      <ProjectReference Include="..\..\Modules\Groups\Dara.Modules.Groups.Application\Dara.Modules.Groups.Application.csproj" />
+      <ProjectReference Include="..\..\Modules\Groups\Dara.Modules.Groups.Infrastructure\Dara.Modules.Groups.Infrastructure.csproj" />
+      <ProjectReference Include="..\..\Modules\Groups\Dara.Modules.Groups.Integration\Dara.Modules.Groups.Integration.csproj" />
+      <ProjectReference Include="..\..\Modules\Plugins\Dara.Modules.Plugins.Application\Dara.Modules.Plugins.Application.csproj" />
+      <ProjectReference Include="..\..\Modules\Plugins\Dara.Modules.Plugins.Infrastructure\Dara.Modules.Plugins.Infrastructure.csproj" />
+      <ProjectReference Include="..\..\Modules\Plugins\Dara.Modules.Plugins.Integration\Dara.Modules.Plugins.Integration.csproj" />
+    </ItemGroup>
+
+    <!-- only the static web assets of the panel, not its webassembly assemblies -->
+    <ItemGroup>
+      <ProjectReference Include="..\..\Clients\Dara.Clients.Web\Dara.Clients.Web.csproj" ReferenceOutputAssembly="false" />
+    </ItemGroup>
+
+</Project>

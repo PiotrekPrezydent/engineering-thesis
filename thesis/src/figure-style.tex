@@ -1,0 +1,40 @@
+% Wspólny wygląd rysunków z katalogu src.
+% Rysunek kompiluje się w tym katalogu poleceniem: pdflatex <nazwa>.tex
+% Gotowy plik <nazwa>.pdf należy skopiować do katalogu figures.
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[polish]{babel}
+\usepackage{tgheros}
+\usepackage{tgcursor}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{array}
+\usetikzlibrary{arrows.meta, positioning, calc, fit, backgrounds, shapes.multipart, shapes.geometric}
+
+\definecolor{ink}{RGB}{45, 55, 65}
+\definecolor{fillmain}{RGB}{221, 231, 240}
+\definecolor{fillsoft}{RGB}{243, 246, 249}
+
+\tikzset{
+  every picture/.style={line width=0.5pt, draw=ink, font=\footnotesize},
+  box/.style={draw=ink, fill=fillmain, rounded corners=1.5pt, align=center, inner sep=5pt},
+  soft/.style={box, fill=fillsoft},
+  frame/.style={draw=ink, fill=fillsoft, rounded corners=2pt, inner sep=7pt},
+  flow/.style={draw=ink, -{Stealth[length=5pt]}},
+  both/.style={draw=ink, {Stealth[length=5pt]}-{Stealth[length=5pt]}},
+  dep/.style={draw=ink, dashed, -{Straight Barb[length=4pt]}},
+  tag/.style={font=\scriptsize, align=center, inner sep=1.5pt, fill=white},
+  % tabela bazy danych: nagłówek z nazwą i lista kolumn
+  entity/.style={rectangle split, rectangle split parts=2, rectangle split part fill={fillmain, white}, rectangle split part align={center, left},
+    draw=ink, inner xsep=4pt, inner ysep=3pt, font=\scriptsize},
+  % końce relacji: jeden rekord, zero lub jeden rekord, zero lub wiele rekordów
+  one/.tip={Bar[sep=2.5pt, width=6pt] Bar[width=6pt]},
+  opt/.tip={Circle[open, length=4pt] Bar[sep=2.5pt, width=6pt]},
+  many/.tip={Circle[open, length=4pt] Straight Barb[reversed, length=5pt, width=7pt]},
+  key/.style={draw=ink},
+  ref/.style={draw=ink, dashed},
+}
+
+% \entity{węzeł}{opcje położenia}{nazwa tabeli}{wiersze: oznaczenie & kolumna \\}
+\newcommand{\entity}[4]{%
+  \node[entity, #2] (#1) {\textbf{#3}\nodepart{two}%
+    \begin{tabular}{@{}>{\bfseries\tiny}l@{\hspace{3pt}}l@{}}#4\end{tabular}};}

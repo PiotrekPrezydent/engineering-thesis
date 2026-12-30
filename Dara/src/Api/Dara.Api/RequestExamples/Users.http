@@ -1,0 +1,11 @@
+# manual checks of the accounts the acting client may see: its own and those that gave it a relation; sign in the
+# panel first (Auth.http), the https profile of the api; only a view, a change of another account goes through the
+# ordinary routes with X-Act-As
+@host = https://localhost:7105
+@userId = paste-a-user-id
+
+### the accounts with get_user, as user id and login
+GET {{host}}/users
+
+### one account with its clients that are not revoked; an account the caller may not see: 404
+GET {{host}}/users/{{userId}}

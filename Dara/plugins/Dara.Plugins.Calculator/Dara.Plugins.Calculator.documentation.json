@@ -1,0 +1,23 @@
+{
+  "methods": [
+    {
+      "methodKey": "Calculator.Evaluate",
+      "description": "Calculates an arithmetic expression, for example (2+3)*sqrt(16)",
+      "parameters": [
+        { "parameterName": "expression", "description": "Expression with numbers, + - * / % ^, brackets, sqrt, abs, round, sin, cos, tan (radians), log (base 10), ln and the constants pi and e; a dot is the decimal point", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "decimals", "description": "Decimal places of the result", "isConfigurable": true, "isHidden": false },
+        { "parameterName": "maxExpressionLength", "description": "Longest expression the plugin reads, in characters", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "Calculator.ConvertUnit",
+      "description": "Converts a value between units of the same kind",
+      "parameters": [
+        { "parameterName": "value", "description": "Value in the source unit", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "from", "description": "Source unit: length, mass, volume (US gallon and cup), temperature, time or data (1024 bytes in a kilobyte)", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "to", "description": "Target unit of the same kind as the source unit", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "decimals", "description": "Decimal places of the result", "isConfigurable": true, "isHidden": false }
+      ]
+    }
+  ]
+}

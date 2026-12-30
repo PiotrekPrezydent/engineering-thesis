@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="xunit.v3" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="Xunit" />
+    </ItemGroup>
+
+    <!-- the migrations and, through them, every module -->
+    <ItemGroup>
+        <ProjectReference Include="..\..\Dara.Testing\Dara.Testing.csproj" />
+        <ProjectReference Include="..\..\..\tools\Dara.MigrationService\Dara.MigrationService.csproj" />
+    </ItemGroup>
+
+    <!-- the migration service copies the .env files of the developer next to itself and to every project that references it;
+         the tests must neither read nor keep them -->
+    <Target Name="SkipEnvFile" BeforeTargets="_CopyOutOfDateSourceItemsToOutputDirectory;_CopyOutOfDateSourceItemsToOutputDirectoryAlways">
+        <ItemGroup>
+            <_SourceItemsToCopyToOutputDirectory Remove="@(_SourceItemsToCopyToOutputDirectory)" Condition="'%(Filename)%(Extension)' == '.env'" />
+            <_SourceItemsToCopyToOutputDirectoryAlways Remove="@(_SourceItemsToCopyToOutputDirectoryAlways)" Condition="'%(Filename)%(Extension)' == '.env'" />
+        </ItemGroup>
+    </Target>
+
+</Project>

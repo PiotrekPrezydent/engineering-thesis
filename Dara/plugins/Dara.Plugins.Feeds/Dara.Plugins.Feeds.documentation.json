@@ -1,0 +1,36 @@
+{
+  "methods": [
+    {
+      "methodKey": "Feeds.ListFeeds",
+      "description": "Names of the news feeds configured on this device",
+      "parameters": [
+        { "parameterName": "feeds", "description": "Feeds of this device as name=address pairs separated by semicolons, for example news=https://a/rss;tech=https://b/atom; empty means no feeds; the hosts of these addresses are the only hosts the plugin reaches", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "Feeds.GetHeadlines",
+      "description": "Newest headlines of a feed with links",
+      "parameters": [
+        { "parameterName": "feed", "description": "Name of the feed, as listed by ListFeeds", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "count", "description": "How many headlines to return, newest first", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "sinceHours", "description": "Only headlines published in this many last hours, empty for any time", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "feeds", "description": "Feeds of this device as name=address pairs separated by semicolons; empty means no feeds", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxItems", "description": "Most headlines in a result, a larger count is shortened to it", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxDownloadKilobytes", "description": "Largest feed to download in kilobytes, a larger feed is refused", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "timeoutSeconds", "description": "Seconds to wait for a feed", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "Feeds.SearchFeeds",
+      "description": "Headlines of every feed that mention the words",
+      "parameters": [
+        { "parameterName": "query", "description": "Words to look for, all of them must be in the title or the summary, without regard to case", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "count", "description": "How many headlines to return, newest first", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "feeds", "description": "Feeds of this device as name=address pairs separated by semicolons; empty means no feeds", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxItems", "description": "Most headlines in a result, a larger count is shortened to it", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxDownloadKilobytes", "description": "Largest feed to download in kilobytes, a larger feed is refused", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "timeoutSeconds", "description": "Seconds to wait for a feed", "isConfigurable": true, "isHidden": true }
+      ]
+    }
+  ]
+}

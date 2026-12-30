@@ -1,0 +1,133 @@
+@page "/my/clients"
+@inherits LiveComponent
+@inject ClientsApi Clients
+@inject NavigationManager Navigation
+
+<PageHeader Title="Clients" Subtitle="The apps that use your account: this panel is the main client, devices that run plugins are PluginHost.">
+    <button type="button" class="btn btn-ghost" @onclick="LoadAsync">Refresh</button>
+    <button type="button" class="btn btn-primary @(adding ? "is-busy" : "")" disabled="@adding" @onclick="AddAsync">Add client</button>
+</PageHeader>
+
+<ProblemView Problem="addProblem" />
+@if (code is not null)
+{
+    <Card Title="Registration code">
+        <p>Type this code in the Dara app of the new device. It works once; the device gives its own name and type.</p>
+        @* a new code starts a new countdown *@
+        <CodeBox @key="code.Code" Code="code">
+            <p class="muted small">
+                In the Dara console of the device type <code>register @(code.Code)</code>.
+            </p>
+        </CodeBox>
+        <div><button type="button" class="btn btn-ghost btn-small" @onclick="() => code = null">Close</button></div>
+    </Card>
+}
+
+@if (loading)
+{
+    <Loading />
+}
+else
+{
+    <ProblemView Problem="problem" />
+    @if (clients.Count == 0 && problem is null)
+    {
+        <EmptyState Title="No clients" Text="Add a client to get a registration code for the device." />
+    }
+    else if (clients.Count > 0)
+    {
+        <Card>
+            <div class="row-between">
+                <span class="muted small">@clients.Count(c => !c.IsRevoked) live, @clients.Count(c => c.IsRevoked) revoked</span>
+                <Toggle Value="showRevoked" ValueChanged="ShowRevoked" Label="Show revoked" />
+            </div>
+            <table>
+                <thead><tr><th>Name</th><th>Kind</th><th>Device</th><th>State</th><th>Registered</th></tr></thead>
+                <tbody>
+                    @foreach (var client in Shown)
+                    {
+                        <tr @key="client.ClientId" class="row-link" @onclick="() => Open(client.ClientId)">
+                            <td>
+                                <a href="/my/clients/@client.ClientId" @onclick:stopPropagation>@client.Name</a>
+                                @if (client.IsMain)
+                                {
+                                    <span class="badge badge-accent badge-after">main</span>
+                                }
+                            </td>
+                            <td>@client.Kind</td>
+                            <td>@client.ClientDeviceType</td>
+                            <td><StatusBadge Connected="client.IsConnected" Revoked="client.IsRevoked" /></td>
+                            <td class="tabular">@client.RegisteredAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </Card>
+    }
+
+    <Card Title="Act as a client">
+        <p class="muted">The whole panel then works as the chosen client: its groups, its chat and its plugins. The server may refuse it.</p>
+        <ActingClientPicker Label="Client" />
+    </Card>
+}
+
+@code {
+    private List<ClientResponse> clients = [];
+    private ApiProblem? problem;
+    private ApiProblem? addProblem;
+    private ClientCodeResponse? code;
+    private bool loading = true;
+    private bool adding;
+    private bool showRevoked;
+    // a later read wins over an earlier one that answers late
+    private int reads;
+
+    private IEnumerable<ClientResponse> Shown => clients
+        .Where(c => showRevoked || !c.IsRevoked)
+        .OrderByDescending(c => c.IsMain)
+        .ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase);
+
+    protected override async Task OnInitializedAsync()
+    {
+        On<ClientRegisteredNotification>(_ => Reload(LoadAsync));
+        On<ClientRenamedNotification>(_ => Reload(LoadAsync));
+        On<ClientRevokedNotification>(_ => Reload(LoadAsync));
+        OnConnected(() => Reload(LoadAsync));
+        await LoadAsync();
+        loading = false;
+    }
+
+    private void Open(Guid id) => Navigation.NavigateTo("/my/clients/" + id);
+
+    // all clients, the revoked ones only shown on demand
+    private async Task LoadAsync()
+    {
+        var read = ++reads;
+        var result = await Clients.GetListAsync(includeRevoked: true);
+        if (read != reads)
+            return;
+
+        problem = result.Problem;
+        if (result.Ok)
+            clients = result.Value ?? [];
+    }
+
+
+    private void ShowRevoked(bool value) => showRevoked = value;
+
+    private async Task AddAsync()
+    {
+        adding = true;
+        addProblem = null;
+        try
+        {
+            var result = await Clients.CreateRegistrationCodeAsync();
+            addProblem = result.Problem;
+            code = result.Value;
+        }
+        finally
+        {
+            adding = false;
+        }
+    }
+}

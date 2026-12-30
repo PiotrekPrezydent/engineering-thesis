@@ -1,0 +1,52 @@
+{
+  "methods": [
+    {
+      "methodKey": "Notes.AddNote",
+      "description": "Saves a new note with comma separated tags; fails when a note with this title exists",
+      "parameters": [
+        { "parameterName": "title", "description": "Title of the note, one line", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "text", "description": "Text of the note, Markdown allowed", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "tags", "description": "Tags separated by commas, for example shopping, home", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "notesFolder", "description": "The only folder the plugin keeps notes in; empty is the data folder of the plugin, a relative folder lies in it", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxNoteKilobytes", "description": "Largest note the plugin writes, in kilobytes", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "Notes.AppendToNote",
+      "description": "Adds text at the end of a note, creating the note when it does not exist",
+      "parameters": [
+        { "parameterName": "title", "description": "Title of the note", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "text", "description": "Text added on a new line at the end of the note", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "notesFolder", "description": "The only folder the plugin keeps notes in; empty is the data folder of the plugin, a relative folder lies in it", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxNoteKilobytes", "description": "Largest note the plugin writes, in kilobytes, with the added text", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "Notes.ReadNote",
+      "description": "Reads a note with its tags",
+      "parameters": [
+        { "parameterName": "title", "description": "Title of the note", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "notesFolder", "description": "The only folder the plugin keeps notes in; empty is the data folder of the plugin, a relative folder lies in it", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "Notes.SearchNotes",
+      "description": "Finds notes containing the words, one line per note with a fragment",
+      "parameters": [
+        { "parameterName": "query", "description": "Words that must all appear in the title, the tags or the text, in any letter case", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "tag", "description": "Only notes with this tag; empty is every note", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "notesFolder", "description": "The only folder the plugin keeps notes in; empty is the data folder of the plugin, a relative folder lies in it", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxResults", "description": "Most notes in one result", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "Notes.ListNotes",
+      "description": "Lists note titles, newest first, optionally only with a tag",
+      "parameters": [
+        { "parameterName": "tag", "description": "Only notes with this tag; empty is every note", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "notesFolder", "description": "The only folder the plugin keeps notes in; empty is the data folder of the plugin, a relative folder lies in it", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "maxResults", "description": "Most titles in one result", "isConfigurable": true, "isHidden": true }
+      ]
+    }
+  ]
+}

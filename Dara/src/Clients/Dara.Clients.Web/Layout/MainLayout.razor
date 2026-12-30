@@ -1,0 +1,158 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject AccountSession Account
+@inject ActingClientState Acting
+@inject PanelHub Hub
+@inject CrumbNames Names
+@inject NavigationManager Navigation
+
+@if (!Account.Loaded)
+{
+    <div class="auth-screen"><Loading Text="Starting Dara" /></div>
+}
+else if (Account.Current is null)
+{
+    // signed out: the start page shows the login card in place, any other page was sent to /login
+    @if (AppNav.Segments(Navigation).Length == 0)
+    {
+        <div class="auth-screen"><LoginForm /></div>
+    }
+}
+else
+{
+    <CascadingValue Value="this" IsFixed="true">
+        <div class="shell @(wide ? "is-wide" : "")">
+            <AppNav />
+            <div class="main">
+                <header>
+                    <div class="topbar">
+                        <nav class="breadcrumb" aria-label="Breadcrumb">
+                            @foreach (var crumb in Crumbs())
+                            {
+                                <span class="@(crumb.Last ? "crumb-current" : "crumb")">
+                                    @if (crumb.Href is not null)
+                                    {
+                                        <a class="@(crumb.IsId ? "crumb-id" : null)" href="@crumb.Href">@crumb.Text</a>
+                                    }
+                                    else
+                                    {
+                                        <span class="@(crumb.IsId ? "crumb-id" : null)">@crumb.Text</span>
+                                    }
+                                </span>
+                            }
+                        </nav>
+                        <div class="topbar-end"><HubStatusIndicator /></div>
+                    </div>
+                    <ActingClientBar />
+                </header>
+                <main class="content">@Body</main>
+            </div>
+        </div>
+    </CascadingValue>
+}
+<Toasts />
+
+@code {
+    private bool wide;
+    // the account is loaded and the acting client of the tab restored
+    private bool started;
+
+    private sealed record Crumb(string Text, string? Href, bool IsId, bool Last);
+
+    // the chat asks for the whole area under the top bar (three columns) and gives it back when it closes:
+    // [CascadingParameter] MainLayout, SetWide(true) on start, SetWide(false) on dispose
+    public void SetWide(bool value)
+    {
+        if (wide == value)
+            return;
+
+        wide = value;
+        StateHasChanged();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Account.Changed += OnChanged;
+        Navigation.LocationChanged += OnLocationChanged;
+        Names.Changed += OnNamesChanged;
+        await Account.EnsureLoadedAsync();
+        // the acting client of this tab first, so the first connection of the hub already carries its actAs
+        if (Account.Current is not null)
+            await Acting.RestoreAsync();
+        started = true;
+        StartHub();
+        Guard();
+    }
+
+    private void OnChanged()
+    {
+        StartHub();
+        Guard();
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    // the hub runs while signed in (after the restore of the acting client); AccountSession stops it on the sign-out,
+    // a second start does nothing
+    private void StartHub()
+    {
+        if (started && Account.Current is not null)
+            Hub.Start();
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        Guard();
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void OnNamesChanged() => _ = InvokeAsync(StateHasChanged);
+
+    // every page except Login needs an account; the start page shows the login card itself
+    private void Guard()
+    {
+        if (!Account.Loaded || Account.Current is not null)
+            return;
+
+        var relative = "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
+        var path = relative.Split('?', '#')[0].TrimEnd('/');
+        if (path.Length == 0 || path == "/login")
+            return;
+
+        Navigation.NavigateTo($"login?return={Uri.EscapeDataString(relative)}", replace: true);
+    }
+
+    // the area of the navigation, then one crumb per segment; an area and an id link to their page, other words
+    // (settings, plugins of a client) are the page itself or have no page of their own; an id shows the name its page
+    // told, else its first eight characters
+    private IEnumerable<Crumb> Crumbs()
+    {
+        var segments = AppNav.Segments(Navigation);
+        var area = AppNav.AreaOf(segments);
+        if (segments.Length == 0)
+        {
+            yield return new Crumb(area!.Label, null, false, true);
+            yield break;
+        }
+
+        var href = "/my";
+        for (var i = 0; i < segments.Length; i++)
+        {
+            var segment = segments[i];
+            href += "/" + segment;
+            var last = i == segments.Length - 1;
+            var isArea = i == 0 && area?.Segment == segment;
+            var isId = Guid.TryParse(segment, out var id);
+            var name = isId ? Names.Of(id) : null;
+            var word = isArea ? area!.Label : char.ToUpperInvariant(segment[0]) + segment[1..];
+            var text = name ?? (isId ? segment[..8] : word);
+            yield return new Crumb(text, !last && (isArea || isId) ? href : null, isId && name is null, last);
+        }
+    }
+
+    public void Dispose()
+    {
+        Account.Changed -= OnChanged;
+        Navigation.LocationChanged -= OnLocationChanged;
+        Names.Changed -= OnNamesChanged;
+    }
+}

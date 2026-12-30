@@ -1,0 +1,343 @@
+@page "/my/clients/{ClientId:guid}"
+@inherits LiveComponent
+@inject ClientsApi Clients
+@inject GroupsApi Groups
+@inject InstallationsApi Installations
+@inject AccountSession Account
+@inject ActingClientState Acting
+@inject ToastService Toasts
+@inject CrumbNames Names
+
+@* the third step of the owner's view: one client of the account. The account routes give its name, state, codes and
+   revocation; its groups, installations and tool calls are the client's own resources, read with X-Act-As of this
+   client *@
+@if (loading)
+{
+    <Loading />
+}
+else if (client is null)
+{
+    <PageHeader Title="Client" />
+    <ProblemView Problem="problem" />
+    <p><a class="btn btn-secondary" href="/my/clients">Back to the clients</a></p>
+}
+else
+{
+    <PageHeader Title="@client.Name" Subtitle="@Subtitle">
+        @if (client.IsMain)
+        {
+            <span class="badge badge-accent">main</span>
+        }
+        @if (client.IsRevoked)
+        {
+            <span class="badge badge-danger">revoked</span>
+        }
+        @if (CanControl)
+        {
+            @if (Acting.ActingClientId == client.ClientId)
+            {
+                <button type="button" class="btn btn-secondary" @onclick="Acting.Reset">Stop acting as this client</button>
+            }
+            else
+            {
+                <button type="button" class="btn btn-primary @(acting ? "is-busy" : "")" disabled="@acting" @onclick="ControlAsync">Control this client</button>
+            }
+        }
+    </PageHeader>
+
+    <ProblemView Problem="controlProblem" />
+    @if (client.IsRevoked)
+    {
+        <div class="problem">This client was revoked: it cannot sign in, and nothing of it can change.</div>
+    }
+
+    <Card Title="Connection">
+        <ConnectionStatus ClientId="client.ClientId" />
+    </Card>
+
+    <div class="split">
+        <Card Title="Plugins">
+            @if (client.Kind != ClientKinds.PluginHost)
+            {
+                <p class="muted">A @client.Kind client only uses the api: it installs no plugins.</p>
+            }
+            else if (installationsProblem is not null)
+            {
+                <ProblemView Problem="installationsProblem" />
+            }
+            else
+            {
+                <p>@InstallationsText</p>
+                @if (installations.Any(i => !string.IsNullOrWhiteSpace(i.FailureReason)))
+                {
+                    <p class="help help-error">@installations.Count(i => !string.IsNullOrWhiteSpace(i.FailureReason)) failed to install.</p>
+                }
+            }
+            <div><a class="btn btn-secondary btn-small" href="/my/clients/@client.ClientId/plugins">Plugins of this client</a></div>
+        </Card>
+
+        <Card Title="Groups">
+            @if (groupsProblem is not null)
+            {
+                <ProblemView Problem="groupsProblem" />
+            }
+            else if (groups.Count == 0)
+            {
+                <p class="muted">This client is in no group.</p>
+            }
+            else
+            {
+                <ul class="plain-list">
+                    @foreach (var group in groups)
+                    {
+                        <li @key="group.GroupId">
+                            @if (CanOpenChat)
+                            {
+                                <a href="/my/groups/@group.GroupId">@group.Name</a>
+                            }
+                            else
+                            {
+                                @group.Name
+                            }
+                            <span class="muted small">@GroupFacts(group)</span>
+                        </li>
+                    }
+                </ul>
+            }
+        </Card>
+    </div>
+
+    <Card Title="Tool calls">
+        <ToolCallHistory Client="client" ActAs="ActAsThis" />
+    </Card>
+
+    @if (!client.IsRevoked)
+    {
+        <Section Title="Name" SaveLabel="Rename" OnSave="RenameAsync" OnReload="LoadClientAsync">
+            <div class="field">
+                <label for="client-name">Name</label>
+                <input id="client-name" class="input" @bind="name" @bind:event="oninput" />
+            </div>
+        </Section>
+
+        @if (client.IsMain)
+        {
+            <Card Title="Login code">
+                <p class="muted">The main client is this panel: it signs in with the password of the account.</p>
+            </Card>
+        }
+        else
+        {
+            <Section @ref="codeSection" Title="Login code" Description="A code that signs this client in again in a new copy of its app. It works once.">
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" @onclick="IssueCodeAsync">Create login code</button>
+                </div>
+                @if (code is not null)
+                {
+                    @* a new code starts a new countdown *@
+                    <CodeBox @key="code.Code" Code="code">
+                        <p class="muted small">
+                            In the Dara console of the device type <code>login @(code.Code)</code>.
+                        </p>
+                    </CodeBox>
+                }
+            </Section>
+
+            <Section @ref="revokeSection" Title="Revoke" OnReload="LoadClientAsync"
+                     Description="Revoking cannot be undone: the app of the client is disconnected and cannot sign in again.">
+                @if (OwnedGroups.Length > 0)
+                {
+                    <div class="problem">
+                        This client owns @OwnedGroups. After the revocation nobody can manage such a group: change its agent, remove
+                        a member, make a join code or delete it. Delete it first, acting as this client.
+                    </div>
+                }
+                <div>
+                    <ConfirmButton Text="Revoke client" ConfirmText="Yes, revoke" Question="Revoke this client for good?" OnConfirm="RevokeAsync" />
+                </div>
+            </Section>
+        }
+    }
+}
+
+@code {
+    [Parameter] public Guid ClientId { get; set; }
+
+    private ClientResponse? client;
+    private List<GroupSummaryResponse> groups = [];
+    private List<InstallationResponse> installations = [];
+    private ApiProblem? problem;
+    private ApiProblem? controlProblem;
+    private ApiProblem? groupsProblem;
+    private ApiProblem? installationsProblem;
+    private ClientCodeResponse? code;
+    private Section? codeSection;
+    private Section? revokeSection;
+    private string name = "";
+    private bool loading = true;
+    private bool acting;
+    private Guid loadedId;
+    // a later read wins over an earlier one that answers late: the whole page, the client, its groups and installations
+    private int loads;
+    private int clientReads;
+    private int resourceReads;
+
+    // the own client of the session goes without the header, any other with its id
+    private bool IsPanelClient => client is not null && client.ClientId == Account.MainClient?.ClientId;
+    private Guid ActAsThis => IsPanelClient ? ActingClientState.MainClient : ClientId;
+    // the whole panel may act for a live client that is not the main one
+    private bool CanControl => client is { IsMain: false, IsRevoked: false };
+    // the chat of a group opens for the client the panel is now
+    private bool CanOpenChat => Acting.ActingClientId is { } actingId ? actingId == ClientId : IsPanelClient;
+
+    private static string GroupFacts(GroupSummaryResponse group) =>
+        (group.MemberCount == 1 ? "1 member" : $"{group.MemberCount} members") + (group.IsOwner ? ", owner" : "");
+
+    private string Subtitle => $"{client!.Kind}, {client.ClientDeviceType}, registered {client.RegisteredAt.ToLocalTime():yyyy-MM-dd HH:mm}"
+        + (client.RevokedAt is { } revoked ? $", revoked {revoked.ToLocalTime():yyyy-MM-dd HH:mm}" : "");
+
+    private string InstallationsText => installations.Count switch
+    {
+        0 => "No plugin installed.",
+        1 => "1 plugin installed.",
+        var count => $"{count} plugins installed."
+    };
+
+    // the owner of a group is one client, and nobody takes the group over when that client is gone
+    private string OwnedGroups => string.Join(", ", groups.Where(g => g.IsOwner).Select(g => g.Name));
+
+    protected override void OnInitialized()
+    {
+        On<ClientRenamedNotification>(signal => Touch(signal.ClientId, LoadClientAsync));
+        On<ClientRevokedNotification>(signal => Touch(signal.ClientId, LoadClientAsync));
+        On<ClientPluginsChangedNotification>(signal => Touch(signal.ClientId, LoadResourcesAsync));
+        On<GroupMembersChangedNotification>(signal => Touch(signal.MemberId, LoadResourcesAsync));
+        OnConnected(() => Reload(LoadAsync));
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedId == ClientId && client is not null)
+            return;
+
+        loadedId = ClientId;
+        loading = true;
+        client = null;
+        groups = [];
+        installations = [];
+        code = null;
+        controlProblem = null;
+        resourceReads++;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var load = ++loads;
+        await LoadClientAsync();
+        if (load != loads)
+            return;
+        if (client is not null)
+            await LoadResourcesAsync();
+        if (load == loads)
+            loading = false;
+    }
+
+    private async Task LoadClientAsync()
+    {
+        var read = ++clientReads;
+        var result = await Clients.FindAsync(ClientId);
+        if (read != clientReads)
+            return;
+
+        problem = result.Problem;
+        if (!result.Ok)
+        {
+            if (result.Problem!.IsGone)
+                client = null;
+            return;
+        }
+
+        // the name field keeps what is typed until the name changes on the server
+        if (result.Value!.Name != client?.Name)
+            name = result.Value.Name;
+        client = result.Value;
+        Names.Set(ClientId, client.Name);
+    }
+
+    // the groups and the installations of this client; a refusal of the server is one sentence in place of the list
+    private async Task LoadResourcesAsync()
+    {
+        var read = ++resourceReads;
+        var groupResult = await Groups.GetListAsync(ActAsThis);
+        if (read != resourceReads)
+            return;
+        groupsProblem = groupResult.Problem;
+        groups = groupResult.Value ?? [];
+
+        if (client?.Kind != ClientKinds.PluginHost)
+            return;
+
+        var installationResult = await Installations.GetListAsync(ActAsThis);
+        if (read != resourceReads)
+            return;
+        installationsProblem = installationResult.Problem;
+        installations = installationResult.Value ?? [];
+    }
+
+    // a part of the page after a signal of this client; during the first read the whole page again
+    private void Touch(Guid clientId, Func<Task> part)
+    {
+        if (clientId == ClientId)
+            Reload(loading ? LoadAsync : part);
+    }
+
+    // the server answers with the client or refuses, then nothing changes
+    private async Task ControlAsync()
+    {
+        acting = true;
+        try
+        {
+            controlProblem = await Acting.ActAsAsync(ClientId);
+        }
+        finally
+        {
+            acting = false;
+        }
+
+        if (controlProblem is null)
+            Toasts.Success($"The panel now acts as {client?.Name}.");
+    }
+
+    private async Task<ApiResult> RenameAsync()
+    {
+        var newName = name.Trim();
+        if (newName.Length == 0)
+            return ApiResult.Fail(ApiProblem.Local("Enter a name."));
+
+        var result = await Clients.RenameAsync(ClientId, newName);
+        if (result.Ok)
+            Toasts.Success("Client renamed.");
+        return result;
+    }
+
+    private Task IssueCodeAsync() => codeSection!.RunAsync(async () =>
+    {
+        var result = await Clients.IssueLoginCodeAsync(ClientId);
+        code = result.Value;
+        return result;
+    });
+
+    private Task RevokeAsync() => revokeSection!.RunAsync(async () =>
+    {
+        var result = await Clients.RevokeAsync(ClientId);
+        if (result.Ok)
+        {
+            Toasts.Success("Client revoked.");
+            code = null;
+            if (Acting.ActingClientId == ClientId)
+                Acting.Reset();
+        }
+        return result;
+    });
+}

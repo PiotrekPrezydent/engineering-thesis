@@ -1,35 +1,168 @@
-\chapter{Analiza dziedziny i przegląd technologii}
+\chapter{Analiza dziedziny i~przegląd technologii}
 \label{cha:analiza_dziedziny}
+Pierwsza część rozdziału opisuje, jak model językowy może sterować urządzeniami, i~porównuje projektowany system z~istniejącymi. Druga uzasadnia wybór technologii.
 
-\section{Analiza dziedziny: Asystenci sztucznej inteligencji i systemy rozproszone}
+\section{Asystenci sztucznej inteligencji i~sterowanie urządzeniami}
 \label{sec:analiza_asystentow_iot}
-Rozwój interfejsów konwersacyjnych oraz dużych modeli językowych (LLM, ang. \textit{Large Language Models}) zrewolucjonizował sposób interakcji człowieka z systemami komputerowymi. Współcześni asystenci sztucznej inteligencji przeszli ewolucję od prostych systemów opartych na predefiniowanych regułach i sztywnych drzewach dialogowych do zaawansowanych agentów zdolnych do rozumienia niuansów języka naturalnego. Prawdziwym przełomem, z punktu widzenia systemów sterowania, stało się wprowadzenie do modeli LLM mechanizmu wywoływania narzędzi (ang. \textit{function calling}). Pozwala on modelowi nie tylko odpowiadać tekstem, ale również analizować dostarczone metadane funkcji, decydować, która z nich jest potrzebna do zrealizowania intencji użytkownika, i zwracać sformatowany zbiór argumentów (najczęściej w formacie JSON) gotowy do uruchomienia na urządzeniu.
 
-Mimo tak znaczącego postępu w rozwoju algorytmów, praktyczne zastosowanie asystentów do zarządzania heterogenicznym środowiskiem urządzeń (komputery, smartfony, inteligentne zegarki) natrafia na poważne bariery rynkowe i technologiczne. Dominujące na rynku rozwiązania (takie jak Apple Siri, Amazon Alexa czy Google Assistant) rozwijane są w paradygmacie zamkniętych ekosystemów. Producenci wymuszają korzystanie z ich własnych środowisk programistycznych (SDK), zewnętrznej infrastruktury chmurowej oraz procesów certyfikacji, co skutecznie uniemożliwia swobodną rozbudowę systemu przez użytkownika końcowego. Zjawisko to, określane jako uzależnienie od dostawcy (ang. \textit{vendor lock-in}), stanowi barierę dla interoperacyjności.
+\subsection{Od reguł do modeli językowych wywołujących funkcje}
+\label{subsec:function_calling}
+Asystenci sprzed dużych modeli językowych działali według reguł i~każda nowa umiejętność wymagała osobnej obsługi~\cite{jurafsky2026speech, mctear2016conversational}. Model językowy może wybrać działanie na podstawie samego opisu w~języku naturalnym, także wtedy, gdy użytkownik sformułuje polecenie w~sposób, którego twórca systemu nie przewidział.
 
-Zaprojektowana w ramach niniejszej pracy aplikacja stanowi odpowiedź na te problemy. Głównym celem jest dostarczenie rozproszonego, otwartego środowiska, w którym użytkownik może dynamicznie grupować swoje urządzenia, tworząc wspólną przestrzeń sterowania, a funkcjonalność każdego z nich może być dowolnie rozszerzana za pomocą niezależnych modułów (wtyczek), bez modyfikacji centralnego kodu serwera.
+Z~punktu widzenia sterowania urządzeniami najważniejszy jest mechanizm wywoływania funkcji~\cite{qin2025tool, qu2025tool, schick2023toolformer}. Razem z~poleceniem aplikacja przekazuje modelowi listę funkcji, ich opisy oraz schematy parametrów. Model wybiera funkcje potrzebne do wykonania polecenia i~zwraca ich nazwy wraz z~argumentami w~formacie JSON~\cite{anthropic2026tool, google2026function, openai2026function}. Samo wykonanie należy do aplikacji, więc kod funkcji może znajdować się na innym urządzeniu niż program, który rozmawia z~modelem. Na tym opiera się niniejsza praca.
 
-\section{Przegląd technologii: Uzasadnienie stosu technologicznego}
+\subsection{Planowanie działań i~nadzór człowieka}
+\label{subsec:planowanie}
+System, w~którym model językowy na podstawie celu sam dobiera działania i~korzysta z~narzędzi, nazywany jest agentem~\cite{xi2025rise}. Agenci różnią się tym, kiedy podejmują decyzje. W~podejściu ReAct model przeplata rozumowanie z~działaniem: wywołuje funkcję, otrzymuje jej wynik i~na tej podstawie wybiera następny krok~\cite{yao2023react}. Rozwiązanie to dobrze radzi sobie z~nieprzewidzianymi wynikami, ale wymaga zapytania do modelu po każdym kroku, a~pełna lista działań jest znana dopiero po ich wykonaniu.
+
+W~podejściu ReWOO model tworzy najpierw cały plan, w~którym w~miejscu wyników wcześniejszych kroków stoją zmienne, a~narzędzia uruchamiane są dopiero później~\cite{xu2023rewoo}. W~pomiarach autorów zużywało ono mniej tokenów niż ReAct przy porównywalnej dokładności. Zawodzi natomiast wtedy, gdy kolejnego kroku nie da się przewidzieć bez poznania wyniku poprzedniego~\cite{xu2023rewoo}. Rozwinięciem tego pomysłu jest LLMCompiler, który na podstawie zależności między krokami wykonuje niezależne wywołania równolegle~\cite{kim2024llmcompiler}.
+
+Agent działający na prawdziwych urządzeniach stwarza też zagrożenia. Polecenia dla modelu mogą zostać ukryte w~danych, które agent odczytuje, na przykład w~treści strony internetowej~\cite{greshake2023notwhat}. Organizacja OWASP umieszcza takie wstrzyknięcie poleceń (ang. \textit{prompt injection}) na pierwszym miejscu listy zagrożeń aplikacji opartych na modelach językowych~\cite{owasp2025llm01}. Osobną pozycją jest nadmierna sprawczość agenta, przed którą chroni ograniczenie liczby narzędzi i~zatwierdzanie przez człowieka działań o~dużych skutkach~\cite{owasp2025llm06}. Znaczenie ma również sposób planowania: jeżeli plan powstaje przed odczytaniem jakichkolwiek danych, to dane te nie mogą dodać do niego nowych działań, choć nadal mogą wpłynąć na wartości argumentów~\cite{beurerkellner2025design}.
+
+Polecenia dla wielu urządzeń są przy tym trudne nawet dla aktualnych modeli. W~pomiarze na 200 zadaniach z~zestawu DevicesWorld, który obejmuje telefony, komputery i~urządzenia Internetu rzeczy, najlepszy z~badanych systemów wykonał poprawnie 40\% zadań, a~człowiek 84\%. Trudność leży w~połączeniu urządzeń. Te same modele, badane na pojedynczych częściach takich zadań, wykonywały poprawnie 80-90\% z~nich~\cite{li2026devicesworld}.
+
+Z~tych powodów w~projekcie przyjęto, że plan powstaje w~całości przed wykonaniem, a~autor polecenia zatwierdza go, widząc urządzenia, funkcje i~argumenty. Wyniki funkcji nie trafiają do modelu. Kosztem tej decyzji jest to, że planu nie można zmienić po poznaniu wyniku. Podejście to jest najbliższe ReWOO, z~którego pochodzi także zapis zmiennych w~miejscu wyników. Różni się od niego udziałem człowieka, wykonywaniem kroków pojedynczo oraz tym, że odpowiedź końcowa powstaje z~szablonu, bez ponownego zapytania do modelu.
+
+\subsection{Przegląd istniejących rozwiązań}
+\label{subsec:istniejace_rozwiazania}
+W~tabeli~\ref{tab:porownanie} porównano sposób rozszerzania wybranych rozwiązań, grupowanie urządzeń, rolę modelu językowego oraz miejsce wykonania kodu. Skrót MCP oznacza otwarty protokół Model Context Protocol, opisany pod tabelą.
+
+\begin{table}[htbp]
+	\centering
+	\footnotesize
+	\caption{Porównanie istniejących rozwiązań z~projektowanym systemem}
+	\label{tab:porownanie}
+	\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{22mm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{27mm}>{\raggedright\arraybackslash}p{29mm}>{\raggedright\arraybackslash}p{25mm}@{}}
+		\toprule
+		\textbf{Rozwiązanie} & \textbf{Rozszerzanie} & \textbf{Grupowanie urządzeń} & \textbf{Rola modelu językowego} & \textbf{Wykonanie kodu} \\
+		\midrule
+		\multicolumn{5}{@{}l}{\textit{Zamknięte usługi komercyjne}} \\
+		\addlinespace[2pt]
+		Amazon Alexa+~\cite{amazon2026discovery, amazon2026alexaplusapproach} & narzędzia SDK producenta, usługi MCP, certyfikacja & grupy urządzeń domu & wybiera akcje i~usługi & usługa twórcy rozszerzenia \\
+		\addlinespace[2pt]
+		Google Home~\cite{csa2026matter, google2026cloudtocloud, google2026homeapis} & integracje chmurowe, interfejsy Home APIs, Matter & pokoje jednego domu & obsługuje rozmowę (Gemini) & chmura twórcy, lokalnie dla Matter \\
+		\addlinespace[2pt]
+		Apple Siri~\cite{apple2026appintents, apple2026rooms} & akcje aplikacji (App Intents) & pokoje i~strefy domu & dopasowuje polecenie do akcji & aplikacja na urządzeniu Apple \\
+		\midrule
+		\multicolumn{5}{@{}l}{\textit{Platformy o~otwartym kodzie}} \\
+		\addlinespace[2pt]
+		Home Assistant~\cite{homeassistant2026areas, homeassistant2026llmapi, homeassistant2026mcp} & integracje w~języku Python, protokół MCP & obszary i~piętra domu & używa urządzeń domu jako narzędzi & centrala w~domu użytkownika \\
+		\addlinespace[2pt]
+		openHAB~\cite{openhab2026bindings, openhab2026items, openhab2026release52} & rozszerzenia w~języku Java & grupy elementów & prowadzi rozmowę i~interpretuje polecenia & centrala w~domu użytkownika \\
+		\midrule
+		\multicolumn{5}{@{}l}{\textit{Protokoły i~biblioteki}} \\
+		\addlinespace[2pt]
+		Model Context Protocol~\cite{mcp2026spec} & serwery udostępniające narzędzia & brak & wybiera narzędzia po stronie aplikacji & serwer MCP \\
+		\addlinespace[2pt]
+		Microsoft Agent Framework~\cite{microsoft2026maf, microsoft2026toolapproval} & funkcje w~kodzie aplikacji, MCP & brak & wywołuje narzędzia, opcjonalna zgoda na wywołanie & proces aplikacji lub serwer MCP \\
+		\midrule
+		\multicolumn{5}{@{}l}{\textit{Prace badawcze i~projektowany system}} \\
+		\addlinespace[2pt]
+		UFO3~\cite{zhang2025ufo3} & agenci dla systemów Windows, Linux i~Android & urządzenia połączone z~centralnym agentem & dzieli zadanie na graf podzadań & urządzenia \\
+		\addlinespace[2pt]
+		\textbf{Dara} & wtyczki \texttt{.dll} dodawane bez zmian w~serwerze & grupa tworzona kodem dołączenia, także z~urządzeń różnych osób & tworzy plan dla całej grupy, zatwierdzany przed wykonaniem & urządzenie, na którym zainstalowano wtyczkę \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+Usługi komercyjne (Apple Siri, Amazon Alexa oraz Google Home z~asystentem Google Assistant) tworzą zamknięte ekosystemy. Wszyscy trzej producenci wprowadzają do nich duże modele językowe~\cite{amazon2025alexaplus, apple2026siriai, google2025geminihome}, a~nowa wersja asystenta Amazon przyjmuje także narzędzia udostępnione przez protokół MCP. Rozszerzenie, które działa przez chmurę producenta, nadal wymaga jednak utrzymywania własnej usługi~\cite{amazon2026smarthome, google2026cloudtocloud}, a~rozszerzenie asystenta Siri aplikacji dla jednego ekosystemu~\cite{apple2026appintents}. Urządzenia można grupować według pomieszczeń domu~\cite{amazon2026discovery, apple2026rooms, google2026homeapis}, ale nie da się w~ten sposób połączyć dowolnych komputerów różnych osób.
+
+Platformy o~otwartym kodzie pozwalają na swobodne tworzenie rozszerzeń. Najbliższy projektowanemu systemowi jest Home Assistant, w~którym urządzenia udostępnione asystentowi stają się narzędziami modelu językowego~\cite{homeassistant2026assist, homeassistant2026llmapi}. Integracje działają w~nim jednak na centrali, w~głównej aplikacji lub obok niej~\cite{homeassistant2026bigpicture}, a~urządzenia końcowe tylko wykonują przesłane komendy. Grupowanie odpowiada obszarom i~piętrom jednego domu~\cite{homeassistant2026areas}. Podobną budowę ma openHAB, w~którym rozszerzenia są pakietami języka Java~\cite{openhab2026bindings}, a~elementy można łączyć w~grupy~\cite{openhab2026items}.
+
+Model Context Protocol (MCP) opisuje funkcje podobnie jak wtyczki systemu Dara: nazwą, opisem i~schematem parametrów~\cite{mcp2026tools}, a~kod pozostaje po stronie udostępniającego~\cite{mcp2026spec}. Inny jest natomiast kierunek połączenia. Aplikacja z~modelem sama uruchamia serwer MCP albo łączy się z~nim pod znanym adresem~\cite{mcp2026transports}, a~urządzenie w~projektowanym systemie samo łączy się z~serwerem centralnym. Protokół Agent2Agent (A2A) służy do komunikacji między agentami~\cite{a2a2026spec} i~również nie zna pojęcia grupy urządzeń. Biblioteki takie jak Microsoft Agent Framework czy LangGraph pozwalają wstrzymać pracę agenta do czasu zatwierdzenia wywołania przez człowieka~\cite{langchain2026interrupts, microsoft2026toolapproval}, przy czym decyzja dotyczy pojedynczego wywołania, a~nie planu dla wielu urządzeń.
+
+Sterowanie wieloma urządzeniami za pomocą modelu językowego jest też tematem prac badawczych. Autorzy systemu Sasha sprawdzali, jak model językowy przekłada ogólnie wyrażony cel na ustawienia urządzeń w~domu~\cite{king2024sasha}, a~w~systemie LLMind model generuje skrypt sterujący urządzeniami~\cite{cui2023llmind}. Dara nie wykonuje kodu napisanego przez model, a~jedynie wywołania funkcji, które serwer może sprawdzić. Architektura UFO3 dzieli zadanie na graf podzadań i~rozsyła je do agentów na wielu urządzeniach~\cite{zhang2025ufo3}. Przegląd 45 prac o~systemach wieloagentowych obejmujących chmurę i~urządzenia wyróżnia rodzinę systemów złożonych z~planisty i~wykonawców~\cite{moghaddam2026multiagent}. Dara przypomina ją tylko podziałem na planowanie i~wykonanie. Jej urządzenia nie są agentami, ponieważ nie mają własnego modelu i~wywołują wyłącznie wskazane funkcje.
+
+\subsection{Miejsce projektu wśród istniejących rozwiązań}
+\label{subsec:pozycja_pracy}
+Projektowany system łączy trzy cechy, których nie ma jednocześnie żadne z~rozwiązań w~tabeli~\ref{tab:porownanie}:
+\begin{itemize}
+	\item funkcje zgłasza i~wykonuje urządzenie użytkownika, a~serwer korzysta wyłącznie z~ich opisów, więc nowa funkcja nie wymaga zmiany ani ponownego uruchomienia serwera,
+	\item użytkownik może dynamicznie grupować urządzenia za pomocą kodu dołączenia, także z~urządzeniami innych osób,
+	\item model językowy tworzy plan obejmujący funkcje całej grupy, a~autor polecenia zatwierdza go w~całości, zanim cokolwiek zostanie wykonane.
+\end{itemize}
+System nie jest też związany z~jednym dostawcą modelu, ale jest to wymaganie pracy, a~nie cecha, która go wyróżnia.
+
+Praca nie proponuje nowego protokołu ani modelu językowego, nie zawiera też porównania jakości planowania z~innymi systemami. Nie obejmuje sterowania sprzętem inteligentnego domu, w~którym rozwiązania takie jak Home Assistant mają znacznie większe możliwości. Wkładem pracy jest architektura, która łączy wymienione cechy w~jednym systemie.
+
+\section{Przegląd i~uzasadnienie wyboru technologii}
 \label{sec:wybor_stosu}
+Tabela~\ref{tab:technologie} zestawia wybrane technologie z~innymi, które także pozwoliłyby zbudować podobny system, i~z~kosztem dokonanego wyboru. Uzasadnienie zawierają kolejne podrozdziały. Decyzje, które dotyczą budowy systemu, a~nie narzędzi, opisuje podrozdział~\ref{sec:architektura}.
 
-Wybór odpowiednich technologii, frameworków oraz narzędzi architektonicznych miał kluczowe znaczenie dla sprostania postawionym wymaganiom projektowym, w szczególności w zakresie wydajności, łatwości rozbudowy i stabilności komunikacji.
+\begin{table}[htbp]
+	\centering
+	\footnotesize
+	\caption{Wybrane technologie i~koszt ich wyboru}
+	\label{tab:technologie}
+	\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{31mm}>{\raggedright\arraybackslash}p{33mm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+		\toprule
+		\textbf{Technologia} & \textbf{Inny wariant} & \textbf{Powód wyboru} & \textbf{Koszt} \\
+		\midrule
+		Platforma .NET i~język C\# & Java lub Python & znajomość języka, jeden język serwera, panelu i~aplikacji klienckiej & wtyczki tylko w~językach platformy .NET \\
+		\addlinespace[2pt]
+		Wtyczka jako plik \texttt{.dll} & serwer MCP uruchamiany na urządzeniu & serwer odczytuje opis funkcji bez uruchamiania kodu, a~urządzenie samo pobiera jeden plik & brak gotowych wtyczek, wtyczka bez dodatkowych bibliotek \\
+		\addlinespace[2pt]
+		SignalR & protokół MQTT z~brokerem wiadomości & część platformy serwera, bez osobnego brokera i~drugiego sposobu logowania & sygnał wysłany w~czasie przerwy w~połączeniu ginie \\
+		\addlinespace[2pt]
+		\texttt{Microsoft.\allowbreak Extensions.AI} & Semantic Kernel lub Agent Framework & Semantic Kernel ma już następcę, a~przy własnych wtyczkach wystarcza wspólny interfejs do modeli & własny kod planowania i~sprawdzania planu \\
+		\addlinespace[2pt]
+		SQL Server i~Entity Framework Core & PostgreSQL & obsługa bazy rozwijana razem z~biblioteką & zależność od produktu jednej firmy \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
 
-\subsection{Platforma .NET i język C\#}
+\subsection{Platforma .NET i~język C\#}
 \label{subsec:ekosystem_net}
-Jako główny język programowania dla całego systemu (zarówno serwera, jak i aplikacji klienckiej) wybrano język C\# w oparciu o platformę .NET. Wybór ten podyktowany był przede wszystkim wieloplatformowością ekosystemu (obsługa systemów Windows, Linux, macOS oraz urządzeń mobilnych). Ścisłe typowanie języka C\# znacząco ułatwia utrzymanie skomplikowanej domeny biznesowej (zgodnie z zasadami Domain-Driven Design). Ponadto, środowisko .NET dostarcza niezwykle rozwinięte mechanizmy refleksji (ang. \textit{reflection}), które stanowią technologiczny fundament dla systemu wtyczek tworzonego po stronie klienta, umożliwiając dynamiczne analizowanie ładowanych komponentów i ekstrakcję ich metadanych w czasie działania aplikacji.
+Serwer, aplikacje klienckie i~wtyczki napisano w~języku C\# na platformie .NET w~wersji 10. O~wyborze zdecydowała przede wszystkim dobra znajomość języka C\#, w~którym autor pracował wcześniej przy projektach w~silniku Unity. Podobny system można by zbudować także na platformie Java, która również ładuje biblioteki w~czasie działania programu, albo w~języku Python, w~którym powstaje wiele narzędzi dla modeli językowych. Przy jednoosobowym projekcie nauka nowej platformy zabrałaby jednak czas przeznaczony na architekturę.
 
-\subsection{Architektura wtyczek jako biblioteki dynamiczne (.dll)}
+Za wyborem przemawiały też własności techniczne. Platforma .NET działa w~różnych systemach operacyjnych i~na różnych architekturach procesorów~\cite{microsoft2026dotnet}, a~jej biblioteki pozwalają zarówno załadować wtyczkę na urządzeniu, jak i~odczytać jej opis na serwerze bez uruchamiania kodu. Serwer, panel i~aplikacja konsolowa korzystają z~tych samych typów żądań i~odpowiedzi, więc część niezgodności wykrywa już kompilator.
+
+Środowisko .NET ma rozbudowane mechanizmy refleksji (ang. \textit{reflection}), które umożliwiają analizowanie załadowanych bibliotek i~tworzenie obiektów w~czasie działania aplikacji~\cite{microsoft2026reflection}. Na nich opiera się system wtyczek po stronie klienta. Aplikacji klienckiej nie można z~tego powodu skompilować do kodu natywnego, więc potrzebuje ona środowiska uruchomieniowego .NET, dostarczonego razem z~nią albo zainstalowanego na urządzeniu~\cite{microsoft2026nativeaot}.
+
+Panel użytkownika przygotowano w~technologii Blazor WebAssembly, w~której komponenty napisane w~C\# działają w~przeglądarce w~środowisku .NET skompilowanym do formatu WebAssembly. Kod w~przeglądarce może jednak tylko to, na co ona pozwala, dlatego panel służy do zarządzania i~rozmowy z~agentem, a~wtyczki wykonuje osobna aplikacja na urządzeniu.
+
+\subsection{Wtyczki jako biblioteki dynamiczne (.dll)}
 \label{subsec:systematyka_dll}
-Dla systemu wtyczek (ang. \textit{plugins}) uruchamianych na urządzeniach klienckich, zdecydowano się na wykorzystanie skompilowanych bibliotek współdzielonych w formacie \texttt{.dll}. Format ten jest natywny dla platformy .NET. Taki wybór eliminuje konieczność instalacji dodatkowych środowisk uruchomieniowych (np. silników interpretera dla skryptów Python lub JavaScript) po stronie klienta. Umożliwia to proces instalacji wtyczki sprowadzający się do prostego skopiowania pliku, oferując przy tym wysoką wydajność skompilowanego kodu oraz bezpieczeństwo (dzięki izolacji pamięciowej tzw. \textit{AssemblyLoadContext}).
+Wtyczka jest pojedynczym plikiem \texttt{.dll}, czyli skompilowaną biblioteką .NET. Aplikacja kliencka i~tak wymaga tej platformy, więc na urządzeniu nie trzeba instalować na przykład interpretera języka Python. Plik \texttt{.dll} zawiera także metadane, czyli opis typów i~metod w~postaci określonej standardem ECMA-335~\cite{ecma2012cli}. Nazwy, parametry i~typy funkcji można więc odczytać bez osobnego pliku z~opisem.
 
-\subsection{Komunikacja w czasie rzeczywistym i biblioteka SignalR}
+Funkcje urządzenia mógłby też udostępniać działający na nim serwer MCP. Taki serwer można napisać w~dowolnym języku, a~wiele gotowych już istnieje. Jest on jednak osobnym programem, który trzeba na urządzeniu zainstalować i~uruchomić, a~listę narzędzi podaje dopiero podczas działania~\cite{mcp2026spec}. W~projekcie funkcje wtyczki mają być znane, zanim jej kod gdziekolwiek zadziała, a~instalacja ma się odbywać z~panelu, bez pracy przy urządzeniu. Obsługę serwerów MCP jako drugiego źródła funkcji opisano w~kierunkach rozwoju (podrozdział~\ref{sec:perspektywy}).
+
+Do ładowania bibliotek służy klasa \texttt{AssemblyLoadContext}. Oddziela ona biblioteki poszczególnych wtyczek od siebie, a~kontekst utworzony jako zwalnialny pozwala usunąć wtyczkę z~pamięci bez zamykania aplikacji~\cite{microsoft2026alcabout}. Klasa ta nie daje natomiast żadnego zabezpieczenia, ponieważ załadowany kod ma pełne uprawnienia procesu~\cite{microsoft2026alcapi}. Dokumentacja platformy wskazuje wprost, że niezaufanego kodu nie można bezpiecznie załadować do zaufanego procesu, a~ochronę może zapewnić dopiero system operacyjny lub wirtualizacja~\cite{microsoft2026plugins}.
+
+Awarię wtyczki można oddzielić od aplikacji przez uruchomienie jej w~osobnym procesie, który ma własną przestrzeń adresową. Rozwiązanie to stosują między innymi przeglądarki internetowe~\cite{reis2009isolating}. Osobny proces i~środowisko o~ograniczonych uprawnieniach to przy tym dwa różne zabezpieczenia~\cite{barth2008security}. W~projekcie wykorzystano pierwsze z~nich: wtyczka może działać w~osobnym procesie, ale zachowuje uprawnienia użytkownika.
+
+Serwer centralny także musi poznać funkcje wtyczki, lecz nie powinien uruchamiać obcego kodu. Umożliwia to klasa \mbox{\texttt{MetadataLoadContext}}, która udostępnia typy i~metody biblioteki wyłącznie do odczytu~\cite{microsoft2026inspect}.
+
+\subsection{Komunikacja w~czasie rzeczywistym i~biblioteka SignalR}
 \label{subsec:signalr}
-System sterowania urządzeniami wymaga dwukierunkowej komunikacji sieciowej charakteryzującej się niskimi opóźnieniami. Standardowe, bezstanowe podejście oparte na zapytaniach HTTP (ang. \textit{Request-Response}) jest niewystarczające, ponieważ nie pozwala serwerowi na aktywne wysłanie polecenia do klienta, zmuszając go do ciągłego, nieefektywnego odpytywania serwera (ang. \textit{polling}). Z tego względu zdecydowano się na wykorzystanie biblioteki SignalR. Zapewnia ona warstwę abstrakcji nad protokołem WebSockets (automatycznie obniżając warstwę transportową do Server-Sent Events lub Long Polling, gdy WebSockets nie są dostępne). Co niezwykle istotne w kontekście założeń pracy, SignalR posiada wbudowany mechanizm logicznych \textit{Grup} połączeń, co idealnie pokrywa się z wymaganiem domenowym dotyczącym łączenia urządzeń we wspólne przestrzenie zarządzania.
+Urządzenie w~sieci domowej zwykle nie przyjmuje połączeń z~zewnątrz, dlatego urządzenia łączą się z~serwerem centralnym, a~nie bezpośrednio ze sobą. Serwer musi powiadomić urządzenie o~nowym wywołaniu od razu po jego powstaniu. Przy samych żądaniach HTTP urządzenie musiałoby stale odpytywać serwer. Protokół WebSocket utrzymuje jedno połączenie, w~którym obie strony mogą wysyłać dane niezależnie od siebie~\cite{fette2011websocket}. System wykorzystuje głównie jeden kierunek, od serwera do urządzenia, ponieważ wyniki funkcji urządzenie wysyła zwykłym żądaniem HTTP.
 
-\subsection{Abstrakcja modeli LLM za pomocą Semantic Kernel}
-\label{subsec:semantic_kernel}
-Integracja mechanizmu \textit{function calling} w systemie wymaga transformacji metadanych lokalnych wtyczek na format zrozumiały dla dużego modelu językowego (LLM). Różni dostawcy modeli (np. OpenAI, Anthropic, Google) stosują zróżnicowane schematy zapytań API. W celu uniknięcia sprzęgnięcia logiki biznesowej z pojedynczym dostawcą technologii, zastosowano otwartą bibliotekę Microsoft Semantic Kernel. Działa ona jako zaawansowana warstwa pośrednicząca (ang. \textit{middleware}), standaryzująca komunikację z modelami i zarządzająca formatowaniem zapytań (tzw. \textit{prompt engineering}). Umożliwia to elastyczną zmianę używanego modelu bez konieczności przepisywania mechanizmów analizowania intencji.
+W~projekcie użyto biblioteki SignalR, która korzysta z~protokołu WebSocket, a~gdy nie jest on dostępny, używa techniki Server-Sent Events, a~w~ostatniej kolejności Long Polling~\cite{microsoft2026signalrintro}. Komunikacja odbywa się przez hub, czyli klasę, której metody może wywoływać klient, a~serwer może wywoływać metody zarejestrowane po stronie klienta~\cite{microsoft2026signalrhubs}. Innym rozwiązaniem byłby protokół MQTT, używany w~Internecie rzeczy, w~którym wiadomości między klientami przekazuje osobny serwer, broker~\cite{oasis2019mqtt}. Biblioteka SignalR jest częścią ASP.NET Core, więc nie wymaga osobnego programu, a~połączenie sprawdza ten sam token, co żądania HTTP. Nie przechowuje natomiast wiadomości dla odłączonych klientów. W~projekcie nie jest to potrzebne, ponieważ stan polecenia i~tak zapisuje baza danych.
 
-\subsection{Wzorce architektoniczne i bazy danych}
+SignalR ma wbudowany mechanizm logicznych grup połączeń, którego nie należy jednak utożsamiać z~grupą urządzeń opisaną w~wymaganiach. Grupy SignalR istnieją tylko w~pamięci serwera, nie przetrwają jego ponownego uruchomienia i~według dokumentacji nie są mechanizmem bezpieczeństwa~\cite{microsoft2026signalrgroups}. W~projekcie grupa urządzeń jest więc obiektem zapisanym w~bazie danych, a~grupy SignalR służą wyłącznie do adresowania połączeń klienta lub użytkownika. Uruchomienie serwera w~wielu instancjach wymagałoby dodatkowej usługi rozsyłającej wiadomości między nimi, na przykład Redis~\cite{microsoft2026signalrscale}. Prototyp działa w~jednej instancji.
+
+\subsection{Dostęp do modeli językowych i~Microsoft.Extensions.AI}
+\label{subsec:extensions_ai}
+Mechanizm wywoływania funkcji wymaga zamiany metadanych wtyczek na format zrozumiały dla modelu językowego. Różni dostawcy modeli (np. OpenAI, Anthropic, Google) stosują zróżnicowane schematy zapytań: inaczej nazywają pola, a~argumenty wywołania zwracają jako tekst albo jako obiekt JSON~\cite{anthropic2026tool, google2026function, openai2026function}. Aby nie wiązać logiki biznesowej z~jednym dostawcą, zastosowano bibliotekę \texttt{Microsoft.Extensions.AI}, która definiuje wspólny interfejs klienta \texttt{IChatClient}~\cite{microsoft2026meai}. Zmiana modelu nie wymaga więc zmiany kodu, który czyta odpowiedzi. W~projekcie przygotowano obsługę usług Google i~OpenAI oraz serwerów zgodnych z~interfejsem OpenAI, działających pod adresem podanym przez użytkownika.
+
+W~odróżnieniu od typowego zastosowania biblioteki serwer nie wykonuje funkcji, ponieważ ich kod znajduje się na urządzeniach. Funkcje przekazywane są modelowi jako same deklaracje~\cite{microsoft2026aifunctiondeclaration}, a~z~odpowiedzi odczytywane są żądania wywołania. Nie użyto dostępnej w~bibliotece klasy \mbox{\texttt{FunctionInvokingChatClient}}, która automatycznie wykonuje funkcje i~odsyła ich wyniki do modelu. Model wybierałby w~niej następne wywołania po otrzymaniu wyników poprzednich, a~plan ma być gotowy, zanim wykona się pierwsza funkcja. Próbę jej użycia opisuje podrozdział~\ref{sec:problemy}.
+
+Innym wariantem była biblioteka Semantic Kernel, która ma własny system wtyczek~\cite{microsoft2026semantickernel}. Autor zrezygnował z~niej, ponieważ firma Microsoft przygotowała już jej następcę, bibliotekę Agent Framework~\cite{microsoft2026agentframework}, która jest bardziej rozwinięta. Dara nie używa jednak także Agent Framework. Oferuje on gotowego agenta, który sam wywołuje narzędzia, a~w~systemie Dara wtyczkami i~wykonaniem funkcji zarządza własny kod. Wystarcza więc warstwa położona niżej, czyli wspólny interfejs do modeli z~biblioteki \texttt{Microsoft.Extensions.AI}. Z~tych samych typów wiadomości korzysta również Agent Framework~\cite{microsoft2026sk2af}.
+
+\subsection{Wzorce architektoniczne}
+\label{subsec:wzorce_architektoniczne}
+Serwer centralny jest modularnym monolitem zaprojektowanym według DDD. Modularny monolit jest jedną jednostką wdrożenia podzieloną na moduły, które odpowiadają funkcjom biznesowym i~komunikują się przez jawny kontrakt~\cite{grzybek2019primer}. Mikroserwisy wymagałyby osobnego wdrażania i~monitorowania każdej usługi oraz zdalnych wywołań między nimi~\cite{lewis2014microservices}. Koszt ten zwraca się dopiero w~złożonych systemach, dlatego Fowler radzi zaczynać od monolitu~\cite{fowler2015monolithfirst}. System Dara jest mniejszy, a~pracuje nad nim jedna osoba, od listopada 2026 roku z~pomocą narzędzia sztucznej inteligencji (s.~\pageref{cha:uzycie_si}).
+
+Podziału na moduły nie wymaga liczba użytkowników, ponieważ prototypowi wystarczyłaby prostsza aplikacja z~jedną bazą danych. Wybrano go ze względu na zmiany w~kodzie: sposób rozmowy z~modelem językowym zmieniał się w~trakcie prac wielokrotnie, a~reguły grup prawie wcale, więc obszary te powinny być od siebie niezależne. Podział ułatwia też późniejsze wydzielenie jednego z~modułów do osobnej usługi~\cite{su2024modular}. Rozważono wariant pośredni, w~którym moduły korzystają z~jednej bazy, a~każdy ma w~niej własny schemat. Byłby on łatwiejszy w~uruchomieniu, ale nic poza umową nie powstrzymywałoby wtedy zapytania, które łączy tabele dwóch modułów. Autor wybrał pełne rozdzielenie, a~jego koszt i~skutek dla przebiegu prac ocenia podrozdział~\ref{sec:problemy}.
+
+Metodyka DDD dostarcza pojęć, według których podzielono serwer. Ograniczony kontekst (ang. \textit{bounded context}) wyznacza granicę, w~której obowiązuje jeden model dziedziny, a~agregat grupuje obiekty zmieniane razem i~pilnuje ich reguł~\cite{evans2003domain}. Granica agregatu jest zarazem granicą transakcji, a~zmiany w~innych agregatach następują asynchronicznie~\cite{evans2015reference}. W~systemie Dara osobnym kontekstem są na przykład grupy i~rozmowa z~agentem, a~agregatem wykonanie jednego polecenia wraz z~jego planem. Moduły powiadamiają się o~zmianach za pomocą zdarzeń, z~których część tylko informuje o~zmianie, a~część przenosi także zmienione dane, aby odbiorca mógł przechowywać ich kopię~\cite{fowler2017eventdriven}.
+
+Operacje aplikacyjne podzielono zgodnie z~wzorcem CQRS (ang. \textit{Command Query Responsibility Segregation}), który rozdziela obiekty zmieniające stan od obiektów odczytujących dane~\cite{young2010cqrs}. Wzorzec ten potrafi znacznie zwiększyć złożoność systemu~\cite{fowler2011cqrs}, dlatego zastosowano jego prostą postać: osobny jest kod komend i~zapytań, ale w~obrębie modułu korzystają one z~tej samej bazy danych.
+
+Kontrola dostępu w~aplikacjach często opiera się na rolach~\cite{sandhu1996role} lub atrybutach podmiotu i~zasobu~\cite{hu2014guide}. W~projektowanym systemie prawo do urządzenia, grupy czy planu wynika z~tego, kto jest ich właścicielem lub uczestnikiem, a~nie ze stałej roli. Najprościej byłoby sprawdzać właściciela w~kodzie każdej operacji, ale ta sama reguła powtarzałaby się wtedy w~wielu miejscach, a~wykonanie polecenia, nazywane w~pracy przebiegiem, i~wywołanie funkcji dziedziczą prawa po grupie. Lepiej odpowiada temu autoryzacja oparta na relacjach (ReBAC, ang. \textit{Relationship-Based Access Control})~\cite{gates2007access}. Znany model danych takiej autoryzacji pochodzi z~systemu Zanzibar firmy Google, który zapisuje uprawnienia w~postaci relacji między obiektami a~użytkownikami~\cite{pang2019zanzibar}. Odtwarzają go otwarte silniki, takie jak SpiceDB i~OpenFGA~\cite{authzed2026spicedb, openfga2026concepts}. Wymagałyby one jednak uruchomienia dodatkowej usługi. W~projekcie relacje mają podobną postać, ale przechowuje je własny moduł serwera, który oblicza na ich podstawie uprawnienia. Przy kilkudziesięciu prostych regułach wystarcza niewielki algorytm, ale jego poprawność trzeba zapewnić własnymi testami, a~gotowe silniki są sprawdzone w~wielu systemach.
+
+\subsection{Relacyjna baza danych i~Entity Framework Core}
 \label{sec:technologie_bazodanowe}
-Projekt centralnego serwera zrealizowano w architekturze modułowego monolitu (ang. \textit{Modular Monolith}) przy użyciu metodyki Domain-Driven Design (DDD). Decyzja o rezygnacji z popularnej architektury mikroserwisowej podyktowana była chęcią uniknięcia nadmiarowego narzutu operacyjnego związanego z wdrażaniem i monitorowaniem wielu rozproszonych komponentów. Modułowy monolit dostarcza wyraźne granice modułów (ang. \textit{Bounded Contexts}) – takie jak połączenia, grupy czy przetwarzanie promptów – oferując podobną jakość separacji logiki biznesowej co mikroserwisy, jednak w obrębie pojedynczego procesu. Do persystencji danych wybrano relacyjną bazę danych (np. PostgreSQL/SQLite), wykorzystując system mapowania obiektowo-relacyjnego (ORM) Entity Framework Core. Bazy relacyjne zapewniają zgodność z zasadami ACID, co jest kluczowe z punktu widzenia integralności skomplikowanych agregatów w DDD (np. zapewnienie, że relacje między dołączonymi urządzeniami, grupami a ich politykami dostępu są trwale zachowane bez ryzyka wystąpienia niespójności).
+Do przechowywania danych wybrano relacyjną bazę danych Microsoft SQL Server oraz bibliotekę Entity Framework Core, która odwzorowuje obiekty na tabele. Na transakcjach bazy relacyjnej~\cite{haerder1983principles, kleppmann2017designing} opiera się niezawodność komunikacji między modułami: zmiana agregatu i~opisujące ją zdarzenie muszą zostać zapisane razem albo wcale.
+
+Obsługę SQL Server w~Entity Framework Core rozwija ten sam zespół co całą bibliotekę~\cite{microsoft2026efproviders}, a~odmiana LocalDB pozwala uruchomić bazę na komputerze programisty bez zakładania serwera. Wymagania pracy spełniłaby także baza PostgreSQL. Równoczesną zmianę tych samych danych wykrywa kolumna typu \texttt{rowversion}, zmieniana przy każdym zapisie wiersza, więc danych nie trzeba blokować~\cite{microsoft2026efconcurrency}.

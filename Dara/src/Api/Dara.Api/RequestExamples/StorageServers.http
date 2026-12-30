@@ -1,0 +1,68 @@
+# manual checks of the file storage servers; sign in the panel first (Auth.http, the cookie dara.account) or use the
+# access token of a client of the account; the https profile of the api. The owner of a new server is the account of the
+# caller; ids come from the answers. Never commit a real api key of a storage server here
+@host = https://localhost:7105
+@accessToken = paste-an-access-token
+@serverId = paste-the-id-of-a-storage-server
+@otherUserId = paste-the-user-id-of-another-account
+@storageApiKey = paste-the-api-key-of-the-storage-server
+
+### the servers the caller sees: the default one and those its account owns or reads
+GET {{host}}/storage-servers
+Authorization: Bearer {{accessToken}}
+
+### a new server of the account; 201 with { id } and Location; a type no handler knows: 400 unknown_storage_type;
+### an address of a private network without an entry in Modules:Plugins:Outbound:AllowedPrivateHosts: 400
+### address_not_allowed (appsettings.Development.json allows localhost:5290)
+POST {{host}}/storage-servers
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Home storage",
+  "serverTypeName": "dara-storage",
+  "url": "http://localhost:5290/home-plugins",
+  "authConfig": "{ \"apiKey\": \"{{storageApiKey}}\" }"
+}
+
+### one server, without the credentials (hasAuthConfig instead); a server the caller does not see: 404
+GET {{host}}/storage-servers/{{serverId}}
+Authorization: Bearer {{accessToken}}
+
+### a new name (null leaves a field as it is); only the owner, a reader gets 403
+PATCH {{host}}/storage-servers/{{serverId}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "name": "Home storage, attic", "url": null, "authConfig": null }
+
+### the last scan: startedAt is null without a result yet, endedAt while it runs; the files that cannot be plugins with the
+### reason; only the owner, a reader gets 403
+GET {{host}}/storage-servers/{{serverId}}/scan
+Authorization: Bearer {{accessToken}}
+
+### looks for new plugin files on the server; 202 at once, the result comes later; only the owner, a reader gets 403; within
+### a minute after the last scan (also the one after the registration): 409 storage_server_scanned_recently
+POST {{host}}/storage-servers/{{serverId}}/scan
+Authorization: Bearer {{accessToken}}
+
+### the owner lets another account read the server and install its plugins; again: 204 without a change
+POST {{host}}/authorization/relations
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "resourceType": "storage_server",
+  "resourceId": "{{serverId}}",
+  "relation": "reader",
+  "subjectType": "user",
+  "subjectId": "{{otherUserId}}"
+}
+
+### the reader again without access
+DELETE {{host}}/authorization/relations?resourceType=storage_server&resourceId={{serverId}}&relation=reader&subjectType=user&subjectId={{otherUserId}}
+Authorization: Bearer {{accessToken}}
+
+### removed; a server with live plugins: 409 storage_server_in_use, the default one: 409 default_storage_server
+DELETE {{host}}/storage-servers/{{serverId}}
+Authorization: Bearer {{accessToken}}

@@ -1,0 +1,50 @@
+\documentclass[tikz, border=1mm]{standalone}
+\input{figure-style}
+
+\begin{document}
+\begin{tikzpicture}
+  % konto z kluczami i konfiguracjami agenta
+  \entity{owners}{anchor=north west, at={(0, 0)}}{AgentOwners}{
+    PK & Id (konto) \\}
+  \entity{keys}{anchor=north west, at={(0, -2.2)}}{AgentApiKeys}{
+    PK & Id \\ FK & AgentOwnerId \\ & Name \\ & ProviderName \\ & EncryptedKey \\}
+  \entity{configs}{anchor=north west, at={(0, -5.7)}}{AgentConfigurations}{
+    PK & Id \\ FK & AgentOwnerId \\ ID & ApiKeyId \\ & Name \\ & ProviderName \\ & ModelName \\ & Endpoint \\ & SystemPrompt \\}
+
+  % grupa, wiadomości i członkowie
+  \entity{groups}{anchor=north west, at={(5.3, 0)}}{Groups}{
+    PK & Id \\ ID & OwnerId \\ ID & MemberIds (JSON) \\ ID & AgentConfigurationId \\ & Name \\ & JoinCode (kod, data) \\ & CreatedAt \\ & DeletedAt \\}
+  \entity{messages}{anchor=north west, at={(5.3, -4.6)}}{GroupMessages}{
+    PK & Id \\ FK & GroupId \\ & Channel \\ & Author (JSON) \\ & Content (JSON) \\ & SentAt \\}
+  \entity{members}{anchor=north west, at={(5.3, -8.4)}}{Members}{
+    PK & Id (urządzenie) \\ ID & UserId \\ & Name \\ & Kind \\ & IsRevoked \\}
+  \entity{installations}{anchor=north west, at={(5.3, -11.8)}}{MemberInstallations}{
+    PK & Id \\ FK & MemberId \\ & Sequence \\ & Tools (JSON) \\}
+
+  % przebieg agenta
+  \entity{runs}{anchor=north west, at={(10.7, 0)}}{AgentRuns}{
+    PK & Id \\ ID & GroupId \\ ID & MessageId \\ ID & AuthorId \\ & Group (JSON) \\ & Configuration (kopia) \\ & Status \\ & FailureReason \\ & TokenUsage \\ & StartedAt, EndedAt \\}
+  \entity{plans}{anchor=north west, at={(10.7, -5.0)}}{ExecutionPlans}{
+    PK & Id \\ FK & AgentRunId \\ & AnswerTemplate \\}
+  \entity{steps}{anchor=north west, at={(10.7, -7.7)}}{PlanSteps}{
+    PK & ToolCallId \\ FK & ExecutionPlanId \\ & Number \\ & Call (JSON) \\ & Status \\}
+  \entity{calls}{anchor=north west, at={(10.7, -11.0)}}{MemberToolCalls}{
+    PK & Id \\ ID & AgentRunId \\ ID & GroupId \\ ID & MemberId \\ & Tool, Arguments (JSON) \\ & Status \\ & ResultJson \\ & FailureReason \\ & CreatedAt, EndedAt \\}
+
+  \draw[key, one-many] ($(owners.south west) + (0.9, 0)$) -- ($(keys.north west) + (0.9, 0)$);
+  \draw[key, one-many] ($(owners.north east) + (0, -0.7)$) -| ($(configs.north west) + (2.5, 0)$);
+  \draw[ref, opt-many] ($(keys.south west) + (0.9, 0)$) -- ($(configs.north west) + (0.9, 0)$);
+  \draw[ref, opt-many] ($(configs.north east) + (0, -1.4)$) -- ++(1.1, 0) |- ($(groups.north west) + (0, -0.9)$);
+  \draw[key, one-many] ($(groups.south west) + (1.2, 0)$) -- ($(messages.north west) + (1.2, 0)$);
+  \draw[ref, many-many] ($(members.north west) + (0, -1.0)$) -- ++(-0.7, 0) |- ($(groups.north west) + (0, -2.2)$);
+  \draw[key, one-many] ($(members.south west) + (1.2, 0)$) -- ($(installations.north west) + (1.2, 0)$);
+  \draw[ref, one-many] ($(groups.north east) + (0, -1.2)$) -- ($(runs.north west) + (0, -1.2)$);
+  \draw[ref, one-opt] ($(messages.north east) + (0, -1.0)$) -- ++(1.2, 0) |- ($(runs.north west) + (0, -2.1)$);
+  \draw[ref, one-many] ($(members.north east) + (0, -0.8)$) -- ++(2.2, 0) |- ($(runs.north west) + (0, -3.0)$);
+  \draw[ref, one-many] ($(members.north east) + (0, -1.5)$) -- ++(2.2, 0) |- ($(calls.north west) + (0, -1.5)$);
+  \draw[key, one-opt] ($(runs.south west) + (1.2, 0)$) -- ($(plans.north west) + (1.2, 0)$);
+  \draw[key, one-many] ($(plans.south west) + (1.2, 0)$) -- ($(steps.north west) + (1.2, 0)$);
+  \draw[ref, opt-opt] ($(steps.south west) + (1.2, 0)$) -- ($(calls.north west) + (1.2, 0)$);
+  \draw[ref, opt-many] ($(runs.north east) + (0, -1.8)$) -- ++(1.1, 0) |- ($(calls.north east) + (0, -1.5)$);
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- helpers shared by the test projects, it has no tests of its own -->
+    <PropertyGroup>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+        <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+        <PackageReference Include="xunit.v3.assert" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\src\BuildingBlocks\Dara.BuildingBlocks.Domain\Dara.BuildingBlocks.Domain.csproj" />
+        <ProjectReference Include="..\..\src\BuildingBlocks\Dara.BuildingBlocks.Infrastructure\Dara.BuildingBlocks.Infrastructure.csproj" />
+        <ProjectReference Include="..\..\src\BuildingBlocks\Dara.BuildingBlocks.Integration\Dara.BuildingBlocks.Integration.csproj" />
+    </ItemGroup>
+
+</Project>

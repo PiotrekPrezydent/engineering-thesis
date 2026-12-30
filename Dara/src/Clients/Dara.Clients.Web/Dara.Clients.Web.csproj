@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+    <PropertyGroup>
+        <!-- the api host serves the panel at its root; pages live at /, /login and /my/..., the api keeps its own routes -->
+        <StaticWebAssetBasePath>/</StaticWebAssetBasePath>
+        <!-- no OverrideHtmlAssetPlaceholders: with it the host publish loses panel/index.html (SDK 10.0.401) -->
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
+        <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\Shared\Dara.Contracts\Dara.Contracts.csproj" />
+    </ItemGroup>
+
+</Project>

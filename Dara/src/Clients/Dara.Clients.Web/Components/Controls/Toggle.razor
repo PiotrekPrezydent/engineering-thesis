@@ -1,0 +1,19 @@
+<label class="toggle @(Disabled ? "is-disabled" : "")" title="@(Disabled ? DisabledReason : null)">
+    <input type="checkbox" checked="@Value" disabled="@Disabled" @onchange="ChangedAsync" />
+    <span class="toggle-track"><span class="toggle-thumb"></span></span>
+    @if (!string.IsNullOrWhiteSpace(Label))
+    {
+        <span class="toggle-label">@Label</span>
+    }
+</label>
+
+@code {
+    [Parameter] public bool Value { get; set; }
+    // a toggle acts at once: the parent calls the server here and reads its state again
+    [Parameter] public EventCallback<bool> ValueChanged { get; set; }
+    [Parameter] public string? Label { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public string? DisabledReason { get; set; }
+
+    private Task ChangedAsync(ChangeEventArgs args) => ValueChanged.InvokeAsync(args.Value is true);
+}

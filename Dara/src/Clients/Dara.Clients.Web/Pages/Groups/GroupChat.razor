@@ -1,0 +1,279 @@
+@page "/my/groups/{GroupId:guid}"
+@inherits LiveComponent
+@inject GroupsApi Groups
+@inject GroupAgentApi GroupAgent
+@inject AccountSession Account
+@inject ActingClientState Acting
+@inject ToastService Toasts
+@inject NavigationManager Navigation
+@inject CrumbNames Names
+
+<PageTitle>@(group?.Name ?? "Group") - Dara</PageTitle>
+
+@* three columns: the groups, the chat with its two tabs, the members; the messages and the runs read themselves again
+   on their signals, the page reads the group on the signals of the group *@
+<div class="chat-layout @(railOpen ? "is-rail-open" : null) @(asideOpen ? "is-aside-open" : null)" @key="actingVersion">
+    <GroupRail GroupId="GroupId" />
+
+    <section class="chat-main">
+        @if (loading)
+        {
+            <div class="chat-scroll"><Loading Text="Loading the group..." /></div>
+        }
+        else if (group is null)
+        {
+            <div class="chat-scroll">
+                <ProblemView Problem="problem" />
+                <p><a class="btn btn-secondary" href="/my/groups">Back to the groups</a></p>
+            </div>
+        }
+        else
+        {
+            <header class="chat-head">
+                <div class="chat-title">
+                    <h1>@group.Name</h1>
+                    <p class="muted small">@HeadLine</p>
+                </div>
+                <div class="chat-head-actions">
+                    <div class="chat-toggles">
+                        <button type="button" class="btn btn-ghost btn-small" aria-expanded="@(railOpen ? "true" : "false")" @onclick="ToggleRail">Groups</button>
+                        <button type="button" class="btn btn-ghost btn-small" aria-expanded="@(asideOpen ? "true" : "false")" @onclick="ToggleAside">Members</button>
+                    </div>
+                    <a class="btn btn-secondary btn-small" href="/my/groups/@GroupId/settings">Settings</a>
+                </div>
+            </header>
+
+            <div class="tabs chat-tabs" role="tablist" aria-label="Channels" @onkeydown="TabKeyAsync">
+                @foreach (var channel in Channels)
+                {
+                    <button type="button" role="tab" id="@TabId(channel)" class="tab @(tab == channel ? "is-active" : null)"
+                            aria-selected="@(tab == channel ? "true" : "false")" aria-controls="chat-panel" tabindex="@(tab == channel ? 0 : -1)"
+                            @ref="tabButtons[channel]" @onclick="() => tab = channel">@channel</button>
+                }
+            </div>
+
+            @if (Revoked)
+            {
+                <div class="chat-notice"><div class="problem">This client was revoked. The chat is read only.</div></div>
+            }
+            @if (problem is not null)
+            {
+                <div class="chat-notice"><ProblemView Problem="problem" /></div>
+            }
+
+            <div class="chat-panel" role="tabpanel" id="chat-panel" aria-labelledby="@TabId(tab)">
+                @if (tab == MessageChannels.Agent && group.AgentConfigurationId is null)
+                {
+                    <div class="chat-scroll">
+                        <EmptyState Title="No agent in this group" Text="@NoAgentText">
+                            <a class="btn btn-secondary btn-small" href="/my/groups/@GroupId/settings">Open group settings</a>
+                        </EmptyState>
+                    </div>
+                }
+                else
+                {
+                    @* siblings need keys of their own: a shared key breaks the diff of the renderer *@
+                    <MessageList @key="(nameof(MessageList), tab)" @ref="messages" GroupId="GroupId" Channel="@tab" OwnMemberId="Me?.ClientId" IsGroupOwner="group.IsOwner" Members="group.Members" Disabled="Revoked" />
+                    <MessageComposer @key="(nameof(MessageComposer), tab)" GroupId="GroupId" Channel="@tab" Disabled="Revoked" OnSent="SentAsync" />
+                }
+            </div>
+        }
+    </section>
+
+    @if (group is not null)
+    {
+        <MemberList Members="group.Members" OwnMemberId="Me?.ClientId" />
+    }
+    else
+    {
+        <aside class="chat-aside" aria-label="Members"></aside>
+    }
+</div>
+
+@code {
+    [Parameter] public Guid GroupId { get; set; }
+    [CascadingParameter] public MainLayout? Layout { get; set; }
+
+    // the name of the module (GroupsAuth); the contracts carry no constants for it
+    private const string GroupResource = "group";
+
+    private static readonly string[] Channels = [MessageChannels.Chat, MessageChannels.Agent];
+
+    private GroupResponse? group;
+    private GroupAgentResponse? agent;
+    private ApiProblem? problem;
+    private bool loading = true;
+    private string tab = MessageChannels.Chat;
+    private readonly Dictionary<string, ElementReference> tabButtons = [];
+    private bool railOpen;
+    private bool asideOpen;
+    private MessageList? messages;
+    private Guid loadedId;
+    // a new acting client builds the columns again
+    private int actingVersion;
+    // a later read wins over an earlier one that answers late
+    private int reads;
+
+    // the member the panel is in this group: its main client or the client it acts as
+    private ClientResponse? Me => Acting.ActingClient ?? Account.MainClient;
+    private bool Revoked => Me?.IsRevoked ?? false;
+
+    private string HeadLine
+    {
+        get
+        {
+            var members = MemberCountText.Of(group!.Members);
+            var owner = group.IsOwner ? "you own it" : $"owner {group.OwnerName}";
+            var model = agent?.AgentConfigurationId is null ? "no agent" : $"agent {agent.Name} ({agent.ProviderName}, {agent.ModelName})";
+            return $"{members}, {owner}, {model}";
+        }
+    }
+
+    private string NoAgentText => group?.IsOwner == true
+        ? "Choose an agent configuration of your account in the group settings, then write prompts here."
+        : "The owner of the group has not chosen an agent configuration yet.";
+
+    protected override void OnInitialized()
+    {
+        Layout?.SetWide(true);
+        On<GroupMembersChangedNotification>(OnMembersChanged);
+        On<GroupAgentChangedNotification>(OnAgentChanged);
+        On<GroupDeletedNotification>(OnGroupDeleted);
+        OnConnected(() => Reload(LoadAsync));
+        On<AccessChangedNotification>(OnAccessChanged);
+        Acting.Changed += OnActingChanged;
+        OnDispose(() =>
+        {
+            Acting.Changed -= OnActingChanged;
+            Layout?.SetWide(false);
+        });
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedId == GroupId && group is not null)
+            return;
+
+        loadedId = GroupId;
+        loading = true;
+        group = null;
+        agent = null;
+        tab = MessageChannels.Chat;
+        railOpen = false;
+        asideOpen = false;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var read = ++reads;
+        var result = await Groups.GetAsync(GroupId);
+        if (read != reads)
+            return;
+
+        loading = false;
+        problem = result.Problem;
+        if (!result.Ok)
+        {
+            // the chat and the typed text stay after a failed refresh, unless the group is gone
+            if (result.Problem!.IsGone)
+                group = null;
+            return;
+        }
+
+        group = result.Value;
+        Names.Set(GroupId, group?.Name);
+        if (group?.AgentConfigurationId is null)
+        {
+            agent = null;
+            return;
+        }
+
+        var agentResult = await GroupAgent.GetAsync(GroupId);
+        if (read != reads)
+            return;
+        if (agentResult.Ok)
+            agent = agentResult.Value;
+        problem = agentResult.Problem;
+    }
+
+    private void ToggleRail()
+    {
+        railOpen = !railOpen;
+        asideOpen = false;
+    }
+
+    private static string TabId(string channel) => $"chat-tab-{channel}";
+
+    // the arrows move between the tabs, the tab key leaves them
+    private async Task TabKeyAsync(KeyboardEventArgs args)
+    {
+        var step = args.Key switch { "ArrowRight" => 1, "ArrowLeft" => -1, _ => 0 };
+        if (step == 0)
+            return;
+
+        tab = Channels[(Array.IndexOf(Channels, tab) + step + Channels.Length) % Channels.Length];
+        await tabButtons[tab].FocusAsync();
+    }
+
+    private void ToggleAside()
+    {
+        asideOpen = !asideOpen;
+        railOpen = false;
+    }
+
+    private async Task SentAsync(SendGroupMessageResponse sent)
+    {
+        if (messages is not null)
+            await messages.RefreshAsync();
+    }
+
+    // the panel itself left or was removed: back to the list; another member: the members again
+    private void OnMembersChanged(GroupMembersChangedNotification signal)
+    {
+        if (signal.GroupId != GroupId)
+            return;
+
+        if (signal.MemberId == Me?.ClientId && signal.Change is GroupMemberChanges.Left or GroupMemberChanges.Removed)
+        {
+            _ = InvokeAsync(() =>
+            {
+                Toasts.Success(signal.Change == GroupMemberChanges.Left ? "You left the group." : "You were removed from the group.");
+                Navigation.NavigateTo("/my/groups");
+            });
+            return;
+        }
+
+        Reload(LoadAsync);
+    }
+
+    private void OnAgentChanged(GroupAgentChangedNotification signal)
+    {
+        if (signal.GroupId == GroupId)
+            Reload(LoadAsync);
+    }
+
+    private void OnAccessChanged(AccessChangedNotification signal)
+    {
+        if (signal.ResourceType == GroupResource && signal.ResourceId == GroupId)
+            Reload(LoadAsync);
+    }
+
+    private void OnGroupDeleted(GroupDeletedNotification signal)
+    {
+        if (signal.GroupId != GroupId)
+            return;
+
+        _ = InvokeAsync(() =>
+        {
+            Toasts.Success("The group was deleted.");
+            Navigation.NavigateTo("/my/groups");
+        });
+    }
+
+    private void OnActingChanged() => Reload(() =>
+    {
+        actingVersion++;
+        return LoadAsync();
+    });
+}

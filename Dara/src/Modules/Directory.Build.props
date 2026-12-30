@@ -1,0 +1,29 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)..\'))" />
+
+  <!-- base types of the domain in every project of a module that sees them, so all but <Module>.Integration -->
+  <ItemGroup Condition="!$(MSBuildProjectName.EndsWith('.Integration'))">
+    <Using Include="Dara.BuildingBlocks.Domain.Entities" />
+    <Using Include="Dara.BuildingBlocks.Domain.Repositories" />
+    <Using Include="Dara.BuildingBlocks.Domain.Rules" />
+  </ItemGroup>
+
+  <!-- the layers of a module point inwards: only <Module>.Infrastructure may see a project of infrastructure or a database provider -->
+  <Target Name="CheckModuleLayers" AfterTargets="ResolveAssemblyReferences" Condition="!$(MSBuildProjectName.EndsWith('.Infrastructure'))">
+    <ItemGroup>
+      <_DaraForbiddenReference Include="@(ReferencePath)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '^(Dara\..*\.Infrastructure|Microsoft\.EntityFrameworkCore\.(SqlServer|InMemory))$'))" />
+    </ItemGroup>
+    <Error Condition="'@(_DaraForbiddenReference)' != ''" Text="$(MSBuildProjectName) must not reference @(_DaraForbiddenReference->'%(Filename)', ', '): only the Infrastructure project of a module may" />
+  </Target>
+
+  <!-- a module sees of another module only its <Module>.Integration, in every layer -->
+  <Target Name="CheckModuleBorders" AfterTargets="ResolveAssemblyReferences">
+    <PropertyGroup>
+      <_DaraOwnModule>$(MSBuildProjectName.Split('.')[2])</_DaraOwnModule>
+    </PropertyGroup>
+    <ItemGroup>
+      <_DaraForeignReference Include="@(ReferencePath)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '^Dara\.Modules\.(?!$(_DaraOwnModule)\.)\w+\.(?!Integration$)'))" />
+    </ItemGroup>
+    <Error Condition="'@(_DaraForeignReference)' != ''" Text="$(MSBuildProjectName) must not reference @(_DaraForeignReference->'%(Filename)', ', '): of another module only its Integration project may be seen" />
+  </Target>
+</Project>

@@ -1,0 +1,20 @@
+namespace Dara.Modules.Groups.Domain.AgentOwners.Rules;
+
+// a local model server is reached over http or https with a full address; a cloud provider needs no endpoint
+public class EndpointMustBeAbsoluteHttpUriRule : IBusinessRule
+{
+    private readonly Uri? _endpoint;
+
+    public EndpointMustBeAbsoluteHttpUriRule(Uri? endpoint)
+    {
+        _endpoint = endpoint;
+    }
+
+    public string Message => "Endpoint must be an absolute http or https address";
+
+    public bool IsBroken()
+    {
+        return _endpoint is not null
+               && (!_endpoint.IsAbsoluteUri || (_endpoint.Scheme != Uri.UriSchemeHttp && _endpoint.Scheme != Uri.UriSchemeHttps));
+    }
+}

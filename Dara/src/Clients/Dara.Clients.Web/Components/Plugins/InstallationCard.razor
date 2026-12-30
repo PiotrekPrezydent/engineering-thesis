@@ -1,0 +1,115 @@
+@inject InstallationsApi Installations
+@inject PluginsApi Plugins
+@inject ToastService Toasts
+
+@* one installation on one client: its state, the target and the installed release, the consent to an update of a
+   plugin of another account, the settings and the uninstall *@
+<section class="card installation">
+    <header class="card-head">
+        <div>
+            <h2><a href="/my/plugins/@Installation.PluginId">@Installation.PluginName</a></h2>
+            @if (WaitsForClient)
+            {
+                <p class="muted">Waiting for the app of the client to install the target release.</p>
+            }
+        </div>
+        <div class="card-actions">
+            <StatusBadge Status="@Installation.Status" />
+            @if (Installation.IsPluginRemoved)
+            {
+                <span class="badge badge-danger">plugin removed</span>
+            }
+        </div>
+    </header>
+    <div class="card-body">
+        <dl class="facts">
+            <dt>Target release</dt><dd>@Release(Installation.TargetReleaseId)</dd>
+            <dt>Installed release</dt><dd>@(Installation.InstalledReleaseId is { } installed ? Release(installed) : "none yet")</dd>
+        </dl>
+        @if (!string.IsNullOrWhiteSpace(Installation.FailureReason))
+        {
+            <div class="problem">@Installation.FailureReason</div>
+        }
+        @if (Installation.Update is { } update)
+        {
+            <div class="notice-info form-actions">
+                <span>@(update.ReleaseId == Installation.TargetReleaseId ? "The author changed the documentation of the methods." : "A newer release is available.") A plugin of another account changes only with your consent.</span>
+                <button type="button" class="btn btn-primary btn-small @(busy ? "is-busy" : "")" disabled="@(ReadOnly || busy)"
+                        @onclick="() => UpdateAsync(update)">Update</button>
+            </div>
+            <InstallationUpdateChanges Current="Installation.Methods" Next="update.Methods" />
+        }
+
+        <InstallationSettingsForm Installation="Installation" ActAs="ActAs" ReadOnly="ReadOnly" OnSaved="OnChanged" />
+
+        <ProblemView Problem="problem" />
+        <div>
+            <ConfirmButton Text="Uninstall" ConfirmText="Yes, uninstall" Question="Uninstall this plugin from the client?"
+                           Disabled="@ReadOnly" Busy="busy" OnConfirm="UninstallAsync" />
+        </div>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public InstallationResponse Installation { get; set; } = default!;
+    // the X-Act-As of every call: the client of the installation
+    [Parameter] public Guid? ActAs { get; set; }
+    [Parameter] public bool ReadOnly { get; set; }
+    // after every action: the parent reads the installations again
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private PluginDetailsResponse? plugin;
+    private Guid loadedPluginId;
+    private ApiProblem? problem;
+    private bool busy;
+
+    // the client confirms a release by installing it; a failure says so in FailureReason
+    private bool WaitsForClient => Installation.InstalledReleaseId != Installation.TargetReleaseId
+        && string.IsNullOrWhiteSpace(Installation.FailureReason);
+
+    // the releases tell their date and hash; a removed plugin keeps only the ids
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedPluginId == Installation.PluginId)
+            return;
+
+        var pluginId = loadedPluginId = Installation.PluginId;
+        plugin = null;
+        var result = await Plugins.GetAsync(pluginId, ActAs);
+        if (pluginId == loadedPluginId)
+            plugin = result.Value;
+    }
+
+    private string Release(Guid releaseId) =>
+        plugin?.Releases.FirstOrDefault(r => r.Id == releaseId) is { } release
+            ? $"{release.UploadedAt.ToLocalTime():yyyy-MM-dd HH:mm}, hash {release.Hash[..Math.Min(12, release.Hash.Length)]}"
+            : releaseId.ToString()[..8];
+
+    private async Task RunAsync(Func<Task<ApiResult>> action, string done)
+    {
+        busy = true;
+        problem = null;
+        try
+        {
+            var result = await action();
+            problem = result.Problem;
+            if (result.Ok)
+                Toasts.Success(done);
+            await OnChanged.InvokeAsync();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    // the consent covers the update shown above, a newer one shows after the reload
+    private Task UpdateAsync(InstallationUpdateResponse update)
+    {
+        // the dates of the releases come with the next parameters
+        loadedPluginId = Guid.Empty;
+        return RunAsync(() => Installations.ChangeTargetAsync(Installation.Id, update.ReleaseId, update.DocumentationId, ActAs), "Update accepted.");
+    }
+
+    private Task UninstallAsync() => RunAsync(() => Installations.UninstallAsync(Installation.Id, ActAs), "Plugin uninstalled.");
+}

@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+    paths: ["Dara/**", ".github/workflows/ci.yml"]
+  pull_request:
+    paths: ["Dara/**", ".github/workflows/ci.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    # windows, because the tests of the database use SQL Server LocalDB; an image without it fails the run
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: Dara
+    env:
+      DOTNET_NOLOGO: "true"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # the newest sdk builds the solution, the programs run on .NET 10
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+          dotnet-runtime: 10.0.x
+          check-latest: false
+
+      - name: Build without warnings
+        run: dotnet build -c Release -warnaserror
+
+      # the rules are in .editorconfig, "dotnet format" repairs what these two steps find
+      - name: Check the layout
+        run: dotnet format whitespace . --folder --exclude artifacts --verify-no-changes
+
+      - name: Check the usings and the names
+        run: dotnet format style --no-restore --verify-no-changes
+
+      # the scenarios with real model providers are explicit, so this run leaves them out and needs no keys
+      - name: Test
+        run: dotnet test --no-build -c Release

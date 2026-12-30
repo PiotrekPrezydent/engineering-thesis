@@ -1,0 +1,61 @@
+<span class="badge badge-@Tone">@Text</span>
+
+@code {
+    // a status of a run, a plan step, a tool call or an installation, as the server sends it
+    [Parameter] public string? Status { get; set; }
+    // the connection of a client or a member (IsConnected); a revoked client shows Revoked instead
+    [Parameter] public bool? Connected { get; set; }
+    [Parameter] public bool Revoked { get; set; }
+
+    private const string Success = "success";
+    private const string Warning = "warning";
+    private const string Danger = "danger";
+    private const string Neutral = "neutral";
+
+    private static readonly HashSet<string> Done =
+    [
+        AgentRunStatuses.Completed, PlanStepStatuses.Completed, ToolCallStatuses.Completed,
+        InstallationStatuses.Installed
+    ];
+
+    // waiting for someone or still running: nothing ended yet
+    private static readonly HashSet<string> Waiting =
+    [
+        AgentRunStatuses.PlanGenerating, AgentRunStatuses.AwaitingApproval, AgentRunStatuses.Executing,
+        PlanStepStatuses.Pending, PlanStepStatuses.Requested, ToolCallStatuses.Waiting, InstallationStatuses.Pending,
+        InstallationStatuses.Updating
+    ];
+
+    private static readonly HashSet<string> Broken =
+    [
+        AgentRunStatuses.PlanGenerationFailed, AgentRunStatuses.Rejected, AgentRunStatuses.Failed, PlanStepStatuses.Failed,
+        ToolCallStatuses.Rejected, ToolCallStatuses.Failed, ToolCallStatuses.TimedOut, InstallationStatuses.Failed
+    ];
+
+    private string Text => Revoked ? "Revoked" : Connected switch
+    {
+        true => "Connected",
+        false => "Offline",
+        null => StatusText.Of(Status)
+    };
+
+    // moss for done, ochre for waiting or running, lingonberry for failed, birch for cancelled, offline and anything
+    // unknown
+    private string Tone
+    {
+        get
+        {
+            if (Revoked)
+                return Danger;
+            if (Connected is { } connected)
+                return connected ? Success : Neutral;
+            if (Status is null)
+                return Neutral;
+            if (Done.Contains(Status))
+                return Success;
+            if (Waiting.Contains(Status))
+                return Warning;
+            return Broken.Contains(Status) ? Danger : Neutral;
+        }
+    }
+}

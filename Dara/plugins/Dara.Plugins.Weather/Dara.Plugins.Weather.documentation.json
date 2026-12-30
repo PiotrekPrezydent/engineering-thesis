@@ -1,0 +1,47 @@
+{
+  "methods": [
+    {
+      "methodKey": "Weather.GetCurrentWeather",
+      "description": "Current weather; an empty place means the home place of this device",
+      "parameters": [
+        { "parameterName": "place", "description": "Name of a town or city, empty for the home place of this device", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "placeName", "description": "Name of the home place in the results", "isConfigurable": true, "isHidden": false },
+        { "parameterName": "latitude", "description": "Latitude of the home place", "isConfigurable": true, "isHidden": false },
+        { "parameterName": "longitude", "description": "Longitude of the home place", "isConfigurable": true, "isHidden": false },
+        { "parameterName": "unit", "description": "Celsius or Fahrenheit, the unit of temperatures", "isConfigurable": true, "isHidden": false },
+        { "parameterName": "forecastUrl", "description": "Address of the forecast service, its host is the only one asked for weather", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "geocodingUrl", "description": "Address of the place search service, its host is the only one asked for places; empty allows only the home place", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "timeoutSeconds", "description": "Time limit of one request in seconds", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "Weather.GetForecast",
+      "description": "Daily forecast: minimum and maximum temperature, rain and wind per day",
+      "parameters": [
+        { "parameterName": "days", "description": "How many days from today, 1 to 7", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "place", "description": "Name of a town or city, empty for the home place of this device", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "placeName", "description": "Name of the home place in the results", "isConfigurable": true, "isHidden": false },
+        { "parameterName": "latitude", "description": "Latitude of the home place", "isConfigurable": true, "isHidden": false },
+        { "parameterName": "longitude", "description": "Longitude of the home place", "isConfigurable": true, "isHidden": false },
+        { "parameterName": "unit", "description": "Celsius or Fahrenheit, the unit of temperatures", "isConfigurable": true, "isHidden": false },
+        { "parameterName": "forecastUrl", "description": "Address of the forecast service, its host is the only one asked for weather", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "geocodingUrl", "description": "Address of the place search service, its host is the only one asked for places; empty allows only the home place", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "timeoutSeconds", "description": "Time limit of one request in seconds", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "Weather.GetRainChance",
+      "description": "Hours with the highest chance of rain in the coming hours",
+      "parameters": [
+        { "parameterName": "hours", "description": "How many hours ahead, 1 to 48", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "place", "description": "Name of a town or city, empty for the home place of this device", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "placeName", "description": "Name of the home place in the results", "isConfigurable": true, "isHidden": false },
+        { "parameterName": "latitude", "description": "Latitude of the home place", "isConfigurable": true, "isHidden": false },
+        { "parameterName": "longitude", "description": "Longitude of the home place", "isConfigurable": true, "isHidden": false },
+        { "parameterName": "forecastUrl", "description": "Address of the forecast service, its host is the only one asked for weather", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "geocodingUrl", "description": "Address of the place search service, its host is the only one asked for places; empty allows only the home place", "isConfigurable": true, "isHidden": true },
+        { "parameterName": "timeoutSeconds", "description": "Time limit of one request in seconds", "isConfigurable": true, "isHidden": true }
+      ]
+    }
+  ]
+}

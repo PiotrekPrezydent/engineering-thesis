@@ -1,0 +1,38 @@
+\documentclass[tikz, border=1mm]{standalone}
+\input{figure-style}
+
+\begin{document}
+\begin{tikzpicture}[
+    code/.style={box, fill=white, minimum height=8mm, font=\scriptsize\ttfamily},
+    title/.style={font=\scriptsize\bfseries}]
+  \node[soft] (request) at (-0.4, 0) {\scriptsize żądanie HTTP\\\scriptsize zatwierdź plan};
+  \node[code] (filter) at (4.1, 0) {RequirePermission};
+  \node[code] (route) at (9.4, 0) {ApproveExecutionPlanAsync};
+  \node[title] (apititle) at (6.6, 0.8) {Dara.Api};
+
+  \node[box, minimum width=38mm] (auth) at (4.1, -2.1) {\textbf{Authorization}\\\scriptsize sprawdzenie uprawnienia};
+
+  \node[code, minimum width=50mm] (module) at (9.4, -3.7) {IGroupsModule};
+  \node[code] (decorator) at (9.4, -5.1) {CommandHandlerUnitOfWorkDecorator};
+  \node[code] (handler) at (4.1, -6.6) {ApproveExecutionPlanCommandHandler};
+  \node[code] (run) at (4.1, -7.9) {AgentRun.ApprovePlan};
+  \node[code] (work) at (10.4, -6.6) {UnitOfWork.CommitAsync};
+  \node[title] (grouptitle) at (1.9, -3.7) {moduł Groups};
+  \node[box] (base) at (10.4, -9.1) {baza \texttt{Dara\_Groups}\\\scriptsize agregat i skrzynka nadawcza};
+
+  \begin{scope}[on background layer]
+    \node[frame, fit={(filter) (route) (apititle)}] {};
+    \node[frame, fit={(module) (decorator) (handler) (work) (run) (grouptitle)}, inner sep=6pt] (groupframe) {};
+  \end{scope}
+
+  \draw[flow] (request) -- (filter);
+  \draw[both] (filter) -- (auth);
+  \draw[flow] (filter) -- (route);
+  \draw[flow] (route) -- (module);
+  \draw[flow] (module) -- (decorator);
+  \draw[flow] (decorator.south) ++(-1.2, 0) -- node[tag, fill=fillsoft, left=6pt] {1. wykonanie} (handler.north);
+  \draw[flow] (handler) -- (run);
+  \draw[flow] ($(decorator.south) + (1, 0)$) -- node[tag, fill=fillsoft, right=2pt] {2. zapis} (work.north);
+  \draw[flow] (work) -- node[tag, pos=0.62, right=2pt, fill=none] {jedna transakcja} (base);
+\end{tikzpicture}
+\end{document}

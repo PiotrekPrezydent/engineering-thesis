@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+      <ProjectReference Include="..\Dara.BuildingBlocks.Domain\Dara.BuildingBlocks.Domain.csproj" />
+      <ProjectReference Include="..\Dara.BuildingBlocks.Integration\Dara.BuildingBlocks.Integration.csproj" />
+    </ItemGroup>
+    
+    
+</Project>

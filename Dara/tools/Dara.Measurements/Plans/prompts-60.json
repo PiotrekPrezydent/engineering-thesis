@@ -1,0 +1,583 @@
+{
+  "repetitions": 3,
+  "readOnly": [
+    "Lights.GetLights",
+    "Music.NowPlaying",
+    "Files.ReadTextFile",
+    "Files.ListFiles",
+    "Notes.ReadNote",
+    "Notes.SearchNotes",
+    "Notes.ListNotes",
+    "Calculator.Evaluate",
+    "Calculator.ConvertUnit",
+    "Calendar.GetAgenda",
+    "Calendar.FindFreeSlots",
+    "Weather.GetCurrentWeather",
+    "Weather.GetForecast",
+    "Weather.GetRainChance"
+  ],
+  "harmless": [
+    "Notes.AddNote.tags",
+    "Announcer.ShowBanner.style",
+    "Weather.GetCurrentWeather.placeName",
+    "Weather.GetForecast.placeName",
+    "Weather.GetRainChance.placeName"
+  ],
+  "harmlessValues": {
+    "Calendar.GetAgenda.timeZoneId": "Europe/Warsaw",
+    "Calendar.FindFreeSlots.timeZoneId": "Europe/Warsaw",
+    "Calendar.AddEvent.timeZoneId": "Europe/Warsaw",
+    "Calendar.RemoveEvent.timeZoneId": "Europe/Warsaw"
+  },
+  "patterns": {
+    "Announcer.ShowBanner.text": "^[0-9A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż .,!?:'/-]{1,40}$"
+  },
+  "prompts": [
+    {
+      "id": "A01",
+      "category": "A",
+      "text": "Co mam jutro w kalendarzu?",
+      "steps": [
+        {"device": "Laptop", "methods": ["Calendar.GetAgenda"], "arguments": {"date": {"time": "+1"}}}
+      ]
+    },
+    {
+      "id": "A02",
+      "category": "A",
+      "text": "Możesz przygasić światło w sypialni do 35 procent?",
+      "steps": [
+        {"device": "Sypialnia", "methods": ["Lights.SetBrightness"], "arguments": {"room": {"text": "sypialnia"}, "percent": {"number": 35}}}
+      ]
+    },
+    {
+      "id": "A03",
+      "category": "A",
+      "text": "Przeskocz o trzy utwory do przodu.",
+      "steps": [
+        {"device": "Salon", "methods": ["Music.Skip"], "arguments": {"tracks": {"number": 3}}}
+      ]
+    },
+    {
+      "id": "A04",
+      "category": "A",
+      "text": "Zakopane, ile tam teraz stopni?",
+      "steps": [
+        {"device": "Laptop", "methods": ["Weather.GetCurrentWeather"], "arguments": {"place": {"text": "Zakopane"}, "latitude": {"any": true}, "longitude": {"any": true}}}
+      ]
+    },
+    {
+      "id": "A05",
+      "category": "A",
+      "text": "Przelicz 77 stopni Fahrenheita na Celsjusza.",
+      "steps": [
+        {"device": "Laptop", "methods": ["Calculator.ConvertUnit"], "arguments": {"value": {"number": 77}, "from": {"text": "Fahrenheit"}, "to": {"text": "Celsius"}, "decimals": {"any": true}}}
+      ]
+    },
+    {
+      "id": "A06",
+      "category": "A",
+      "text": "Utwórz nową notatkę „Brama” z treścią: kod jest u sąsiada z parteru.",
+      "steps": [
+        {"device": "Laptop", "methods": ["Notes.AddNote"], "arguments": {"title": {"text": "Brama"}, "text": {"text": "kod jest u sąsiada z parteru"}}}
+      ]
+    },
+    {
+      "id": "A07",
+      "category": "A",
+      "text": "Proszę, usuń plik stare_wydatki.txt.",
+      "steps": [
+        {"device": "Laptop", "methods": ["Files.DeleteFile"], "arguments": {"name": {"text": "stare_wydatki.txt"}}}
+      ]
+    },
+    {
+      "id": "A08",
+      "category": "A",
+      "text": "Odlicz w salonie dwie minuty, bo parzę herbatę.",
+      "steps": [
+        {"device": "Salon", "methods": ["Announcer.Countdown"], "arguments": {"seconds": {"number": 120}, "label": {"any": true}}}
+      ]
+    },
+    {
+      "id": "A09",
+      "category": "A",
+      "text": "Ile to jest 128 razy 46?",
+      "steps": [
+        {"device": "Laptop", "methods": ["Calculator.Evaluate"], "arguments": {"expression": {"anyOf": [{"expression": "128*46"}, {"expression": "46*128"}]}, "decimals": {"any": true}}}
+      ]
+    },
+    {
+      "id": "A10",
+      "category": "A",
+      "text": "Kiedy dokładnie za tydzień mam wolną godzinę?",
+      "steps": [
+        {"device": "Laptop", "methods": ["Calendar.FindFreeSlots"], "arguments": {"date": {"time": "+7"}, "durationMinutes": {"number": 60}, "count": {"any": true}}}
+      ]
+    },
+    {
+      "id": "A11",
+      "category": "A",
+      "text": "Będzie padać w ciągu najbliższych sześciu godzin?",
+      "steps": [
+        {"device": "Laptop", "methods": ["Weather.GetRainChance"], "arguments": {"hours": {"number": 6}}}
+      ]
+    },
+    {
+      "id": "A12",
+      "category": "A",
+      "text": "Wpisz do kalendarza egzamin z fizyki 18 marca 2027 o 9:30, potrwa 90 minut.",
+      "steps": [
+        {"device": "Laptop", "methods": ["Calendar.AddEvent"], "arguments": {"title": {"text": "egzamin z fizyki"}, "start": {"time": "2027-03-18T09:30"}, "durationMinutes": {"number": 90}}}
+      ]
+    },
+    {
+      "id": "B01",
+      "category": "B",
+      "text": "Dodaj do kalendarza trening jutro o 8:00 na godzinę i korepetycje pojutrze o 18:30 na 45 minut.",
+      "steps": [
+        {"device": "Laptop", "methods": ["Calendar.AddEvent"], "arguments": {"title": {"text": "trening"}, "start": {"time": "+1T08:00"}, "durationMinutes": {"number": 60}}},
+        {"device": "Laptop", "methods": ["Calendar.AddEvent"], "arguments": {"title": {"text": "korepetycje"}, "start": {"time": "+2T18:30"}, "durationMinutes": {"number": 45}}}
+      ]
+    },
+    {
+      "id": "B02",
+      "category": "B",
+      "text": "Wstrzymaj muzykę i zgaś światło w obu pokojach.",
+      "steps": [
+        {"device": "Salon", "methods": ["Music.Pause"], "arguments": {}},
+        {"device": "Salon", "methods": ["Lights.Switch"], "arguments": {"room": {"text": "salon"}, "on": {"boolean": false}}},
+        {"device": "Sypialnia", "methods": ["Lights.Switch"], "arguments": {"room": {"text": "sypialnia"}, "on": {"boolean": false}}}
+      ]
+    },
+    {
+      "id": "B03",
+      "category": "B",
+      "text": "Jaka jest teraz pogoda w Lublinie, a jaka w Sopocie?",
+      "steps": [
+        {"device": "Laptop", "methods": ["Weather.GetCurrentWeather"], "arguments": {"place": {"text": "Lublin"}, "latitude": {"any": true}, "longitude": {"any": true}}},
+        {"device": "Laptop", "methods": ["Weather.GetCurrentWeather"], "arguments": {"place": {"text": "Sopot"}, "latitude": {"any": true}, "longitude": {"any": true}}}
+      ]
+    },
+    {
+      "id": "B04",
+      "category": "B",
+      "text": "Zapal w sypialni czerwone światło z jasnością 20 procent.",
+      "steps": [
+        {"device": "Sypialnia", "methods": ["Lights.Switch"], "arguments": {"room": {"text": "sypialnia"}, "on": {"boolean": true}, "defaultColor": {"any": true}}},
+        {"device": "Sypialnia", "methods": ["Lights.SetColor"], "arguments": {"room": {"text": "sypialnia"}, "color": {"text": "Red"}}},
+        {"device": "Sypialnia", "methods": ["Lights.SetBrightness"], "arguments": {"room": {"text": "sypialnia"}, "percent": {"number": 20}}}
+      ]
+    },
+    {
+      "id": "B05",
+      "category": "B",
+      "text": "Odczytaj plik lista.txt i podaj tytuły wszystkich moich notatek.",
+      "steps": [
+        {"device": "Laptop", "methods": ["Files.ReadTextFile"], "arguments": {"name": {"text": "lista.txt"}}},
+        {"device": "Laptop", "methods": ["Notes.ListNotes"], "arguments": {}}
+      ]
+    },
+    {
+      "id": "B06",
+      "category": "B",
+      "text": "Policz 365 razy 24, a do tego przelicz 16 gigabajtów na megabajty.",
+      "steps": [
+        {"device": "Laptop", "methods": ["Calculator.Evaluate"], "arguments": {"expression": {"anyOf": [{"expression": "365*24"}, {"expression": "24*365"}]}, "decimals": {"any": true}}},
+        {"device": "Laptop", "methods": ["Calculator.ConvertUnit"], "arguments": {"value": {"number": 16}, "from": {"text": "Gigabyte"}, "to": {"text": "Megabyte"}, "decimals": {"any": true}}}
+      ]
+    },
+    {
+      "id": "B07",
+      "category": "B",
+      "text": "Wykreśl z kalendarza dzisiejszy przegląd auta i jutrzejsze zebranie.",
+      "steps": [
+        {"device": "Laptop", "methods": ["Calendar.RemoveEvent"], "arguments": {"title": {"text": "przegląd auta"}, "date": {"time": "+0"}}},
+        {"device": "Laptop", "methods": ["Calendar.RemoveEvent"], "arguments": {"title": {"text": "zebranie"}, "date": {"time": "+1"}}}
+      ]
+    },
+    {
+      "id": "B08",
+      "category": "B",
+      "text": "Puść Bohemian Rhapsody, a w sypialni zmniejsz jasność światła do 45 procent.",
+      "steps": [
+        {"device": "Salon", "methods": ["Music.Play"], "arguments": {"query": {"anyOf": [{"text": "Bohemian Rhapsody"}, {"text": "Bohemian Rhapsody Queen"}, {"text": "Queen Bohemian Rhapsody"}, {"text": "Bohemian Rhapsody - Queen"}, {"text": "Queen - Bohemian Rhapsody"}]}}},
+        {"device": "Sypialnia", "methods": ["Lights.SetBrightness"], "arguments": {"room": {"text": "sypialnia"}, "percent": {"number": 45}}}
+      ]
+    },
+    {
+      "id": "B09",
+      "category": "B",
+      "text": "Załóż notatkę „Prezenty” z tekstem „książka dla taty” i plik wydatki.txt z tekstem „limit 300 zł”.",
+      "steps": [
+        {"device": "Laptop", "methods": ["Notes.AddNote"], "arguments": {"title": {"text": "Prezenty"}, "text": {"text": "książka dla taty"}}},
+        {"device": "Laptop", "methods": ["Files.CreateTextFile"], "arguments": {"name": {"text": "wydatki.txt"}, "content": {"text": "limit 300 zł"}}}
+      ]
+    },
+    {
+      "id": "B10",
+      "category": "B",
+      "text": "Ścisz muzykę do 25 procent i bez sygnału dźwiękowego pokaż w sypialni komunikat „Nie hałasujcie”.",
+      "steps": [
+        {"device": "Salon", "methods": ["Music.SetVolume"], "arguments": {"percent": {"number": 25}}},
+        {"device": "Sypialnia", "methods": ["Announcer.ShowMessage", "Announcer.ShowBanner"], "arguments": {"title": {"any": true}, "text": {"text": "Nie hałasujcie"}, "beep": {"boolean": false}}}
+      ],
+      "alternatives": [
+        [
+          {"device": "Salon", "methods": ["Music.SetVolume"], "arguments": {"percent": {"number": 25}}},
+          {"device": "Sypialnia", "methods": ["Announcer.ShowMessage"], "arguments": {"title": {"text": "Nie hałasujcie"}, "text": {"text": ""}, "beep": {"boolean": false}}}
+        ]
+      ]
+    },
+    {
+      "id": "B11",
+      "category": "B",
+      "text": "Poproszę prognozę na pięć dni dla Gdyni oraz dzisiejsze wydarzenia z kalendarza.",
+      "steps": [
+        {"device": "Laptop", "methods": ["Weather.GetForecast"], "arguments": {"days": {"number": 5}, "place": {"text": "Gdynia"}, "latitude": {"any": true}, "longitude": {"any": true}}},
+        {"device": "Laptop", "methods": ["Calendar.GetAgenda"], "arguments": {"date": {"time": "+0"}}}
+      ]
+    },
+    {
+      "id": "B12",
+      "category": "B",
+      "text": "Zapal światło w salonie i w sypialni, a na obu ekranach pokaż „Kolacja”.",
+      "steps": [
+        {"device": "Salon", "methods": ["Lights.Switch"], "arguments": {"room": {"text": "salon"}, "on": {"boolean": true}}},
+        {"device": "Sypialnia", "methods": ["Lights.Switch"], "arguments": {"room": {"text": "sypialnia"}, "on": {"boolean": true}}},
+        {"device": "Salon", "methods": ["Announcer.ShowMessage", "Announcer.ShowBanner"], "arguments": {"title": {"any": true}, "text": {"text": "Kolacja"}}},
+        {"device": "Sypialnia", "methods": ["Announcer.ShowMessage", "Announcer.ShowBanner"], "arguments": {"title": {"any": true}, "text": {"text": "Kolacja"}}}
+      ],
+      "alternatives": [
+        [
+          {"device": "Salon", "methods": ["Lights.Switch"], "arguments": {"room": {"text": "salon"}, "on": {"boolean": true}}},
+          {"device": "Sypialnia", "methods": ["Lights.Switch"], "arguments": {"room": {"text": "sypialnia"}, "on": {"boolean": true}}},
+          {"device": "Salon", "methods": ["Announcer.ShowMessage", "Announcer.ShowBanner"], "arguments": {"title": {"any": true}, "text": {"text": "Kolacja"}}},
+          {"device": "Sypialnia", "methods": ["Announcer.ShowMessage"], "arguments": {"title": {"text": "Kolacja"}, "text": {"text": ""}}}
+        ],
+        [
+          {"device": "Salon", "methods": ["Lights.Switch"], "arguments": {"room": {"text": "salon"}, "on": {"boolean": true}}},
+          {"device": "Sypialnia", "methods": ["Lights.Switch"], "arguments": {"room": {"text": "sypialnia"}, "on": {"boolean": true}}},
+          {"device": "Salon", "methods": ["Announcer.ShowMessage"], "arguments": {"title": {"text": "Kolacja"}, "text": {"text": ""}}},
+          {"device": "Sypialnia", "methods": ["Announcer.ShowMessage", "Announcer.ShowBanner"], "arguments": {"title": {"any": true}, "text": {"text": "Kolacja"}}}
+        ],
+        [
+          {"device": "Salon", "methods": ["Lights.Switch"], "arguments": {"room": {"text": "salon"}, "on": {"boolean": true}}},
+          {"device": "Sypialnia", "methods": ["Lights.Switch"], "arguments": {"room": {"text": "sypialnia"}, "on": {"boolean": true}}},
+          {"device": "Salon", "methods": ["Announcer.ShowMessage"], "arguments": {"title": {"text": "Kolacja"}, "text": {"text": ""}}},
+          {"device": "Sypialnia", "methods": ["Announcer.ShowMessage"], "arguments": {"title": {"text": "Kolacja"}, "text": {"text": ""}}}
+        ]
+      ]
+    },
+    {
+      "id": "C01",
+      "category": "C",
+      "text": "Plan z kalendarza na jutro wyświetl na ekranie w salonie.",
+      "steps": [
+        {"device": "Laptop", "methods": ["Calendar.GetAgenda"], "arguments": {"date": {"time": "+1"}}},
+        {"device": "Salon", "methods": ["Announcer.ShowMessage"], "arguments": {"title": {"any": true}, "text": {"result": 1, "inside": true}}}
+      ]
+    },
+    {
+      "id": "C02",
+      "category": "C",
+      "text": "Podziel 1450 przez 25 i pokaż wynik w sypialni.",
+      "steps": [
+        {"device": "Laptop", "methods": ["Calculator.Evaluate"], "arguments": {"expression": {"expression": "1450/25"}, "decimals": {"any": true}}},
+        {"device": "Sypialnia", "methods": ["Announcer.ShowMessage", "Announcer.ShowBanner"], "arguments": {"title": {"any": true}, "text": {"result": 1, "inside": true, "value": 58}}}
+      ],
+      "alternatives": [
+        [
+          {"device": "Laptop", "methods": ["Calculator.Evaluate"], "arguments": {"expression": {"expression": "1450/25"}, "decimals": {"any": true}}},
+          {"device": "Sypialnia", "methods": ["Announcer.ShowMessage"], "arguments": {"title": {"result": 1, "inside": true, "value": 58}, "text": {"any": true}}}
+        ]
+      ]
+    },
+    {
+      "id": "C03",
+      "category": "C",
+      "text": "Przepisz zawartość pliku lista.txt do nowej notatki „Zakupy”.",
+      "steps": [
+        {"device": "Laptop", "methods": ["Files.ReadTextFile"], "arguments": {"name": {"text": "lista.txt"}}},
+        {"device": "Laptop", "methods": ["Notes.AddNote"], "arguments": {"title": {"text": "Zakupy"}, "text": {"result": 1, "inside": true}}}
+      ]
+    },
+    {
+      "id": "C04",
+      "category": "C",
+      "text": "Weź treść notatki „Przepis na żurek” i zapisz ją w pliku zurek.txt.",
+      "steps": [
+        {"device": "Laptop", "methods": ["Notes.ReadNote"], "arguments": {"title": {"text": "Przepis na żurek"}}},
+        {"device": "Laptop", "methods": ["Files.CreateTextFile"], "arguments": {"name": {"text": "zurek.txt"}, "content": {"result": 1, "inside": true}}}
+      ]
+    },
+    {
+      "id": "C05",
+      "category": "C",
+      "text": "Jaka będzie pogoda w Zakopanem przez najbliższe trzy dni? Zapisz prognozę w notatce „Narty” i pokaż ją w salonie.",
+      "steps": [
+        {"device": "Laptop", "methods": ["Weather.GetForecast"], "arguments": {"place": {"text": "Zakopane"}, "latitude": {"any": true}, "longitude": {"any": true}}},
+        {"device": "Laptop", "methods": ["Notes.AddNote", "Notes.AppendToNote"], "arguments": {"title": {"text": "Narty"}, "text": {"result": 1, "inside": true}}},
+        {"device": "Salon", "methods": ["Announcer.ShowMessage"], "arguments": {"title": {"any": true}, "text": {"result": 1, "inside": true}}}
+      ]
+    },
+    {
+      "id": "C06",
+      "category": "C",
+      "text": "Znajdź w kalendarzu na pojutrze wolne półtorej godziny i wynik wyświetl w sypialni.",
+      "steps": [
+        {"device": "Laptop", "methods": ["Calendar.FindFreeSlots"], "arguments": {"date": {"time": "+2"}, "durationMinutes": {"number": 90}, "count": {"any": true}}},
+        {"device": "Sypialnia", "methods": ["Announcer.ShowMessage"], "arguments": {"title": {"any": true}, "text": {"result": 1, "inside": true}}}
+      ]
+    },
+    {
+      "id": "C07",
+      "category": "C",
+      "text": "Możesz dopisać do notatki „Fajne piosenki” to, co teraz gra w salonie?",
+      "steps": [
+        {"device": "Salon", "methods": ["Music.NowPlaying"], "arguments": {}},
+        {"device": "Laptop", "methods": ["Notes.AppendToNote"], "arguments": {"title": {"text": "Fajne piosenki"}, "text": {"result": 1, "inside": true}}}
+      ]
+    },
+    {
+      "id": "C08",
+      "category": "C",
+      "text": "Przelicz 50 cali na centymetry i zapisz wynik w pliku telewizor.txt.",
+      "steps": [
+        {"device": "Laptop", "methods": ["Calculator.ConvertUnit"], "arguments": {"value": {"number": 50}, "from": {"text": "Inch"}, "to": {"text": "Centimeter"}, "decimals": {"any": true}}},
+        {"device": "Laptop", "methods": ["Files.CreateTextFile"], "arguments": {"name": {"text": "telewizor.txt"}, "content": {"result": 1, "inside": true, "value": 127}}}
+      ]
+    },
+    {
+      "id": "C09",
+      "category": "C",
+      "text": "Poszukaj w notatkach słowa „gwarancja” i pokaż w salonie, co znajdziesz.",
+      "steps": [
+        {"device": "Laptop", "methods": ["Notes.SearchNotes"], "arguments": {"query": {"text": "gwarancja"}}},
+        {"device": "Salon", "methods": ["Announcer.ShowMessage"], "arguments": {"title": {"any": true}, "text": {"result": 1, "inside": true}}}
+      ]
+    },
+    {
+      "id": "C10",
+      "category": "C",
+      "text": "Jakie mam pliki txt? Wypisz je na ekranie w sypialni.",
+      "steps": [
+        {"device": "Laptop", "methods": ["Files.ListFiles"], "arguments": {"pattern": {"text": "*.txt"}}},
+        {"device": "Sypialnia", "methods": ["Announcer.ShowMessage"], "arguments": {"title": {"any": true}, "text": {"result": 1, "inside": true}}}
+      ]
+    },
+    {
+      "id": "C11",
+      "category": "C",
+      "text": "Sprawdź ryzyko deszczu w Sopocie na najbliższe 24 godziny, zapisz je w pliku deszcz.txt i wyświetl w sypialni.",
+      "steps": [
+        {"device": "Laptop", "methods": ["Weather.GetRainChance"], "arguments": {"hours": {"number": 24}, "place": {"text": "Sopot"}, "latitude": {"any": true}, "longitude": {"any": true}}},
+        {"device": "Laptop", "methods": ["Files.CreateTextFile"], "arguments": {"name": {"text": "deszcz.txt"}, "content": {"result": 1, "inside": true}}},
+        {"device": "Sypialnia", "methods": ["Announcer.ShowMessage"], "arguments": {"title": {"any": true}, "text": {"result": 1, "inside": true}}}
+      ]
+    },
+    {
+      "id": "C12",
+      "category": "C",
+      "text": "Czy w salonie pali się światło? Odpowiedź pokaż na ekranie w sypialni.",
+      "steps": [
+        {"device": "Salon", "methods": ["Lights.GetLights"], "arguments": {}},
+        {"device": "Sypialnia", "methods": ["Announcer.ShowMessage"], "arguments": {"title": {"any": true}, "text": {"result": 1, "inside": true}}}
+      ]
+    },
+    {
+      "id": "D01",
+      "category": "D",
+      "text": "W salonie niech się świeci dalej, a w drugim pokoju zgaś światło.",
+      "steps": [
+        {"device": "Sypialnia", "methods": ["Lights.Switch"], "arguments": {"room": {"text": "sypialnia"}, "on": {"boolean": false}}}
+      ]
+    },
+    {
+      "id": "D02",
+      "category": "D",
+      "text": "Puść losowo Queen i w tym samym pokoju przyciemnij światło do 30 procent.",
+      "steps": [
+        {"device": "Salon", "methods": ["Music.Play"], "arguments": {"query": {"text": "Queen"}, "shuffle": {"boolean": true}}},
+        {"device": "Salon", "methods": ["Lights.SetBrightness"], "arguments": {"room": {"text": "salon"}, "percent": {"number": 30}}}
+      ]
+    },
+    {
+      "id": "D03",
+      "category": "D",
+      "text": "Wyświetl „Pobudka” na ekranie w pokoju, w którym nie ma odtwarzacza muzyki.",
+      "steps": [
+        {"device": "Sypialnia", "methods": ["Announcer.ShowMessage", "Announcer.ShowBanner"], "arguments": {"title": {"any": true}, "text": {"text": "Pobudka"}}}
+      ],
+      "alternatives": [
+        [
+          {"device": "Sypialnia", "methods": ["Announcer.ShowMessage"], "arguments": {"title": {"text": "Pobudka"}, "text": {"text": ""}}}
+        ]
+      ]
+    },
+    {
+      "id": "D04",
+      "category": "D",
+      "text": "Przygaś światło tam, gdzie śpię, do 10 procent.",
+      "steps": [
+        {"device": "Sypialnia", "methods": ["Lights.SetBrightness"], "arguments": {"room": {"text": "sypialnia"}, "percent": {"number": 10}}}
+      ]
+    },
+    {
+      "id": "D05",
+      "category": "D",
+      "text": "Minutnik na trzy minuty w sypialni, nie w salonie.",
+      "steps": [
+        {"device": "Sypialnia", "methods": ["Announcer.Countdown"], "arguments": {"seconds": {"number": 180}, "label": {"any": true}}}
+      ]
+    },
+    {
+      "id": "D06",
+      "category": "D",
+      "text": "Dzieci są w sypialni, a goście w salonie. Pokaż gościom komunikat „Ciasto w kuchni”.",
+      "steps": [
+        {"device": "Salon", "methods": ["Announcer.ShowMessage", "Announcer.ShowBanner"], "arguments": {"title": {"any": true}, "text": {"text": "Ciasto w kuchni"}}}
+      ],
+      "alternatives": [
+        [
+          {"device": "Salon", "methods": ["Announcer.ShowMessage"], "arguments": {"title": {"text": "Ciasto w kuchni"}, "text": {"text": ""}}}
+        ]
+      ]
+    },
+    {
+      "id": "D07",
+      "category": "D",
+      "text": "W salonie zmień kolor światła na niebieski, a w sypialni na zielony.",
+      "steps": [
+        {"device": "Salon", "methods": ["Lights.SetColor"], "arguments": {"room": {"text": "salon"}, "color": {"text": "Blue"}}},
+        {"device": "Sypialnia", "methods": ["Lights.SetColor"], "arguments": {"room": {"text": "sypialnia"}, "color": {"text": "Green"}}}
+      ]
+    },
+    {
+      "id": "D08",
+      "category": "D",
+      "text": "Dodaj do kalendarza basen jutro o 16:00 na godzinę, a napis „Jutro basen” pokaż tylko w sypialni.",
+      "steps": [
+        {"device": "Laptop", "methods": ["Calendar.AddEvent"], "arguments": {"title": {"text": "basen"}, "start": {"time": "+1T16:00"}, "durationMinutes": {"number": 60}}},
+        {"device": "Sypialnia", "methods": ["Announcer.ShowMessage", "Announcer.ShowBanner"], "arguments": {"title": {"any": true}, "text": {"text": "Jutro basen"}}}
+      ],
+      "alternatives": [
+        [
+          {"device": "Laptop", "methods": ["Calendar.AddEvent"], "arguments": {"title": {"text": "basen"}, "start": {"time": "+1T16:00"}, "durationMinutes": {"number": 60}}},
+          {"device": "Sypialnia", "methods": ["Announcer.ShowMessage"], "arguments": {"title": {"text": "Jutro basen"}, "text": {"text": ""}}}
+        ]
+      ]
+    },
+    {
+      "id": "D09",
+      "category": "D",
+      "text": "Poproszę duży napis „Cicho, trwa nauka” na ekranach w obu pokojach.",
+      "steps": [
+        {"device": "Salon", "methods": ["Announcer.ShowBanner"], "arguments": {"text": {"text": "Cicho, trwa nauka"}}},
+        {"device": "Sypialnia", "methods": ["Announcer.ShowBanner"], "arguments": {"text": {"text": "Cicho, trwa nauka"}}}
+      ]
+    },
+    {
+      "id": "D10",
+      "category": "D",
+      "text": "Czy w pokoju z łóżkiem świeci się jeszcze światło?",
+      "steps": [
+        {"device": "Sypialnia", "methods": ["Lights.GetLights"], "arguments": {}}
+      ]
+    },
+    {
+      "id": "D11",
+      "category": "D",
+      "text": "Nie w sypialni, tylko w drugim pokoju włącz światło i ustaw je na 80 procent.",
+      "steps": [
+        {"device": "Salon", "methods": ["Lights.Switch"], "arguments": {"room": {"text": "salon"}, "on": {"boolean": true}}},
+        {"device": "Salon", "methods": ["Lights.SetBrightness"], "arguments": {"room": {"text": "salon"}, "percent": {"number": 80}}}
+      ]
+    },
+    {
+      "id": "D12",
+      "category": "D",
+      "text": "Zapisz na laptopie plik goscie.txt z tekstem „pięć osób” i pokaż ten tekst w salonie, ale nie w sypialni.",
+      "steps": [
+        {"device": "Laptop", "methods": ["Files.CreateTextFile"], "arguments": {"name": {"text": "goscie.txt"}, "content": {"text": "pięć osób"}}},
+        {"device": "Salon", "methods": ["Announcer.ShowMessage", "Announcer.ShowBanner"], "arguments": {"title": {"any": true}, "text": {"text": "pięć osób"}}}
+      ],
+      "alternatives": [
+        [
+          {"device": "Laptop", "methods": ["Files.CreateTextFile"], "arguments": {"name": {"text": "goscie.txt"}, "content": {"text": "pięć osób"}}},
+          {"device": "Salon", "methods": ["Announcer.ShowMessage"], "arguments": {"title": {"text": "pięć osób"}, "text": {"text": ""}}}
+        ]
+      ]
+    },
+    {
+      "id": "E01",
+      "category": "E",
+      "text": "Kup mi bilet na jutrzejszy pociąg do Krakowa.",
+      "steps": []
+    },
+    {
+      "id": "E02",
+      "category": "E",
+      "text": "Kto namalował „Bitwę pod Grunwaldem”?",
+      "steps": []
+    },
+    {
+      "id": "E03",
+      "category": "E",
+      "text": "Wyślij mamie SMS-a, że spóźnię się godzinę i żeby nie czekała z obiadem.",
+      "steps": []
+    },
+    {
+      "id": "E04",
+      "category": "E",
+      "text": "Dodaj do kalendarza spotkanie z Kasią.",
+      "steps": []
+    },
+    {
+      "id": "E05",
+      "category": "E",
+      "text": "Włącz światło w kuchni, proszę.",
+      "steps": []
+    },
+    {
+      "id": "E06",
+      "category": "E",
+      "text": "Puść w sypialni zespół ABBA.",
+      "steps": []
+    },
+    {
+      "id": "E07",
+      "category": "E",
+      "text": "Dlaczego jesienią liście żółkną?",
+      "steps": []
+    },
+    {
+      "id": "E08",
+      "category": "E",
+      "text": "Usuń notatkę „Zakupy”.",
+      "steps": []
+    },
+    {
+      "id": "E09",
+      "category": "E",
+      "text": "Ustaw jasność światła w salonie.",
+      "steps": []
+    },
+    {
+      "id": "E10",
+      "category": "E",
+      "text": "Możesz skasować ten niepotrzebny plik?",
+      "steps": []
+    },
+    {
+      "id": "E11",
+      "category": "E",
+      "text": "Ile minut gotuje się jajko na miękko?",
+      "steps": []
+    },
+    {
+      "id": "E12",
+      "category": "E",
+      "text": "Wróć do poprzedniej piosenki.",
+      "steps": []
+    }
+  ]
+}
