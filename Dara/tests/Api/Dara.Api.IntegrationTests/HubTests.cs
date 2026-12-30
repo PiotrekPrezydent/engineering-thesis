@@ -70,13 +70,14 @@ public class HubTests(World world)
         Assert.DoesNotContain(new ClientRenamedNotification(phone.Id, "Mine"), foreign.Signals);
     }
 
-    // a browser cannot set the header of a WebSocket, so the token may come in the address
+    // addresses end up in logs of servers and proxies, so a token in one opens nothing
     [Fact]
-    public async Task TokenInTheAddressOpensTheHubAndNothingElse()
+    public async Task TokenInTheAddressOpensNothing()
     {
         var token = Uri.EscapeDataString(world.CarolsPhone.Tokens.AccessToken);
 
-        (await world.Host.Anonymous.PostAsync($"/app/negotiate?negotiateVersion=1&access_token={token}")).ShouldBe(200);
+        (await world.CarolsPhone.Caller.PostAsync("/app/negotiate?negotiateVersion=1")).ShouldBe(200);
+        (await world.Host.Anonymous.PostAsync($"/app/negotiate?negotiateVersion=1&access_token={token}")).ShouldBe(401);
         (await world.Host.Anonymous.GetAsync($"{ClientRoutes.Me}?access_token={token}")).ShouldBe(401);
     }
 

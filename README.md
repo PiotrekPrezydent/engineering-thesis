@@ -217,6 +217,10 @@ puste sekrety (`ConnectionStrings__Dara` składa z `MSSQL_SA_PASSWORD`), nigdy n
 usuwa kluczy, tylko wypisuje te spoza szablonu. Kluczy dostawców modeli nie wypełnia. `-DryRun` pokazuje zmiany bez
 zapisu; DevTools woła go przez `setup`.
 
+Konto `sa` z tych plików jest tylko dla lokalnego kontenera, który słucha na `127.0.0.1`. Na innym serwerze oba
+programy dostają w `ConnectionStrings__Dara` osobne konta: `Dara.Api` konto z prawem odczytu i zapisu wyłącznie w
+czterech bazach `Dara_<Moduł>`, a `Dara.MigrationService` konto, które może te bazy tworzyć i zmieniać.
+
 - `appsettings.json` każdego programu: ustawienia startu z wartością domyślną (np. `Jwt:AccessTokenLifetime`,
   `Auth:ClientCodePermitsPerMinute`, `Auth:PasswordPermitsPerMinuteOfAddress`, `Auth:CurrentPasswordPermitsPerMinute`,
   `Modules:Identity:RefreshTokenGracePeriod`, `SignalR`, `Plugins:MaxUploadBytes`, `Messaging`,

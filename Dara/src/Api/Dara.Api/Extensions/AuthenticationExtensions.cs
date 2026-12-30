@@ -1,5 +1,4 @@
 using Dara.Api.Authentication;
-using Dara.Contracts.Hub;
 using Dara.Modules.Identity.Application.Options;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
@@ -42,15 +41,6 @@ public static class AuthenticationExtensions
                 };
                 options.Events = new JwtBearerEvents
                 {
-                    // a browser without the cookie cannot set headers on a websocket, so the hub also takes the token from the query
-                    OnMessageReceived = context =>
-                    {
-                        var token = context.Request.Query[HubSettings.AccessTokenQuery];
-                        if (!string.IsNullOrEmpty(token) && context.HttpContext.Request.Path.StartsWithSegments("/" + HubSettings.Name))
-                            context.Token = token;
-
-                        return Task.CompletedTask;
-                    },
                     // a revoked client is refused at once, not only when its access token expires; the panel cookie
                     // belongs to the main client, which cannot be revoked
                     OnTokenValidated = context =>

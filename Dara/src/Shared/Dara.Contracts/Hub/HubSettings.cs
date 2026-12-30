@@ -1,13 +1,12 @@
 namespace Dara.Contracts.Hub;
 
-// the hub takes the panel cookie or a client token, the token in the Authorization header or, from a browser that
-// cannot set headers of a WebSocket, in the query
+// the hub takes the panel cookie or a client token in the Authorization header, never a token in the address, which ends
+// up in logs of servers and proxies
 public static class HubSettings
 {
     // the hub is at /app
     public const string Name = "app";
 
-    public const string AccessTokenQuery = "access_token";
     // the same as the header ApiHeaders.ActAs: the connection also gets the notifications of this client
     public const string ActAsQuery = "actAs";
 

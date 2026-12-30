@@ -123,7 +123,7 @@ else
     @if (Allowed(DeleteGroup))
     {
         <Section @ref="deleteSection" Title="Delete group" OnReload="LoadGroupAsync"
-                 Description="The group goes for every member, with its chat and its runs. This cannot be undone.">
+                 Description="No member can open the group, its chat or its runs any more. This cannot be undone. The server keeps the data.">
             <div>
                 <ConfirmButton Text="Delete group" ConfirmText="Yes, delete" Question="Delete this group for good?" Disabled="Revoked"
                                OnConfirm="DeleteAsync" />
