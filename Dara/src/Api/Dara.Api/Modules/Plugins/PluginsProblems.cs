@@ -7,6 +7,7 @@ using Dara.Modules.Plugins.Application.Releases;
 using Dara.Modules.Plugins.Domain.FileStorageServers.Rules;
 using Dara.Modules.Plugins.Domain.PluginInstallations.Rules;
 using Dara.Modules.Plugins.Domain.Plugins.Rules;
+using Dara.Modules.Plugins.Domain.Subscribers.Rules;
 using Dara.Modules.Plugins.Infrastructure.PluginInstallations;
 using Dara.Modules.Plugins.Infrastructure.Plugins;
 
@@ -31,6 +32,7 @@ public static class PluginsProblems
             .Rule<StorageServerMustNotBeRemovedRule>(StatusCodes.Status404NotFound, CommonErrorCodes.NotFound)
             .Rule<PluginMustNotBeRemovedRule>(StatusCodes.Status404NotFound, CommonErrorCodes.NotFound)
             .Rule<TargetMustChangeRule>(StatusCodes.Status409Conflict, CommonErrorCodes.Conflict)
+            .Rule<SubscriberMustNotBeRevokedRule>(StatusCodes.Status409Conflict, PluginsErrorCodes.ClientCannotHostPlugins)
             .Exception<ClientCannotHostPluginsException>(StatusCodes.Status409Conflict, PluginsErrorCodes.ClientCannotHostPlugins)
             .Exception<PluginAlreadyInstalledException>(StatusCodes.Status409Conflict, PluginsErrorCodes.PluginAlreadyInstalled)
             // two parallel installs of the same plugin: the second one stops on the unique index

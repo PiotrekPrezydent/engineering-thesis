@@ -1,11 +1,11 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Integration;
 using Dara.Modules.Identity.Integration.Clients;
-using Dara.Modules.Plugins.Application.Subscribers.InternalCommands.RemoveSubscriber;
+using Dara.Modules.Plugins.Application.Subscribers.InternalCommands.RevokeSubscriber;
 
 namespace Dara.Modules.Plugins.Application.Subscribers.Events;
 
-// the subscriber and every installation of the revoked client go
+// the revoked client gets no more plugins and every installation of it goes
 public class ClientRevokedIntegrationEventHandler : IIntegrationEventHandler<ClientRevokedIntegrationEvent>
 {
     private readonly IInternalCommandScheduler _commandScheduler;
@@ -19,7 +19,7 @@ public class ClientRevokedIntegrationEventHandler : IIntegrationEventHandler<Cli
     {
         if (integrationEvent.Kind == ClientKinds.PluginHost)
         {
-            await _commandScheduler.EnqueueAsync(new RemoveSubscriberCommand(integrationEvent.ClientId));
+            await _commandScheduler.EnqueueAsync(new RevokeSubscriberCommand(integrationEvent.ClientId, integrationEvent.UserId));
         }
     }
 }

@@ -15,7 +15,7 @@ public class AddSubscriberCommandHandler : ICommandHandler<AddSubscriberCommand>
 
     public async Task HandleAsync(AddSubscriberCommand command)
     {
-        // a repeat changes nothing
+        // a repeat and a registration that comes after the revocation change nothing
         var clientId = new ClientId(command.ClientId);
         if (await _subscribers.FindByIdAsync(clientId) is not null)
         {

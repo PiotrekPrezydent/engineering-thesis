@@ -7,6 +7,7 @@ using Dara.Modules.Plugins.Domain.Plugins.Documentation;
 using Dara.Modules.Plugins.Domain.Plugins.Releases;
 using Dara.Modules.Plugins.Domain.Plugins.Rules;
 using Dara.Modules.Plugins.Domain.Subscribers;
+using Dara.Modules.Plugins.Domain.Subscribers.Rules;
 
 namespace Dara.Modules.Plugins.Domain.PluginInstallations;
 
@@ -55,6 +56,7 @@ public class PluginInstallation : Entity, IAggregateRoot
 
     private PluginInstallation(PluginSubscriber subscriber, Plugin plugin)
     {
+        CheckRule(new SubscriberMustNotBeRevokedRule(subscriber.IsRevoked));
         CheckRule(new PluginMustNotBeRemovedRule(plugin.IsRemoved));
 
         Id = new PluginInstallationId(Guid.NewGuid());

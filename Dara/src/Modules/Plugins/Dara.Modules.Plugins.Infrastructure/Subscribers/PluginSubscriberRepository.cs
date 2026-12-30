@@ -23,9 +23,4 @@ public class PluginSubscriberRepository : IPluginSubscriberRepository
     {
         return await _context.PluginSubscribers.FirstOrDefaultAsync(s => s.Id == id);
     }
-
-    public void Remove(PluginSubscriber subscriber)
-    {
-        _context.PluginSubscribers.Remove(subscriber);
-    }
 }

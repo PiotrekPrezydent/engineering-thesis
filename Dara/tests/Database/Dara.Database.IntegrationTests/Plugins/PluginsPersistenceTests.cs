@@ -118,7 +118,7 @@ public class PluginsPersistenceTests(LocalDbInstance sqlServer)
     }
 
     [Fact]
-    public async Task SubscriberAndInstallationAreSavedTogetherAndRemovedTogether()
+    public async Task InstallationIsRemovedAndItsSubscriberRemembersTheRevocation()
     {
         await using var database = await sqlServer.CreateDatabaseAsync(ModuleSchema.Plugins);
         var (_, plugin) = await SavePluginAsync(database);
@@ -145,13 +145,13 @@ public class PluginsPersistenceTests(LocalDbInstance sqlServer)
             Assert.Equal(InstallationStatus.Pending, installation.Status);
 
             installations.Remove(installation);
-            subscribers.Remove(subscriber);
+            subscriber.Revoke();
             await context.SaveChangesAsync(Token);
         }
 
         await using (var context = Context(database))
         {
-            Assert.Null(await new PluginSubscriberRepository(context).FindByIdAsync(clientId));
+            Assert.True((await new PluginSubscriberRepository(context).FindByIdAsync(clientId))!.IsRevoked);
             Assert.False(await new PluginInstallationRepository(context).ExistsAsync(clientId, plugin.Id));
         }
     }
