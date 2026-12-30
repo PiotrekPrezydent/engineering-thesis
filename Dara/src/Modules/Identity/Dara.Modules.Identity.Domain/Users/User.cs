@@ -1,7 +1,6 @@
 using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.Users.ClientRegistrationCodes;
-using Dara.Modules.Identity.Domain.Users.Events;
 using Dara.Modules.Identity.Domain.Users.Passwords;
 using Dara.Modules.Identity.Domain.Users.Rules;
 
@@ -45,9 +44,9 @@ public class User : Entity, IAggregateRoot
         RegisteredAt = registeredAt;
     }
 
-    // the application picks the id of the main client first and creates the client in the same unit of work
-    // (Client.CreateMain), so an account never exists without it
-    public static User Register(string login, string email, string password, ClientId mainClientId, DateTime now, IPasswordHasher hasher, IUserUniquenessChecker checker)
+    // the application creates the main client in the same unit of work (Client.CreateMain), so an account never exists
+    // without it
+    public static User Register(string login, string email, string password, DateTime now, IPasswordHasher hasher, IUserUniquenessChecker checker)
     {
         var normalizedLogin = NormalizeLogin(login);
         var trimmedEmail = (email ?? string.Empty).Trim();
@@ -60,9 +59,7 @@ public class User : Entity, IAggregateRoot
             new LoginMustBeUniqueRule(normalizedLogin, checker),
             new EmailMustBeUniqueRule(NormalizeEmail(trimmedEmail), checker));
 
-        var user = new User(normalizedLogin, trimmedEmail, hasher.Hash(password), now);
-        user.AddDomainEvent(new UserRegisteredDomainEvent(user.Id, mainClientId));
-        return user;
+        return new User(normalizedLogin, trimmedEmail, hasher.Hash(password), now);
     }
 
     // a refused sign-in changes nothing; a hash made with older settings of the hasher is replaced by a new one

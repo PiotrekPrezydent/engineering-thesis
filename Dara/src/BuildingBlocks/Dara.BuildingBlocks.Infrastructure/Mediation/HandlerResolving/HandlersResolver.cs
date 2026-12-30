@@ -33,12 +33,6 @@ public class HandlersResolver : IHandlersResolver
         return _serviceProvider.GetRequiredService<IQueryHandler<TQuery, TResult>>();
     }
 
-    public IEnumerable<IDomainEventHandler<TDomainEvent>> GetDomainEventHandlers<TDomainEvent>() 
-        where TDomainEvent : IDomainEvent
-    {
-        return _serviceProvider.GetServices<IDomainEventHandler<TDomainEvent>>();
-    }
-
     public IEnumerable<IDomainEventNotificationHandler<TDomainNotification>> GetDomainEventNotificationHandlers<TDomainNotification>() where TDomainNotification : IDomainEventNotification
     {
         return _serviceProvider.GetServices<IDomainEventNotificationHandler<TDomainNotification>>();

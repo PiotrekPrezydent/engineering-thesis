@@ -1,8 +1,0 @@
-using Dara.BuildingBlocks.Domain.Events;
-
-namespace Dara.BuildingBlocks.Application.Events;
-
-public interface IDomainEventHandler<in TEvent> where TEvent : IDomainEvent
-{
-    public Task HandleAsync(TEvent domainEvent);
-}

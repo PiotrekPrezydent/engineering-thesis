@@ -13,6 +13,6 @@ internal static class IdentityData
 
     // the checks of the module against the database run here, like in a registration
     public static User NewUser(IServiceProvider services, string login, string? email = null) =>
-        User.Register(login, email ?? $"{login}@example.com", Password, new ClientId(Guid.NewGuid()), Now,
+        User.Register(login, email ?? $"{login}@example.com", Password, Now,
             services.GetRequiredService<IPasswordHasher>(), services.GetRequiredService<IUserUniquenessChecker>());
 }

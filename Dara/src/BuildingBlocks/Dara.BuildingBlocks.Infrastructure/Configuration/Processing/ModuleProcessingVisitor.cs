@@ -1,7 +1,6 @@
 using Dara.BuildingBlocks.Infrastructure.Common.Visitors;
 using Dara.BuildingBlocks.Infrastructure.Configuration.References;
 using Dara.BuildingBlocks.Infrastructure.Processing.Commands;
-using Dara.BuildingBlocks.Infrastructure.Processing.DomainEvents;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dara.BuildingBlocks.Infrastructure.Configuration.Processing;
@@ -19,7 +18,6 @@ public class ModuleProcessingVisitor : IVisitor<ModuleProcessingConfiguration>
 
     public void Visit(ModuleProcessingConfiguration instance)
     {
-        _serviceCollection.AddScoped(typeof(IDomainEventsDispatcher), instance.DomainEventDispatcher.Value);
         _serviceCollection.AddScoped(typeof(ICommandExecutor),  instance.CommandExecutor.Value);
     }
 }

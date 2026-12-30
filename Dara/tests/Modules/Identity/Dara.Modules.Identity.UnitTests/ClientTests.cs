@@ -19,7 +19,7 @@ public class ClientTests
 
     private static User NewUser(string login = "alice")
     {
-        var user = User.Register(login, login + "@test.local", "password-1234", new ClientId(Guid.NewGuid()), Now, new FakePasswordHasher(), new FakeUniquenessChecker());
+        var user = User.Register(login, login + "@test.local", "password-1234", Now, new FakePasswordHasher(), new FakeUniquenessChecker());
         user.ClearDomainEvents();
         return user;
     }

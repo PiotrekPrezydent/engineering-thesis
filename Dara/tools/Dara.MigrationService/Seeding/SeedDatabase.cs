@@ -67,7 +67,7 @@ public sealed class SeedDatabase
     public User SeedUser(string login, string email, string password)
     {
         var mainClientId = new ClientId(Guid.NewGuid());
-        var user = User.Register(login, email, password, mainClientId, _now, _hasher, NoUsersYet.Instance);
+        var user = User.Register(login, email, password, _now, _hasher, NoUsersYet.Instance);
         _contexts.Identity.Users.Add(user);
 
         var mainClient = Client.CreateMain(mainClientId, user.Id, user.Login, _now);

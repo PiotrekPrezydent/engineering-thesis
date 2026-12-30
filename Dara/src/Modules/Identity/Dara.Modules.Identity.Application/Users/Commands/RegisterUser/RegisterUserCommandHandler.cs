@@ -33,7 +33,7 @@ public class RegisterUserCommandHandler : ICommandHandler<RegisterUserCommand, G
         var now = _timeProvider.GetUtcNow().UtcDateTime;
         var mainClientId = new ClientId(Guid.NewGuid());
 
-        var user = User.Register(command.Login, command.Email, command.Password, mainClientId, now, _passwordHasher, _uniquenessChecker);
+        var user = User.Register(command.Login, command.Email, command.Password, now, _passwordHasher, _uniquenessChecker);
         await _userRepository.AddAsync(user);
 
         await _clients.AddAsync(Client.CreateMain(mainClientId, user.Id, user.Login, now));

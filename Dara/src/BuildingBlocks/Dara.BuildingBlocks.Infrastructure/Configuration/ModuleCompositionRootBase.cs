@@ -25,7 +25,6 @@ using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Services;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Retention;
 using Dara.BuildingBlocks.Infrastructure.Processing.Commands;
-using Dara.BuildingBlocks.Infrastructure.Processing.DomainEvents;
 using Dara.BuildingBlocks.Integration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -220,7 +219,6 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot, IDispo
                 .Add(typeof(ICommandHandler<>))
                 .Add(typeof(ICommandHandler<,>))
                 .Add(typeof(IQueryHandler<,>))
-                .Add(typeof(IDomainEventHandler<>))
                 .Add(typeof(IDomainEventNotificationHandler<>))
                 .Add(typeof(IIntegrationEventHandler<>)))
             .ConfigureTypeWiseDecorators(e => e
@@ -229,12 +227,11 @@ public abstract class ModuleCompositionRootBase : IModuleCompositionRoot, IDispo
             .WithHandlersResolver(ITypeKey<HandlersResolver>.Instance);
     }
 
-    // commands and domain events inside one transaction of the module
+    // every command inside one transaction of the module
     protected void AddStandardProcessing(ModuleProcessingConfiguration.ModuleProcessingConfigurationBuilder builder)
     {
         builder
-            .WithCommandExecutor(ITypeKey<CommandExecutor>.Instance)
-            .WithDomainEventDispatcher(ITypeKey<DomainEventsDispatcher>.Instance);
+            .WithCommandExecutor(ITypeKey<CommandExecutor>.Instance);
     }
 
     // the outbox, the inbox and the internal commands of the module; their workers keep the default batch, idle

@@ -17,9 +17,6 @@ public interface IHandlersResolver
     public IQueryHandler<TQuery, TResult> GetQueryHandler<TQuery, TResult>() 
         where TQuery : IQuery<TResult>;
 
-    public IEnumerable<IDomainEventHandler<TDomainEvent>> GetDomainEventHandlers<TDomainEvent>()
-        where TDomainEvent : IDomainEvent;
-    
     public IEnumerable<IDomainEventNotificationHandler<TDomainEventNotification>> GetDomainEventNotificationHandlers<TDomainEventNotification>() 
         where TDomainEventNotification : IDomainEventNotification;
     

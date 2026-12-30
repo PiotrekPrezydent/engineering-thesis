@@ -17,7 +17,6 @@ using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Persistence;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox.Services;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 using Dara.BuildingBlocks.Infrastructure.Processing.Commands;
-using Dara.BuildingBlocks.Infrastructure.Processing.DomainEvents;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Mapping;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Persistence;
@@ -65,7 +64,6 @@ public sealed class TestModule : IModuleCompositionRoot, IAsyncDisposable
         services.AddSingleton<Probe>();
 
         services.AddScoped<IHandlersResolver, HandlersResolver>();
-        services.AddScoped<IDomainEventsDispatcher, DomainEventsDispatcher>();
         services.AddSingleton<IDomainEventNotificationMapper>(new DomainEventNotificationMapper(
             new Dictionary<Type, Type> { [typeof(TestDomainEvent)] = typeof(TestNotification) }));
         services.AddScoped<IUnitOfWork, UnitOfWork>();

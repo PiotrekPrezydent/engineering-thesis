@@ -15,49 +15,22 @@ namespace Dara.BuildingBlocks.UnitTests;
 
 public class UnitOfWorkTests
 {
-    // an event is raised with the time of the system, the module may have another clock: the message that leaves it carries the time of
-    // the module, and two events of one save stay as far apart as they were raised
+    // the module may have another clock than the system
     [Fact]
     public async Task EventsLeaveWithTheTimeOfTheModuleInTheOrderTheyWereRaised()
     {
         await using var module = new TestModule(clock: new FakeTimeProvider(Now));
-        var system = TimeProvider.System.GetUtcNow().UtcDateTime;
         var aggregate = new TestAggregate();
-        aggregate.Raise(new TestDomainEvent("later") { OccurredOn = system.AddMinutes(-1) });
-        aggregate.Raise(new TestDomainEvent("earlier") { OccurredOn = system.AddMinutes(-2) });
+        var names = Enumerable.Range(1, 20).Select(i => $"event {i}").ToList();
+        names.ForEach(name => aggregate.Raise(new TestDomainEvent(name)));
 
         await CommitAsync(module, aggregate);
 
         var messages = await module.ReadAsync(db => db.OutboxMessages.AsNoTracking().OrderBy(m => m.OccurredOn).ToListAsync());
         var events = messages.Select(m => JsonSerializer.Deserialize<TestNotification>(m.Content)!.DomainEvent).ToList();
-        Assert.Equal(["earlier", "later"], events.Select(e => e.Name));
+        Assert.Equal(names, events.Select(e => e.Name));
         Assert.Equal(messages.Select(m => m.OccurredOn), events.Select(e => e.OccurredOn));
-        // the save comes a moment after the event
-        Assert.InRange(events[0].OccurredOn, Now.AddMinutes(-3), Now.AddMinutes(-2));
-        Assert.Equal(TimeSpan.FromMinutes(1), events[1].OccurredOn - events[0].OccurredOn);
-    }
-
-    [Fact]
-    public async Task EventRaisedByAHandlerOfAnEventIsSavedWithItsChanges()
-    {
-        await using var module = NewModuleWithCountdown();
-
-        await CommitAsync(module, NewAggregate("2"));
-
-        Assert.Equal(["0", "1", "2"], await ReadEventsAsync(module));
-        Assert.Equal(3, await module.ReadAsync(db => db.Aggregates.CountAsync()));
-    }
-
-    // handlers that raise events for ever would never let the save finish
-    [Fact]
-    public async Task HandlersThatKeepRaisingEventsAreStoppedAndNothingIsSaved()
-    {
-        await using var module = NewModuleWithCountdown();
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() => CommitAsync(module, NewAggregate("1000")));
-
-        Assert.Empty(await ReadEventsAsync(module));
-        Assert.Equal(0, await module.ReadAsync(db => db.Aggregates.CountAsync()));
+        Assert.All(events, e => Assert.InRange(e.OccurredOn, Now, Now.AddMilliseconds(1)));
     }
 
     [Fact]
@@ -110,9 +83,6 @@ public class UnitOfWorkTests
         return aggregate;
     }
 
-    private static TestModule NewModuleWithCountdown() =>
-        new(configure: services => services.AddScoped<IDomainEventHandler<TestDomainEvent>, CountdownHandler>());
-
     private static async Task CommitAsync(TestModule module, TestAggregate aggregate)
     {
         await using var scope = module.CreateAsyncScope();
@@ -124,18 +94,6 @@ public class UnitOfWorkTests
     {
         var contents = await module.ReadAsync(db => db.OutboxMessages.Select(m => m.Content).ToListAsync());
         return contents.Select(c => JsonSerializer.Deserialize<TestNotification>(c)!.DomainEvent.Name).Order();
-    }
-
-    // an event with a number makes one more aggregate, whose event has the number before it
-    private class CountdownHandler(TestDbContext context) : IDomainEventHandler<TestDomainEvent>
-    {
-        public Task HandleAsync(TestDomainEvent domainEvent)
-        {
-            if (int.Parse(domainEvent.Name) is > 0 and var number)
-                context.Add(NewAggregate($"{number - 1}"));
-
-            return Task.CompletedTask;
-        }
     }
 
     private record SilentDomainEvent : DomainEventBase;
