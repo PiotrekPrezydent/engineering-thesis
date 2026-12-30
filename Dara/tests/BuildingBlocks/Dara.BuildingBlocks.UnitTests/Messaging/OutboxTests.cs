@@ -2,6 +2,7 @@ using System.Text.Json;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventMessages;
 using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands.Services;
 using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
+using Dara.BuildingBlocks.Integration;
 using Dara.BuildingBlocks.UnitTests.Messages;
 using Dara.Testing;
 using Microsoft.Extensions.Time.Testing;
@@ -33,6 +34,26 @@ public class OutboxTests : StoredMessagesTests<OutboxMessage>
 
         Assert.Equal(["message first", "message second", "message third"], module.Probe.Finished);
     }
+
+    // the inboxes know an event by its id
+    [Fact]
+    public void EventKeepsItsIdOnARetryAndNoOtherEventGetsIt()
+    {
+        var notificationId = Guid.NewGuid();
+        TestNotification Read() => new(notificationId, new TestDomainEvent("sent"));
+        var notification = Read();
+
+        var id = notification.EventIdOf<FirstIntegrationEvent>();
+
+        Assert.Equal(id, Read().EventIdOf<FirstIntegrationEvent>());
+        Assert.NotEqual(id, notification.EventIdOf<SecondIntegrationEvent>());
+        Assert.NotEqual(id, new TestNotification(Guid.NewGuid(), new TestDomainEvent("sent")).EventIdOf<FirstIntegrationEvent>());
+        Assert.Throws<InvalidOperationException>(() => notification.EventIdOf<FirstIntegrationEvent>());
+    }
+
+    private record FirstIntegrationEvent() : IntegrationEventBase(Guid.NewGuid(), Now);
+
+    private record SecondIntegrationEvent() : IntegrationEventBase(Guid.NewGuid(), Now);
 
     [Fact]
     public async Task LongCommandDoesNotHoldBackTheOutbox()
