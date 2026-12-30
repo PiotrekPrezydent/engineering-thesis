@@ -23,7 +23,7 @@ public class RejectToolCallCommandHandler : ICommandHandler<RejectToolCallComman
     public async Task HandleAsync(RejectToolCallCommand command)
     {
         var toolCall = await _repository.GetByIdAsync(new MemberToolCallId(command.ToolCallId));
-        var memberIds = await _readModel.FindMemberIdsAsync(toolCall.GroupId);
+        var memberIds = await _readModel.FindActiveMemberIdsAsync(toolCall.GroupId);
         toolCall.Reject(new MemberId(command.ExecutorId), memberIds ?? [], command.Reason, _timeProvider.GetUtcNow().UtcDateTime);
     }
 }

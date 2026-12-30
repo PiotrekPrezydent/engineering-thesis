@@ -86,7 +86,7 @@ public class GroupsPersistenceTests(LocalDbInstance server)
             Assert.Equal(["Battery.GetLevel"], phone.Installations.Single().Tools.Select(t => t.MethodKey));
 
             // a revoked client keeps no tools
-            phone.MarkRevoked();
+            phone.MarkRevoked(new MemberId(Guid.NewGuid()));
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 

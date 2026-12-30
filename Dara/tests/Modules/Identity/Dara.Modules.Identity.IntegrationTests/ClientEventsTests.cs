@@ -26,7 +26,7 @@ public class ClientEventsTests
         Assert.Equal([(panel, alice, "Basic", "alice", true), (phone, alice, "PluginHost", "Phone 1", false)],
             published.Of<ClientRegisteredIntegrationEvent>().OrderByDescending(e => e.IsMain).Select(e => (e.ClientId, e.UserId, e.Kind, e.Name, e.IsMain)));
         Assert.Equal([(phone, alice, "Alice-Phone")], published.Of<ClientRenamedIntegrationEvent>().Select(e => (e.ClientId, e.UserId, e.Name)));
-        Assert.Equal([(phone, alice, "PluginHost")], published.Of<ClientRevokedIntegrationEvent>().Select(e => (e.ClientId, e.UserId, e.Kind)));
+        Assert.Equal([(phone, alice, "PluginHost", panel)], published.Of<ClientRevokedIntegrationEvent>().Select(e => (e.ClientId, e.UserId, e.Kind, e.MainClientId)));
     }
 
     // a client that gets an event reads when the change happened

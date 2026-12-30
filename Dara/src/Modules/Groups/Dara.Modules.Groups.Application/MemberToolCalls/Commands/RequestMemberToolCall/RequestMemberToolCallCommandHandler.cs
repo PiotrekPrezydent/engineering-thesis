@@ -37,7 +37,7 @@ public class RequestMemberToolCallCommandHandler : ICommandHandler<RequestMember
 
         // membership is checked with every step, the plan was approved for the group as it was then
         var now = _timeProvider.GetUtcNow().UtcDateTime;
-        agentRun.AbortWithoutMembers(await _readModel.FindMemberIdsAsync(agentRun.GroupId), now);
+        agentRun.AbortWithoutMembers(await _readModel.FindActiveMemberIdsAsync(agentRun.GroupId), now);
         if (!agentRun.CanRequestStep(toolCallId))
             return;
 

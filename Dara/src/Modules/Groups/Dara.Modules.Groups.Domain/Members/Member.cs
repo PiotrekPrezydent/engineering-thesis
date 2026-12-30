@@ -1,4 +1,5 @@
 using Dara.Modules.Groups.Domain.AgentOwners;
+using Dara.Modules.Groups.Domain.Members.Events;
 using Dara.Modules.Groups.Domain.Members.Rules;
 using Dara.Modules.Groups.Domain.Members.Tools;
 
@@ -76,11 +77,16 @@ public class Member : Entity, IAggregateRoot
         NameSequence = sequence;
     }
 
-    // runs already started keep the tools they froze
-    public void MarkRevoked()
+    // its groups go to the successor and the runs that need it stop, each by its own command
+    public void MarkRevoked(MemberId successorId)
     {
+        if (IsRevoked)
+            return;
+
         IsRevoked = true;
         _installations.Clear();
+
+        AddDomainEvent(new MemberRevokedDomainEvent(Id, successorId));
     }
 
     // the whole state of one installation; false when it is not newer than the applied one or the client is revoked

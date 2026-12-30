@@ -97,6 +97,27 @@ public class Group : Entity, IAggregateRoot
         AddDomainEvent(new MemberRemovedFromGroupDomainEvent(Id, memberId, MemberIds));
     }
 
+    // the client of the owner was revoked, so the group goes to another client of the same account; the agent stays, its
+    // configuration belongs to the account
+    public void HandOver(MemberId revokedOwnerId, Member successor)
+    {
+        // a repeated command, or a group that has another owner already
+        if (OwnerId != revokedOwnerId)
+            return;
+
+        CheckRule(new RevokedMemberCannotJoinRule(successor));
+
+        if (!MemberIds.Contains(successor.Id))
+        {
+            MemberIds = [.. MemberIds, successor.Id];
+            AddDomainEvent(new MemberJoinedGroupDomainEvent(Id, successor.Id, MemberIds));
+        }
+
+        OwnerId = successor.Id;
+
+        AddDomainEvent(new GroupOwnerChangedDomainEvent(Id, revokedOwnerId, OwnerId));
+    }
+
     // the old code stops working at once
     public void RegenerateJoinCode(DateTime? expiresAt, DateTime now)
     {

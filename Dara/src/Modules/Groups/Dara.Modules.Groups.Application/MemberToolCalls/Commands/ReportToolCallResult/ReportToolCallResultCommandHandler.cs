@@ -23,7 +23,7 @@ public class ReportToolCallResultCommandHandler : ICommandHandler<ReportToolCall
     public async Task HandleAsync(ReportToolCallResultCommand command)
     {
         var toolCall = await _repository.GetByIdAsync(new MemberToolCallId(command.ToolCallId));
-        var memberIds = await _readModel.FindMemberIdsAsync(toolCall.GroupId);
+        var memberIds = await _readModel.FindActiveMemberIdsAsync(toolCall.GroupId);
         toolCall.Complete(new MemberId(command.ExecutorId), memberIds ?? [], command.Succeeded, command.ResultJson, command.Error,
             _timeProvider.GetUtcNow().UtcDateTime);
     }

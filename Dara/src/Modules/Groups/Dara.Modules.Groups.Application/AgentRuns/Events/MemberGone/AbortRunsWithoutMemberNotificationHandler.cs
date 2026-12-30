@@ -4,6 +4,7 @@ using Dara.BuildingBlocks.Application.Events;
 using Dara.Modules.Groups.Application.AgentRuns.Commands.AbortRunWithoutMembers;
 using Dara.Modules.Groups.Application.Groups.Events.MemberLeftGroup;
 using Dara.Modules.Groups.Application.Groups.Events.MemberRemovedFromGroup;
+using Dara.Modules.Groups.Application.Members.Events.MemberRevoked;
 using Dara.Modules.Groups.Domain.AgentRuns;
 using Dara.Modules.Groups.Domain.Groups;
 using Microsoft.EntityFrameworkCore;
@@ -13,7 +14,8 @@ namespace Dara.Modules.Groups.Application.AgentRuns.Events.MemberGone;
 // a command for each run in progress, the run itself knows whether it still needs the member
 public class AbortRunsWithoutMemberNotificationHandler :
     IDomainEventNotificationHandler<MemberLeftGroupNotification>,
-    IDomainEventNotificationHandler<MemberRemovedFromGroupNotification>
+    IDomainEventNotificationHandler<MemberRemovedFromGroupNotification>,
+    IDomainEventNotificationHandler<MemberRevokedNotification>
 {
     private readonly IReadModel _readModel;
     private readonly IInternalCommandScheduler _commandScheduler;
@@ -24,14 +26,17 @@ public class AbortRunsWithoutMemberNotificationHandler :
         _commandScheduler = commandScheduler;
     }
 
-    public Task HandleAsync(MemberLeftGroupNotification notification) => QueueAsync(notification.DomainEvent.GroupId);
+    public Task HandleAsync(MemberLeftGroupNotification notification) => QueueAsync(_readModel.Query<Group>().Where(g => g.Id == notification.DomainEvent.GroupId));
 
-    public Task HandleAsync(MemberRemovedFromGroupNotification notification) => QueueAsync(notification.DomainEvent.GroupId);
+    public Task HandleAsync(MemberRemovedFromGroupNotification notification) => QueueAsync(_readModel.Query<Group>().Where(g => g.Id == notification.DomainEvent.GroupId));
 
-    private async Task QueueAsync(GroupId groupId)
+    // a revoked client stays in all its groups
+    public Task HandleAsync(MemberRevokedNotification notification) => QueueAsync(_readModel.Query<Group>().Where(g => g.MemberIds.Contains(notification.DomainEvent.MemberId)));
+
+    private async Task QueueAsync(IQueryable<Group> groups)
     {
         var runIds = await _readModel.Query<AgentRun>()
-            .Where(r => r.GroupId == groupId && r.EndedAt == null)
+            .Where(r => r.EndedAt == null && groups.Any(g => g.Id == r.GroupId))
             .Select(r => r.Id)
             .ToListAsync();
 

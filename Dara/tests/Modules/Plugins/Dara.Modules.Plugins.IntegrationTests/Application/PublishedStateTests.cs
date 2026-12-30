@@ -104,7 +104,7 @@ public class PublishedStateTests
         var (userId, clientId, _, installationId) = await Scenario.InstalledPluginAsync(host);
         var last = await WaitForStateAsync(host, installationId, e => e.Functions.Count == 2, "the tools");
 
-        await host.EventBus.PublishAsync(new ClientRevokedIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, clientId, userId, ClientKinds.PluginHost));
+        await host.EventBus.PublishAsync(new ClientRevokedIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, clientId, userId, ClientKinds.PluginHost, Guid.NewGuid()));
 
         await WaitForStateAsync(host, installationId, e => e.Functions.Count == 0 && e.SourceSequence > last.SourceSequence, "an empty state after the revoke");
     }

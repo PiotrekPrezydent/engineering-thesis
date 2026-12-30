@@ -1,0 +1,6 @@
+using Dara.BuildingBlocks.Application.Commands;
+
+namespace Dara.Modules.Groups.Application.Groups.Commands.HandOverGroup;
+
+// internal, queued when the client of the owner was revoked
+public record HandOverGroupCommand(Guid GroupId, Guid RevokedOwnerId, Guid SuccessorId) : ICommand;

@@ -8,6 +8,7 @@ using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.MemberToolCalls.Rules;
 using Dara.Modules.Groups.Integration.AgentRuns;
 using Dara.Modules.Groups.Integration.MemberToolCalls;
+using Dara.Modules.Identity.Integration.Clients;
 using static Dara.Modules.Groups.IntegrationTests.Fakes.ScriptedPlanningChatClient;
 using static Dara.Testing.BusinessRuleAssert;
 
@@ -17,7 +18,7 @@ namespace Dara.Modules.Groups.IntegrationTests;
 // has everything from it goes on
 public class GoneMemberTests
 {
-    private const string LaptopIsGone = "Bob-Laptop is no longer in the group";
+    private const string LaptopIsGone = "Bob-Laptop no longer takes part in the group";
 
     [Theory]
     [InlineData(true)]
@@ -168,7 +169,24 @@ public class GoneMemberTests
         await RemoveLaptopAsync(host, scenario, removed);
 
         var ended = await host.Published.WaitForAsync<AgentRunEndedIntegrationEvent>(e => e.AgentRunId == runId, "the end of the run");
-        Assert.Equal(("Cancelled", "the author Bob-Laptop is no longer in the group"), (ended.Status, ended.FailureReason));
+        Assert.Equal(("Cancelled", "the author Bob-Laptop no longer takes part in the group"), (ended.Status, ended.FailureReason));
+    }
+
+    // it stays in the group as history, but nobody can decide or answer on it any more
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RevokedDeviceEndsTheRunsThatNeedIt(bool author)
+    {
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken,
+            Calls((author ? PlanningScenario.GetFolderAlias : PlanningScenario.TakePhotoAlias, "{}")));
+        var scenario = await PlanningScenario.CreateAsync(host);
+        var runId = await scenario.PlanAsync(host, authorId: author ? scenario.LaptopId : scenario.PhoneId);
+
+        await host.EventBus.PublishAsync(new ClientRevokedIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, scenario.LaptopId, scenario.BobId, "PluginHost", scenario.PhoneId));
+
+        var ended = await host.Published.WaitForAsync<AgentRunEndedIntegrationEvent>(e => e.AgentRunId == runId, "the end of the run");
+        Assert.Equal(("Cancelled", author ? "the author " + LaptopIsGone : "step 1 (Camera.TakePhoto) cannot run: " + LaptopIsGone), (ended.Status, ended.FailureReason));
     }
 
     private static Task RemoveLaptopAsync(GroupsModuleHost host, PlanningScenario scenario, bool removed) => removed

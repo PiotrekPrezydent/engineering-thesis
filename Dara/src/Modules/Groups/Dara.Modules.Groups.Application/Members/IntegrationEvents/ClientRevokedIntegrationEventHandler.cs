@@ -16,6 +16,6 @@ public class ClientRevokedIntegrationEventHandler : IIntegrationEventHandler<Cli
 
     public async Task HandleAsync(ClientRevokedIntegrationEvent integrationEvent)
     {
-        await _commandScheduler.EnqueueAsync(new MarkMemberRevokedCommand(integrationEvent.ClientId));
+        await _commandScheduler.EnqueueAsync(new MarkMemberRevokedCommand(integrationEvent.ClientId, integrationEvent.MainClientId));
     }
 }

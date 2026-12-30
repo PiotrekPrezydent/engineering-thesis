@@ -235,8 +235,8 @@ public class AgentRun : Entity, IAggregateRoot
     }
 
     // the run may not work for a member that is gone or on its device: it stops without its author, who alone decides about the
-    // plan, and without the executor of a step that has not ended; a member whose steps all ended is not needed any more. A
-    // deleted group has no members (null)
+    // plan, and without the executor of a step that has not ended; a member whose steps all ended is not needed any more. The
+    // members are the ones of the group that are not revoked, a deleted group has none (null)
     public void AbortWithoutMembers(IReadOnlyCollection<MemberId>? memberIds, DateTime now)
     {
         if (memberIds is null)
@@ -247,7 +247,7 @@ public class AgentRun : Entity, IAggregateRoot
 
         if (!memberIds.Contains(AuthorId))
         {
-            Abort($"the author {AuthorName} is no longer in the group", now);
+            Abort($"the author {AuthorName} no longer takes part in the group", now);
             return;
         }
 
@@ -257,7 +257,7 @@ public class AgentRun : Entity, IAggregateRoot
             if (memberIds.Contains(executor.MemberId))
                 continue;
 
-            Abort($"step {step.Number} ({step.Call.ToolId.MethodKey}) cannot run: {executor.Name} is no longer in the group", now);
+            Abort($"step {step.Number} ({step.Call.ToolId.MethodKey}) cannot run: {executor.Name} no longer takes part in the group", now);
             return;
         }
     }

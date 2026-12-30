@@ -16,6 +16,6 @@ public class MarkMemberRevokedCommandHandler : ICommandHandler<MarkMemberRevoked
     public async Task HandleAsync(MarkMemberRevokedCommand command)
     {
         var member = await _members.GetOrAddPendingAsync(new MemberId(command.MemberId));
-        member.MarkRevoked();
+        member.MarkRevoked(new MemberId(command.SuccessorId));
     }
 }

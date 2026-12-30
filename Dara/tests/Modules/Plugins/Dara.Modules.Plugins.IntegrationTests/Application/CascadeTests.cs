@@ -81,5 +81,5 @@ public class CascadeTests
     }
 
     private static ClientRevokedIntegrationEvent Revoked(Guid clientId, Guid userId) =>
-        new(Guid.NewGuid(), DateTime.UtcNow, clientId, userId, ClientKinds.PluginHost);
+        new(Guid.NewGuid(), DateTime.UtcNow, clientId, userId, ClientKinds.PluginHost, Guid.NewGuid());
 }

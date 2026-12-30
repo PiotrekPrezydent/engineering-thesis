@@ -1,5 +1,6 @@
 using Dara.Modules.Groups.Domain.AgentOwners;
 using Dara.Modules.Groups.Domain.Members;
+using Dara.Modules.Groups.Domain.Members.Events;
 using Dara.Modules.Groups.Domain.Members.Rules;
 using Dara.Modules.Groups.Domain.Members.Tools;
 using static Dara.Modules.Groups.UnitTests.GroupsSamples;
@@ -129,8 +130,12 @@ public class MemberTests
         var member = NewMember();
         member.ReplaceInstallationTools(Files, 1, [ToolOf(SaveFile)]);
 
-        member.MarkRevoked();
+        var successor = new MemberId(Guid.NewGuid());
+        member.MarkRevoked(successor);
+        member.MarkRevoked(successor);
 
+        // the event hands its groups over, so a repeat says nothing new
+        Assert.Equal(successor, Assert.IsType<MemberRevokedDomainEvent>(Assert.Single(member.DomainEvents)).SuccessorId);
         Assert.True(member.IsRevoked);
         Assert.Empty(ToolNames(member));
         Assert.False(member.ReplaceInstallationTools(Files, 2, [ToolOf(SaveFile)]));

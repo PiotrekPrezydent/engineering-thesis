@@ -125,7 +125,7 @@ public class ClientsAsMembersTests
 
     private static async Task RevokeLaptopAsync(GroupsModuleHost host, PlanningScenario scenario)
     {
-        await host.EventBus.PublishAsync(new ClientRevokedIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, scenario.LaptopId, scenario.BobId, "PluginHost"));
+        await host.EventBus.PublishAsync(new ClientRevokedIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, scenario.LaptopId, scenario.BobId, "PluginHost", scenario.PhoneId));
         await host.WaitForEmptyQueuesAsync();
     }
 }

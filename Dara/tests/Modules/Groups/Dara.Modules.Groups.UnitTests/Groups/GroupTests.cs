@@ -69,6 +69,27 @@ public class GroupTests
         Assert.Equal(new string('a', length), group.Name);
     }
 
+    // the account of a revoked owner must not lose its group
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void GroupOfARevokedOwnerGoesToItsSuccessor(bool successorIsInTheGroup)
+    {
+        var successor = Client("Panel");
+        var group = successorIsInTheGroup ? GroupOf(_owner, _member, successor) : GroupOf(_owner, _member);
+        group.ClearDomainEvents();
+
+        group.HandOver(_owner.Id, successor.Member);
+        // the command may come twice
+        group.HandOver(_owner.Id, successor.Member);
+
+        Assert.Equal(successor.Id, group.OwnerId);
+        Assert.Equal([_owner.Id, _member.Id, successor.Id], group.MemberIds);
+        Assert.Equal(successorIsInTheGroup ? 0 : 1, group.DomainEvents.OfType<MemberJoinedGroupDomainEvent>().Count());
+        var changed = Assert.Single(group.DomainEvents.OfType<GroupOwnerChangedDomainEvent>());
+        Assert.Equal((_owner.Id, successor.Id), (changed.PreviousOwnerId, changed.OwnerId));
+    }
+
     [Fact]
     public void MemberJoinsOnceAndLeavesOnce()
     {

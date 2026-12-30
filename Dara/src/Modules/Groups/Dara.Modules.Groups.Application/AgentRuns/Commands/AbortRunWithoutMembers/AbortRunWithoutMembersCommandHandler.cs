@@ -23,6 +23,6 @@ public class AbortRunWithoutMembersCommandHandler : ICommandHandler<AbortRunWith
     {
         var agentRun = await _repository.GetByIdAsync(new AgentRunId(command.AgentRunId));
 
-        agentRun.AbortWithoutMembers(await _readModel.FindMemberIdsAsync(agentRun.GroupId), _timeProvider.GetUtcNow().UtcDateTime);
+        agentRun.AbortWithoutMembers(await _readModel.FindActiveMemberIdsAsync(agentRun.GroupId), _timeProvider.GetUtcNow().UtcDateTime);
     }
 }

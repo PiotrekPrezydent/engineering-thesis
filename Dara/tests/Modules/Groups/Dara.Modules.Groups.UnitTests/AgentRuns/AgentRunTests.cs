@@ -62,7 +62,7 @@ public class AgentRunTests
         AssertBroken<PromptMustBeProvidedRule>(() => group.SendMessage(laptop.Member, MessageChannel.Agent, "  ", Now));
 
         var message = group.SendMessage(laptop.Member, MessageChannel.Agent, "ping", Now);
-        laptop.Member.MarkRevoked();
+        laptop.Member.MarkRevoked(_samples.Group.OwnerId);
 
         AssertBroken<AuthorMustNotBeRevokedRule>(() => group.SendMessage(laptop.Member, MessageChannel.Agent, "ping", Now));
         AssertBroken<AuthorMustNotBeRevokedRule>(() =>

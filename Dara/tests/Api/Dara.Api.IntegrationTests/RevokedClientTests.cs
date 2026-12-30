@@ -1,10 +1,13 @@
 using System.Net.WebSockets;
 using Dara.Api.IntegrationTests.Hosting;
+using Dara.Contracts.Groups.Requests;
+using Dara.Contracts.Groups.Responses;
 using Dara.Contracts.Groups.Routes;
 using Dara.Contracts.Hub;
 using Dara.Contracts.Identity.Requests;
 using Dara.Contracts.Identity.Routes;
 using Dara.Contracts.Notifications;
+using Dara.Testing;
 
 namespace Dara.Api.IntegrationTests;
 
@@ -38,6 +41,26 @@ public class RevokedClientTests(World world)
 
         revoked.ShouldBe(404, "not_found");
         Assert.Equal(missing.BodyWithoutTraceId(), revoked.BodyWithoutTraceId());
+    }
+
+    // only the owner manages a group, so without a new one nobody could remove a member or delete it
+    [Fact]
+    public async Task GroupsOfARevokedDeviceGoToThePanelOfItsAccount()
+    {
+        var (account, phone) = await NewAccountAsync("revoked-owner");
+        var created = await phone.Caller.PostAsync(GroupRoutes.Groups, new CreateGroupRequest("Home"));
+        created.ShouldBe(201);
+        var group = created.Read<CreateGroupResponse>();
+        (await world.BensPhone.Caller.PostAsync(GroupRoutes.Join(group.GroupId), new JoinGroupRequest(group.JoinCode))).ShouldBe(204);
+
+        (await account.Panel.PostAsync(ClientRoutes.Revoke(phone.Id))).ShouldBe(204);
+
+        // the panel was not in the group before; the changes come through the queues of three modules
+        await Eventually.WaitUntilAsync(async () =>
+            (await account.Panel.DeleteAsync(GroupRoutes.Member(group.GroupId, world.BensPhone.Id))).Status == 204, "the panel as the owner");
+        var kept = await account.Panel.GetAsync<GroupResponse>(GroupRoutes.Group(group.GroupId));
+        Assert.Equal(account.PanelId, kept.OwnerId);
+        (await account.Panel.DeleteAsync(GroupRoutes.Group(group.GroupId))).ShouldBe(204);
     }
 
     [Fact]
