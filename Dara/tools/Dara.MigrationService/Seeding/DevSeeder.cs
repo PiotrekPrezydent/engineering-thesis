@@ -65,10 +65,6 @@ public sealed class DevSeeder : ISeeder
         _homeAgent = database.SeedAgentConfiguration(_alice, "Gemini", GoogleChatClientProvider.Name, GeminiModel, key);
     }
 
-    public void SeedPlugins(SeedDatabase database)
-    {
-    }
-
     public void SeedGroups(SeedDatabase database)
     {
         var home = database.SeedGroup(database.MainClientOf(_alice), "Dom", _homeAgent);

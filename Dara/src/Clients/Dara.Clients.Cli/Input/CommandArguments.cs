@@ -96,16 +96,6 @@ public sealed class CommandArguments
         return ParseGuid($"<{what}>", RequiredText(what));
     }
 
-    public bool OnOff(string what)
-    {
-        return RequiredText(what).ToLowerInvariant() switch
-        {
-            "on" => true,
-            "off" => false,
-            var other => throw new CommandUsageException($"<{what}> is on or off, not {other}")
-        };
-    }
-
     // every word left, joined with single spaces, e.g. the text of a message typed without quotes
     public string Rest(string what)
     {

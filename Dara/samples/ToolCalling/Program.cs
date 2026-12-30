@@ -24,7 +24,7 @@ class Program
         {
             "declarations" => new CheckFunctionDeclarationTest(),
             "fake-tool" => new CallFakeToolTest(),
-            "user-tool" => new CallCorrentUserToolTest(),
+            "user-tool" => new CallCorrectUserToolTest(),
             _ => null
         };
         var keyNumber = args.ElementAtOrDefault(1) ?? "1";

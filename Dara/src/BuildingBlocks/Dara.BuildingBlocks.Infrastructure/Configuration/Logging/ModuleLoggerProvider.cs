@@ -83,9 +83,9 @@ public class ModuleLoggerProvider : ILoggerProvider
     const string CategoryColor = AnsiColors.BrightMagenta;
 
     // redirected output (tests) has no console window to measure
-    private int maxTextSize => Console.IsOutputRedirected ? 200 : (int)(Console.WindowWidth * 0.6);
+    private static int MaxTextSize => Console.IsOutputRedirected ? 200 : (int)(Console.WindowWidth * 0.6);
 
-    public string InSquareBrackers(string text, string color) => $"{color}[{text}]{AnsiColors.Reset}";
+    private static string InSquareBrackets(string text, string color) => $"{color}[{text}]{AnsiColors.Reset}";
     
     private void FlushLogs()
     {
@@ -100,50 +100,51 @@ public class ModuleLoggerProvider : ILoggerProvider
             if (currentLogs.Count == 0)
                 return;
             sb.AppendLine("\n");
-            sb.Append(InSquareBrackers(_moduleName,ModuleColor));
+            sb.Append(InSquareBrackets(_moduleName,ModuleColor));
             sb.Append(" ######## ");
-            sb.Append(InSquareBrackers(_lastFlushTime.ToString("HH:mm:ss.ffffff"), TimeColor));
+            sb.Append(InSquareBrackets(_lastFlushTime.ToString("HH:mm:ss.ffffff"), TimeColor));
             sb.Append(" -------- ");
-            sb.Append(InSquareBrackers(DateTime.UtcNow.ToString("HH:mm:ss.ffffff"), TimeColor));
+            sb.Append(InSquareBrackets(DateTime.UtcNow.ToString("HH:mm:ss.ffffff"), TimeColor));
             sb.AppendLine();
             
             var groupedLogs = currentLogs.GroupBy(l => l.Category);
             foreach (var group in groupedLogs)
             {
                 var contextLevel = LogLevel.None;
-                var contextSecond = -1;
+                var contextSecond = DateTime.MinValue;
                 foreach (var log in group)
                 {
-                    if (log.LogLevel != contextLevel || log.EntryTime.Second > contextSecond)
+                    var second = log.EntryTime.AddTicks(-(log.EntryTime.Ticks % TimeSpan.TicksPerSecond));
+                    if (log.LogLevel != contextLevel || second != contextSecond)
                     {
                         contextLevel = log.LogLevel;
-                        contextSecond = log.EntryTime.Second;
+                        contextSecond = second;
                         sb.AppendLine();
-                        sb.Append(InSquareBrackers(log.EntryTime.ToString("HH:mm:ss"), TimeColor));
+                        sb.Append(InSquareBrackets(log.EntryTime.ToString("HH:mm:ss"), TimeColor));
                         sb.Append(" ");
-                        sb.Append(InSquareBrackers(GetLogLevelText(log.LogLevel), GetLogLevelColor(log.LogLevel)));
+                        sb.Append(InSquareBrackets(GetLogLevelText(log.LogLevel), GetLogLevelColor(log.LogLevel)));
                         sb.Append(" ");
-                        sb.Append(InSquareBrackers(log.Category, CategoryColor));
+                        sb.Append(InSquareBrackets(log.Category, CategoryColor));
                         sb.Append(" ");
-                        sb.Append(InSquareBrackers(_moduleName,ModuleColor));
+                        sb.Append(InSquareBrackets(_moduleName,ModuleColor));
                         sb.AppendLine();
                     }
               
-                    if (log.Message.Length > maxTextSize)
+                    if (log.Message.Length > MaxTextSize)
                     {
                         sb.AppendLine();
-                        sb.Append(InSquareBrackers(log.EntryTime.ToString(".ffff"), TimeColor));
+                        sb.Append(InSquareBrackets(log.EntryTime.ToString(".ffff"), TimeColor));
                         sb.Append(" ");
-                        sb.Append(log.Message.Substring(0, maxTextSize));
+                        sb.Append(log.Message.Substring(0, MaxTextSize));
                         sb.AppendLine();
-                        sb.Append(InSquareBrackers(new string('=',5),TimeColor));
+                        sb.Append(InSquareBrackets(new string('=',5),TimeColor));
                         sb.Append(" ");
-                        sb.AppendLine(log.Message.Substring(maxTextSize));
+                        sb.AppendLine(log.Message.Substring(MaxTextSize));
                         sb.AppendLine();
                     }
                     else
                     {
-                        sb.Append(InSquareBrackers(log.EntryTime.ToString(".ffff"), TimeColor));
+                        sb.Append(InSquareBrackets(log.EntryTime.ToString(".ffff"), TimeColor));
                         sb.Append(" ");
                         sb.AppendLine(log.Message);
                     }

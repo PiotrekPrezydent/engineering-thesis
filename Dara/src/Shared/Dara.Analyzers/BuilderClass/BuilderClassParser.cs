@@ -132,9 +132,9 @@ public static class BuilderClassParser
         {
             var parameter = parent.TypeParameters[current.GenericParameterIndex];
             if (!parameter.IsCovariant)
-                return $"the type parameter of {parent.FullNameParametless} is not covariant";
+                return $"the type parameter of {parent.FullNameWithoutArguments} is not covariant";
             if (current == placement && repeatedType.TypeKind == TypeKind.Interface && !parameter.Constraints.HasFlag(GenericConstraints.Class))
-                return $"an interface needs the class constraint on the type parameter of {parent.FullNameParametless}";
+                return $"an interface needs the class constraint on the type parameter of {parent.FullNameWithoutArguments}";
         }
 
         return null;

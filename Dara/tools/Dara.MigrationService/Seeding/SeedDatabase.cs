@@ -21,10 +21,6 @@ using Dara.Modules.Identity.Infrastructure.UserSessions;
 using Dara.Modules.Plugins.Application.AccessControl;
 using Dara.Modules.Plugins.Application.FileStorageServers;
 using Dara.Modules.Plugins.Domain.FileStorageServers;
-using Dara.Modules.Plugins.Domain.PluginInstallations;
-using Dara.Modules.Plugins.Domain.Plugins;
-using Dara.Modules.Plugins.Domain.Plugins.Documentation;
-using Dara.Modules.Plugins.Domain.Plugins.Releases;
 using Dara.Modules.Plugins.Domain.Subscribers;
 using GroupsClientKind = Dara.Modules.Groups.Domain.Members.ClientKind;
 using GroupsUserId = Dara.Modules.Groups.Domain.AgentOwners.UserId;
@@ -49,9 +45,7 @@ public sealed class SeedDatabase
     // what the seed made so far, for the methods that need it; keyed by the guid of the client or the account
     private readonly Dictionary<Guid, Client> _mainClients = [];
     private readonly Dictionary<Guid, Member> _members = [];
-    private readonly Dictionary<Guid, PluginSubscriber> _subscribers = [];
     private readonly Dictionary<Guid, AgentOwner> _agentOwners = [];
-    private readonly List<Plugin> _plugins = [];
 
     // protector: with the keys of the api, which reads the secrets of the seed
     public SeedDatabase(ModuleContexts contexts, RelationGraph graph, ISecretProtector protector, DateTime now)
@@ -111,39 +105,6 @@ public sealed class SeedDatabase
         return server;
     }
 
-    // a plugin like AddPluginCommandHandler, without the upload: the file of the release must already be on the server
-    // (e.g. a plugin of the build of Dara.Storage.Api); contents as the reader of Plugins reads them from the .dll
-    public Plugin SeedPlugin(FileStorageServer server, User owner, string name, string? description, AssemblyContents contents,
-        IReadOnlyList<MethodDocumentation>? documentation = null)
-    {
-        var ownerId = new PluginsUserId(owner.Id.Value);
-        var ownerPlugins = _plugins.Where(p => p.ServerId == server.Id && p.OwnerId == ownerId).ToList();
-        var plugin = Plugin.Create(server, ownerId, ownerPlugins, name, description, contents, _now, documentation);
-        _plugins.Add(plugin);
-        _contexts.Plugins.Plugins.Add(plugin);
-
-        // PublishPluginCreatedRelationsHandler
-        AddTuples(
-            RelationChanges.Add(PluginsAuth.Plugin, plugin.Id.Value, PluginsAuth.Relations.Owner, PluginsAuth.User, owner.Id.Value),
-            RelationChanges.Add(PluginsAuth.Plugin, plugin.Id.Value, PluginsAuth.Relations.Parent, PluginsAuth.StorageServer, server.Id.Value));
-        return plugin;
-    }
-
-    // an installation like InstallPluginCommandHandler, only on a plugin host; its app installs the target release and
-    // confirms it, and only then Groups learns its tools
-    public PluginInstallation SeedInstallation(Client client, Plugin plugin)
-    {
-        var subscriber = _subscribers.GetValueOrDefault(client.Id.Value)
-            ?? throw new InvalidOperationException($"The client {client.Name} is not a plugin host of the seed");
-        var installation = PluginInstallation.Create(subscriber, plugin);
-        _contexts.Plugins.PluginInstallations.Add(installation);
-
-        // PublishPluginInstallationCreatedRelationsHandler
-        AddTuples(RelationChanges.Add(PluginsAuth.PluginInstallation, installation.Id.Value, PluginsAuth.Relations.Subscriber,
-            PluginsAuth.Subscriber, client.Id.Value));
-        return installation;
-    }
-
     // a key of a model provider like AddApiKeyCommandHandler, encrypted for its account
     public ApiKey SeedApiKey(User owner, string name, string providerName, string key)
     {
@@ -201,7 +162,6 @@ public sealed class SeedDatabase
         if (client.Kind == IdentityClientKind.PluginHost)
         {
             var subscriber = PluginSubscriber.Register(new PluginsClientId(client.Id.Value), new PluginsUserId(client.UserId.Value));
-            _subscribers.Add(client.Id.Value, subscriber);
             _contexts.Plugins.PluginSubscribers.Add(subscriber);
         }
 

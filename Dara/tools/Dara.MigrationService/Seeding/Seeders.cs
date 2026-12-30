@@ -12,7 +12,6 @@ public static class Seeders
         seeder.SeedUsers(database);
         seeder.SeedClients(database);
         seeder.SeedAgents(database);
-        seeder.SeedPlugins(database);
         seeder.SeedGroups(database);
     }
 }

@@ -17,7 +17,5 @@ public interface ISeeder
     // keys of model providers and agent configurations
     void SeedAgents(SeedDatabase database);
 
-    void SeedPlugins(SeedDatabase database);
-
     void SeedGroups(SeedDatabase database);
 }

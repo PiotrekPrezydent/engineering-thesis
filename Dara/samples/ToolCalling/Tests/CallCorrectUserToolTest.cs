@@ -4,7 +4,7 @@ using Microsoft.Extensions.AI;
 
 namespace ToolCalling.Tests;
 
-public class CallCorrentUserToolTest : ITest
+public class CallCorrectUserToolTest : ITest
 {
     // a model that keeps calling tools is stopped after this many requests
     private const int MaxRounds = 10;
@@ -69,9 +69,9 @@ public class CallCorrentUserToolTest : ITest
             chatOptions.Tools.Add(function);
         }
 
-        var avaibleUsers = "Bob-Phone" + "\n" + "Bob-Laptop";
+        var availableUsers = "Bob-Phone" + "\n" + "Bob-Laptop";
         
-        var systemPrompt = string.Format(SystemPromptFormat, avaibleUsers);
+        var systemPrompt = string.Format(SystemPromptFormat, availableUsers);
         var prompt = "Bob-Phone" + " : " + "Take photo from my laptop camera and save it to my phone.";
         
         var messages = new List<ChatMessage>

@@ -18,12 +18,11 @@ public record GenericTypeData(
 
     public override string FullName => base.FullName + "<" + string.Join(", ", Arguments.Select(e => e.FullName)) + ">";
 
-    public string FullNameParametless => base.FullName;
-
+    public string FullNameWithoutArguments => base.FullName;
 
     public string FullNameWithArgumentName(string newArgumentName, int replacedArgumentIndex)
     {
-        var returned = FullNameParametless;
+        var returned = FullNameWithoutArguments;
         returned += "<";
         for (int i = 0; i < Arguments.Count; i++)
         {
