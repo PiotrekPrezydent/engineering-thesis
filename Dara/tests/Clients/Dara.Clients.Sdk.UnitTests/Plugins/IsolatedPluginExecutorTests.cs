@@ -94,7 +94,10 @@ public sealed class IsolatedPluginExecutorTests : IAsyncDisposable
         Assert.False(refused.Succeeded);
         Assert.Contains("ended too often", refused.Error);
 
+        // the load forgets the crashes before it
         await _executor.LoadAsync(release, Token);
+        await CallAsync("Crash");
+        Assert.True((await NextExitAsync()).WillRestart);
         Assert.True((await CallAsync("ProcessId")).Succeeded);
     }
 

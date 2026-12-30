@@ -4,7 +4,7 @@ using Dara.Contracts.Plugins.Responses;
 using Dara.Contracts.Plugins.Values;
 using Dara.Contracts.Types;
 
-namespace Dara.Clients.Sdk.UnitTests.Panel;
+namespace Dara.Clients.Web.UnitTests.Plugins;
 
 // the settings of an installation between the answer of the server, the fields of the panel and the list it saves
 public class InstallationSettingsDraftTests

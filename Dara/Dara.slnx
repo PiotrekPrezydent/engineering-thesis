@@ -94,7 +94,9 @@
     <Project Path="tests/BuildingBlocks/Dara.BuildingBlocks.UnitTests/Dara.BuildingBlocks.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Tests/Clients/">
+    <Project Path="tests/Clients/Dara.Clients.Cli.UnitTests/Dara.Clients.Cli.UnitTests.csproj" />
     <Project Path="tests/Clients/Dara.Clients.Sdk.UnitTests/Dara.Clients.Sdk.UnitTests.csproj" />
+    <Project Path="tests/Clients/Dara.Clients.Web.UnitTests/Dara.Clients.Web.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Tests/Database/">
     <Project Path="tests/Database/Dara.Database.IntegrationTests/Dara.Database.IntegrationTests.csproj" />
