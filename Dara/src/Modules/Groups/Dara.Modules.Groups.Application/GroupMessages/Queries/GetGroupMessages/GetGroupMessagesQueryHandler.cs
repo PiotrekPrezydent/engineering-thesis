@@ -1,7 +1,7 @@
-using System.Globalization;
 using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Application.Queries;
 using Dara.Modules.Groups.Application.GroupMessages.Queries.Dtos;
+using Dara.Modules.Groups.Application.Queries;
 using Dara.Modules.Groups.Domain.AgentRuns;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.GroupMessages.Authors;
@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Groups.Application.GroupMessages.Queries.GetGroupMessages;
 
-// the newest first; the cursor is the time and the id of the last message of the page before
+// the newest first
 public class GetGroupMessagesQueryHandler : IQueryHandler<GetGroupMessagesQuery, GroupMessagesPage>
 {
     private readonly IReadModel _readModel;
@@ -30,8 +30,11 @@ public class GetGroupMessagesQueryHandler : IQueryHandler<GetGroupMessagesQuery,
         if (query.Channel is { } channel)
             messages = messages.Where(m => m.Channel == channel);
 
-        if (ParseCursor(query.Cursor) is { } c)
-            messages = messages.Where(m => m.SentAt < c.SentAt || (m.SentAt == c.SentAt && m.Id.CompareTo(c.Id) < 0));
+        if (PageCursor.Parse(query.Cursor) is var (time, id))
+        {
+            var messageId = new GroupMessageId(id);
+            messages = messages.Where(m => m.SentAt < time || (m.SentAt == time && m.Id.CompareTo(messageId) < 0));
+        }
 
         var rows = await messages
             .OrderByDescending(m => m.SentAt)
@@ -40,7 +43,7 @@ public class GetGroupMessagesQueryHandler : IQueryHandler<GetGroupMessagesQuery,
             .ToListAsync();
 
         var page = rows.Take(limit).ToList();
-        var nextCursor = rows.Count > limit ? ToCursor(page[^1]) : null;
+        var nextCursor = rows.Count > limit ? new PageCursor(page[^1].SentAt, page[^1].Id.Value).ToString() : null;
 
         return new GroupMessagesPage(await ToDtosAsync(page), nextCursor);
     }
@@ -68,23 +71,5 @@ public class GetGroupMessagesQueryHandler : IQueryHandler<GetGroupMessagesQuery,
                 m.SentAt,
                 runs.TryGetValue(m.Id.Value, out var runId) ? runId : null))
             .ToList();
-    }
-
-    // a cursor that does not parse starts from the newest message
-    private static (DateTime SentAt, GroupMessageId Id)? ParseCursor(string? cursor)
-    {
-        var parts = cursor?.Split('_');
-        if (parts is not [var ticks, var id]
-            || !long.TryParse(ticks, NumberStyles.None, CultureInfo.InvariantCulture, out var value)
-            || value > DateTime.MaxValue.Ticks
-            || !Guid.TryParse(id, out var messageId))
-            return null;
-
-        return (new DateTime(value, DateTimeKind.Utc), new GroupMessageId(messageId));
-    }
-
-    private static string ToCursor(GroupMessage message)
-    {
-        return $"{message.SentAt.Ticks.ToString(CultureInfo.InvariantCulture)}_{message.Id.Value:N}";
     }
 }

@@ -1,7 +1,7 @@
-using System.Globalization;
 using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Application.Queries;
 using Dara.Modules.Groups.Application.AgentRuns.Queries.Dtos;
+using Dara.Modules.Groups.Application.Queries;
 using Dara.Modules.Groups.Domain.AgentRuns;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.GroupMessages.Contents;
@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Groups.Application.AgentRuns.Queries.GetAgentRuns;
 
-// the newest first; the cursor is the start time and the id of the last run of the page before; steps are counted in sql
+// the newest first; steps are counted in sql
 public class GetAgentRunsQueryHandler : IQueryHandler<GetAgentRunsQuery, AgentRunsPage>
 {
     private readonly IReadModel _readModel;
@@ -32,8 +32,11 @@ public class GetAgentRunsQueryHandler : IQueryHandler<GetAgentRunsQuery, AgentRu
             runs = runs.Where(r => r.GroupId == groupId);
         }
 
-        if (ParseCursor(query.Cursor) is { } c)
-            runs = runs.Where(r => r.StartedAt < c.StartedAt || (r.StartedAt == c.StartedAt && r.Id.CompareTo(c.Id) < 0));
+        if (PageCursor.Parse(query.Cursor) is var (time, id))
+        {
+            var runId = new AgentRunId(id);
+            runs = runs.Where(r => r.StartedAt < time || (r.StartedAt == time && r.Id.CompareTo(runId) < 0));
+        }
 
         var rows = await runs
             .OrderByDescending(r => r.StartedAt)
@@ -54,7 +57,7 @@ public class GetAgentRunsQueryHandler : IQueryHandler<GetAgentRunsQuery, AgentRu
             .ToListAsync();
 
         var page = rows.Take(limit).ToList();
-        var nextCursor = rows.Count > limit ? ToCursor(page[^1].StartedAt, page[^1].Id.Value) : null;
+        var nextCursor = rows.Count > limit ? new PageCursor(page[^1].StartedAt, page[^1].Id.Value).ToString() : null;
 
         // the prompt is the text of the message that started the run
         var messageIds = page.Select(r => r.MessageId).ToList();
@@ -68,23 +71,5 @@ public class GetAgentRunsQueryHandler : IQueryHandler<GetAgentRunsQuery, AgentRu
             page.Select(r => new AgentRunSummaryDto(r.Id.Value, r.GroupId.Value, r.AuthorId.Value, texts.GetValueOrDefault(r.MessageId.Value, string.Empty),
                 r.Status.Value, r.FailureReason, r.StartedAt, r.EndedAt, r.StepCount)).ToList(),
             nextCursor);
-    }
-
-    // a cursor that does not parse starts from the newest run
-    private static (DateTime StartedAt, AgentRunId Id)? ParseCursor(string? cursor)
-    {
-        var parts = cursor?.Split('_');
-        if (parts is not [var ticks, var id]
-            || !long.TryParse(ticks, NumberStyles.None, CultureInfo.InvariantCulture, out var value)
-            || value > DateTime.MaxValue.Ticks
-            || !Guid.TryParse(id, out var runId))
-            return null;
-
-        return (new DateTime(value, DateTimeKind.Utc), new AgentRunId(runId));
-    }
-
-    private static string ToCursor(DateTime startedAt, Guid id)
-    {
-        return $"{startedAt.Ticks.ToString(CultureInfo.InvariantCulture)}_{id:N}";
     }
 }
