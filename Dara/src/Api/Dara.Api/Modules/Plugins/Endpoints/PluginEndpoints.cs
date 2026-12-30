@@ -13,6 +13,7 @@ using Dara.Modules.Authorization.Application;
 using Dara.Modules.Authorization.Application.Access.Queries.LookupResources;
 using Dara.Modules.Plugins.Application;
 using Dara.Modules.Plugins.Application.AccessControl;
+using Dara.Modules.Plugins.Application.Plugins.Commands;
 using Dara.Modules.Plugins.Application.Plugins.Commands.AddPlugin;
 using Dara.Modules.Plugins.Application.Plugins.Commands.ChangeDocumentation;
 using Dara.Modules.Plugins.Application.Plugins.Commands.ChangePlugin;
@@ -21,7 +22,6 @@ using Dara.Modules.Plugins.Application.Plugins.Commands.UploadRelease;
 using Dara.Modules.Plugins.Application.Plugins.Queries.Dtos;
 using Dara.Modules.Plugins.Application.Plugins.Queries.GetPlugin;
 using Dara.Modules.Plugins.Application.Plugins.Queries.GetPlugins;
-using Dara.Modules.Plugins.Domain.Plugins.Documentation;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
@@ -154,10 +154,11 @@ public static class PluginEndpoints
     }
 
     // a method or a parameter may leave out a text or a list (RequestBodyExtensions); the module gets empty ones instead
-    private static List<MethodDocumentation> ToDocumentation(IReadOnlyList<MethodDocumentationRequest> methods)
+    private static List<MethodDocumentationInput> ToDocumentation(IReadOnlyList<MethodDocumentationRequest> methods)
     {
-        return methods.Select(m => new MethodDocumentation(m.MethodKey ?? "", m.Description ?? "",
-                (m.Parameters ?? []).Select(p => new ParameterDocumentation(p.ParameterName ?? "", p.Description ?? "", p.IsConfigurable, p.IsHidden))
+        return methods.Select(m => new MethodDocumentationInput(m.MethodKey ?? "", m.Description ?? "",
+                (m.Parameters ?? []).Select(p => new ParameterDocumentationInput(p.ParameterName ?? "", p.Description ?? "", p.IsConfigurable,
+                    p.IsHidden))
                 .ToList()))
             .ToList();
     }

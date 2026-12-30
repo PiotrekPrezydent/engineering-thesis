@@ -16,4 +16,10 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Dara.Modules.Identity.Infrastructure" />
+    <InternalsVisibleTo Include="Dara.Modules.Identity.IntegrationTests" />
+    <InternalsVisibleTo Include="Dara.Database.IntegrationTests" />
+  </ItemGroup>
+
 </Project>

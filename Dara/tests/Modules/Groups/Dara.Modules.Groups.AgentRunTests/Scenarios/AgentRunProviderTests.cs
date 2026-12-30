@@ -222,7 +222,7 @@ public class AgentRunProviderTests
         public async Task<List<Application.GroupMessages.Queries.Dtos.GroupMessageDto>> AgentChannelAsync()
         {
             var page = await Host.QueryAsync<GetGroupMessagesQuery, GroupMessagesPage>(
-                new GetGroupMessagesQuery(Home.GroupId, MessageChannel.Agent, null, 200));
+                new GetGroupMessagesQuery(Home.GroupId, nameof(MessageChannel.Agent), null, 200));
             return page.Items;
         }
     }

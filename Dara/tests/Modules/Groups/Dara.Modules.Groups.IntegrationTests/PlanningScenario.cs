@@ -109,12 +109,12 @@ public class PlanningScenario
         GetMessagesAsync(host, GroupId, channel, cursor, limit);
 
     public static Task<GroupMessagesPage> GetMessagesAsync(GroupsModuleHost host, Guid groupId, MessageChannel? channel = null, string? cursor = null,
-        int limit = 50) => host.QueryAsync<GetGroupMessagesQuery, GroupMessagesPage>(new GetGroupMessagesQuery(groupId, channel, cursor, limit));
+        int limit = 50) => host.QueryAsync<GetGroupMessagesQuery, GroupMessagesPage>(new GetGroupMessagesQuery(groupId, channel?.ToString(), cursor, limit));
 
     public Task JoinAsync(GroupsModuleHost host, Guid memberId) => host.ExecuteAsync(new JoinGroupCommand(GroupId, memberId, JoinCode));
 
     public Task<SendGroupMessageResult> SendAsync(GroupsModuleHost host, Guid authorId, MessageChannel channel, string text) =>
-        host.ExecuteAsync<SendGroupMessageCommand, SendGroupMessageResult>(new SendGroupMessageCommand(GroupId, authorId, channel, text));
+        host.ExecuteAsync<SendGroupMessageCommand, SendGroupMessageResult>(new SendGroupMessageCommand(GroupId, authorId, channel.ToString(), text));
 
     // the phone asks unless the test names another author
     public async Task<Guid> StartRunAsync(GroupsModuleHost host, string prompt = "save a photo", Guid? authorId = null) =>

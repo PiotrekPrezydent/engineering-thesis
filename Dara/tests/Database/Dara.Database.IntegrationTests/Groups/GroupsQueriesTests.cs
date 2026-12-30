@@ -40,7 +40,7 @@ public class GroupsQueriesTests(LocalDbInstance server)
 
         var pages = await ReadPagesAsync<GroupMessageDto>(async cursor =>
         {
-            var page = await module.QueryAsync<GetGroupMessagesQuery, GroupMessagesPage>(new GetGroupMessagesQuery(home.Group.Id.Value, MessageChannel.Chat, cursor, limit));
+            var page = await module.QueryAsync<GetGroupMessagesQuery, GroupMessagesPage>(new GetGroupMessagesQuery(home.Group.Id.Value, nameof(MessageChannel.Chat), cursor, limit));
             return (page.Items, page.NextCursor);
         });
 
@@ -118,7 +118,7 @@ public class GroupsQueriesTests(LocalDbInstance server)
         var (prompt, run) = home.NewRun("check the battery");
         await module.AddAsync(prompt, run, home.Group.SendMessage(home.Phone, MessageChannel.Chat, "hello", Now), other.Group.SendMessage(other.Phone, MessageChannel.Agent, "elsewhere", Now));
 
-        var page = await module.QueryAsync<GetGroupMessagesQuery, GroupMessagesPage>(new GetGroupMessagesQuery(home.Group.Id.Value, MessageChannel.Agent, null));
+        var page = await module.QueryAsync<GetGroupMessagesQuery, GroupMessagesPage>(new GetGroupMessagesQuery(home.Group.Id.Value, nameof(MessageChannel.Agent), null));
 
         var message = Assert.Single(page.Items);
         Assert.Equal((prompt.Id.Value, (Guid?)run.Id.Value), (message.MessageId, message.AgentRunId));

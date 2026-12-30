@@ -1,3 +1,4 @@
+using Dara.Modules.Plugins.Application.Types;
 using Dara.Modules.Plugins.Domain.Plugins.Documentation;
 using Dara.Modules.Plugins.Domain.Plugins.Releases;
 using Dara.Modules.Plugins.Domain.Plugins.Signatures;
@@ -15,14 +16,15 @@ internal static class MethodMapping
     private static MethodDto ToDto(MethodSignature method, MethodDocumentation? documentation)
     {
         var parameters = method.Parameters.Select(p => ToDto(p, documentation?.FindParameter(p.Name))).ToList();
-        return new MethodDto(method.Key, method.TypeFullName, method.Name, documentation?.Description, parameters, method.ReturnType);
+        return new MethodDto(method.Key, method.TypeFullName, method.Name, documentation?.Description, parameters,
+            method.ReturnType is null ? null : TypeDtoMapper.ToDto(method.ReturnType));
     }
 
     private static ParameterDto ToDto(ParameterSignature parameter, ParameterDocumentation? documentation)
     {
         return new ParameterDto(
             parameter.Name,
-            parameter.Type,
+            TypeDtoMapper.ToDto(parameter.Type),
             parameter.IsRequired,
             parameter.DefaultJson,
             documentation?.Description,

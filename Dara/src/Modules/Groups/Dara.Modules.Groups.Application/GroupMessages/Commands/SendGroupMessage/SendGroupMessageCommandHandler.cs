@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dara.Modules.Groups.Application.GroupMessages.Commands.SendGroupMessage;
 
 // a prompt and its run are saved in one transaction, so a broken rule of the run leaves no message either
-public class SendGroupMessageCommandHandler : ICommandHandler<SendGroupMessageCommand, SendGroupMessageResult>
+internal class SendGroupMessageCommandHandler : ICommandHandler<SendGroupMessageCommand, SendGroupMessageResult>
 {
     private readonly IGroupRepository _groups;
     private readonly IMemberRepository _members;
@@ -39,13 +39,14 @@ public class SendGroupMessageCommandHandler : ICommandHandler<SendGroupMessageCo
 
     public async Task<SendGroupMessageResult> HandleAsync(SendGroupMessageCommand command)
     {
+        var channel = MessageChannelText.Parse(command.Channel);
         var group = await _groups.GetByIdAsync(new GroupId(command.GroupId));
         var author = await _members.GetRegisteredAsync(new MemberId(command.AuthorId));
 
-        var message = group.SendMessage(author, command.Channel, command.Text, _timeProvider.GetUtcNow().UtcDateTime);
+        var message = group.SendMessage(author, channel, command.Text, _timeProvider.GetUtcNow().UtcDateTime);
         await _messages.AddAsync(message);
 
-        if (command.Channel != MessageChannel.Agent)
+        if (channel != MessageChannel.Agent)
             return new SendGroupMessageResult(message.Id.Value, null);
 
         var configuration = await FindConfigurationAsync(group);

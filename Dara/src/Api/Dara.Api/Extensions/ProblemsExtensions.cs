@@ -1,10 +1,11 @@
-using Dara.Api.Modules.Authorization;
-using Dara.Api.Modules.Groups;
-using Dara.Api.Modules.Identity;
-using Dara.Api.Modules.Plugins;
 using Dara.Api.Problems;
 using Dara.BuildingBlocks.Application.Outbound;
+using Dara.BuildingBlocks.Infrastructure.Refusals;
 using Dara.Contracts.Errors;
+using Dara.Modules.Authorization.Infrastructure;
+using Dara.Modules.Groups.Infrastructure;
+using Dara.Modules.Identity.Infrastructure;
+using Dara.Modules.Plugins.Infrastructure;
 
 namespace Dara.Api.Extensions;
 
@@ -16,12 +17,12 @@ public static class ProblemsExtensions
     {
         builder.Services.AddProblemDetails();
 
-        var map = new ProblemMap()
-            .Exception<OutboundAddressRefusedException>(StatusCodes.Status400BadRequest, CommonErrorCodes.AddressNotAllowed);
-        IdentityProblems.Add(map);
-        AuthorizationProblems.Add(map);
-        GroupsProblems.Add(map);
-        PluginsProblems.Add(map);
+        var map = new RefusalMap()
+            .Exception<OutboundAddressRefusedException>(RefusalKind.Invalid, CommonErrorCodes.AddressNotAllowed);
+        IdentityRefusals.Add(map);
+        AuthorizationRefusals.Add(map);
+        GroupsRefusals.Add(map);
+        PluginsRefusals.Add(map);
         builder.Services.AddSingleton(map);
         builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 

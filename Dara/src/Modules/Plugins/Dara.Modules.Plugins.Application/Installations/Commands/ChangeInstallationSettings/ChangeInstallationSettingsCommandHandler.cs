@@ -4,7 +4,7 @@ using Dara.Modules.Plugins.Domain.Plugins;
 
 namespace Dara.Modules.Plugins.Application.Installations.Commands.ChangeInstallationSettings;
 
-public class ChangeInstallationSettingsCommandHandler : ICommandHandler<ChangeInstallationSettingsCommand>
+internal class ChangeInstallationSettingsCommandHandler : ICommandHandler<ChangeInstallationSettingsCommand>
 {
     private readonly IPluginInstallationRepository _installations;
     private readonly IPluginRepository _plugins;
@@ -17,9 +17,10 @@ public class ChangeInstallationSettingsCommandHandler : ICommandHandler<ChangeIn
 
     public async Task HandleAsync(ChangeInstallationSettingsCommand command)
     {
+        var settings = command.Settings.Select(s => s.ToSetting()).ToList();
         var installation = await _installations.GetOwnedAsync(command.InstallationId, command.ClientId);
         var plugin = await _plugins.GetByIdAsync(installation.PluginId);
 
-        installation.ChangeSettings(plugin, command.Settings);
+        installation.ChangeSettings(plugin, settings);
     }
 }

@@ -7,7 +7,7 @@ using Dara.Modules.Plugins.Domain.Plugins;
 
 namespace Dara.Modules.Plugins.Application.Plugins.Commands.AddPlugin;
 
-public class AddPluginCommandHandler : ICommandHandler<AddPluginCommand, Guid>
+internal class AddPluginCommandHandler : ICommandHandler<AddPluginCommand, Guid>
 {
     private readonly IFileStorageServerRepository _servers;
     private readonly IPluginRepository _plugins;
@@ -35,7 +35,7 @@ public class AddPluginCommandHandler : ICommandHandler<AddPluginCommand, Guid>
 
         var ownerPlugins = await _plugins.GetByOwnerOnServerAsync(server.Id, ownerId);
         var plugin = Plugin.Create(server, ownerId, ownerPlugins, command.Name, command.Description, contents,
-            _timeProvider.GetUtcNow().UtcDateTime, command.Documentation);
+            _timeProvider.GetUtcNow().UtcDateTime, command.Documentation?.ToDocumentation());
 
         // the file goes to the server before the release is saved, a failed save queues the removal of the file
         await _files.UploadAsync(plugin, plugin.CurrentRelease, command.Assembly);

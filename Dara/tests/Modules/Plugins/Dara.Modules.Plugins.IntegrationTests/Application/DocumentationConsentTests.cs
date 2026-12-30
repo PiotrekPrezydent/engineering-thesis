@@ -1,9 +1,9 @@
-using Dara.Modules.Plugins.Application.Installations.Commands.ChangeInstallationTarget;
+using Dara.Modules.Plugins.Application.Installations.Commands.AcceptDocumentation;
 using Dara.Modules.Plugins.Application.Installations.Queries.Dtos;
+using Dara.Modules.Plugins.Application.Plugins.Commands;
 using Dara.Modules.Plugins.Application.Plugins.Commands.ChangeDocumentation;
 using Dara.Modules.Plugins.Application.Plugins.Queries.Dtos;
 using Dara.Modules.Plugins.Domain.PluginInstallations.Rules;
-using Dara.Modules.Plugins.Domain.Plugins.Documentation;
 using Dara.Modules.Plugins.Integration.Installations;
 using Dara.Testing;
 
@@ -71,16 +71,15 @@ public class DocumentationConsentTests
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
         var (clientId, pluginId) = await InstallForAnotherAccountAsync(host);
-        var firstDocumentationId = (await Scenario.GetPluginAsync(host, pluginId)).Releases.Single().DocumentationId;
         await Scenario.UploadReleaseAsync(host, pluginId, Scenario.Plugin("2.0.0"));
         var before = await GetInstallationAsync(host, clientId);
 
-        await BusinessRuleAssert.AssertBrokenAsync<DocumentationMustBelongToReleaseRule>(() => AcceptAsync(host, before, firstDocumentationId));
+        await BusinessRuleAssert.AssertBrokenAsync<DocumentationMustBelongToReleaseRule>(() => AcceptAsync(host, before, before.Update!.DocumentationId));
 
         Assert.Equal(before.TargetReleaseId, (await GetInstallationAsync(host, clientId)).TargetReleaseId);
     }
 
-    private static MethodDocumentation Describe(string description) => new("Tools.Run", description, []);
+    private static MethodDocumentationInput Describe(string description) => new("Tools.Run", description, []);
 
     private static async Task<(Guid ClientId, Guid PluginId)> InstallForAnotherAccountAsync(PluginsModuleHost host)
     {
@@ -93,7 +92,7 @@ public class DocumentationConsentTests
 
     private static Task AcceptAsync(PluginsModuleHost host, InstallationDto shown, Guid documentationId)
     {
-        return host.ExecuteAsync(new ChangeInstallationTargetCommand(shown.Id, shown.SubscriberId, shown.Update!.ReleaseId, documentationId));
+        return host.ExecuteAsync(new AcceptDocumentationCommand(shown.Id, shown.SubscriberId, documentationId));
     }
 
     private static async Task<InstallationDto> GetInstallationAsync(PluginsModuleHost host, Guid clientId)

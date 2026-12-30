@@ -1,6 +1,6 @@
-using Dara.Modules.Plugins.Application.Installations.Commands.ChangeInstallationTarget;
+using Dara.Modules.Plugins.Application.Installations.Commands.AcceptDocumentation;
+using Dara.Modules.Plugins.Application.Plugins.Commands;
 using Dara.Modules.Plugins.Application.Plugins.Commands.ChangeDocumentation;
-using Dara.Modules.Plugins.Domain.Plugins.Documentation;
 
 namespace Dara.Modules.Plugins.IntegrationTests.Application;
 
@@ -17,13 +17,13 @@ public class DocumentationTests
 
         await host.ExecuteAsync(new ChangeDocumentationCommand(pluginId,
         [
-            new MethodDocumentation("Tools.Dim", "Dims the light", [new ParameterDocumentation("level", "How bright", IsConfigurable: true, IsHidden: true)])
+            new MethodDocumentationInput("Tools.Dim", "Dims the light", [new ParameterDocumentationInput("level", "How bright", IsConfigurable: true, IsHidden: true)])
         ]));
 
         // another account sees the edit after its consent
         var waiting = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
         Assert.Null(waiting.Methods.Single(m => m.MethodKey == "Tools.Dim").Description);
-        await host.ExecuteAsync(new ChangeInstallationTargetCommand(installationId, clientId, waiting.Update!.ReleaseId, waiting.Update.DocumentationId));
+        await host.ExecuteAsync(new AcceptDocumentationCommand(installationId, clientId, waiting.Update!.DocumentationId));
 
         var dim = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId)).Methods.Single(m => m.MethodKey == "Tools.Dim");
         Assert.Equal("Dims the light", dim.Description);

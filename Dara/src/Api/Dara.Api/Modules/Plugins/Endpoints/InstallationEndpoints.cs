@@ -1,14 +1,13 @@
 using Dara.Api.Authorization;
 using Dara.Api.Modules.Plugins.Mapping;
 using Dara.Api.Problems;
-using Dara.Contracts.Errors;
 using Dara.Contracts.Http;
 using Dara.Contracts.Plugins.Requests;
 using Dara.Contracts.Plugins.Responses;
 using Dara.Contracts.Plugins.Routes;
-using Dara.Contracts.Plugins.Values;
 using Dara.Modules.Plugins.Application;
 using Dara.Modules.Plugins.Application.AccessControl;
+using Dara.Modules.Plugins.Application.Installations.Commands.AcceptDocumentation;
 using Dara.Modules.Plugins.Application.Installations.Commands.ChangeInstallationSettings;
 using Dara.Modules.Plugins.Application.Installations.Commands.ChangeInstallationTarget;
 using Dara.Modules.Plugins.Application.Installations.Commands.ConfirmInstallation;
@@ -19,7 +18,6 @@ using Dara.Modules.Plugins.Application.Installations.Queries.Dtos;
 using Dara.Modules.Plugins.Application.Installations.Queries.GetClientInstallations;
 using Dara.Modules.Plugins.Application.Installations.Queries.GetClientManifest;
 using Dara.Modules.Plugins.Application.Installations.Queries.GetInstallation;
-using Dara.Modules.Plugins.Domain.PluginInstallations.Settings;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Dara.Api.Modules.Plugins.Endpoints;
@@ -29,14 +27,6 @@ namespace Dara.Api.Modules.Plugins.Endpoints;
 // installation to its client; confirm and failure have no filter for that reason
 public static class InstallationEndpoints
 {
-    // the exact texts of the contract
-    private static readonly HashSet<string> SettingKinds =
-    [
-        InstallationSettingKinds.DisableMethod,
-        InstallationSettingKinds.DefaultParameterValue,
-        InstallationSettingKinds.FixedParameterValue
-    ];
-
     public static IEndpointRouteBuilder MapInstallationEndpoints(this IEndpointRouteBuilder app)
     {
         var installations = app.MapGroup(InstallationRoutes.Prefix);
@@ -97,8 +87,8 @@ public static class InstallationEndpoints
         return TypedResults.Created(InstallationRoutes.Installation(installationId), new CreatedResponse(installationId));
     }
 
-    // the consent to an update: a release of the same plugin. Another release is new code for the device, so it needs the
-    // same permission on the plugin as an install; another documentation of the release it already has does not
+    // the consent to an update. Another release is new code for the device, so it needs the same permission on the plugin as
+    // an install; another documentation of the release it already has does not
     private static async Task<Results<NoContent, ProblemHttpResult>> ChangeInstallationTargetAsync(Guid installationId,
         ChangeInstallationTargetRequest request, ActingClient acting, PermissionChecker checker, IPluginsModule plugins, CancellationToken cancellationToken)
     {
@@ -106,8 +96,14 @@ public static class InstallationEndpoints
         if (installation is null)
             return ApiProblems.NotFound();
 
-        if (request.TargetReleaseId != installation.TargetReleaseId
-            && await checker.CheckAsync(acting, PluginsAuth.Plugin, PluginsAuth.Permissions.InstallPlugin, installation.PluginId, cancellationToken) is { } problem)
+        // the module refuses a documentation of another release, also when the target changes in the meantime
+        if (request.TargetReleaseId == installation.TargetReleaseId)
+        {
+            await plugins.ExecuteCommandAsync(new AcceptDocumentationCommand(installationId, acting.ClientId, request.TargetDocumentationId));
+            return TypedResults.NoContent();
+        }
+
+        if (await checker.CheckAsync(acting, PluginsAuth.Plugin, PluginsAuth.Permissions.InstallPlugin, installation.PluginId, cancellationToken) is { } problem)
             return problem;
 
         await plugins.ExecuteCommandAsync(new ChangeInstallationTargetCommand(installationId, acting.ClientId, request.TargetReleaseId,
@@ -116,22 +112,10 @@ public static class InstallationEndpoints
     }
 
     // the whole list; a value of the wrong type, a parameter that is not configurable or a hidden one with a default 400
-    private static async Task<Results<NoContent, ProblemHttpResult>> ChangeInstallationSettingsAsync(Guid installationId,
-        ChangeInstallationSettingsRequest request, ActingClient acting, IPluginsModule plugins)
+    private static async Task<NoContent> ChangeInstallationSettingsAsync(Guid installationId, ChangeInstallationSettingsRequest request,
+        ActingClient acting, IPluginsModule plugins)
     {
-        var settings = new List<InstallationSetting>();
-        foreach (var setting in request.Settings)
-        {
-            if (!SettingKinds.Contains(setting.Kind))
-                return ApiProblems.BadRequest(PluginsErrorCodes.InvalidSettingKind, $"'{setting.Kind}' is not a kind of an installation setting");
-
-            if (ToSetting(setting) is not { } mapped)
-                return ApiProblems.BadRequest(CommonErrorCodes.RuleBroken,
-                    $"the setting '{setting.Kind}' of the method '{setting.MethodKey}' needs the method, and a value setting its parameter and value");
-
-            settings.Add(mapped);
-        }
-
+        var settings = request.Settings.Select(s => new SettingToSave(s.Kind, s.MethodKey, s.ParameterName, s.ValueJson)).ToList();
         await plugins.ExecuteCommandAsync(new ChangeInstallationSettingsCommand(installationId, acting.ClientId, settings));
         return TypedResults.NoContent();
     }
@@ -155,23 +139,5 @@ public static class InstallationEndpoints
     {
         await plugins.ExecuteCommandAsync(new ReportInstallationFailureCommand(acting.ClientId, installationId, request.ReleaseId, request.Reason));
         return TypedResults.NoContent();
-    }
-
-    // the texts of InstallationSettingKinds; null for a missing method, or a value setting without its parameter or value
-    private static InstallationSetting? ToSetting(InstallationSettingRequest setting)
-    {
-        if (string.IsNullOrWhiteSpace(setting.MethodKey))
-            return null;
-
-        var hasValue = !string.IsNullOrWhiteSpace(setting.ParameterName) && setting.ValueJson is not null;
-        return setting.Kind switch
-        {
-            InstallationSettingKinds.DisableMethod => new DisableMethod(setting.MethodKey),
-            InstallationSettingKinds.DefaultParameterValue when hasValue =>
-                new DefaultParameterValue(setting.MethodKey, setting.ParameterName!, setting.ValueJson!),
-            InstallationSettingKinds.FixedParameterValue when hasValue =>
-                new FixedParameterValue(setting.MethodKey, setting.ParameterName!, setting.ValueJson!),
-            _ => null
-        };
     }
 }

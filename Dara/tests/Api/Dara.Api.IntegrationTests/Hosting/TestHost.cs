@@ -51,7 +51,7 @@ public sealed class TestHost : IAsyncDisposable
     public Caller Anonymous => new(Http);
 
     // a host whose limits of attempts never get in the way of a test; changes are settings of this host only
-    public static Task<TestHost> StartAsync(CancellationToken cancellationToken, IChatClientProvider? model = null,
+    public static Task<TestHost> StartAsync(CancellationToken cancellationToken, ScriptModel? model = null,
         IReadOnlyDictionary<string, string>? changes = null)
     {
         var settings = DefaultSettings();

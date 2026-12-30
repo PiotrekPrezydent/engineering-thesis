@@ -1,6 +1,7 @@
 using Dara.Modules.Plugins.Application.FileStorageServers.Commands.RequestStorageServerScan;
 using Dara.Modules.Plugins.Application.FileStorageServers.InternalCommands.ImportServerFile;
 using Dara.Modules.Plugins.Application.FileStorageServers.InternalCommands.ScanStorageServer;
+using Dara.Modules.Plugins.Application.Plugins.Commands;
 using Dara.Modules.Plugins.Application.Plugins.Commands.ChangeDocumentation;
 using Dara.Modules.Plugins.Domain.Common;
 using Dara.Modules.Plugins.Domain.FileStorageServers;
@@ -48,10 +49,10 @@ public class ModuleClockTests
     public async Task EveryReleaseShowsItsNewestDocumentation()
     {
         await using var host = await StartAsync();
-        var pluginId = await Scenario.AddPluginAsync(host, Guid.NewGuid(), "Tools", Scenario.Plugin(), new MethodDocumentation("Tools.Dim", "Dims", []));
+        var pluginId = await Scenario.AddPluginAsync(host, Guid.NewGuid(), "Tools", Scenario.Plugin(), new MethodDocumentationInput("Tools.Dim", "Dims", []));
 
         _clock.Advance(TimeSpan.FromMinutes(1));
-        await host.ExecuteAsync(new ChangeDocumentationCommand(pluginId, [new MethodDocumentation("Tools.Dim", "Dims the light", [])]));
+        await host.ExecuteAsync(new ChangeDocumentationCommand(pluginId, [new MethodDocumentationInput("Tools.Dim", "Dims the light", [])]));
         _clock.Advance(TimeSpan.FromMinutes(1));
         await Scenario.UploadReleaseAsync(host, pluginId, Scenario.Plugin("1.1.0"));
 

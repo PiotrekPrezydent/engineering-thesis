@@ -9,7 +9,6 @@ using Dara.Modules.Plugins.Application.Plugins.Queries.Dtos;
 using Dara.Modules.Plugins.Application.Plugins.Queries.GetPlugins;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
 using Dara.Modules.Plugins.Domain.PluginInstallations.Rules;
-using Dara.Modules.Plugins.Domain.PluginInstallations.Settings;
 using Dara.Modules.Plugins.Domain.Subscribers.Rules;
 using static Dara.Testing.BusinessRuleAssert;
 
@@ -35,7 +34,7 @@ public class InstallationFlowTests
 
         var pending = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
         Assert.Equal((installationId, clientId), (pending.Id, pending.SubscriberId));
-        Assert.Equal(InstallationStatus.Pending, pending.Status);
+        Assert.Equal(nameof(InstallationStatus.Pending), pending.Status);
         Assert.Empty(Assert.Single(await Scenario.GetManifestAsync(host, clientId)).Methods);
         Assert.True(Assert.Single(await GetInstallableAsync(host, pluginId, clientId)).IsInstalled);
         await Assert.ThrowsAsync<PluginAlreadyInstalledException>(() => Scenario.InstallAsync(host, clientId, pluginId));
@@ -43,12 +42,12 @@ public class InstallationFlowTests
         await Scenario.ConfirmCurrentReleaseAsync(host, clientId, installationId, pluginId);
 
         var installed = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
-        Assert.Equal(InstallationStatus.Installed, installed.Status);
+        Assert.Equal(nameof(InstallationStatus.Installed), installed.Status);
         Assert.Equal(installed.TargetReleaseId, installed.InstalledReleaseId);
         Assert.Equal(4, installed.Methods.Count);
         Assert.Equal(4, Assert.Single(await Scenario.GetManifestAsync(host, clientId)).Methods.Count);
 
-        await host.ExecuteAsync(new ChangeInstallationSettingsCommand(installationId, clientId, [new DisableMethod("Lights.Switch")]));
+        await host.ExecuteAsync(new ChangeInstallationSettingsCommand(installationId, clientId, [new SettingToSave("disable_method", "Lights.Switch", null, null)]));
 
         var changed = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
         Assert.Equal(new InstallationSettingDto("disable_method", "Lights.Switch", null, null, false), Assert.Single(changed.Settings));
@@ -70,7 +69,7 @@ public class InstallationFlowTests
             () => host.ExecuteAsync(new ConfirmInstallationCommand(clientId, installationId, releaseId, new string('0', 64))));
 
         var waiting = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
-        Assert.Equal((InstallationStatus.Pending, null), (waiting.Status, waiting.InstalledReleaseId));
+        Assert.Equal((nameof(InstallationStatus.Pending), null), (waiting.Status, waiting.InstalledReleaseId));
         Assert.Empty(Assert.Single(await Scenario.GetManifestAsync(host, clientId)).Methods);
     }
 
@@ -86,7 +85,7 @@ public class InstallationFlowTests
         await Assert.ThrowsAsync<EntityNotFoundException>(
             () => host.ExecuteAsync(new ReportInstallationFailureCommand(Guid.NewGuid(), installationId, release.Id, "boom")));
 
-        Assert.Equal(InstallationStatus.Installed, Assert.Single(await Scenario.GetInstallationsAsync(host, clientId)).Status);
+        Assert.Equal(nameof(InstallationStatus.Installed), Assert.Single(await Scenario.GetInstallationsAsync(host, clientId)).Status);
     }
 
     // a client registered a moment ago tries again, a panel never can
@@ -119,7 +118,7 @@ public class InstallationFlowTests
         await host.ExecuteAsync(new ReportInstallationFailureCommand(clientId, installationId, releaseId, "no disk space"));
 
         var failed = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
-        Assert.Equal(InstallationStatus.Failed, failed.Status);
+        Assert.Equal(nameof(InstallationStatus.Failed), failed.Status);
         Assert.Equal("no disk space", failed.FailureReason);
     }
 }

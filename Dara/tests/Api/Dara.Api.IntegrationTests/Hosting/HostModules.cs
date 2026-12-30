@@ -22,7 +22,7 @@ public sealed record HostModules(
     IModuleCompositionRoot Authorization)
 {
     // model: the only provider of the groups, so no test calls a real one; without it they have the providers they are delivered with
-    public static HostModules Create(IChatClientProvider? model = null)
+    public static HostModules Create(ScriptModel? model = null)
     {
         var connections = new ClientConnections();
         var files = new MemoryFileStorage();

@@ -1,7 +1,7 @@
 using Dara.Contracts.Plugins.Responses;
 using Dara.Contracts.Types;
 using Dara.Modules.Plugins.Application.Plugins.Queries.Dtos;
-using Dara.Modules.Plugins.Domain.Types;
+using Dara.Modules.Plugins.Integration.Types;
 using ContractProperty = Dara.Contracts.Types.PropertyDescription;
 
 namespace Dara.Api.Modules.Plugins.Mapping;
@@ -39,21 +39,26 @@ public static class PluginResponses
     }
 
     // the constraints the module knows, every other keyword stays out
-    public static TypeDescription ToDescription(this TypeDescriptor type)
+    public static TypeDescription ToDescription(this TypeDto type)
     {
-        return type switch
+        return new TypeDescription(KindOf(type.Kind), type.IsNullable, Format: type.Format, Pattern: type.Pattern, MinLength: type.MinLength,
+            MaxLength: type.MaxLength, Minimum: type.Minimum, Maximum: type.Maximum, MinItems: type.MinItems, MaxItems: type.MaxItems,
+            Enum: type.Enum, Items: type.Items?.ToDescription(),
+            Properties: type.Properties?.Select(p => new ContractProperty(p.Name, p.Type.ToDescription(), p.IsRequired)).ToList(),
+            AdditionalProperties: type.AdditionalProperties?.ToDescription());
+    }
+
+    private static TypeKind KindOf(string kind)
+    {
+        return kind switch
         {
-            StringType s => new TypeDescription(TypeKind.String, s.IsNullable, Format: s.Format, Pattern: s.Pattern, MinLength: s.MinLength,
-                MaxLength: s.MaxLength, Enum: s.Enum),
-            IntegerType i => new TypeDescription(TypeKind.Integer, i.IsNullable, Minimum: i.Minimum, Maximum: i.Maximum),
-            NumberType n => new TypeDescription(TypeKind.Number, n.IsNullable, Minimum: n.Minimum, Maximum: n.Maximum),
-            BooleanType b => new TypeDescription(TypeKind.Boolean, b.IsNullable),
-            ArrayType a => new TypeDescription(TypeKind.Array, a.IsNullable, MinItems: a.MinItems, MaxItems: a.MaxItems,
-                Items: a.Items.ToDescription()),
-            ObjectType o => new TypeDescription(TypeKind.Object, o.IsNullable,
-                Properties: o.Properties.Select(p => new ContractProperty(p.Name, p.Type.ToDescription(), p.IsRequired)).ToList(),
-                AdditionalProperties: o.AdditionalProperties?.ToDescription()),
-            _ => throw new ArgumentOutOfRangeException(nameof(type), type, "type has no json kind")
+            "string" => TypeKind.String,
+            "integer" => TypeKind.Integer,
+            "number" => TypeKind.Number,
+            "boolean" => TypeKind.Boolean,
+            "array" => TypeKind.Array,
+            "object" => TypeKind.Object,
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "type has no json kind")
         };
     }
 }

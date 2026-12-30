@@ -20,7 +20,7 @@ public class AutoUpdateTests
             async () => (await Scenario.GetInstallationsAsync(host, clientId)).Single().TargetReleaseId == releaseId,
             "the target is the new release");
         var installation = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
-        Assert.Equal(InstallationStatus.Updating, installation.Status);
+        Assert.Equal(nameof(InstallationStatus.Updating), installation.Status);
         Assert.Equal(installedReleaseId, installation.InstalledReleaseId);
         Assert.False(installation.IsUpdateAvailable);
     }
@@ -38,13 +38,13 @@ public class AutoUpdateTests
 
         await host.WaitForEmptyQueuesAsync();
         var waiting = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
-        Assert.Equal(InstallationStatus.Installed, waiting.Status);
+        Assert.Equal(nameof(InstallationStatus.Installed), waiting.Status);
         Assert.NotEqual(releaseId, waiting.TargetReleaseId);
         Assert.True(waiting.IsUpdateAvailable);
 
         await host.ExecuteAsync(new ChangeInstallationTargetCommand(installationId, clientId, releaseId, waiting.Update!.DocumentationId));
 
         var updating = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
-        Assert.Equal((InstallationStatus.Updating, releaseId, false), (updating.Status, updating.TargetReleaseId, updating.IsUpdateAvailable));
+        Assert.Equal((nameof(InstallationStatus.Updating), releaseId, false), (updating.Status, updating.TargetReleaseId, updating.IsUpdateAvailable));
     }
 }

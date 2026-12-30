@@ -29,6 +29,21 @@ public class ProblemDetailsTests(World world)
     }
 
     [Fact]
+    public async Task TextOutsideTheContractHasItsOwnCode()
+    {
+        var phone = world.AnnasPhone.Caller;
+        var messages = GroupRoutes.Messages(world.Ids.Group);
+        ShouldBeProblem(await phone.PostAsync(messages, new SendGroupMessageRequest("chat", "hello")), 400, "invalid_channel");
+        ShouldBeProblem(await phone.GetAsync(messages + "?channel=1"), 400, "invalid_channel");
+
+        var settings = InstallationRoutes.Settings(world.Ids.Installation);
+        ShouldBeProblem(await phone.PutAsync(settings, new ChangeInstallationSettingsRequest([new("DisableMethod", "Tools.Run", null, null)])),
+            400, "invalid_setting_kind");
+        ShouldBeProblem(await phone.PutAsync(settings, new ChangeInstallationSettingsRequest([new("fixed_parameter_value", "Tools.Run", "a", null)])),
+            400, "rule_broken");
+    }
+
+    [Fact]
     public async Task OtherBrokenRuleHasItsName()
     {
         var answer = await world.Carol.Panel.PostAsync(GroupRoutes.Groups, new CreateGroupRequest(""));

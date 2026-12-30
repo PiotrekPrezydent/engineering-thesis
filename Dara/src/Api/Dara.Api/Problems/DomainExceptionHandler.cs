@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Dara.BuildingBlocks.Application.Exceptions;
 using Dara.BuildingBlocks.Domain.Exceptions;
+using Dara.BuildingBlocks.Infrastructure.Refusals;
 using Dara.Contracts.Errors;
 using Dara.Contracts.Http;
 using Microsoft.AspNetCore.Diagnostics;
@@ -8,7 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Dara.Api.Problems;
 
-// the one way from a refusal of a module to an answer: a broken rule and an exception of a module by ProblemMap, a
+// the one way from a refusal of a module to an answer: a broken rule and an exception of a module by RefusalMap, a
 // missing entity 404, a lost race for a unique key 409 (the code of the module's index or already_exists), a changed
 // aggregate 409 concurrency_conflict, a bad request of asp.net core (a wrong body, a query value of the wrong type)
 // invalid_request with its own status, usually 400 (UseExceptionHandler would make it 500). Any other exception is left
@@ -16,11 +17,11 @@ namespace Dara.Api.Problems;
 // answer never tells
 public sealed class DomainExceptionHandler : IExceptionHandler
 {
-    private readonly ProblemMap _map;
+    private readonly RefusalMap _map;
     private readonly IProblemDetailsService _problemDetails;
     private readonly ILogger<DomainExceptionHandler> _logger;
 
-    public DomainExceptionHandler(ProblemMap map, IProblemDetailsService problemDetails, ILogger<DomainExceptionHandler> logger)
+    public DomainExceptionHandler(RefusalMap map, IProblemDetailsService problemDetails, ILogger<DomainExceptionHandler> logger)
     {
         _map = map;
         _problemDetails = problemDetails;
@@ -58,7 +59,7 @@ public sealed class DomainExceptionHandler : IExceptionHandler
                     ? Create(StatusCodes.Status400BadRequest, CommonErrorCodes.RuleBroken, rule.Message,
                         new Dictionary<string, object?> { [ProblemFields.Rule] = rule.GetType().Name })
                     // the message would tell a resource the caller may not know about from one that does not exist
-                    : Create(entry.Status, entry.Code, entry.Code == CommonErrorCodes.NotFound ? null : rule.Message);
+                    : Create(StatusOf(entry.Kind), entry.Code, entry.Code == CommonErrorCodes.NotFound ? null : rule.Message);
             }
             case EntityNotFoundException:
                 return Create(StatusCodes.Status404NotFound, CommonErrorCodes.NotFound, null);
@@ -72,9 +73,24 @@ public sealed class DomainExceptionHandler : IExceptionHandler
         }
 
         if (_map.FindException(exception) is { } mapped)
-            return Create(mapped.Problem.Status, mapped.Problem.Code, exception.Message, mapped.Extensions);
+            return Create(StatusOf(mapped.Refusal.Kind), mapped.Refusal.Code, exception.Message, mapped.Fields);
 
         return null;
+    }
+
+    private static int StatusOf(RefusalKind kind)
+    {
+        return kind switch
+        {
+            RefusalKind.Invalid => StatusCodes.Status400BadRequest,
+            RefusalKind.Forbidden => StatusCodes.Status403Forbidden,
+            RefusalKind.NotFound => StatusCodes.Status404NotFound,
+            RefusalKind.Conflict => StatusCodes.Status409Conflict,
+            RefusalKind.TooLarge => StatusCodes.Status413PayloadTooLarge,
+            RefusalKind.BadDependency => StatusCodes.Status502BadGateway,
+            RefusalKind.DependencyUnavailable => StatusCodes.Status503ServiceUnavailable,
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "refusal has no status")
+        };
     }
 
     private static ProblemDetails Create(int status, string code, string? detail, IDictionary<string, object?>? extensions = null)

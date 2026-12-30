@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Dara.Modules.Plugins.Application.Files;
+using Dara.Modules.Plugins.Application.Plugins.Commands;
 using Dara.Modules.Plugins.Application.Plugins.Commands.AddPlugin;
 using Dara.Modules.Plugins.Application.Plugins.Queries.Dtos;
 using Dara.Modules.Plugins.Application.Plugins.Queries.GetPlugins;
@@ -7,7 +8,6 @@ using Dara.Modules.Plugins.Application.Releases;
 using Dara.Modules.Plugins.Domain.Common;
 using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Domain.Plugins;
-using Dara.Modules.Plugins.Domain.Plugins.Documentation;
 using Dara.Modules.Plugins.Domain.Plugins.Rules;
 using Microsoft.EntityFrameworkCore;
 using static Dara.Testing.BusinessRuleAssert;
@@ -30,7 +30,7 @@ public class AddPluginTests
         var bytes = Scenario.Sample("Lights");
 
         var pluginId = await Scenario.AddPluginAsync(host, userId, "Lights", bytes,
-            new MethodDocumentation("Lights.Switch", "Turns a light on or off", []));
+            new MethodDocumentationInput("Lights.Switch", "Turns a light on or off", []));
 
         var plugin = await Scenario.GetPluginAsync(host, pluginId);
         Assert.Equal("Lights", plugin.Name);

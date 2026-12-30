@@ -6,7 +6,7 @@ using Dara.Modules.Plugins.Domain.Plugins;
 
 namespace Dara.Modules.Plugins.Application.Plugins.Commands.UploadRelease;
 
-public class UploadReleaseCommandHandler : ICommandHandler<UploadReleaseCommand, Guid>
+internal class UploadReleaseCommandHandler : ICommandHandler<UploadReleaseCommand, Guid>
 {
     private readonly IPluginRepository _plugins;
     private readonly IFileStorageServerRepository _servers;
@@ -30,7 +30,7 @@ public class UploadReleaseCommandHandler : ICommandHandler<UploadReleaseCommand,
         var server = await _servers.GetByIdAsync(plugin.ServerId);
         var contents = _reader.ReadOrThrow(command.Assembly);
 
-        plugin.UploadRelease(server, contents, _timeProvider.GetUtcNow().UtcDateTime, command.Documentation);
+        plugin.UploadRelease(server, contents, _timeProvider.GetUtcNow().UtcDateTime, command.Documentation?.ToDocumentation());
 
         // the release is saved after the handler, so a failed upload leaves no release without a file, and a failed save
         // queues the removal of the file

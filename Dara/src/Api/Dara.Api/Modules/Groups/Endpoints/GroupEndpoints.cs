@@ -24,7 +24,6 @@ using Dara.Modules.Groups.Application.Groups.Queries.Dtos;
 using Dara.Modules.Groups.Application.Groups.Queries.GetGroup;
 using Dara.Modules.Groups.Application.Groups.Queries.GetGroupAgent;
 using Dara.Modules.Groups.Application.Groups.Queries.GetMemberGroups;
-using Dara.Modules.Groups.Domain.GroupMessages;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Dara.Api.Modules.Groups.Endpoints;
@@ -142,19 +141,11 @@ public static class GroupEndpoints
     }
 
     // one channel from the newest message; an unknown channel is 400
-    private static async Task<Results<Ok<ListResponse<GroupMessageResponse>>, ProblemHttpResult>> GetGroupMessagesAsync(Guid groupId,
-        string? channel, string? cursor, int? limit, IGroupsModule groups)
+    private static async Task<Ok<ListResponse<GroupMessageResponse>>> GetGroupMessagesAsync(Guid groupId, string? channel, string? cursor,
+        int? limit, IGroupsModule groups)
     {
-        MessageChannel? parsed = null;
-        if (channel is not null)
-        {
-            parsed = ParseChannel(channel);
-            if (parsed is null)
-                return UnknownChannel(channel);
-        }
-
         var page = await groups.ExecuteQueryAsync<GetGroupMessagesQuery, GroupMessagesPage>(
-            new GetGroupMessagesQuery(groupId, parsed, cursor, limit ?? DefaultMessageLimit));
+            new GetGroupMessagesQuery(groupId, channel, cursor, limit ?? DefaultMessageLimit));
 
         return TypedResults.Ok(page.ToResponse());
     }
@@ -162,15 +153,11 @@ public static class GroupEndpoints
     // a prompt in the channel Agent starts a run in the same transaction; without a chosen configuration 409
     // agent_not_configured, with too many plans still generated 409 too_many_runs_planning, above the prompts of an account per minute 429, and nothing is saved. A single
     // message has no route, so Location is the list
-    private static async Task<Results<Created<SendGroupMessageResponse>, ProblemHttpResult>> SendGroupMessageAsync(Guid groupId,
-        SendGroupMessageRequest request, ActingClient acting, IGroupsModule groups)
+    private static async Task<Created<SendGroupMessageResponse>> SendGroupMessageAsync(Guid groupId, SendGroupMessageRequest request,
+        ActingClient acting, IGroupsModule groups)
     {
-        var channel = ParseChannel(request.Channel);
-        if (channel is null)
-            return UnknownChannel(request.Channel);
-
         var result = await groups.ExecuteCommandAsync<SendGroupMessageCommand, SendGroupMessageResult>(
-            new SendGroupMessageCommand(groupId, acting.ClientId, channel.Value, request.Text));
+            new SendGroupMessageCommand(groupId, acting.ClientId, request.Channel, request.Text));
 
         return TypedResults.Created(GroupRoutes.Messages(groupId, request.Channel), result.ToResponse());
     }
@@ -191,22 +178,5 @@ public static class GroupEndpoints
     {
         await groups.ExecuteCommandAsync(new ChooseGroupAgentCommand(groupId, acting.ClientId, request.AgentConfigurationId));
         return TypedResults.NoContent();
-    }
-
-    // exactly the texts of MessageChannels, not the numbers of the enum
-    private static MessageChannel? ParseChannel(string channel)
-    {
-        return channel switch
-        {
-            MessageChannels.Chat => MessageChannel.Chat,
-            MessageChannels.Agent => MessageChannel.Agent,
-            _ => null
-        };
-    }
-
-    private static ProblemHttpResult UnknownChannel(string channel)
-    {
-        return ApiProblems.BadRequest(GroupsErrorCodes.InvalidChannel,
-            $"'{channel}' is not a channel, use {MessageChannels.Chat} or {MessageChannels.Agent}");
     }
 }

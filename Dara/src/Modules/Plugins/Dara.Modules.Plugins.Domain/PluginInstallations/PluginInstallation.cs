@@ -130,6 +130,12 @@ public class PluginInstallation : Entity, IAggregateRoot
         ChangeTarget(plugin, plugin.CurrentReleaseId, plugin.CurrentDocumentationId);
     }
 
+    // only the descriptions change: a documentation of any other release is refused
+    public void AcceptDocumentation(Plugin plugin, PluginDocumentationId documentationId)
+    {
+        ChangeTarget(plugin, TargetReleaseId, documentationId);
+    }
+
     // a new release waits for the client, methods of the confirmed one keep working until then; another documentation of the
     // confirmed release has nothing to download, so it counts at once
     public void ChangeTarget(Plugin plugin, PluginReleaseId releaseId, PluginDocumentationId documentationId)

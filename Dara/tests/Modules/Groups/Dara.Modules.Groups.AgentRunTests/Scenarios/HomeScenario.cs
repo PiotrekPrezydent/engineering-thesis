@@ -53,7 +53,7 @@ public sealed class HomeScenario
     public async Task<Guid> PromptAsync(AgentRunHost host, string text)
     {
         var sent = await host.ExecuteAsync<SendGroupMessageCommand, SendGroupMessageResult>(
-            new SendGroupMessageCommand(GroupId, PhoneId, MessageChannel.Agent, text));
+            new SendGroupMessageCommand(GroupId, PhoneId, nameof(MessageChannel.Agent), text));
 
         return sent.AgentRunId ?? throw new InvalidOperationException("the prompt started no run");
     }

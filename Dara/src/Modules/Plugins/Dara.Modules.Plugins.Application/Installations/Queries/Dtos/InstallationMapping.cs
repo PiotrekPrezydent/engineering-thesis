@@ -18,7 +18,7 @@ internal static class InstallationMapping
             plugin.Id.Value,
             plugin.Name,
             installation.SubscriberId.Value,
-            installation.Status,
+            installation.Status.ToString(),
             target.Id.Value,
             installation.InstalledReleaseId?.Value,
             installation.FailureReason,

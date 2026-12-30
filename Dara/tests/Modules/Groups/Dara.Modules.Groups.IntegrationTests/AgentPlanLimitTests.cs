@@ -44,7 +44,7 @@ public class AgentPlanLimitTests
 
         await scenario.StartRunAsync(host, "from the laptop", scenario.LaptopId);
         var other = await host.ExecuteAsync<SendGroupMessageCommand, SendGroupMessageResult>(
-            new SendGroupMessageCommand(garage.GroupId, scenario.PhoneId, MessageChannel.Agent, "in the garage"));
+            new SendGroupMessageCommand(garage.GroupId, scenario.PhoneId, nameof(MessageChannel.Agent), "in the garage"));
 
         Assert.NotNull(other.AgentRunId);
         Assert.Equal(Limit + 1, (await scenario.ReadRunsAsync(host)).Count);

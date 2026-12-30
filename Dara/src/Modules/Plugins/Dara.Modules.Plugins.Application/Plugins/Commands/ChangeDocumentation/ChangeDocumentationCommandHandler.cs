@@ -3,7 +3,7 @@ using Dara.Modules.Plugins.Domain.Plugins;
 
 namespace Dara.Modules.Plugins.Application.Plugins.Commands.ChangeDocumentation;
 
-public class ChangeDocumentationCommandHandler : ICommandHandler<ChangeDocumentationCommand>
+internal class ChangeDocumentationCommandHandler : ICommandHandler<ChangeDocumentationCommand>
 {
     private readonly IPluginRepository _plugins;
     private readonly TimeProvider _timeProvider;
@@ -18,6 +18,6 @@ public class ChangeDocumentationCommandHandler : ICommandHandler<ChangeDocumenta
     {
         var plugin = await _plugins.GetByIdAsync(new PluginId(command.PluginId));
 
-        plugin.ChangeDocumentation(command.Methods, _timeProvider.GetUtcNow().UtcDateTime);
+        plugin.ChangeDocumentation(command.Methods.ToDocumentation(), _timeProvider.GetUtcNow().UtcDateTime);
     }
 }

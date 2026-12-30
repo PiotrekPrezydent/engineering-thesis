@@ -43,7 +43,7 @@ public class AgentRunListTests
         var home = await scenario.StartRunAsync(host, "at home");
         var hidden = await scenario.StartRunAsync(host, "not for this client");
         var other = (await host.ExecuteAsync<SendGroupMessageCommand, SendGroupMessageResult>(
-            new SendGroupMessageCommand(garage.GroupId, scenario.PhoneId, MessageChannel.Agent, "in the garage"))).AgentRunId!.Value;
+            new SendGroupMessageCommand(garage.GroupId, scenario.PhoneId, nameof(MessageChannel.Agent), "in the garage"))).AgentRunId!.Value;
 
         Assert.Equal([other, home], (await GetAsync(host, [home, other])).Items.Select(r => r.AgentRunId));
         Assert.Equal([home], (await GetAsync(host, [home, other], scenario.GroupId)).Items.Select(r => r.AgentRunId));

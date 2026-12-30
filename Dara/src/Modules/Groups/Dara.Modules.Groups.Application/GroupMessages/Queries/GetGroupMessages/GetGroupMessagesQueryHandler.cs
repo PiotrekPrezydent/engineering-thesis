@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dara.Modules.Groups.Application.GroupMessages.Queries.GetGroupMessages;
 
 // the newest first
-public class GetGroupMessagesQueryHandler : IQueryHandler<GetGroupMessagesQuery, GroupMessagesPage>
+internal class GetGroupMessagesQueryHandler : IQueryHandler<GetGroupMessagesQuery, GroupMessagesPage>
 {
     private readonly IReadModel _readModel;
 
@@ -27,8 +27,11 @@ public class GetGroupMessagesQueryHandler : IQueryHandler<GetGroupMessagesQuery,
         var groupId = new GroupId(query.GroupId);
 
         var messages = _readModel.Query<GroupMessage>().Where(m => m.GroupId == groupId);
-        if (query.Channel is { } channel)
+        if (query.Channel is not null)
+        {
+            var channel = MessageChannelText.Parse(query.Channel);
             messages = messages.Where(m => m.Channel == channel);
+        }
 
         if (PageCursor.Parse(query.Cursor) is var (time, id))
         {

@@ -4,6 +4,7 @@ using Dara.Modules.Plugins.Application.Installations.Commands.InstallPlugin;
 using Dara.Modules.Plugins.Application.Installations.Queries.Dtos;
 using Dara.Modules.Plugins.Application.Installations.Queries.GetClientInstallations;
 using Dara.Modules.Plugins.Application.Installations.Queries.GetClientManifest;
+using Dara.Modules.Plugins.Application.Plugins.Commands;
 using Dara.Modules.Plugins.Application.Plugins.Commands.AddPlugin;
 using Dara.Modules.Plugins.Application.Plugins.Commands.UploadRelease;
 using Dara.Modules.Plugins.Application.Plugins.Queries.Dtos;
@@ -11,7 +12,6 @@ using Dara.Modules.Plugins.Application.Plugins.Queries.GetPlugin;
 using Dara.Modules.Plugins.Domain.Common;
 using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Domain.Plugins;
-using Dara.Modules.Plugins.Domain.Plugins.Documentation;
 using Dara.Modules.Plugins.Domain.Subscribers;
 using Dara.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -52,7 +52,7 @@ internal static class Scenario
     }
 
     // on the default server
-    public static Task<Guid> AddPluginAsync(PluginsModuleHost host, Guid ownerId, string name, byte[] assembly, params MethodDocumentation[] documentation)
+    public static Task<Guid> AddPluginAsync(PluginsModuleHost host, Guid ownerId, string name, byte[] assembly, params MethodDocumentationInput[] documentation)
     {
         return host.ExecuteAsync<AddPluginCommand, Guid>(new AddPluginCommand(null, ownerId, name, null, assembly, documentation));
     }
@@ -108,7 +108,7 @@ internal static class Scenario
 
     // an account with a plugin of its own, installed and confirmed on its client
     public static async Task<(Guid UserId, Guid ClientId, Guid PluginId, Guid InstallationId)> InstalledPluginAsync(
-        PluginsModuleHost host, byte[]? assembly = null, params MethodDocumentation[] documentation)
+        PluginsModuleHost host, byte[]? assembly = null, params MethodDocumentationInput[] documentation)
     {
         var (userId, clientId) = await RegisterAccountAsync(host);
         var pluginId = await AddPluginAsync(host, userId, "Tools", assembly ?? Plugin(), documentation);

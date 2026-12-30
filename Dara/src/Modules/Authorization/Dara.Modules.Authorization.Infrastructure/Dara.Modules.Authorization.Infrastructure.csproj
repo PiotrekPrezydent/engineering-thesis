@@ -8,12 +8,20 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\BuildingBlocks\Dara.BuildingBlocks.Infrastructure\Dara.BuildingBlocks.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\Shared\Dara.Contracts\Dara.Contracts.csproj" />
     <ProjectReference Include="..\Dara.Modules.Authorization.Application\Dara.Modules.Authorization.Application.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Dara.Modules.Authorization.UnitTests" />
     <!-- the seed builds the relation graph like the host, so its tuples pass the same check -->
+    <InternalsVisibleTo Include="Dara.MigrationService" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Dara.Modules.Authorization.IntegrationTests" />
+    <InternalsVisibleTo Include="Dara.Database.IntegrationTests" />
+    <InternalsVisibleTo Include="Dara.Modules.Authorization.UnitTests" />
     <InternalsVisibleTo Include="Dara.MigrationService" />
   </ItemGroup>
 

@@ -135,7 +135,7 @@ public class CancelAgentRunTests
         var scenario = await PlanningScenario.CreateAsync(host);
 
         var sent = await host.Root.SaveAfterAsync<SendGroupMessageCommandHandler, SendGroupMessageResult>(
-            handler => handler.HandleAsync(new SendGroupMessageCommand(scenario.GroupId, scenario.PhoneId, MessageChannel.Agent, "save a photo")),
+            handler => handler.HandleAsync(new SendGroupMessageCommand(scenario.GroupId, scenario.PhoneId, nameof(MessageChannel.Agent), "save a photo")),
             async () =>
             {
                 await host.ExecuteAsync(new DeleteGroupCommand(scenario.GroupId));

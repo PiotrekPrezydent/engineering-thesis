@@ -2,9 +2,8 @@ using Dara.Modules.Identity.Integration.Clients;
 using Dara.Modules.Plugins.Application.Installations.Commands.ChangeInstallationSettings;
 using Dara.Modules.Plugins.Application.Installations.Commands.UninstallPlugin;
 using Dara.Modules.Plugins.Application.Installations.Queries.Dtos;
+using Dara.Modules.Plugins.Application.Plugins.Commands;
 using Dara.Modules.Plugins.Application.Plugins.Commands.ChangeDocumentation;
-using Dara.Modules.Plugins.Domain.PluginInstallations.Settings;
-using Dara.Modules.Plugins.Domain.Plugins.Documentation;
 using Dara.Modules.Plugins.Integration.Installations;
 
 namespace Dara.Modules.Plugins.IntegrationTests.Application;
@@ -15,11 +14,11 @@ public class PublishedStateTests
     private const string Members = "public class Tools { public void Run() { } public bool Dim(int c, int a, int b = 5) { return true; } }";
 
     // an installation may set c and a, the model never sees b
-    private static readonly MethodDocumentation Dim = new("Tools.Dim", "Dims the light",
+    private static readonly MethodDocumentationInput Dim = new("Tools.Dim", "Dims the light",
     [
-        new ParameterDocumentation("c", "", IsConfigurable: true, IsHidden: false),
-        new ParameterDocumentation("a", "How bright", IsConfigurable: true, IsHidden: false),
-        new ParameterDocumentation("b", "", IsConfigurable: true, IsHidden: true)
+        new ParameterDocumentationInput("c", "", IsConfigurable: true, IsHidden: false),
+        new ParameterDocumentationInput("a", "How bright", IsConfigurable: true, IsHidden: false),
+        new ParameterDocumentationInput("b", "", IsConfigurable: true, IsHidden: true)
     ]);
 
     private static Task<InstalledPluginFunctionsChangedIntegrationEvent> WaitForStateAsync(
@@ -32,7 +31,7 @@ public class PublishedStateTests
     public async Task InstalledMethodIsPublishedWithItsSignatureAndDescriptions()
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
-        var documentation = new MethodDocumentation("Tools.Dim", "Dims the light", [new ParameterDocumentation("a", "How bright", false, false)]);
+        var documentation = new MethodDocumentationInput("Tools.Dim", "Dims the light", [new ParameterDocumentationInput("a", "How bright", false, false)]);
 
         var (_, clientId, _, installationId) = await Scenario.InstalledPluginAsync(host, Scenario.Plugin(members: Members), documentation);
 
@@ -56,7 +55,7 @@ public class PublishedStateTests
         var (_, clientId, _, installationId) = await Scenario.InstalledPluginAsync(host, Scenario.Plugin(members: Members), Dim);
 
         await host.ExecuteAsync(new ChangeInstallationSettingsCommand(installationId, clientId,
-            [new FixedParameterValue("Tools.Dim", "a", "1"), new DefaultParameterValue("Tools.Dim", "c", "3")]));
+            [new SettingToSave("fixed_parameter_value", "Tools.Dim", "a", "1"), new SettingToSave("default_parameter_value", "Tools.Dim", "c", "3")]));
 
         var state = await WaitForStateAsync(host, installationId, e => e.Functions.Any(f => f.Parameters.Count == 1), "a state with the settings");
         var parameter = Assert.Single(state.Functions.Single(f => f.MethodKey == "Tools.Dim").Parameters);
@@ -70,7 +69,7 @@ public class PublishedStateTests
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
         var (_, clientId, pluginId, installationId) = await Scenario.InstalledPluginAsync(host, Scenario.Plugin(members: Members), Dim);
         await host.ExecuteAsync(new ChangeInstallationSettingsCommand(installationId, clientId,
-            [new FixedParameterValue("Tools.Dim", "a", "1"), new DefaultParameterValue("Tools.Dim", "c", "3")]));
+            [new SettingToSave("fixed_parameter_value", "Tools.Dim", "a", "1"), new SettingToSave("default_parameter_value", "Tools.Dim", "c", "3")]));
         var state = await WaitForStateAsync(host, installationId, e => e.Functions.Any(f => f.Parameters.Count == 1), "a state with the settings");
         await host.WaitForEmptyQueuesAsync();
 
@@ -118,7 +117,7 @@ public class PublishedStateTests
         // a notification of an earlier change still in the outbox reads the new description with the old sequence
         await host.WaitForEmptyQueuesAsync();
 
-        await host.ExecuteAsync(new ChangeDocumentationCommand(pluginId, [new MethodDocumentation("Tools.Run", "Runs the tool", [])]));
+        await host.ExecuteAsync(new ChangeDocumentationCommand(pluginId, [new MethodDocumentationInput("Tools.Run", "Runs the tool", [])]));
 
         var after = await WaitForStateAsync(host, installationId, e => e.Functions.Any(f => f.Description == "Runs the tool"), "the new description");
         Assert.True(after.SourceSequence > before.SourceSequence);
@@ -130,7 +129,7 @@ public class PublishedStateTests
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
         var (_, clientId, pluginId, installationId) = await Scenario.InstalledPluginAsync(host, Scenario.Plugin(members: Members), Dim);
         await host.ExecuteAsync(new ChangeInstallationSettingsCommand(installationId, clientId,
-            [new DisableMethod("Tools.Run"), new FixedParameterValue("Tools.Dim", "a", "7"), new DefaultParameterValue("Tools.Dim", "c", "3")]));
+            [new SettingToSave("disable_method", "Tools.Run", null, null), new SettingToSave("fixed_parameter_value", "Tools.Dim", "a", "7"), new SettingToSave("default_parameter_value", "Tools.Dim", "c", "3")]));
 
         var nextReleaseId = await Scenario.UploadReleaseAsync(host, pluginId, Scenario.Plugin("2.0.0", Members));
         await host.WaitForEmptyQueuesAsync();

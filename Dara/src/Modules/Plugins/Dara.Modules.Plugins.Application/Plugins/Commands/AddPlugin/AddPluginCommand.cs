@@ -1,5 +1,4 @@
 using Dara.BuildingBlocks.Application.Commands;
-using Dara.Modules.Plugins.Domain.Plugins.Documentation;
 
 namespace Dara.Modules.Plugins.Application.Plugins.Commands.AddPlugin;
 
@@ -11,4 +10,4 @@ public record AddPluginCommand(
     string Name,
     string? Description,
     byte[] Assembly,
-    IReadOnlyList<MethodDocumentation>? Documentation) : ICommand<Guid>;
+    IReadOnlyList<MethodDocumentationInput>? Documentation) : ICommand<Guid>;

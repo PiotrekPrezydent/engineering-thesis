@@ -1,4 +1,4 @@
-using Dara.Modules.Plugins.Domain.Types;
+using Dara.Modules.Plugins.Integration.Types;
 
 namespace Dara.Modules.Plugins.Application.Plugins.Queries.Dtos;
 
@@ -9,4 +9,4 @@ public record MethodDto(
     string Name,
     string? Description,
     IReadOnlyList<ParameterDto> Parameters,
-    TypeDescriptor? Returns);
+    TypeDto? Returns);
