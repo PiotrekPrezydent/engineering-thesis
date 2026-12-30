@@ -77,6 +77,32 @@ flowchart TB
   w osobnym procesie, w innych systemach w procesie klienta.
 - SignalR przenosi sygnały o zmianach, a dane klient pobiera przez HTTP, więc zgubiony sygnał nie gubi danych.
 
+## Decyzje
+
+- **Modularny monolit.** Całość utrzymuje jedna osoba, a serwer obsługuje domowe grupy, więc osobne procesy dodałyby
+  sieć i wdrożenia bez zysku. Moduły mają własne bazy i projekty `Integration`, dlatego każdy da się później wydzielić.
+- **Serwer plików to osobny program**, bo użytkownik może trzymać wtyczki na własnym urządzeniu i zarejestrować tam
+  drugi serwer.
+- **Zapytania czytają encje wprost przez EF Core** (`IReadModel`), bez widoków i osobnego modelu odczytu: ekrany pokazują
+  to, co zapisały polecenia. Zapytanie wybiera tylko potrzebne kolumny i zwraca własny typ. Stąd publiczne gettery encji.
+- **Zasady sprawdza domena i podaje pierwszą złamaną.** Walidatorów poleceń nie ma, żeby jedna zasada nie żyła w dwóch
+  miejscach.
+- **Jedno polecenie może zmienić dwa agregaty swojego modułu**, gdy stan pośredni byłby błędem (wiadomość i przebieg,
+  hasło i sesje): mają wspólną bazę i jeden zapis. Moduły zmieniają się nawzajem tylko zdarzeniami.
+- **Moduły powtarzają typy parametrów funkcji** (`Types` w `Plugins` i `Groups`), bo wspólny typ związałby ich modele.
+  Każda wtyczka to osobna biblioteka, więc powtarza też małe klasy pomocnicze.
+- **Wiadomość czekająca na ponowienie nie wstrzymuje następnych.** Odbiorca, dla którego kolejność ma znaczenie, porównuje
+  numer zmiany i pomija starszą.
+- **Plik wydania trafia na serwer plików przed zapisem w bazie**, żeby wydanie nie istniało bez pliku. Niepotrzebny plik
+  usuwa polecenie z kolejki.
+- **Lista zasobów z uprawnieniem czyta wszystkie relacje danego typu.** Liczba zapytań jest stała, a skala to domowy serwer.
+- **Bazy zmieniają migracje EF Core** uruchamiane osobnym programem. API nie migruje przy starcie, a poprawki danych są
+  zwykłym SQL w tej samej migracji.
+- **Opisu OpenAPI nie ma**, bo wszyscy klienci są w tym repozytorium i używają `Dara.Contracts`.
+- **Testy modułów i API działają na bazie w pamięci**, bo są szybkie. To, co zależy od SQL Servera (migracje, indeksy,
+  współbieżność, długości tekstów), sprawdza `Dara.Database.IntegrationTests`.
+- **Ostrzeżenia kompilatora są błędami tylko w CI**, żeby niedokończona zmiana dała się uruchomić na komputerze autora.
+
 ## Projekty
 
 | Folder w `Dara` | Co zawiera |
@@ -191,6 +217,7 @@ Opcjonalnie profil `https` API (`https://localhost:7105`) działa po jednorazowy
 ### Testy
 
 `dotnet test` z folderu `Dara` uruchamia wszystkie testy solucji (`global.json` włącza Microsoft.Testing.Platform).
+CI sprawdza też format kodu według `Dara/.editorconfig`; poprawia go `dotnet format`.
 Stron panelu w przeglądarce żaden test nie otwiera: testy panelu sprawdzają jego wywołania API i szkic ustawień
 funkcji, a wygląd i kliknięcia sprawdza się ręcznie w uruchomionej aplikacji.
 Scenariusze przebiegu agenta z prawdziwymi dostawcami modeli (`tests/Modules/Groups/Dara.Modules.Groups.AgentRunTests`)
