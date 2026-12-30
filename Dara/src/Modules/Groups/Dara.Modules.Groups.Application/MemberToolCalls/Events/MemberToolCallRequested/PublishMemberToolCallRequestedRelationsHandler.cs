@@ -26,10 +26,9 @@ public class PublishMemberToolCallRequestedRelationsHandler : IDomainEventNotifi
 
         List<RelationChange> changes =
         [
-            RelationChanges.Add(GroupsAuth.MemberToolCall, toolCallId, Executor, GroupsAuth.Member, domainEvent.MemberId.Value)
+            RelationChanges.Add(GroupsAuth.MemberToolCall, toolCallId, Executor, GroupsAuth.Member, domainEvent.MemberId.Value),
+            RelationChanges.Add(GroupsAuth.MemberToolCall, toolCallId, Parent, GroupsAuth.AgentRun, domainEvent.AgentRunId.Value)
         ];
-        if (domainEvent.AgentRunId is { } agentRunId)
-            changes.Add(RelationChanges.Add(GroupsAuth.MemberToolCall, toolCallId, Parent, GroupsAuth.AgentRun, agentRunId.Value));
 
         await _eventBus.PublishAsync(new RelationTuplesChangedIntegrationEvent(notification.EventIdOf<RelationTuplesChangedIntegrationEvent>(), domainEvent.OccurredOn,
             _messageContext.Sequence, changes));

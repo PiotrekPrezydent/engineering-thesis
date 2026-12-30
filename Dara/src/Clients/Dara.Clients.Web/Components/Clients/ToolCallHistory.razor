@@ -34,12 +34,7 @@ else
                         <tr @key="call.ToolCallId">
                             <td><code>@call.MethodKey</code></td>
                             <td><code class="mono small">@Short(call.ArgumentsJson)</code></td>
-                            <td>
-                                @if (call.AgentRunId is { } runId)
-                                {
-                                    <a href="/my/runs/@runId">Open</a>
-                                }
-                            </td>
+                            <td><a href="/my/runs/@call.AgentRunId">Open</a></td>
                         </tr>
                     }
                 </tbody>

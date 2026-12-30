@@ -1,3 +1,4 @@
+using Dara.Modules.Groups.Domain.AgentRuns;
 using Dara.Modules.Groups.Domain.Groups;
 using Dara.Modules.Groups.Domain.Members;
 using Dara.Modules.Groups.Domain.Members.Tools;
@@ -17,7 +18,7 @@ public class MemberToolCallTests
 
     private static readonly MemberId Phone = new(Guid.NewGuid());
 
-    private static MemberToolCall NewCall() => MemberToolCall.Request(new MemberToolCallId(Guid.NewGuid()), new GroupId(Guid.NewGuid()), Phone, null,
+    private static MemberToolCall NewCall() => MemberToolCall.Request(new MemberToolCallId(Guid.NewGuid()), new GroupId(Guid.NewGuid()), Phone, new AgentRunId(Guid.NewGuid()),
         new CalledTool(new InstallationId(Guid.NewGuid()), "FileTools.ReadFile", Text), [], Now);
 
     // json text of that many bytes with the quotes

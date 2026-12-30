@@ -31,7 +31,7 @@ public class GetAssignedToolCallsQueryHandler : IQueryHandler<GetAssignedToolCal
             .ToListAsync();
 
         return toolCalls
-            .Select(c => new AssignedToolCallDto(c.Id.Value, c.AgentRunId?.Value, c.Tool.InstallationId.Value, c.Tool.MethodKey,
+            .Select(c => new AssignedToolCallDto(c.Id.Value, c.AgentRunId.Value, c.Tool.InstallationId.Value, c.Tool.MethodKey,
                 PlanStepMapper.ResolvedArgumentsJson(c.Arguments)))
             .ToList();
     }

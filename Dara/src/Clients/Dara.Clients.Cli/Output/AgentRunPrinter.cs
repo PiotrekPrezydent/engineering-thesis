@@ -21,7 +21,7 @@ public sealed class AgentRunPrinter(ConsoleOutput output)
     {
         output.Table("no tool calls wait for this client", ["tool call", "agent run", "installation", "method", "arguments"],
             calls.Select(c =>
-                (IReadOnlyList<string?>)[c.ToolCallId.ToString(), c.AgentRunId?.ToString(), c.InstallationId.ToString(), c.MethodKey,
+                (IReadOnlyList<string?>)[c.ToolCallId.ToString(), c.AgentRunId.ToString(), c.InstallationId.ToString(), c.MethodKey,
                     c.ArgumentsJson]));
     }
 
@@ -33,10 +33,9 @@ public sealed class AgentRunPrinter(ConsoleOutput output)
             $"  executor {call.MemberName} ({call.MemberId})",
             $"  installation {call.InstallationId}, method {call.MethodKey}",
             $"  arguments {call.ArgumentsJson}",
-            $"  created {ConsoleOutput.Time(call.CreatedAt)}{(call.EndedAt is { } endedAt ? $", ended {ConsoleOutput.Time(endedAt)}" : "")}"
+            $"  created {ConsoleOutput.Time(call.CreatedAt)}{(call.EndedAt is { } endedAt ? $", ended {ConsoleOutput.Time(endedAt)}" : "")}",
+            $"  agent run {call.AgentRunId}: run show {call.AgentRunId}"
         };
-        if (call.AgentRunId is { } agentRunId)
-            lines.Add($"  agent run {agentRunId}: run show {agentRunId}");
         if (call.ResultJson != null)
             lines.Add($"  result {call.ResultJson}");
         if (call.FailureReason != null)

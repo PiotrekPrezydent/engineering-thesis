@@ -29,7 +29,7 @@ public class GetToolCallQueryHandler : IQueryHandler<GetToolCallQuery, ToolCallD
 
         return new ToolCallDto(
             toolCall.Id.Value,
-            toolCall.AgentRunId?.Value,
+            toolCall.AgentRunId.Value,
             toolCall.MemberId.Value,
             memberName ?? string.Empty,
             toolCall.Tool.InstallationId.Value,

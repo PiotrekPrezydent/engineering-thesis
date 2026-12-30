@@ -7,9 +7,9 @@ public record ToolCallAssignedIntegrationEvent : IntegrationEventBase
 {
     public Guid MemberId { get; init; }
     public Guid ToolCallId { get; init; }
-    public Guid? AgentRunId { get; init; }
+    public Guid AgentRunId { get; init; }
 
-    public ToolCallAssignedIntegrationEvent(Guid eventId, DateTime occurredOn, Guid memberId, Guid toolCallId, Guid? agentRunId)
+    public ToolCallAssignedIntegrationEvent(Guid eventId, DateTime occurredOn, Guid memberId, Guid toolCallId, Guid agentRunId)
         : base(eventId, occurredOn)
     {
         MemberId = memberId;

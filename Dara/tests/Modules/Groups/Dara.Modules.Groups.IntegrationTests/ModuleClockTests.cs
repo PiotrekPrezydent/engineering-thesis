@@ -212,7 +212,7 @@ public class ModuleClockTests
         async Task EndRunAsync(Guid toolCallId)
         {
             var call = await GetCallAsync(host, toolCallId);
-            await host.ExecuteAsync(new EndPlanStepCommand(call.AgentRunId!.Value, toolCallId, MemberToolCallStatus.Rejected, "stopped"));
+            await host.ExecuteAsync(new EndPlanStepCommand(call.AgentRunId, toolCallId, MemberToolCallStatus.Rejected, "stopped"));
         }
 
         async Task<(string, DateTime)> GetEndAsync(Guid toolCallId)

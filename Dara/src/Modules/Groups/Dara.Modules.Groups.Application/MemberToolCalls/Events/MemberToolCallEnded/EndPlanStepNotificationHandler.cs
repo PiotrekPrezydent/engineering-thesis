@@ -17,8 +17,7 @@ public class EndPlanStepNotificationHandler : IDomainEventNotificationHandler<Me
     public async Task HandleAsync(MemberToolCallEndedNotification notification)
     {
         var domainEvent = notification.DomainEvent;
-        if (domainEvent.AgentRunId is { } agentRunId)
-            await _commandScheduler.EnqueueAsync(new EndPlanStepCommand(agentRunId.Value, domainEvent.ToolCallId.Value, domainEvent.Status,
-                domainEvent.FailureReason));
+        await _commandScheduler.EnqueueAsync(new EndPlanStepCommand(domainEvent.AgentRunId.Value, domainEvent.ToolCallId.Value,
+            domainEvent.Status, domainEvent.FailureReason));
     }
 }

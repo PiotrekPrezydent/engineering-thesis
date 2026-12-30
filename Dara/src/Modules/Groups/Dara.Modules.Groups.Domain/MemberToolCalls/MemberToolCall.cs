@@ -17,8 +17,8 @@ public class MemberToolCall : Entity, IAggregateRoot
     // the executor, only it answers
     public MemberId MemberId { get; private set; }
 
-    // the run that asks, null for a call made by hand
-    public AgentRunId? AgentRunId { get; private set; }
+    // the run whose plan has the call
+    public AgentRunId AgentRunId { get; private set; }
 
     public CalledTool Tool { get; private set; }
 
@@ -43,7 +43,7 @@ public class MemberToolCall : Entity, IAggregateRoot
     private MemberToolCall() { }
 #pragma warning restore CS8618
 
-    private MemberToolCall(MemberToolCallId id, GroupId groupId, MemberId memberId, AgentRunId? agentRunId, CalledTool tool,
+    private MemberToolCall(MemberToolCallId id, GroupId groupId, MemberId memberId, AgentRunId agentRunId, CalledTool tool,
         IReadOnlyList<ResolvedArgument> arguments, DateTime now)
     {
         Id = id;
@@ -59,7 +59,7 @@ public class MemberToolCall : Entity, IAggregateRoot
     }
 
     // the id comes from the plan, so a repeated command cannot make a second call
-    public static MemberToolCall Request(MemberToolCallId id, GroupId groupId, MemberId memberId, AgentRunId? agentRunId, CalledTool tool,
+    public static MemberToolCall Request(MemberToolCallId id, GroupId groupId, MemberId memberId, AgentRunId agentRunId, CalledTool tool,
         IReadOnlyList<ResolvedArgument> arguments, DateTime now)
     {
         return new MemberToolCall(id, groupId, memberId, agentRunId, tool, arguments, now);

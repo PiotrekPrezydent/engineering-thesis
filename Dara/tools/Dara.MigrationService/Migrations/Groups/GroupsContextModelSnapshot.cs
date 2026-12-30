@@ -438,7 +438,7 @@ namespace Dara.MigrationService.Migrations.Groups
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid?>("AgentRunId")
+                    b.Property<Guid>("AgentRunId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Arguments")
