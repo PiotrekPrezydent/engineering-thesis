@@ -48,7 +48,9 @@ public class ModuleClockTests
 
     private async Task<(GroupsModuleHost Host, PlanningScenario Scenario)> StartAsync(params ScriptedRound[] rounds)
     {
-        var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, new GroupsHostSettings(ModuleClock: _clock), rounds);
+        // the time limit of the model is on the same clock, so it is longer than any wait of a test
+        var settings = new GroupsHostSettings(ModelTimeoutSeconds: 600, ModuleClock: _clock);
+        var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, settings, rounds);
         return (host, await PlanningScenario.CreateAsync(host));
     }
 

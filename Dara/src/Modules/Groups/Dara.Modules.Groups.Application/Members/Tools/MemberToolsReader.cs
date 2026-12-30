@@ -38,7 +38,6 @@ public class MemberToolsReader
                 m.UserId,
                 m.Name,
                 m.Installations.SelectMany(i => i.Tools.Select(t => RunTool.From(i.Id, t))).ToList()))
-            .Where(m => m.Tools.Count > 0)
             .ToList();
     }
 }

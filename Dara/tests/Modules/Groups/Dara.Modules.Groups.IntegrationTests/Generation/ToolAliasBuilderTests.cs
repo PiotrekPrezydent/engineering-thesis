@@ -101,7 +101,7 @@ public class ToolAliasBuilderTests
 
         var aliases = AliasesOf([On(bob, "Bob", prefix + "a"), On(bob, "Bob", prefix + "b")]);
 
-        Assert.Equal(2, aliases.Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.All(aliases, alias => Assert.Matches(ProviderLimits, alias));
+        Assert.Equal(["B_F" + new string('x', 61), "B_F" + new string('x', 60) + "2"], aliases);
     }
 }

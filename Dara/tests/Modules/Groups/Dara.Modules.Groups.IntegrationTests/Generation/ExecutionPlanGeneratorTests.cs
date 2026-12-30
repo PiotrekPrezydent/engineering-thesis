@@ -6,8 +6,11 @@ using Dara.Modules.Groups.Domain.Types;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
 using Dara.Modules.Groups.IntegrationTests.Fakes;
+using Dara.Testing;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using static Dara.Modules.Groups.IntegrationTests.Fakes.ScriptedPlanningChatClient;
 using static Dara.Modules.Groups.IntegrationTests.Generation.GenerationSamples;
 
@@ -23,9 +26,15 @@ public class ExecutionPlanGeneratorTests
     private static (ExecutionPlanGenerator Generator, ScriptedChatClientProvider Model) Create(params ScriptedRound[] rounds)
     {
         var model = new ScriptedChatClientProvider(rounds);
-        var generator = new ExecutionPlanGenerator([model], new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5),
-            NullLogger<ExecutionPlanGenerator>.Instance);
-        return (generator, model);
+        return (GeneratorOn(model), model);
+    }
+
+    // the time limit runs on the clock of the test, so a slow computer does not end a plan
+    private static ExecutionPlanGenerator GeneratorOn(ScriptedChatClientProvider model, ILogger<ExecutionPlanGenerator>? log = null,
+        TimeProvider? clock = null)
+    {
+        return new ExecutionPlanGenerator([model], new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5), clock ?? new FakeTimeProvider(),
+            log ?? NullLogger<ExecutionPlanGenerator>.Instance);
     }
 
     private static async Task<PlanGenerationResult> GenerateAsync(ExecutionPlanGenerator generator, PlanGenerationRequest? request = null)
@@ -132,7 +141,7 @@ public class ExecutionPlanGeneratorTests
         var log = new RecordingLogger<ExecutionPlanGenerator>();
         var request = Request();
 
-        await GenerateAsync(new ExecutionPlanGenerator([model], new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5), log), request);
+        await GenerateAsync(GeneratorOn(model, log), request);
 
         Assert.Equal($"Planning of run {request.AgentRunId.Value} took 3 response(s) of the model, 2 call(s) sent back",
             Assert.Single(log.Messages));
@@ -194,8 +203,7 @@ public class ExecutionPlanGeneratorTests
         var model = new ScriptedChatClientProvider(Throws(new InvalidOperationException("bad request for key test-key")));
         var log = new RecordingLogger<ExecutionPlanGenerator>();
 
-        var failed = Assert.IsType<PlanGenerationFailed>(
-            await GenerateAsync(new ExecutionPlanGenerator([model], new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5), log)));
+        var failed = Assert.IsType<PlanGenerationFailed>(await GenerateAsync(GeneratorOn(model, log)));
 
         Assert.Equal("the model provider failed", failed.Reason);
         Assert.Empty(log.Exceptions);
@@ -209,24 +217,26 @@ public class ExecutionPlanGeneratorTests
         var model = new ScriptedChatClientProvider(Nothing());
         var log = new RecordingLogger<ExecutionPlanGenerator>();
 
-        var failed = Assert.IsType<PlanGenerationFailed>(
-            await GenerateAsync(new ExecutionPlanGenerator([model], new ExecutionPlanGeneratorOptions(TimeoutSeconds: 5), log)));
+        var failed = Assert.IsType<PlanGenerationFailed>(await GenerateAsync(GeneratorOn(model, log)));
 
         Assert.Equal("the server failed to plan the run", failed.Reason);
         Assert.Contains(nameof(ExecutionPlanGenerator), Assert.Single(log.Exceptions).StackTrace);
     }
 
+    // the answers that came in time cost the account also when the plan did not come
     [Fact]
-    public async Task SlowModelIsAFailureAfterTheTimeLimit()
+    public async Task SlowModelIsAFailureAfterTheTimeLimitWithTheAnswersThatCame()
     {
-        var gate = new TaskCompletionSource();
-        var model = new ScriptedChatClientProvider(WaitsFor(gate.Task, Text("late")));
-        var generator = new ExecutionPlanGenerator([model], new ExecutionPlanGeneratorOptions(TimeoutSeconds: 1),
-            NullLogger<ExecutionPlanGenerator>.Instance);
+        var clock = new FakeTimeProvider();
+        var model = new ScriptedChatClientProvider(Calls((GetLevelAlias, "{}")), WaitsFor(new TaskCompletionSource().Task, Text("late")));
 
-        var failed = Assert.IsType<PlanGenerationFailed>(await GenerateAsync(generator));
+        var planning = GenerateAsync(GeneratorOn(model, clock: clock));
+        await Eventually.WaitUntilAsync(() => model.Client.Requests.Count == 2, "the second question to the model");
+        clock.Advance(TimeSpan.FromSeconds(5));
 
-        Assert.Contains("1 s", failed.Reason);
+        var failed = Assert.IsType<PlanGenerationFailed>(await planning.WaitAsync(Eventually.Timeout, TestContext.Current.CancellationToken));
+        Assert.Contains("5 s", failed.Reason);
+        Assert.Equal((RoundInputTokens, RoundOutputTokens), (failed.Usage.InputTokens, failed.Usage.OutputTokens));
     }
 
     [Theory]

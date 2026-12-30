@@ -51,7 +51,6 @@ internal static partial class PlanningPrompt
     {
         // members in the order of the snapshot, each with the aliases of its tools
         var clients = request.Group.Members
-            .Where(m => m.Tools.Count > 0)
             .Select(m => $"- {m.Name}: {string.Join(", ", m.Tools.Select(t => aliases[t.ToolId]))}")
             .ToList();
 

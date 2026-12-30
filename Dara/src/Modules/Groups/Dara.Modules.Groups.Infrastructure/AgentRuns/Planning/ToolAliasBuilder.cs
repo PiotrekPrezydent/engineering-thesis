@@ -22,7 +22,7 @@ internal static class ToolAliasBuilder
         var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         // members in the order of the snapshot, each of them once
-        foreach (var member in group.Members.Where(m => m.Tools.Count > 0))
+        foreach (var member in group.Members)
         {
             // one number for all tools of the member, so the model sees which tools are on one device
             var name = MemberPart(member.Name);

@@ -110,6 +110,7 @@ public class GroupTests
         group.Delete(Now.AddMinutes(2));
 
         Assert.Equal(Now.AddMinutes(1), group.DeletedAt);
+        Assert.Single(group.DomainEvents.OfType<GroupDeletedDomainEvent>());
     }
 
     [Fact]

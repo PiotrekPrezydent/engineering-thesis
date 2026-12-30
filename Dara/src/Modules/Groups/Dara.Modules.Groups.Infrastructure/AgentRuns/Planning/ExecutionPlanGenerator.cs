@@ -23,13 +23,15 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
 
     private readonly IReadOnlyList<IChatClientProvider> _providers;
     private readonly ExecutionPlanGeneratorOptions _options;
+    private readonly TimeProvider _timeProvider;
     private readonly ILogger<ExecutionPlanGenerator> _logger;
 
     public ExecutionPlanGenerator(IEnumerable<IChatClientProvider> providers, ExecutionPlanGeneratorOptions options,
-        ILogger<ExecutionPlanGenerator> logger)
+        TimeProvider timeProvider, ILogger<ExecutionPlanGenerator> logger)
     {
         _providers = providers.ToList();
         _options = options;
+        _timeProvider = timeProvider;
         _logger = logger;
     }
 
@@ -81,8 +83,8 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
             options.Tools = functions.Values.Cast<AITool>().ToList();
         }
 
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(_options.TimeoutSeconds));
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(_options.TimeoutSeconds), _timeProvider);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit.Token);
         var usage = new UsageMeter();
         try
         {

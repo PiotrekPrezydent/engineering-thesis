@@ -49,22 +49,6 @@ public class AgentUsageTests
     }
 
     [Fact]
-    public async Task AnswersBeforeTheTimeLimitAreCounted()
-    {
-        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, new GroupsHostSettings(ModelTimeoutSeconds: 1),
-            Calls((PlanningScenario.TakePhotoAlias, "{}")), WaitsFor(new TaskCompletionSource().Task, Text("too late")));
-        var scenario = await PlanningScenario.CreateAsync(host);
-
-        var runId = await scenario.StartRunAsync(host);
-        await host.WaitForEmptyQueuesAsync();
-
-        var run = await PlanningScenario.GetRunAsync(host, runId);
-        Assert.Equal("PlanGenerationFailed", run.Status);
-        Assert.Contains("1 s", run.FailureReason);
-        await AssertRoundsAsync(host, scenario, 1);
-    }
-
-    [Fact]
     public async Task AnswerThatCameAfterTheCancelIsCountedAndNotUsed()
     {
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
