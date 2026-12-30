@@ -23,8 +23,6 @@ public class AbortRunWithoutMembersCommandHandler : ICommandHandler<AbortRunWith
     {
         var agentRun = await _repository.GetByIdAsync(new AgentRunId(command.AgentRunId));
 
-        // runs of a deleted group are stopped by their own command
-        if (await _readModel.FindMemberIdsAsync(agentRun.GroupId) is { } memberIds)
-            agentRun.AbortWithoutMembers(memberIds, _timeProvider.GetUtcNow().UtcDateTime);
+        agentRun.AbortWithoutMembers(await _readModel.FindMemberIdsAsync(agentRun.GroupId), _timeProvider.GetUtcNow().UtcDateTime);
     }
 }

@@ -1,6 +1,7 @@
 using Dara.Modules.Groups.Application.AgentRuns.Commands.ApproveExecutionPlan;
 using Dara.Modules.Groups.Application.AgentRuns.Commands.CancelAgentRun;
 using Dara.Modules.Groups.Application.AgentRuns.Commands.RejectExecutionPlan;
+using Dara.Modules.Groups.Application.GroupMessages.Commands.SendGroupMessage;
 using Dara.Modules.Groups.Application.GroupMessages.Queries.Dtos;
 using Dara.Modules.Groups.Application.Groups.Commands.DeleteGroup;
 using Dara.Modules.Groups.Application.Groups.Commands.LeaveGroup;
@@ -9,6 +10,7 @@ using Dara.Modules.Groups.Domain.AgentRuns.Rules;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Integration.AgentRuns;
 using Dara.Modules.Groups.Integration.MemberToolCalls;
+using Dara.Testing;
 using static Dara.Modules.Groups.IntegrationTests.Fakes.ScriptedPlanningChatClient;
 using static Dara.Testing.BusinessRuleAssert;
 
@@ -123,6 +125,27 @@ public class CancelAgentRunTests
 
         var stopped = await run.GetAsync();
         Assert.Equal(("Cancelled", byOwner ? StoppedByOwner : null), (stopped.Status, stopped.FailureReason));
+    }
+
+    // the deletion stops the runs it finds, this one is saved after it
+    [Fact]
+    public async Task RunSavedJustAfterItsGroupWasDeletedStopsWithoutAskingTheModel()
+    {
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, PlanningScenario.PhotoPlan);
+        var scenario = await PlanningScenario.CreateAsync(host);
+
+        var sent = await host.Root.SaveAfterAsync<SendGroupMessageCommandHandler, SendGroupMessageResult>(
+            handler => handler.HandleAsync(new SendGroupMessageCommand(scenario.GroupId, scenario.PhoneId, MessageChannel.Agent, "save a photo")),
+            async () =>
+            {
+                await host.ExecuteAsync(new DeleteGroupCommand(scenario.GroupId));
+                await host.WaitForEmptyQueuesAsync();
+            });
+        await host.WaitForEmptyQueuesAsync();
+
+        var run = await PlanningScenario.GetRunAsync(host, sent.AgentRunId!.Value);
+        Assert.Equal(("Cancelled", "the group was deleted"), (run.Status, run.FailureReason));
+        Assert.Empty(host.Model.Client.Requests);
     }
 
     // a run of the laptop brought to the status; a model that would still work on the plan waits for the end of the test

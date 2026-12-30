@@ -8,11 +8,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Groups.Application.AgentRuns.Events.GroupDeleted;
 
-// a command for each run in progress, so one that fails is repeated without the others
+// a command for each run in progress, so one that fails is repeated without the others; a run saved after this read finds no
+// group when it asks for its plan
 public class AbortRunsOfDeletedGroupNotificationHandler : IDomainEventNotificationHandler<GroupDeletedNotification>
 {
-    private const string Reason = "the group was deleted";
-
     private readonly IReadModel _readModel;
     private readonly IInternalCommandScheduler _commandScheduler;
 
@@ -31,6 +30,6 @@ public class AbortRunsOfDeletedGroupNotificationHandler : IDomainEventNotificati
             .ToListAsync();
 
         foreach (var runId in runIds)
-            await _commandScheduler.EnqueueAsync(new AbortAgentRunCommand(runId.Value, Reason));
+            await _commandScheduler.EnqueueAsync(new AbortAgentRunCommand(runId.Value, AgentRun.GroupWasDeleted));
     }
 }

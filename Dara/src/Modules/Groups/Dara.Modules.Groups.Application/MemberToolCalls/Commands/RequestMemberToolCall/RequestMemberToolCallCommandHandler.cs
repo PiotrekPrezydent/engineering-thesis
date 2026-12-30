@@ -35,14 +35,9 @@ public class RequestMemberToolCallCommandHandler : ICommandHandler<RequestMember
         if (!agentRun.CanRequestStep(toolCallId))
             return;
 
-        // membership is checked with every step, the plan was approved for the group as it was then; the run of a deleted group is
-        // stopped by its own command
-        var memberIds = await _readModel.FindMemberIdsAsync(agentRun.GroupId);
-        if (memberIds is null)
-            return;
-
+        // membership is checked with every step, the plan was approved for the group as it was then
         var now = _timeProvider.GetUtcNow().UtcDateTime;
-        agentRun.AbortWithoutMembers(memberIds, now);
+        agentRun.AbortWithoutMembers(await _readModel.FindMemberIdsAsync(agentRun.GroupId), now);
         if (!agentRun.CanRequestStep(toolCallId))
             return;
 

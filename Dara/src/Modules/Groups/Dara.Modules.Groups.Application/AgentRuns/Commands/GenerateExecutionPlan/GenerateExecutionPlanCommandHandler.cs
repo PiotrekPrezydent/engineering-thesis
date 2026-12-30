@@ -54,6 +54,13 @@ public class GenerateExecutionPlanCommandHandler : ICommandHandler<GenerateExecu
         if (!asked.IsGeneratingPlan())
             return;
 
+        // a run saved at the moment its group was deleted is not among the runs the deletion stops
+        if (await _readModel.FindMemberIdsAsync(asked.GroupId) is null)
+        {
+            (await _agentRuns.GetByIdAsync(id)).AbortWithoutMembers(null, _timeProvider.GetUtcNow().UtcDateTime);
+            return;
+        }
+
         var result = await GenerateAsync(asked, generation.Token);
 
         var agentRun = await _agentRuns.GetByIdAsync(id);
@@ -69,9 +76,8 @@ public class GenerateExecutionPlanCommandHandler : ICommandHandler<GenerateExecu
         {
             case PlanGenerated generated:
                 CreatePlan(agentRun, generated, now);
-                // a device removed while the model was answering; without the group the run is stopped by its own command
-                if (await _readModel.FindMemberIdsAsync(agentRun.GroupId) is { } memberIds)
-                    agentRun.AbortWithoutMembers(memberIds, now);
+                // a device removed or a group deleted while the model was answering
+                agentRun.AbortWithoutMembers(await _readModel.FindMemberIdsAsync(agentRun.GroupId), now);
                 break;
 
             // a model that answers with nothing failed, an empty message would say nothing to the author

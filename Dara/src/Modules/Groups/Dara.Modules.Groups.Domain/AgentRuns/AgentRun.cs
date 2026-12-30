@@ -13,6 +13,8 @@ namespace Dara.Modules.Groups.Domain.AgentRuns;
 // the start; the run keeps the order of the steps, what a device did with one is in its tool call
 public class AgentRun : Entity, IAggregateRoot
 {
+    public const string GroupWasDeleted = "the group was deleted";
+
     private const string StoppedByGroupOwner = "the owner of the group stopped the run";
 
     public AgentRunId Id { get; private set; }
@@ -233,9 +235,16 @@ public class AgentRun : Entity, IAggregateRoot
     }
 
     // the run may not work for a member that is gone or on its device: it stops without its author, who alone decides about the
-    // plan, and without the executor of a step that has not ended; a member whose steps all ended is not needed any more
-    public void AbortWithoutMembers(IReadOnlyCollection<MemberId> memberIds, DateTime now)
+    // plan, and without the executor of a step that has not ended; a member whose steps all ended is not needed any more. A
+    // deleted group has no members (null)
+    public void AbortWithoutMembers(IReadOnlyCollection<MemberId>? memberIds, DateTime now)
     {
+        if (memberIds is null)
+        {
+            Abort(GroupWasDeleted, now);
+            return;
+        }
+
         if (!memberIds.Contains(AuthorId))
         {
             Abort($"the author {AuthorName} is no longer in the group", now);
