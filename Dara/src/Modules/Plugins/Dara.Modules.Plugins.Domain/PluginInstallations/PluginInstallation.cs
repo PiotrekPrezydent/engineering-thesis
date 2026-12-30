@@ -104,7 +104,12 @@ public class PluginInstallation : Entity, IAggregateRoot
     {
         CheckRule(new FailureMustConcernTargetRule(TargetReleaseId, releaseId));
 
-        FailureReason = string.IsNullOrWhiteSpace(reason) ? "unknown" : Shorten(reason.Trim());
+        var failure = string.IsNullOrWhiteSpace(reason) ? "unknown" : Shorten(reason.Trim());
+        // the client reports the same failure again after every try
+        if (failure == FailureReason)
+            return;
+
+        FailureReason = failure;
 
         Changed();
     }
@@ -180,6 +185,9 @@ public class PluginInstallation : Entity, IAggregateRoot
                 CheckRule(new ValueMustMatchTypeRule(release.FindMethod(value.MethodKey)!.FindParameter(value.ParameterName)!.Type, value.ValueJson));
             }
         }
+
+        if (settings.Count == Settings.Count && settings.All(Settings.Contains))
+            return;
 
         Settings = settings.ToList();
 

@@ -124,6 +124,28 @@ public class PluginInstallationTests
         AssertAnnouncedOnce();
     }
 
+    // the client reports a failure after every try and the panel sends all the settings each time
+    [Fact]
+    public void SameFailureOrSettingsAreNoChange()
+    {
+        _installation.ReportFailure(_installation.TargetReleaseId, "no disk space");
+        _installation.ChangeSettings(_plugin, [new DisableMethod("Files.Save"), new DisableMethod("Files.Delete")]);
+        _installation.ClearDomainEvents();
+
+        _installation.ReportFailure(_installation.TargetReleaseId, " no disk space ");
+        _installation.ChangeSettings(_plugin, [new DisableMethod("Files.Delete"), new DisableMethod("Files.Save")]);
+
+        Assert.Empty(_installation.DomainEvents);
+
+        _installation.ReportFailure(_installation.TargetReleaseId, "missing dependency");
+        AssertAnnouncedOnce();
+
+        _installation.ClearDomainEvents();
+        _installation.ChangeSettings(_plugin, [new DisableMethod("Files.Delete")]);
+        AssertAnnouncedOnce();
+        Assert.Equal("Files.Delete", Assert.Single(_installation.Settings).MethodKey);
+    }
+
     private void AssertAnnouncedOnce()
     {
         var changed = Assert.Single(_installation.DomainEvents.OfType<PluginInstallationChangedDomainEvent>());
