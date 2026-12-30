@@ -1,0 +1,201 @@
+using System.Diagnostics;
+using System.Text.Json;
+using System.Threading.Channels;
+using Dara.Clients.Sdk.Events.Plugins;
+using Dara.Clients.Sdk.Plugins.Execution;
+using Dara.Clients.Sdk.Plugins.Execution.Isolated;
+using Dara.Clients.Sdk.Plugins.Files;
+using Dara.Contracts.Plugins.Responses;
+using Dara.Modules.Plugins.IntegrationTests;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Dara.Clients.Sdk.UnitTests.Plugins;
+
+// real processes of a plugin started from the console client; on Windows each opens its window for a moment
+public sealed class IsolatedPluginExecutorTests : IAsyncDisposable
+{
+    private const string Source = """
+        using System;
+        using System.IO;
+        using System.Threading;
+        using System.Threading.Tasks;
+
+        public class Lamp
+        {
+            public int ProcessId() => Environment.ProcessId;
+
+            public void Crash() => Environment.Exit(7);
+
+            public async Task Shine(string started, CancellationToken cancellationToken)
+            {
+                File.WriteAllText(started, "");
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+        }
+        """;
+
+    private static readonly Guid InstallationId = Guid.NewGuid();
+
+    private readonly TemporaryFolder _folder = new();
+    private readonly Channel<PluginProcessExited> _exits = Channel.CreateUnbounded<PluginProcessExited>();
+    private readonly IsolatedPluginExecutor _executor;
+
+    public IsolatedPluginExecutorTests()
+    {
+        var client = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "Dara.Clients.Cli.exe" : "Dara.Clients.Cli");
+        _executor = new IsolatedPluginExecutor(InstallationId, "Lamp", [client], _folder.Path, null, exit => _exits.Writer.TryWrite(exit),
+            NullLogger.Instance);
+    }
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task EveryCallRunsInTheOneProcessOfTheInstallation()
+    {
+        await _executor.LoadAsync(Release("lamp", Source), Token);
+
+        var first = await ProcessOfTheNextCallAsync();
+        var second = await ProcessOfTheNextCallAsync();
+
+        Assert.NotEqual(Environment.ProcessId, first);
+        Assert.Equal(first, second);
+    }
+
+    [Fact]
+    public async Task CrashOfThePluginFailsItsCallAndTheNextCallGetsANewProcess()
+    {
+        await _executor.LoadAsync(Release("lamp", Source), Token);
+        var crashed = await ProcessOfTheNextCallAsync();
+
+        var outcome = await CallAsync("Crash");
+
+        Assert.False(outcome.Succeeded);
+        Assert.Equal("the plugin process ended (exit code 7)", outcome.Error);
+        Assert.Equal(new PluginProcessExited(InstallationId, "Lamp", 7, true), await NextExitAsync());
+        Assert.NotEqual(crashed, await ProcessOfTheNextCallAsync());
+    }
+
+    [Fact]
+    public async Task PluginThatKeepsCrashingStaysStoppedUntilItsReleaseIsLoadedAgain()
+    {
+        var release = Release("lamp", Source);
+        await _executor.LoadAsync(release, Token);
+
+        // the process of the load and the three that replace it
+        var restarts = new List<bool>();
+        for (var i = 0; i < 4; i++)
+        {
+            await CallAsync("Crash");
+            restarts.Add((await NextExitAsync()).WillRestart);
+        }
+
+        Assert.Equal([true, true, true, false], restarts);
+        var refused = await CallAsync("ProcessId");
+        Assert.False(refused.Succeeded);
+        Assert.Contains("ended too often", refused.Error);
+
+        await _executor.LoadAsync(release, Token);
+        Assert.True((await CallAsync("ProcessId")).Succeeded);
+    }
+
+    [Fact]
+    public async Task NewReleaseWorksInANewProcessAndTheOldOneEnds()
+    {
+        await _executor.LoadAsync(Release("lamp", Source), Token);
+        var old = await ProcessOfTheNextCallAsync();
+
+        await _executor.LoadAsync(Release("lamp-2", Source + "public class Second { }"), Token);
+
+        Assert.NotEqual(old, await ProcessOfTheNextCallAsync());
+        Assert.False(IsRunning(old));
+        // an end that was asked for is no crash
+        Assert.False(_exits.Reader.TryRead(out _));
+    }
+
+    [Fact]
+    public async Task ReleaseThatCannotLoadLeavesTheOldOneWorking()
+    {
+        await _executor.LoadAsync(Release("lamp", Source), Token);
+        var old = await ProcessOfTheNextCallAsync();
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => _executor.LoadAsync(Release("broken", [1, 2, 3]), Token));
+
+        Assert.Equal(old, await ProcessOfTheNextCallAsync());
+    }
+
+    [Fact]
+    public async Task CancelledCallEndsInThePluginAndItsProcessStays()
+    {
+        await _executor.LoadAsync(Release("lamp", Source), Token);
+        var process = await ProcessOfTheNextCallAsync();
+        var started = Path.Combine(_folder.Path, "started");
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
+
+        var call = CallAsync("Shine", JsonSerializer.Serialize(new { started }), cancel.Token);
+        while (!File.Exists(started))
+            await Task.Delay(20, Token);
+        await cancel.CancelAsync();
+
+        Assert.False((await call.WaitAsync(TimeSpan.FromSeconds(30), Token)).Succeeded);
+        Assert.Equal(process, await ProcessOfTheNextCallAsync());
+    }
+
+    [Fact]
+    public async Task UnloadedPluginHasNoProcess()
+    {
+        await _executor.LoadAsync(Release("lamp", Source), Token);
+        var process = await ProcessOfTheNextCallAsync();
+
+        await _executor.UnloadAsync();
+
+        Assert.False(IsRunning(process));
+        Assert.False((await CallAsync("ProcessId")).Succeeded);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _executor.DisposeAsync();
+        _folder.Dispose();
+    }
+
+    private PluginRelease Release(string name, string source) => Release(name, TestAssemblies.Compile(source, name));
+
+    private PluginRelease Release(string name, byte[] file)
+    {
+        var path = Path.Combine(_folder.Path, $"{name}.dll");
+        File.WriteAllBytes(path, file);
+        return new PluginRelease(InstallationId, "Lamp", PluginFileStore.Hash(file), path,
+            [.. new[] { "ProcessId", "Crash", "Shine" }.Select(method => new ManifestMethodResponse(method, "Lamp", method, [], []))]);
+    }
+
+    private Task<FunctionOutcome> CallAsync(string method, string arguments = "{}", CancellationToken? cancellation = null)
+    {
+        return _executor.InvokeAsync(new FunctionInvocation(Guid.NewGuid(), InstallationId, method, "Lamp", method, arguments),
+            cancellation ?? Token);
+    }
+
+    private async Task<int> ProcessOfTheNextCallAsync()
+    {
+        var outcome = await CallAsync("ProcessId");
+        Assert.True(outcome.Succeeded, outcome.Error);
+        return JsonSerializer.Deserialize<int>(outcome.ResultJson!);
+    }
+
+    private async Task<PluginProcessExited> NextExitAsync()
+    {
+        return await _exits.Reader.ReadAsync(Token).AsTask().WaitAsync(TimeSpan.FromSeconds(30), Token);
+    }
+
+    private static bool IsRunning(int processId)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(processId);
+            return !process.HasExited;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+}
