@@ -18,12 +18,13 @@ internal class GetAgentConfigurationsQueryHandler : IQueryHandler<GetAgentConfig
     public async Task<List<AgentConfigurationDto>> HandleAsync(GetAgentConfigurationsQuery query)
     {
         var userId = new UserId(query.UserId);
-        var owner = await _readModel.Query<AgentOwner>()
-            .Include(o => o.Configurations)
-            .SingleOrDefaultAsync(o => o.Id == userId);
-
-        return (owner?.Configurations ?? [])
+        var configurations = await _readModel.Query<AgentOwner>()
+            .Where(o => o.Id == userId)
+            .SelectMany(o => o.Configurations)
             .OrderBy(c => c.Name)
+            .ToListAsync();
+
+        return configurations
             .Select(c => new AgentConfigurationDto(
                 c.Id.Value,
                 c.Name,

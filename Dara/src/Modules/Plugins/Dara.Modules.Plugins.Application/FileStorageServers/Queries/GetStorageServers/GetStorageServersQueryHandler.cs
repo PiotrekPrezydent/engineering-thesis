@@ -20,18 +20,10 @@ internal class GetStorageServersQueryHandler : IQueryHandler<GetStorageServersQu
     {
         var ids = query.Ids.Select(id => new FileStorageServerId(id)).ToList();
 
-        var servers = await _readModel.Query<FileStorageServer>()
+        return await _readModel.Query<FileStorageServer>()
             .Where(s => !s.IsRemoved && (s.IsDefault || ids.Contains(s.Id)))
             .OrderBy(s => s.Name)
+            .ToDtos(_readModel.Query<Plugin>())
             .ToListAsync();
-
-        var serverIds = servers.Select(s => s.Id).ToList();
-        var livePluginCounts = await _readModel.Query<Plugin>()
-            .Where(p => !p.IsRemoved && serverIds.Contains(p.ServerId))
-            .GroupBy(p => p.ServerId)
-            .Select(g => new { ServerId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(g => g.ServerId, g => g.Count);
-
-        return servers.Select(s => s.ToDto(livePluginCounts.GetValueOrDefault(s.Id))).ToList();
     }
 }

@@ -1,4 +1,8 @@
+using Dara.Modules.Groups.Application.Members.InternalCommands.CreateMember;
 using Dara.Modules.Groups.Application.Members.InternalCommands.ReplaceMemberTools;
+using Dara.Modules.Groups.Application.Members.Tools;
+using Dara.Modules.Groups.Domain.AgentOwners;
+using Dara.Modules.Groups.Domain.AgentRuns;
 using Dara.Modules.Groups.Domain.Members;
 using Dara.Modules.Groups.Domain.Members.Tools;
 using Dara.Modules.Groups.Domain.Types;
@@ -51,6 +55,26 @@ public class InstallationToolsTests
         var parameter = Assert.Single(Assert.Single(installation.Tools).Parameters);
         Assert.Equal(new ToolParameter("quality", "Jpeg quality", new IntegerType { Minimum = 1, Maximum = 100 }, false, null), parameter);
         Assert.Equal(new StringType { IsNullable = true }, installation.Tools[0].Returns);
+    }
+
+    // a run needs the account of every member it gives a task to
+    [Fact]
+    public async Task ToolsOfAClientJoinARunOnlyWhenItsAccountIsKnown()
+    {
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken);
+        var clientId = Guid.NewGuid();
+        host.Connections.Connect(clientId);
+        await host.ExecuteAsync(new ReplaceMemberToolsCommand(clientId, Guid.NewGuid(), 1, [Tool("Camera.TakePhoto")]));
+
+        Assert.Empty(await ReadForRunAsync());
+
+        var userId = Guid.NewGuid();
+        await host.ExecuteAsync(new CreateMemberCommand(clientId, userId, nameof(ClientKind.PluginHost), "phone"));
+        var member = Assert.Single(await ReadForRunAsync());
+        Assert.Equal((new UserId(userId), "Camera.TakePhoto"), (member.UserId, Assert.Single(member.Tools).ToolId.MethodKey));
+
+        Task<IReadOnlyList<MemberSnapshot>> ReadForRunAsync()
+            => host.ReadAsync(readModel => new MemberToolsReader(readModel, host.Connections).ForRunAsync([new MemberId(clientId)]));
     }
 
     [Fact]

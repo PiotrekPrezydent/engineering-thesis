@@ -19,12 +19,9 @@ internal class GetStorageServerQueryHandler : IQueryHandler<GetStorageServerQuer
     public async Task<StorageServerDto?> HandleAsync(GetStorageServerQuery query)
     {
         var serverId = new FileStorageServerId(query.ServerId);
-        var server = await _readModel.Query<FileStorageServer>().FirstOrDefaultAsync(s => s.Id == serverId && !s.IsRemoved);
-        if (server is null)
-        {
-            return null;
-        }
-
-        return server.ToDto(await _readModel.Query<Plugin>().CountAsync(p => p.ServerId == serverId && !p.IsRemoved));
+        return await _readModel.Query<FileStorageServer>()
+            .Where(s => s.Id == serverId && !s.IsRemoved)
+            .ToDtos(_readModel.Query<Plugin>())
+            .SingleOrDefaultAsync();
     }
 }

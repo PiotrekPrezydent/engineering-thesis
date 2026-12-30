@@ -24,8 +24,12 @@ internal class GetAgentUsageQueryHandler : IQueryHandler<GetAgentUsageQuery, Lis
             .Where(r => r.Configuration.AgentOwnerId == userId)
             .Select(r => new
             {
-                r.Configuration.ConfigurationId, r.Configuration.ApiKeyId, r.Configuration.ProviderName, r.Configuration.ModelName,
-                r.TokenUsage.InputTokens, r.TokenUsage.OutputTokens
+                r.Configuration.ConfigurationId,
+                r.Configuration.ApiKeyId,
+                r.Configuration.ProviderName,
+                r.Configuration.ModelName,
+                r.TokenUsage.InputTokens,
+                r.TokenUsage.OutputTokens
             })
             .ToListAsync();
 

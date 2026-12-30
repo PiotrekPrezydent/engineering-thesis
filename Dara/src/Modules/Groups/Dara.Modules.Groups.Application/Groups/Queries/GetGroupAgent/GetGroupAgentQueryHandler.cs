@@ -28,18 +28,15 @@ internal class GetGroupAgentQueryHandler : IQueryHandler<GetGroupAgentQuery, Gro
         if (group.AgentConfigurationId is not { } configurationId)
             return new GroupAgentDto(group.Id.Value, null, null, null, null);
 
-        var ownerUserId = await _readModel.Query<Member>()
+        var configuration = await _readModel.Query<Member>()
             .Where(m => m.Id == group.OwnerId)
-            .Select(m => m.UserId)
+            .Join(_readModel.Query<AgentOwner>(), m => m.UserId, o => o.Id, (_, o) => o)
+            .SelectMany(o => o.Configurations)
+            .Where(c => c.Id == configurationId)
+            .Select(c => new { c.Id, c.Name, c.ProviderName, c.ModelName })
             .SingleOrDefaultAsync();
-        var owner = ownerUserId is null
-            ? null
-            : await _readModel.Query<AgentOwner>()
-                .Include(o => o.Configurations)
-                .SingleOrDefaultAsync(o => o.Id == ownerUserId);
 
         // the configuration may be gone a moment before its group is cleared
-        var configuration = owner?.FindConfiguration(configurationId);
         return configuration is null
             ? new GroupAgentDto(group.Id.Value, null, null, null, null)
             : new GroupAgentDto(group.Id.Value, configuration.Id.Value, configuration.Name, configuration.ProviderName, configuration.ModelName);

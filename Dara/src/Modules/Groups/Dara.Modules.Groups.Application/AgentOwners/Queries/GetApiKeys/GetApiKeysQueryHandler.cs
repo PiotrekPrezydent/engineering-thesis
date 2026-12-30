@@ -18,14 +18,13 @@ internal class GetApiKeysQueryHandler : IQueryHandler<GetApiKeysQuery, List<ApiK
     public async Task<List<ApiKeyDto>> HandleAsync(GetApiKeysQuery query)
     {
         var userId = new UserId(query.UserId);
-        var owner = await _readModel.Query<AgentOwner>()
-            .Include(o => o.ApiKeys)
-            .SingleOrDefaultAsync(o => o.Id == userId);
 
-        // never the encrypted key either
-        return (owner?.ApiKeys ?? [])
+        // the encrypted key stays in the database
+        return await _readModel.Query<AgentOwner>()
+            .Where(o => o.Id == userId)
+            .SelectMany(o => o.ApiKeys)
             .OrderBy(k => k.Name)
             .Select(k => new ApiKeyDto(k.Id.Value, k.Name, k.ProviderName))
-            .ToList();
+            .ToListAsync();
     }
 }
