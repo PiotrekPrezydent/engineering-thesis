@@ -40,9 +40,12 @@ public class CommandLogTests
         Assert.Equal(LogLevel.Warning, log.Level);
         Assert.StartsWith("EffectCommand failed in ", log.Message);
         Assert.EndsWith(nameof(InvalidOperationException), log.Message);
+        Assert.DoesNotContain(Secret, log.Message);
+        // a log writes an exception it gets with its text
+        Assert.Null(log.Error);
     }
 
-    private static async Task<(LogLevel Level, string Message)> HandleAsync(Action handle)
+    private static async Task<(LogLevel Level, string Message, Exception? Error)> HandleAsync(Action handle)
     {
         var logger = new RecordingLogger();
         var decorator = new CommandHandlerLoggingDecorator<EffectCommand>(logger, new Handler(handle));
@@ -65,14 +68,14 @@ public class CommandLogTests
 
     private class RecordingLogger : ILogger<CommandHandlerLoggingDecorator<EffectCommand>>
     {
-        public List<(LogLevel Level, string Message)> Entries { get; } = [];
+        public List<(LogLevel Level, string Message, Exception? Error)> Entries { get; } = [];
 
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
         public bool IsEnabled(LogLevel logLevel) => true;
 
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
-            Entries.Add((logLevel, formatter(state, exception)));
+            Entries.Add((logLevel, formatter(state, exception), exception));
     }
 
     private class BrokenRule : IBusinessRule

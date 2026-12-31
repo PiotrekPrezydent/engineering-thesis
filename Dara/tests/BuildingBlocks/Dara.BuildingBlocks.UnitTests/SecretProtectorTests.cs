@@ -24,6 +24,15 @@ public class SecretProtectorTests
         AssertUnreadable(protector, cipherText, AnnasKey with { Purpose = "storage" });
     }
 
+    // a repeated nonce tells how two secrets differ and lets texts be forged
+    [Fact]
+    public void OneSecretEncryptedTwiceGivesTwoTexts()
+    {
+        var protector = Protector(OldKey, 1);
+
+        Assert.NotEqual(protector.Protect("secret", AnnasKey), protector.Protect("secret", AnnasKey));
+    }
+
     [Fact]
     public void ReplacedKeyStillReadsWhatItEncrypted()
     {

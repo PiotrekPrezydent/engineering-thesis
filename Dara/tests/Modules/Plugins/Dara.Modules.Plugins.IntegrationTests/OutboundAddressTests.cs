@@ -208,6 +208,17 @@ public class OutboundAddressTests
         Assert.Equal(hidden, policy.FindRefused("files.example.test", 80, [.. publicOnes, hidden]));
     }
 
+    [Theory]
+    [InlineData("8.8.8.8")]
+    [InlineData("::ffff:8.8.8.8")]
+    public void PublicAddressOfTheServerItselfIsRefused(string address)
+    {
+        var policy = new OutboundAddressPolicy(OutboundOptions.None, () => [IPAddress.Parse("8.8.8.8")]);
+
+        Assert.Equal(IPAddress.Parse(address), policy.FindRefused("files.example.test", 80, [IPAddress.Parse(address)]));
+        Assert.Null(policy.FindRefused("files.example.test", 80, [IPAddress.Parse("8.8.4.4")]));
+    }
+
     [Fact]
     public async Task RedirectIsNotFollowed()
     {

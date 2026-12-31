@@ -10,10 +10,13 @@ public sealed class OutboundAddressPolicy : IOutboundAddressPolicy
     private const string Localhost = "localhost";
 
     private readonly OutboundOptions _options;
+    private readonly Func<IEnumerable<IPAddress>> _ownAddresses;
 
-    public OutboundAddressPolicy(OutboundOptions options)
+    // ownAddresses gives the addresses of this computer
+    public OutboundAddressPolicy(OutboundOptions options, Func<IEnumerable<IPAddress>>? ownAddresses = null)
     {
         _options = options;
+        _ownAddresses = ownAddresses ?? ReadOwnAddresses;
     }
 
     public bool MayBeSaved(Uri address)
@@ -42,17 +45,16 @@ public sealed class OutboundAddressPolicy : IOutboundAddressPolicy
         if (_options.Allows(host, port))
             return null;
 
-        var own = OwnAddresses();
+        // a public address of this computer leads to its own services too
+        var own = _ownAddresses().Select(Plain).ToHashSet();
         return addresses.FirstOrDefault(a => !PublicAddresses.Contains(a) || own.Contains(Plain(a)));
     }
 
-    // a public address of this computer leads to its own services too
-    private static HashSet<IPAddress> OwnAddresses()
+    private static IEnumerable<IPAddress> ReadOwnAddresses()
     {
         return NetworkInterface.GetAllNetworkInterfaces()
             .SelectMany(i => i.GetIPProperties().UnicastAddresses)
-            .Select(a => Plain(a.Address))
-            .ToHashSet();
+            .Select(a => a.Address);
     }
 
     // without the scope of an ipv6 address, which a name never brings
