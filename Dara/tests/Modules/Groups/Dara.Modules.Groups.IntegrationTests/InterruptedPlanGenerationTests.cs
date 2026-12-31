@@ -1,11 +1,9 @@
-using Dara.BuildingBlocks.Infrastructure.Messaging.InternalCommands;
 using Dara.Modules.Groups.Application.AgentRuns.Commands.CancelAgentRun;
 using Dara.Modules.Groups.Application.Groups.Commands.DeleteGroup;
 using Dara.Modules.Groups.Application.Groups.Commands.LeaveGroup;
 using Dara.Modules.Groups.Integration.AgentRuns;
 using Dara.Modules.Groups.IntegrationTests.Fakes;
 using Dara.Testing;
-using Microsoft.EntityFrameworkCore;
 using static Dara.Modules.Groups.IntegrationTests.Fakes.ScriptedPlanningChatClient;
 
 namespace Dara.Modules.Groups.IntegrationTests;
@@ -46,16 +44,16 @@ public class InterruptedPlanGenerationTests
     public async Task StopOfTheServerInterruptsTheModelAndThePlanIsMadeAfterTheStart()
     {
         await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, LongLimit,
-            NeverAnswers(), Calls((PlanningScenario.GetFolderAlias, "{}")));
+            Calls((PlanningScenario.TakePhotoAlias, "{}")), NeverAnswers(), Calls((PlanningScenario.GetFolderAlias, "{}")));
         var scenario = await PlanningScenario.CreateAsync(host);
         var runId = await scenario.StartRunAsync(host);
-        await WaitForQuestionsAsync(host, 1);
+        await WaitForQuestionsAsync(host, 2);
 
         await host.StopWorkersAsync().WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
 
-        Assert.Equal("PlanGenerating", (await PlanningScenario.GetRunAsync(host, runId)).Status);
-        var command = await host.ReadAsync(read => read.Query<InternalCommand>().SingleAsync(c => c.Type == "GenerateExecutionPlanCommand"));
-        Assert.Equal((null, 0), (command.ProcessedDate, command.Attempts));
+        // the round before the stop is paid for
+        var run = await PlanningScenario.GetRunAsync(host, runId);
+        Assert.Equal(("PlanGenerating", RoundInputTokens, RoundOutputTokens), (run.Status, run.InputTokens, run.OutputTokens));
 
         await host.StartWorkersAsync();
         await host.Published.WaitForAsync<ExecutionPlanCreatedIntegrationEvent>(e => e.AgentRunId == runId, "the plan after the start");

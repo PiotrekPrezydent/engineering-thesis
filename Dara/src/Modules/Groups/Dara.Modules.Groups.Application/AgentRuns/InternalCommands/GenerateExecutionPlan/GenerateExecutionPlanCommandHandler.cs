@@ -25,12 +25,13 @@ internal class GenerateExecutionPlanCommandHandler : ICommandHandler<GenerateExe
     private readonly ISecretProtector _protector;
     private readonly IExecutionPlanGenerator _generator;
     private readonly RunningPlanGenerations _generations;
+    private readonly IInternalCommandScheduler _commandScheduler;
     private readonly ICommandCancellation _cancellation;
     private readonly TimeProvider _timeProvider;
 
     public GenerateExecutionPlanCommandHandler(IAgentRunRepository agentRuns, IAgentOwnerRepository agentOwners, IReadModel readModel,
         ISecretProtector protector, IExecutionPlanGenerator generator, RunningPlanGenerations generations,
-        ICommandCancellation cancellation, TimeProvider timeProvider)
+        IInternalCommandScheduler commandScheduler, ICommandCancellation cancellation, TimeProvider timeProvider)
     {
         _agentRuns = agentRuns;
         _agentOwners = agentOwners;
@@ -38,6 +39,7 @@ internal class GenerateExecutionPlanCommandHandler : ICommandHandler<GenerateExe
         _protector = protector;
         _generator = generator;
         _generations = generations;
+        _commandScheduler = commandScheduler;
         _cancellation = cancellation;
         _timeProvider = timeProvider;
     }
@@ -93,9 +95,11 @@ internal class GenerateExecutionPlanCommandHandler : ICommandHandler<GenerateExe
                 agentRun.FailPlanGeneration(failed.Reason, failed.Usage, now);
                 break;
 
-            // the run still needs its plan, so the server stops: the command runs again after the start
-            case PlanGenerationCancelled:
-                throw new OperationCanceledException(generation.Token);
+            // the run still needs its plan, so the server stops: the answers so far are paid for, a new command asks again after the start
+            case PlanGenerationCancelled cancelled:
+                agentRun.RecordUsage(cancelled.Usage);
+                await _commandScheduler.EnqueueAsync(new GenerateExecutionPlanCommand(command.AgentRunId));
+                break;
         }
     }
 
