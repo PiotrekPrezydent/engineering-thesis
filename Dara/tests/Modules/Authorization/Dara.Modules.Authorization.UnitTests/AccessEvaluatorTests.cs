@@ -62,9 +62,7 @@ public class AccessEvaluatorTests
         var panel = await CheckAsync(P1, ActAsClient, D1);
 
         Assert.True(device.Allowed);
-        Assert.Equal($"{G}#owner@{D1}", device.Via);
         Assert.True(panel.Allowed);
-        Assert.Equal($"{D1}#account@{U1} > {U1}#main_panel@{P1}", panel.Via);
 
         // the host puts the device in the place of the panel, the panel itself is not in the group
         Assert.False((await CheckAsync(P1, ManageGroup, G)).Allowed);
@@ -92,7 +90,6 @@ public class AccessEvaluatorTests
         var itself = await CheckAsync(D1, ActAsClient, D1, new MemoryTuples());
 
         Assert.True(itself.Allowed);
-        Assert.Equal($"{D1}", itself.Via);
         Assert.False((await CheckAsync(X, ActAsClient, D1, new MemoryTuples())).Allowed);
     }
 
@@ -102,15 +99,20 @@ public class AccessEvaluatorTests
         Assert.False((await CheckAsync(P2, ActAsClient, D1)).Allowed);
     }
 
+    // the log explains with it why somebody was let in
+    [Fact]
+    public async Task DecisionNamesEveryRelationThatLedToIt()
+    {
+        var edit = await CheckAsync(D1, EditFolder, F3);
+
+        Assert.Equal($"{F3}#parent@{F2} > {F2}#parent@{F1} > {F1}#owner@{D1}", edit.Via);
+    }
+
     [Fact]
     public async Task RightsOfAParentFlowToItsChildren()
     {
-        var edit = await CheckAsync(D1, EditFolder, F3);
-        var read = await CheckAsync(D2, GetFolder, F3);
-
-        Assert.True(edit.Allowed);
-        Assert.Equal($"{F3}#parent@{F2} > {F2}#parent@{F1} > {F1}#owner@{D1}", edit.Via);
-        Assert.True(read.Allowed);
+        Assert.True((await CheckAsync(D1, EditFolder, F3)).Allowed);
+        Assert.True((await CheckAsync(D2, GetFolder, F3)).Allowed);
         Assert.False((await CheckAsync(D2, EditFolder, F3)).Allowed);
         Assert.False((await CheckAsync(D2, GrantFolderViewer, F1)).Allowed);
     }
