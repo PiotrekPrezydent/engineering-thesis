@@ -13,7 +13,10 @@ namespace Dara.Database.IntegrationTests.SqlServer;
 public sealed class LocalDbInstance : IAsyncLifetime
 {
     private const string Name = "DaraTests";
-    private const string MasterConnectionString = $@"Server=(localdb)\{Name};Integrated Security=true;TrustServerCertificate=true;Connect Timeout=60";
+    // without a name of the program ef adds its own, so its connections have another pool and a dropped database waits 3 s for
+    // them; the time of a command is long, because a computer busy with other tests may be slow and no test measures it
+    private const string MasterConnectionString =
+        $@"Server=(localdb)\{Name};Integrated Security=true;TrustServerCertificate=true;Connect Timeout=60;Command Timeout=120;Application Name={Name}";
 
     private static readonly TimeSpan OtherRunTimeout = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan OtherRunPollInterval = TimeSpan.FromMilliseconds(500);
@@ -51,6 +54,9 @@ public sealed class LocalDbInstance : IAsyncLifetime
         var (exitCode, output) = await LocalDbCommand.RunAsync("create", Name, "-s");
         if (exitCode != 0)
             throw new InvalidOperationException($"LocalDB did not start the instance {Name}: {output}");
+
+        // when the computer runs short of memory the server gives its own back and then queries wait for it, up to a minute
+        await ExecuteAsync("EXEC sp_configure 'show advanced options', 1; RECONFIGURE; EXEC sp_configure 'min server memory (MB)', 1024; RECONFIGURE");
     }
 
     // a database of one test with every migration of the module; the migrations run once and each test gets a copy
