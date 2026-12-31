@@ -19,8 +19,9 @@ public static class ObjectEndpoints
         return app;
     }
 
-    // [{"fileKey":"...","hash":"..."}], with the plugins of the build in the plugins bucket
-    private static async Task<IResult> ListAsync(string bucket, ObjectStore store, BuildPluginFiles buildPlugins, CancellationToken cancellationToken)
+    // [{"fileKey":"...","hash":"..."}], with the plugins of the build in the plugins bucket; a hash costs reading the whole file,
+    // so skip=users/ leaves out the keys that begin with it
+    private static async Task<IResult> ListAsync(string bucket, string? skip, ObjectStore store, BuildPluginFiles buildPlugins, CancellationToken cancellationToken)
     {
         if (!ObjectNames.IsSafeBucket(bucket))
             return StorageProblems.InvalidName("Invalid bucket");
@@ -28,6 +29,9 @@ public static class ObjectEndpoints
         var files = new List<StoredFile>();
         foreach (var (key, path) in store.List(bucket).Concat(buildPlugins.List(bucket)))
         {
+            if (!string.IsNullOrEmpty(skip) && key.StartsWith(skip, StringComparison.Ordinal))
+                continue;
+
             await using var stored = await store.OpenAsync(path, cancellationToken);
 
             // a file removed while the list is read is left out

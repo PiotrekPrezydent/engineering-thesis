@@ -43,7 +43,7 @@ public sealed class InMemoryFileStorageHandler : IFileStorageHandler
 
     public int RefusedCalls => _refusedCalls;
 
-    public Task<IReadOnlyList<StoredFile>> ListAsync(FileStorageServerInfo server, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<StoredFile>> ListAsync(FileStorageServerInfo server, string skippedFolder, CancellationToken cancellationToken = default)
     {
         _listed.Enqueue(server.Url);
         EnsureAnswers(server);

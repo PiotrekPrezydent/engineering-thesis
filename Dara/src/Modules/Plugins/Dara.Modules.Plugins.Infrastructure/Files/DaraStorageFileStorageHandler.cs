@@ -5,7 +5,7 @@ using Dara.Modules.Plugins.Application.Files;
 namespace Dara.Modules.Plugins.Infrastructure.Files;
 
 // Dara.Storage.Api: the url of the server is its bucket (http://localhost:5290/dara-plugins), a file is <url>/<file key> and
-// the url itself lists the files; the api key of the auth config goes in the X-Api-Key header
+// the url itself lists the files, ?skip=<folder>/ without that folder; the api key of the auth config goes in the X-Api-Key header
 internal sealed class DaraStorageFileStorageHandler : IFileStorageHandler
 {
     public const string TypeName = "dara-storage";
@@ -30,9 +30,9 @@ internal sealed class DaraStorageFileStorageHandler : IFileStorageHandler
     public string ServerTypeName => TypeName;
 
     // [{"fileKey":"...","hash":"..."}], keys are relative to the url
-    public async Task<IReadOnlyList<StoredFile>> ListAsync(FileStorageServerInfo server, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<StoredFile>> ListAsync(FileStorageServerInfo server, string skippedFolder, CancellationToken cancellationToken = default)
     {
-        using var request = Request(HttpMethod.Get, server);
+        using var request = Request(HttpMethod.Get, server, query: $"?skip={Uri.EscapeDataString(skippedFolder)}");
 
         using var response = await SendAsync(server, request, cancellationToken);
         EnsureSuccess(server, response, "list");
@@ -40,7 +40,10 @@ internal sealed class DaraStorageFileStorageHandler : IFileStorageHandler
         try
         {
             var content = await response.Content.ReadAsByteArrayAsync(cancellationToken);
-            return JsonSerializer.Deserialize<List<StoredFile>>(content, ListOptions) ?? [];
+            var files = JsonSerializer.Deserialize<List<StoredFile?>>(content, ListOptions) ?? [];
+
+            // the serializer lets a null into a list
+            return files.Contains(null) ? throw new JsonException("a file of the list is null") : files.OfType<StoredFile>().ToList();
         }
         catch (JsonException exception)
         {
@@ -101,7 +104,7 @@ internal sealed class DaraStorageFileStorageHandler : IFileStorageHandler
     }
 
     // without a key the request is about the server itself
-    private static HttpRequestMessage Request(HttpMethod method, FileStorageServerInfo server, string? fileKey = null)
+    private static HttpRequestMessage Request(HttpMethod method, FileStorageServerInfo server, string? fileKey = null, string? query = null)
     {
         var url = server.Url.TrimEnd('/');
         if (fileKey is not null)
@@ -109,7 +112,7 @@ internal sealed class DaraStorageFileStorageHandler : IFileStorageHandler
             url = $"{url}/{string.Join('/', fileKey.Split('/').Select(Uri.EscapeDataString))}";
         }
 
-        var request = new HttpRequestMessage(method, new Uri(url));
+        var request = new HttpRequestMessage(method, new Uri(url + query));
         if (ApiKeyOf(server) is { } apiKey)
         {
             request.Headers.Add(ApiKeyHeader, apiKey);

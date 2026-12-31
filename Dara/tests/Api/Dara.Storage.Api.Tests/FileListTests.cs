@@ -39,4 +39,27 @@ public sealed class FileListTests : IDisposable
 
         Assert.Equal("a.bin", Assert.Single(await _server.ListAsync("bucket")).Key);
     }
+
+    // somebody copied the files into the folder; a listed key without a file behind it would be asked for again and again
+    [Theory]
+    [InlineData("Lamp.dll")]
+    [InlineData("my lamp.dll")]
+    public async Task FileWithANameNoRequestCanGiveIsNotListed(string name)
+    {
+        await _server.SaveAsync("/bucket/a.bin", 1);
+        await File.WriteAllBytesAsync(Path.Combine(_server.Root, "bucket", name), [2], TestContext.Current.CancellationToken);
+
+        Assert.Equal("a.bin", Assert.Single(await _server.ListAsync("bucket")).Key);
+    }
+
+    [Fact]
+    public async Task SkippedFolderIsNotListed()
+    {
+        await _server.SaveAsync("/bucket/a.bin", 1);
+        await _server.SaveAsync("/bucket/users/b.bin", 2);
+        await _server.SaveAsync("/bucket/users.bin", 3);
+
+        Assert.Equal(["a.bin", "users.bin"], (await _server.ListAsync("bucket?skip=users/")).Keys.Order());
+        Assert.Equal(3, (await _server.ListAsync("bucket?skip=")).Count);
+    }
 }

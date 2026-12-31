@@ -14,7 +14,7 @@ public sealed class MemoryFileStorage : IFileStorageHandler
 
     public string ServerTypeName => TypeName;
 
-    public Task<IReadOnlyList<StoredFile>> ListAsync(FileStorageServerInfo server, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<StoredFile>> ListAsync(FileStorageServerInfo server, string skippedFolder, CancellationToken cancellationToken = default)
     {
         var root = PathOf(server, "");
         return Task.FromResult<IReadOnlyList<StoredFile>>(_files

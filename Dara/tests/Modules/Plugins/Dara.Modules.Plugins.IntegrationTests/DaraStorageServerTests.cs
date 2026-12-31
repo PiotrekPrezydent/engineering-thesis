@@ -18,7 +18,7 @@ public class DaraStorageServerTests
     {
         await using var server = new LoopbackServer(request => request.Split(' ') switch
         {
-            ["GET", "/bucket", _] => LoopbackServer.Answer("200 OK", """[{ "fileKey": "home/my lamp.dll", "hash": "ab12" }]"""),
+            ["GET", "/bucket?skip=users%2F", _] => LoopbackServer.Answer("200 OK", """[{ "fileKey": "home/my lamp.dll", "hash": "ab12" }]"""),
             ["GET", "/bucket/home/my%20lamp.dll", _] => LoopbackServer.Answer("200 OK", "content"),
             ["DELETE", "/bucket/home/my%20lamp.dll", _] => LoopbackServer.Answer("204 No Content"),
             _ => LoopbackServer.Answer("500 Internal Server Error")
@@ -27,7 +27,7 @@ public class DaraStorageServerTests
         var handler = new DaraStorageFileStorageHandler(http);
         var info = Info(server.Port);
 
-        Assert.Equal([new StoredFile("home/my lamp.dll", "ab12")], await handler.ListAsync(info, Token));
+        Assert.Equal([new StoredFile("home/my lamp.dll", "ab12")], await handler.ListAsync(info, "users/", Token));
         Assert.Equal("content", await ReadAsync(handler, info, "home/my lamp.dll"));
         await handler.DeleteAsync(info, "home/my lamp.dll", Token);
 
@@ -87,12 +87,13 @@ public class DaraStorageServerTests
     [InlineData("{}")]
     [InlineData("""[{ "fileKey": "lamp.dll" }]""")]
     [InlineData("""[{ "fileKey": null, "hash": "ab12" }]""")]
+    [InlineData("[null]")]
     public async Task AnswerThatIsNoListOfFilesIsUnavailable(string body)
     {
         await using var server = new LoopbackServer(_ => LoopbackServer.Answer("200 OK", body));
         using var http = Client();
 
-        await AssertUnavailableAsync(() => new DaraStorageFileStorageHandler(http).ListAsync(Info(server.Port), Token));
+        await AssertUnavailableAsync(() => new DaraStorageFileStorageHandler(http).ListAsync(Info(server.Port), "users/", Token));
     }
 
     [Fact]
@@ -128,7 +129,7 @@ public class DaraStorageServerTests
         var handler = new DaraStorageFileStorageHandler(http);
         var server = Info(port);
 
-        await AssertUnavailableAsync(() => handler.ListAsync(server, Token));
+        await AssertUnavailableAsync(() => handler.ListAsync(server, "users/", Token));
         await AssertUnavailableAsync(() => handler.OpenAsync(server, "lamp.dll", Token));
         await AssertUnavailableAsync(() => handler.UploadAsync(server, "lamp.dll", new MemoryStream(), Token));
         await AssertUnavailableAsync(() => handler.DeleteAsync(server, "lamp.dll", Token));

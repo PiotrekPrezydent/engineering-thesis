@@ -219,7 +219,7 @@ public class OutboundAddressTests
         await RegisterAsync(host, $"http://127.0.0.1:{storage.Port}/bucket");
         await host.WaitForEmptyQueuesAsync();
 
-        Assert.StartsWith("GET /bucket ", Assert.Single(storage.Requests));
+        Assert.StartsWith("GET /bucket?", Assert.Single(storage.Requests));
         Assert.Empty(target.Requests);
     }
 
@@ -258,7 +258,7 @@ public class OutboundAddressTests
         var list = JsonSerializer.Serialize(new[] { new { fileKey = "tools.dll", hash } }).PadRight(length);
         await using var storage = new LoopbackServer(request => request.Split(' ') switch
         {
-            ["GET", "/bucket", _] => LoopbackServer.Answer("200 OK", list),
+            ["GET", "/bucket?skip=users%2F", _] => LoopbackServer.Answer("200 OK", list),
             ["GET", "/bucket/tools.dll", _] => [.. Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Length: {assembly.Length}\r\nConnection: close\r\n\r\n"), .. assembly],
             ["PUT", _, _] => LoopbackServer.Answer("200 OK"),
             _ => LoopbackServer.Answer("404 Not Found")

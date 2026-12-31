@@ -9,14 +9,16 @@ public sealed class ObjectStore
     private const int BufferBytes = 81920;
 
     private readonly StorageOptions _options;
+    private readonly ILogger<ObjectStore> _logger;
 
     // held for every short step on names (open, create, replace, delete, list), never while bytes are read or written:
     // a replaced object is missing for a moment and an upload needs its folder to stay
     private readonly Lock _namesLock = new();
 
-    public ObjectStore(StorageOptions options)
+    public ObjectStore(StorageOptions options, ILogger<ObjectStore> logger)
     {
         _options = options;
+        _logger = logger;
     }
 
     // null when the names are not safe
@@ -25,8 +27,18 @@ public sealed class ObjectStore
         return ObjectNames.ResolvePath(_options.Root, bucket, key);
     }
 
-    // no folder is an empty list; the files of running uploads are left out
+    // no folder is an empty list; the files of running uploads are left out, and a file somebody put into the folder with a name
+    // no request can give (a capital letter, a space), because its reader would never get it
     public IReadOnlyList<(string Key, string Path)> List(string bucket)
+    {
+        var files = FilesOf(bucket).ToLookup(file => FindPath(bucket, file.Key) is not null);
+        foreach (var (key, _) in files[false])
+            _logger.LogWarning("The file {Key} of the bucket {Bucket} is not listed, its name is no valid key", key, bucket);
+
+        return files[true].ToList();
+    }
+
+    private List<(string Key, string Path)> FilesOf(string bucket)
     {
         var folder = Path.Combine(_options.Root, bucket);
         lock (_namesLock)

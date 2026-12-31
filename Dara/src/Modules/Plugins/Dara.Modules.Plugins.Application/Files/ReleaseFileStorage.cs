@@ -98,9 +98,10 @@ public class ReleaseFileStorage
         await _handlers.For(server.ServerTypeName).DeleteAsync(InfoOf(server), fileKey, cancellationToken);
     }
 
+    // the uploaded files already belong to plugins, nobody looks for new ones among them
     public async Task<IReadOnlyList<StoredFile>> ListAsync(FileStorageServer server, CancellationToken cancellationToken = default)
     {
-        return await _handlers.For(server.ServerTypeName).ListAsync(InfoOf(server), cancellationToken);
+        return await _handlers.For(server.ServerTypeName).ListAsync(InfoOf(server), PluginRelease.UploadsFolder, cancellationToken);
     }
 
     // credentials of another key or of another server never become readable, their owner enters them again
