@@ -47,7 +47,7 @@ public sealed class AgentRunCommands(DaraClient client, AgentRunPrinter printer,
         if (run is null)
             output.Line($"agent run {agentRunId} does not exist or this client may not read it");
         else
-            printer.PrintRun(run);
+            printer.PrintRun(run, client.ClientId);
     }
 
     private async Task ApproveAsync(CommandArguments arguments, CancellationToken cancellationToken)

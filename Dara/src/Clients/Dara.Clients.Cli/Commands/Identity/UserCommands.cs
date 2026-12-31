@@ -5,7 +5,7 @@ using Dara.Clients.Sdk;
 
 namespace Dara.Clients.Cli.Commands.Identity;
 
-// the accounts this client sees, with their visible clients: the ids for as come from here
+// the accounts this client sees, with their visible clients: the ids for invitations and access come from here
 public sealed class UserCommands(DaraClient client, IdentityPrinter printer) : ICommandSet
 {
     public IEnumerable<ConsoleCommand> Commands =>

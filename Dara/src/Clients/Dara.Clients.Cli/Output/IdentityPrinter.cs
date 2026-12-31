@@ -2,8 +2,8 @@ using Dara.Contracts.Identity.Responses;
 
 namespace Dara.Clients.Cli.Output;
 
-// the account, its clients, the accounts this client sees (the source of ids for as) and a registration or login code,
-// which the server shows only once
+// the account, its clients, the accounts this client sees and a registration or login code, which the server shows only
+// once
 public sealed class IdentityPrinter(ConsoleOutput output)
 {
     public void PrintAccount(AccountResponse account)

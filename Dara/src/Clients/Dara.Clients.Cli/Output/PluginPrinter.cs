@@ -117,7 +117,8 @@ public sealed class PluginPrinter(ConsoleOutput output)
         output.Lines(lines);
     }
 
-    // the plugins as this client runs them, with the values the manifest sets for their functions
+    // the plugins as this client runs them, with the values the manifest sets for their functions; without its entry a
+    // plugin shows only the functions
     public void PrintLocal(IReadOnlyList<InstallationView> plugins, IReadOnlyList<ManifestEntryResponse> manifest)
     {
         if (plugins.Count == 0)

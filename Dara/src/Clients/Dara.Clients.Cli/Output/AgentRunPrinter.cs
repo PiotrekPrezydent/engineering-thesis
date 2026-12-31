@@ -4,7 +4,8 @@ using Dara.Contracts.Groups.Values;
 namespace Dara.Clients.Cli.Output;
 
 // agent runs: the list, a run with the steps of its plan (number, executor, arguments, status, result or reason), the answer
-// (its template before the end), its model and tokens, and the next command its status allows; the tool calls that wait for this client and one call
+// (its template before the end), its model and tokens, and the next command its status allows its author; the tool calls
+// that wait for this client and one call
 public sealed class AgentRunPrinter(ConsoleOutput output)
 {
     // the newest first; the cursor reads the older page
@@ -44,7 +45,8 @@ public sealed class AgentRunPrinter(ConsoleOutput output)
         output.Lines(lines);
     }
 
-    public void PrintRun(AgentRunResponse run)
+    // clientId is the reader: only the author decides about the plan, so nobody else gets the commands
+    public void PrintRun(AgentRunResponse run, Guid? clientId)
     {
         var failure = run.FailureReason is null ? "" : $" ({run.FailureReason})";
         var lines = new List<string>
@@ -65,7 +67,7 @@ public sealed class AgentRunPrinter(ConsoleOutput output)
         else if (run.AnswerTemplate != null && run.Status is AgentRunStatuses.AwaitingApproval or AgentRunStatuses.Executing)
             lines.Add($"  answer after the last step: {run.AnswerTemplate}");
 
-        if (NextCommand(run) is { } next)
+        if (run.AuthorId == clientId && NextCommand(run) is { } next)
             lines.Add($"  {next}");
 
         output.Lines(lines);

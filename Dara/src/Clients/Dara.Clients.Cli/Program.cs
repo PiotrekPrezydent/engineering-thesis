@@ -83,7 +83,7 @@ public static class Program
             .Add(new StorageServerCommands(client, prompt, plugins, output))
             .Add(new PluginCommands(client, plugins, output))
             .Add(new InstallationCommands(client, plugins, output))
-            .Add(new LocalPluginCommands(client, plugins))
+            .Add(new LocalPluginCommands(client, plugins, output))
             .Add(new HelpCommands(registry, output, stop.Cancel));
 
         var shell = new ConsoleShell(client, launch, new StartupSignIn(client, output, problems), registry,

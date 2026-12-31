@@ -5,7 +5,7 @@ using Dara.Contracts.Http;
 
 namespace Dara.Clients.Sdk.Api.Groups;
 
-// the agent runs the caller may read; only the author decides about the plan
+// the agent runs the caller may read; only the author decides about the plan, the owner of the group may also stop a run
 public sealed class AgentRunsApi
 {
     private readonly DaraHttpClient _http;
@@ -38,7 +38,7 @@ public sealed class AgentRunsApi
         return _http.SendAsync(HttpMethod.Post, AgentRunRoutes.Reject(agentRunId), null, cancellationToken);
     }
 
-    // the author stops an approved plan, steps not sent yet never run
+    // stops a run that has not ended: the device is told to stop its step, steps not sent yet never run
     public Task CancelAsync(Guid agentRunId, CancellationToken cancellationToken = default)
     {
         return _http.SendAsync(HttpMethod.Post, AgentRunRoutes.Cancel(agentRunId), null, cancellationToken);

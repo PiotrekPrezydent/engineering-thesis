@@ -43,6 +43,21 @@ public class CommandArgumentsTests
         Assert.Throws<CommandUsageException>(() => Words("--yes=no").Flag("yes"));
     }
 
+    // the server takes UTC, a person writes the time of their clock
+    [Fact]
+    public void TimeIsTheOneOfThisComputerUnlessItSaysOtherwise()
+    {
+        var local = new DateTime(2026, 7, 31, 18, 0, 0, DateTimeKind.Local);
+
+        var time = Words("--expires", "2026-07-31 18:00").TimeOption("expires");
+        Assert.Equal(local.ToUniversalTime(), time);
+        Assert.Equal(DateTimeKind.Utc, time!.Value.Kind);
+
+        Assert.Equal(new DateTime(2026, 7, 31, 13, 0, 0, DateTimeKind.Utc), Words("--expires", "2026-07-31T18:00+05:00").TimeOption("expires"));
+        Assert.Null(Words().TimeOption("expires"));
+        Assert.Throws<CommandUsageException>(() => Words("--expires", "tomorrow").TimeOption("expires"));
+    }
+
     [Fact]
     public void RestOfTheLineKeepsWordsThatLookLikeOptions()
     {

@@ -37,7 +37,8 @@ public sealed record LaunchOptions(
                                   (default: http://127.0.0.1:5273)
           --allow-http            accept http to another computer: the tokens and the
                                   plugins go as plain text (a closed test network)
-          --login-code <code>     sign in with a login code, drops the saved session;
+          --login-code <code>     sign in with a login code instead of the saved
+                                  session, which goes on when the code is refused;
                                   - reads the code from the standard input
           --register-code <code>  register a new client with a registration code;
                                   - reads the code from the standard input

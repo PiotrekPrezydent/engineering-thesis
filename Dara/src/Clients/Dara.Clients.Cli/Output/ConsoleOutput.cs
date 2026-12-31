@@ -1,33 +1,38 @@
+using System.Text;
+
 namespace Dara.Clients.Cli.Output;
 
 // the only place that writes to the console: the lines of commands, errors and the events that come in the background
 // share one lock, so they never tear each other apart; a line written while the shell waits for input goes above the
-// prompt and the prompt is written again
-public sealed class ConsoleOutput
+// prompt and the prompt is written again. Tests give writers of their own instead of the console
+public sealed class ConsoleOutput(TextWriter? output = null, TextWriter? error = null)
 {
     private readonly Lock _lock = new();
     private string? _prompt;
 
+    private TextWriter Out => output ?? Console.Out;
+
     public void Line(string text = "")
     {
-        Write([text], Console.Out);
+        Write([text], Out);
     }
 
     public void Lines(IEnumerable<string> lines)
     {
-        Write(lines, Console.Out);
+        Write(lines, Out);
     }
 
     public void Error(string text)
     {
-        Write([text], Console.Error);
+        Write([text], error ?? Console.Error);
     }
 
-    // the first row is the header, columns are padded to the widest value; ids are written whole, so they can be copied
+    // the first row is the header, columns are padded to the widest value and a value stays in its line; ids are written
+    // whole, so they can be copied
     public void Table(string whenEmpty, IReadOnlyList<string> header, IEnumerable<IReadOnlyList<string?>> rows)
     {
         var table = new List<string[]> { header.ToArray() };
-        table.AddRange(rows.Select(row => row.Select(value => value ?? "-").ToArray()));
+        table.AddRange(rows.Select(row => row.Select(value => InOneLine(value ?? "-")).ToArray()));
         if (table.Count == 1)
         {
             Line(whenEmpty);
@@ -51,8 +56,8 @@ public sealed class ConsoleOutput
     {
         lock (_lock)
         {
-            _prompt = prompt;
-            Console.Out.Write(prompt);
+            _prompt = Visible(prompt);
+            Out.Write(_prompt);
         }
     }
 
@@ -64,7 +69,7 @@ public sealed class ConsoleOutput
         {
             _prompt = null;
             if (notEchoed != null)
-                Console.Out.WriteLine(notEchoed);
+                Out.WriteLine(notEchoed);
         }
     }
 
@@ -73,13 +78,40 @@ public sealed class ConsoleOutput
         lock (_lock)
         {
             if (_prompt != null)
-                Console.Out.WriteLine();
+                Out.WriteLine();
 
             foreach (var line in lines)
-                writer.WriteLine(line);
+                writer.WriteLine(Visible(line));
 
             if (_prompt != null)
-                Console.Out.Write(_prompt);
+                Out.Write(_prompt);
         }
+    }
+
+    private static string InOneLine(string value)
+    {
+        return value.ReplaceLineEndings(" ").Replace('\t', ' ');
+    }
+
+    // prompts, names and results come from other people, models and plugins: a control character could move the cursor and
+    // write over a plan that waits for the approval, a direction mark could turn its text around, so both show as \u001b
+    private static string Visible(string text)
+    {
+        text = text.ReplaceLineEndings("\n");
+        var visible = new StringBuilder(text.Length);
+        foreach (var c in text)
+        {
+            if (IsHidden(c))
+                visible.Append($"\\u{(int)c:x4}");
+            else
+                visible.Append(c);
+        }
+
+        return visible.Replace("\n", Environment.NewLine).ToString();
+    }
+
+    private static bool IsHidden(char c)
+    {
+        return char.IsControl(c) && c is not ('\n' or '\t') || c is >= '\u202a' and <= '\u202e' or >= '\u2066' and <= '\u2069';
     }
 }
