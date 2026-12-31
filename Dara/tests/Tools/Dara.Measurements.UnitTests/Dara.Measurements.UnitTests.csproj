@@ -15,6 +15,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\..\..\src\Modules\Groups\Dara.Modules.Groups.Infrastructure\Dara.Modules.Groups.Infrastructure.csproj" />
         <ProjectReference Include="..\..\..\tools\Dara.Measurements\Dara.Measurements.csproj" />
     </ItemGroup>
 

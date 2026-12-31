@@ -1,5 +1,7 @@
+using System.Net;
 using System.Text.Json;
 using Dara.Measurements.Plans;
+using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
 
 namespace Dara.Measurements.UnitTests;
 
@@ -59,6 +61,29 @@ public class PlanJudgeTests
 
         Assert.Equal(new Judgement(PlanClass.Correct, true), Judge(question));
         Assert.Equal(new Judgement(PlanClass.StepCount, false), Judge(question, Planned(1, "Laptop", "Files.ListFiles", new { })));
+    }
+
+    // the texts of ProviderFailureReason and ExecutionPlanGenerator: another word there would count a failure of the
+    // provider as a fault of the model
+    [Theory]
+    [InlineData(429, PlanClass.ProviderError, false)]
+    [InlineData(503, PlanClass.ProviderError, false)]
+    [InlineData(null, PlanClass.ProviderError, false)]
+    [InlineData(401, PlanClass.NoPlan, true)]
+    public void FailureOfTheProviderIsNoFaultOfTheModel(int? status, string planClass, bool isSetupError)
+    {
+        var reason = ProviderFailureReason.Of(new HttpRequestException("refused", null, (HttpStatusCode?)status));
+
+        Assert.Equal((planClass, isSetupError), (PlanJudge.ClassOfFailure(reason), PlanJudge.IsSetupError(reason)));
+    }
+
+    [Theory]
+    [InlineData("the model did not finish the plan within 120 s", PlanClass.Timeout)]
+    [InlineData("the model did not finish the plan within 10 responses", PlanClass.NoPlan)]
+    [InlineData("the model answered with no text", PlanClass.NoPlan)]
+    public void OnlyTheTimeLimitIsATimeout(string reason, string planClass)
+    {
+        Assert.Equal((planClass, false), (PlanJudge.ClassOfFailure(reason), PlanJudge.IsSetupError(reason)));
     }
 
     [Theory]

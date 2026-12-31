@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Dara.Measurements.Common;
 using Dara.Measurements.Series;
 using Microsoft.Extensions.Time.Testing;
 
@@ -31,6 +32,39 @@ public class SeriesFolderTests
         finally
         {
             Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    // results of two settings in one file could not be told apart afterwards
+    [Theory]
+    [InlineData("plans", true, 1, "x", true)]
+    [InlineData("plans", true, null, "x", true)]
+    [InlineData("hub", true, 1, "x", false)]
+    [InlineData("plans", false, 1, "x", false)]
+    [InlineData("plans", true, 2, "x", false)]
+    [InlineData("plans", true, 1, "y", false)]
+    [InlineData("plans", true, 1, null, false)]
+    public void SeriesGoesOnOnlyWithItsOwnSettings(string mode, bool isTrial, int? seed, string? model, bool goesOn)
+    {
+        var folder = Directory.CreateTempSubdirectory("dara-measurements-tests-").FullName;
+        try
+        {
+            Open("plans", openIsTrial: true, 1, "x");
+
+            if (goesOn)
+                Open(mode, isTrial, seed, model);
+            else
+                Assert.Throws<Refusal>(() => Open(mode, isTrial, seed, model));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        void Open(string openMode, bool openIsTrial, int? openSeed, string? openModel)
+        {
+            var settings = openModel is null ? new JsonObject() : new JsonObject { ["model"] = openModel };
+            SeriesFolder.Open(folder, openMode, openIsTrial, settings, openSeed, _ => ["A1 1"], new Dictionary<string, string>()).Dispose();
         }
     }
 }

@@ -11,6 +11,7 @@ public sealed class ServerProcess : IAsyncDisposable
     private readonly Process _process;
     private readonly StreamWriter _log;
     private readonly Queue<string> _lastLines = new();
+    private bool _isLogClosed;
 
     private ServerProcess(string program, IReadOnlyList<string> arguments, IReadOnlyDictionary<string, string> environment, string logPath)
     {
@@ -24,7 +25,7 @@ public sealed class ServerProcess : IAsyncDisposable
             UseShellExecute = false,
             CreateNoWindow = true
         };
-        start.Environment.Remove(SqlServer.Variable);
+        RemoveSettings(start.Environment);
         foreach (var (name, value) in environment)
             start.Environment[name] = value;
 
@@ -45,6 +46,17 @@ public sealed class ServerProcess : IAsyncDisposable
         return server;
     }
 
+    // what the shell of the measurement sets for a server of its own (a section, the environment, a switch of the runtime)
+    // would change the measured one without a trace in the series; where .NET is installed stays
+    public static void RemoveSettings(IDictionary<string, string?> environment)
+    {
+        var settings = environment.Keys.Where(name => name == SqlServer.Variable || name.Contains("__", StringComparison.Ordinal)
+            || name.StartsWith("ASPNETCORE_", StringComparison.OrdinalIgnoreCase)
+            || (name.StartsWith("DOTNET_", StringComparison.OrdinalIgnoreCase) && !name.StartsWith("DOTNET_ROOT", StringComparison.OrdinalIgnoreCase))).ToList();
+        foreach (var name in settings)
+            environment.Remove(name);
+    }
+
     public void ThrowIfEnded()
     {
         if (_process.HasExited)
@@ -61,14 +73,16 @@ public sealed class ServerProcess : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         if (!_process.HasExited)
-        {
             _process.Kill(entireProcessTree: true);
-            await _process.WaitForExitAsync();
-        }
 
+        // also waits for the last lines of its output
+        await _process.WaitForExitAsync();
         _process.Dispose();
         lock (_lastLines)
+        {
+            _isLogClosed = true;
             _log.Dispose();
+        }
     }
 
     private void Write(string? line)
@@ -78,7 +92,7 @@ public sealed class ServerProcess : IAsyncDisposable
 
         lock (_lastLines)
         {
-            if (_log.BaseStream is null)
+            if (_isLogClosed)
                 return;
 
             _log.WriteLine(line);
