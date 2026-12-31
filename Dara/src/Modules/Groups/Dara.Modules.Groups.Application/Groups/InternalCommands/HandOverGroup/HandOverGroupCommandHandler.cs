@@ -1,5 +1,4 @@
 using Dara.BuildingBlocks.Application.Commands;
-using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Groups.Application.Members;
 using Dara.Modules.Groups.Domain.Groups;
 using Dara.Modules.Groups.Domain.Members;
@@ -20,16 +19,10 @@ internal class HandOverGroupCommandHandler : ICommandHandler<HandOverGroupComman
 
     public async Task HandleAsync(HandOverGroupCommand command)
     {
-        Group group;
-        try
-        {
-            group = await _groups.GetByIdAsync(new GroupId(command.GroupId));
-        }
-        catch (EntityNotFoundException)
-        {
-            // deleted since then, nobody has to own it
+        // deleted since then, nobody has to own it
+        var group = await _groups.FindByIdAsync(new GroupId(command.GroupId));
+        if (group is null)
             return;
-        }
 
         var successor = await _members.GetRegisteredAsync(new MemberId(command.SuccessorId));
         group.HandOver(new MemberId(command.RevokedOwnerId), successor);

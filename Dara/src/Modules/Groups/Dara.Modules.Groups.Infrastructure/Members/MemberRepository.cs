@@ -21,13 +21,13 @@ internal class MemberRepository : IMemberRepository
 
     public async Task<Member> GetByIdAsync(MemberId memberId)
     {
-        return await FindAsync(memberId) ?? throw new EntityNotFoundException("Member", memberId);
+        return await FindByIdAsync(memberId) ?? throw new EntityNotFoundException("Member", memberId);
     }
 
     // a member added earlier in the same unit of work is not in the database yet
     public async Task<Member> GetOrAddPendingAsync(MemberId memberId)
     {
-        var member = _context.Members.Local.FirstOrDefault(m => m.Id == memberId) ?? await FindAsync(memberId);
+        var member = _context.Members.Local.FirstOrDefault(m => m.Id == memberId) ?? await FindByIdAsync(memberId);
         if (member is not null)
             return member;
 
@@ -36,7 +36,7 @@ internal class MemberRepository : IMemberRepository
         return member;
     }
 
-    private async Task<Member?> FindAsync(MemberId memberId)
+    public async Task<Member?> FindByIdAsync(MemberId memberId)
     {
         return await _context.Members.Include(m => m.Installations).SingleOrDefaultAsync(m => m.Id == memberId);
     }

@@ -1,5 +1,4 @@
 using Dara.BuildingBlocks.Application.Commands;
-using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Groups.Domain.AgentOwners;
 using Dara.Modules.Groups.Domain.Groups;
 
@@ -17,16 +16,10 @@ internal class ClearGroupAgentCommandHandler : ICommandHandler<ClearGroupAgentCo
 
     public async Task HandleAsync(ClearGroupAgentCommand command)
     {
-        Group group;
-        try
-        {
-            group = await _groups.GetByIdAsync(new GroupId(command.GroupId));
-        }
-        catch (EntityNotFoundException)
-        {
-            // a deleted group has no agent to clear, a retry would not find it either
+        // a deleted group has no agent to clear, a retry would not find it either
+        var group = await _groups.FindByIdAsync(new GroupId(command.GroupId));
+        if (group is null)
             return;
-        }
 
         group.ClearAgent(new AgentConfigurationId(command.AgentConfigurationId));
     }

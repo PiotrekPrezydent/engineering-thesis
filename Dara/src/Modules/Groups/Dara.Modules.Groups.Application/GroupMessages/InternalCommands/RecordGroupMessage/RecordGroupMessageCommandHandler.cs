@@ -1,5 +1,4 @@
 using Dara.BuildingBlocks.Application.Commands;
-using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.Groups;
 
@@ -24,16 +23,10 @@ internal class RecordGroupMessageCommandHandler : ICommandHandler<RecordGroupMes
         if (await _messages.ExistsAsync(messageId))
             return;
 
-        Group group;
-        try
-        {
-            group = await _groups.GetByIdAsync(new GroupId(command.GroupId));
-        }
-        catch (EntityNotFoundException)
-        {
-            // a deleted group gets no more messages, a retry would not find it either
+        // a deleted group gets no more messages, a retry would not find it either
+        var group = await _groups.FindByIdAsync(new GroupId(command.GroupId));
+        if (group is null)
             return;
-        }
 
         await _messages.AddAsync(group.RecordMessage(messageId, command.Channel, command.Author, command.Content,
             _timeProvider.GetUtcNow().UtcDateTime));

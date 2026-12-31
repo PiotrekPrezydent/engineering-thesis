@@ -22,7 +22,11 @@ internal class GroupRepository : IGroupRepository
     // the domain has no rule for a deleted group, for commands it does not exist
     public async Task<Group> GetByIdAsync(GroupId groupId)
     {
-        return await _context.Groups.SingleOrDefaultAsync(g => g.Id == groupId && g.DeletedAt == null)
-               ?? throw new EntityNotFoundException("Group", groupId);
+        return await FindByIdAsync(groupId) ?? throw new EntityNotFoundException("Group", groupId);
+    }
+
+    public async Task<Group?> FindByIdAsync(GroupId groupId)
+    {
+        return await _context.Groups.SingleOrDefaultAsync(g => g.Id == groupId && g.DeletedAt == null);
     }
 }
