@@ -27,7 +27,6 @@ internal class PluginInstallationEntityTypeConfiguration : IEntityTypeConfigurat
         builder.HasIndex(i => i.PluginId);
         builder.Ignore(i => i.Status);
 
-        // the attributes of the setting give the kinds
         builder.Property(i => i.Settings).HasJsonConversion(PluginsJson.Columns);
 
         // concurrency token, the domain does not know it

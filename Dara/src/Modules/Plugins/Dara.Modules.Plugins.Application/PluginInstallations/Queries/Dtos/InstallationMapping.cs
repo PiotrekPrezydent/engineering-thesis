@@ -25,7 +25,7 @@ internal static class InstallationMapping
             GetUpdate(installation, plugin),
             plugin.IsRemoved,
             target.ToMethodDtos(documentation),
-            installation.Settings.Select(s => ToDto(s, !InstallationSettingsResolver.Fits(s, target, documentation))).ToList());
+            installation.Settings.Select(s => ToDto(s, !s.Fits(target, documentation))).ToList());
     }
 
     private static InstallationUpdateDto? GetUpdate(PluginInstallation installation, Plugin plugin)
@@ -46,9 +46,9 @@ internal static class InstallationMapping
     {
         return setting switch
         {
-            DisableMethod s => new InstallationSettingDto("disable_method", s.MethodKey, null, null, isOutdated),
-            DefaultParameterValue s => new InstallationSettingDto("default_parameter_value", s.MethodKey, s.ParameterName, s.ValueJson, isOutdated),
-            FixedParameterValue s => new InstallationSettingDto("fixed_parameter_value", s.MethodKey, s.ParameterName, s.ValueJson, isOutdated),
+            DisableMethod s => new InstallationSettingDto(InstallationSettingKind.DisableMethod, s.MethodKey, null, null, isOutdated),
+            DefaultParameterValue s => new InstallationSettingDto(InstallationSettingKind.DefaultParameterValue, s.MethodKey, s.ParameterName, s.ValueJson, isOutdated),
+            FixedParameterValue s => new InstallationSettingDto(InstallationSettingKind.FixedParameterValue, s.MethodKey, s.ParameterName, s.ValueJson, isOutdated),
             _ => throw new ArgumentOutOfRangeException(nameof(setting), setting, "setting has no kind")
         };
     }

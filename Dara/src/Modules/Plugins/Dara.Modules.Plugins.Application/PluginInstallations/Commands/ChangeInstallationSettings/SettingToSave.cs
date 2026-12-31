@@ -9,9 +9,9 @@ public record SettingToSave(string Kind, string? MethodKey, string? ParameterNam
     {
         return Kind switch
         {
-            "disable_method" => new DisableMethod(Required(MethodKey)),
-            "default_parameter_value" => new DefaultParameterValue(Required(MethodKey), Required(ParameterName), ValueJson ?? throw Incomplete()),
-            "fixed_parameter_value" => new FixedParameterValue(Required(MethodKey), Required(ParameterName), ValueJson ?? throw Incomplete()),
+            InstallationSettingKind.DisableMethod => new DisableMethod(Required(MethodKey)),
+            InstallationSettingKind.DefaultParameterValue => new DefaultParameterValue(Required(MethodKey), Required(ParameterName), ValueJson ?? throw Incomplete()),
+            InstallationSettingKind.FixedParameterValue => new FixedParameterValue(Required(MethodKey), Required(ParameterName), ValueJson ?? throw Incomplete()),
             _ => throw new UnknownSettingKindException(Kind)
         };
     }

@@ -1,7 +1,6 @@
 using Dara.Modules.Plugins.Application.PluginInstallations.Queries.Dtos;
 using Dara.Modules.Plugins.Application.Types;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
-using Dara.Modules.Plugins.Domain.PluginInstallations.Rules;
 using Dara.Modules.Plugins.Domain.PluginInstallations.Settings;
 using Dara.Modules.Plugins.Domain.Plugins;
 using Dara.Modules.Plugins.Domain.Plugins.Documentation;
@@ -26,23 +25,6 @@ internal static class InstallationSettingsResolver
         return Resolve(installation, plugin).Select(ToManifestMethod).ToList();
     }
 
-    // the same rules as for a new setting; a setting that does not fit stays stored and is not used
-    public static bool Fits(InstallationSetting setting, PluginRelease release, PluginDocumentation documentation)
-    {
-        if (new SettingMustMatchReleaseRule(release, setting).IsBroken())
-        {
-            return false;
-        }
-
-        if (setting is not ParameterValueSetting value)
-        {
-            return true;
-        }
-
-        var type = release.FindMethod(value.MethodKey)!.FindParameter(value.ParameterName)!.Type;
-        return !new ParameterMustBeConfigurableRule(documentation, value).IsBroken() && !new ValueMustMatchTypeRule(type, value.ValueJson).IsBroken();
-    }
-
     // nothing before the first confirmation
     private static IEnumerable<ResolvedMethod> Resolve(PluginInstallation installation, Plugin plugin)
     {
@@ -62,7 +44,7 @@ internal static class InstallationSettingsResolver
     private static ResolvedMethod? Resolve(MethodSignature method, PluginRelease release, PluginDocumentation documentation,
         IReadOnlyList<InstallationSetting> settings)
     {
-        var values = settings.OfType<ParameterValueSetting>().ToLookup(s => Fits(s, release, documentation));
+        var values = settings.OfType<ParameterValueSetting>().ToLookup(s => s.Fits(release, documentation));
 
         // a fixed value that stopped fitting was a limit of the device, without it the method would run unlimited
         if (settings.OfType<DisableMethod>().Any() || values[false].OfType<FixedParameterValue>().Any())

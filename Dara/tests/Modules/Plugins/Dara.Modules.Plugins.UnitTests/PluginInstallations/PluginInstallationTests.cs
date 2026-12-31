@@ -179,6 +179,44 @@ public class PluginInstallationTests
         Assert.Equal(["Files.Save", "Files.Delete"], _installation.Settings.Select(s => s.MethodKey));
     }
 
+    // the list of the user is about the methods of the new release, but the device still runs the old one, also after a failed
+    // update: what was disabled or limited there must not work again
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SettingsOnlyTheRunningReleaseNeedsStayUntilTheUpdateIsConfirmed(bool failed)
+    {
+        var limit = new DefaultParameterValue("Files.Delete", "count", "5");
+        Confirm();
+        _installation.ChangeSettings(_plugin, [new DisableMethod("Files.Delete"), limit, new DisableMethod("Files.Save")]);
+        _plugin.Upload(Contents('b', [SaveFile]));
+        _installation.ChangeTarget(_plugin, _plugin.CurrentReleaseId, _plugin.CurrentDocumentationId);
+        if (failed)
+            _installation.ReportFailure(_installation.TargetReleaseId, "no disk space");
+
+        _installation.ChangeSettings(_plugin, []);
+        Assert.Equal([new DisableMethod("Files.Delete"), limit], _installation.Settings);
+
+        Confirm();
+        _installation.ChangeSettings(_plugin, []);
+        Assert.Empty(_installation.Settings);
+    }
+
+    // the value the user gives for the new release replaces the one that fits only the old release
+    [Fact]
+    public void NewValueOfAParameterReplacesTheOneOfTheRunningRelease()
+    {
+        Confirm();
+        _installation.ChangeSettings(_plugin, [new FixedParameterValue("Files.Delete", "count", "5")]);
+        var delete = Method("Files", "Delete", Parameter("path"), Parameter("count", Integer with { Minimum = 10 }));
+        _plugin.Upload(Contents('b', [SaveFile, delete]));
+        _installation.ChangeTarget(_plugin, _plugin.CurrentReleaseId, _plugin.CurrentDocumentationId);
+
+        _installation.ChangeSettings(_plugin, [new FixedParameterValue("Files.Delete", "count", "20")]);
+
+        Assert.Equal([new FixedParameterValue("Files.Delete", "count", "20")], _installation.Settings);
+    }
+
     // code and descriptions of another account come only after its user agreed to them
     [Theory]
     [InlineData(true)]

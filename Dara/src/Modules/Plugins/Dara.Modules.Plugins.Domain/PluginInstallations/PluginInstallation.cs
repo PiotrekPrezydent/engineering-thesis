@@ -167,7 +167,8 @@ public class PluginInstallation : Entity, IAggregateRoot
         Changed();
     }
 
-    // the whole list, every setting must fit the target release and what its documentation allows
+    // the whole list, every setting must fit the target release and what its documentation allows; the ones only the release
+    // that still works needs stay until the target is confirmed
     public void ChangeSettings(Plugin plugin, IReadOnlyList<InstallationSetting> settings)
     {
         CheckPlugin(plugin);
@@ -186,12 +187,28 @@ public class PluginInstallation : Entity, IAggregateRoot
             }
         }
 
-        if (settings.Count == Settings.Count && settings.All(Settings.Contains))
+        var kept = GetSettingsOfInstalledRelease(release, documentation).Where(s => !settings.Any(n => HaveSameTarget(n, s)));
+        var saved = settings.Concat(kept).ToList();
+        if (saved.Count == Settings.Count && saved.All(Settings.Contains))
             return;
 
-        Settings = settings.ToList();
+        Settings = saved;
 
         Changed();
+    }
+
+    // the user sees the methods of the target, so a list without these settings says nothing about them; without them a method
+    // that was disabled or limited would work again during the update
+    private IEnumerable<InstallationSetting> GetSettingsOfInstalledRelease(PluginRelease target, PluginDocumentation documentation)
+    {
+        return InstalledReleaseId is null || InstalledReleaseId == TargetReleaseId
+            ? []
+            : Settings.Where(s => !s.Fits(target, documentation));
+    }
+
+    private static bool HaveSameTarget(InstallationSetting first, InstallationSetting second)
+    {
+        return new OneSettingPerTargetRule([first, second]).IsBroken();
     }
 
     // the last state has no methods, the handler deletes the row in the same save
