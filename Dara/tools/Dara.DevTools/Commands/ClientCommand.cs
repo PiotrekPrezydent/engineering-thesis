@@ -42,6 +42,12 @@ public sealed class ClientCommand : DevCommand
         if (client is null)
             return Done;
 
+        if (Supervisor.Running(client.Name) is not null && client.ConflictWith(Supervisor.Entry(client.Name)?.Details) is { } other)
+        {
+            Context.Say($"x {client.Name} runs already as {other}; stop it first (down {client.Name}) or give another --name");
+            return Failed;
+        }
+
         return await Supervisor.StartAsync(client, OptionsOf(line, null)) ? Done : Failed;
     }
 

@@ -19,11 +19,11 @@ public sealed class ReloadClientsCommand : DevCommand
     {
         var clients = Supervisor.Entries
             .Where(e => e.Kind == PartKind.Interactive && Supervisor.Running(e.Part) is not null)
-            .Select(e => CliClientPart.FromDetails(e.Part, e.Details))
+            .Select(e => (Part: CliClientPart.FromDetails(e.Part, e.Details), Options: e.Again(OptionsOf(line, null))))
             .ToList();
         foreach (var client in clients)
         {
-            if (await Supervisor.StopAsync(client.Name))
+            if (await Supervisor.StopAsync(client.Part.Name))
                 continue;
 
             Context.Say("x no build while a client runs, the stopped clients stay stopped");
@@ -38,7 +38,7 @@ public sealed class ReloadClientsCommand : DevCommand
 
         var started = 0;
         foreach (var client in clients)
-            started += await Supervisor.StartAsync(client, OptionsOf(line, null)) ? 1 : 0;
+            started += await Supervisor.StartAsync(client.Part, client.Options) ? 1 : 0;
 
         Context.Say($"restarted {started} of {clients.Count} clients");
         return started == clients.Count ? Done : Failed;

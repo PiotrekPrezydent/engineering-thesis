@@ -70,6 +70,6 @@ public sealed class ProcessesMenu
         }
 
         if (supervisor.Catalog.Find(entry.Part, entry.Details) is { } part)
-            await supervisor.RestartAsync(part, LaunchOptions.Default with { StartedBy = StartedBy.Menu });
+            await supervisor.RestartAsync(part, running ? entry.Again(LaunchOptions.Default) : entry.Again(LaunchOptions.Default) with { StartedBy = StartedBy.Menu });
     }
 }

@@ -67,6 +67,15 @@ public sealed class CliClientPart : IPart
             isolatedConsole: console is null ? null : console == Isolated);
     }
 
+    // the client of the running window of this instance when it is another one than this: the name of the instance has
+    // neither the account nor every character of the name, and a new client is never the one that runs
+    public string? ConflictWith(IReadOnlyDictionary<string, string>? running)
+    {
+        var name = running?.GetValueOrDefault(NameKey);
+        var account = running?.GetValueOrDefault(AccountKey);
+        return !IsNew && name == ClientName && account == Account ? null : $"{name} of {account}";
+    }
+
     public async Task<PartLaunch?> PrepareAsync(PartContext context)
     {
         var paths = context.Paths;

@@ -9,7 +9,7 @@ namespace Dara.DevTools.Plugins;
 
 // asks for the value of each parameter with the choice its attributes allow: [AllowedValues], an enum and bool from a
 // list, [Range] as a number in its range, anything else as text (json for other types); a default value is kept by
-// Enter or marked in the list
+// Enter or marked in the list, a CancellationToken is not asked for
 public sealed class ArgumentReader
 {
     private readonly Prompt _prompt;
@@ -36,6 +36,12 @@ public sealed class ArgumentReader
     public bool TryRead(ParameterInfo parameter, out object? value)
     {
         value = null;
+        if (parameter.ParameterType == typeof(CancellationToken))
+        {
+            value = CancellationToken.None;
+            return true;
+        }
+
         var type = Nullable.GetUnderlyingType(parameter.ParameterType) ?? parameter.ParameterType;
         var description = parameter.GetCustomAttribute<DescriptionAttribute>()?.Description;
         var label = description is null ? parameter.Name! : $"{parameter.Name} - {description}";

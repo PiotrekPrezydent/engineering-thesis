@@ -21,15 +21,24 @@ public sealed class PartCatalog
     public const string AgentTests = "agent-tests";
     public const char InstanceSeparator = ':';
 
-    public IReadOnlyList<IPart> All { get; } =
-    [
-        new SqlServerPart(),
-        new MigrationServicePart(),
-        new StorageApiPart(),
-        new WebPanelPart(),
-        new ApiPart(),
-        new AgentRunTestsPart()
-    ];
+    public PartCatalog() : this(
+        [
+            new SqlServerPart(),
+            new MigrationServicePart(),
+            new StorageApiPart(),
+            new WebPanelPart(),
+            new ApiPart(),
+            new AgentRunTestsPart()
+        ])
+    {
+    }
+
+    public PartCatalog(IReadOnlyList<IPart> all)
+    {
+        All = all;
+    }
+
+    public IReadOnlyList<IPart> All { get; }
 
     public IReadOnlyList<string> Names => [.. All.Select(p => p.Name), ClientCli];
 

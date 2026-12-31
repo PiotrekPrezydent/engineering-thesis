@@ -27,6 +27,11 @@ public class PluginTests
             return start + 1;
         }
 
+        public Task WaitAsync(int seconds, CancellationToken cancellationToken)
+        {
+            return Task.Delay(TimeSpan.FromSeconds(seconds), cancellationToken);
+        }
+
         public void Fail()
         {
             throw new InvalidOperationException("no lamp");
@@ -44,11 +49,21 @@ public class PluginTests
     }
 
     [Fact]
+    public void CancellationTokenOfAMethodIsNotAskedFor()
+    {
+        var method = typeof(Lamp).GetMethod(nameof(Lamp.WaitAsync))!;
+
+        var values = new ArgumentReader(new Prompt(new StringReader("5"), TextWriter.Null)).Read(method);
+
+        Assert.Equal([5, CancellationToken.None], values);
+    }
+
+    [Fact]
     public void FunctionsAreTheMethodsWithOneOverloadWithoutProperties()
     {
         var names = PluginCatalog.FunctionsOf([typeof(Lamp)]).Select(f => f.Name);
 
-        Assert.Equal(["Lamp.CountAsync", "Lamp.Fail", "Lamp.Set"], names);
+        Assert.Equal(["Lamp.CountAsync", "Lamp.Fail", "Lamp.Set", "Lamp.WaitAsync"], names);
     }
 
     [Fact]

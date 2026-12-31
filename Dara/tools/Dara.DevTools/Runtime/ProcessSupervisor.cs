@@ -111,12 +111,12 @@ public sealed class ProcessSupervisor
         if (migrations && options.Seed is { } seed && !options.Reset && Seed is { } last && last != seed)
             _context.Say($"i the databases have the seed data {last}; {seed} goes only to empty databases: add --reset for it");
 
-        var stopped = new List<IPart>();
+        var stopped = new List<(IPart Part, LaunchOptions Options)>();
         var tried = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var ready = true;
         foreach (var part in order)
         {
-            ready = !DependencyPlan.IsMigrations(part) || await StopDatabaseHoldersAsync(stopped);
+            ready = !DependencyPlan.IsMigrations(part) || await StopDatabaseHoldersAsync(stopped, options);
             if (!ready)
                 break;
 
@@ -135,8 +135,8 @@ public sealed class ProcessSupervisor
         }
 
         // what stopped for the migrations runs again, after a failed start too
-        foreach (var holder in stopped.Where(h => !tried.Contains(h.Name)))
-            ready &= await StartAsync(holder, options);
+        foreach (var holder in stopped.Where(h => !tried.Contains(h.Part.Name)))
+            ready &= await StartAsync(holder.Part, holder.Options);
 
         return ready;
     }
@@ -176,7 +176,7 @@ public sealed class ProcessSupervisor
         if (launch.IsNone)
         {
             Record(new RunStateEntry(part.Name, part.Kind, LaunchMode.Background, options.StartedBy, null, DateTime.UtcNow, null)
-            { ExitCode = 0, EndedAtUtc = DateTime.UtcNow, Address = address, Details = DetailsOf(part) });
+            { ExitCode = 0, EndedAtUtc = DateTime.UtcNow, Address = address, Watch = options.Watch, Details = DetailsOf(part) });
             _context.Say($"{part.Name}: ready");
             return true;
         }
@@ -204,7 +204,7 @@ public sealed class ProcessSupervisor
 
         var entry = new RunStateEntry(part.Name, part.Kind, mode, options.StartedBy, process.ProcessId, process.StartedAtUtc,
             logFile)
-        { Address = address, Details = DetailsOf(part) };
+        { Address = address, Watch = options.Watch, Details = DetailsOf(part) };
         Track(process, entry);
         try
         {
@@ -308,23 +308,24 @@ public sealed class ProcessSupervisor
         return true;
     }
 
-    // forgets what has ended
+    // forgets what has ended; a container runs on after the command that started it, and without its entry down leaves it
     public void ClearEnded()
     {
-        Update(state => state with { Parts = state.Parts.Where(PartProcess.IsAlive).ToList() });
+        Update(state => state with { Parts = state.Parts.Where(e => e.Kind == PartKind.Container || PartProcess.IsAlive(e)).ToList() });
     }
 
-    // adds what it stopped to the list; false when one did not stop
-    private async Task<bool> StopDatabaseHoldersAsync(List<IPart> stopped)
+    // adds what it stopped to the list, with the options it had; false when one did not stop
+    private async Task<bool> StopDatabaseHoldersAsync(List<(IPart, LaunchOptions)> stopped, LaunchOptions options)
     {
         var holders = Catalog.All.Where(p => p.HoldsDatabase && Running(p.Name) is not null).ToList();
         foreach (var holder in holders)
         {
             _context.Say($"{holder.Name}: stopping for the migrations (they need the databases without other connections)");
+            var again = Entry(holder.Name)?.Again(options) ?? options;
             if (!await StopAsync(holder.Name))
                 return false;
 
-            stopped.Add(holder);
+            stopped.Add((holder, again));
         }
 
         return true;

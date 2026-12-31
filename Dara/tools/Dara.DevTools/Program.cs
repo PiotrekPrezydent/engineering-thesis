@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Dara.DevTools.Commands;
 using Dara.DevTools.Environment;
 using Dara.DevTools.Interaction;
@@ -44,6 +45,8 @@ class Program
         var menu = new MainMenu(registry, context);
         Console.CancelKeyPress += (_, _) => StopMenu(menu);
         AppDomain.CurrentDomain.ProcessExit += (_, _) => StopMenu(menu);
+        // closing the window: windows ends the process a few seconds after this handler began
+        using var closed = PosixSignalRegistration.Create(PosixSignal.SIGHUP, _ => StopMenu(menu));
         prompt.Say($"Dara DevTools, solution {paths.Root} (help: the commands of the menu work as arguments too)");
         await menu.RunAsync();
         Interlocked.Exchange(ref _stopped, 1);

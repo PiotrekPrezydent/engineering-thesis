@@ -17,6 +17,15 @@ public sealed record RunStateEntry(
     public DateTime? EndedAtUtc { get; init; }
     public string? Address { get; init; }
 
+    // false: the api under dotnet run (--no-watch)
+    public bool Watch { get; init; } = true;
+
+    // the options of its last start, for a start the tool makes by itself (after the migrations, in the menu)
+    public LaunchOptions Again(LaunchOptions options)
+    {
+        return options with { Watch = Watch, Window = Mode == LaunchMode.Window, StartedBy = StartedBy };
+    }
+
     // what a client needs to start again (account, name, mode of the plugins), never a secret
     public Dictionary<string, string>? Details { get; init; }
 }

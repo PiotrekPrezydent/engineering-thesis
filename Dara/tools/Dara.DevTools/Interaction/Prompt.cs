@@ -2,8 +2,8 @@ using System.Globalization;
 
 namespace Dara.DevTools.Interaction;
 
-// the one place that reads the input: numbered choices, numbers in a range and text; 0 or the end of the input goes
-// back, a wrong answer is asked again
+// the one place that reads the input: numbered choices, numbers in a range and text; the end of the input goes
+// back, in a list of choices 0 too, a wrong answer is asked again
 public sealed class Prompt
 {
     public const string Back = "0";

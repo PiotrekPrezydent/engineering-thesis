@@ -45,12 +45,20 @@ public abstract class DevCommand : IDevCommand
             }
 
             if (Supervisor.Catalog.Find(name) is not { } part)
-                throw new InvalidOperationException($"no part or stack {name}; stacks: {string.Join(", ", StackCatalog.All.Select(s => s.Name))}; " +
-                    $"parts: {string.Join(", ", Supervisor.Catalog.Names)}");
+                throw UnknownName(name);
             parts.Add(part);
         }
 
         return (parts.DistinctBy(p => p.Name).ToList(), seed);
+    }
+
+    // the names of parts for down: a stack gives its parts, client-cli stays as it is and means every client.
+    // InvalidOperationException for an unknown name
+    protected IReadOnlyList<string> NamesOf(IEnumerable<string> names)
+    {
+        return names.SelectMany(name => StackCatalog.Find(name) is { } stack ? stack.Parts
+            : Supervisor.Catalog.Find(name) is not null ? [name]
+            : throw UnknownName(name)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     // --seed none: no seed data, also for a stack with one
@@ -66,6 +74,12 @@ public abstract class DevCommand : IDevCommand
             ReadyTimeout = TimeSpan.FromSeconds(line.Number("--timeout", 120)),
             StartedBy = line.Interactive ? StartedBy.Menu : StartedBy.Command
         };
+    }
+
+    private InvalidOperationException UnknownName(string name)
+    {
+        return new InvalidOperationException($"no part or stack {name}; stacks: {string.Join(", ", StackCatalog.All.Select(s => s.Name))}; " +
+            $"parts: {string.Join(", ", Supervisor.Catalog.Names)}");
     }
 
     // a part of the state by its name, or chosen in the menu
