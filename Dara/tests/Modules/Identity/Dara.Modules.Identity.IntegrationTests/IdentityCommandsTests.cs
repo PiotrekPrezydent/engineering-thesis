@@ -112,12 +112,13 @@ public class IdentityCommandsTests
         await using var host = IdentityModuleHost.Create();
         await host.RegisterAsync("alice");
         await using var scope = host.Root.CreateAsyncScope();
-        var hasher = new CountingHasher(scope.ServiceProvider.GetRequiredService<IPasswordHasher>());
+        var hasher = new RecordingHasher(scope.ServiceProvider.GetRequiredService<IPasswordHasher>());
         var verifier = new CredentialsVerifier(scope.ServiceProvider.GetRequiredService<IUserRepository>(), hasher);
 
         Assert.Null(await verifier.VerifyAsync(login, password, host.Now));
 
-        Assert.Equal(1, hasher.Checks);
+        // the work depends only on the settings in the hash, the same for a login that does not exist
+        Assert.Equal(SettingsOf(hasher.Hash("any")), SettingsOf(Assert.Single(hasher.Checked)));
     }
 
     // a request can name any sign-in, only the account it belongs to ends it
@@ -188,15 +189,19 @@ public class IdentityCommandsTests
         Assert.Equal(stillSignedIn, await host.AuthenticateAsync(panel.PanelSignInId) != null);
     }
 
-    private class CountingHasher(IPasswordHasher hasher) : IPasswordHasher
+    // version, function, number of iterations and length of the salt, then come the salt and the key
+    private static byte[] SettingsOf(string passwordHash) => Convert.FromBase64String(passwordHash)[..13];
+
+    private class RecordingHasher(IPasswordHasher hasher) : IPasswordHasher
     {
-        public int Checks { get; private set; }
+        // the hashes passwords were compared with
+        public List<string> Checked { get; } = [];
 
         public string Hash(string password) => hasher.Hash(password);
 
         public PasswordCheck Verify(string passwordHash, string password)
         {
-            Checks++;
+            Checked.Add(passwordHash);
             return hasher.Verify(passwordHash, password);
         }
     }

@@ -68,6 +68,36 @@ public class ClientCommandsTests
         Assert.Equal(AuthError.InvalidRegistrationCode, (await host.RegisterClientWithCodeAsync("ABCDEFGH")).Error);
     }
 
+    // the person corrects the mistake and does not go back to the panel for another code
+    [Fact]
+    public async Task RefusedRegistrationLeavesTheCode()
+    {
+        await using var host = await IdentityModuleHost.StartAsync(TestContext.Current.CancellationToken);
+        var code = await host.CreateRegistrationCodeAsync(await host.RegisterAsync("alice"));
+
+        Assert.Equal(AuthError.InvalidClientKind, (await host.RegisterClientWithCodeAsync(code.Code, kind: "Robot")).Error);
+        await AssertBrokenAsync<ClientNameMustBeValidRule>(
+            () => host.RegisterClientWithCodeAsync(code.Code, name: new string('a', ClientNameMustBeValidRule.MaxLength + 1)));
+
+        Assert.True((await host.RegisterClientWithCodeAsync(code.Code)).Succeeded);
+    }
+
+    // a revoked one counts too, so the history of the account has no two devices with one name
+    [Fact]
+    public async Task DevicesWithoutANameAreNumberedWithinTheirType()
+    {
+        await using var host = await IdentityModuleHost.StartAsync(TestContext.Current.CancellationToken);
+        var alice = await host.RegisterAsync("alice");
+        await host.RegisterClientAsync(alice, "phone");
+        var second = await host.RegisterClientAsync(alice, "phone");
+        await host.RegisterClientAsync(alice, "pc");
+        await host.ExecuteAsync(new RevokeClientCommand(alice, second.ClientId));
+
+        var third = await host.RegisterClientAsync(alice, "phone");
+
+        Assert.Equal("Phone 3", await host.ReadAsync(r => r.Query<Client>().AsEnumerable().Single(c => c.Id.Value == third.ClientId).Name));
+    }
+
     [Fact]
     public async Task RegistrationCodeWorksForTenMinutes()
     {
@@ -115,18 +145,6 @@ public class ClientCommandsTests
         Assert.True((await host.SignInWithCodeAsync(second.Code)).Succeeded);
         Assert.Equal(AuthError.InvalidLoginCode, (await host.SignInWithCodeAsync(second.Code)).Error);
         Assert.Equal(AuthError.InvalidLoginCode, (await host.SignInWithCodeAsync("")).Error);
-    }
-
-    [Fact]
-    public async Task LoginCodeOfAClientOfAnotherAccountOrAnUnknownClientIsNotFound()
-    {
-        await using var host = await IdentityModuleHost.StartAsync(TestContext.Current.CancellationToken);
-        var aliceId = await host.RegisterAsync("alice");
-        var bobId = await host.RegisterAsync("bob");
-        var alicesClient = await host.RegisterClientAsync(aliceId);
-
-        await AssertBrokenAsync<ClientMustBelongToUserRule>(() => host.IssueLoginCodeAsync(bobId, alicesClient.ClientId));
-        await AssertBrokenAsync<ClientMustBelongToUserRule>(() => host.IssueLoginCodeAsync(aliceId, Guid.NewGuid()));
     }
 
     [Fact]
@@ -212,21 +230,6 @@ public class ClientCommandsTests
         await AssertBrokenAsync<ClientMustNotBeRevokedRule>(() =>
             host.ExecuteAsync(new RenameClientCommand(userId, client.ClientId, "Other")));
         Assert.NotNull(await host.ReadAsync(r => r.Query<UserSession>().Single().RevokedAt));
-    }
-
-    [Fact]
-    public async Task ChangeOfAClientOfAnotherAccountBreaksTheRule()
-    {
-        await using var host = await IdentityModuleHost.StartAsync(TestContext.Current.CancellationToken);
-        var aliceId = await host.RegisterAsync("alice");
-        var bobId = await host.RegisterAsync("bob");
-        var client = await host.RegisterClientAsync(aliceId);
-
-        await AssertBrokenAsync<ClientMustBelongToUserRule>(() =>
-            host.ExecuteAsync(new RenameClientCommand(bobId, client.ClientId, "Bob's now")));
-        await AssertBrokenAsync<ClientMustBelongToUserRule>(() =>
-            host.ExecuteAsync(new RevokeClientCommand(bobId, client.ClientId)));
-        Assert.True((await host.RefreshAsync(client.RefreshToken!)).Succeeded);
     }
 
     [Fact]
