@@ -5,8 +5,6 @@ using Microsoft.Extensions.AI;
 using ToolCalling.Plugins;
 
 namespace ToolCalling.Tests;
-//we can easly make AIFunctionTool from value object with just name of function, return type name, description, and list of parameters (type name, parameter name, description, requirement data, nullable data)
-
 
 public class CallFakeToolTest : ITest
 {
@@ -37,7 +35,6 @@ public class CallFakeToolTest : ITest
         Console.WriteLine(JsonSerializer.Serialize(getStockPriceToolMock, jsonOptions));
         var chatOptions = new ChatOptions
         {
-            //Tools = [getStockPriceTool],
             Tools = [getStockPriceToolMock],
             ToolMode = ChatToolMode.RequireAny
         };
@@ -61,11 +58,6 @@ public class CallFakeToolTest : ITest
 
                 }
             }
-        }
-
-        foreach (var message in messages)
-        {
-            Console.WriteLine(message.RawRepresentation);
         }
 
         Console.WriteLine("FIN");

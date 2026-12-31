@@ -18,7 +18,7 @@ class Program
 
     static async Task<int> Main(string[] args)
     {
-        DotEnv.Load(Path.Combine(Directory.GetCurrentDirectory(), ".env"));
+        DotEnv.Load(Path.Combine(AppContext.BaseDirectory, ".env"));
 
         ITest? test = args.FirstOrDefault() switch
         {
