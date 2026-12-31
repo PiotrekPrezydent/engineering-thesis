@@ -20,29 +20,27 @@ internal class GetAgentUsageQueryHandler : IQueryHandler<GetAgentUsageQuery, Lis
     public async Task<List<AgentUsageDto>> HandleAsync(GetAgentUsageQuery query)
     {
         var userId = new UserId(query.UserId);
-        var runs = await _readModel.Query<AgentRun>()
+        var usage = await _readModel.Query<AgentRun>()
             .Where(r => r.Configuration.AgentOwnerId == userId)
-            .Select(r => new
+            .GroupBy(r => new
             {
                 r.Configuration.ConfigurationId,
                 r.Configuration.ApiKeyId,
                 r.Configuration.ProviderName,
-                r.Configuration.ModelName,
-                r.TokenUsage.InputTokens,
-                r.TokenUsage.OutputTokens
+                r.Configuration.ModelName
+            })
+            .Select(g => new
+            {
+                g.Key,
+                Runs = g.Count(),
+                InputTokens = g.Sum(r => r.TokenUsage.InputTokens),
+                OutputTokens = g.Sum(r => r.TokenUsage.OutputTokens)
             })
             .ToListAsync();
 
-        return runs
-            .GroupBy(r => (r.ConfigurationId, r.ApiKeyId, r.ProviderName, r.ModelName))
-            .Select(g => new AgentUsageDto(
-                g.Key.ConfigurationId.Value,
-                g.Key.ApiKeyId?.Value,
-                g.Key.ProviderName,
-                g.Key.ModelName,
-                g.Count(),
-                g.Sum(r => r.InputTokens),
-                g.Sum(r => r.OutputTokens)))
+        return usage
+            .Select(u => new AgentUsageDto(u.Key.ConfigurationId.Value, u.Key.ApiKeyId?.Value, u.Key.ProviderName, u.Key.ModelName, u.Runs,
+                u.InputTokens, u.OutputTokens))
             .OrderBy(u => u.ProviderName)
             .ThenBy(u => u.ModelName)
             .ToList();
