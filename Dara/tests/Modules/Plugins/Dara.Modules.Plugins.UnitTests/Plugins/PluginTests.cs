@@ -1,3 +1,4 @@
+using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Domain.Plugins;
 using Dara.Modules.Plugins.Domain.Plugins.Events;
 using Dara.Modules.Plugins.Domain.Plugins.Rules;
@@ -170,8 +171,18 @@ public class PluginTests
             [Describe("Files.Save", "x", DescribeParameter("path"), DescribeParameter("path", isHidden: true))], Now));
     }
 
-    // the page of a plugin shows when each release came; the default server is not marked, its plugins of different accounts must not
-    // conflict
+    // accounts add plugins to it at the same time, a change of its row would let only one of them through
+    [Fact]
+    public void NewPluginChangesNothingOnTheDefaultServer()
+    {
+        var server = FileStorageServer.CreateDefault(new FileStorageServerId(Guid.NewGuid()), User(), "Dara storage", "dara-storage", "http://localhost:5290/dara-plugins", null);
+
+        server.AddSample(ownerId: User());
+
+        Assert.Null(server.LastPluginAddedAt);
+    }
+
+    // the page of a plugin shows when each release came
     [Fact]
     public void ReleasesDocumentationAndServerKeepTheTimesOfTheirChanges()
     {

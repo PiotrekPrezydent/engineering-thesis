@@ -133,6 +133,35 @@ public class PluginAssemblyReaderTests
     }
 
     [Fact]
+    public void LimitsOfTextAndOfWholeNumbersGoIntoTheDescription()
+    {
+        var put = Assert.Single(ReadContents(Source("""
+            public class Data
+            {
+                public void Put([MinLength(2)] string atLeast, [MaxLength(5)] string atMost, [Length(2, 5)] string between,
+                    [EmailAddress] string mail, [Url] string page, [Range(0, 10, MaximumIsExclusive = true)] int below, [Range(0.5, 2.5)] int whole) { }
+            }
+            """)).Methods);
+
+        Assert.Equal(new StringType { MinLength = 2 }, put.FindParameter("atLeast")!.Type);
+        Assert.Equal(new StringType { MaxLength = 5 }, put.FindParameter("atMost")!.Type);
+        Assert.Equal(new StringType { MinLength = 2, MaxLength = 5 }, put.FindParameter("between")!.Type);
+        Assert.Equal(new StringType { Format = "email" }, put.FindParameter("mail")!.Type);
+        Assert.Equal(new StringType { Format = "uri" }, put.FindParameter("page")!.Type);
+        Assert.Equal(new IntegerType { Minimum = 0, Maximum = 9 }, put.FindParameter("below")!.Type);
+        Assert.Equal(new IntegerType { Minimum = 1, Maximum = 2 }, put.FindParameter("whole")!.Type);
+    }
+
+    [Fact]
+    public void DefaultValueAttributeWinsOverTheDefaultOfTheParameter()
+    {
+        var put = Assert.Single(ReadContents(Source("public class Data { public void Put([DefaultValue(7)] int count, [DefaultValue(8)] int size = 3) { } }")).Methods);
+
+        Assert.Equal(["7", "8"], put.Parameters.Select(p => p.DefaultJson));
+        Assert.All(put.Parameters, p => Assert.False(p.IsRequired));
+    }
+
+    [Fact]
     public void DefaultsOfTextNumbersAndDatesAreReadAsJson()
     {
         var dim = ReadContents(FilesPlugin).Methods.Single(m => m.Key == "Files.Dim");

@@ -252,6 +252,30 @@ public class PluginInstallationTests
         Assert.Equal(_plugin.CurrentReleaseId, installation.TargetReleaseId);
     }
 
+    // the user went back to it by hand
+    [Fact]
+    public void NewDescriptionsDoNotMoveAnInstallationFromAnOlderRelease()
+    {
+        var subscriber = PluginSubscriber.Register(new ClientId(Guid.NewGuid()), _plugin.OwnerId, hostsPlugins: true);
+        var installation = PluginInstallation.Create(subscriber, _plugin);
+        var older = (installation.TargetReleaseId, installation.TargetDocumentationId);
+        _plugin.Upload(Contents('b'));
+
+        _plugin.ChangeDocumentation([Describe("Files.Save", "Other words")], Now);
+        installation.FollowDocumentation(_plugin, subscriber);
+
+        Assert.Equal(older, (installation.TargetReleaseId, installation.TargetDocumentationId));
+    }
+
+    [Fact]
+    public void RemovedPluginCannotBeInstalled()
+    {
+        var subscriber = PluginSubscriber.Register(new ClientId(Guid.NewGuid()), User(), hostsPlugins: true);
+        _plugin.Remove();
+
+        AssertBroken<PluginMustNotBeRemovedRule>(() => PluginInstallation.Create(subscriber, _plugin));
+    }
+
     [Fact]
     public void ReleaseTheInstallationAlreadyWaitsForIsNoNewTarget()
     {
@@ -304,6 +328,19 @@ public class PluginInstallationTests
         Confirm();
         Assert.Equal(InstallationStatus.Installed, _installation.Status);
         Assert.Null(_installation.FailureReason);
+    }
+
+    // the file is still the one that did not load
+    [Fact]
+    public void FailedInstallationStaysFailedWithOtherDescriptions()
+    {
+        _installation.ReportFailure(_installation.TargetReleaseId, "missing dependency");
+        _plugin.ChangeDocumentation([Describe("Files.Save", "Other words")], Now);
+
+        _installation.AcceptDocumentation(_plugin, _plugin.CurrentDocumentationId);
+
+        Assert.Equal((InstallationStatus.Failed, "missing dependency"), (_installation.Status, _installation.FailureReason));
+        Assert.Equal(_plugin.CurrentDocumentationId, _installation.TargetDocumentationId);
     }
 
     [Fact]

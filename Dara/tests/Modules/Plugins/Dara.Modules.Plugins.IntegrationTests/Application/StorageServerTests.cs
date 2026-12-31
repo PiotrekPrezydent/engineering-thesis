@@ -62,6 +62,22 @@ public class StorageServerTests
     }
 
     [Fact]
+    public async Task ServerIsAskedWithItsOwnKey()
+    {
+        await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
+        var serverId = await RegisterAsync(host, Guid.NewGuid());
+        await host.WaitForEmptyQueuesAsync();
+
+        await host.ExecuteAsync(new ChangeStorageServerCommand(serverId, null, null, """{ "apiKey": "another-key" }"""));
+        await host.WaitForEmptyQueuesAsync();
+
+        var ofServer = host.Files.Listed.Zip(host.Files.Credentials).Where(c => c.First == Url).Select(c => c.Second).ToList();
+        Assert.Equal(2, ofServer.Count);
+        Assert.Contains("not-a-real-key", ofServer[0]);
+        Assert.Contains("another-key", ofServer[1]);
+    }
+
+    [Fact]
     public async Task ServerWithAPluginIsRemovedOnlyAfterThePlugin()
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);

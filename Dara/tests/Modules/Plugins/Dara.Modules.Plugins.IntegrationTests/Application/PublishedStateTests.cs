@@ -79,9 +79,27 @@ public class PublishedStateTests
         Assert.Empty(Assert.Single(await Scenario.GetInstallationsAsync(host, clientId)).Settings);
     }
 
-    // the next release has no parameter a, so the user has to look at the settings of the method first
+    // nobody would give the value: the model does not see the parameter and the method has no default
     [Fact]
-    public async Task MethodWhoseFixedParameterIsGoneIsNotPublished()
+    public async Task MethodWithAHiddenParameterIsPublishedOnceTheParameterHasAValue()
+    {
+        await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
+        var documentation = new MethodDocumentationInput("Tools.Dim", "", [new ParameterDocumentationInput("a", "", IsConfigurable: true, IsHidden: true)]);
+        var (_, clientId, _, installationId) = await Scenario.InstalledPluginAsync(host, Scenario.Plugin(members: Members), documentation);
+        var without = await WaitForStateAsync(host, installationId, e => e.Functions.Count > 0, "a state with a tool");
+        Assert.Equal(["Tools.Run"], without.Functions.Select(f => f.MethodKey));
+
+        await host.ExecuteAsync(new ChangeInstallationSettingsCommand(installationId, clientId, [new SettingToSave("fixed_parameter_value", "Tools.Dim", "a", "1")]));
+
+        var with = await WaitForStateAsync(host, installationId, e => e.Functions.Count == 2, "a state with both tools");
+        Assert.Equal(["c", "b"], with.Functions.Single(f => f.MethodKey == "Tools.Dim").Parameters.Select(p => p.Name));
+    }
+
+    // the parameter is gone or takes another type, so the user has to look at the settings of the method first
+    [Theory]
+    [InlineData("int c")]
+    [InlineData("int c, bool a")]
+    public async Task MethodWhoseFixedValueNoLongerFitsIsNotPublished(string nextParameters)
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
         var (_, clientId, pluginId, installationId) = await Scenario.InstalledPluginAsync(host, Scenario.Plugin(members: Members), Dim);
@@ -90,7 +108,7 @@ public class PublishedStateTests
         var state = await WaitForStateAsync(host, installationId, e => e.Functions.Any(f => f.Parameters.Count == 1), "a state with the settings");
         await host.WaitForEmptyQueuesAsync();
 
-        await Scenario.UploadReleaseAsync(host, pluginId, Scenario.Plugin("2.0.0", "public class Tools { public void Run() { } public bool Dim(int c) { return true; } }"));
+        await Scenario.UploadReleaseAsync(host, pluginId, Scenario.Plugin("2.0.0", $"public class Tools {{ public void Run() {{ }} public bool Dim({nextParameters}) {{ return true; }} }}"));
         await host.WaitForEmptyQueuesAsync();
         await Scenario.ConfirmCurrentReleaseAsync(host, clientId, installationId, pluginId);
 

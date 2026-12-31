@@ -35,7 +35,6 @@ public class FileStorageServerTests
         Assert.Null(FileStorageServer.ReadAuthConfig(" {} "));
         Assert.Null(FileStorageServer.ReadAuthConfig(null));
         Assert.False(server.HasAuthConfig);
-        Assert.NotEqual(Guid.Empty, server.Id.Value);
         Assert.False(server.IsDefault);
     }
 

@@ -76,6 +76,22 @@ public class StorageServerScanTests
         Assert.Equal(("the server does not answer", Now), (scan.FailureReason, scan.EndedAt));
     }
 
+    // the reason has names from the file, and half of a character is no text
+    [Theory]
+    [InlineData(499, 499)]
+    [InlineData(498, 500)]
+    public void LongReasonIsCutBetweenCharacters(int lettersBeforeTheEmoji, int length)
+    {
+        var scan = StorageServerScan.Start(new FileStorageServerId(Guid.NewGuid()), Now);
+        var file = Assert.Single(scan.TakeNewFiles(Files(1), new HashSet<string>(), AsManyAsPossible));
+
+        scan.RefuseFile(file, new string('a', lettersBeforeTheEmoji) + "\U0001F4A1 and more");
+
+        var reason = Assert.Single(scan.RefusedFiles).Reason;
+        Assert.Equal(length, reason.Length);
+        Assert.False(char.IsHighSurrogate(reason[^1]));
+    }
+
     private static IEnumerable<ServerFile> Files(int count)
     {
         return Enumerable.Range(0, count).Select(i => new ServerFile($"file-{i:0000}.dll", $"hash-{i}", null)).ToList();

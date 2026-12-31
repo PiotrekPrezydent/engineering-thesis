@@ -76,7 +76,8 @@ public class DocumentationConsentTests
 
         await BusinessRuleAssert.AssertBrokenAsync<DocumentationMustBelongToReleaseRule>(() => AcceptAsync(host, before, before.Update!.DocumentationId));
 
-        Assert.Equal(before.TargetReleaseId, (await GetInstallationAsync(host, clientId)).TargetReleaseId);
+        var after = await GetInstallationAsync(host, clientId);
+        Assert.Equal((before.Update!.DocumentationId, "First"), (after.Update!.DocumentationId, DescriptionOf(after.Methods)));
     }
 
     private static MethodDocumentationInput Describe(string description) => new("Tools.Run", description, []);

@@ -1,9 +1,13 @@
+using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Identity.Integration.Clients;
+using Dara.Modules.Plugins.Application.PluginInstallations.Commands.AcceptDocumentation;
 using Dara.Modules.Plugins.Application.PluginInstallations.Commands.ChangeInstallationSettings;
+using Dara.Modules.Plugins.Application.PluginInstallations.Commands.ChangeInstallationTarget;
 using Dara.Modules.Plugins.Application.PluginInstallations.Commands.ConfirmInstallation;
 using Dara.Modules.Plugins.Application.PluginInstallations.Commands.InstallPlugin;
 using Dara.Modules.Plugins.Application.PluginInstallations.Commands.ReportInstallationFailure;
+using Dara.Modules.Plugins.Application.PluginInstallations.Commands.UninstallPlugin;
 using Dara.Modules.Plugins.Application.PluginInstallations.Queries.Dtos;
 using Dara.Modules.Plugins.Application.Plugins.Queries.Dtos;
 using Dara.Modules.Plugins.Application.Plugins.Queries.GetPlugins;
@@ -80,12 +84,19 @@ public class InstallationFlowTests
         var (_, clientId, pluginId, installationId) = await Scenario.InstalledPluginAsync(host);
         var release = (await Scenario.GetPluginAsync(host, pluginId)).Releases.Single();
 
-        await Assert.ThrowsAsync<EntityNotFoundException>(
-            () => host.ExecuteAsync(new ConfirmInstallationCommand(Guid.NewGuid(), installationId, release.Id, release.Hash)));
-        await Assert.ThrowsAsync<EntityNotFoundException>(
-            () => host.ExecuteAsync(new ReportInstallationFailureCommand(Guid.NewGuid(), installationId, release.Id, "boom")));
+        await AssertNotFoundAsync(new ConfirmInstallationCommand(Guid.NewGuid(), installationId, release.Id, release.Hash));
+        await AssertNotFoundAsync(new ReportInstallationFailureCommand(Guid.NewGuid(), installationId, release.Id, "boom"));
+        await AssertNotFoundAsync(new ChangeInstallationTargetCommand(installationId, Guid.NewGuid(), release.Id, Guid.NewGuid()));
+        await AssertNotFoundAsync(new AcceptDocumentationCommand(installationId, Guid.NewGuid(), Guid.NewGuid()));
+        await AssertNotFoundAsync(new ChangeInstallationSettingsCommand(installationId, Guid.NewGuid(), []));
+        await AssertNotFoundAsync(new UninstallPluginCommand(installationId, Guid.NewGuid()));
 
         Assert.Equal(nameof(InstallationStatus.Installed), Assert.Single(await Scenario.GetInstallationsAsync(host, clientId)).Status);
+
+        Task AssertNotFoundAsync<TCommand>(TCommand command) where TCommand : ICommand
+        {
+            return Assert.ThrowsAsync<EntityNotFoundException>(() => host.ExecuteAsync(command));
+        }
     }
 
     // a client registered a moment ago tries again, a panel never can

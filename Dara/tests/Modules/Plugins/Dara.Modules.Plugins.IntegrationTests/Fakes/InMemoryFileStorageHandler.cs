@@ -13,6 +13,7 @@ public sealed class InMemoryFileStorageHandler : IFileStorageHandler
     private readonly ConcurrentDictionary<string, byte[]> _files = new();
     private readonly ConcurrentQueue<string> _listed = new();
     private readonly ConcurrentQueue<string> _opened = new();
+    private readonly ConcurrentQueue<string> _credentials = new();
     private int _refusedCalls;
 
     public string ServerTypeName => TypeName;
@@ -26,11 +27,17 @@ public sealed class InMemoryFileStorageHandler : IFileStorageHandler
     // server url + key for every time a file was asked for
     public IReadOnlyList<string> Opened => _opened.ToArray();
 
+    // what a handler got to sign in with, for every time the files of a server were listed
+    public IReadOnlyList<string> Credentials => _credentials.ToArray();
+
     // server url + key of a file the server lists but cannot give now
     public string? UnavailableFile { get; set; }
 
     // a server is read-only or full
     public bool RefusesUploads { get; set; }
+
+    // a server takes no file larger than this
+    public int MaxUploadBytes { get; set; } = int.MaxValue;
 
     // no server answers
     public bool IsDown { get; set; }
@@ -46,6 +53,7 @@ public sealed class InMemoryFileStorageHandler : IFileStorageHandler
     public Task<IReadOnlyList<StoredFile>> ListAsync(FileStorageServerInfo server, string skippedFolder, CancellationToken cancellationToken = default)
     {
         _listed.Enqueue(server.Url);
+        _credentials.Enqueue(server.AuthConfig);
         EnsureAnswers(server);
 
         var root = PathOf(server, "");
@@ -63,6 +71,9 @@ public sealed class InMemoryFileStorageHandler : IFileStorageHandler
 
         using var buffer = new MemoryStream();
         await content.CopyToAsync(buffer, cancellationToken);
+        if (buffer.Length > MaxUploadBytes)
+            throw new FileTooLargeForStorageException(server.Name);
+
         _files[PathOf(server, fileKey)] = buffer.ToArray();
 
         if (LosesAnswers)

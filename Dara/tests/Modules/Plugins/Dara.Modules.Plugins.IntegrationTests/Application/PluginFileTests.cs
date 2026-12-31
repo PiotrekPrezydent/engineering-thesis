@@ -3,6 +3,7 @@ using Dara.Modules.Plugins.Application.Files;
 using Dara.Modules.Plugins.Application.FileStorageServers.Commands.RegisterStorageServer;
 using Dara.Modules.Plugins.Application.PluginInstallations.Queries.GetReleaseFile;
 using Dara.Modules.Plugins.Application.Plugins.Commands.RemovePlugin;
+using Dara.Modules.Plugins.Application.Plugins.InternalCommands.DeleteUnusedReleaseFile;
 using Dara.Modules.Plugins.IntegrationTests.Fakes;
 using Dara.Testing;
 
@@ -90,6 +91,19 @@ public class PluginFileTests
         await host.WaitForEmptyQueuesAsync();
         Assert.Equal([file], host.Files.Keys);
         Assert.Single((await Scenario.GetPluginAsync(host, pluginId)).Releases);
+    }
+
+    // the save worked and only its answer was lost, so the plugin already has the file
+    [Fact]
+    public async Task FileOfAReleaseIsNotTakenForAnUnusedOne()
+    {
+        await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
+        await Scenario.AddPluginAsync(host, Guid.NewGuid(), "Tools", Scenario.Plugin());
+        var fileKey = Assert.Single(host.Files.KeysOf(host.DefaultServer.Url));
+
+        await host.ExecuteAsync(new DeleteUnusedReleaseFileCommand(host.DefaultServer.Id.Value, fileKey));
+
+        Assert.Equal([fileKey], host.Files.KeysOf(host.DefaultServer.Url));
     }
 
     [Fact]

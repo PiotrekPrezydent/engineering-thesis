@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using Dara.Modules.Plugins.Application.FileStorageServers.Commands.ChangeStorageServer;
 using Dara.Modules.Plugins.Application.FileStorageServers.Commands.RegisterStorageServer;
@@ -11,6 +12,7 @@ using Dara.Modules.Plugins.Domain.FileStorageServers;
 using Dara.Modules.Plugins.Domain.FileStorageServers.Rules;
 using Dara.Modules.Plugins.IntegrationTests.Fakes;
 using Dara.Testing;
+using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Plugins.IntegrationTests.Application;
 
@@ -157,6 +159,55 @@ public class StorageServerScanTests
 
         Assert.Equal(["lamp"], (await GetPluginsAsync(host, serverId)).Select(p => p.Name));
         Assert.Empty((await GetScanAsync(host, serverId)).RefusedFiles);
+    }
+
+    // the owner repairs only the documentation, the plugin next to it was good all the time
+    [Fact]
+    public async Task RefusedFileIsTriedAgainWhenOnlyItsDocumentationChanges()
+    {
+        await using var host = await PluginsModuleHost.StartAsync(Scenario.Token, WithoutCooldown);
+        host.Files.Put(Url, "lamp.dll", Lamp);
+        host.Files.Put(Url, "lamp.documentation.json", "{ }"u8.ToArray());
+        var (_, serverId) = await RegisterAsync(host);
+        Assert.Empty(await GetPluginsAsync(host, serverId));
+
+        host.Files.Put(Url, "lamp.documentation.json", """{ "methods": [] }"""u8.ToArray());
+        await ScanAsync(host, serverId);
+
+        Assert.Equal(["lamp"], (await GetPluginsAsync(host, serverId)).Select(p => p.Name));
+        Assert.Empty((await GetScanAsync(host, serverId)).RefusedFiles);
+    }
+
+    // the owner of the server sees the reason, so it names what to change and nothing from inside Dara
+    [Theory]
+    [InlineData("""{ "methods": [null] }""", "The documentation file next to it has a wrong format")]
+    [InlineData("""{ "methods": [{ "methodKey": "Lamp.Dim", "description": "", "parameters": [null] }] }""", "The documentation file next to it has a wrong format")]
+    [InlineData("""{ "methods": [{ "methodKey": "Lamp.Off", "description": "", "parameters": [] }] }""", "Lamp.Off")]
+    public async Task FileWithBadDocumentationIsRefusedWithAReason(string documentation, string reason)
+    {
+        await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
+        host.Files.Put(Url, "lamp.dll", Lamp);
+        host.Files.Put(Url, "lamp.documentation.json", Encoding.UTF8.GetBytes(documentation));
+
+        var (_, serverId) = await RegisterAsync(host);
+
+        Assert.Contains(reason, Assert.Single((await GetScanAsync(host, serverId)).RefusedFiles).Reason);
+        Assert.Empty(await GetPluginsAsync(host, serverId));
+    }
+
+    [Theory]
+    [InlineData(true, "The file or its documentation is too large")]
+    [InlineData(false, "The server takes no copy of a file this large")]
+    public async Task FileThatIsTooLargeIsRefusedWithAReason(bool forDara, string reason)
+    {
+        var settings = new Dictionary<string, string?> { ["Modules:Plugins:MaxFileBytes"] = $"{(forDara ? Lamp.Length - 1 : Lamp.Length)}" };
+        await using var host = await PluginsModuleHost.StartAsync(Scenario.Token, settings);
+        host.Files.Put(Url, "lamp.dll", Lamp);
+        host.Files.MaxUploadBytes = Lamp.Length - 1;
+
+        var (_, serverId) = await RegisterAsync(host);
+
+        Assert.Equal(reason, Assert.Single((await GetScanAsync(host, serverId)).RefusedFiles).Reason);
     }
 
     [Fact]
@@ -317,6 +368,34 @@ public class StorageServerScanTests
 
         Assert.Null((await GetScanAsync(host, serverId)).FailureReason);
         Assert.Equal(["lamp"], (await GetPluginsAsync(host, serverId)).Select(p => p.Name));
+    }
+
+    // the key of the host was changed without the old one
+    [Fact]
+    public async Task ServerWhoseCredentialsCannotBeReadIsScannedOnceItGetsNewOnes()
+    {
+        const string credentials = """{ "apiKey": "not-a-real-key" }""";
+        FileStorageServer server;
+        var otherKey = new Dictionary<string, string?> { ["Modules:Groups:ApiKeyProtection:Key"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)) };
+        await using (var before = await PluginsModuleHost.StartAsync(Scenario.Token, otherKey))
+        {
+            var id = new FileStorageServerId(await before.ExecuteAsync<RegisterStorageServerCommand, Guid>(
+                new RegisterStorageServerCommand(Guid.NewGuid(), "Files", InMemoryFileStorageHandler.TypeName, Url, credentials)));
+            await before.WaitForEmptyQueuesAsync();
+            server = await before.ReadAsync(read => read.Query<FileStorageServer>().SingleAsync(s => s.Id == id, Scenario.Token));
+        }
+
+        await using var host = await PluginsModuleHost.StartAsync(Scenario.Token, WithoutCooldown, prepare: h => h.AddServerAsync(server));
+        host.Files.Put(Url, "lamp.dll", Lamp);
+        await ScanAsync(host, server.Id.Value);
+        Assert.NotNull((await GetScanAsync(host, server.Id.Value)).FailureReason);
+        Assert.DoesNotContain(Url, host.Files.Listed);
+
+        await host.ExecuteAsync(new ChangeStorageServerCommand(server.Id.Value, null, null, credentials));
+        await host.WaitForEmptyQueuesAsync();
+
+        Assert.Null((await GetScanAsync(host, server.Id.Value)).FailureReason);
+        Assert.Equal(["lamp"], (await GetPluginsAsync(host, server.Id.Value)).Select(p => p.Name));
     }
 
     [Fact]
