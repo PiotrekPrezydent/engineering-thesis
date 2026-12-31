@@ -59,7 +59,7 @@ public sealed class DaraClient : IAsyncDisposable
         {
             _pluginJob = CreatePluginJob(options);
             _plugins = new PluginRuntime(Api, new PluginFileStore(options.DataFolder), options.PluginExecution,
-                CreateExecutorFactory(options, loggers), Raise, loggers.CreateLogger<PluginRuntime>());
+                CreateExecutorFactory(options, loggers), Raise, TimeProvider.System, loggers.CreateLogger<PluginRuntime>());
             _toolCalls = new ToolCallRunner(_plugins, Api, new ToolCallJournal(options.DataFolder), options.ToolCallTimeout, Raise,
                 loggers.CreateLogger<ToolCallRunner>());
         }
@@ -110,7 +110,8 @@ public sealed class DaraClient : IAsyncDisposable
         return SwitchSessionAsync(() => _session.LoginAsync(code, cancellationToken), cancellationToken);
     }
 
-    // the plugins stop (their processes too) and nothing stays loaded; the files stay for the next session
+    // the calls get a cancel, the plugins stop (their processes too) and nothing stays loaded; the files stay for the next
+    // session
     public async Task LogoutAsync(CancellationToken cancellationToken = default)
     {
         await _hub.DisconnectAsync(cancellationToken);
@@ -121,6 +122,7 @@ public sealed class DaraClient : IAsyncDisposable
         finally
         {
             // the session is gone here in any case
+            _toolCalls?.InterruptAll();
             if (_plugins != null)
                 await _plugins.ClearAsync();
             Raise(new SessionEnded(null, "signed out"));
@@ -244,10 +246,12 @@ public sealed class DaraClient : IAsyncDisposable
         _toolCalls?.RequestFetch();
     }
 
-    // the server refused the session (a revoked client, an expired refresh): the plugins stop as after a sign-out
+    // the server refused the session (a revoked client, an expired refresh): the calls and the plugins stop as after a
+    // sign-out
     private void OnSessionEnded(string? code, string reason)
     {
         Raise(new SessionEnded(code, reason));
+        _toolCalls?.InterruptAll();
         if (_plugins != null)
             _ = ClearPluginsAsync(_plugins);
     }

@@ -7,6 +7,7 @@
 
     <ItemGroup>
         <PackageReference Include="xunit.v3" />
+        <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
         <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     </ItemGroup>
 
@@ -20,6 +21,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\..\Dara.Testing\Dara.Testing.csproj" />
         <ProjectReference Include="..\..\..\src\Clients\Dara.Clients.Sdk\Dara.Clients.Sdk.csproj" />
         <!-- only its executable next to the tests: the app that starts itself again as the process of a plugin -->
         <ProjectReference Include="..\..\..\src\Clients\Dara.Clients.Cli\Dara.Clients.Cli.csproj" />

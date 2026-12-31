@@ -45,8 +45,8 @@ internal sealed class PluginProcess
             : [path, entry];
     }
 
-    // command is the executable and its first arguments; throws when the process does not start or does not connect
-    // within 10 s (it is killed then)
+    // command is the executable and its first arguments; an IOException or a TimeoutException, both no fault of the plugin,
+    // when the process does not start or does not connect within 10 s (it is killed then)
     public static async Task<PluginProcess> StartAsync(IReadOnlyList<string> command, string workFolder, KillOnCloseJob? job, ILogger logger,
         CancellationToken cancellationToken)
     {
@@ -78,7 +78,7 @@ internal sealed class PluginProcess
                 console = new ConsoleLog(Path.Combine(workFolder, "console.log"));
             }
 
-            process = Process.Start(start) ?? throw new InvalidOperationException("the plugin process did not start");
+            process = Start(start);
             if (job != null && !job.TryAdd(process))
                 logger.LogWarning("The plugin process {ProcessId} is not in the job object, it may outlive the app", process.Id);
 
@@ -158,6 +158,18 @@ internal sealed class PluginProcess
         _console?.Dispose();
 
         return exitCode;
+    }
+
+    private static Process Start(ProcessStartInfo start)
+    {
+        try
+        {
+            return Process.Start(start) ?? throw new IOException("the plugin process did not start");
+        }
+        catch (Win32Exception e)
+        {
+            throw new IOException($"the plugin process did not start: {e.Message}", e);
+        }
     }
 
     private static void Mirror(Process process, ConsoleLog console)

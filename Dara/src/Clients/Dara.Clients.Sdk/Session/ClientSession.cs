@@ -11,7 +11,8 @@ namespace Dara.Clients.Sdk.Session;
 // the session of the client: a new client registers with a registration code of the account panel, a known one signs in
 // with a login code; the refresh token goes to the state store after every sign-in and every refresh, so a restart goes
 // on with the session without a new code. Only a final refusal of the server ends the session; a network error, a failing
-// server or a refusal for now (a parallel change, too many requests) keeps it for the next try
+// server, a refusal for now (a parallel change, too many requests) or an answer that is not of dara keeps it for the next
+// try. The refresh token only goes to the server that gave it
 public sealed class ClientSession
 {
     // a token that expires sooner is refreshed before it is given out
@@ -41,10 +42,18 @@ public sealed class ClientSession
     public Guid? ClientId => _tokens?.ClientId;
 
     // the session of the state store comes back with no access token: the first token asked for refreshes it, so a
-    // client that starts while the server is down keeps its session and tries again on the next connect
+    // client that starts while the server is down keeps its session and tries again on the next connect. A session of
+    // another server stays in the store and does not start here
     public async Task<bool> ResumeAsync(CancellationToken cancellationToken = default)
     {
         var state = await _store.LoadAsync(cancellationToken);
+        if (state?.ServerUrl is { } server && server != _http.BaseAddress)
+        {
+            _logger.LogWarning("The saved session is of {SavedServer}, not of {Server}, so it needs a new code here", server,
+                _http.BaseAddress);
+            state = null;
+        }
+
         await _lock.WaitAsync(cancellationToken);
         try
         {
@@ -209,7 +218,7 @@ public sealed class ClientSession
 
     // under the lock; returns the refusal when the server refused the refresh for good and the session is over. A refusal
     // that did not spend the refresh token (a parallel change, too many requests) is tried again; a server that cannot be
-    // reached, fails (5xx) or still refuses for now throws and keeps the session for the next try
+    // reached, fails (5xx), still refuses for now or is not dara throws and keeps the session for the next try
     private async Task<DaraApiException?> RefreshCoreAsync()
     {
         for (var retries = 0; ; retries++)
@@ -229,7 +238,8 @@ public sealed class ClientSession
                 continue;
             }
 
-            if (RetryPolicy.IsTransient(refusal))
+            // without a code of dara a proxy or another program answered
+            if (RetryPolicy.IsTransient(refusal) || refusal.Code is null)
                 throw new HttpRequestException($"the refresh answered {refusal.Message}", null, response.StatusCode);
 
             // any other refusal of a refresh means: sign in again with a new code
@@ -253,7 +263,8 @@ public sealed class ClientSession
         _tokens = new Tokens(tokens.UserId, tokens.ClientId, tokens.AccessToken, tokens.AccessTokenExpiresAt, tokens.RefreshToken);
         try
         {
-            await _store.SaveAsync(new ClientState(tokens.UserId, tokens.ClientId, tokens.RefreshToken), CancellationToken.None);
+            await _store.SaveAsync(new ClientState(tokens.UserId, tokens.ClientId, tokens.RefreshToken, _http.BaseAddress),
+                CancellationToken.None);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

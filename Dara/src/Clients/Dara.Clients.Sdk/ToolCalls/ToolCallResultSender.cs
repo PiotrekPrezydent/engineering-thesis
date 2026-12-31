@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using Dara.Clients.Sdk.Api;
 using Dara.Clients.Sdk.Api.Http;
@@ -13,9 +14,9 @@ namespace Dara.Clients.Sdk.ToolCalls;
 
 // the answer to a tool call over http: the result within ToolCallResultLimits or a rejection with its reason. Both are
 // sent again after a failure of the network or of the server (5xx) and after a refusal for now (408, 429 after its
-// Retry-After, 409 concurrency_conflict), up to 20 tries with growing pauses; a final refusal (400, 401, 403, 404 a call
-// of another client or an unknown one, 409 tool_call_not_awaiting: the call ended by a timeout, a cancel or a second
-// answer) ends at once. Answers do not outlive a restart of the client
+// Retry-After, 409 concurrency_conflict), up to 20 tries with growing pauses; a final refusal (400, 403, 404 a call of
+// another client or an unknown one, 409 tool_call_not_awaiting: the call ended by a timeout, a cancel or a second answer)
+// ends at once, and so does a 401, but its call still waits for an answer. Answers do not outlive a restart of the client
 internal sealed class ToolCallResultSender
 {
     private const int MaxAttempts = 20;
@@ -81,7 +82,8 @@ internal sealed class ToolCallResultSender
                 _logger.LogWarning("The answer to tool call {ToolCallId} was refused: {Message}", toolCallId, e.Message);
                 _raise(new ToolCallResultNotDelivered(toolCallId,
                     e.Is(GroupsErrorCodes.ToolCallNotAwaiting) ? $"the call takes no answer any more: {e.Message}" : e.Message));
-                return true;
+                // without a session the server took nothing
+                return e.StatusCode != HttpStatusCode.Unauthorized;
             }
             catch (Exception e) when (e is DaraApiException or HttpRequestException or TaskCanceledException && !_stop.IsCancellationRequested)
             {

@@ -6,11 +6,11 @@ using Microsoft.Extensions.Logging;
 namespace Dara.Clients.Sdk.Plugins.Execution.Isolated;
 
 // the mode IsolatedConsole on the side of the app: one console process per installation loads the release and runs its
-// methods, this side passes the messages and matches the answers by ToolCallId. A new release starts a new process and
-// stops the old one only after the new one has loaded it, so a release that cannot load leaves the old one running; new
-// settings go to the same process. A process that ends by itself (a closed window, a crash of the plugin) fails the calls
-// that wait for it and starts again at the next call, at most three times a minute; after that the installation stays
-// Failed until a synchronization loads it again
+// methods, this side passes the messages and matches the answers by ToolCallId. A new release starts a new process, which
+// takes the calls from then on, so a release that cannot load leaves the old one running; the old process stops when its
+// last call ended. New settings go to the same process. A process that ends by itself (a closed window, a crash of the
+// plugin) fails the calls that wait for it and starts again at the next call, at most three times a minute; after that
+// the installation stays Failed until a synchronization loads it again
 internal sealed class IsolatedPluginExecutor : IPluginExecutor
 {
     private const int MaxRestarts = 3;
@@ -18,6 +18,9 @@ internal sealed class IsolatedPluginExecutor : IPluginExecutor
 
     private static readonly TimeSpan RestartWindow = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan LoadTimeout = TimeSpan.FromSeconds(10);
+
+    // a method that ignores its cancel for this long holds no old process any more; the runner of the calls gives up before
+    private static readonly TimeSpan CancelGrace = TimeSpan.FromSeconds(10);
 
     private readonly Guid _installationId;
     private readonly string _pluginName;
@@ -32,9 +35,11 @@ internal sealed class IsolatedPluginExecutor : IPluginExecutor
     private readonly Queue<DateTime> _restarts = new();
     private bool _gaveUp;
 
-    // the release goes to every new process; both change under the gate
+    // the release goes to every new process; all three change under the gate
     private volatile Running? _running;
     private LoadReleaseMessage? _release;
+    // the processes of older releases that still run a call
+    private readonly List<(Running Running, Task Stopped)> _leaving = [];
 
     // workFolder is the working directory of the process; exited gets every end of a process that was not asked for
     public IsolatedPluginExecutor(Guid installationId, string pluginName, IReadOnlyList<string> command, string workFolder, KillOnCloseJob? job,
@@ -72,8 +77,16 @@ internal sealed class IsolatedPluginExecutor : IPluginExecutor
                 _gaveUp = false;
             }
 
+            _leaving.RemoveAll(old => old.Stopped.IsCompleted);
             if (running != null)
-                await StopAsync(running);
+            {
+                var stopped = StopAfterCallsAsync(running);
+                // an idle process is gone when the new release is loaded
+                if (running.IsClosed)
+                    await stopped;
+                else
+                    _leaving.Add((running, stopped));
+            }
 
             return startedProblems;
         }
@@ -85,23 +98,27 @@ internal sealed class IsolatedPluginExecutor : IPluginExecutor
 
     public async Task<FunctionOutcome> InvokeAsync(FunctionInvocation invocation, CancellationToken cancellationToken)
     {
-        Running? running;
-        try
-        {
-            running = await EnsureRunningAsync(cancellationToken);
-        }
-        catch (Exception e) when (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
-        {
-            return Failed(e.Message);
-        }
-
-        if (running is null)
-            return Failed($"{invocation.MethodKey} is not loaded on this client");
-
         var call = new TaskCompletionSource<InvokeResultMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
-        running.Calls[invocation.ToolCallId] = call;
-        if (running.EndReason is { } ended && running.Calls.TryRemove(invocation.ToolCallId, out _))
-            return Failed(ended);
+        Running? running;
+        do
+        {
+            try
+            {
+                running = await EnsureRunningAsync(cancellationToken);
+            }
+            catch (Exception e) when (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                return Failed(e.Message);
+            }
+
+            if (running is null)
+                return Failed($"{invocation.MethodKey} is not loaded on this client");
+        }
+        // a new release took over in this moment, its process gets the call
+        while (!running.TryAdd(invocation.ToolCallId, call));
+
+        if (running.EndReason is { } ended)
+            running.Fail(invocation.ToolCallId, ended);
 
         try
         {
@@ -110,8 +127,7 @@ internal sealed class IsolatedPluginExecutor : IPluginExecutor
         }
         catch (Exception e)
         {
-            running.Calls.TryRemove(invocation.ToolCallId, out _);
-            return Failed($"the plugin process did not take the call: {e.Message}");
+            running.Fail(invocation.ToolCallId, $"the plugin process did not take the call: {e.Message}");
         }
 
         // the plugin gets the cancel and still answers
@@ -129,6 +145,9 @@ internal sealed class IsolatedPluginExecutor : IPluginExecutor
             _release = null;
             var running = _running;
             _running = null;
+            await Task.WhenAll(_leaving.Select(old => StopAsync(old.Running)));
+            await Task.WhenAll(_leaving.Select(old => old.Stopped));
+            _leaving.Clear();
             if (running != null)
                 await StopAsync(running);
         }
@@ -249,10 +268,7 @@ internal sealed class IsolatedPluginExecutor : IPluginExecutor
         running.EndReason = reason;
         running.Loading?.TrySetException(new IOException(reason));
         foreach (var toolCallId in running.Calls.Keys)
-        {
-            if (running.Calls.TryRemove(toolCallId, out var call))
-                call.TrySetResult(new InvokeResultMessage(toolCallId, false, null, reason));
-        }
+            running.Fail(toolCallId, reason);
 
         if (running.Stopping || _running != running)
             return;
@@ -277,6 +293,15 @@ internal sealed class IsolatedPluginExecutor : IPluginExecutor
         return !_gaveUp;
     }
 
+    // no call is lost to a new release: the process ends after the calls it has
+    private static async Task StopAfterCallsAsync(Running running)
+    {
+        while (!running.TryClose())
+            await Task.WhenAll(running.Calls.Values.Select(call => call.Task));
+
+        await StopAsync(running);
+    }
+
     private static async Task StopAsync(Running running)
     {
         running.Stopping = true;
@@ -293,7 +318,11 @@ internal sealed class IsolatedPluginExecutor : IPluginExecutor
         catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException)
         {
             // the process ended, its end fails the call
+            return;
         }
+
+        await Task.Delay(CancelGrace);
+        running.Fail(toolCallId, "the method does not react to its cancel, its result is lost");
     }
 
     private static FunctionOutcome Failed(string error)
@@ -313,5 +342,31 @@ internal sealed class IsolatedPluginExecutor : IPluginExecutor
         public ConcurrentDictionary<Guid, TaskCompletionSource<InvokeResultMessage>> Calls { get; } = new();
         public Task Reader { get; set; } = Task.CompletedTask;
         public bool HasEnded => EndReason != null;
+        public bool IsClosed { get; private set; }
+
+        // false when the process takes no more calls
+        public bool TryAdd(Guid toolCallId, TaskCompletionSource<InvokeResultMessage> call)
+        {
+            lock (Calls)
+            {
+                if (!IsClosed)
+                    Calls[toolCallId] = call;
+                return !IsClosed;
+            }
+        }
+
+        // false while a call runs
+        public bool TryClose()
+        {
+            lock (Calls)
+                return IsClosed = Calls.IsEmpty;
+        }
+
+        // nothing for a call that ended
+        public void Fail(Guid toolCallId, string reason)
+        {
+            if (Calls.TryRemove(toolCallId, out var call))
+                call.TrySetResult(new InvokeResultMessage(toolCallId, false, null, reason));
+        }
     }
 }

@@ -8,12 +8,12 @@ internal sealed class RetryTimer : IAsyncDisposable
     private static readonly TimeSpan[] Pauses =
         [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5)];
 
-    private readonly Timer _timer;
+    private readonly ITimer _timer;
     private int _tries;
 
-    public RetryTimer(Action retry)
+    public RetryTimer(Action retry, TimeProvider timeProvider)
     {
-        _timer = new Timer(_ => retry());
+        _timer = timeProvider.CreateTimer(_ => retry(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
 
     // the pause it waits; a longer one the server asked for wins, up to the last pause

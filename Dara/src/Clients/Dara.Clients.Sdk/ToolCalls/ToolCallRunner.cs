@@ -11,14 +11,15 @@ using Microsoft.Extensions.Logging;
 namespace Dara.Clients.Sdk.ToolCalls;
 
 // the tool calls of this client over http: a signal of the hub and a new connection read the waiting calls. A call whose
-// plugin is still synchronized stays on the server and the calls are read again when that plugin is ready, so it holds no
-// other call and one that ended meanwhile never runs. A call of a method the manifest does not give (unknown, disabled,
-// removed) is rejected, any other runs in the executor of its installation in the background and the sender sends its
-// result. One reading runs at a time; a request during one asks for exactly one more. The server gives a call until it has
-// the answer, so a call seen before (the last 1000) is skipped, and the journal on the disk marks a call
-// before its method starts: a call that a killed or stopped client left behind is answered as interrupted, never run
-// again, because its method may have done its work already. A call the server withdraws is cancelled like one over its
-// time; when it did not start yet, it never starts
+// plugin is still synchronized, or is to be tried again after a failure, stays on the server and the calls are read again
+// when that plugin is ready, so it holds no other call and one that ended meanwhile never runs. A call of a method the
+// manifest does not give (unknown, disabled, removed) is rejected, any other runs in the executor of its installation in
+// the background and the sender sends its result. One reading runs at a time; a request during one asks for exactly one
+// more. The server gives a call until it has the answer, so a call seen before (the last 1000) is skipped, and the journal
+// on the disk marks a call before its method starts: a call that a killed or stopped client left behind is answered as
+// interrupted, never run again, because its method may have done its work already. A call the server withdraws is
+// cancelled like one over its time; when it did not start yet, it never starts. The end of the session interrupts the
+// calls like a stop of the client
 internal sealed class ToolCallRunner : IAsyncDisposable
 {
     private const int SeenLimit = 1000;
@@ -40,7 +41,9 @@ internal sealed class ToolCallRunner : IAsyncDisposable
     private readonly HashSet<Guid> _seen = [];
     private readonly Queue<Guid> _seenOrder = new();
     // the calls that run a method, under the lock of _seen: a withdrawn call either is here or is only marked as seen
-    private readonly Dictionary<Guid, CancellationTokenSource> _withdrawals = [];
+    private readonly Dictionary<Guid, RunningCall> _calls = [];
+    // the calls the end of a session interrupted since the last reading, under the lock of _seen
+    private readonly HashSet<Guid> _interrupted = [];
     private readonly HashSet<Task> _running = [];
     // the installations whose calls wait for their plugin
     private readonly HashSet<Guid> _awaited = [];
@@ -72,10 +75,27 @@ internal sealed class ToolCallRunner : IAsyncDisposable
     {
         lock (_seen)
         {
-            if (_withdrawals.TryGetValue(toolCallId, out var withdrawal))
-                withdrawal.Cancel();
+            if (_calls.TryGetValue(toolCallId, out var call))
+                call.Withdrawal.Cancel();
             else
                 MarkSeen(toolCallId);
+        }
+    }
+
+    // the session is over: the methods get a cancel, and the next session of this client answers their calls as interrupted
+    public void InterruptAll()
+    {
+        lock (_seen)
+        {
+            foreach (var (toolCallId, call) in _calls)
+            {
+                call.IsInterrupted = true;
+                call.Withdrawal.Cancel();
+                _interrupted.Add(toolCallId);
+                _seen.Remove(toolCallId);
+            }
+
+            _calls.Clear();
         }
     }
 
@@ -119,6 +139,12 @@ internal sealed class ToolCallRunner : IAsyncDisposable
         await _plugins.WhenManifestReadAsync(cancellationToken);
         var calls = (await _api.ToolCalls.GetAssignedAsync(cancellationToken)).Items;
         _leftBehind ??= _journal.Read();
+        lock (_seen)
+        {
+            _leftBehind.UnionWith(_interrupted);
+            _interrupted.Clear();
+        }
+
         // a call the server gives no more ended without this client (a timeout, a cancel)
         var given = calls.Select(c => c.ToolCallId).ToHashSet();
         foreach (var ended in _leftBehind.Except(given).ToList())
@@ -143,7 +169,7 @@ internal sealed class ToolCallRunner : IAsyncDisposable
     private List<Guid> RunningCalls()
     {
         lock (_seen)
-            return _withdrawals.Keys.ToList();
+            return _calls.Keys.ToList();
     }
 
     // a plugin that is not ready gets one wait, however many calls it has; after it the calls are read again
@@ -175,14 +201,14 @@ internal sealed class ToolCallRunner : IAsyncDisposable
     private void Accept(AssignedToolCallResponse call, bool leftBehind)
     {
         var function = leftBehind ? null : _plugins.FindFunction(call.InstallationId, call.MethodKey);
-        var withdrawal = function is null ? null : new CancellationTokenSource();
+        var running = function is null ? null : new RunningCall();
         lock (_seen)
         {
             if (!MarkSeen(call.ToolCallId))
                 return;
 
-            if (withdrawal is not null)
-                _withdrawals.Add(call.ToolCallId, withdrawal);
+            if (running is not null)
+                _calls.Add(call.ToolCallId, running);
         }
 
         if (leftBehind)
@@ -191,7 +217,7 @@ internal sealed class ToolCallRunner : IAsyncDisposable
             return;
         }
 
-        if (function is null || withdrawal is null)
+        if (function is null || running is null)
         {
             var reason = $"{call.MethodKey} is not available on this client (disabled, removed or unknown)";
             _raise(new ToolCallRejected(call.ToolCallId, call.MethodKey, reason));
@@ -199,7 +225,7 @@ internal sealed class ToolCallRunner : IAsyncDisposable
             return;
         }
 
-        Track(Task.Run(() => RunWithdrawableAsync(call, function, withdrawal), CancellationToken.None));
+        Track(Task.Run(() => RunAndForgetAsync(call, function, running), CancellationToken.None));
     }
 
     // false for a call seen before; under the lock of _seen
@@ -233,17 +259,24 @@ internal sealed class ToolCallRunner : IAsyncDisposable
             _journal.Remove(call.ToolCallId);
     }
 
-    private async Task RunWithdrawableAsync(AssignedToolCallResponse call, LoadedFunction function, CancellationTokenSource withdrawal)
+    private async Task RunAndForgetAsync(AssignedToolCallResponse call, LoadedFunction function, RunningCall running)
     {
-        await RunAsync(call, function, withdrawal.Token);
+        await RunAsync(call, function, running);
         lock (_seen)
-            _withdrawals.Remove(call.ToolCallId);
-        withdrawal.Dispose();
+        {
+            // an interrupted call is out already, and its id may belong to a call of the next session
+            if (!running.IsInterrupted)
+                _calls.Remove(call.ToolCallId);
+        }
+
+        running.Withdrawal.Dispose();
     }
 
-    // never throws: a stop of the client ends the call without an answer, the next start answers it from the journal
-    private async Task RunAsync(AssignedToolCallResponse call, LoadedFunction function, CancellationToken withdrawn)
+    // never throws: a stop of the client or the end of the session ends the call without an answer, the next start or
+    // session answers it from the journal
+    private async Task RunAsync(AssignedToolCallResponse call, LoadedFunction function, RunningCall running)
     {
+        var withdrawn = running.Withdrawal.Token;
         try
         {
             _journal.Add(call.ToolCallId);
@@ -275,10 +308,17 @@ internal sealed class ToolCallRunner : IAsyncDisposable
             outcome = new FunctionOutcome(false, null, $"{e.GetType().Name}: {e.Message}");
         }
 
+        if (running.IsInterrupted)
+        {
+            _logger.LogWarning("Tool call {ToolCallId}: {Method} was interrupted by the end of the session", call.ToolCallId, function.MethodKey);
+            return;
+        }
+
         var result = ToolCallResultSender.Limit(outcome);
         _raise(new ToolCallEnded(call.ToolCallId, function.MethodKey, result.Succeeded, result.ResultJson, result.Error));
         // a withdrawn call has ended on the server, which refuses its answer
-        if (withdrawn.IsCancellationRequested || await _sender.ReportAsync(call.ToolCallId, result))
+        var isAnswered = withdrawn.IsCancellationRequested || await _sender.ReportAsync(call.ToolCallId, result);
+        if (isAnswered && !running.IsInterrupted)
             _journal.Remove(call.ToolCallId);
     }
 
@@ -300,8 +340,8 @@ internal sealed class ToolCallRunner : IAsyncDisposable
         {
             // withdrawn before the start
             limit.Token.ThrowIfCancellationRequested();
-            var outcome = await function.Executor.InvokeAsync(new FunctionInvocation(call.ToolCallId, call.InstallationId, function.MethodKey,
-                function.TypeFullName, function.MethodName, call.ArgumentsJson), limit.Token).WaitAsync(giveUp.Token);
+            var outcome = await function.Executor.InvokeAsync(new FunctionInvocation(call.ToolCallId, function.MethodKey, call.ArgumentsJson),
+                limit.Token).WaitAsync(giveUp.Token);
             return !outcome.Succeeded && limit.IsCancellationRequested && !_stop.IsCancellationRequested ? Cancelled("was cancelled") : outcome;
         }
         catch (OperationCanceledException) when (!_stop.IsCancellationRequested)
@@ -318,5 +358,14 @@ internal sealed class ToolCallRunner : IAsyncDisposable
                 : $"the method did not end within {_timeout.TotalSeconds:0} s";
             return new FunctionOutcome(false, null, $"{reason} and {end}");
         }
+    }
+
+    // a call whose method runs: Withdrawal cancels it, an interrupted one gets no answer in this session
+    private sealed class RunningCall
+    {
+        private volatile bool _isInterrupted;
+
+        public CancellationTokenSource Withdrawal { get; } = new();
+        public bool IsInterrupted { get => _isInterrupted; set => _isInterrupted = value; }
     }
 }

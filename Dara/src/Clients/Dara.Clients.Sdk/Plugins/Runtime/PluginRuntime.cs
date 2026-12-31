@@ -37,6 +37,7 @@ internal sealed class PluginRuntime : IAsyncDisposable
     private readonly PluginExecutionMode _execution;
     private readonly Func<Guid, string, IPluginExecutor> _createExecutor;
     private readonly Action<DaraClientEvent> _raise;
+    private readonly TimeProvider _timeProvider;
     private readonly ILogger _logger;
     private readonly CancellationTokenSource _stop = new();
     private readonly CoalescingWork _sync;
@@ -51,19 +52,24 @@ internal sealed class PluginRuntime : IAsyncDisposable
     private volatile IReadOnlyList<Installation> _installations = [];
     // the removed installations that still stop
     private volatile Task _retired = Task.CompletedTask;
+    // the last reading of the manifest got through
+    private volatile bool _isRead;
+    // done when the next reading of the manifest starts, which is also how everything that failed is tried again
+    private volatile TaskCompletionSource _nextSync = NewSignal();
 
     // createExecutor gives the executor of one installation (its id and the name of its plugin) in the mode execution
     public PluginRuntime(DaraApi api, PluginFileStore files, PluginExecutionMode execution, Func<Guid, string, IPluginExecutor> createExecutor,
-        Action<DaraClientEvent> raise, ILogger<PluginRuntime> logger)
+        Action<DaraClientEvent> raise, TimeProvider timeProvider, ILogger<PluginRuntime> logger)
     {
         _api = api;
         _files = files;
         _execution = execution;
         _createExecutor = createExecutor;
         _raise = raise;
+        _timeProvider = timeProvider;
         _logger = logger;
         _sync = new CoalescingWork(SyncAsync, OnSyncFailed, _stop.Token);
-        _retry = new RetryTimer(_sync.Request);
+        _retry = new RetryTimer(_sync.Request, timeProvider);
     }
 
     public IReadOnlyList<InstallationView> Installations => _installations.Select(i => i.View).ToList();
@@ -94,19 +100,25 @@ internal sealed class PluginRuntime : IAsyncDisposable
     }
 
     // waits until this installation has what the manifest says now, whatever the others do; an installation the manifest
-    // does not have needs no wait
+    // does not have needs no wait. Without the methods of its confirmed release it also waits while something that failed
+    // is to be tried again: a manifest that could not be read, a file that could not be fetched or loaded
     public async Task WhenSettledAsync(Guid installationId, CancellationToken cancellationToken = default)
     {
         while (true)
         {
+            var nextSync = _nextSync.Task;
             await _sync.WhenIdleAsync(cancellationToken);
-            if (Find(installationId) is not { } installation)
+            var installation = Find(installationId);
+            if (installation != null)
+                await installation.Work.WhenIdleAsync(cancellationToken);
+
+            // a confirmation asks for the manifest again before the work ends
+            if (!_sync.IsIdle || installation is { Work.IsIdle: false })
+                continue;
+            if (installation is { Functions.Count: > 0 } || _isRead && installation?.RetryCause is null)
                 return;
 
-            await installation.Work.WhenIdleAsync(cancellationToken);
-            // a confirmation asks for the manifest again before the work ends
-            if (_sync.IsIdle && installation.Work.IsIdle)
-                return;
+            await nextSync.WaitAsync(cancellationToken);
         }
     }
 
@@ -133,6 +145,7 @@ internal sealed class PluginRuntime : IAsyncDisposable
         {
             var installations = _installations;
             _installations = [];
+            _isRead = false;
             _retry.Stop();
             await Task.WhenAll(installations.Select(RetireAsync));
             await _retired;
@@ -150,6 +163,11 @@ internal sealed class PluginRuntime : IAsyncDisposable
         await ClearAsync();
         await _retry.DisposeAsync();
         _stop.Dispose();
+    }
+
+    private static TaskCompletionSource NewSignal()
+    {
+        return new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
     private Installation? Find(Guid installationId)
@@ -172,11 +190,14 @@ internal sealed class PluginRuntime : IAsyncDisposable
         await _work.WaitAsync(cancellationToken);
         try
         {
+            Interlocked.Exchange(ref _nextSync, NewSignal()).TrySetResult();
             await SyncManifestAsync(cancellationToken);
+            _isRead = true;
             _retry.Stop();
         }
         catch (Exception e) when (!cancellationToken.IsCancellationRequested)
         {
+            _isRead = false;
             // without a session the next sign-in synchronizes anyway
             if (e is DaraApiException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden })
                 _retry.Stop();
@@ -241,7 +262,8 @@ internal sealed class PluginRuntime : IAsyncDisposable
     private Installation CreateInstallation(ManifestEntryResponse entry)
     {
         return new Installation(entry, _createExecutor(entry.PluginInstallationId, entry.PluginName),
-            View(entry, InstallationLoadState.Installing, null, []), WorkAsync, OnSyncFailed, _sync.Request, _stop.Token);
+            View(entry, InstallationLoadState.Installing, null, []), WorkAsync, OnSyncFailed,
+            new RetryTimer(_sync.Request, _timeProvider), _stop.Token);
     }
 
     // one work of an installation: its entry of the manifest, then what the app sees of it
@@ -326,11 +348,7 @@ internal sealed class PluginRuntime : IAsyncDisposable
                 foreach (var method in entry.Methods.Where(m => !problems.ContainsKey(m.MethodKey)))
                 {
                     names.Add(method.MethodKey);
-                    functions[method.MethodKey] = new LoadedFunction(entry.PluginInstallationId, method.MethodKey,
-                        entry.PluginName, method.TypeFullName, method.MethodName,
-                        method.DefaultValues.ToDictionary(v => v.ParameterName, v => v.ValueJson, StringComparer.Ordinal),
-                        method.FixedValues.ToDictionary(v => v.ParameterName, v => v.ValueJson, StringComparer.Ordinal),
-                        installation.Executor);
+                    functions[method.MethodKey] = new LoadedFunction(method.MethodKey, installation.Executor);
                 }
 
                 if (problems.Count > 0)
@@ -534,7 +552,7 @@ internal sealed class PluginRuntime : IAsyncDisposable
         private volatile FrozenDictionary<string, LoadedFunction> _functions = FrozenDictionary<string, LoadedFunction>.Empty;
 
         public Installation(ManifestEntryResponse entry, IPluginExecutor executor, InstallationView view,
-            Func<Installation, CancellationToken, Task> work, Action<Exception> onError, Action retry, CancellationToken stop)
+            Func<Installation, CancellationToken, Task> work, Action<Exception> onError, RetryTimer retry, CancellationToken stop)
         {
             _entry = entry;
             _view = view;
@@ -542,7 +560,7 @@ internal sealed class PluginRuntime : IAsyncDisposable
             Executor = executor;
             _stop = CancellationTokenSource.CreateLinkedTokenSource(stop);
             Work = new CoalescingWork(cancellationToken => work(this, cancellationToken), onError, _stop.Token);
-            Retry = new RetryTimer(retry);
+            Retry = retry;
         }
 
         public Guid Id { get; }

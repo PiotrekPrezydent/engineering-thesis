@@ -7,6 +7,7 @@ using Dara.Clients.Sdk.Plugins.Execution.Isolated;
 using Dara.Clients.Sdk.Plugins.Files;
 using Dara.Contracts.Plugins.Responses;
 using Dara.Modules.Plugins.IntegrationTests;
+using Dara.Testing;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Dara.Clients.Sdk.UnitTests.Plugins;
@@ -26,10 +27,12 @@ public sealed class IsolatedPluginExecutorTests : IAsyncDisposable
 
             public void Crash() => Environment.Exit(7);
 
-            public async Task Shine(string started, CancellationToken cancellationToken)
+            public async Task<int> Shine(string started, CancellationToken cancellationToken)
             {
                 File.WriteAllText(started, "");
-                await Task.Delay(Timeout.Infinite, cancellationToken);
+                while (File.Exists(started))
+                    await Task.Delay(10, cancellationToken);
+                return Environment.ProcessId;
             }
         }
         """;
@@ -116,6 +119,47 @@ public sealed class IsolatedPluginExecutorTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task CallThatRunsEndsInTheOldProcessWhileTheNewOneTakesTheNextCalls()
+    {
+        await _executor.LoadAsync(Release("lamp", Source), Token);
+        var old = await ProcessOfTheNextCallAsync();
+        var (call, started) = await ShineAsync(Token);
+
+        await _executor.LoadAsync(Release("lamp-2", Source + "public class Second { }"), Token);
+        Assert.NotEqual(old, await ProcessOfTheNextCallAsync());
+        File.Delete(started);
+
+        Assert.Equal(old, ProcessOf(await call));
+        await Eventually.WaitUntilAsync(() => !IsRunning(old), "the end of the old process");
+    }
+
+    [Fact]
+    public async Task UnloadStopsAnOldProcessWithItsCall()
+    {
+        await _executor.LoadAsync(Release("lamp", Source), Token);
+        var old = await ProcessOfTheNextCallAsync();
+        var (call, _) = await ShineAsync(Token);
+        await _executor.LoadAsync(Release("lamp-2", Source + "public class Second { }"), Token);
+
+        await _executor.UnloadAsync();
+
+        Assert.False((await call).Succeeded);
+        Assert.False(IsRunning(old));
+    }
+
+    // an antivirus or a full memory may stop it, and the next try can pass
+    [Fact]
+    public async Task ProcessThatDoesNotStartIsNoFaultOfTheRelease()
+    {
+        await using var executor = new IsolatedPluginExecutor(InstallationId, "Lamp", [Path.Combine(_folder.Path, "missing.exe")], _folder.Path,
+            null, _ => { }, NullLogger.Instance);
+
+        var failure = await Assert.ThrowsAnyAsync<Exception>(() => executor.LoadAsync(Release("lamp", Source), Token));
+
+        Assert.True(LoadFailure.IsTransient(failure), failure.ToString());
+    }
+
+    [Fact]
     public async Task ReleaseThatCannotLoadLeavesTheOldOneWorking()
     {
         await _executor.LoadAsync(Release("lamp", Source), Token);
@@ -131,15 +175,12 @@ public sealed class IsolatedPluginExecutorTests : IAsyncDisposable
     {
         await _executor.LoadAsync(Release("lamp", Source), Token);
         var process = await ProcessOfTheNextCallAsync();
-        var started = Path.Combine(_folder.Path, "started");
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
 
-        var call = CallAsync("Shine", JsonSerializer.Serialize(new { started }), cancel.Token);
-        while (!File.Exists(started))
-            await Task.Delay(20, Token);
+        var (call, _) = await ShineAsync(cancel.Token);
         await cancel.CancelAsync();
 
-        Assert.False((await call.WaitAsync(TimeSpan.FromSeconds(30), Token)).Succeeded);
+        Assert.False((await call).Succeeded);
         Assert.Equal(process, await ProcessOfTheNextCallAsync());
     }
 
@@ -173,13 +214,22 @@ public sealed class IsolatedPluginExecutorTests : IAsyncDisposable
 
     private Task<FunctionOutcome> CallAsync(string method, string arguments = "{}", CancellationToken? cancellation = null)
     {
-        return _executor.InvokeAsync(new FunctionInvocation(Guid.NewGuid(), InstallationId, method, "Lamp", method, arguments),
-            cancellation ?? Token);
+        return _executor.InvokeAsync(new FunctionInvocation(Guid.NewGuid(), method, arguments), cancellation ?? Token);
     }
 
-    private async Task<int> ProcessOfTheNextCallAsync()
+    // a call that runs until its file is deleted
+    private async Task<(Task<FunctionOutcome> Call, string Started)> ShineAsync(CancellationToken cancellation)
     {
-        var outcome = await CallAsync("ProcessId");
+        var started = Path.Combine(_folder.Path, "started");
+        var call = CallAsync("Shine", JsonSerializer.Serialize(new { started }), cancellation);
+        await Eventually.WaitUntilAsync(() => File.Exists(started), "the start of the method");
+        return (call.WaitAsync(Eventually.Timeout, Token), started);
+    }
+
+    private async Task<int> ProcessOfTheNextCallAsync() => ProcessOf(await CallAsync("ProcessId"));
+
+    private static int ProcessOf(FunctionOutcome outcome)
+    {
         Assert.True(outcome.Succeeded, outcome.Error);
         return JsonSerializer.Deserialize<int>(outcome.ResultJson!);
     }

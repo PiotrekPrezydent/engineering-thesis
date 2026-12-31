@@ -11,11 +11,25 @@ public class FileClientStateStoreTests
     {
         using var folder = new TemporaryFolder();
         var store = new FileClientStateStore(folder.Path);
-        var state = new ClientState(Guid.NewGuid(), Guid.NewGuid(), "refresh-1");
+        var state = new ClientState(Guid.NewGuid(), Guid.NewGuid(), "refresh-1", new Uri("https://dara.test"));
 
         await store.SaveAsync(state, Token);
 
         Assert.Equal(state, await new FileClientStateStore(folder.Path).LoadAsync(Token));
+    }
+
+    [Fact]
+    public async Task StateOfAnOlderClientHasNoServer()
+    {
+        using var folder = new TemporaryFolder();
+        var store = new FileClientStateStore(folder.Path);
+        await File.WriteAllTextAsync(store.FilePath,
+            """{ "userId": "00000000-0000-0000-0000-000000000001", "clientId": "00000000-0000-0000-0000-000000000002", "refreshToken": "x" }""", Token);
+
+        var state = await store.LoadAsync(Token);
+
+        Assert.Equal("x", state!.RefreshToken);
+        Assert.Null(state.ServerUrl);
     }
 
     [Fact]
