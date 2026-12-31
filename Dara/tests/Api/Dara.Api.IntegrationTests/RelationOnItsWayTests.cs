@@ -79,8 +79,15 @@ public class RelationOnItsWayTests
         {
             _ = Task.Run(async () =>
             {
-                await work();
-                callback(state);
+                try
+                {
+                    await work();
+                }
+                finally
+                {
+                    // also after a failure, or the wait would never end
+                    callback(state);
+                }
             });
             return base.CreateTimer(_ => { }, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         }

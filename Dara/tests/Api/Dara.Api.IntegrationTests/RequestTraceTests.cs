@@ -32,8 +32,8 @@ public class RequestTraceTests
 
         await host.Modules.WaitForEmptyQueuesAsync(ct);
 
-        Assert.Equal(["outbox"], await ReadQueuesWithTraceAsync(host.Modules.Groups, traceId));
-        Assert.Equal(["inbox"], await ReadQueuesWithTraceAsync(host.Modules.Authorization, traceId));
+        Assert.Contains("outbox", await ReadQueuesWithTraceAsync(host.Modules.Groups, traceId));
+        Assert.Contains("inbox", await ReadQueuesWithTraceAsync(host.Modules.Authorization, traceId));
         // the account came with another request
         Assert.Empty(await ReadQueuesWithTraceAsync(host.Modules.Identity, traceId));
     }

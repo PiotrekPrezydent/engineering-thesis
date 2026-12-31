@@ -111,6 +111,22 @@ public class AgentRunTests(AgentRunHost fixture) : IClassFixture<AgentRunHost>
             lamp.Caller.PostAsync(ToolCallRoutes.Result(call.ToolCallId), new ReportToolCallResultRequest(succeeded, result, error));
     }
 
+    [Fact]
+    public async Task RefusedCallEndsTheRunWithTheReasonOfTheDevice()
+    {
+        var team = await Team.CreateAsync(fixture.Host, "refusal");
+        var lamp = await team.AddDeviceAsync(team.Author, "Lamp");
+        await using var lampOnline = await HubListener.ConnectAsync(lamp.Caller);
+        await team.ApproveAsync(await team.PlanAsync("Lamp_Randomizer_FlipCoin {}", "answer: done"));
+        var call = await team.WaitForCallAsync(lamp);
+
+        (await lamp.Caller.PostAsync(ToolCallRoutes.Reject(call.ToolCallId), new RejectToolCallRequest("the plugin is switched off"))).ShouldBe(204);
+
+        var run = await team.WaitForRunAsync(call.AgentRunId, AgentRunStatuses.Failed);
+        var step = Assert.Single(run.Steps);
+        Assert.Equal((PlanStepStatuses.Failed, "the plugin is switched off"), (step.Status, step.FailureReason));
+    }
+
     // the author follows the whole run, a participant its start and end and its own calls, another member the messages
     // of the group, a stranger nothing
     [Fact]

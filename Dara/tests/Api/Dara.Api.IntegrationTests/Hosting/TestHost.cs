@@ -112,6 +112,9 @@ public sealed class TestHost : IAsyncDisposable
         ["ConnectionStrings:Plugins"] = "",
         ["ConnectionStrings:Authorization"] = "",
         ["Jwt:SigningKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48)),
+        // a call that waits and the tokens of the shared world live as long as a run of all the tests, also a slow one
+        ["Jwt:AccessTokenLifetime"] = "12:00:00",
+        ["Modules:Groups:ToolCalls:ResultTimeout"] = "12:00:00",
         ["Modules:Groups:ApiKeyProtection:Key"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
         // the tests make many accounts, the real number only slows them down
         ["Modules:Identity:PasswordHashIterations"] = "1000",

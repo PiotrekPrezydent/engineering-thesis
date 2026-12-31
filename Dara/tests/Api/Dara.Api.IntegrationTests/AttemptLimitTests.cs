@@ -117,6 +117,18 @@ public class AttemptLimitTests
         string AddressOf(int attempt) => isNetwork ? $"{caller}{attempt + 1:x}" : attempt % 2 == 0 ? caller : $"::ffff:{caller}";
     }
 
+    // without a proxy the header is only a text of the caller
+    [Fact]
+    public async Task AddressInAHeaderGivesNoNewAttempts()
+    {
+        await using var host = await TestHost.StartWithAttemptLimitsAsync(TestContext.Current.CancellationToken);
+
+        for (var attempt = 0; attempt < Limit; attempt++)
+            (await RegisterAsync(host, $"203.0.113.{attempt}")).ShouldBe(401, "invalid_registration_code");
+
+        ShouldBeTooMany(await RegisterAsync(host, "198.51.100.1"));
+    }
+
     [Fact]
     public async Task JoinCodesAreCountedForTheWholeAccount()
     {

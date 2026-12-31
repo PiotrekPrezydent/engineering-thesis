@@ -1,4 +1,6 @@
 using Dara.Api.IntegrationTests.Hosting;
+using Dara.Contracts.Authorization.Requests;
+using Dara.Contracts.Authorization.Routes;
 using Dara.Contracts.Groups.Requests;
 using Dara.Contracts.Groups.Responses;
 using Dara.Contracts.Groups.Routes;
@@ -7,6 +9,8 @@ using Dara.Contracts.Identity.Requests;
 using Dara.Contracts.Identity.Responses;
 using Dara.Contracts.Identity.Routes;
 using Dara.Contracts.Notifications;
+using Dara.Contracts.Plugins.Requests;
+using Dara.Contracts.Plugins.Routes;
 using Microsoft.AspNetCore.Http.Connections;
 
 namespace Dara.Api.IntegrationTests;
@@ -68,6 +72,38 @@ public class HubTests(World world)
         await foreign.WaitForAsync(new ClientRenamedNotification(otherPhone.Id, "Theirs"));
 
         Assert.DoesNotContain(new ClientRenamedNotification(phone.Id, "Mine"), foreign.Signals);
+    }
+
+    [Fact]
+    public async Task GrantedAndRevokedAccessReachesEveryDeviceOfItsAccountOnly()
+    {
+        var owner = await world.Host.RegisterAccountAsync("hub-owner");
+        var reader = await world.Host.RegisterAccountAsync("hub-reader");
+        var phone = await world.Host.RegisterDeviceAsync(reader, "Phone");
+        var serverId = (await owner.Panel.CreateAsync<CreatedResponse>(StorageServerRoutes.StorageServers,
+            new RegisterStorageServerRequest("Files", MemoryFileStorage.TypeName, "http://hub-owner.example.test", null))).Id;
+        await world.Host.Modules.WaitForEmptyQueuesAsync(TestContext.Current.CancellationToken);
+        await using var ownerOnline = await HubListener.ConnectAsync(owner.Panel);
+        await using var panelOnline = await HubListener.ConnectAsync(reader.Panel);
+        await using var phoneOnline = await HubListener.ConnectAsync(phone.Caller);
+
+        var relation = new GrantRelationRequest("storage_server", serverId, "reader", "user", reader.Id);
+        (await owner.Panel.PostAsync(AuthorizationRoutes.Relations, relation)).ShouldBe(204);
+        await world.Host.Modules.WaitForEmptyQueuesAsync(TestContext.Current.CancellationToken);
+        (await owner.Panel.DeleteAsync(AuthorizationRoutes.RevokeRelation("storage_server", serverId, "reader", "user", reader.Id))).ShouldBe(204);
+        await world.Host.Modules.WaitForEmptyQueuesAsync(TestContext.Current.CancellationToken);
+
+        // signals keep their order, so a later one of its own ends the wait of everybody
+        foreach (var (caller, listener) in new[] { (owner.Panel, ownerOnline), (reader.Panel, panelOnline), (phone.Caller, phoneOnline) })
+        {
+            var last = await caller.CreateAsync<CreateGroupResponse>(GroupRoutes.Groups, new CreateGroupRequest("Last"));
+            await listener.WaitForAsync(new GroupCreatedNotification(last.GroupId, "Last"));
+        }
+
+        object[] changes = [new AccessChangedNotification("storage_server", serverId), new AccessChangedNotification("storage_server", serverId)];
+        Assert.Equal(changes, phoneOnline.Signals.OfType<AccessChangedNotification>());
+        Assert.Equal(changes, panelOnline.Signals.OfType<AccessChangedNotification>());
+        Assert.Empty(ownerOnline.Signals.OfType<AccessChangedNotification>());
     }
 
     // addresses end up in logs of servers and proxies, so a token in one opens nothing

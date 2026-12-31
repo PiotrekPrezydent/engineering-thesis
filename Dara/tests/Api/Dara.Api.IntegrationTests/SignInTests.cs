@@ -1,11 +1,19 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using Dara.Api.Authentication;
 using Dara.Api.IntegrationTests.Hosting;
+using Dara.Contracts.Groups.Requests;
+using Dara.Contracts.Groups.Responses;
 using Dara.Contracts.Groups.Routes;
 using Dara.Contracts.Identity.Requests;
 using Dara.Contracts.Identity.Responses;
 using Dara.Contracts.Identity.Routes;
 using Dara.Contracts.Identity.Values;
+using Dara.Contracts.Notifications;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
 
 namespace Dara.Api.IntegrationTests;
 
@@ -110,6 +118,26 @@ public class SignInTests(World world)
         static string Encode(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
     }
 
+    // signed with the key of the host, so only the named value can be the reason
+    [Theory]
+    [InlineData(null, null, 200)]
+    [InlineData("exp", -1, 401)]
+    [InlineData("iss", "another server", 401)]
+    [InlineData("aud", "another application", 401)]
+    public async Task TokenOfTheHostWorksOnlyInItsTimeAndForThisApplication(string? claim, object? value, int status)
+    {
+        var claims = new JsonWebToken(world.CarolsPhone.Tokens.AccessToken).Claims.ToDictionary(c => c.Type, c => (object)c.Value);
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        (claims["nbf"], claims["iat"], claims["exp"]) = (now - 60, now - 60, now + 60);
+        if (claim is not null)
+            claims[claim] = value is int seconds ? now + seconds : value!;
+
+        var token = new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(JsonSerializer.Serialize(claims),
+            new SigningCredentials(world.Host.Services.GetRequiredService<JwtOptions>().CreateSigningKey(), SecurityAlgorithms.HmacSha256));
+
+        (await (world.Host.Anonymous with { Token = token }).GetAsync(ClientRoutes.Me)).ShouldBe(status);
+    }
+
     [Fact]
     public async Task SignOutEndsOneBrowserOfTheAccount()
     {
@@ -124,7 +152,7 @@ public class SignInTests(World world)
         (await account.Panel.GetAsync(ClientRoutes.Me)).ShouldBe(401);
         await hub.WaitUntilClosedAsync();
         (await other.GetAsync(ClientRoutes.Me)).ShouldBe(200);
-        Assert.True(otherHub.IsOpen);
+        await ShouldStillHearAsync(otherHub, other);
     }
 
     // its access token works until it expires, but there will be no next one
@@ -167,8 +195,15 @@ public class SignInTests(World world)
         await otherHub.WaitUntilClosedAsync();
         await actingHub.WaitUntilClosedAsync();
         (await account.Panel.GetAsync(ClientRoutes.Me)).ShouldBe(200);
-        Assert.True(hub.IsOpen);
-        Assert.True(phoneHub.IsOpen);
+        await ShouldStillHearAsync(hub, account.Panel);
+        await ShouldStillHearAsync(phoneHub, phone.Caller);
+    }
+
+    // a signal proves it: a connection that is just being closed still looks open
+    private static async Task ShouldStillHearAsync(HubListener hub, Caller caller)
+    {
+        var group = await caller.CreateAsync<CreateGroupResponse>(GroupRoutes.Groups, new CreateGroupRequest("Still here"));
+        await hub.WaitForAsync(new GroupCreatedNotification(group.GroupId, "Still here"));
     }
 
     private Task<Answer> RefreshAsync(string token) => world.Host.Anonymous.PostAsync(AuthRoutes.Refresh, new RefreshSessionRequest(token));
