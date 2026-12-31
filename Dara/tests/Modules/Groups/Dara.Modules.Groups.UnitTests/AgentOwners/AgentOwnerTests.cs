@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Dara.Modules.Groups.Domain.AgentOwners;
 using Dara.Modules.Groups.Domain.AgentOwners.Events;
 using Dara.Modules.Groups.Domain.AgentOwners.Rules;
@@ -17,7 +18,7 @@ public class AgentOwnerTests
     public static TheoryData<string?> WrongProviders => [(string?)null, "", "   ", new string('a', 51)];
 
     private AgentConfiguration AddConfiguration(string name = "home", string provider = "google", string model = "gemini", ApiKeyId? apiKeyId = null,
-        string? systemPrompt = null) => _owner.AddConfiguration(name, provider, model, apiKeyId, null, systemPrompt);
+        string? systemPrompt = null, Uri? endpoint = null) => _owner.AddConfiguration(name, provider, model, apiKeyId, endpoint, systemPrompt);
 
     [Theory]
     [MemberData(nameof(WrongNames))]
@@ -158,6 +159,45 @@ public class AgentOwnerTests
         Assert.Null(_owner.TakeSnapshot(configuration.Id));
         var removed = Assert.IsType<AgentConfigurationRemovedDomainEvent>(Assert.Single(_owner.DomainEvents));
         Assert.Equal((_owner.Id, configuration.Id), (removed.UserId, removed.AgentConfigurationId));
+    }
+
+    [Theory]
+    [InlineData("http://localhost:11434/v1")]
+    [InlineData("https://models.example.com:8443/api/")]
+    public void EndpointIsAnAbsoluteHttpAddress(string endpoint)
+    {
+        Assert.Equal(new Uri(endpoint), AddConfiguration(endpoint: new Uri(endpoint)).Endpoint);
+    }
+
+    [Theory]
+    [InlineData("/v1")]
+    [InlineData("ftp://models.example.com")]
+    [InlineData("file:///c:/models")]
+    public void EndpointMustBeAnAbsoluteHttpOrHttpsAddress(string endpoint)
+    {
+        AssertBroken<EndpointMustBeAbsoluteHttpUriRule>(() => AddConfiguration(endpoint: new Uri(endpoint, UriKind.RelativeOrAbsolute)));
+        Assert.Empty(_owner.Configurations);
+    }
+
+    [Fact]
+    public void EndpointCanBeClearedForACloudProvider()
+    {
+        var configuration = AddConfiguration(provider: "openai", endpoint: new Uri("http://localhost:11434"));
+
+        _owner.ChangeConfiguration(configuration.Id, "cloud", "google", "gemini-2.5-flash", null, null, null);
+
+        Assert.Null(configuration.Endpoint);
+    }
+
+    [Fact]
+    public void ApiKeyStaysOutOfTheSnapshot()
+    {
+        var key = _owner.AddApiKey(new ApiKeyId(Guid.NewGuid()), "my key", "google", Secret);
+
+        var snapshot = _owner.TakeSnapshot(AddConfiguration(apiKeyId: key.Id).Id)!;
+
+        Assert.Equal(key.Id, snapshot.ApiKeyId);
+        Assert.DoesNotContain(Secret.CipherText, JsonSerializer.Serialize(snapshot));
     }
 
     [Fact]

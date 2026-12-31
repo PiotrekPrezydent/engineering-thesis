@@ -26,13 +26,15 @@ public class TypeDescriptionAcceptsTests
         Assert.True(type.Accepts(type));
     }
 
-    [Fact]
-    public void NullableAcceptsNonNullableButNotTheOtherWay()
+    [Theory]
+    [MemberData(nameof(Samples))]
+    public void NullableAcceptsNonNullableButNotTheOtherWay(TypeDescriptor type)
     {
-        var nullable = Text with { IsNullable = true };
+        var nullable = type with { IsNullable = true };
+        var never = type with { IsNullable = false };
 
-        Assert.True(nullable.Accepts(Text));
-        Assert.False(Text.Accepts(nullable));
+        Assert.True(nullable.Accepts(never));
+        Assert.False(never.Accepts(nullable));
     }
 
     [Fact]

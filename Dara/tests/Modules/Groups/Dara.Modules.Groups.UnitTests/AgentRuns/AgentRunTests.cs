@@ -70,6 +70,17 @@ public class AgentRunTests
             group.StartAgentRun(message, laptop.Member, _samples.AgentOwner.TakeSnapshot(_samples.Configuration.Id), [], 0, Now));
     }
 
+    [Fact]
+    public void AuthorHasAtMostThreePromptsBeingPlanned()
+    {
+        var message = _samples.Prompt("ping");
+        AgentRun Start(int plannedRuns) => _samples.Group.StartAgentRun(message, _samples.PhoneClient.Member,
+            _samples.AgentOwner.TakeSnapshot(_samples.Configuration.Id), [_samples.PhoneClient.Snapshot], plannedRuns, Now);
+
+        AssertBroken<AuthorMustNotHaveTooManyPlannedRunsRule>(() => Start(3));
+        Assert.Equal(AgentRunStatus.PlanGenerating, Start(2).Status);
+    }
+
     // the prompt was sent while the author was still a member
     [Fact]
     public void AuthorWhoLeftTheGroupStartsNoRun()

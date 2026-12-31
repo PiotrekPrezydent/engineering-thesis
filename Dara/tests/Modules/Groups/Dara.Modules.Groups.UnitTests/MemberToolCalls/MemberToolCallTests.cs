@@ -58,6 +58,17 @@ public class MemberToolCallTests
     }
 
     [Fact]
+    public void DeviceThatIsGoneFromTheGroupCannotAnswer()
+    {
+        var call = NewCall();
+
+        AssertBroken<ExecutorMustBeInGroupRule>(() => call.Complete(Phone, [new MemberId(Guid.NewGuid())], "\"done\"", Now));
+        AssertBroken<ExecutorMustBeInGroupRule>(() => call.Fail(Phone, [], "broken", Now));
+
+        Assert.True(call.IsWaiting);
+    }
+
+    [Fact]
     public void FailureKeepsItsReasonAndNoResult()
     {
         var call = NewCall();

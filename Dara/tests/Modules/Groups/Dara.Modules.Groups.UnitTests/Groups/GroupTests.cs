@@ -1,6 +1,4 @@
-using System.Text.Json;
 using Dara.Modules.Groups.Domain.AgentOwners;
-using Dara.Modules.Groups.Domain.AgentOwners.Rules;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.GroupMessages.Authors;
 using Dara.Modules.Groups.Domain.GroupMessages.Contents;
@@ -25,8 +23,8 @@ public class GroupTests
         _agentOwner = AgentOwner.Create(_owner.Member.UserId!);
     }
 
-    private AgentConfiguration AddConfiguration(Uri? endpoint = null)
-        => _agentOwner.AddConfiguration("local", "openai", "llama", null, endpoint, null);
+    private AgentConfiguration AddConfiguration()
+        => _agentOwner.AddConfiguration("local", "openai", "llama", null, null, null);
 
     [Fact]
     public void NewGroupHasItsNameItsOwnerAsMemberAndNoAgent()
@@ -141,6 +139,30 @@ public class GroupTests
         var changed = Assert.Single(group.DomainEvents.OfType<GroupOwnerChangedDomainEvent>());
         Assert.Equal((_owner.Id, successor.Id), (changed.PreviousOwnerId, changed.OwnerId));
         Assert.Equal([_owner.Id, _member.Id, successor.Id], changed.MemberIds);
+    }
+
+    // the panel of the account may be revoked too before the command comes
+    [Fact]
+    public void RevokedSuccessorDoesNotGetTheGroup()
+    {
+        var successor = Client("Panel");
+        successor.Member.MarkRevoked(_member.Id);
+        var group = GroupOf(_owner, _member);
+
+        AssertBroken<RevokedMemberCannotJoinRule>(() => group.HandOver(_owner.Id, successor.Member));
+
+        Assert.Equal(_owner.Id, group.OwnerId);
+        Assert.Equal([_owner.Id, _member.Id], group.MemberIds);
+    }
+
+    [Fact]
+    public void OwnerCannotBeRemoved()
+    {
+        var group = GroupOf(_owner, _member);
+
+        AssertBroken<OwnerCannotBeRemovedRule>(() => group.RemoveMember(_owner.Id, _owner.Id));
+
+        Assert.Equal([_owner.Id, _member.Id], group.MemberIds);
     }
 
     [Fact]
@@ -284,34 +306,6 @@ public class GroupTests
         Assert.Null(group.AgentConfigurationId);
     }
 
-    [Theory]
-    [InlineData("http://localhost:11434/v1")]
-    [InlineData("https://models.example.com:8443/api/")]
-    public void EndpointIsAnAbsoluteHttpAddress(string endpoint)
-    {
-        Assert.Equal(new Uri(endpoint), AddConfiguration(new Uri(endpoint)).Endpoint);
-    }
-
-    [Fact]
-    public void EndpointCanBeClearedForACloudProvider()
-    {
-        var configuration = AddConfiguration(new Uri("http://localhost:11434"));
-
-        _agentOwner.ChangeConfiguration(configuration.Id, "cloud", "google", "gemini-2.5-flash", null, null, null);
-
-        Assert.Null(configuration.Endpoint);
-    }
-
-    [Theory]
-    [InlineData("/v1")]
-    [InlineData("ftp://models.example.com")]
-    [InlineData("file:///c:/models")]
-    public void EndpointMustBeAnAbsoluteHttpOrHttpsAddress(string endpoint)
-    {
-        AssertBroken<EndpointMustBeAbsoluteHttpUriRule>(() => AddConfiguration(new Uri(endpoint, UriKind.RelativeOrAbsolute)));
-        Assert.Empty(_agentOwner.Configurations);
-    }
-
     [Fact]
     public void TextInTheAgentChannelIsAPromptAndNeedsAnAgent()
     {
@@ -332,15 +326,12 @@ public class GroupTests
     }
 
     [Fact]
-    public void ApiKeyStaysOutOfTheSnapshot()
+    public void MessageHasAtMostFourThousandCharacters()
     {
-        var apiKey = _agentOwner.AddApiKey(new ApiKeyId(Guid.NewGuid()), "my key", "google", new EncryptedApiKey("secret-key"));
-        var configuration = _agentOwner.AddConfiguration("cloud", "google", "gemini-2.5-flash", apiKey.Id, null, null);
+        var group = GroupOf(_owner);
 
-        var snapshot = _agentOwner.TakeSnapshot(configuration.Id)!;
-
-        Assert.Equal(apiKey.Id, snapshot.ApiKeyId);
-        Assert.DoesNotContain("secret-key", JsonSerializer.Serialize(snapshot));
+        Assert.Equal(new TextContent(new string('a', 4000)), group.SendMessage(_owner.Member, MessageChannel.Chat, new string('a', 4000), Now).Content);
+        AssertBroken<MessageTextMustNotBeTooLongRule>(() => group.SendMessage(_owner.Member, MessageChannel.Chat, new string('a', 4001), Now));
     }
 
     [Theory]
