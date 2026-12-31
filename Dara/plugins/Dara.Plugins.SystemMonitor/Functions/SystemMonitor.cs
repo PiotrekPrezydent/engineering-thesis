@@ -113,7 +113,7 @@ public class SystemMonitor
         }
         else
         {
-            var start = oldest is null ? "start time unknown" : $"oldest started {oldest.Value.ToString("HH:mm", CultureInfo.InvariantCulture)}";
+            var start = oldest is null ? "start time unknown" : $"oldest started {oldest.Value.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)}";
             result = $"{wanted} runs: {count} {(count == 1 ? "process" : "processes")}, {(memory / Mb).ToString("F0", CultureInfo.InvariantCulture)} MB, {start}";
         }
 

@@ -9,7 +9,7 @@ internal sealed class HostAllowList
     public HostAllowList(string hosts)
     {
         _hosts = hosts.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-            .Select(host => host.ToLowerInvariant())
+            .Select(Normalize)
             .ToList();
     }
 
@@ -19,9 +19,15 @@ internal sealed class HostAllowList
         if (!address.IsAbsoluteUri || (address.Scheme != Uri.UriSchemeHttp && address.Scheme != Uri.UriSchemeHttps))
             throw new InvalidOperationException($"{address} is not an http or https address");
 
-        var host = address.Host.ToLowerInvariant();
+        var host = Normalize(address.Host);
         if (!_hosts.Any(allowed => Allows(allowed, host)))
             throw new InvalidOperationException($"the host {host} is not allowed on this device");
+    }
+
+    // an address puts IPv6 in brackets
+    private static string Normalize(string host)
+    {
+        return host.Trim('[', ']').ToLowerInvariant();
     }
 
     private static bool Allows(string allowed, string host)

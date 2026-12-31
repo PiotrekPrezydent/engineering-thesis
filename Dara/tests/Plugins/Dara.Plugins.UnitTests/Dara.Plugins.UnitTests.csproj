@@ -13,11 +13,23 @@
         <Using Include="Xunit" />
     </ItemGroup>
 
-    <!-- the plugins that touch the device: files and what the computer opens or runs -->
+    <ItemGroup>
+        <ProjectReference Include="..\..\Dara.Testing\Dara.Testing.csproj" />
+    </ItemGroup>
+
+    <!-- the plugins that touch the device: files, what the computer opens or runs and the addresses it reads -->
     <ItemGroup>
         <ProjectReference Include="..\..\..\plugins\Dara.Plugins.Archive\Dara.Plugins.Archive.csproj" />
+        <ProjectReference Include="..\..\..\plugins\Dara.Plugins.Calculator\Dara.Plugins.Calculator.csproj" />
+        <ProjectReference Include="..\..\..\plugins\Dara.Plugins.Calendar\Dara.Plugins.Calendar.csproj" />
+        <ProjectReference Include="..\..\..\plugins\Dara.Plugins.Feeds\Dara.Plugins.Feeds.csproj" />
         <ProjectReference Include="..\..\..\plugins\Dara.Plugins.Files\Dara.Plugins.Files.csproj" />
+        <ProjectReference Include="..\..\..\plugins\Dara.Plugins.NetworkProbe\Dara.Plugins.NetworkProbe.csproj" />
+        <ProjectReference Include="..\..\..\plugins\Dara.Plugins.Notes\Dara.Plugins.Notes.csproj" />
         <ProjectReference Include="..\..\..\plugins\Dara.Plugins.RoomComputer\Dara.Plugins.RoomComputer.csproj" />
+        <ProjectReference Include="..\..\..\plugins\Dara.Plugins.Weather\Dara.Plugins.Weather.csproj" />
+        <ProjectReference Include="..\..\..\plugins\Dara.Plugins.WebReader\Dara.Plugins.WebReader.csproj" />
+        <ProjectReference Include="..\..\..\plugins\Dara.Plugins.Wikipedia\Dara.Plugins.Wikipedia.csproj" />
     </ItemGroup>
 
 </Project>

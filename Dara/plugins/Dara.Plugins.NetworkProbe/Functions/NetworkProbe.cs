@@ -171,7 +171,7 @@ public partial class NetworkProbe
             var page = await PluginHttp.GetLimitedStringAsync(
                 address, allowList, MaxPageKilobytes, TimeSpan.FromMilliseconds(timeoutMilliseconds), cancellationToken);
             var moved = page.Address.GetLeftPart(UriPartial.Path) == shown ? "" : $", address {page.Address.GetLeftPart(UriPartial.Path)}";
-            line = $"200 OK in {clock.ElapsedMilliseconds} ms{moved}";
+            line = $"{(int)page.Status} {Words(page.Status.ToString())} in {clock.ElapsedMilliseconds} ms{moved}";
         }
         catch (HttpRequestException e) when (e.StatusCode is { } status)
         {

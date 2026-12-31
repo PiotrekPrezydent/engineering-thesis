@@ -1,3 +1,4 @@
+using System.Reflection;
 using Dara.Plugins.RoomComputer.Guards;
 
 namespace Dara.Plugins.UnitTests;
@@ -46,6 +47,19 @@ public class RoomComputerTests
         Assert.Throws<InvalidOperationException>(() => computer.ScheduleShutdown(new TimeOnly(18, 0)));
         Assert.Throws<InvalidOperationException>(() => computer.CancelShutdown());
 
-        Assert.Contains("shutdown at 18:00", computer.ScheduleShutdown(new TimeOnly(18, 0), allowShutdown: true));
+        Assert.Contains("shutdown at 18:00", computer.ScheduleShutdown(new TimeOnly(18, 0), allowShutdown: true, simulate: true));
+    }
+
+    // read from the metadata: with another default a call would lock or turn off the computer that runs the tests
+    [Fact]
+    public void WithoutSettingsOfTheInstallationEveryFunctionOnlyReports()
+    {
+        var switches = typeof(RoomComputer.Functions.RoomComputer)
+            .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Select(m => m.GetParameters().Single(p => p.Name == "simulate"))
+            .ToList();
+
+        Assert.NotEmpty(switches);
+        Assert.All(switches, p => Assert.Equal(true, p.DefaultValue));
     }
 }

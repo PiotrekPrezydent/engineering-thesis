@@ -30,7 +30,7 @@ public class Notes
         var path = folder.ResolveFile(NoteFile.FileNameOf(note.Title));
         using (NotesLock.Take(folder.Root))
         {
-            if (NoteFile.Read(path) is { } existing)
+            if (Find(path, note.Title) is { } existing)
                 throw new IOException($"the note {existing.Title} already exists");
 
             Save(note, path, maxNoteKilobytes);
@@ -51,7 +51,7 @@ public class Notes
         var path = folder.ResolveFile(NoteFile.FileNameOf(checkedTitle));
         using (NotesLock.Take(folder.Root))
         {
-            var existing = NoteFile.Read(path);
+            var existing = Find(path, checkedTitle);
             var note = existing is null ? new NoteFile(checkedTitle, [], text) : existing with { Text = Join(existing.Text, text) };
             Save(note, path, maxNoteKilobytes);
             return existing is null ? $"created {note.Title}" : $"appended to {note.Title}";
@@ -60,8 +60,9 @@ public class Notes
 
     public string ReadNote([StringLength(MaxTitleLength, MinimumLength = 1)] string title, string notesFolder = "")
     {
-        var path = Folder(notesFolder).ResolveFile(NoteFile.FileNameOf(CheckTitle(title)));
-        var note = NoteFile.Read(path) ?? throw new FileNotFoundException($"there is no note {title}");
+        var checkedTitle = CheckTitle(title);
+        var path = Folder(notesFolder).ResolveFile(NoteFile.FileNameOf(checkedTitle));
+        var note = Find(path, checkedTitle) ?? throw new FileNotFoundException($"there is no note {title}");
         return note.Content;
     }
 
@@ -92,6 +93,16 @@ public class Notes
     private static SandboxFolder Folder(string notesFolder)
     {
         return new SandboxFolder(PluginDataFolder.Resolve(notesFolder, "Notes"));
+    }
+
+    // titles that differ only in signs share a file name, like C++ and C#: a note is never taken for the other one
+    private static NoteFile? Find(string path, string title)
+    {
+        var note = NoteFile.Read(path);
+        if (note is not null && !note.Title.Equals(title, StringComparison.OrdinalIgnoreCase))
+            throw new IOException($"{title} is too much like the title of the note {note.Title}, use that title or a more different one");
+
+        return note;
     }
 
     private static string CheckTitle(string title)

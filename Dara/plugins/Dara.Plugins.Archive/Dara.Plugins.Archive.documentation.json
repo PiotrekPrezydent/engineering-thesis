@@ -13,7 +13,7 @@
     },
     {
       "methodKey": "Archive.ExtractArchive",
-      "description": "Unpacks a zip file into a new folder of the working folder",
+      "description": "Unpacks a zip file into a folder of the working folder, never over an existing file",
       "parameters": [
         { "parameterName": "archiveName", "description": "Name of the zip file in the working folder", "isConfigurable": false, "isHidden": false },
         { "parameterName": "targetFolder", "description": "Folder to unpack into, relative to the working folder; no file in it may be replaced", "isConfigurable": false, "isHidden": false },

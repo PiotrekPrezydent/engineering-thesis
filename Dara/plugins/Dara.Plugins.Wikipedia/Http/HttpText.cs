@@ -1,4 +1,6 @@
+using System.Net;
+
 namespace Dara.Plugins.Wikipedia.Http;
 
-// the answer of an allowed host: the address after redirects, its media type, the text and whether it was cut
-internal sealed record HttpText(Uri Address, string? MediaType, string Text, bool Cut, TimeSpan Elapsed);
+// the answer of an allowed host: the address after redirects, the status, the media type, the text and whether it was cut
+internal sealed record HttpText(Uri Address, HttpStatusCode Status, string? MediaType, string Text, bool Cut, TimeSpan Elapsed);

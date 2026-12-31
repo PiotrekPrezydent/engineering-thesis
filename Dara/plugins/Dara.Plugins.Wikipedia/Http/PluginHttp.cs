@@ -55,7 +55,7 @@ internal static class PluginHttp
                     throw new HttpRequestException($"{current.Host} answered {(int)response.StatusCode} {response.ReasonPhrase}", null, response.StatusCode);
 
                 var (text, cut) = await ReadAsync(response.Content, maxKilobytes * 1024, limit.Token);
-                return new HttpText(current, response.Content.Headers.ContentType?.MediaType, text, cut, clock.Elapsed);
+                return new HttpText(current, response.StatusCode, response.Content.Headers.ContentType?.MediaType, text, cut, clock.Elapsed);
             }
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -86,9 +86,14 @@ internal static class PluginHttp
 
     private static System.Text.Encoding Charset(string? name)
     {
+        if (string.IsNullOrWhiteSpace(name))
+            return System.Text.Encoding.UTF8;
+
         try
         {
-            return string.IsNullOrWhiteSpace(name) ? System.Text.Encoding.UTF8 : System.Text.Encoding.GetEncoding(name.Trim('"', ' '));
+            // the code pages of older pages, like windows-1250, come only from their own provider
+            var charset = name.Trim('"', ' ');
+            return System.Text.CodePagesEncodingProvider.Instance.GetEncoding(charset) ?? System.Text.Encoding.GetEncoding(charset);
         }
         catch (ArgumentException)
         {

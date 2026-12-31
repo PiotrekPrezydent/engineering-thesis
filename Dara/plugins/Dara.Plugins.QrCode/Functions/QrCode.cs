@@ -26,7 +26,7 @@ public class QrCode
         [StringLength(270, MinimumLength = 1)] string text,
         ErrorCorrection errorCorrection = ErrorCorrection.Medium,
         bool useBlockCharacters = true,
-        bool invertColors = false)
+        bool invertColors = true)
     {
         var code = Encode(text, errorCorrection);
         Console.WriteLine(ConsoleQr.Render(code.Matrix, useBlockCharacters, invertColors));
@@ -51,7 +51,7 @@ public class QrCode
         return result;
     }
 
-    public string ShowWifiQrCode(bool useBlockCharacters = true, bool invertColors = false)
+    public string ShowWifiQrCode(bool useBlockCharacters = true, bool invertColors = true)
     {
         EncodedQr code;
         try

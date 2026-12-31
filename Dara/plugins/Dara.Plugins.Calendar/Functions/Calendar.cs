@@ -103,15 +103,24 @@ public class Calendar
     public bool RemoveEvent(
         string title,
         DateOnly date,
+        TimeOnly? start = null,
         string calendarName = "personal",
         string dataFolder = "",
         string timeZoneId = "")
     {
         var zone = Zone(timeZoneId);
         var file = Open(calendarName, dataFolder);
-        var removed = file.Change(events => events.RemoveAll(entry =>
-            entry.Title.Equals(title.Trim(), StringComparison.OrdinalIgnoreCase)
-            && DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(entry.Start, zone).DateTime) == date) > 0);
+        var removed = file.Change(events =>
+        {
+            var found = events.Where(entry => entry.Title.Equals(title.Trim(), StringComparison.OrdinalIgnoreCase)
+                                              && DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(entry.Start, zone).DateTime) == date
+                                              && (start is null || Clock(entry.Start, zone) == start.Value.ToString("HH:mm", CultureInfo.InvariantCulture))).ToList();
+            if (found.Count > 1)
+                throw new InvalidOperationException(
+                    $"{found.Count} events {title.Trim()} are on this day, give the start of one: {string.Join(", ", found.Select(e => Clock(e.Start, zone)))}");
+
+            return found.Count == 1 && events.Remove(found[0]);
+        });
 
         if (removed)
             Console.WriteLine(Agenda(file.Read(), date, 1, zone, calendarName));

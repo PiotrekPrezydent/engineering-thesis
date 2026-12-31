@@ -44,6 +44,7 @@
       "parameters": [
         { "parameterName": "title", "description": "Title of the event, in any letter case", "isConfigurable": false, "isHidden": false },
         { "parameterName": "date", "description": "Day the event starts", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "start", "description": "Hour the event starts, needed only when the day has more events with this title", "isConfigurable": false, "isHidden": false },
         { "parameterName": "calendarName", "description": "Name of the calendar of this device, shown in the results and used as the name of its file, for example room 101", "isConfigurable": true, "isHidden": true },
         { "parameterName": "dataFolder", "description": "Folder of the calendar file; empty is the data folder of the plugin, a relative folder lies in it", "isConfigurable": true, "isHidden": true },
         { "parameterName": "timeZoneId", "description": "Time zone of the calendar, for example Europe/Warsaw; empty is the zone of the device", "isConfigurable": true, "isHidden": false }
