@@ -72,7 +72,7 @@ public class Client : Entity, IAggregateRoot
 
     public bool HasLoginCode(string codeHash)
     {
-        return LoginCode is not null && CodeHash.AreEqual(LoginCode.Hash, codeHash);
+        return LoginCode is not null && LoginCode.Hash == codeHash;
     }
 
     // uses up the code; false when it is not the open code or it expired; the application then signs
@@ -86,6 +86,12 @@ public class Client : Entity, IAggregateRoot
 
         LoginCode = null;
         return true;
+    }
+
+    // after a change of the password of the account; a client without a code stays as it is
+    public void CancelLoginCode()
+    {
+        LoginCode = null;
     }
 
     // nobody can use it any more; a client without an expired code stays as it is

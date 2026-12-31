@@ -1,4 +1,5 @@
 using Dara.BuildingBlocks.Application.Commands;
+using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.PanelSignIns;
 using Dara.Modules.Identity.Domain.Users;
 using Dara.Modules.Identity.Domain.Users.Passwords;
@@ -9,13 +10,15 @@ internal class ChangeAccountPasswordCommandHandler : ICommandHandler<ChangeAccou
 {
     private readonly IUserRepository _users;
     private readonly IPanelSignInRepository _signIns;
+    private readonly IClientRepository _clients;
     private readonly IPasswordHasher _hasher;
     private readonly TimeProvider _timeProvider;
 
-    public ChangeAccountPasswordCommandHandler(IUserRepository users, IPanelSignInRepository signIns, IPasswordHasher hasher, TimeProvider timeProvider)
+    public ChangeAccountPasswordCommandHandler(IUserRepository users, IPanelSignInRepository signIns, IClientRepository clients, IPasswordHasher hasher, TimeProvider timeProvider)
     {
         _users = users;
         _signIns = signIns;
+        _clients = clients;
         _hasher = hasher;
         _timeProvider = timeProvider;
     }
@@ -32,5 +35,8 @@ internal class ChangeAccountPasswordCommandHandler : ICommandHandler<ChangeAccou
             if (signIn.Id.Value != command.PanelSignInId)
                 signIn.SignOut(now);
         }
+
+        foreach (var client in await _clients.GetWithLoginCodeAsync(user.Id))
+            client.CancelLoginCode();
     }
 }

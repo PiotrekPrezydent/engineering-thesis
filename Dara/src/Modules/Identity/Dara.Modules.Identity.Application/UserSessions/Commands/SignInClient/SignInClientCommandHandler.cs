@@ -42,9 +42,9 @@ internal class SignInClientCommandHandler : ICommandHandler<SignInClientCommand,
         if (!client.ConsumeLoginCode(codeHash, now))
             return ClientTokensResult.Failed(AuthError.InvalidLoginCode);
 
-        var session = await _sessions.FindByClientIdAsync(client.Id);
-        if (session == null)
-            return ClientTokensResult.Failed(AuthError.InvalidLoginCode);
+        // registered together with the client, and only a client with a session gets a code
+        var session = await _sessions.FindByClientIdAsync(client.Id)
+            ?? throw new InvalidOperationException($"client {client.Id.Value} has no session");
 
         var lifetime = _options.RefreshTokenLifetime;
         var token = _tokenFactory.Create();

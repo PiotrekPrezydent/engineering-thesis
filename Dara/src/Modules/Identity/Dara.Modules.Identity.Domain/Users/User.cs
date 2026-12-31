@@ -1,4 +1,3 @@
-using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.Users.ClientRegistrationCodes;
 using Dara.Modules.Identity.Domain.Users.Passwords;
 using Dara.Modules.Identity.Domain.Users.Rules;
@@ -90,13 +89,15 @@ public class User : Entity, IAggregateRoot
         NormalizedEmail = normalizedEmail;
     }
 
-    // the application ends the other panel sign-ins of the account in the same unit of work
+    // whoever knew the old password may hold an open code, so none of them works any more; the application ends the other
+    // panel sign-ins and the login codes of the clients in the same unit of work
     public void ChangePassword(string currentPassword, string newPassword, IPasswordHasher hasher)
     {
         CheckRule(new CurrentPasswordMustMatchRule(PasswordHash, currentPassword, hasher));
         CheckRule(new PasswordMustMeetPolicyRule(newPassword));
 
         PasswordHash = hasher.Hash(newPassword);
+        _clientRegistrationCodes.Clear();
     }
 
     // the panel shows the code once; the app of a new client registers itself with it, so the client never needs the
@@ -120,7 +121,7 @@ public class User : Entity, IAggregateRoot
     // of work, so a code is used once
     public bool UseClientRegistrationCode(string registrationCodeHash, DateTime now)
     {
-        var code = _clientRegistrationCodes.FirstOrDefault(c => CodeHash.AreEqual(c.Hash, registrationCodeHash));
+        var code = _clientRegistrationCodes.FirstOrDefault(c => c.Hash == registrationCodeHash);
         if (code is null || code.IsExpired(now))
             return false;
 

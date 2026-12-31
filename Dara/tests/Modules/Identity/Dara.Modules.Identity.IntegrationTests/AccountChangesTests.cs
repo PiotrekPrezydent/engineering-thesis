@@ -50,6 +50,26 @@ public class AccountChangesTests
         Assert.True((await host.RefreshAsync(phone.RefreshToken!)).Succeeded);
     }
 
+    // a code made with the old password would let a device in for some minutes more
+    [Fact]
+    public async Task ChangeOfThePasswordCancelsTheOpenCodesOfTheAccount()
+    {
+        await using var host = await IdentityModuleHost.StartAsync(TestContext.Current.CancellationToken);
+        var alice = await host.RegisterAsync("alice");
+        var bob = await host.RegisterAsync("bob");
+        var phone = await host.RegisterClientAsync(alice, "phone");
+        var panel = await host.SignInAccountAsync("alice");
+        var registration = await host.CreateRegistrationCodeAsync(alice);
+        var login = await host.IssueLoginCodeAsync(alice, phone.ClientId);
+        var ofBob = await host.CreateRegistrationCodeAsync(bob);
+
+        await host.ExecuteAsync(new ChangeAccountPasswordCommand(alice, panel.PanelSignInId, OldPassword, NewPassword));
+
+        Assert.Equal(AuthError.InvalidRegistrationCode, (await host.RegisterClientWithCodeAsync(registration.Code)).Error);
+        Assert.Equal(AuthError.InvalidLoginCode, (await host.SignInWithCodeAsync(login.Code)).Error);
+        Assert.True((await host.RegisterClientWithCodeAsync(ofBob.Code)).Succeeded);
+    }
+
     [Fact]
     public async Task ChangeOfThePasswordNeverTouchesThePanelOfAnotherAccount()
     {
