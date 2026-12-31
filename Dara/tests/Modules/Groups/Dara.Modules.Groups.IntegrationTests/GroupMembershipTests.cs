@@ -106,6 +106,7 @@ public class GroupMembershipTests
         await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken);
         var scenario = await PlanningScenario.CreateAsync(host);
         var utc = new DateTime(2099, 7, 1, 12, 30, 0, DateTimeKind.Utc);
+        Assert.SkipWhen(kind == DateTimeKind.Local && TimeZoneInfo.Local.GetUtcOffset(utc) == TimeSpan.Zero, "local time is utc here");
         var given = kind == DateTimeKind.Local ? utc.ToLocalTime() : DateTime.SpecifyKind(utc, kind);
 
         var created = await RegenerateAsync(host, scenario, given);

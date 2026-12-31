@@ -74,6 +74,21 @@ public class GenerateExecutionPlanTests
         Assert.Single(host.Published.Of<ExecutionPlanCreatedIntegrationEvent>());
     }
 
+    // an empty message would say nothing to the author, the tokens of the answer are still paid for
+    [Fact]
+    public async Task ModelThatAnswersWithNothingFailedToPlan()
+    {
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, Text("  "));
+        var scenario = await PlanningScenario.CreateAsync(host);
+
+        var runId = await scenario.StartRunAsync(host);
+        await host.Published.WaitForAsync<ExecutionPlanGenerationFailedIntegrationEvent>(e => e.AgentRunId == runId, "the failure of the plan");
+
+        var run = await PlanningScenario.GetRunAsync(host, runId);
+        Assert.Equal(("PlanGenerationFailed", "the model answered with no text"), (run.Status, run.FailureReason));
+        Assert.Equal((RoundInputTokens, RoundOutputTokens), (run.InputTokens, run.OutputTokens));
+    }
+
     // whatever keeps the plan away, the author learns that it will not come and gets the place of the run back
     [Fact]
     public async Task RunWithoutAPlanForTenMinutesFailsAndItsLatePlanChangesNothing()

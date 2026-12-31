@@ -130,6 +130,34 @@ public class ExecutionPlanGeneratorTests
     }
 
     // an adapter turns arguments it cannot read into a call without any, which a tool with optional parameters would accept
+    // one wrong call refuses the whole response, so the model sends both again and the plan has each of them once
+    [Fact]
+    public async Task GoodCallNextToARefusedOneIsNotInThePlanTwice()
+    {
+        var (generator, _) = Create(
+            Calls((GetLevelAlias, "{}"), (SaveFileAlias, """{"path":"a.txt","content":"x"}""")),
+            Calls((GetLevelAlias, "{}"), (SaveFileAlias, """{"path":"/a.txt","content":"x"}""")),
+            Text("done"));
+
+        var generated = Assert.IsType<PlanGenerated>(await GenerateAsync(generator));
+
+        Assert.Equal(["Battery.GetLevel", "FileTools.SaveFile"], generated.Calls.Select(c => c.ToolId.MethodKey));
+    }
+
+    // every response is paid for, so a model that only calls and never ends is stopped
+    [Fact]
+    public async Task ModelThatNeverFinishesIsAFailureAfterTheLastAllowedResponse()
+    {
+        var limit = new ExecutionPlanGeneratorOptions().MaximumIterations;
+        var (generator, model) = Create(Enumerable.Repeat(Calls((GetLevelAlias, "{}")), limit + 1).ToArray());
+
+        var failed = Assert.IsType<PlanGenerationFailed>(await GenerateAsync(generator));
+
+        Assert.Equal($"the model did not finish the plan within {limit} responses", failed.Reason);
+        Assert.Equal(limit, model.Client.Requests.Count);
+        Assert.Equal((limit * RoundInputTokens, limit * RoundOutputTokens), (failed.Usage.InputTokens, failed.Usage.OutputTokens));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

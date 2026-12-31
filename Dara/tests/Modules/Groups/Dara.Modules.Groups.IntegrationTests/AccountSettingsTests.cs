@@ -11,6 +11,8 @@ using Dara.Modules.Groups.Application.AgentOwners.Queries.GetAgentConfigurations
 using Dara.Modules.Groups.Application.AgentOwners.Queries.GetApiKeys;
 using Dara.Modules.Groups.Application.AgentRuns.InternalCommands.GenerateExecutionPlan;
 using Dara.Modules.Groups.Domain.AgentOwners.Rules;
+using Dara.Modules.Groups.Integration.AgentRuns;
+using Dara.Testing;
 using Microsoft.Extensions.AI;
 using static Dara.Modules.Groups.IntegrationTests.Fakes.ScriptedPlanningChatClient;
 using static Dara.Testing.BusinessRuleAssert;
@@ -86,6 +88,37 @@ public class AccountSettingsTests
         Assert.Contains("api key", run.FailureReason);
         Assert.Contains("removed", run.FailureReason);
         Assert.Empty(host.Model.CreatedClients);
+    }
+
+    // a new key of the server reads what the old one encrypted; a rename is enough to write the key of the model with the new one
+    [Fact]
+    public async Task RenamedKeyNoLongerNeedsTheOldKeyOfTheServer()
+    {
+        var database = InMemoryDatabase.Create();
+        var (oldKey, newKey) = (ServerKeys.NewKey(), ServerKeys.NewKey());
+        PlanningScenario scenario;
+        await using (var before = await StartAsync(new ServerKeys(oldKey, 1)))
+            scenario = await PlanningScenario.CreateAsync(before);
+
+        // without the rename the key would be lost together with the old key of the server
+        await using (var withoutOldKey = await StartAsync(new ServerKeys(newKey, 2)))
+        {
+            var runId = await scenario.StartRunAsync(withoutOldKey);
+            await withoutOldKey.Published.WaitForAsync<ExecutionPlanGenerationFailedIntegrationEvent>(e => e.AgentRunId == runId, "the failure of the plan");
+            var run = await PlanningScenario.GetRunAsync(withoutOldKey, runId);
+            Assert.Equal(("PlanGenerationFailed", "the api key cannot be read, enter it again"), (run.Status, run.FailureReason));
+            Assert.Empty(withoutOldKey.Model.CreatedClients);
+        }
+
+        await using (var withBothKeys = await StartAsync(new ServerKeys(newKey, 2, oldKey)))
+            await withBothKeys.ExecuteAsync(new ChangeApiKeyCommand(scenario.BobId, scenario.ApiKeyId, "renamed", null));
+
+        await using var after = await StartAsync(new ServerKeys(newKey, 2));
+        await scenario.AnswerAsync(after);
+        Assert.Equal(PlanningScenario.ApiKey, Assert.Single(after.Model.CreatedClients).ApiKey);
+
+        Task<GroupsModuleHost> StartAsync(ServerKeys keys) =>
+            GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, new GroupsHostSettings(Database: database, Keys: keys), Text("hello"));
     }
 
     // eve knows the ids, but they are not hers
@@ -180,6 +213,21 @@ public class AccountSettingsTests
         await ChangeConfigurationAsync(host, scenario, endpoint: endpoint);
 
         Assert.Equal([endpoint, endpoint], (await GetConfigurationsAsync(host, scenario.BobId)).Select(c => c.Endpoint));
+    }
+
+    // the address of google is fixed, so an endpoint would be saved and never used
+    [Fact]
+    public async Task EndpointOfAProviderThatHasItsOwnIsRefused()
+    {
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, new GroupsHostSettings(RealProviders: true));
+        var scenario = await PlanningScenario.CreateAsync(host);
+        const string endpoint = "https://models.example/v1";
+
+        var refused = await Assert.ThrowsAsync<EndpointNotAcceptedException>(() => AddConfigurationAsync(host, scenario.BobId, endpoint: endpoint));
+        await Assert.ThrowsAsync<EndpointNotAcceptedException>(() => ChangeConfigurationAsync(host, scenario, endpoint: endpoint));
+
+        Assert.Contains("openai", refused.Message);
+        Assert.Null(Assert.Single(await GetConfigurationsAsync(host, scenario.BobId)).Endpoint);
     }
 
     [Theory]

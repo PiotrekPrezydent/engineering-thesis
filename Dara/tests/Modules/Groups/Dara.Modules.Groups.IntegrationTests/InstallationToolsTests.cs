@@ -1,3 +1,5 @@
+using Dara.Modules.Groups.Application.Groups.Commands.CreateGroup;
+using Dara.Modules.Groups.Application.Members;
 using Dara.Modules.Groups.Application.Members.InternalCommands.CreateMember;
 using Dara.Modules.Groups.Application.Members.InternalCommands.ReplaceMemberTools;
 using Dara.Modules.Groups.Application.Members.Tools;
@@ -73,6 +75,24 @@ public class InstallationToolsTests
 
         Task<IReadOnlyList<MemberSnapshot>> ReadForRunAsync()
             => host.ReadAsync(readModel => new MemberToolsReader(readModel, host.Connections).ForRunAsync([new MemberId(clientId)]));
+    }
+
+    // its tools came before its name, the client is told to try again a moment later
+    [Fact]
+    public async Task ClientWithoutAKnownAccountCannotEnterAGroupYet()
+    {
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken);
+        var scenario = await PlanningScenario.CreateAsync(host);
+        var clientId = Guid.NewGuid();
+        await host.ExecuteAsync(new ReplaceMemberToolsCommand(clientId, Guid.NewGuid(), 1, [Tool("Camera.TakePhoto")]));
+
+        await Assert.ThrowsAsync<MemberNotYetRegisteredException>(() => scenario.JoinAsync(host, clientId));
+        await Assert.ThrowsAsync<MemberNotYetRegisteredException>(() =>
+            host.ExecuteAsync<CreateGroupCommand, CreateGroupResult>(new CreateGroupCommand(clientId, "Early")));
+
+        await host.ExecuteAsync(new CreateMemberCommand(clientId, Guid.NewGuid(), nameof(ClientKind.PluginHost), "phone"));
+        await scenario.JoinAsync(host, clientId);
+        Assert.Equal("phone", (await scenario.GetGroupAsync(host, clientId))!.Members.Single(m => m.MemberId == clientId).Name);
     }
 
     [Fact]
