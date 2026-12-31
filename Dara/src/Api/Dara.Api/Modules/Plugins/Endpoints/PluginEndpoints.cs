@@ -38,6 +38,7 @@ public static class PluginEndpoints
         var requestLimit = app.ServiceProvider.GetRequiredService<IOptions<PluginUploadOptions>>().Value.MaxRequestBytes;
 
         plugins.MapGet("", GetPluginsAsync);
+        // every client of an account may add one: a new plugin runs nowhere until a device agrees to it
         plugins.MapPost("", AddPluginAsync)
             .DisableAntiforgery()
             .AddEndpointFilter<PanelAntiforgeryFilter>()

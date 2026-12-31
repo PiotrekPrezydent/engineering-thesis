@@ -30,6 +30,7 @@ public static class StorageServerEndpoints
         var servers = app.MapGroup(StorageServerRoutes.Prefix);
 
         servers.MapGet("", GetStorageServersAsync);
+        // every client of an account may register one (the console has a command for it), the server belongs to the account
         servers.MapPost("", RegisterStorageServerAsync);
         servers.MapGet(StorageServerRoutes.StorageServerTemplate, GetStorageServerAsync)
             .RequirePermission(PluginsAuth.StorageServer, PluginsAuth.Permissions.GetStorageServer, "serverId");

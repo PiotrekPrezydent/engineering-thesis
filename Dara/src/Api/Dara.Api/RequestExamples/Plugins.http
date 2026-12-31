@@ -80,7 +80,7 @@ Content-Type: application/octet-stream
 < ../../../../artifacts/plugins/Dara.Plugins.Lights/Debug/net10.0/Dara.Plugins.Lights.dll
 --dara--
 
-### check N26: the same form with the panel cookie and without the antiforgery token: 400 antiforgery_invalid; with the
+### the same form with the panel cookie and without the antiforgery token: 400 antiforgery_invalid; with the
 ### header of GET /account/antiforgery (RequestVerificationToken) it passes
 POST {{host}}/plugins
 Content-Type: multipart/form-data; boundary=dara
