@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using Dara.Api.IntegrationTests.Hosting;
 using Dara.Contracts.Groups.Requests;
 using Dara.Contracts.Groups.Responses;
@@ -85,6 +86,43 @@ public class ProblemDetailsTests(World world)
         var form = new FormContent(new Dictionary<string, string> { ["name"] = "Empty" });
 
         ShouldBeProblem(await world.CarolsPhone.Caller.SendFormAsync(PluginRoutes.Prefix, form), 400, "invalid_request");
+    }
+
+    [Fact]
+    public async Task FormThatCannotBeReadIsRefused()
+    {
+        var phone = world.CarolsPhone.Caller;
+        var manyFields = new FormContent(Enumerable.Range(0, 2000).ToDictionary(i => $"field{i}", _ => "x"), "file", [1]);
+        var brokenOff = new StringContent("--x\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\nLamp");
+        brokenOff.Headers.ContentType = MediaTypeHeaderValue.Parse("multipart/form-data; boundary=x");
+
+        ShouldBeProblem(await phone.SendFormAsync(PluginRoutes.Prefix, manyFields), 400, "invalid_request");
+        ShouldBeProblem(await phone.PostAsync(PluginRoutes.Prefix, brokenOff), 400, "invalid_request");
+    }
+
+    // the first file is over the limit of a file, the second one also over the limit of the whole request
+    [Theory]
+    [InlineData(1001)]
+    [InlineData(2 * 1024 * 1024)]
+    public async Task TooLargeFileIsRefusedWithItsLimit(int size)
+    {
+        await using var host = await TestHost.StartAsync(TestContext.Current.CancellationToken,
+            changes: new Dictionary<string, string> { ["Plugins:MaxUploadBytes"] = "1000" });
+        var phone = await host.RegisterDeviceAsync(await host.RegisterAccountAsync("anna"), "Phone");
+        var form = new FormContent(new Dictionary<string, string> { ["name"] = "Large" }, "file", new byte[size]);
+
+        var answer = await (phone.Caller with { ExpectContinue = true }).SendFormAsync(PluginRoutes.Prefix, form);
+
+        ShouldBeProblem(answer, 413, "file_too_large");
+        Assert.Contains("1000 bytes", answer.Field("detail"));
+    }
+
+    [Fact]
+    public async Task EmptyPlaceInAListIsRefused()
+    {
+        var answer = await world.AnnasPhone.Caller.PutAsync(InstallationRoutes.Settings(world.Ids.Installation), """{ "settings": [null] }""");
+
+        ShouldBeProblem(answer, 400, "invalid_request");
     }
 
     [Fact]

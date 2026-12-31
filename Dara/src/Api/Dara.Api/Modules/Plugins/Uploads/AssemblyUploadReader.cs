@@ -36,10 +36,10 @@ public sealed class AssemblyUploadReader
         {
             return Upload.Refused(TooLarge());
         }
-        catch (InvalidDataException)
+        catch (Exception e) when (e is InvalidDataException or IOException and not BadHttpRequestException)
         {
-            // the form limits of the route
-            return Upload.Refused(TooLarge());
+            // a form that breaks off, or has too many or too long fields; the size of the whole request ends above
+            return Upload.Refused(ApiProblems.BadRequest(CommonErrorCodes.InvalidRequest, $"the form cannot be read: {e.Message}"));
         }
 
         var file = form.Files.GetFile(PluginFormFields.File);

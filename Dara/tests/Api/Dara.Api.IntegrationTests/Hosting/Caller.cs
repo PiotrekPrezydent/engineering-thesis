@@ -19,6 +19,9 @@ public sealed record Caller(HttpClient Http)
     // what a proxy in front of the host adds
     public string? ForwardedFor { get; init; }
 
+    // the body goes out only after the server asks for it, so a server that refuses it does not break the connection
+    public bool ExpectContinue { get; init; }
+
     public Caller ActingFor(Guid clientId) => this with { ActAs = clientId.ToString() };
 
     public Task<Answer> GetAsync(string path) => SendAsync(HttpMethod.Get, path);
@@ -73,6 +76,8 @@ public sealed record Caller(HttpClient Http)
 
         foreach (var (name, value) in Headers())
             request.Headers.TryAddWithoutValidation(name, value);
+        if (ExpectContinue)
+            request.Headers.ExpectContinue = true;
 
         using var response = await Http.SendAsync(request, TestContext.Current.CancellationToken);
         var text = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
