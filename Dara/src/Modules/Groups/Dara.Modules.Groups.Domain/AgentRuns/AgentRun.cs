@@ -106,7 +106,7 @@ public class AgentRun : Entity, IAggregateRoot
         TokenUsage = TokenUsage.Add(usage);
         PlanCreatedAt = now;
 
-        AddDomainEvent(new ExecutionPlanCreatedDomainEvent(Id, GroupId, AuthorId, Plan.Id));
+        AddDomainEvent(new ExecutionPlanCreatedDomainEvent(Id, GroupId, AuthorId, ParticipantIds, Plan.Id));
     }
 
     // the model needed no tools, the text becomes a message of the group and is not kept here
@@ -128,7 +128,7 @@ public class AgentRun : Entity, IAggregateRoot
         TokenUsage = TokenUsage.Add(usage ?? TokenUsage.None);
         EndedAt = now;
 
-        AddDomainEvent(new PlanGenerationFailedDomainEvent(Id, GroupId, AuthorId, reason));
+        AddDomainEvent(new PlanGenerationFailedDomainEvent(Id, GroupId, AuthorId, ParticipantIds, reason));
     }
 
     // the run ended while the model was still answering; nobody uses the answer, but the owner of the key pays for it
@@ -308,6 +308,6 @@ public class AgentRun : Entity, IAggregateRoot
 
     private void StepChanged(PlanStep step)
     {
-        AddDomainEvent(new PlanStepChangedDomainEvent(Id, GroupId, AuthorId, step.ToolCallId, step.Number, step.Status));
+        AddDomainEvent(new PlanStepChangedDomainEvent(Id, GroupId, AuthorId, ParticipantIds, step.ToolCallId, step.Number, step.Status));
     }
 }

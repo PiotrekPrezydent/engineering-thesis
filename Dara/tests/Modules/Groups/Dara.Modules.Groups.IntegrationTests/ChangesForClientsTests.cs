@@ -120,12 +120,13 @@ public class ChangesForClientsTests
         Assert.Equal((run.Id, scenario.GroupId, scenario.PhoneId), (started.AgentRunId, started.GroupId, started.AuthorId));
         AssertFor([scenario.PhoneId, scenario.LaptopId], started.ParticipantIds);
         var executing = host.Published.Of<AgentRunStatusChangedIntegrationEvent>().Single(e => e.Status == "Executing");
-        Assert.Equal((run.Id, scenario.GroupId, scenario.PhoneId), (executing.AgentRunId, executing.GroupId, executing.AuthorId));
+        Assert.Equal((run.Id, scenario.PhoneId), (executing.AgentRunId, executing.AuthorId));
         AssertFor([scenario.PhoneId, scenario.LaptopId], executing.ParticipantIds);
 
         var steps = host.Published.Of<PlanStepStatusChangedIntegrationEvent>().ToList();
         Assert.Equal([(1, "Requested"), (1, "Completed"), (2, "Requested")], steps.Select(s => (s.Number, s.Status)));
-        Assert.All(steps, s => Assert.Equal((run.Id, scenario.GroupId, scenario.PhoneId), (s.AgentRunId, s.GroupId, s.AuthorId)));
+        Assert.All(steps, s => Assert.Equal((run.Id, scenario.PhoneId), (s.AgentRunId, s.AuthorId)));
+        Assert.All(steps, s => AssertFor([scenario.PhoneId, scenario.LaptopId], s.ParticipantIds));
         Assert.Equal(call.ToolCallId, steps[0].ToolCallId);
     }
 

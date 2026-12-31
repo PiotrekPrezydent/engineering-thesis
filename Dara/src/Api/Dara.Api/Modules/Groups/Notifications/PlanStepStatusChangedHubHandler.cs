@@ -5,7 +5,7 @@ using Dara.Modules.Groups.Integration.AgentRuns;
 
 namespace Dara.Api.Modules.Groups.Notifications;
 
-// the author follows the steps of its run
+// the author and the participants follow the steps of the run
 public sealed class PlanStepStatusChangedHubHandler : HubEventHandler<PlanStepStatusChangedIntegrationEvent>
 {
     public PlanStepStatusChangedHubHandler(HubDeliveryQueue queue) : base(queue)
@@ -16,7 +16,7 @@ public sealed class PlanStepStatusChangedHubHandler : HubEventHandler<PlanStepSt
     {
         var notification = new PlanStepStatusChangedNotification(e.AgentRunId, e.ToolCallId, e.Number, e.Status);
 
-        yield return new HubNotification(nameof(PlanStepStatusChangedNotification), [HubGroups.Client(e.AuthorId)],
+        yield return new HubNotification(nameof(PlanStepStatusChangedNotification), HubGroups.Clients(new[] { e.AuthorId }.Concat(e.ParticipantIds).Distinct()),
             client => client.OnPlanStepStatusChanged(notification));
     }
 }

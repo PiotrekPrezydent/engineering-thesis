@@ -34,9 +34,10 @@ public interface IAppHubClient
     // to the author of the prompt and the participants of the run
     Task OnAgentRunStarted(AgentRunStartedNotification notification);
 
-    // to the author, who decides about the plan
+    // to the author, who decides about the plan, and the participants
     Task OnExecutionPlanCreated(ExecutionPlanCreatedNotification notification);
 
+    // to the author, with the reason; the participants get OnAgentRunStatusChanged
     Task OnExecutionPlanGenerationFailed(ExecutionPlanGenerationFailedNotification notification);
 
     // to the author and the participants
@@ -47,7 +48,7 @@ public interface IAppHubClient
 
     Task OnToolCallWithdrawn(ToolCallWithdrawnNotification notification);
 
-    // to the author
+    // to the author and the participants
     Task OnPlanStepStatusChanged(PlanStepStatusChangedNotification notification);
 
     // to the author and the participants

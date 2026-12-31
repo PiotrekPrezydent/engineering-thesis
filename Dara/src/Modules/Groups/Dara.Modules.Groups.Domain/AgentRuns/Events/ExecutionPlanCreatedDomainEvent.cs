@@ -5,5 +5,6 @@ using Dara.Modules.Groups.Domain.Members;
 
 namespace Dara.Modules.Groups.Domain.AgentRuns.Events;
 
-// the plan waits for the author, who reads its steps from the run
-public record ExecutionPlanCreatedDomainEvent(AgentRunId AgentRunId, GroupId GroupId, MemberId AuthorId, ExecutionPlanId PlanId) : DomainEventBase;
+// the plan waits for the author, the participants follow it; its steps are read from the run
+public record ExecutionPlanCreatedDomainEvent(AgentRunId AgentRunId, GroupId GroupId, MemberId AuthorId, IReadOnlyList<MemberId> ParticipantIds,
+    ExecutionPlanId PlanId) : DomainEventBase;

@@ -4,4 +4,5 @@ using Dara.Modules.Groups.Domain.Members;
 
 namespace Dara.Modules.Groups.Domain.AgentRuns.Events;
 
-public record PlanGenerationFailedDomainEvent(AgentRunId AgentRunId, GroupId GroupId, MemberId AuthorId, string Reason) : DomainEventBase;
+public record PlanGenerationFailedDomainEvent(AgentRunId AgentRunId, GroupId GroupId, MemberId AuthorId, IReadOnlyList<MemberId> ParticipantIds,
+    string Reason) : DomainEventBase;

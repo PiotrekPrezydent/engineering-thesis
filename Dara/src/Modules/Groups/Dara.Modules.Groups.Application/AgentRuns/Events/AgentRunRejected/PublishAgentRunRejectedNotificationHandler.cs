@@ -19,7 +19,7 @@ internal class PublishAgentRunRejectedNotificationHandler : IDomainEventNotifica
     {
         var domainEvent = notification.DomainEvent;
         await _eventBus.PublishAsync(new AgentRunStatusChangedIntegrationEvent(notification.EventIdOf<AgentRunStatusChangedIntegrationEvent>(), domainEvent.OccurredOn,
-            domainEvent.AgentRunId.Value, domainEvent.GroupId.Value, domainEvent.AuthorId.Value,
+            domainEvent.AgentRunId.Value, domainEvent.AuthorId.Value,
             domainEvent.ParticipantIds.Select(id => id.Value).ToList(), nameof(AgentRunStatus.Rejected)));
     }
 }

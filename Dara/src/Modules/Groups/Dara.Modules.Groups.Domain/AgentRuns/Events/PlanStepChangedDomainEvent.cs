@@ -6,6 +6,6 @@ using Dara.Modules.Groups.Domain.MemberToolCalls;
 
 namespace Dara.Modules.Groups.Domain.AgentRuns.Events;
 
-// every change of a step, for the author
-public record PlanStepChangedDomainEvent(AgentRunId AgentRunId, GroupId GroupId, MemberId AuthorId, MemberToolCallId ToolCallId, int Number,
-    PlanStepStatus Status) : DomainEventBase;
+// every change of a step, for the author and the participants
+public record PlanStepChangedDomainEvent(AgentRunId AgentRunId, GroupId GroupId, MemberId AuthorId, IReadOnlyList<MemberId> ParticipantIds,
+    MemberToolCallId ToolCallId, int Number, PlanStepStatus Status) : DomainEventBase;

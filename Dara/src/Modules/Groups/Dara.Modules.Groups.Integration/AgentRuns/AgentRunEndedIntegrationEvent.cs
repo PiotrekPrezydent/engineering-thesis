@@ -6,17 +6,15 @@ namespace Dara.Modules.Groups.Integration.AgentRuns;
 public record AgentRunEndedIntegrationEvent : IntegrationEventBase
 {
     public Guid AgentRunId { get; init; }
-    public Guid GroupId { get; init; }
     public Guid AuthorId { get; init; }
     public IReadOnlyList<Guid> ParticipantIds { get; init; }
     public string Status { get; init; }
     public string? FailureReason { get; init; }
 
-    public AgentRunEndedIntegrationEvent(Guid eventId, DateTime occurredOn, Guid agentRunId, Guid groupId, Guid authorId,
+    public AgentRunEndedIntegrationEvent(Guid eventId, DateTime occurredOn, Guid agentRunId, Guid authorId,
         IReadOnlyList<Guid> participantIds, string status, string? failureReason) : base(eventId, occurredOn)
     {
         AgentRunId = agentRunId;
-        GroupId = groupId;
         AuthorId = authorId;
         ParticipantIds = participantIds;
         Status = status;

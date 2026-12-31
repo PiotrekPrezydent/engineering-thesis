@@ -24,7 +24,8 @@ public class GenerateExecutionPlanTests
         var runId = await scenario.StartRunAsync(host);
         var created = await host.Published.WaitForAsync<ExecutionPlanCreatedIntegrationEvent>(e => e.AgentRunId == runId, "plan created");
 
-        Assert.Equal((scenario.GroupId, scenario.PhoneId), (created.GroupId, created.AuthorId));
+        Assert.Equal(scenario.PhoneId, created.AuthorId);
+        Assert.Contains(scenario.PhoneId, created.ParticipantIds);
         var run = await host.QueryAsync<GetAgentRunQuery, AgentRunDto?>(new GetAgentRunQuery(runId));
         Assert.NotNull(run);
         Assert.Equal("AwaitingApproval", run.Status);

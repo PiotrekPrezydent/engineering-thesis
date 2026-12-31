@@ -150,18 +150,20 @@ public class AgentRunTests(AgentRunHost fixture) : IClassFixture<AgentRunHost>
         object started = new AgentRunStartedNotification(runId, team.GroupId, plan.MessageId);
         object approved = new AgentRunStatusChangedNotification(runId, AgentRunStatuses.Executing);
         object ended = new AgentRunEndedNotification(runId, AgentRunStatuses.Completed, null);
-
-        Assert.Equal(new[]
-        {
+        object[] all =
+        [
             started, new ExecutionPlanCreatedNotification(runId), approved,
             new PlanStepStatusChangedNotification(runId, first, 1, PlanStepStatuses.Requested),
             new PlanStepStatusChangedNotification(runId, first, 1, PlanStepStatuses.Completed),
             new PlanStepStatusChangedNotification(runId, second, 2, PlanStepStatuses.Requested),
             new PlanStepStatusChangedNotification(runId, second, 2, PlanStepStatuses.Completed),
             ended
-        }.Select(s => s.ToString()).Order(), RunSignals(authorOnline));
-        Assert.Equal(new[] { started, approved, new ToolCallAssignedNotification(first, runId), ended }.Select(s => s.ToString()).Order(), RunSignals(lampOnline));
-        Assert.Equal(new[] { started, approved, new ToolCallAssignedNotification(second, runId), ended }.Select(s => s.ToString()).Order(), RunSignals(fanOnline));
+        ];
+
+        // the author and the participants follow the whole run, a call goes only to its device
+        Assert.Equal(all.Select(s => s.ToString()).Order(), RunSignals(authorOnline));
+        Assert.Equal(all.Append(new ToolCallAssignedNotification(first, runId)).Select(s => s.ToString()).Order(), RunSignals(lampOnline));
+        Assert.Equal(all.Append(new ToolCallAssignedNotification(second, runId)).Select(s => s.ToString()).Order(), RunSignals(fanOnline));
         Assert.Empty(RunSignals(guestOnline));
         Assert.Contains(guestOnline.Signals, s => s is GroupMessageReceivedNotification m && m.AgentRunId == runId);
         Assert.Single(strangerOnline.Signals);
@@ -185,7 +187,9 @@ public class AgentRunTests(AgentRunHost fixture) : IClassFixture<AgentRunHost>
         var last = await team.SendAsync(MessageChannels.Chat, "never mind");
         await lampOnline.WaitForAsync<GroupMessageReceivedNotification>(m => m.MessageId == last.MessageId);
         Assert.Contains(lampOnline.Signals, s => s is AgentRunStartedNotification started && started.AgentRunId == runId);
+        Assert.Contains(new AgentRunStatusChangedNotification(runId, AgentRunStatuses.PlanGenerationFailed), lampOnline.Signals);
         Assert.DoesNotContain(lampOnline.Signals, s => s is ExecutionPlanGenerationFailedNotification);
+        Assert.DoesNotContain(authorOnline.Signals, s => s is AgentRunStatusChangedNotification);
     }
 
     [Fact]
