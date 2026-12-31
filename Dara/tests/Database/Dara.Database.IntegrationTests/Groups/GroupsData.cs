@@ -22,7 +22,7 @@ public sealed record Home(Member Phone, AgentOwner Owner, AgentConfigurationId C
         phone.ReplaceInstallationTools(new InstallationId(Guid.NewGuid()), 1, [GetLevel]);
         var owner = AgentOwner.Create(phone.UserId!);
         var configurationId = owner.AddConfiguration("default", "google", "gemini", null, null, null).Id;
-        var group = Group.Create(phone.Id, name, Now);
+        var group = Group.Create(phone, name, Now);
         group.ChooseAgent(phone.Id, owner, configurationId);
 
         await module.AddAsync(phone, owner, group);

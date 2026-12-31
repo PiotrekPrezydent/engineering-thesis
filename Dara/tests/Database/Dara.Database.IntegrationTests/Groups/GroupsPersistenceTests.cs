@@ -136,7 +136,7 @@ public class GroupsPersistenceTests(LocalDbInstance server)
         await using (var context = NewContext(database))
         {
             var laptop = Member.Create(laptopId, Bob, ClientKind.Basic, "laptop");
-            var group = Group.Create(phoneId, "Home", Now);
+            var group = Group.Create(Phone(phoneId), "Home", Now);
             group.Join(laptop, group.JoinCode.Value, Now);
             group.ChooseAgent(phoneId, owner, configurationId);
             group.RegenerateJoinCode(phoneId, new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc), Now);
@@ -178,7 +178,7 @@ public class GroupsPersistenceTests(LocalDbInstance server)
         await using (var context = NewContext(database))
         {
             var phone = Phone(phoneId);
-            var group = Group.Create(phoneId, "Home", Now);
+            var group = Group.Create(phone, "Home", Now);
             group.ChooseAgent(phoneId, owner, configurationId);
             var prompt = group.SendMessage(phone, MessageChannel.Agent, "save my battery level", Now);
             var tools = phone.Installations.SelectMany(i => i.Tools.Select(t => RunTool.From(i.Id, t))).ToList();

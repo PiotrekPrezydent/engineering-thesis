@@ -26,7 +26,6 @@ public static class GroupsRefusals
             .Rule<OwnerCannotBeRemovedRule>(RefusalKind.Conflict, GroupsErrorCodes.OwnerCannotBeRemoved)
             .Rule<OnlyGroupOwnerCanManageGroupRule>(RefusalKind.Forbidden, CommonErrorCodes.Forbidden)
             .Rule<OnlyActualGroupMemberCanSendMessageRule>(RefusalKind.Forbidden, CommonErrorCodes.Forbidden)
-            .Rule<AuthorMustBeGroupMemberRule>(RefusalKind.Forbidden, CommonErrorCodes.Forbidden)
             .Rule<OnlyAuthorCanDecideAboutPlanRule>(RefusalKind.Forbidden, CommonErrorCodes.Forbidden)
             .Rule<OnlyAuthorOrGroupOwnerCanCancelRunRule>(RefusalKind.Forbidden, CommonErrorCodes.Forbidden)
             // what the caller may not know about looks like an unknown resource

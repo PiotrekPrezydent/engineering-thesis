@@ -59,7 +59,8 @@ public class AgentRunTests
         var laptop = _samples.LaptopClient;
 
         AssertBroken<OnlyActualGroupMemberCanSendMessageRule>(() => group.SendMessage(stranger.Member, MessageChannel.Agent, "ping", Now));
-        AssertBroken<PromptMustBeProvidedRule>(() => group.SendMessage(laptop.Member, MessageChannel.Agent, "  ", Now));
+        AssertBroken<MessageTextMustBeProvidedRule>(() => group.SendMessage(laptop.Member, MessageChannel.Agent, "  ", Now));
+        AssertBroken<MessageTextMustBeProvidedRule>(() => group.SendMessage(laptop.Member, MessageChannel.Chat, "  ", Now));
 
         var message = group.SendMessage(laptop.Member, MessageChannel.Agent, "ping", Now);
         laptop.Member.MarkRevoked(_samples.Group.OwnerId);
@@ -78,7 +79,7 @@ public class AgentRunTests
         var message = group.SendMessage(laptop.Member, MessageChannel.Agent, "ping", Now);
         group.Leave(laptop.Id, Now);
 
-        AssertBroken<AuthorMustBeGroupMemberRule>(() =>
+        AssertBroken<OnlyActualGroupMemberCanSendMessageRule>(() =>
             group.StartAgentRun(message, laptop.Member, _samples.AgentOwner.TakeSnapshot(_samples.Configuration.Id), [], 0, Now));
     }
 

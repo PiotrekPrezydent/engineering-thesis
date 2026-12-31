@@ -11,7 +11,7 @@ public class RevokedMemberCannotJoinRule : IBusinessRule
         _member = member;
     }
 
-    public string Message => "A revoked client cannot join a group";
+    public string Message => "A revoked client cannot create or join a group";
 
     public bool IsBroken()
     {

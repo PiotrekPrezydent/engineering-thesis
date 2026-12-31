@@ -122,7 +122,7 @@ public sealed class SeedDatabase
     // agent is a configuration of the account of the owner
     public Group SeedGroup(Client owner, string name, AgentConfiguration? agent = null)
     {
-        var group = Group.Create(new MemberId(owner.Id.Value), name, _now);
+        var group = Group.Create(_members[owner.Id.Value], name, _now);
         _contexts.Groups.Groups.Add(group);
 
         // PublishGroupCreatedRelationsNotificationHandler

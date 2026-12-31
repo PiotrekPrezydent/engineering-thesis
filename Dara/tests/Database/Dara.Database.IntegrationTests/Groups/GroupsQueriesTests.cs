@@ -153,7 +153,7 @@ public class GroupsQueriesTests(LocalDbInstance server)
         await using var module = await SqlModule.CreateAsync(server, ModuleSchema.Groups);
         var home = await Home.SaveAsync(module, "Work");
         await Home.SaveAsync(module, "Not mine");
-        var (deleted, garden) = (Group.Create(home.Phone.Id, "Deleted", Now), Group.Create(home.Phone.Id, "Garden", Now));
+        var (deleted, garden) = (Group.Create(home.Phone, "Deleted", Now), Group.Create(home.Phone, "Garden", Now));
         var tablet = Home.NewMember("Tablet");
         garden.Join(tablet, garden.JoinCode.Value, Now);
         deleted.Delete(home.Phone.Id, Now);

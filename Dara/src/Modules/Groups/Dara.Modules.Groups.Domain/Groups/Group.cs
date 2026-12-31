@@ -39,11 +39,13 @@ public class Group : Entity, IAggregateRoot
     private Group() { }
 #pragma warning restore CS8618
 
-    private Group(MemberId ownerId, string name, DateTime now)
+    private Group(Member owner, string name, DateTime now)
     {
+        CheckRule(new RevokedMemberCannotJoinRule(owner));
+
         Id = new GroupId(Guid.NewGuid());
-        OwnerId = ownerId;
-        MemberIds = [ownerId];
+        OwnerId = owner.Id;
+        MemberIds = [owner.Id];
         JoinCode = JoinCode.New();
         CreatedAt = now;
         SetName(name);
@@ -51,9 +53,9 @@ public class Group : Entity, IAggregateRoot
         AddDomainEvent(new GroupCreatedDomainEvent(Id, OwnerId, Name));
     }
 
-    public static Group Create(MemberId ownerId, string name, DateTime now)
+    public static Group Create(Member owner, string name, DateTime now)
     {
-        return new Group(ownerId, name, now);
+        return new Group(owner, name, now);
     }
 
     public void Join(Member member, string providedCode, DateTime now)
@@ -163,13 +165,11 @@ public class Group : Entity, IAggregateRoot
     {
         CheckRule(new OnlyActualGroupMemberCanSendMessageRule(MemberIds, author.Id));
         CheckRule(new AuthorMustNotBeRevokedRule(author));
+        CheckRule(new MessageTextMustBeProvidedRule(text));
         CheckRule(new MessageTextMustNotBeTooLongRule(text));
 
         if (channel == MessageChannel.Agent)
-        {
-            CheckRule(new PromptMustBeProvidedRule(text));
             CheckRule(new AgentMustBeConfiguredRule(AgentConfigurationId));
-        }
 
         return GroupMessage.Create(new GroupMessageId(Guid.NewGuid()), Id, channel, new MemberAuthor(author.Id), new TextContent(text),
             MemberIds, now);
@@ -192,7 +192,7 @@ public class Group : Entity, IAggregateRoot
         if (message.GroupId != Id || message.Channel != MessageChannel.Agent || message.Author != new MemberAuthor(author.Id))
             throw new ArgumentException($"Message {message.Id.Value} is not a prompt of the author in this group", nameof(message));
 
-        CheckRule(new AuthorMustBeGroupMemberRule(MemberIds, author.Id));
+        CheckRule(new OnlyActualGroupMemberCanSendMessageRule(MemberIds, author.Id));
         CheckRule(new AuthorMustNotBeRevokedRule(author));
         CheckRule(new AgentMustBeConfiguredRule(configuration?.ConfigurationId));
         CheckRule(new AuthorMustNotHaveTooManyPlannedRunsRule(plannedRunsOfAuthor));

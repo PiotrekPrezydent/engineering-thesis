@@ -23,7 +23,7 @@ internal class CreateGroupCommandHandler : ICommandHandler<CreateGroupCommand, C
     {
         var owner = await _members.GetRegisteredAsync(new MemberId(command.OwnerId));
 
-        var group = Group.Create(owner.Id, command.Name, _timeProvider.GetUtcNow().UtcDateTime);
+        var group = Group.Create(owner, command.Name, _timeProvider.GetUtcNow().UtcDateTime);
         await _groups.AddAsync(group);
         return new CreateGroupResult(group.Id.Value, group.JoinCode.Value);
     }

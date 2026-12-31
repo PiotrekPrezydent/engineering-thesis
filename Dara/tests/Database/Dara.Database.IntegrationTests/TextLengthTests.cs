@@ -52,7 +52,7 @@ public class TextLengthTests(LocalDbInstance server)
         var owner = AgentOwner.Create(phone.UserId!);
         var apiKey = owner.AddApiKey(new ApiKeyId(Guid.NewGuid()), name, provider, new EncryptedApiKey(encryptedKey));
         owner.AddConfiguration(name, provider, model, apiKey.Id, null, prompt);
-        await module.AddAsync(phone, owner, Group.Create(phone.Id, name, Now));
+        await module.AddAsync(phone, owner, Group.Create(phone, name, Now));
 
         await AssertFullAsync(module, "Groups", "Name", name);
         await AssertFullAsync(module, "AgentApiKeys", "Name", name);

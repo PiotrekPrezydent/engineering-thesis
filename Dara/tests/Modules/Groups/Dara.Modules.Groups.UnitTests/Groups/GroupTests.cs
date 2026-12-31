@@ -31,7 +31,7 @@ public class GroupTests
     [Fact]
     public void NewGroupHasItsNameItsOwnerAsMemberAndNoAgent()
     {
-        var group = Group.Create(_owner.Id, " Home ", Now);
+        var group = Group.Create(_owner.Member, " Home ", Now);
 
         Assert.Equal("Home", group.Name);
         Assert.Equal(_owner.Id, group.OwnerId);
@@ -48,7 +48,7 @@ public class GroupTests
     [MemberData(nameof(WrongNames))]
     public void GroupWithoutAProperNameIsRefusedAndTheOldNameStays(string? name)
     {
-        AssertBroken<GroupNameMustBeValidRule>(() => Group.Create(_owner.Id, name!, Now));
+        AssertBroken<GroupNameMustBeValidRule>(() => Group.Create(_owner.Member, name!, Now));
 
         var group = GroupOf(_owner);
 

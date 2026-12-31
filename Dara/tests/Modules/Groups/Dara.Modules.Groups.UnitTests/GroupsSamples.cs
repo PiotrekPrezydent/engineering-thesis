@@ -69,7 +69,7 @@ internal static class GroupsSamples
     // the first client is the owner
     public static Group GroupOf(params SampleClient[] clients)
     {
-        var group = Group.Create(clients[0].Id, "Home", Now);
+        var group = Group.Create(clients[0].Member, "Home", Now);
         foreach (var client in clients.Skip(1))
             group.Join(client.Member, group.JoinCode.Value, Now);
 
