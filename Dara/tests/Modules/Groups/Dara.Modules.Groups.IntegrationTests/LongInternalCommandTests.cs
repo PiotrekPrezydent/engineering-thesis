@@ -31,6 +31,8 @@ public class LongInternalCommandTests
             await host.EventBus.PublishAsync(new ClientRenamedIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, scenarios[0].StrangerId,
                 scenarios[0].EveId, 1, "Renamed"));
             await Eventually.WaitUntilAsync(() => IsProcessedAsync(host, "RenameMemberCommand", scenarios[0].StrangerId), "the later command");
+            // the two generations go on in the background and may ask the model a moment later
+            await Eventually.WaitUntilAsync(() => host.Model.Client.Requests.Count >= 2, "two generations wait for the model");
             Assert.Equal(2, host.Model.Client.Requests.Count);
 
             gates[0].SetResult();

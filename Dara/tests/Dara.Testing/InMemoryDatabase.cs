@@ -6,7 +6,8 @@ using Microsoft.EntityFrameworkCore.ValueGeneration;
 
 namespace Dara.Testing;
 
-// the database of a module in a test that needs no SQL Server
+// the database of a module in a test that needs no SQL Server. It has no transactions and checks no unique index, the tests of
+// the database do that on a real one
 public static class InMemoryDatabase
 {
     // a unique name, because the process shares the databases of one name

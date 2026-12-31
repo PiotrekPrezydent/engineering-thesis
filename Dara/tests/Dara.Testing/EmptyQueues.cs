@@ -13,13 +13,18 @@ namespace Dara.Testing;
 // its own
 public static class EmptyQueues
 {
-    // a message the module gave up is not in a queue any more, the test looks at it itself
-    public static Task WaitForEmptyQueuesAsync(this IModuleCompositionRoot root, CancellationToken cancellationToken)
+    // everything that happened so far has its effect in the module, a message given up fails the test
+    public static Task WaitForEmptyQueuesAsync(this IModuleCompositionRoot root, CancellationToken cancellationToken) =>
+        WaitUntilProcessedAsync([root], cancellationToken);
+
+    // for a test that may make the module give a message up; how many there are
+    public static async Task<int> CountGivenUpMessagesAsync(this IModuleCompositionRoot root, CancellationToken cancellationToken)
     {
-        return WaitAsync([root], _ => { }, cancellationToken);
+        await WaitAsync([root], _ => { }, cancellationToken);
+        return (await root.ReadQueuesAsync(cancellationToken)).Parked;
     }
 
-    // everything that happened so far has its effect in every one of the modules, a message given up fails the test
+    // the same for several modules
     public static Task WaitUntilProcessedAsync(IReadOnlyList<IModuleCompositionRoot> roots, CancellationToken cancellationToken)
     {
         return WaitAsync(roots, queues => Assert.True(queues.Parked == 0, $"a module gave up a message: {queues.Failed}"), cancellationToken);

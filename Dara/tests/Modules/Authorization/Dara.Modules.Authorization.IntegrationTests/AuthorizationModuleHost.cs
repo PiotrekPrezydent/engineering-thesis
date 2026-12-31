@@ -2,7 +2,6 @@ using System.Security.Cryptography;
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Application.Queries;
 using Dara.BuildingBlocks.Infrastructure.Messaging.EventBus;
-using Dara.BuildingBlocks.Infrastructure.Messaging.Queue;
 using Dara.BuildingBlocks.Integration.AccessControl;
 using Dara.Modules.Authorization.Application;
 using Dara.Modules.Authorization.Infrastructure;
@@ -83,15 +82,11 @@ public sealed class AuthorizationModuleHost : IAsyncDisposable
     public async Task<int> PublishAsync(RelationTuplesChangedIntegrationEvent integrationEvent)
     {
         await _eventBus.PublishAsync(integrationEvent);
-        return await WaitForEmptyQueuesAsync();
+        return await _root.CountGivenUpMessagesAsync(TestContext.Current.CancellationToken);
     }
 
     // after it nothing more happens in the background, so a test can also say what did not happen
-    public async Task<int> WaitForEmptyQueuesAsync()
-    {
-        await _root.WaitForEmptyQueuesAsync(TestContext.Current.CancellationToken);
-        return (await _root.ReadQueuesAsync(TestContext.Current.CancellationToken)).Parked;
-    }
+    public Task WaitForEmptyQueuesAsync() => _root.WaitForEmptyQueuesAsync(TestContext.Current.CancellationToken);
 
     public async ValueTask DisposeAsync()
     {
