@@ -19,12 +19,30 @@ public class PlansAnalysisTests
         Assert.NotEqual("0,0 - 100,0", once);
     }
 
+    // the seed is constant. About the same comes from the normal curve: 47.5 +- 1.96 * 28.8 / sqrt(20), so 34.9 - 60.1
     [Fact]
     public void SameSeriesAlwaysHasTheSameInterval()
     {
-        var rows = Rows(repetitions: 20, i => i, i => i);
+        Assert.Equal("34,8 - 60,0", Interval(Rows(repetitions: 20, i => i, i => i), "google:one"));
+    }
 
-        Assert.Equal(Interval(rows, "google:one"), Interval(rows, "google:one"));
+    // 5 of the 20 prompts are right in all the three attempts; the error of the warm-up belongs to no attempt
+    [Fact]
+    public void SummaryOfAModelCountsItsAttemptsPromptsAndErrors()
+    {
+        var plans = Rows(repetitions: 3, i => i % 4);
+        var errors = new[] { PlansMode.WarmUp, "2" }.Select(repetition => new Dictionary<string, string>
+        {
+            ["provider"] = "google",
+            ["model"] = "one",
+            ["prompt_id"] = "A00",
+            ["repetition"] = repetition
+        }).ToList();
+        var report = new Report();
+
+        PlansAnalysis.Write(report, name => name switch { PlansMode.PlansFile => plans, PlansMode.ErrorsFile => errors, _ => [] });
+
+        Assert.Contains("| Razem | 60 | 30 | 50,0% (37,7-62,3) | 0,50 | 0,25 | - | 5 z 20 | 0 | 1 |", report.ToString());
     }
 
     // hard prompts are hard for both, so they must not count as a difference between the models

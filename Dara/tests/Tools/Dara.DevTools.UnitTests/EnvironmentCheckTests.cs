@@ -16,16 +16,40 @@ public class EnvironmentCheckTests
         new(EnvFileId.Migrations, EnvKeys.AccountsPassword)
     ];
 
+    // a key of its own: a variable of this process or computer would stand in for the one of a missing file
     [Fact]
     public void MissingEnvBlocksWithTheSetupScript()
     {
+        var key = $"DARA_TEST_{Guid.NewGuid():N}";
         var missing = EnvFile.Read(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), ".env"), "Dara/src/.env");
-        var env = new EnvFileSet(EnvFile.Parse(["MSSQL_SA_PASSWORD=Secret123"]), missing, EnvFile.Parse(["Seed__Accounts__Password=password1"]));
+        var env = new EnvFileSet(EnvFile.Parse([]), missing, EnvFile.Parse([]));
 
-        var finding = Assert.Single(EnvironmentCheck.CheckEnv(env, Required));
+        var finding = Assert.Single(EnvironmentCheck.CheckEnv(env, [new EnvRequirement(EnvFileId.Server, key)]));
 
         Assert.True(finding.Blocks);
+        Assert.Contains("Dara/src/.env not found", finding.Problem);
         Assert.Equal(EnvironmentCheck.SetupFix, finding.Fix);
+    }
+
+    // the servers read it in the same order
+    [Fact]
+    public void VariableOfTheProcessWinsOverTheFile()
+    {
+        var key = $"DARA_TEST_{Guid.NewGuid():N}";
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllLines(path, [$"{key}=file"]);
+            Assert.Equal("file", EnvFile.Read(path, ".env").Get(key));
+
+            System.Environment.SetEnvironmentVariable(key, "process");
+            Assert.Equal("process", EnvFile.Read(path, ".env").Get(key));
+        }
+        finally
+        {
+            System.Environment.SetEnvironmentVariable(key, null);
+            File.Delete(path);
+        }
     }
 
     [Fact]

@@ -55,6 +55,22 @@ public class PlanJudgeTests
     }
 
     [Fact]
+    public void RightFunctionOnAnotherDeviceIsNoOtherMistake()
+    {
+        var note = Planned(1, "Laptop", "Notes.AddNote", new { title = "zakupy" });
+        var elsewhere = Planned(2, "Salon", "Notes.AddNote", new { title = "zakupy" });
+
+        Assert.Equal(new Judgement(PlanClass.WrongDevice, false), Judge(Note, elsewhere));
+        Assert.Equal(new Judgement(PlanClass.WrongDevice, false), Judge(Note, note, elsewhere));
+        // both banners on one of the two devices
+        var both = Prompt(Step("Laptop", "Announcer.ShowBanner"), Step("Salon", "Announcer.ShowBanner"));
+        var banner = Planned(1, "Laptop", "Announcer.ShowBanner", new { text = "Obiad" });
+        Assert.Equal(new Judgement(PlanClass.WrongDevice, false), Judge(both, banner, banner with { Number = 2 }));
+        // twice on the right device is a step too many
+        Assert.Equal(new Judgement(PlanClass.StepCount, false), Judge(Note, note, note with { Number = 2 }));
+    }
+
+    [Fact]
     public void ReadWhereTheModelShouldOnlyAnswerIsWrong()
     {
         var question = Prompt();
@@ -75,6 +91,16 @@ public class PlanJudgeTests
         var reason = ProviderFailureReason.Of(new HttpRequestException("refused", null, (HttpStatusCode?)status));
 
         Assert.Equal((planClass, isSetupError), (PlanJudge.ClassOfFailure(reason), PlanJudge.IsSetupError(reason)));
+    }
+
+    // reasons of the server itself, a run with one of them is planned again and not counted
+    [Theory]
+    [InlineData("the server did not get a plan in time", true)]
+    [InlineData("the server failed to plan the run", true)]
+    [InlineData("the model answered with no text", false)]
+    public void FaultOfTheServerIsNoResult(string reason, bool isSetupError)
+    {
+        Assert.Equal(isSetupError, PlanJudge.IsSetupError(reason));
     }
 
     [Theory]

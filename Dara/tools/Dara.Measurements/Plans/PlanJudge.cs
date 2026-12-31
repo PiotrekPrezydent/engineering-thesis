@@ -32,7 +32,7 @@ public sealed partial class PlanJudge(AnswerKey key, IReadOnlyDictionary<(string
             || reason.Contains("api key", StringComparison.OrdinalIgnoreCase)
             || reason.Contains("has no model name", StringComparison.Ordinal)
             || reason.Contains("cannot be described to the model", StringComparison.Ordinal)
-            || reason == "the server did not get a plan in time";
+            || reason is "the server did not get a plan in time" or "the server failed to plan the run";
     }
 
     // sentOn: the date that the model got as today

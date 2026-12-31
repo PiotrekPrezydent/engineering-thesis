@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using Dara.DevTools.Parts;
+using Dara.DevTools.Runtime;
 using Dara.DevTools.Runtime.State;
 
 namespace Dara.DevTools.UnitTests;
@@ -50,6 +52,18 @@ public sealed class RunStateStoreTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => Store().Update(s => s with { Parts = [Part("api")] }));
 
         Assert.Equal(text, File.ReadAllText(StateFile));
+    }
+
+    // windows gives the number of an ended process to a new one, which must never be taken for the part and stopped
+    [Fact]
+    public void ProcessIsKnownByItsNumberAndItsStart()
+    {
+        using var own = Process.GetCurrentProcess();
+        var entry = Part("api") with { ProcessId = own.Id, StartedAtUtc = own.StartTime.ToUniversalTime() };
+
+        Assert.True(PartProcess.IsAlive(entry));
+        Assert.False(PartProcess.IsAlive(entry with { StartedAtUtc = entry.StartedAtUtc.AddHours(-1) }));
+        Assert.False(PartProcess.IsAlive(entry with { ProcessId = null }));
     }
 
     private string StateFile => Path.Combine(_folder, "state.json");
