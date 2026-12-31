@@ -8,13 +8,11 @@ internal class RecordGroupMessageCommandHandler : ICommandHandler<RecordGroupMes
 {
     private readonly IGroupRepository _groups;
     private readonly IGroupMessageRepository _messages;
-    private readonly TimeProvider _timeProvider;
 
-    public RecordGroupMessageCommandHandler(IGroupRepository groups, IGroupMessageRepository messages, TimeProvider timeProvider)
+    public RecordGroupMessageCommandHandler(IGroupRepository groups, IGroupMessageRepository messages)
     {
         _groups = groups;
         _messages = messages;
-        _timeProvider = timeProvider;
     }
 
     public async Task HandleAsync(RecordGroupMessageCommand command)
@@ -29,6 +27,6 @@ internal class RecordGroupMessageCommandHandler : ICommandHandler<RecordGroupMes
             return;
 
         await _messages.AddAsync(group.RecordMessage(messageId, command.Channel, command.Author, command.Content,
-            _timeProvider.GetUtcNow().UtcDateTime));
+            command.SentAt));
     }
 }

@@ -10,7 +10,6 @@ using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.GroupMessages.Authors;
 using Dara.Modules.Groups.Domain.GroupMessages.Contents;
 using Dara.Modules.Groups.Domain.Groups;
-using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Groups.Application.GroupMessages.Events.AgentRunEnded;
 
@@ -38,35 +37,37 @@ internal class RecordRunEndedMessageNotificationHandler :
             return;
 
         var runId = domainEvent.AgentRunId;
-        var configuration = await _readModel.Query<AgentRun>().Where(r => r.Id == runId).Select(r => r.Configuration).SingleAsync();
-        await RecordAsync(notification.NotificationId, domainEvent.GroupId, new AgentAuthor(configuration.ProviderName, configuration.ModelName),
-            runId);
+        await RecordAsync(notification.NotificationId, domainEvent.GroupId, await _readModel.GetAgentAuthorAsync(runId), runId, domainEvent.OccurredOn);
     }
 
     public async Task HandleAsync(AgentRunFailedNotification notification)
     {
-        await RecordAsync(notification.NotificationId, notification.DomainEvent.GroupId, new ServerAuthor(), notification.DomainEvent.AgentRunId);
+        await RecordAsync(notification.NotificationId, notification.DomainEvent.GroupId, new ServerAuthor(), notification.DomainEvent.AgentRunId,
+            notification.DomainEvent.OccurredOn);
     }
 
     public async Task HandleAsync(AgentRunCancelledNotification notification)
     {
-        await RecordAsync(notification.NotificationId, notification.DomainEvent.GroupId, new ServerAuthor(), notification.DomainEvent.AgentRunId);
+        await RecordAsync(notification.NotificationId, notification.DomainEvent.GroupId, new ServerAuthor(), notification.DomainEvent.AgentRunId,
+            notification.DomainEvent.OccurredOn);
     }
 
     public async Task HandleAsync(AgentRunRejectedNotification notification)
     {
-        await RecordAsync(notification.NotificationId, notification.DomainEvent.GroupId, new ServerAuthor(), notification.DomainEvent.AgentRunId);
+        await RecordAsync(notification.NotificationId, notification.DomainEvent.GroupId, new ServerAuthor(), notification.DomainEvent.AgentRunId,
+            notification.DomainEvent.OccurredOn);
     }
 
     public async Task HandleAsync(PlanGenerationFailedNotification notification)
     {
-        await RecordAsync(notification.NotificationId, notification.DomainEvent.GroupId, new ServerAuthor(), notification.DomainEvent.AgentRunId);
+        await RecordAsync(notification.NotificationId, notification.DomainEvent.GroupId, new ServerAuthor(), notification.DomainEvent.AgentRunId,
+            notification.DomainEvent.OccurredOn);
     }
 
     // the id of the message is the id of the notification
-    private async Task RecordAsync(Guid notificationId, GroupId groupId, MessageAuthor author, AgentRunId runId)
+    private async Task RecordAsync(Guid notificationId, GroupId groupId, MessageAuthor author, AgentRunId runId, DateTime endedAt)
     {
         await _commandScheduler.EnqueueAsync(new RecordGroupMessageCommand(notificationId, groupId.Value, MessageChannel.Agent, author,
-            new RunEnded(runId)));
+            new RunEnded(runId), endedAt));
     }
 }

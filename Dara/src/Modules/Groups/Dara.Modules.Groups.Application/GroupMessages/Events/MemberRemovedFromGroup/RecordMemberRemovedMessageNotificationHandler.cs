@@ -22,6 +22,6 @@ internal class RecordMemberRemovedMessageNotificationHandler : IDomainEventNotif
     {
         var domainEvent = notification.DomainEvent;
         await _commandScheduler.EnqueueAsync(new RecordGroupMessageCommand(notification.NotificationId, domainEvent.GroupId.Value,
-            MessageChannel.Chat, new ServerAuthor(), new MemberRemoved(domainEvent.MemberId)));
+            MessageChannel.Chat, new ServerAuthor(), new MemberRemoved(domainEvent.MemberId), domainEvent.OccurredOn));
     }
 }

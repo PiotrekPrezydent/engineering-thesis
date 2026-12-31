@@ -27,6 +27,6 @@ internal class RecordToolCallEndedMessageNotificationHandler : IDomainEventNotif
             : new MemberAuthor(domainEvent.MemberId);
 
         await _commandScheduler.EnqueueAsync(new RecordGroupMessageCommand(notification.NotificationId, domainEvent.GroupId.Value,
-            MessageChannel.Agent, author, new ToolCallEnded(domainEvent.ToolCallId)));
+            MessageChannel.Agent, author, new ToolCallEnded(domainEvent.ToolCallId), domainEvent.OccurredOn));
     }
 }

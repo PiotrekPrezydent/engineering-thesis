@@ -3,11 +3,8 @@ using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Application.Events;
 using Dara.Modules.Groups.Application.AgentRuns.Events.ExecutionPlanCreated;
 using Dara.Modules.Groups.Application.GroupMessages.InternalCommands.RecordGroupMessage;
-using Dara.Modules.Groups.Domain.AgentRuns;
 using Dara.Modules.Groups.Domain.GroupMessages;
-using Dara.Modules.Groups.Domain.GroupMessages.Authors;
 using Dara.Modules.Groups.Domain.GroupMessages.Contents;
-using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Groups.Application.GroupMessages.Events.ExecutionPlanCreated;
 
@@ -27,9 +24,9 @@ internal class RecordPlanProposedMessageNotificationHandler : IDomainEventNotifi
     {
         var domainEvent = notification.DomainEvent;
         var runId = domainEvent.AgentRunId;
-        var configuration = await _readModel.Query<AgentRun>().Where(r => r.Id == runId).Select(r => r.Configuration).SingleAsync();
-
+        var author = await _readModel.GetAgentAuthorAsync(runId);
         await _commandScheduler.EnqueueAsync(new RecordGroupMessageCommand(notification.NotificationId, domainEvent.GroupId.Value,
-            MessageChannel.Agent, new AgentAuthor(configuration.ProviderName, configuration.ModelName), new PlanProposed(runId)));
+            MessageChannel.Agent, author, new PlanProposed(runId),
+            domainEvent.OccurredOn));
     }
 }

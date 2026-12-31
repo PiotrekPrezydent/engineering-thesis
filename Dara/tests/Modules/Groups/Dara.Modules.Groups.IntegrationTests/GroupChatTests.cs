@@ -66,6 +66,23 @@ public class GroupChatTests
             (newest.Author, newest.Content));
     }
 
+    // the trace of an event is written later, by a command that may wait behind others
+    [Fact]
+    public async Task TraceStandsWhereItsEventHappened()
+    {
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken);
+        var scenario = await PlanningScenario.CreateAsync(host);
+        await host.StopWorkersAsync();
+
+        await host.ExecuteAsync(new LeaveGroupCommand(scenario.GroupId, scenario.LaptopId));
+        await scenario.SendAsync(host, scenario.PhoneId, MessageChannel.Chat, "alone now");
+        await host.StartWorkersAsync();
+        await host.WaitForEmptyQueuesAsync();
+
+        var messages = (await scenario.GetMessagesAsync(host, MessageChannel.Chat)).Items;
+        Assert.Equal(["Text", "MemberLeft"], messages.Take(2).Select(m => m.Content.Kind));
+    }
+
     [Fact]
     public async Task EachChannelKeepsItsOwnMessages()
     {
@@ -170,7 +187,8 @@ public class GroupChatTests
     {
         await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken);
         var scenario = await PlanningScenario.CreateAsync(host);
-        var record = new RecordGroupMessageCommand(Guid.NewGuid(), scenario.GroupId, MessageChannel.Agent, new ServerAuthor(), new TextContent("restarted"));
+        var record = new RecordGroupMessageCommand(Guid.NewGuid(), scenario.GroupId, MessageChannel.Agent, new ServerAuthor(), new TextContent("restarted"),
+            DateTime.UtcNow);
 
         await host.ExecuteAsync(record);
         await host.ExecuteAsync(record);

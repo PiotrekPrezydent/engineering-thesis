@@ -97,16 +97,16 @@ public class ModuleClockTests
     }
 
     [Fact]
-    public async Task MessagesKeepTheMomentTheyWereSent()
+    public async Task MessagesKeepTheMomentTheyWereSentAndTracesTheOneOfTheirEvent()
     {
         var (host, scenario) = await StartAsync();
         await using var _ = host;
 
-        MoveTo(1);
-        await scenario.SendAsync(host, scenario.PhoneId, MessageChannel.Chat, "hello");
         MoveTo(2);
+        await scenario.SendAsync(host, scenario.PhoneId, MessageChannel.Chat, "hello");
+        MoveTo(3);
         await host.ExecuteAsync(new RecordGroupMessageCommand(Guid.NewGuid(), scenario.GroupId, MessageChannel.Chat, new ServerAuthor(),
-            new MemberJoined(new MemberId(scenario.LaptopId))));
+            new MemberJoined(new MemberId(scenario.LaptopId)), Minute(1)));
 
         Assert.Equal([Minute(2), Minute(1)], (await scenario.GetMessagesAsync(host)).Items.Select(m => m.SentAt));
     }

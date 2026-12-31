@@ -22,6 +22,6 @@ internal class RecordMemberLeftMessageNotificationHandler : IDomainEventNotifica
     {
         var domainEvent = notification.DomainEvent;
         await _commandScheduler.EnqueueAsync(new RecordGroupMessageCommand(notification.NotificationId, domainEvent.GroupId.Value,
-            MessageChannel.Chat, new MemberAuthor(domainEvent.MemberId), new MemberLeft(domainEvent.MemberId)));
+            MessageChannel.Chat, new MemberAuthor(domainEvent.MemberId), new MemberLeft(domainEvent.MemberId), domainEvent.OccurredOn));
     }
 }
