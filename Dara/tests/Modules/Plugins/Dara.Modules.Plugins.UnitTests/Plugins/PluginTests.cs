@@ -159,12 +159,15 @@ public class PluginTests
     }
 
     [Fact]
-    public void DescribedMethodAndParameterMustExist()
+    public void DescribedMethodAndParameterMustExistAndAreDescribedOnce()
     {
         var plugin = Sample();
 
         AssertBroken<MethodMustExistRule>(() => plugin.ChangeDocumentation([Describe("Files.Load", "x")], Now));
         AssertBroken<ParameterMustExistRule>(() => plugin.ChangeDocumentation([Describe("Files.Save", "x", DescribeParameter("size"))], Now));
+        AssertBroken<DescribedKeysMustBeUniqueRule>(() => plugin.ChangeDocumentation([Describe("Files.Save", "x"), Describe("Files.Save", "y")], Now));
+        AssertBroken<DescribedKeysMustBeUniqueRule>(() => plugin.ChangeDocumentation(
+            [Describe("Files.Save", "x", DescribeParameter("path"), DescribeParameter("path", isHidden: true))], Now));
     }
 
     // the page of a plugin shows when each release came; the default server is not marked, its plugins of different accounts must not

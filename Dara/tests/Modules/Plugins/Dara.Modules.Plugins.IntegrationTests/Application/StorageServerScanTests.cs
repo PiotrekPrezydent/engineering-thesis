@@ -27,12 +27,15 @@ public class StorageServerScanTests
     private static readonly byte[] Radio = Scenario.Plugin(members: "public class Radio { public void Play() { } }");
     private static readonly byte[] Door = Scenario.Plugin(members: "public class Door { public void Open() { } }");
 
-    [Fact]
-    public async Task FileOfANewServerBecomesAPluginOfItsOwner()
+    // notepad and visual studio save the documentation with a mark of the encoding
+    [Theory]
+    [InlineData("")]
+    [InlineData("\uFEFF")]
+    public async Task FileOfANewServerBecomesAPluginOfItsOwner(string byteOrderMark)
     {
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
         host.Files.Put(Url, "home/lamp.dll", Lamp);
-        host.Files.Put(Url, "home/lamp.documentation.json", Encoding.UTF8.GetBytes("""
+        host.Files.Put(Url, "home/lamp.documentation.json", Encoding.UTF8.GetBytes(byteOrderMark + """
             { "methods": [{ "methodKey": "Lamp.Dim", "description": "Dims the lamp", "parameters": [
                 { "parameterName": "level", "description": "How bright", "isConfigurable": true, "isHidden": true }] }] }
             """));

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
 
@@ -37,7 +38,14 @@ internal static class DefaultValueReader
             return field is null ? JsonSerializer.Serialize(raw) : JsonSerializer.Serialize(field.Name);
         }
 
-        return JsonSerializer.Serialize(raw);
+        // json has no text for NaN and infinity: it goes on as it is and is refused together with its parameter
+        var isFinite = raw switch
+        {
+            double number => double.IsFinite(number),
+            float number => float.IsFinite(number),
+            _ => true
+        };
+        return isFinite ? JsonSerializer.Serialize(raw) : Convert.ToString(raw, CultureInfo.InvariantCulture)!;
     }
 
     private static object DefaultOf(Type type)

@@ -161,6 +161,8 @@ public class Plugin : Entity, IAggregateRoot
     [MemberNotNull(nameof(CurrentDocumentationId))]
     private void AddDocumentation(PluginRelease release, IReadOnlyList<MethodDocumentation> methods, DateTime now)
     {
+        CheckRule(new DescribedKeysMustBeUniqueRule(methods));
+
         foreach (var method in methods)
         {
             CheckRule(new MethodMustExistRule(release, method.MethodKey));

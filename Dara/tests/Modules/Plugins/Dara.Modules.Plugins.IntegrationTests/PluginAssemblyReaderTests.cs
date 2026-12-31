@@ -191,6 +191,8 @@ public class PluginAssemblyReaderTests
     [InlineData("public class Data { public void Put([Range(1, 5)] string value) { } }", "Data.Put(value): [Range] does not fit this type")]
     [InlineData("public class Data { public void Put([RegularExpression(\"[a-\")] string value) { } }", "Data.Put(value): [RegularExpression] [a- is not a valid regular expression")]
     [InlineData("public class Data { public void Put([Range(1, 10)] int value = 0) { } }", "Data.Put(value): default value 0 must be at least 1")]
+    [InlineData("public class Data { public void Put(double value = double.NaN) { } }", "Data.Put(value): default value NaN is not valid json")]
+    [InlineData("public class Data { public void Put(float value = float.PositiveInfinity) { } }", "Data.Put(value): default value Infinity is not valid json")]
     [InlineData("public class Data { public void Put([AllowedValues(1, 2)] string value) { } }", "Data.Put(value): [AllowedValues] must list text values")]
     public void UnsupportedSignaturesAreRejectedWithProblems(string members, string problem)
     {

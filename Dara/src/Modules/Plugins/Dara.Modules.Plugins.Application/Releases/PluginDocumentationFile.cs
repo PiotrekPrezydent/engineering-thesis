@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using Dara.Modules.Plugins.Domain.Plugins.Documentation;
 
@@ -22,7 +23,14 @@ public record PluginDocumentationFile(IReadOnlyList<MethodDocumentation> Methods
     // JsonException when a field is missing or has a wrong type; the serializer lets a null into a list
     public static PluginDocumentationFile Read(byte[] content)
     {
-        var file = JsonSerializer.Deserialize<PluginDocumentationFile>(content, JsonOptions);
+        // editors of windows put a mark of the encoding first, the serializer takes it for a wrong json
+        var json = content.AsSpan();
+        if (json.StartsWith(Encoding.UTF8.Preamble))
+        {
+            json = json[Encoding.UTF8.Preamble.Length..];
+        }
+
+        var file = JsonSerializer.Deserialize<PluginDocumentationFile>(json, JsonOptions);
         if (file is null || file.Methods.Any(m => m is null || m.Parameters.Any(p => p is null)))
         {
             throw new JsonException("the documentation or a part of it is null");
