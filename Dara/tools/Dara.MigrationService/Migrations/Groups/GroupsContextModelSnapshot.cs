@@ -318,7 +318,7 @@ namespace Dara.MigrationService.Migrations.Groups
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(450)");
 
                     b.HasKey("Id");
 
@@ -327,6 +327,8 @@ namespace Dara.MigrationService.Migrations.Groups
                     b.HasIndex("MessageId");
 
                     b.HasIndex("StartedAt", "Id");
+
+                    b.HasIndex("Status", "StartedAt");
 
                     b.ToTable("AgentRuns", (string)null);
                 });

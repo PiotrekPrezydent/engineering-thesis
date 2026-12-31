@@ -56,6 +56,8 @@ internal class AgentRunEntityTypeConfiguration : IEntityTypeConfiguration<AgentR
         builder.HasIndex(r => r.GroupId);
         builder.HasIndex(r => r.MessageId);
         builder.HasIndex(r => new { r.StartedAt, r.Id });
+        // the runs whose planning takes too long, looked for every few seconds
+        builder.HasIndex(r => new { r.Status, r.StartedAt });
 
         // concurrency token, the domain does not know it; a cancel saved while the model answers makes the answer fail and retry;
         // the steps have rows of their own, with the revision a cancel and the request of a step conflict too
