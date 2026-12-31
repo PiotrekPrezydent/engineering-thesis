@@ -13,9 +13,9 @@ public static class ArgumentSourceParser
             using var document = JsonDocument.Parse(json);
             text = document.RootElement.ValueKind == JsonValueKind.String ? document.RootElement.GetString() : null;
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
-            // the rules tell the model that the value is not valid json
+            // the rules tell the model that the value is not valid json or, with half of a surrogate pair, no text
             return new LiteralSource(json);
         }
 

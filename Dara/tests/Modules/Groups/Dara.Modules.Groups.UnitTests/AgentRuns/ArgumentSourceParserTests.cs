@@ -12,6 +12,7 @@ public class ArgumentSourceParserTests
     [InlineData("[\"a\",\"b\"]")]
     [InlineData("{\"zip\":\"00-001\"}")]
     [InlineData("\"costs {{result}} or {{result:x}}\"")]
+    [InlineData("\"\\ud800 {{result:1}}\"")]
     public void ValueWithoutReferencesIsALiteral(string json)
     {
         Assert.Equal(new LiteralSource(json), ArgumentSourceParser.Parse(json));

@@ -46,7 +46,28 @@ public sealed record StringType : TypeDescriptor
             return;
         }
 
-        problems.AddRange(TextProblems(value.GetString()!).Select(p => Problem(path, p)));
+        if (!TryRead(value, out var text))
+        {
+            problems.Add(Problem(path, "must be valid unicode text"));
+            return;
+        }
+
+        problems.AddRange(TextProblems(text).Select(p => Problem(path, p)));
+    }
+
+    // json may escape one half of a surrogate pair, which is no text
+    private static bool TryRead(JsonElement value, out string text)
+    {
+        try
+        {
+            text = value.GetString()!;
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            text = "";
+            return false;
+        }
     }
 
     private List<string> TextProblems(string text)

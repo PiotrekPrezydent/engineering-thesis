@@ -23,6 +23,16 @@ public class TypeDescriptionValidateTests
         Assert.Equal(["is not valid json"], Integer.Validate("{"));
     }
 
+    // json takes the escape of one half of a surrogate pair, no text has it
+    [Theory]
+    [InlineData(@"\ud800")]
+    [InlineData(@"a\udc00b")]
+    public void HalfOfASurrogatePairIsAProblem(string escaped)
+    {
+        Assert.Equal(["must be valid unicode text"], Text.Validate($"\"{escaped}\""));
+        Assert.Empty(Text.Validate(@"""\ud83d\ude00"""));
+    }
+
     [Theory]
     [InlineData("1")]
     [InlineData("true")]
