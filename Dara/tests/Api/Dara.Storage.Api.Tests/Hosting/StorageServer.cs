@@ -16,7 +16,8 @@ public sealed class StorageServer : IDisposable
     private readonly string _folder;
 
     // the root of the objects is <folder>/files, relative to the content root like in a configuration file
-    public StorageServer(long? maxBytes = null, string[]? keys = null, string? folder = null)
+    // onNetwork listens on a free port like the real program, with the limits of kestrel
+    public StorageServer(long? maxBytes = null, string[]? keys = null, string? folder = null, bool onNetwork = false)
     {
         _folder = folder ?? NewFolder();
         Root = Path.Combine(_folder, "files");
@@ -32,6 +33,12 @@ public sealed class StorageServer : IDisposable
             if (maxBytes is not null)
                 builder.UseSetting("Storage:MaxObjectBytes", maxBytes.Value.ToString());
         });
+        if (onNetwork)
+        {
+            _factory.UseKestrel(0);
+            _factory.StartServer();
+        }
+
         Client = NewClient(Key);
     }
 
@@ -50,7 +57,12 @@ public sealed class StorageServer : IDisposable
     public HttpClient NewClient(string? key)
     {
         // following redirects would buffer every upload and give it a content length
-        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false });
+        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            HandleCookies = false,
+            BaseAddress = _factory.ClientOptions.BaseAddress
+        });
         if (key is not null)
             client.DefaultRequestHeaders.Add("X-Api-Key", key);
 

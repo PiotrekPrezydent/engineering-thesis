@@ -23,6 +23,9 @@ public class Program
         builder.Services.AddSingleton<BuildPluginFiles>();
         builder.Services.AddSingleton<ObjectStore>();
         builder.Services.AddProblemDetails();
+
+        // the server counts the bytes itself (Storage:MaxObjectBytes), the limit of kestrel would cut a higher one at 30 MB
+        builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = null);
         builder.Services.AddExceptionHandler<DiskExceptionHandler>();
 
         var app = builder.Build();

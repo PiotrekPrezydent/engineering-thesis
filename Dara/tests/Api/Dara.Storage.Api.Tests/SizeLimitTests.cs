@@ -58,6 +58,17 @@ public sealed class SizeLimitTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, put.StatusCode);
     }
 
+    // kestrel alone would end every upload over 30 MB
+    [Fact]
+    public async Task LimitOverTheOneOfTheWebServerCounts()
+    {
+        using var server = new StorageServer(maxBytes: 32 * 1024 * 1024, onNetwork: true);
+
+        using var put = await server.PutAsync("/bucket/a.bin", new byte[31 * 1024 * 1024]);
+
+        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+    }
+
     private Task<HttpResponseMessage> PutAsync(bool chunked, byte[] content)
     {
         return chunked ? _server.PutChunkedAsync("/bucket/a.bin", content) : _server.PutAsync("/bucket/a.bin", content);
