@@ -4,11 +4,13 @@ using Dara.Modules.Groups.Application.Groups.Commands.ChooseGroupAgent;
 using Dara.Modules.Groups.Application.Groups.Commands.DeleteGroup;
 using Dara.Modules.Groups.Application.Groups.Commands.LeaveGroup;
 using Dara.Modules.Groups.Application.Groups.Commands.RemoveMember;
+using Dara.Modules.Groups.Application.Groups.Commands.RenameGroup;
 using Dara.Modules.Groups.Application.MemberToolCalls.Commands.ReportToolCallResult;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Integration.AgentRuns;
 using Dara.Modules.Groups.Integration.GroupMessages;
 using Dara.Modules.Groups.Integration.Groups;
+using Dara.Modules.Identity.Integration.Clients;
 using static Dara.Modules.Groups.IntegrationTests.Fakes.ScriptedPlanningChatClient;
 
 namespace Dara.Modules.Groups.IntegrationTests;
@@ -38,6 +40,26 @@ public class ChangesForClientsTests
         var removed = await SingleAsync<MemberRemovedFromGroupIntegrationEvent>(host);
         Assert.Equal((scenario.GroupId, scenario.StrangerId), (removed.GroupId, removed.MemberId));
         AssertFor([scenario.PhoneId], removed.MemberIds);
+    }
+
+    // the owner in the group is gone, the panel of its account takes over
+    [Fact]
+    public async Task EveryMemberLearnsAboutTheNewNameAndTheNewOwner()
+    {
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken);
+        var scenario = await PlanningScenario.CreateAsync(host, withAgent: false);
+
+        await host.ExecuteAsync(new RenameGroupCommand(scenario.GroupId, scenario.PhoneId, "Garden"));
+        var renamed = await SingleAsync<GroupDetailsChangedIntegrationEvent>(host);
+        await host.EventBus.PublishAsync(new ClientRevokedIntegrationEvent(Guid.NewGuid(), DateTime.UtcNow, scenario.PhoneId, scenario.BobId,
+            "PluginHost", scenario.LaptopId));
+        await host.WaitForEmptyQueuesAsync();
+
+        Assert.Equal(scenario.GroupId, renamed.GroupId);
+        AssertFor([scenario.PhoneId, scenario.LaptopId], renamed.MemberIds);
+        var handedOver = host.Published.Of<GroupDetailsChangedIntegrationEvent>().Last();
+        Assert.Equal((2, scenario.GroupId), (host.Published.Of<GroupDetailsChangedIntegrationEvent>().Count(), handedOver.GroupId));
+        AssertFor([scenario.PhoneId, scenario.LaptopId], handedOver.MemberIds);
     }
 
     [Fact]

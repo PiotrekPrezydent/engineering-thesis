@@ -55,6 +55,7 @@ internal sealed class HubNotifications : IAppHubClient
 
     public Task OnGroupMessageReceived(GroupMessageReceivedNotification notification) => Raise(nameof(OnGroupMessageReceived), notification);
 
+    public Task OnGroupDetailsChanged(GroupDetailsChangedNotification notification) => Raise(nameof(OnGroupDetailsChanged), notification);
     public Task OnGroupAgentChanged(GroupAgentChangedNotification notification) => Raise(nameof(OnGroupAgentChanged), notification);
 
     public Task OnStorageServerScanEnded(StorageServerScanEndedNotification notification) => Raise(nameof(OnStorageServerScanEnded), notification);

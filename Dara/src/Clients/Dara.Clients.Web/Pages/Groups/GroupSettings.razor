@@ -205,6 +205,7 @@ else
     protected override void OnInitialized()
     {
         On<GroupMembersChangedNotification>(OnMembersChanged);
+        On<GroupDetailsChangedNotification>(OnDetailsChanged);
         On<GroupDeletedNotification>(OnGroupDeleted);
         On<AccessChangedNotification>(OnAccessChanged);
         OnConnected(ReloadAll);
@@ -357,6 +358,12 @@ else
         }
 
         Reload(loading ? LoadAsync : LoadGroupAsync);
+    }
+
+    private void OnDetailsChanged(GroupDetailsChangedNotification signal)
+    {
+        if (signal.GroupId == GroupId && !leaving)
+            Reload(loading ? LoadAsync : LoadGroupAsync);
     }
 
     private void OnAccessChanged(AccessChangedNotification signal)

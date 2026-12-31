@@ -70,6 +70,27 @@ public class GroupTests
     }
 
     [Fact]
+    public void NewNameIsAnEventForEveryMemberAndTheSameNameIsNone()
+    {
+        var group = GroupOf(_owner, _member);
+        group.ClearDomainEvents();
+
+        group.Rename(_owner.Id, " Home ");
+        Assert.Empty(group.DomainEvents);
+
+        group.Rename(_owner.Id, "Garden");
+        Assert.Equal([_owner.Id, _member.Id], Assert.IsType<GroupRenamedDomainEvent>(Assert.Single(group.DomainEvents)).MemberIds);
+    }
+
+    [Fact]
+    public void RevokedClientFoundsNoGroup()
+    {
+        _owner.Member.MarkRevoked(_member.Id);
+
+        AssertBroken<RevokedMemberCannotJoinRule>(() => Group.Create(_owner.Member, "Home", Now));
+    }
+
+    [Fact]
     public void MemberWhoIsNotTheOwnerChangesNothing()
     {
         var group = GroupOf(_owner, _member);
@@ -119,6 +140,7 @@ public class GroupTests
         Assert.Equal(successorIsInTheGroup ? 0 : 1, group.DomainEvents.OfType<MemberJoinedGroupDomainEvent>().Count());
         var changed = Assert.Single(group.DomainEvents.OfType<GroupOwnerChangedDomainEvent>());
         Assert.Equal((_owner.Id, successor.Id), (changed.PreviousOwnerId, changed.OwnerId));
+        Assert.Equal([_owner.Id, _member.Id, successor.Id], changed.MemberIds);
     }
 
     [Fact]

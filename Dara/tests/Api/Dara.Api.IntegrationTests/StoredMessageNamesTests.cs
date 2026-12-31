@@ -19,7 +19,7 @@ public class StoredMessageNamesTests
         CancelToolCallCommand ClearGroupAgentCommand ClientRegisteredIntegrationEvent ClientRenamedIntegrationEvent
         ClientRevokedIntegrationEvent CreateMemberCommand EndPlanStepCommand ExecutionPlanApprovedNotification
         ExecutionPlanCreatedNotification GenerateExecutionPlanCommand GroupAgentChangedNotification GroupCreatedNotification
-        GroupDeletedNotification GroupMessageSentNotification GroupOwnerChangedNotification HandOverGroupCommand
+        GroupDeletedNotification GroupMessageSentNotification GroupOwnerChangedNotification GroupRenamedNotification HandOverGroupCommand
         InstalledPluginFunctionsChangedIntegrationEvent MarkMemberRevokedCommand MemberJoinedGroupNotification
         MemberLeftGroupNotification MemberRemovedFromGroupNotification MemberRevokedNotification
         MemberToolCallEndedNotification MemberToolCallRequestedNotification PlanGenerationFailedNotification

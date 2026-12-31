@@ -137,6 +137,7 @@
     {
         Layout?.SetWide(true);
         On<GroupMembersChangedNotification>(OnMembersChanged);
+        On<GroupDetailsChangedNotification>(OnDetailsChanged);
         On<GroupAgentChangedNotification>(OnAgentChanged);
         On<GroupDeletedNotification>(OnGroupDeleted);
         OnConnected(() => Reload(LoadAsync));
@@ -245,6 +246,12 @@
         }
 
         Reload(LoadAsync);
+    }
+
+    private void OnDetailsChanged(GroupDetailsChangedNotification signal)
+    {
+        if (signal.GroupId == GroupId)
+            Reload(LoadAsync);
     }
 
     private void OnAgentChanged(GroupAgentChangedNotification signal)

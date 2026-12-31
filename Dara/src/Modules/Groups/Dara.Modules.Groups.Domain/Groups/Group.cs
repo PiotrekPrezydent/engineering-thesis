@@ -116,7 +116,7 @@ public class Group : Entity, IAggregateRoot
 
         OwnerId = successor.Id;
 
-        AddDomainEvent(new GroupOwnerChangedDomainEvent(Id, revokedOwnerId, OwnerId));
+        AddDomainEvent(new GroupOwnerChangedDomainEvent(Id, revokedOwnerId, OwnerId, MemberIds));
     }
 
     // the old code stops working at once
@@ -133,7 +133,11 @@ public class Group : Entity, IAggregateRoot
     {
         CheckRule(new OnlyGroupOwnerCanManageGroupRule(OwnerId, editorId));
 
+        var previousName = Name;
         SetName(name);
+
+        if (Name != previousName)
+            AddDomainEvent(new GroupRenamedDomainEvent(Id, MemberIds));
     }
 
     // the handler gives the agent owner behind the owner of the group, null when the account has no configuration at all;

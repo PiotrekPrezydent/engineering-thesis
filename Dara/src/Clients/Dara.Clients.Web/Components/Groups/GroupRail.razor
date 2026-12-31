@@ -45,6 +45,7 @@
         On<GroupCreatedNotification>(_ => Reload(LoadAsync));
         On<GroupDeletedNotification>(_ => Reload(LoadAsync));
         On<GroupMembersChangedNotification>(_ => Reload(LoadAsync));
+        On<GroupDetailsChangedNotification>(_ => Reload(LoadAsync));
         OnConnected(() => Reload(LoadAsync));
         await LoadAsync();
     }

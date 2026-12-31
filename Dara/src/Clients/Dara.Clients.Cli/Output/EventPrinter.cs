@@ -66,6 +66,7 @@ public sealed class EventPrinter(ConsoleOutput output)
                 $"group {n.GroupId}: a message of the {n.Channel.ToLowerInvariant()} channel starts agent run {run}: run show {run}",
             GroupMessageReceivedNotification n =>
                 $"group {n.GroupId}: a new {n.Channel.ToLowerInvariant()} message: group messages {n.GroupId}",
+            GroupDetailsChangedNotification n => $"group {n.GroupId} has another name or owner: group show {n.GroupId}",
             GroupAgentChangedNotification n => $"the agent of group {n.GroupId} changed: group agent {n.GroupId}",
             ClientPluginsChangedNotification => PluginsChanged(),
             StorageServerScanEndedNotification n => $"the scan of file server {n.ServerId} ended, its result is in the panel",

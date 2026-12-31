@@ -67,6 +67,7 @@ public class GroupsModuleHost : IAsyncDisposable
         Published
             .Record<GroupCreatedIntegrationEvent>(EventBus)
             .Record<GroupDeletedIntegrationEvent>(EventBus)
+            .Record<GroupDetailsChangedIntegrationEvent>(EventBus)
             .Record<GroupAgentChangedIntegrationEvent>(EventBus)
             .Record<MemberJoinedGroupIntegrationEvent>(EventBus)
             .Record<MemberLeftGroupIntegrationEvent>(EventBus)

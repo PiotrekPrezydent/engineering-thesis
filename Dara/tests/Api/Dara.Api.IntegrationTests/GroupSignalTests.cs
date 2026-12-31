@@ -37,6 +37,8 @@ public class GroupSignalTests(World world)
         await world.Host.Modules.WaitForEmptyQueuesAsync(TestContext.Current.CancellationToken);
         (await owner.DeleteAsync(GroupRoutes.Member(group.GroupId, removed.Id))).ShouldBe(204);
         await world.Host.Modules.WaitForEmptyQueuesAsync(TestContext.Current.CancellationToken);
+        (await owner.PatchAsync(GroupRoutes.Group(group.GroupId), new RenameGroupRequest("Trip home"))).ShouldBe(204);
+        await world.Host.Modules.WaitForEmptyQueuesAsync(TestContext.Current.CancellationToken);
         (await owner.DeleteAsync(GroupRoutes.Group(group.GroupId))).ShouldBe(204);
 
         // signals keep their order, so a later one of its own ends the wait of everybody
@@ -52,9 +54,9 @@ public class GroupSignalTests(World world)
 
         object staysJoined = Changed(stays, GroupMemberChanges.Joined), leavesJoined = Changed(leaves, GroupMemberChanges.Joined),
             removedJoined = Changed(removed, GroupMemberChanges.Joined), agent = new GroupAgentChangedNotification(group.GroupId), left = Changed(leaves, GroupMemberChanges.Left),
-            thrownOut = Changed(removed, GroupMemberChanges.Removed), deleted = new GroupDeletedNotification(group.GroupId);
-        ShouldHaveHeard(ownerOnline, staysJoined, leavesJoined, removedJoined, agent, left, thrownOut, deleted);
-        ShouldHaveHeard(staysOnline, staysJoined, leavesJoined, removedJoined, agent, left, thrownOut, deleted);
+            thrownOut = Changed(removed, GroupMemberChanges.Removed), renamed = new GroupDetailsChangedNotification(group.GroupId), deleted = new GroupDeletedNotification(group.GroupId);
+        ShouldHaveHeard(ownerOnline, staysJoined, leavesJoined, removedJoined, agent, left, thrownOut, renamed, deleted);
+        ShouldHaveHeard(staysOnline, staysJoined, leavesJoined, removedJoined, agent, left, thrownOut, renamed, deleted);
         ShouldHaveHeard(leavesOnline, leavesJoined, removedJoined, agent, left);
         ShouldHaveHeard(removedOnline, removedJoined, agent, left, thrownOut);
         ShouldHaveHeard(outsideOnline);
@@ -64,6 +66,6 @@ public class GroupSignalTests(World world)
 
     private static void ShouldHaveHeard(HubListener listener, params object[] signals)
     {
-        Assert.Equal(signals, listener.Signals.Where(s => s is GroupMembersChangedNotification or GroupAgentChangedNotification or GroupDeletedNotification));
+        Assert.Equal(signals, listener.Signals.Where(s => s is GroupMembersChangedNotification or GroupDetailsChangedNotification or GroupAgentChangedNotification or GroupDeletedNotification));
     }
 }

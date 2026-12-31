@@ -21,6 +21,7 @@ public static class HubEventSubscriptions
         eventBus.Subscribe(new MemberLeftGroupHubHandler(queue));
         eventBus.Subscribe(new MemberRemovedFromGroupHubHandler(queue));
         eventBus.Subscribe(new GroupDeletedHubHandler(queue));
+        eventBus.Subscribe(new GroupDetailsChangedHubHandler(queue));
         eventBus.Subscribe(new GroupAgentChangedHubHandler(queue));
         eventBus.Subscribe(new GroupMessageSentHubHandler(queue));
         eventBus.Subscribe(new AgentRunStartedHubHandler(queue));

@@ -22,6 +22,7 @@ public interface IAppHubClient
 
     Task OnGroupMessageReceived(GroupMessageReceivedNotification notification);
 
+    Task OnGroupDetailsChanged(GroupDetailsChangedNotification notification);
     Task OnGroupAgentChanged(GroupAgentChangedNotification notification);
 
     // to the client itself
