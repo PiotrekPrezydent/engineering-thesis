@@ -1,7 +1,6 @@
 using Dara.Modules.Groups.Application.Members.InternalCommands.CreateMember;
 using Dara.Modules.Groups.Application.Members.InternalCommands.ReplaceMemberTools;
 using Dara.Modules.Groups.Application.Members.Tools;
-using Dara.Modules.Groups.Domain.AgentOwners;
 using Dara.Modules.Groups.Domain.AgentRuns;
 using Dara.Modules.Groups.Domain.Members;
 using Dara.Modules.Groups.Domain.Members.Tools;
@@ -68,10 +67,9 @@ public class InstallationToolsTests
 
         Assert.Empty(await ReadForRunAsync());
 
-        var userId = Guid.NewGuid();
-        await host.ExecuteAsync(new CreateMemberCommand(clientId, userId, nameof(ClientKind.PluginHost), "phone"));
+        await host.ExecuteAsync(new CreateMemberCommand(clientId, Guid.NewGuid(), nameof(ClientKind.PluginHost), "phone"));
         var member = Assert.Single(await ReadForRunAsync());
-        Assert.Equal((new UserId(userId), "Camera.TakePhoto"), (member.UserId, Assert.Single(member.Tools).ToolId.MethodKey));
+        Assert.Equal("Camera.TakePhoto", Assert.Single(member.Tools).ToolId.MethodKey);
 
         Task<IReadOnlyList<MemberSnapshot>> ReadForRunAsync()
             => host.ReadAsync(readModel => new MemberToolsReader(readModel, host.Connections).ForRunAsync([new MemberId(clientId)]));

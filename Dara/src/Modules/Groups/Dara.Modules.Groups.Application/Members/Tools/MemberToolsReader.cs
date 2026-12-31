@@ -32,7 +32,6 @@ public class MemberToolsReader
         return members
             .Select(m => new MemberSnapshot(
                 m.Id,
-                m.UserId!,
                 m.Name,
                 m.Installations.SelectMany(i => i.Tools.Select(t => RunTool.From(i.Id, t))).ToList()))
             .ToList();

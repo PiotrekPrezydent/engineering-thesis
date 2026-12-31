@@ -14,7 +14,7 @@ public static class GroupsAuth
 
     public static class Relations
     {
-        // the member that created the group
+        // the member that owns the group now: its founder or, after a revoke, the successor
         public static readonly RelationName Owner = new("owner");
         // a member of the group, its owner too
         public static readonly RelationName Member = new("member");

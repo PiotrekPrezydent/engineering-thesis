@@ -18,7 +18,7 @@ public class MemberTests
 
     private static MemberInstallation Installation(Member member, InstallationId id) => member.Installations.Single(i => i.Id == id);
 
-    private static IEnumerable<string> ToolNames(Member member) => member.Installations.SelectMany(i => i.Tools).Select(t => t.Name);
+    private static IEnumerable<string> ToolNames(Member member) => member.Installations.SelectMany(i => i.Tools).Select(t => t.MethodKey);
 
     [Fact]
     public void ToolsComeWithTheirInstallationAndFullDescription()
@@ -33,7 +33,7 @@ public class MemberTests
         Assert.Equal(Files, installation.Id);
         Assert.Equal(2, installation.Tools.Count);
         var tool = installation.Tools.Single(t => t.MethodKey == "FileTools.SaveFile");
-        Assert.Equal("FileTools.SaveFile", tool.Name);
+        Assert.Equal("FileTools.SaveFile", tool.MethodKey);
         Assert.Equal("Saves a file", tool.Description);
         Assert.Equal(saveFile.Parameters, tool.Parameters);
         Assert.Equal(saveFile.Returns, tool.Returns);

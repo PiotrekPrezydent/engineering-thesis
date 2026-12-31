@@ -36,7 +36,7 @@ internal static class GenerationSamples
     {
         return new GroupSnapshot(name, tools
             .GroupBy(t => t.MemberId)
-            .Select(g => new MemberSnapshot(g.Key, OwnerId, g.First().MemberName, g.Select(t => t.Tool).ToList()))
+            .Select(g => new MemberSnapshot(g.Key, g.First().MemberName, g.Select(t => t.Tool).ToList()))
             .ToList());
     }
 

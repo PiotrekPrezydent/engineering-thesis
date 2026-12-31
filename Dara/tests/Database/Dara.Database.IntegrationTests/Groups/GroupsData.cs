@@ -54,7 +54,7 @@ public sealed record Home(Member Phone, AgentOwner Owner, AgentConfigurationId C
     {
         var message = Group.SendMessage(Phone, MessageChannel.Agent, prompt, Now);
         var tools = Phone.Installations.SelectMany(i => i.Tools.Select(t => RunTool.From(i.Id, t))).ToList();
-        var run = Group.StartAgentRun(message, Phone, Owner.TakeSnapshot(ConfigurationId), [new MemberSnapshot(Phone.Id, Phone.UserId!, Phone.Name, tools)], 0, Now);
+        var run = Group.StartAgentRun(message, Phone, Owner.TakeSnapshot(ConfigurationId), [new MemberSnapshot(Phone.Id, Phone.Name, tools)], 0, Now);
         return (message, run);
     }
 }
