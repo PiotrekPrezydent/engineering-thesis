@@ -148,16 +148,43 @@ public sealed class ObjectStore
         }
     }
 
-    // a replace and not a move: windows refuses a move over a file that is being read, while after a replace the reader
-    // keeps the old content
+    // windows refuses a move over a file that is being read but lets it be renamed, so the old content steps aside and its
+    // readers keep it. File.Replace does the same with a name made of the clock, and quick uploads of one object meet on it
     private void PutInPlace(string temporary, string path)
     {
         lock (_namesLock)
         {
-            if (File.Exists(path))
-                File.Replace(temporary, path, destinationBackupFileName: null, ignoreMetadataErrors: true);
-            else
+            if (!File.Exists(path))
+            {
                 File.Move(temporary, path);
+                return;
+            }
+
+            var old = ObjectNames.TemporaryPath(path);
+            File.Move(path, old);
+            try
+            {
+                File.Move(temporary, path);
+            }
+            catch
+            {
+                File.Move(old, path);
+                throw;
+            }
+
+            DeleteReplaced(old);
+        }
+    }
+
+    // the new content is in place, so a program that holds the old one does not fail the upload
+    private static void DeleteReplaced(string old)
+    {
+        try
+        {
+            File.Delete(old);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
         }
     }
 
