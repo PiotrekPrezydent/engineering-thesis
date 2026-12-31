@@ -15,6 +15,9 @@ namespace Dara.Modules.Plugins.Infrastructure.Releases;
 // everything is copied to plain records before it is disposed
 internal sealed class MetadataPluginAssemblyReader : IPluginAssemblyReader
 {
+    // the classes of a plugin times the methods each of them inherits
+    private const int MaxMethodsLookedAt = 100_000;
+
     // the shared framework of the running server, only Microsoft.NETCore.App
     private static readonly Lazy<FrameworkAssemblies> Framework = new(ReadFramework);
 
@@ -49,6 +52,12 @@ internal sealed class MetadataPluginAssemblyReader : IPluginAssemblyReader
             return Rejected("the file is not a .NET assembly");
         }
 
+        // before anything reads a type
+        if (AssemblyShape.FindProblem(bytes) is { } problem)
+        {
+            return Rejected(problem);
+        }
+
         var name = assembly.GetName().Name!;
         if (framework.Names.Contains(name))
         {
@@ -68,10 +77,18 @@ internal sealed class MetadataPluginAssemblyReader : IPluginAssemblyReader
         var problems = new List<string>();
         var methods = new List<MethodSignature>();
         var keys = new List<string>();
+        var lookedAt = 0;
 
         foreach (var type in assembly.GetTypes().Where(IsPluginClass))
         {
-            foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance).Where(m => IsPluginMethod(m, assembly)))
+            var typeMethods = type.GetMethods(BindingFlags.Public | BindingFlags.Instance);
+            lookedAt += typeMethods.Length;
+            if (lookedAt > MaxMethodsLookedAt)
+            {
+                return Rejected($"the classes of the file have more than {MaxMethodsLookedAt} methods together with the inherited ones");
+            }
+
+            foreach (var method in typeMethods.Where(m => IsPluginMethod(m, assembly)))
             {
                 keys.Add($"{type.Name}.{method.Name}");
                 ReadMethod(type, method, assembly, methods, problems);
