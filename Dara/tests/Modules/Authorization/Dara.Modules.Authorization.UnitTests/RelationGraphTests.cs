@@ -22,6 +22,10 @@ public class RelationGraphTests
     }
 
     [Fact]
+    public void GrantPermissionNamesARelationOfItsResource() =>
+        AssertRefused(folder => folder.AddPermission(new("grant_folder_viewers"), p => p.Relation(Owner)), "folder", "grant_folder_viewers");
+
+    [Fact]
     public void PermissionUsesOnlyARelationOfItsResource() =>
         AssertRefused(folder => folder.AddPermission(Extra, p => p.Relation(Member)), "folder", "extra", "member");
 

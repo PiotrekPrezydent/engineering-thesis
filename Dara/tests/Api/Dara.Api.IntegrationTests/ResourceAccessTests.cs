@@ -122,6 +122,8 @@ public class ResourceAccessTests(World world)
             new RegisterStorageServerRequest("Dora's files", MemoryFileStorage.TypeName, "http://dora.example.test", null))).Id;
         await WaitForRelationsAsync();
         (await owner.Panel.PostAsync(AuthorizationRoutes.Relations,
+            new GrantRelationRequest("storage_server", serverId, "reader", "user", Guid.NewGuid()))).ShouldBe(404, "not_found");
+        (await owner.Panel.PostAsync(AuthorizationRoutes.Relations,
             new GrantRelationRequest("storage_server", serverId, "reader", "user", reader.Id))).ShouldBe(204);
         var plugin = await owner.Panel.SendFormAsync(PluginRoutes.Prefix, SamplePlugin.Form("Dora's plugin", serverId));
         plugin.ShouldBe(201);

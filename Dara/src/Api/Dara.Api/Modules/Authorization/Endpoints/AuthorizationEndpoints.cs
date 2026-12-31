@@ -16,7 +16,10 @@ using Dara.Modules.Authorization.Application.RelationTuples.Commands.RevokeRelat
 using Dara.Modules.Authorization.Application.RelationTuples.Queries.Dtos;
 using Dara.Modules.Authorization.Application.RelationTuples.Queries.GetResourceRelations;
 using Dara.Modules.Authorization.Application.RelationTuples.Queries.GetSubjectRelations;
+using Dara.Modules.Identity.Application;
 using Dara.Modules.Identity.Application.AccessControl;
+using Dara.Modules.Identity.Application.Users.Queries.Dtos;
+using Dara.Modules.Identity.Application.Users.Queries.GetUser;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Dara.Api.Modules.Authorization.Endpoints;
@@ -88,12 +91,15 @@ public static class AuthorizationEndpoints
         return TypedResults.Ok(new ListResponse<RelationTupleResponse>(tuples.Select(t => t.ToResponse()).ToList()));
     }
 
-    // a relation without grant_<resource>_<relation> (e.g. owner) is 400 relation_not_grantable; granting again is 204 too
+    // a relation without grant_<resource>_<relation> (e.g. owner) is 400 relation_not_grantable; granting again is 204 too.
+    // The module of access knows no accounts, so the host asks for the one that gets the relation
     private static async Task<Results<NoContent, ProblemHttpResult>> GrantRelationAsync(GrantRelationRequest request, ActingClient acting,
-        IAuthorizationModule authorization)
+        IAuthorizationModule authorization, IIdentityModule identity)
     {
         if (TryTupleKey(request.ResourceType, request.Relation, request.SubjectType, request.SubjectRelation, out var key) is { } invalid)
             return invalid;
+        if (key.Subject.Type == IdentityAuth.User && await identity.ExecuteQueryAsync<GetUserQuery, UserDto?>(new GetUserQuery(request.SubjectId)) is null)
+            return ApiProblems.NotFound();
 
         await authorization.ExecuteCommandAsync(new GrantRelationCommand(acting.ClientId, key.Resource, request.ResourceId, key.Relation,
             key.Subject, request.SubjectId));

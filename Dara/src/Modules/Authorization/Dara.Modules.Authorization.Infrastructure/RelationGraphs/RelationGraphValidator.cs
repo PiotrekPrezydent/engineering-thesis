@@ -17,6 +17,7 @@ internal static class RelationGraphValidator
             foreach (var (permission, rule) in resource.Permissions)
                 ValidateRule(graph, resource, $"permission {resource.Type}.{permission}", rule, errors);
 
+            FindGrantsOfNothing(graph, resource, errors);
             FindCycles(resource, errors);
         }
 
@@ -82,6 +83,15 @@ internal static class RelationGraphValidator
             if (!hasTarget)
                 errors.Add($"{name} goes through {rule.TupleRelation} to {parent.Type}, which has no {(rule.IsPermission ? "permission" : "relation")} {rule.TargetName}");
         }
+    }
+
+    // the api finds the permission of a relation by its name, so a misspelled one would leave the relation without anybody who
+    // may give it, and nobody would notice
+    private static void FindGrantsOfNothing(RelationGraph graph, CompiledResource resource, List<string> errors)
+    {
+        var known = graph.GetGrantPermissions(resource.Type);
+        foreach (var permission in resource.Permissions.Keys.Where(p => p.StartsWith("grant_", StringComparison.Ordinal) && !known.Contains(p)))
+            errors.Add($"permission {resource.Type}.{permission} is not the name of a grant, grant_{resource.Type}_<relation>");
     }
 
     // only permissions of the same object: a permission that comes back through a parent (a folder in a folder) is

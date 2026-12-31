@@ -9,6 +9,7 @@ public interface IRelationTupleReader
     public Task<ILookup<Guid, SubjectReference>> GetSubjectsAsync(string objectType, string relation, IReadOnlyCollection<Guid> objectIds,
         CancellationToken cancellationToken = default);
 
-    // every object of the type with at least one relation; one without any has nobody who could reach it
+    // every object of the type with at least one relation; the rights an object has over itself (Self) need no relation, so
+    // an object with nothing but them is not here
     public Task<IReadOnlyList<Guid>> GetObjectIdsAsync(string objectType, CancellationToken cancellationToken = default);
 }
