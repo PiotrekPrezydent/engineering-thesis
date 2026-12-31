@@ -27,6 +27,8 @@ public class InternalCommandsBackgroundWorker : BackgroundService
     {
         if (options.InternalCommandsParallelism < 1)
             throw new ArgumentOutOfRangeException(nameof(options), "InternalCommandsParallelism must be at least 1.");
+        if (options.InternalCommandsLookahead < 1)
+            throw new ArgumentOutOfRangeException(nameof(options), "InternalCommandsLookahead must be at least 1.");
 
         _compositionRoot = compositionRoot;
         _signal = signal;
@@ -77,20 +79,8 @@ public class InternalCommandsBackgroundWorker : BackgroundService
         if (freeSlots <= 0)
             return _options.IdleTimeout;
 
-        IReadOnlyList<PendingInternalCommand> pending;
-        await using (var fetchScope = _compositionRoot.CreateAsyncScope())
-        {
-            var repository = fetchScope.ServiceProvider.GetRequiredService<IInternalCommandRepository>();
-            pending = await repository.GetPendingCommandsAsync(_options.InternalCommandsLookahead, stoppingToken);
-        }
-
         var now = _timeProvider.GetUtcNow().UtcDateTime;
-        var selection = InternalCommandSelector.Select(
-            pending.Select(WithUnrecordedFailure).ToList(),
-            _running.Values.Select(r => r.Command).ToList(),
-            now,
-            freeSlots,
-            _options.ConcurrencyLimits);
+        var selection = await SelectReadyCommandsAsync(freeSlots, now, stoppingToken);
 
         foreach (var command in selection.Ready)
         {
@@ -106,6 +96,24 @@ public class InternalCommandsBackgroundWorker : BackgroundService
             return _options.IdleTimeout;
 
         return Min(selection.NextAttemptAt.Value - now, _options.IdleTimeout);
+    }
+
+    // commands that wait for a retry, for their key or for their group could fill every read of a fixed size and hold back
+    // the ready ones behind them, so a read that leaves a slot free is made again with more commands
+    private async Task<InternalCommandSelection> SelectReadyCommandsAsync(int freeSlots, DateTime now, CancellationToken stoppingToken)
+    {
+        await using var scope = _compositionRoot.CreateAsyncScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IInternalCommandRepository>();
+        var running = _running.Values.Select(r => r.Command).ToList();
+
+        for (var count = _options.InternalCommandsLookahead; ; count *= 4)
+        {
+            var pending = await repository.GetPendingCommandsAsync(count, stoppingToken);
+            var selection = InternalCommandSelector.Select(pending.Select(WithUnrecordedFailure).ToList(), running, now, freeSlots,
+                _options.ConcurrencyLimits);
+            if (selection.Ready.Count == freeSlots || pending.Count < count)
+                return selection;
+        }
     }
 
     // the command still waits in its place, so it holds its ordering key like after a recorded failure

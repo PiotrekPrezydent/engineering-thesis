@@ -82,6 +82,25 @@ public class InternalCommandsTests
     }
 
     [Fact]
+    public async Task ReadyCommandRunsBehindMoreWaitingOnesThanOneReadTakes()
+    {
+        var options = TestModule.FastOptions with
+        {
+            Retry = new RetryPolicy(TimeSpan.FromHours(1), TimeSpan.FromHours(1)),
+            InternalCommandsLookahead = 2
+        };
+        await using var module = new TestModule(options);
+        module.Probe.FailFirst("failed", 1);
+        await module.EnqueueAsync(new OrderedEffectCommand("failed", "group:1"), new OrderedEffectCommand("second", "group:1"),
+            new OrderedEffectCommand("third", "group:1"), new EffectCommand("free"));
+
+        await module.StartAsync<InternalCommandsBackgroundWorker>();
+        await module.WaitUntilProcessedAsync("free");
+
+        Assert.Equal(["failed", "free"], module.Probe.Started.Order());
+    }
+
+    [Fact]
     public async Task ProcessedCommandProcessedAgainHasNoSecondEffect()
     {
         await using var module = new TestModule();

@@ -21,7 +21,7 @@ public sealed record ModuleMessagingOptions
     // internal commands of the module executed at once
     public int InternalCommandsParallelism { get; init; } = 4;
 
-    // pending internal commands the worker looks at in one pass, the oldest first
+    // pending internal commands the worker reads at first, the oldest first; more only when too few of them are ready
     public int InternalCommandsLookahead { get; init; } = 200;
 
     // limits of concurrency groups (IConcurrencyLimitedInternalCommand); a group without an entry has no own limit
