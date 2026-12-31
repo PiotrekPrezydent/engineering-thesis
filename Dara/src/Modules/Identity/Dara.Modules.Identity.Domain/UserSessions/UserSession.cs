@@ -12,18 +12,12 @@ namespace Dara.Modules.Identity.Domain.UserSessions;
 // changes the session itself, so of two parallel refreshes with one token only one is saved
 public class UserSession : Entity, IAggregateRoot
 {
-    // used and revoked tokens kept to recognize a reuse; older ones are removed, so a very old token is Invalid
-    public const int InactiveTokensKept = 5;
-
     private readonly List<RefreshToken> _tokens = new();
 
     public UserSessionId Id { get; private set; }
     public ClientId ClientId { get; private set; }
     public UserId UserId { get; private set; }
     public DateTime CreatedAt { get; private set; }
-    // the last token issued. Nothing reads it, but it must stay: a new token has a row of its own, and only this
-    // change writes the row of the session, so its concurrency token stops the second of two parallel refreshes
-    public DateTime LastRefreshedAt { get; private set; }
     // a sign-out, a revocation or a reused token
     public DateTime? EndedAt { get; private set; }
     // the client was revoked in its account; the session cannot sign in again
@@ -46,7 +40,6 @@ public class UserSession : Entity, IAggregateRoot
         ClientId = clientId;
         UserId = userId;
         CreatedAt = now;
-        LastRefreshedAt = now;
     }
 
     // the registration of a client gives its first refresh token at once
@@ -122,9 +115,10 @@ public class UserSession : Entity, IAggregateRoot
 
     private void IssueToken(string tokenHash, DateTime now, TimeSpan lifetime)
     {
+        // a used token stays until it expires: whoever copied it could refresh many times before the client comes back with
+        // it, and only a token that is still known here ends the session of both
+        _tokens.RemoveAll(t => t.IsExpired(now));
         _tokens.Add(RefreshToken.Create(tokenHash, now, lifetime));
-        LastRefreshedAt = now;
-        RemoveOldTokens(now);
     }
 
     // a sign-out, a revocation and a new sign-in also end the grace, so no earlier token comes back after them
@@ -145,18 +139,5 @@ public class UserSession : Entity, IAggregateRoot
     {
         RevokeActiveTokens(now);
         EndedAt = now;
-    }
-
-    // active tokens stay, expired ones go, of the used and revoked ones the newest few stay
-    private void RemoveOldTokens(DateTime now)
-    {
-        var removed = _tokens.Where(t => t.IsExpired(now)).ToList();
-        removed.AddRange(_tokens
-            .Where(t => !t.IsExpired(now) && !t.IsActive(now))
-            .OrderByDescending(t => t.IssuedAt)
-            .Skip(InactiveTokensKept));
-
-        foreach (var token in removed)
-            _tokens.Remove(token);
     }
 }

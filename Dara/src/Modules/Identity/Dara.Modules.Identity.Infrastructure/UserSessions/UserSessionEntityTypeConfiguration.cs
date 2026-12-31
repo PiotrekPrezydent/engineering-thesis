@@ -1,4 +1,5 @@
 using Dara.BuildingBlocks.Infrastructure.Common.Extensions;
+using Dara.BuildingBlocks.Infrastructure.DataAccess.Entities;
 using Dara.Modules.Identity.Domain.UserSessions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -24,6 +25,7 @@ internal class UserSessionEntityTypeConfiguration : IEntityTypeConfiguration<Use
         // concurrency token: every change of the refresh tokens changes this row too, so of two parallel refreshes one
         // fails to save
         builder.Property<byte[]>("RowVersion").IsRowVersion();
+        builder.HasRevisionOfChildren();
 
         builder.OwnsMany(s => s.Tokens, tokens =>
         {

@@ -28,7 +28,6 @@ public class UserSessionTests
 
         Assert.NotNull(session.Tokens.Single(t => t.TokenHash == "t1").ConsumedAt);
         Assert.True(session.Tokens.Single(t => t.TokenHash == "t2").IsActive(Now.AddMinutes(1)));
-        Assert.Equal(Now.AddMinutes(1), session.LastRefreshedAt);
     }
 
     [Fact]
@@ -148,16 +147,25 @@ public class UserSessionTests
 
     // the active token and the newest used ones stay; a very old token is Invalid, not Reused
     [Fact]
-    public void OnlyTheNewestUsedTokensAreKept()
+    public void ManyRefreshesDoNotHideACopiedToken()
+    {
+        var session = Start("copied", Now);
+        session.Refresh("copied", "t0", Now, Lifetime, Grace);
+        for (var i = 1; i <= 50; i++)
+            session.Refresh($"t{i - 1}", $"t{i}", Now.AddSeconds(i), Lifetime, Grace);
+
+        Assert.Equal(RefreshOutcome.Reused, session.Refresh("copied", "x", Now.AddMinutes(10), Lifetime, Grace));
+        Assert.True(session.IsEnded);
+    }
+
+    [Fact]
+    public void ExpiredTokensAreRemoved()
     {
         var session = Start("t0", Now);
-        for (var i = 1; i <= 8; i++)
-            session.Refresh($"t{i - 1}", $"t{i}", Now.AddMinutes(i), Lifetime, Grace);
+        session.Refresh("t0", "t1", Now.AddDays(1), Lifetime, Grace);
+        session.Refresh("t1", "t2", Now + Lifetime, Lifetime, Grace);
 
-        Assert.Equal(UserSession.InactiveTokensKept + 1, session.Tokens.Count);
-        Assert.Single(session.Tokens, t => t.IsActive(Now.AddMinutes(8)));
-        Assert.Equal(RefreshOutcome.Invalid, session.Refresh("t0", "x", Now.AddMinutes(9), Lifetime, Grace));
-        Assert.Equal(RefreshOutcome.Reused, session.Refresh("t7", "y", Now.AddMinutes(9), Lifetime, Grace));
+        Assert.Equal(["t1", "t2"], session.Tokens.Select(t => t.TokenHash));
     }
 
     // the app was copied to another computer: only the last copy stays signed in

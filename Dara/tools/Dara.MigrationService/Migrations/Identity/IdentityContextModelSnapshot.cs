@@ -271,8 +271,8 @@ namespace Dara.MigrationService.Migrations.Identity
                     b.Property<DateTime?>("EndedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<DateTime>("LastRefreshedAt")
-                        .HasColumnType("datetime2");
+                    b.Property<int>("Revision")
+                        .HasColumnType("int");
 
                     b.Property<DateTime?>("RevokedAt")
                         .HasColumnType("datetime2");

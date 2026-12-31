@@ -17,9 +17,9 @@ namespace Dara.Database.IntegrationTests.Seeding;
 // in the lines without any change here
 public static partial class DatabaseContent
 {
-    // random in every database, so only its presence is compared
+    // random or a count of the saves, so only its presence is compared
     private static readonly HashSet<string> RandomValues =
-        ["User.PasswordHash", "RefreshToken.TokenHash", "ApiKey.EncryptedKey", "AgentOwner.Revision", "JoinCode.Value"];
+        ["User.PasswordHash", "RefreshToken.TokenHash", "ApiKey.EncryptedKey", "AgentOwner.Revision", "UserSession.Revision", "JoinCode.Value"];
 
     // the number of the event that made a row; the seed has no events and writes 0, older than every event
     private const string EventNumber = "SourceSequence";
