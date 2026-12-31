@@ -112,12 +112,13 @@ public class ScriptedPlanningChatClient : IChatClient
     {
     }
 
-    // arguments as json elements, like the provider adapters give them
+    // arguments as json elements, like the provider adapters give them; text that is no json object is a call without arguments
+    // and with the error
     private FunctionCallContent ToCall(string tool, string argumentsJson, bool withoutId)
     {
-        var arguments = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(argumentsJson)!
-            .ToDictionary(a => a.Key, a => (object?)a.Value);
+        var id = withoutId ? "" : $"call_{Interlocked.Increment(ref _callCounter)}";
 
-        return new FunctionCallContent(withoutId ? "" : $"call_{Interlocked.Increment(ref _callCounter)}", tool, arguments);
+        return FunctionCallContent.CreateFromParsedArguments(argumentsJson, id, tool,
+            json => JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(json)!.ToDictionary(a => a.Key, a => (object?)a.Value));
     }
 }

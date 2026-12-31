@@ -129,6 +129,37 @@ public class ExecutionPlanGeneratorTests
         Assert.Equal(["Error: path must match pattern /.*", "{{result:1}}"], answers);
     }
 
+    // an adapter turns arguments it cannot read into a call without any, which a tool with optional parameters would accept
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CallWithArgumentsThatAreNotJsonGoesBackToTheModel(bool withoutIds)
+    {
+        const string alias = "BobsPhone_Torch_Shine";
+        const string cutOff = """{"level":""";
+        var torch = GenerationSamples.Tool(PhoneId, "Bob's phone", "Torch.Shine", [Optional("level", new IntegerType(), "1")]);
+        var (generator, model) = Create(
+            withoutIds ? CallsWithoutIds((alias, cutOff)) : Calls((alias, cutOff)),
+            Calls((alias, """{"level":3}""")),
+            Text("done"));
+
+        var generated = Assert.IsType<PlanGenerated>(await GenerateAsync(generator, Request(group: GroupOf([torch]))));
+
+        Assert.Equal("level", Assert.Single(Assert.Single(generated.Calls).Arguments).Name);
+        Assert.Equal($"Error: the arguments of {alias} are not a JSON object",
+            Assert.Single(model.Client.Requests[1].Messages.SelectMany(m => m.Contents.OfType<FunctionResultContent>())).Result?.ToString());
+    }
+
+    [Fact]
+    public async Task ToolWithoutParametersNeedsNoReadableArguments()
+    {
+        var (generator, _) = Create(Calls((GetLevelAlias, "{")), Text("done"));
+
+        var generated = Assert.IsType<PlanGenerated>(await GenerateAsync(generator));
+
+        Assert.Empty(Assert.Single(generated.Calls).Arguments);
+    }
+
     // the measurement tool reads this line from the log of the server
     [Fact]
     public async Task LogHasTheResponsesOfTheModelAndTheCallsSentBack()

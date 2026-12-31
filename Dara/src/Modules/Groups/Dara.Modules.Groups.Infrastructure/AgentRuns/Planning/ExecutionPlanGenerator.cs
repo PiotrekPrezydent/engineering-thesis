@@ -192,7 +192,11 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
             for (var i = 0; i < contents.Count; i++)
             {
                 if (contents[i] is FunctionCallContent call && string.IsNullOrEmpty(call.CallId))
-                    contents[i] = new FunctionCallContent($"dara_{iteration + 1}_{++number}", call.Name, call.Arguments) { AdditionalProperties = call.AdditionalProperties };
+                    contents[i] = new FunctionCallContent($"dara_{iteration + 1}_{++number}", call.Name, call.Arguments)
+                    {
+                        AdditionalProperties = call.AdditionalProperties,
+                        Exception = call.Exception
+                    };
             }
         }
     }
@@ -213,7 +217,10 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
             }
 
             var call = function.ToCall(content.Arguments);
-            var broken = ToolCallRules.Check(tools, call, calls.Concat(accepted).ToList());
+            // an adapter that cannot read the arguments gives none and says why here; a tool without parameters needs none
+            IReadOnlyList<string> broken = content.Exception is not null && function.HasParameters
+                ? [$"the arguments of {content.Name} are not a JSON object"]
+                : ToolCallRules.Check(tools, call, calls.Concat(accepted).ToList());
             errors.Add(broken.Count > 0 ? ErrorPrefix + string.Join("; ", broken) : null);
 
             // a call with errors still takes its place, so the numbers the model counted stay

@@ -29,6 +29,8 @@ internal sealed class PlanningToolFunction : AIFunctionDeclaration
     public override JsonElement JsonSchema { get; }
     public override JsonElement? ReturnJsonSchema { get; }
 
+    public bool HasParameters => _tool.Parameters.Count > 0;
+
     public static string ResultOf(int number)
     {
         return $"{ResultPrefix}{number}}}}}";
