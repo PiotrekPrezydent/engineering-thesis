@@ -5,6 +5,8 @@ using Dara.Contracts.Http;
 using Dara.Contracts.Plugins.Requests;
 using Dara.Contracts.Plugins.Responses;
 using Dara.Contracts.Plugins.Routes;
+using Dara.Modules.Authorization.Application;
+using Dara.Modules.Authorization.Application.Access.Queries.LookupResources;
 using Dara.Modules.Plugins.Application;
 using Dara.Modules.Plugins.Application.AccessControl;
 using Dara.Modules.Plugins.Application.PluginInstallations.Commands.AcceptDocumentation;
@@ -48,13 +50,19 @@ public static class InstallationEndpoints
         return app;
     }
 
-    // the view of the panel: every installation of the acting client with its settings
-    private static async Task<Ok<ListResponse<InstallationResponse>>> GetClientInstallationsAsync(ActingClient acting, IPluginsModule plugins)
+    // the view of the panel: every installation of the acting client with its settings; an update only of a plugin that the
+    // client may still install
+    private static async Task<Ok<ListResponse<InstallationResponse>>> GetClientInstallationsAsync(ActingClient acting,
+        IAuthorizationModule authorization, IPluginsModule plugins)
     {
         var installations = await plugins.ExecuteQueryAsync<GetClientInstallationsQuery, List<InstallationDto>>(
             new GetClientInstallationsQuery(acting.ClientId));
+        var installable = await authorization.ExecuteQueryAsync<LookupResourcesQuery, IReadOnlyList<Guid>>(
+            new LookupResourcesQuery(acting.ClientId, PluginsAuth.Plugin, PluginsAuth.Permissions.InstallPlugin));
 
-        return TypedResults.Ok(new ListResponse<InstallationResponse>(installations.Select(i => i.ToResponse()).ToList()));
+        return TypedResults.Ok(new ListResponse<InstallationResponse>(installations
+            .Select(i => (installable.Contains(i.PluginId) ? i : i with { Update = null }).ToResponse())
+            .ToList()));
     }
 
     // the view of the device: target and installed release with their hashes and the methods with the merged values
@@ -64,13 +72,17 @@ public static class InstallationEndpoints
         return TypedResults.Ok(new ListResponse<ManifestEntryResponse>(manifest.Select(e => e.ToResponse()).ToList()));
     }
 
-    // the settings with the outdated ones marked and whether an update waits for a consent
+    // the settings with the outdated ones marked and the update that waits for a consent, if the client may still install it
     private static async Task<Results<Ok<InstallationResponse>, ProblemHttpResult>> GetInstallationAsync(Guid installationId,
-        IPluginsModule plugins)
+        ActingClient acting, PermissionChecker checker, IPluginsModule plugins, CancellationToken cancellationToken)
     {
         var installation = await plugins.ExecuteQueryAsync<GetInstallationQuery, InstallationDto?>(new GetInstallationQuery(installationId));
         if (installation is null)
             return ApiProblems.NotFound();
+
+        if (installation.Update is not null
+            && await checker.CheckAsync(acting, PluginsAuth.Plugin, PluginsAuth.Permissions.InstallPlugin, installation.PluginId, cancellationToken) is not null)
+            installation = installation with { Update = null };
 
         return TypedResults.Ok(installation.ToResponse());
     }
@@ -87,8 +99,8 @@ public static class InstallationEndpoints
         return TypedResults.Created(InstallationRoutes.Installation(installationId), new CreatedResponse(installationId));
     }
 
-    // the consent to an update. Another release is new code for the device, so it needs the same permission on the plugin as
-    // an install; another documentation of the release it already has does not
+    // the consent to an update, another release or only another documentation: it needs the same permission on the plugin as
+    // an install
     private static async Task<Results<NoContent, ProblemHttpResult>> ChangeInstallationTargetAsync(Guid installationId,
         ChangeInstallationTargetRequest request, ActingClient acting, PermissionChecker checker, IPluginsModule plugins, CancellationToken cancellationToken)
     {
@@ -96,15 +108,15 @@ public static class InstallationEndpoints
         if (installation is null)
             return ApiProblems.NotFound();
 
+        if (await checker.CheckAsync(acting, PluginsAuth.Plugin, PluginsAuth.Permissions.InstallPlugin, installation.PluginId, cancellationToken) is { } problem)
+            return problem;
+
         // the module refuses a documentation of another release, also when the target changes in the meantime
         if (request.TargetReleaseId == installation.TargetReleaseId)
         {
             await plugins.ExecuteCommandAsync(new AcceptDocumentationCommand(installationId, acting.ClientId, request.TargetDocumentationId));
             return TypedResults.NoContent();
         }
-
-        if (await checker.CheckAsync(acting, PluginsAuth.Plugin, PluginsAuth.Permissions.InstallPlugin, installation.PluginId, cancellationToken) is { } problem)
-            return problem;
 
         await plugins.ExecuteCommandAsync(new ChangeInstallationTargetCommand(installationId, acting.ClientId, request.TargetReleaseId,
             request.TargetDocumentationId));

@@ -135,11 +135,16 @@ public class ResourceAccessTests(World world)
         var path = InstallationRoutes.Installation(installationId);
         var before = await tablet.Caller.GetAsync<InstallationResponse>(path);
         var update = new ChangeInstallationTargetRequest(before.Update!.ReleaseId, before.Update.DocumentationId);
+        Assert.NotNull(Assert.Single((await tablet.Caller.GetAsync<ListResponse<InstallationResponse>>(InstallationRoutes.Installations)).Items).Update);
 
         (await owner.Panel.DeleteAsync(AuthorizationRoutes.RevokeRelation("storage_server", serverId, "reader", "user", reader.Id))).ShouldBe(204);
 
         (await tablet.Caller.PatchAsync(path, update)).ShouldBe(404, "not_found");
-        Assert.Equal(before.TargetReleaseId, (await tablet.Caller.GetAsync<InstallationResponse>(path)).TargetReleaseId);
+        (await tablet.Caller.PatchAsync(path, update with { TargetReleaseId = before.TargetReleaseId })).ShouldBe(404, "not_found");
+        var after = await tablet.Caller.GetAsync<InstallationResponse>(path);
+        Assert.Equal(before.TargetReleaseId, after.TargetReleaseId);
+        Assert.Null(after.Update);
+        Assert.Null(Assert.Single((await tablet.Caller.GetAsync<ListResponse<InstallationResponse>>(InstallationRoutes.Installations)).Items).Update);
         (await tablet.Caller.PutAsync(InstallationRoutes.Settings(installationId), new ChangeInstallationSettingsRequest([]))).ShouldBe(204);
 
         // with the access back the same request goes through

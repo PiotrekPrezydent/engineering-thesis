@@ -30,4 +30,25 @@ public class AgentRunVisibilityTests(AgentRunHost fixture) : IClassFixture<Agent
         Assert.Equal(AgentRunStatuses.AwaitingApproval, (await team.ReadRunAsync(run.AgentRunId)).Status);
         (await team.Author.Panel.PostAsync(AgentRunRoutes.Cancel(run.AgentRunId))).ShouldBe(204);
     }
+
+    // the run goes on without the member that has no step left, so its next results are not for it
+    [Fact]
+    public async Task ParticipantRemovedFromTheGroupNoLongerSeesTheRun()
+    {
+        var team = await Team.CreateAsync(fixture.Host, "gone");
+        var lamp = await team.AddDeviceAsync(team.Friend, "Lamp");
+        var clock = await team.AddDeviceAsync(team.Friend, "Clock");
+        await using var lampOnline = await HubListener.ConnectAsync(lamp.Caller);
+        await using var clockOnline = await HubListener.ConnectAsync(clock.Caller);
+        var run = await team.PlanAsync("Lamp_Randomizer_FlipCoin {}", "answer: done");
+        (await clock.Caller.GetAsync(AgentRunRoutes.AgentRun(run.AgentRunId))).ShouldBe(200);
+
+        (await team.Author.Panel.DeleteAsync(GroupRoutes.Member(team.GroupId, clock.Id))).ShouldBe(204);
+        await fixture.Host.Modules.WaitForEmptyQueuesAsync(TestContext.Current.CancellationToken);
+
+        (await clock.Caller.GetAsync(AgentRunRoutes.AgentRun(run.AgentRunId))).ShouldBe(404, "not_found");
+        Assert.DoesNotContain(run.AgentRunId.ToString(), (await clock.Caller.GetAsync(AgentRunRoutes.AgentRuns())).Body);
+        (await lamp.Caller.GetAsync(AgentRunRoutes.AgentRun(run.AgentRunId))).ShouldBe(200);
+        Assert.Equal(AgentRunStatuses.AwaitingApproval, (await team.ReadRunAsync(run.AgentRunId)).Status);
+    }
 }

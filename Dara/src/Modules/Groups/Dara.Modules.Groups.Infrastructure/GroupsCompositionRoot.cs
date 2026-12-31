@@ -77,12 +77,15 @@ public class GroupsCompositionRoot : ModuleCompositionRootBase<IGroupsModule, Gr
             .AddPermission(ConfigureGroupAgent, p => p.Relation(Owner))
             .AddPermission(DeleteGroup, p => p.Relation(Owner));
 
-        // the owner of the group sees and stops every run of it; only the author decides, and only while still a member
+        // the owner of the group sees and stops every run of it; only the author decides, and only while still a member. A
+        // participant sees the run as long as it is a member: a run goes on without one that has no step left, with results
+        // of the other devices
         graphBuilder.DefineResource(GroupsAuth.AgentRun)
             .AddRelation(Parent, GroupsAuth.Group)
             .AddRelation(Author, GroupsAuth.Member)
             .AddRelation(Participant, GroupsAuth.Member)
-            .AddPermission(GetAgentRun, p => p.AnyOf(p.Relation(Author), p.Relation(Participant), p.Traverse(Parent, ConfigureGroupAgent)))
+            .AddPermission(GetAgentRun, p => p.AnyOf(p.Relation(Author), p.AllOf(p.Relation(Participant), p.Traverse(Parent, Member)),
+                p.Traverse(Parent, ConfigureGroupAgent)))
             .AddPermission(DecideAgentRunPlan, p => p.AllOf(p.Relation(Author), p.Traverse(Parent, Member)))
             .AddPermission(CancelAgentRun, p => p.AnyOf(p.Relation(Author), p.Traverse(Parent, ConfigureGroupAgent)));
 
