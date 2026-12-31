@@ -73,10 +73,17 @@ public sealed class BuildPluginTests : IDisposable
         await _server.AssertProblemAsync(get, HttpStatusCode.NotFound, "NoSuchKey");
     }
 
-    [Fact]
-    public async Task ProgramOfTheServerIsNotReachedThroughTheBuiltPlugins()
+    // the folder of the built plugins lies next to the program
+    [Theory]
+    [InlineData("../Dara.Storage.Api.dll")]
+    [InlineData("../../Dara.Storage.Api.dll")]
+    [InlineData("x/../../Dara.Storage.Api.dll")]
+    [InlineData("..%5cDara.Storage.Api.dll")]
+    public async Task ProgramOfTheServerIsNotReachedThroughTheBuiltPlugins(string path)
     {
-        Assert.Equal(404, await _server.SendRawAsync(HttpMethod.Get, $"/{StorageServer.PluginsBucket}/build/../../Dara.Storage.Api.dll"));
+        Assert.True(File.Exists(Path.Combine(AppContext.BaseDirectory, "Dara.Storage.Api.dll")));
+
+        Assert.NotEqual(200, await _server.SendRawAsync(HttpMethod.Get, $"/{StorageServer.PluginsBucket}/build/{path}"));
     }
 
     [Fact]

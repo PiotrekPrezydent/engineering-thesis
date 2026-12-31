@@ -24,6 +24,8 @@ public sealed class NameTests : IDisposable
         "/bucket/b.bin%0a",
         $"/bucket/{TemporaryName}",
         $"/bucket/dir/{TemporaryName}",
+        // windows drops a dot at the end, so this is the name above
+        $"/bucket/{TemporaryName}.",
         $"/bucket/{new string('a', 219)}"
     ];
 
