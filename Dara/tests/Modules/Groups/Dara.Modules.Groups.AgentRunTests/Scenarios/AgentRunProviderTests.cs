@@ -8,6 +8,7 @@ using Dara.Modules.Groups.Application.AgentRuns.Queries.Dtos;
 using Dara.Modules.Groups.Application.GroupMessages.Queries.GetGroupMessages;
 using Dara.Modules.Groups.Domain.AgentRuns;
 using Dara.Modules.Groups.Domain.GroupMessages;
+using Dara.Testing;
 using Microsoft.EntityFrameworkCore;
 using Xunit.Sdk;
 using static Dara.Modules.Groups.AgentRunTests.Scenarios.SimulatedExecutor;
@@ -34,7 +35,7 @@ public class AgentRunProviderTests
         Assert.Equal(HomeScenario.SetBrightness, step.MethodKey);
         AssertLampArguments(step.ArgumentsJson);
 
-        var executor = new SimulatedExecutor((_, _) => Outcome.Result("true"));
+        var executor = new SimulatedExecutor(_ => Outcome.Result("true"));
         var ended = await run.ApproveAsync(executor);
 
         var executed = Assert.Single(executor.Executed);
@@ -52,7 +53,7 @@ public class AgentRunProviderTests
         var plan = await run.PlanAsync(PhotoPrompt);
         AssertPhotoPlan(plan);
 
-        var executor = new SimulatedExecutor((call, _) => call.MethodKey switch
+        var executor = new SimulatedExecutor(call => call.MethodKey switch
         {
             HomeScenario.TakePhoto => Outcome.Result(JsonSerializer.Serialize(PhotoValue)),
             HomeScenario.GetPhotosFolder => Outcome.Result(JsonSerializer.Serialize(FolderValue)),
@@ -75,7 +76,7 @@ public class AgentRunProviderTests
         var plan = await run.PlanAsync(PhotoPrompt);
         AssertPhotoPlan(plan);
 
-        var executor = new SimulatedExecutor((_, _) => Outcome.Failure("the device is busy"));
+        var executor = new SimulatedExecutor(_ => Outcome.Failure("the device is busy"));
         var ended = await run.ApproveAsync(executor);
 
         Assert.Equal("Failed", ended.Status);
@@ -94,8 +95,8 @@ public class AgentRunProviderTests
 
         Assert.Equal("Completed", ended.Status);
         Assert.Empty(ended.Steps);
-        await AgentRunHost.WaitUntilAsync(async () => (await run.AgentChannelAsync()).Any(m => m.Author.Kind == "Agent" && m.Content.Kind == "Text"),
-            "the text answer of the agent is in the agent channel");
+        await Eventually.WaitUntilAsync(async () => (await run.AgentChannelAsync()).Any(m => m.Author.Kind == "Agent" && m.Content.Kind == "Text"),
+            "the text answer of the agent is in the agent channel", AgentRunHost.RunTimeout);
     });
 
     // a slot without a key is skipped, a key without a provider or a model is a mistake in Dara/.env

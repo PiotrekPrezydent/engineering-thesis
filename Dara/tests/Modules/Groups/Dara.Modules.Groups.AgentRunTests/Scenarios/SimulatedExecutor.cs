@@ -3,11 +3,12 @@ using Dara.Modules.Groups.Application.AgentRuns.Queries.Dtos;
 using Dara.Modules.Groups.Application.MemberToolCalls.Commands.ReportToolCallResult;
 using Dara.Modules.Groups.Application.MemberToolCalls.Queries.Dtos;
 using Dara.Modules.Groups.Application.MemberToolCalls.Queries.GetAssignedToolCalls;
+using Dara.Testing;
 
 namespace Dara.Modules.Groups.AgentRunTests.Scenarios;
 
 // the devices of a scenario: they take the calls from their inboxes and send back fixed results or an error instead of running
-// a plugin; the answer depends on the method and on how many calls came before
+// a plugin
 public sealed class SimulatedExecutor
 {
     public sealed record Outcome(bool Succeeded, string? ResultJson, string? Error)
@@ -18,10 +19,10 @@ public sealed class SimulatedExecutor
 
     public sealed record ExecutedCall(Guid MemberId, AssignedToolCallDto Call);
 
-    private readonly Func<AssignedToolCallDto, int, Outcome> _answer;
+    private readonly Func<AssignedToolCallDto, Outcome> _answer;
     private readonly List<ExecutedCall> _executed = new();
 
-    public SimulatedExecutor(Func<AssignedToolCallDto, int, Outcome> answer)
+    public SimulatedExecutor(Func<AssignedToolCallDto, Outcome> answer)
     {
         _answer = answer;
     }
@@ -32,12 +33,12 @@ public sealed class SimulatedExecutor
     public async Task<AgentRunDto> RunUntilEndedAsync(AgentRunHost host, Guid runId, IReadOnlyList<Guid> memberIds)
     {
         var run = await host.GetRunAsync(runId);
-        await AgentRunHost.WaitUntilAsync(async () =>
+        await Eventually.WaitUntilAsync(async () =>
         {
             await AnswerWaitingCallsAsync(host, memberIds);
             run = await host.GetRunAsync(runId);
             return AgentRunHost.HasEnded(run);
-        }, "the approved run ends");
+        }, "the approved run ends", AgentRunHost.RunTimeout);
 
         return run;
     }
@@ -59,7 +60,7 @@ public sealed class SimulatedExecutor
             var calls = await host.QueryAsync<GetAssignedToolCallsQuery, List<AssignedToolCallDto>>(new GetAssignedToolCallsQuery(memberId));
             foreach (var call in calls)
             {
-                var outcome = _answer(call, _executed.Count);
+                var outcome = _answer(call);
                 _executed.Add(new ExecutedCall(memberId, call));
                 await host.ExecuteAsync(new ReportToolCallResultCommand(call.ToolCallId, memberId, outcome.Succeeded, outcome.ResultJson,
                     outcome.Error));

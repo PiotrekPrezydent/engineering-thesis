@@ -26,7 +26,6 @@ public sealed class AgentRunHost : IAsyncDisposable
 {
     // a real model needs seconds, a plan generation of the module stops after its own limit
     public static readonly TimeSpan RunTimeout = TimeSpan.FromSeconds(90);
-    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(200);
     private static readonly ExecutionPlanGeneratorOptions GeneratorOptions = new(TimeoutSeconds: 60);
 
     private static readonly string[] EndStatuses = ["Completed", "Failed", "Cancelled", "Rejected", "PlanGenerationFailed"];
@@ -117,30 +116,13 @@ public sealed class AgentRunHost : IAsyncDisposable
     public async Task<AgentRunDto> WaitForRunAsync(Guid runId, params string[] statuses)
     {
         var run = await GetRunAsync(runId);
-        await WaitUntilAsync(async () =>
+        await Eventually.WaitUntilAsync(async () =>
         {
             run = await GetRunAsync(runId);
             return statuses.Contains(run.Status) || HasEnded(run);
-        }, $"run in {string.Join(" or ", statuses)} or ended");
+        }, $"run in {string.Join(" or ", statuses)} or ended", RunTimeout);
 
         return run;
-    }
-
-    // polls the condition until it holds, fails with the description after the timeout of a run
-    public static async Task WaitUntilAsync(Func<Task<bool>> condition, string description)
-    {
-        using var timeout = new CancellationTokenSource(RunTimeout);
-        while (!await condition())
-        {
-            try
-            {
-                await Task.Delay(PollInterval, timeout.Token);
-            }
-            catch (OperationCanceledException)
-            {
-                throw new TimeoutException($"not met within {RunTimeout.TotalSeconds} s: {description}");
-            }
-        }
     }
 
     // every published event as json, for the check that no key leaves the module
