@@ -26,10 +26,12 @@ internal class OpenAiChatClientProvider : IChatClientProvider
     private const long MaxResponseBytes = 8 * 1024 * 1024;
 
     private readonly HttpClientPipelineTransport _endpointTransport;
+    private readonly PipelineTransport? _cloudTransport;
 
-    // one transport for the life of the process; the time of a call is the limit of the plan generation
-    public OpenAiChatClientProvider(OutboundHttpHandlerFactory outbound)
+    // one transport for the life of the process; the cloud keeps the one of the sdk, only a test gives another
+    public OpenAiChatClientProvider(OutboundHttpHandlerFactory outbound, PipelineTransport? cloudTransport = null)
     {
+        _cloudTransport = cloudTransport;
         _endpointTransport = new HttpClientPipelineTransport(new HttpClient(new ResponseLimitHandler(outbound.Create(), MaxResponseBytes))
         {
             Timeout = Timeout.InfiniteTimeSpan
@@ -48,11 +50,20 @@ internal class OpenAiChatClientProvider : IChatClientProvider
             throw new ArgumentException("the agent configuration has no model name", nameof(modelName));
 
         var credential = new ApiKeyCredential(string.IsNullOrWhiteSpace(apiKey) ? NoApiKey : apiKey);
-        if (endpoint is null)
-            return NotStored(new OpenAIClient(credential).GetResponsesClient().AsIChatClient(modelName));
 
-        // an account chose this address, so the outbound policy checks it; the cloud keeps the transport of the sdk
-        var options = new OpenAIClientOptions { Endpoint = endpoint, Transport = _endpointTransport };
+        // the time of a call is the limit of the plan generation; the sdk would stop a slow model after 100 s and ask it again
+        var options = new OpenAIClientOptions { NetworkTimeout = Timeout.InfiniteTimeSpan };
+        if (endpoint is null)
+        {
+            if (_cloudTransport is not null)
+                options.Transport = _cloudTransport;
+
+            return NotStored(new OpenAIClient(credential, options).GetResponsesClient().AsIChatClient(modelName));
+        }
+
+        // an account chose this address, so the outbound policy checks it
+        options.Endpoint = endpoint;
+        options.Transport = _endpointTransport;
         return new VerbatimCallsChatClient(new OpenAIClient(credential, options).GetChatClient(modelName).AsIChatClient());
     }
 
