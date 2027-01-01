@@ -103,6 +103,7 @@ else
         On<ClientRegisteredNotification>(_ => Reload(LoadAsync));
         On<ClientRenamedNotification>(_ => Reload(LoadAsync));
         On<ClientRevokedNotification>(_ => Reload(LoadAsync));
+        On<ClientConnectionChangedNotification>(_ => Reload(LoadAsync));
         OnConnected(() => Reload(LoadAsync));
         Acting.Changed += OnActingChanged;
         OnDispose(() => Acting.Changed -= OnActingChanged);

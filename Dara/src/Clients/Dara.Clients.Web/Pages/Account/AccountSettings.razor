@@ -30,7 +30,7 @@
     </div>
 </Section>
 
-<Section Title="Change password" Description="Other panel sign-ins of this account end when the password changes."
+<Section Title="Change password" Description="Other panel sign-ins of this account end when the password changes. Your devices stay signed in."
          SaveLabel="Change password" OnSave="SavePasswordAsync" OnReload="ReloadAsync">
     <div class="field">
         <label for="current-password">Current password</label>
@@ -50,7 +50,10 @@
     </div>
     @if (passwordNotice)
     {
-        <p class="notice">Password changed. Other panel sign-ins of this account were ended.</p>
+        <p class="notice">
+            Password changed. Other panel sign-ins of this account were ended. Devices stay signed in: if somebody else knew the
+            password, check <a href="/my/clients">your clients</a> and revoke those you do not know.
+        </p>
     }
 </Section>
 

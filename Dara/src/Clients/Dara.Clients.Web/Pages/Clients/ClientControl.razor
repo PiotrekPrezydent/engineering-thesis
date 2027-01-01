@@ -113,21 +113,21 @@ else
             <ToolCallHistory Client="client" ActAs="ActAsThis" />
         </Card>
 
-        <Section Title="Name" SaveLabel="Rename" OnSave="RenameAsync" OnReload="LoadClientAsync">
-            <div class="field">
-                <label for="client-name">Name</label>
-                <input id="client-name" class="input" @bind="name" @bind:event="oninput" />
-            </div>
-        </Section>
-
         @if (client.IsMain)
         {
-            <Card Title="Login code">
-                <p class="muted">The main client is this panel: it signs in with the password of the account.</p>
+            <Card Title="Main client">
+                <p class="muted">The main client is this panel: it signs in with the password of the account, keeps its name and cannot be revoked.</p>
             </Card>
         }
         else
         {
+            <Section Title="Name" SaveLabel="Rename" OnSave="RenameAsync" OnReload="LoadClientAsync">
+                <div class="field">
+                    <label for="client-name">Name</label>
+                    <input id="client-name" class="input" @bind="name" @bind:event="oninput" />
+                </div>
+            </Section>
+
             <Section @ref="codeSection" Title="Login code" Description="A code that signs this client in again in a new copy of its app. It works once.">
                 <div class="form-actions">
                     <button type="button" class="btn btn-secondary" @onclick="IssueCodeAsync">Create login code</button>
