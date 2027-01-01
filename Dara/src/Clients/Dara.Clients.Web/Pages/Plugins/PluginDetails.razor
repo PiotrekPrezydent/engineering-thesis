@@ -136,6 +136,10 @@ else
                             </tbody>
                         </table>
                     }
+                    @if (CanDocument && HiddenParameters.Notice(method, p => hidden[Key(method.Key, p.Name)], p => configurable[Key(method.Key, p.Name)]) is { } notice)
+                    {
+                        <p class="notice">@notice</p>
+                    }
                 </div>
             </details>
         }
