@@ -65,9 +65,12 @@ public class SecretUpdateTests(LocalDbInstance server)
         var plain = PluginsData.Server("Plain", new EncryptedAuthConfig(credentials));
         var old = PluginsData.Server("Old");
         old.RenewAuthConfig(_before.ProtectAuthConfig(old.OwnerId, old.Id, credentials));
+        var unreadable = PluginsData.Server("Of another server");
+        unreadable.RenewAuthConfig(new AesGcmSecretProtector(Keys(RandomNumberGenerator.GetBytes(32), 1))
+            .ProtectAuthConfig(unreadable.OwnerId, unreadable.Id, credentials));
         await using (var context = (PluginsContext)database.NewContext())
         {
-            context.AddRange(plain, old, PluginsData.Server("Without"));
+            context.AddRange(unreadable, plain, old, PluginsData.Server("Without"));
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 

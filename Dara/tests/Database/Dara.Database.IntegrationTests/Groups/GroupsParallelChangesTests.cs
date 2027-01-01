@@ -61,7 +61,7 @@ public class GroupsParallelChangesTests(LocalDbInstance server)
 
         var refused = await module.RaceAsync(services => RequestStepAsync(services, saved.Id), services => RequestStepAsync(services, saved.Id));
 
-        Assert.NotNull(refused);
+        Assert.IsType<ConcurrencyConflictException>(refused);
         Assert.Equal([["1"]], await module.Database.ReadAsync("SELECT COUNT(*) FROM MemberToolCalls"));
     }
 

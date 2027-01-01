@@ -144,6 +144,47 @@ public class MigrationDataTests(LocalDbInstance server)
             await database.ReadAsync("SELECT Name, EncryptedAuthConfig FROM FileStorageServers ORDER BY Name"));
     }
 
+    [Fact]
+    public async Task SavedRelationStaysInForce()
+    {
+        await using var database = await CreateAtAsync(ModuleSchema.Authorization, "20261222202740_AddMessageQueueIndexes");
+        await database.ExecuteAsync("""
+            INSERT RelationTuples (Id, ObjectType, ObjectId, Relation, SubjectType, SubjectId)
+            VALUES (NEWID(), 'group', '1', 'member', 'user', '2')
+            """);
+
+        await MigrateAsync(database);
+
+        Assert.Equal([["True"]], await database.ReadAsync("SELECT IsActive FROM RelationTuples"));
+    }
+
+    [Fact]
+    public async Task SavedSubscriberStillHostsPlugins()
+    {
+        await using var database = await CreateAtAsync(ModuleSchema.Plugins, "20261230000947_RememberRevokedSubscribers");
+        await database.ExecuteAsync("INSERT PluginSubscribers (Id, UserId, IsRevoked) VALUES (NEWID(), NEWID(), 0)");
+
+        await MigrateAsync(database);
+
+        Assert.Equal([["True"]], await database.ReadAsync("SELECT HostsPlugins FROM PluginSubscribers"));
+    }
+
+    // an empty id used to say that the client has no account here yet
+    [Fact]
+    public async Task MemberWithoutAnAccountHasNoneAndTheOthersKeepTheirs()
+    {
+        await using var database = await CreateAtAsync(ModuleSchema.Groups, "20261230083355_KeepTraceOfStoredMessages");
+        var anna = Guid.NewGuid();
+        await database.ExecuteAsync("""
+            INSERT Members (Id, UserId, Kind, Name, NameSequence, IsRevoked)
+            VALUES (NEWID(), @anna, 'Person', 'Anna', 0, 0), (NEWID(), @none, 'Person', 'Pending', 0, 0)
+            """, ("@anna", anna), ("@none", Guid.Empty));
+
+        await MigrateAsync(database);
+
+        Assert.Equal([[anna.ToString(), "Anna"], ["null", "Pending"]], await database.ReadAsync("SELECT UserId, Name FROM Members ORDER BY Name"));
+    }
+
     private static async Task<Guid> AddServerAsync(SqlDatabase database, string name, string authConfig)
     {
         var id = Guid.NewGuid();
