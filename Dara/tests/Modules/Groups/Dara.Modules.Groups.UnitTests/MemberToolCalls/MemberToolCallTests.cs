@@ -47,12 +47,15 @@ public class MemberToolCallTests
         Assert.True(call.IsWaiting);
     }
 
-    [Fact]
-    public void ResultThatIsNoJsonIsRefusedAndTheCallStillWaits()
+    [Theory]
+    [InlineData("heads")]
+    // half of a surrogate pair: no text that could go into the next call or the answer
+    [InlineData("\"\\ud83d\"")]
+    public void ResultThatIsNoJsonIsRefusedAndTheCallStillWaits(string result)
     {
         var call = NewCall();
 
-        AssertBroken<ToolCallResultMustBeJsonRule>(() => call.Complete(Phone, [Phone], "heads", Now));
+        AssertBroken<ToolCallResultMustBeJsonRule>(() => call.Complete(Phone, [Phone], result, Now));
 
         Assert.True(call.IsWaiting);
     }
