@@ -82,7 +82,7 @@ Większość testów integracyjnych korzysta z~bazy w~pamięci, ponieważ urucha
 
 \subsection{Scenariusze grup, uprawnień i~awarii}
 \label{subsec:testy_grupy}
-Scenariusze z~tabeli~\ref{tab:scenariusze_grupy} wykonuje na działającym systemie skrypt, który uruchamia oba serwery i~aplikacje konsolowe na nowo utworzonych bazach. Zamiast czynności użytkownika w~panelu wysyła żądania HTTP do tych samych tras. Każdy scenariusz wykonano raz, a~wynik każdego sprawdzenia zapisano w~pliku \texttt{thesis/data/scenarios/checks.csv}. Zaliczenie oznacza, że system raz zachował się zgodnie z~oczekiwaniem. Nie mówi, jak często tak się dzieje. Kolumna „Test” informuje, czy tę samą regułę sprawdza również test automatyczny.
+Scenariusze z~tabeli~\ref{tab:scenariusze_grupy} wykonuje na działającym systemie skrypt, który uruchamia oba serwery i~aplikacje konsolowe na nowo utworzonych bazach. Zamiast czynności użytkownika w~panelu wysyła żądania HTTP do tych samych tras. Każdy scenariusz wykonano raz, a~S5 powtórzono po poprawce. Wynik każdego sprawdzenia, poza powtórką S5, zapisano w~pliku \texttt{thesis/data/scenarios/checks.csv}. Zaliczenie oznacza, że system raz zachował się zgodnie z~oczekiwaniem. Nie mówi, jak często tak się dzieje. Kolumna „Test” informuje, czy tę samą regułę sprawdza również test automatyczny.
 
 \begin{table}[htbp]
 	\centering

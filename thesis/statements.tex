@@ -1,0 +1,25 @@
+% Oświadczenia studenta dołączane tylko do wersji drukowanej, poza plikiem praca.pdf.
+% Strony nie mają numerów, a~pusta strona między nimi sprawia, że także w~druku
+% dwustronnym każde oświadczenie zajmuje osobną kartkę.
+\documentclass{urdpl}
+\usepackage[polish]{babel}
+\usepackage{polski}
+\usepackage[utf8]{inputenc}
+\usepackage[normalem]{ulem}
+\usepackage{tgtermes}
+\usepackage[hidelinks, pdflang=pl-PL]{hyperref}
+\makeatletter
+\AtBeginDocument{\hypersetup{pdftitle={Oświadczenia do pracy: \@titlePL}, pdfauthor={\@author}}}
+\makeatother
+
+\input{metadata}
+
+\pagestyle{empty}
+
+\begin{document}
+
+\input{appendix/statement-A}
+\cleardoublepage
+\input{appendix/statement-B}
+
+\end{document}

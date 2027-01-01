@@ -162,7 +162,7 @@ O~kształcie tej architektury zdecydowało pięć wyborów. Zestawia je tabela~\
 	\end{tabularx}
 \end{table}
 
-Klienci korzystają z~dwóch kanałów komunikacji. Interfejs HTTP służy do zmiany i~odczytu stanu, natomiast hub SignalR przesyła wyłącznie sygnały, że stan się zmienił. Po otrzymaniu sygnału klient pobiera aktualne dane przez HTTP. Taki podział upraszcza obsługę zerwanych połączeń: sygnał utracony podczas przerwy nie powoduje utraty danych, ponieważ po ponownym połączeniu klient odczytuje pełny stan, w~tym czekające na niego wywołania funkcji (wymagania N2 i~N5).
+Klienci korzystają z~dwóch kanałów komunikacji. Interfejs HTTP służy do zmiany i~odczytu stanu, natomiast hub SignalR przesyła sygnały, że stan się zmienił. Po otrzymaniu sygnału klient pobiera aktualne dane przez HTTP. Tylko sygnał o~nowej wiadomości w~grupie zawiera od razu jej treść. Taki podział upraszcza obsługę zerwanych połączeń: sygnał utracony podczas przerwy nie powoduje utraty danych, ponieważ po ponownym połączeniu klient odczytuje pełny stan, w~tym czekające na niego wywołania funkcji (wymagania N2 i~N5).
 
 Wyróżniono dwa rodzaje klientów. Klient wykonujący wtyczki działa na urządzeniu i~korzysta z~biblioteki \texttt{Dara.Clients.Sdk}, natomiast panel w~przeglądarce służy do zarządzania kontem, wtyczkami i~grupami oraz do rozmowy z~agentem. 
 \subsection{Modularny monolit i~podział na konteksty}

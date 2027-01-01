@@ -15,7 +15,11 @@
 \usepackage{amsfonts}
 \usepackage{amsmath}
 \usepackage{amsthm}
-\usepackage[hidelinks]{hyperref}
+\usepackage[hidelinks, pdflang=pl-PL]{hyperref}
+% tytuł i~autor we właściwościach pliku PDF
+\makeatletter
+\AtBeginDocument{\hypersetup{pdftitle={\@titlePL}, pdfauthor={\@author}}}
+\makeatother
 % adres nie łamie się zaraz po ,,https:''
 \AtBeginDocument{\def\UrlBigBreaks{}\expandafter\def\expandafter\UrlNoBreaks\expandafter{\UrlNoBreaks\do\:}}
 \usepackage{float}
@@ -160,31 +164,8 @@
 
 %---------------------------------------------------------------------------
 
-\author{Piotr Prezydent}
-\shortauthor{P. Prezydent}
-\noAlbum{131497}
-
-\titlePL{Projekt i implementacja rozproszonego asystenta AI z modularną architekturą wtyczek}
-% Tytuł angielski: propozycja do uzgodnienia z promotorem.
-\titleEN{Design and Implementation of a Distributed AI Assistant with a Modular Plugin Architecture}
-
-\shorttitlePL{Asystent AI}
-\shorttitleEN{AI Assistant}
-
-\thesistype{Praca inżynierska}
-
-\thesisDone{Praca wykonana pod kierunkiem}
-\supervisor{dr. inż. Przemysława Pardela}
-
-\degreeprogramme{Informatyka}
-
-\date{2026}
-
-\department{Instytut Informatyki}
-
-\faculty{Wydział Nauk Ścisłych i Technicznych}
-
-\acknowledgements{}
+% dane pracy, wspólne z~oświadczeniami
+\input{metadata}
 
 \setlength{\cftsecnumwidth}{10mm}
 
@@ -255,7 +236,5 @@
 \include{appendix/user-manual}
 \include{appendix/deployment}
 \include{appendix/test-data}
-\include{appendix/statement-A}
-\include{appendix/statement-B}
 
 \end{document}
