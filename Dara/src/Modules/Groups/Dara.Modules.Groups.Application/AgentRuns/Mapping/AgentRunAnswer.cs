@@ -14,14 +14,16 @@ public static class AgentRunAnswer
         if (agentRun.Status != AgentRunStatus.Completed || plan is null)
             return null;
 
+        var completed = plan.Steps.Count == 1 ? "The step of the plan completed." : $"All {plan.Steps.Count} steps of the plan completed.";
         if (plan.AnswerTemplate is null)
-            return plan.Steps.Count == 1 ? "The step of the plan completed." : $"All {plan.Steps.Count} steps of the plan completed.";
+            return completed;
 
         // the domain kept only references to steps with a result, a missing one shows as null
-        return ResultTemplate.Fill(plan.AnswerTemplate, number =>
+        var filled = ResultTemplate.Fill(plan.AnswerTemplate, number =>
         {
             var step = plan.Steps.FirstOrDefault(s => s.Number == number);
             return (step is null ? null : calls.GetValueOrDefault(step.ToolCallId.Value)?.ResultJson) ?? "null";
         });
+        return filled ?? $"{completed} The answer is too long to show, the results are in the steps.";
     }
 }

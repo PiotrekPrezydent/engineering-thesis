@@ -88,6 +88,27 @@ public class AgentRunExecutionTests
         Assert.Equal("\"pliki: [\\\"/notes/a.txt\\\",\\\"/notes/b.txt\\\"], zażółć\"", Assert.Single(notify.Arguments).Json);
     }
 
+    // a short argument may name the same big result many times
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    public void TextTooLongWithTheResultsInItStopsThePlan(int references, bool fits)
+    {
+        var run = _samples.ApprovedRun(
+            _samples.Call("FileTools.ReadFile", ("path", "\"/notes.txt\"")),
+            _samples.Call("FileTools.SaveFile", ("path", "\"/copy.txt\""),
+                ("content", $"\"copy: {string.Concat(Enumerable.Repeat("{{result:1}}", references))}\"")));
+        var read = Request(run, 1)!;
+        Complete(run, read, $"\"{new string('a', 200_000)}\"");
+
+        var save = Request(run, 2, read);
+
+        Assert.Equal(fits, save is not null);
+        Assert.Equal(fits ? AgentRunStatus.Executing : AgentRunStatus.Failed, run.Status);
+        if (!fits)
+            AssertStoppedBy(run, 2, "FileTools.SaveFile", "content must have at most 262144 characters");
+    }
+
     [Fact]
     public void OnlyTheNextStepIsRequestedAndOneAtATime()
     {

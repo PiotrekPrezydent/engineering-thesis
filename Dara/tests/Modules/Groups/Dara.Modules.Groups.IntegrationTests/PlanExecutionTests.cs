@@ -10,6 +10,7 @@ using Dara.Modules.Groups.Infrastructure.MemberToolCalls.Workers;
 using Dara.Modules.Groups.Integration.AgentRuns;
 using Dara.Modules.Groups.Integration.MemberToolCalls;
 using Dara.Testing;
+using static Dara.Modules.Groups.IntegrationTests.Fakes.ScriptedPlanningChatClient;
 using static Dara.Testing.BusinessRuleAssert;
 
 namespace Dara.Modules.Groups.IntegrationTests;
@@ -52,6 +53,18 @@ public class PlanExecutionTests
         Assert.Equal("The photo is in /photos.", completed.Answer);
         Assert.Equal([("Completed", "\"photo-bytes\""), ("Completed", "\"/photos\""), ("Completed", "true")],
             completed.Steps.Select(s => (s.Status, s.ResultJson)));
+    }
+
+    [Fact]
+    public async Task AnswerTooLongWithTheResultsInItSaysWhereTheyAre()
+    {
+        await using var run = await PlannedRun.CreateAsync(plan: [Calls((PlanningScenario.TakePhotoAlias, "{}")), Text("{{result:1}}{{result:1}}")]);
+        await run.ApproveAsync();
+
+        await run.AnswerAsync(run.LaptopId, "Camera.TakePhoto", $"\"{new string('a', 200_000)}\"");
+
+        Assert.Equal("Completed", (await run.WaitForEndAsync()).Status);
+        Assert.Equal("The step of the plan completed. The answer is too long to show, the results are in the steps.", (await run.GetAsync()).Answer);
     }
 
     [Fact]

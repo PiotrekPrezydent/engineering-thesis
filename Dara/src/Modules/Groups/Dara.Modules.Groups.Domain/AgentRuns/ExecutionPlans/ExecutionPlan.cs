@@ -62,12 +62,10 @@ public class ExecutionPlan : Entity
         CheckRule(new PlanMustHaveNoStepInProgressRule(StepInProgress));
         CheckRule(new PlanStepMustBeNextRule(NextStep, step));
 
-        var arguments = step.Call.Arguments.Select(a => new ResolvedArgument(a.Name, Resolve(a.Source, results))).ToList();
+        var values = step.Call.Arguments.Select(a => (a.Name, Json: Resolve(a.Source, results))).ToList();
 
         // literals were checked with the plan, texts filled from results are checked only now
-        var problems = arguments
-            .SelectMany(a => ParameterType(tool, a.Name)?.Validate(a.Json).Select(p => ToolCallRules.WithName(a.Name, p)) ?? [])
-            .ToList();
+        var problems = values.SelectMany(a => Problems(tool, a.Name, a.Json)).ToList();
         if (problems.Count > 0)
         {
             step.Fail();
@@ -77,7 +75,7 @@ public class ExecutionPlan : Entity
 
         step.MarkRequested();
         problem = null;
-        return arguments;
+        return values.Select(a => new ResolvedArgument(a.Name, a.Json!)).ToList();
     }
 
     // after a rejection, a failure or a cancel, steps not requested yet will never run
@@ -103,19 +101,24 @@ public class ExecutionPlan : Entity
         return returnsResult ? text : null;
     }
 
-    private static TypeDescriptor? ParameterType(RunTool tool, string name)
+    // null json: the text filled from results is too long
+    private static IEnumerable<string> Problems(RunTool tool, string name, string? json)
     {
-        return tool.Parameters.FirstOrDefault(p => p.Name == name)?.Type;
+        if (json is null)
+            return [$"{name} must have at most {ResultTemplate.MaxFilledLength} characters"];
+
+        var type = tool.Parameters.FirstOrDefault(p => p.Name == name)?.Type;
+        return type?.Validate(json).Select(p => ToolCallRules.WithName(name, p)) ?? [];
     }
 
-    private string Resolve(ArgumentSource source, IReadOnlyDictionary<MemberToolCallId, string> results)
+    private string? Resolve(ArgumentSource source, IReadOnlyDictionary<MemberToolCallId, string> results)
     {
         return source switch
         {
             LiteralSource literal => literal.Json,
             CallResultSource result => ResultOf(result.CallNumber),
             // text results go in without quotes, other results as json text
-            TemplateSource template => JsonSerializer.Serialize(ResultTemplate.Fill(template.Text, ResultOf), TextOptions),
+            TemplateSource template => ResultTemplate.Fill(template.Text, ResultOf) is { } text ? JsonSerializer.Serialize(text, TextOptions) : null,
             _ => throw new ArgumentOutOfRangeException(nameof(source), source, "unknown argument source")
         };
 

@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -6,6 +7,9 @@ namespace Dara.Modules.Groups.Domain.AgentRuns.ToolCalls;
 // "{{result:N}}" stands for the result of call N, as a whole value or inside a text
 public static class ResultTemplate
 {
+    // characters of a text with the results in it, as much as one result can have
+    public const int MaxFilledLength = 256 * 1024;
+
     private static readonly Regex WholeReference = new(@"^\s*\{\{result:(\d+)\}\}\s*$");
     private static readonly Regex Reference = new(@"\{\{result:(\d+)\}\}");
 
@@ -27,10 +31,24 @@ public static class ResultTemplate
         return Reference.IsMatch(text);
     }
 
-    // text results go in without quotes, other results as json text
-    public static string Fill(string text, Func<int, string> resultJson)
+    // text results go in without quotes, other results as json text; null when the text would be too long, because a short
+    // one can refer to the same big result many times
+    public static string? Fill(string text, Func<int, string> resultJson)
     {
-        return Reference.Replace(text, match => AsText(resultJson(ToNumber(match))));
+        var filled = new StringBuilder();
+        var end = 0;
+
+        foreach (Match match in Reference.Matches(text))
+        {
+            filled.Append(text, end, match.Index - end).Append(AsText(resultJson(ToNumber(match))));
+            end = match.Index + match.Length;
+
+            if (filled.Length > MaxFilledLength)
+                return null;
+        }
+
+        filled.Append(text, end, text.Length - end);
+        return filled.Length > MaxFilledLength ? null : filled.ToString();
     }
 
     private static string AsText(string json)
