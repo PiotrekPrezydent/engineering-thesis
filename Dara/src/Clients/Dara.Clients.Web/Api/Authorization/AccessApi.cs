@@ -9,6 +9,8 @@ namespace Dara.Clients.Web.Api.Authorization;
 // check that hides the buttons the caller may not use
 public sealed class AccessApi(PanelHttp http)
 {
+    private static readonly TimeSpan[] OwnerPauses = new[] { 100, 200, 400, 800, 1500, 3000 }.Select(ms => TimeSpan.FromMilliseconds(ms)).ToArray();
+
     public Task<ApiResult<List<AccessResourceResponse>>> GetSchemaAsync(CancellationToken cancellation = default)
         => http.GetListAsync<AccessResourceResponse>(AuthorizationRoutes.Schema, cancellation);
 
@@ -30,6 +32,20 @@ public sealed class AccessApi(PanelHttp http)
     public Task<ApiResult<CheckPermissionResponse>> CheckAsync(string resourceType, string permission, Guid resourceId,
         CancellationToken cancellation = default)
         => http.GetAsync<CheckPermissionResponse>(AuthorizationRoutes.Check(resourceType, permission, resourceId), cancellation);
+
+    // the relation of the owner is written a moment after the resource, so without this wait the page of a new resource would
+    // show its owner nothing to do. After the last pause the page opens anyway, it has a Refresh
+    public async Task WaitForOwnerAsync(string resourceType, string ownerPermission, Guid resourceId, CancellationToken cancellation = default)
+    {
+        foreach (var pause in OwnerPauses)
+        {
+            var check = await CheckAsync(resourceType, ownerPermission, resourceId, cancellation);
+            if (!check.Ok || check.Value!.Allowed)
+                return;
+
+            await Task.Delay(pause, cancellation);
+        }
+    }
 
     // which of the permissions the caller has; one failed check fails the whole answer
     public async Task<ApiResult<HashSet<string>>> GetAllowedAsync(string resourceType, IReadOnlyList<string> permissions, Guid resourceId,

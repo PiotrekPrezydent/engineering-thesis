@@ -134,12 +134,15 @@ else
     }
 
     // the new plugin opens on its page; without its id in the answer the list is read again
-    private Task Uploaded(Guid pluginId)
+    private async Task Uploaded(Guid pluginId)
     {
         if (pluginId == Guid.Empty)
-            return LoadPluginsAsync();
+        {
+            await LoadPluginsAsync();
+            return;
+        }
 
+        await Access.WaitForOwnerAsync(AccessResources.Plugin, PluginPermissions.PublishRelease, pluginId);
         Navigation.NavigateTo($"/my/plugins/{pluginId}");
-        return Task.CompletedTask;
     }
 }

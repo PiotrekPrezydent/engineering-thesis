@@ -1,6 +1,7 @@
 @page "/my/storage"
 @inherits LiveComponent
 @inject StorageServersApi Servers
+@inject AccessApi Access
 @inject AccountSession Account
 @inject ToastService Toasts
 @inject NavigationManager Navigation
@@ -125,7 +126,10 @@ else
             Toasts.Success("Server registered.");
             name = url = authConfig = "";
             if (result.Value is { } created)
+            {
+                await Access.WaitForOwnerAsync(AccessResources.StorageServer, StorageServerPermissions.Remove, created.Id);
                 Navigation.NavigateTo($"/my/storage/{created.Id}");
+            }
         }
         return result;
     }
