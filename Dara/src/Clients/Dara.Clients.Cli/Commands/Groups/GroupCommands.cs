@@ -16,7 +16,7 @@ public sealed class GroupCommands(DaraClient client, ConsolePrompt prompt, Group
         new("group create", "group create <name>", "a new group owned by this client; the name may have spaces", CreateAsync),
         new("group show", "group show <groupId>", "one group with its members", ShowAsync),
         new("group rename", "group rename <groupId> <name>", "renames a group; the name may have spaces", RenameAsync),
-        new("group delete", "group delete <groupId> [--yes]", "deletes a group with its messages and agent runs", DeleteAsync),
+        new("group delete", "group delete <groupId> [--yes]", "closes a group to every member for good; the server keeps its messages and agent runs", DeleteAsync),
         new("group join", "group join <groupId> <joinCode>", "joins a group with the code of its owner", JoinAsync),
         new("group leave", "group leave <groupId>", "leaves a group", LeaveAsync),
         new("group kick", "group kick <groupId> <memberId>", "removes a member from a group", KickAsync),
