@@ -36,6 +36,8 @@ public abstract class AgentRunView : LiveComponent
     // the server does not show this run to the client
     protected bool IsHidden => Run is null && Problem?.IsGone == true;
 
+    // a cancelled run ends at once, its step in progress a moment later
+    private bool IsStepInProgress => Run?.Steps.Any(s => s.Status == PlanStepStatuses.Requested) == true;
     private bool IsActive => Run?.Status is AgentRunStatuses.PlanGenerating or AgentRunStatuses.AwaitingApproval or AgentRunStatuses.Executing;
 
     protected override void OnInitialized()
@@ -50,7 +52,8 @@ public abstract class AgentRunView : LiveComponent
 
     protected override async Task OnParametersSetAsync()
     {
-        if (loadedId == AgentRunId && Run is not null)
+        // the list around the cards is drawn again after every read of a card, so one without a run does not read again here
+        if (loadedId == AgentRunId)
             return;
 
         loadedId = AgentRunId;
@@ -113,7 +116,7 @@ public abstract class AgentRunView : LiveComponent
     // after a new connection only a run that may have changed is read again
     private void OnResynced()
     {
-        if (IsActive || (Run is null && !IsHidden))
+        if (IsActive || IsStepInProgress || (Run is null && !IsHidden))
             ReloadRun();
     }
 }

@@ -36,5 +36,5 @@ public sealed class StubServer : HttpMessageHandler
         });
     }
 
-    private static HttpResponseMessage Json<T>(T body) => new(HttpStatusCode.OK) { Content = JsonContent.Create(body) };
+    public static HttpResponseMessage Json<T>(T body) => new(HttpStatusCode.OK) { Content = JsonContent.Create(body) };
 }

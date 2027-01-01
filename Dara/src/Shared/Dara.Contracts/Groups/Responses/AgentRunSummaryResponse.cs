@@ -1,6 +1,6 @@
 namespace Dara.Contracts.Groups.Responses;
 
-// Status is one of AgentRunStatuses, CallCount is the number of tool calls in the plan
+// Status is one of AgentRunStatuses, StepCount is the number of steps in the plan
 public record AgentRunSummaryResponse(
     Guid AgentRunId,
     Guid GroupId,
@@ -10,4 +10,4 @@ public record AgentRunSummaryResponse(
     string? FailureReason,
     DateTime StartedAt,
     DateTime? EndedAt,
-    int CallCount);
+    int StepCount);

@@ -86,7 +86,7 @@ else
     private List<AssignedToolCallResponse> waiting = [];
     private List<RecentCall> recent = [];
     private ApiProblem? problem;
-    // the runs that ended do not change, so they are read once
+    // the runs that ended, also their last step, do not change, so they are read once
     private readonly Dictionary<Guid, AgentRunResponse> endedRuns = [];
     private bool reloading;
     private bool loading = true;
@@ -165,7 +165,7 @@ else
         }
 
         var calls = new List<RecentCall>();
-        foreach (var summary in page.Value.Items.Where(r => r.CallCount > 0).Take(RunDetails))
+        foreach (var summary in page.Value.Items.Where(r => r.StepCount > 0).Take(RunDetails))
         {
             if (!endedRuns.TryGetValue(summary.AgentRunId, out var run))
             {
@@ -174,12 +174,13 @@ else
                     return;
                 if (run is null)
                     continue;
-                if (run.EndedAt is not null)
+                if (run.EndedAt is not null && run.Steps.All(s => s.Status != PlanStepStatuses.Requested))
                     endedRuns[run.AgentRunId] = run;
             }
 
+            // a step nobody requested was no call: its plan waits, was rejected or stopped earlier
             calls.AddRange(run.Steps
-                .Where(s => s.ExecutorId == Client.ClientId)
+                .Where(s => s.ExecutorId == Client.ClientId && s.SentArgumentsJson is not null)
                 .Select(s => new RecentCall(run.AgentRunId, run.StartedAt, s)));
         }
 
@@ -187,8 +188,6 @@ else
         waiting = assigned.Value ?? [];
         recent = calls.OrderByDescending(c => c.StartedAt).ThenByDescending(c => c.Step.Number).ToList();
     }
-
-
 
     private static string Short(string json) => json.Length <= 80 ? json : json[..77] + "...";
 }

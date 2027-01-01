@@ -11,8 +11,8 @@ public sealed class AgentRunPrinter(ConsoleOutput output)
     // the newest first; the cursor reads the older page
     public void PrintRuns(IReadOnlyList<AgentRunSummaryResponse> runs, string? nextCursor, Guid? groupId)
     {
-        output.Table("no agent runs", ["agent run", "group", "status", "calls", "started", "prompt"], runs.Select(r =>
-            (IReadOnlyList<string?>)[r.AgentRunId.ToString(), r.GroupId.ToString(), r.Status, r.CallCount.ToString(),
+        output.Table("no agent runs", ["agent run", "group", "status", "steps", "started", "prompt"], runs.Select(r =>
+            (IReadOnlyList<string?>)[r.AgentRunId.ToString(), r.GroupId.ToString(), r.Status, r.StepCount.ToString(),
                 ConsoleOutput.Time(r.StartedAt), r.Prompt]));
         if (nextCursor != null)
             output.Line($"older: runs{(groupId is { } id ? $" --group {id}" : "")} --cursor {nextCursor}");

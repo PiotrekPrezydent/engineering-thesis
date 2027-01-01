@@ -44,7 +44,6 @@ public static class AgentRunResponses
         return new RunToolResponse(tool.InstallationId, tool.MethodKey, tool.MemberId, tool.MemberName, tool.Description);
     }
 
-    // CallCount of the contract is StepCount of the module
     public static AgentRunSummaryResponse ToResponse(this AgentRunSummaryDto run)
     {
         return new AgentRunSummaryResponse(run.AgentRunId, run.GroupId, run.AuthorId, run.Prompt, run.Status, run.FailureReason,
