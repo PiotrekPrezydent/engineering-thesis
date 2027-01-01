@@ -1,4 +1,4 @@
-using System.Net;
+using System.Text.Json;
 using Dara.Clients.Cli.Commands.Groups;
 using Dara.Clients.Cli.Input;
 using Dara.Clients.Cli.Output;
@@ -8,6 +8,7 @@ using Dara.Clients.Sdk.UnitTests;
 using Dara.Contracts.Groups.Responses;
 using Dara.Contracts.Groups.Routes;
 using Dara.Contracts.Identity.Values;
+using Dara.Testing;
 
 namespace Dara.Clients.Cli.UnitTests.Commands;
 
@@ -23,14 +24,16 @@ public sealed class GroupCommandsTests : IAsyncDisposable
 
     private readonly TemporaryFolder _folder = new();
     private readonly StringWriter _written = new();
-    private readonly LocalServer _server;
+    private readonly LoopbackServer _server;
     private readonly DaraClient _client;
     private Guid[] _members = [Owner];
 
     public GroupCommandsTests()
     {
-        _server = new LocalServer(request => request == Read ? (HttpStatusCode.OK, Group()) : (HttpStatusCode.NoContent, null));
-        _client = new DaraClient(new DaraClientOptions(_server.Address, _folder.Path));
+        _server = new LoopbackServer(request => request.StartsWith(Read + " ")
+            ? LoopbackServer.Answer("200 OK", JsonSerializer.Serialize(Group(), JsonSerializerOptions.Web), "Content-Type: application/json\r\n")
+            : LoopbackServer.Answer("204 No Content"));
+        _client = new DaraClient(new DaraClientOptions(new Uri($"http://127.0.0.1:{_server.Port}/"), _folder.Path));
         // tests started in a terminal: the question gets no answer there
         Console.SetIn(TextReader.Null);
     }
@@ -38,7 +41,7 @@ public sealed class GroupCommandsTests : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await _client.DisposeAsync();
-        _server.Dispose();
+        await _server.DisposeAsync();
         _folder.Dispose();
     }
 
@@ -46,20 +49,20 @@ public sealed class GroupCommandsTests : IAsyncDisposable
     public async Task GroupIsNotDeletedWithoutAYes()
     {
         await RunWithoutAYesAsync("group delete");
-        Assert.Empty(_server.Requests);
+        Assert.Empty(Requests);
 
         await RunAsync("group delete", "--yes");
-        Assert.Equal([Delete], _server.Requests);
+        Assert.Equal([Delete], Requests);
     }
 
     [Fact]
     public async Task LastMemberDoesNotLeaveWithoutAYes()
     {
         await RunWithoutAYesAsync("group leave");
-        Assert.Equal([Read], _server.Requests);
+        Assert.Equal([Read], Requests);
 
         await RunAsync("group leave", "--yes");
-        Assert.Equal([Read, Read, Leave], _server.Requests);
+        Assert.Equal([Read, Read, Leave], Requests);
         Assert.Contains($"left group {GroupId}, which is deleted", _written.ToString());
     }
 
@@ -70,7 +73,7 @@ public sealed class GroupCommandsTests : IAsyncDisposable
 
         await RunAsync("group leave");
 
-        Assert.Equal([Read, Leave], _server.Requests);
+        Assert.Equal([Read, Leave], Requests);
         Assert.Equal($"left group {GroupId}", _written.ToString().Trim());
     }
 
@@ -80,9 +83,12 @@ public sealed class GroupCommandsTests : IAsyncDisposable
     {
         await RunAsync("group kick", Other.ToString());
 
-        Assert.Equal([$"DELETE {GroupRoutes.Member(GroupId, Other)}"], _server.Requests);
+        Assert.Equal([$"DELETE {GroupRoutes.Member(GroupId, Other)}"], Requests);
         Assert.Contains($"group join-code {GroupId}", _written.ToString());
     }
+
+    // the method and the path of each
+    private IEnumerable<string> Requests => _server.Requests.Select(head => head[..head.IndexOf(" HTTP/", StringComparison.Ordinal)]);
 
     private Task RunAsync(string name, params string[] arguments)
     {

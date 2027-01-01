@@ -1,4 +1,3 @@
-using System.Net;
 using Dara.Clients.Cli.Output;
 using Dara.Clients.Cli.Startup;
 using Dara.Clients.Sdk;
@@ -7,15 +6,16 @@ using Dara.Clients.Sdk.State;
 using Dara.Clients.Sdk.UnitTests;
 using Dara.Contracts.Errors;
 using Dara.Contracts.Identity.Routes;
+using Dara.Testing;
 
 namespace Dara.Clients.Cli.UnitTests.Startup;
 
 // a server that knows no code and otherwise does not work
-public sealed class StartupSignInTests : IDisposable
+public sealed class StartupSignInTests : IAsyncDisposable
 {
     private readonly TemporaryFolder _folder = new();
     private readonly StringWriter _written = new();
-    private readonly LocalServer _server = new(Answer);
+    private readonly LoopbackServer _server = new(Answer);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -27,7 +27,7 @@ public sealed class StartupSignInTests : IDisposable
     {
         var saved = new ClientState(Guid.NewGuid(), Guid.NewGuid(), "refresh");
         await new FileClientStateStore(_folder.Path).SaveAsync(saved, Token);
-        await using var client = new DaraClient(new DaraClientOptions(_server.Address, _folder.Path));
+        await using var client = NewClient();
 
         Assert.False(await SignInAsync(client, codeKey, "used-code"));
 
@@ -39,18 +39,20 @@ public sealed class StartupSignInTests : IDisposable
     [Fact]
     public async Task ConsoleWithoutASessionAndACodeAsksForOne()
     {
-        await using var client = new DaraClient(new DaraClientOptions(_server.Address, _folder.Path));
+        await using var client = NewClient();
 
         Assert.True(await SignInAsync(client));
 
         Assert.Equal($"Sign in: {ProblemPrinter.SignInHint}", _written.ToString().Trim());
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
-        _server.Dispose();
+        await _server.DisposeAsync();
         _folder.Dispose();
     }
+
+    private DaraClient NewClient() => new(new DaraClientOptions(new Uri($"http://127.0.0.1:{_server.Port}/"), _folder.Path));
 
     private Task<bool> SignInAsync(DaraClient client, params string[] args)
     {
@@ -59,14 +61,16 @@ public sealed class StartupSignInTests : IDisposable
         return new StartupSignIn(client, output, new ProblemPrinter(output)).RunAsync(launch, Token);
     }
 
-    private static (HttpStatusCode, object?) Answer(string request)
+    private static byte[] Answer(string request)
     {
-        var code = request switch
+        var code = request.Split(' ')[1] switch
         {
-            $"POST {AuthRoutes.ClientLogin}" => IdentityErrorCodes.InvalidLoginCode,
-            $"POST {AuthRoutes.ClientRegister}" => IdentityErrorCodes.InvalidRegistrationCode,
+            AuthRoutes.ClientLogin => IdentityErrorCodes.InvalidLoginCode,
+            AuthRoutes.ClientRegister => IdentityErrorCodes.InvalidRegistrationCode,
             _ => null
         };
-        return code is null ? (HttpStatusCode.ServiceUnavailable, null) : (HttpStatusCode.Unauthorized, new { code });
+        return code is null
+            ? LoopbackServer.Answer("503 Service Unavailable")
+            : LoopbackServer.Answer("401 Unauthorized", $$"""{"code":"{{code}}"}""", "Content-Type: application/problem+json\r\n");
     }
 }
