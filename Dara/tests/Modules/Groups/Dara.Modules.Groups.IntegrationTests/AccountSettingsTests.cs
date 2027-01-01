@@ -1,4 +1,5 @@
 using Dara.BuildingBlocks.Application.Outbound;
+using Dara.Contracts.Groups.Values;
 using Dara.Modules.Groups.Application.AgentOwners;
 using Dara.Modules.Groups.Application.AgentOwners.Commands.AddAgentConfiguration;
 using Dara.Modules.Groups.Application.AgentOwners.Commands.AddApiKey;
@@ -243,6 +244,19 @@ public class AccountSettingsTests
         // an own model server may work without one
         await AddConfigurationAsync(host, scenario.BobId, "openai");
         Assert.Equal(3, (await GetConfigurationsAsync(host, scenario.BobId)).Count);
+    }
+
+    // the panel lets choose a provider from the list of the contracts
+    [Fact]
+    public async Task ServerKnowsEveryProviderOfTheContracts()
+    {
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, new GroupsHostSettings(RealProviders: true));
+        var scenario = await PlanningScenario.CreateAsync(host);
+
+        foreach (var provider in ModelProviderNames.All)
+            await AddKeyAsync(host, scenario.BobId, provider, provider);
+
+        Assert.Equal(ModelProviderNames.All, (await GetKeysAsync(host, scenario.BobId)).Select(k => k.ProviderName).Distinct());
     }
 
     [Theory]

@@ -1,3 +1,4 @@
+using Dara.Contracts.Groups.Values;
 using Google.GenAI;
 using Microsoft.Extensions.AI;
 
@@ -6,7 +7,7 @@ namespace Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
 // gemini models through the google sdk, one client per plan generation; an endpoint left in an old configuration is not used
 internal class GoogleChatClientProvider : IChatClientProvider
 {
-    public const string Name = "google";
+    public const string Name = ModelProviderNames.Google;
 
     public string ProviderName => Name;
 

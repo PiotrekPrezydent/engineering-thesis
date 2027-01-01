@@ -4,6 +4,7 @@
 using System.ClientModel;
 using System.ClientModel.Primitives;
 using Dara.BuildingBlocks.Infrastructure.Outbound;
+using Dara.Contracts.Groups.Values;
 using Microsoft.Extensions.AI;
 using OpenAI;
 using OpenAI.Chat;
@@ -17,7 +18,7 @@ namespace Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
 // server may need no key, the client still sends one
 internal class OpenAiChatClientProvider : IChatClientProvider
 {
-    public const string Name = "openai";
+    public const string Name = ModelProviderNames.OpenAi;
 
     // the client does not accept an empty key, a server without keys ignores this one
     private const string NoApiKey = "no-api-key";

@@ -23,7 +23,7 @@ else
         <ProblemView Problem="keysProblem" />
         @if (keys.Count == 0 && keysProblem is null)
         {
-            <p class="muted">No key yet. A provider on a local model server needs none: give its configuration an endpoint.</p>
+            <p class="muted">No key yet. A local model server needs none: give its configuration an endpoint.</p>
         }
         else if (keys.Count > 0)
         {
@@ -56,8 +56,13 @@ else
             </div>
             <div class="field">
                 <label for="key-provider">Provider</label>
-                <input id="key-provider" maxlength="@AgentSettingsLimits.MaxProviderNameLength" class="input" @bind="keyProvider" @bind:event="oninput" list="agent-providers" autocomplete="off" />
-                <span class="help">@ProviderHelp</span>
+                <select id="key-provider" class="input" @bind="keyProvider">
+                    <option value="">Choose a provider</option>
+                    @foreach (var provider in ModelProviderNames.All)
+                    {
+                        <option value="@provider">@provider</option>
+                    }
+                </select>
             </div>
         }
         else
@@ -121,8 +126,13 @@ else
         </div>
         <div class="field">
             <label for="configuration-provider">Provider</label>
-            <input id="configuration-provider" maxlength="@AgentSettingsLimits.MaxProviderNameLength" class="input" @bind="configurationProvider" @bind:event="oninput" list="agent-providers" autocomplete="off" />
-            <span class="help">@ProviderHelp</span>
+            <select id="configuration-provider" class="input" @bind="configurationProvider">
+                <option value="">Choose a provider</option>
+                @foreach (var provider in ModelProviderNames.All)
+                {
+                    <option value="@provider">@provider</option>
+                }
+            </select>
         </div>
         <div class="field">
             <label for="configuration-model">Model</label>
@@ -137,7 +147,7 @@ else
                     <option value="@key.ApiKeyId">@key.Name</option>
                 }
             </select>
-            <span class="help">Only the keys of this provider. A local model server takes no key.</span>
+            <span class="help">Only the keys of this provider. Google does not work without one, a local model server may need none.</span>
         </div>
         <div class="field">
             <label for="configuration-endpoint">Endpoint (optional)</label>
@@ -197,13 +207,6 @@ else
             }
         </ChildContent>
     </Section>
-
-    <datalist id="agent-providers">
-        @foreach (var provider in KnownProviders)
-        {
-            <option value="@provider"></option>
-        }
-    </datalist>
 }
 
 @code {
@@ -236,16 +239,12 @@ else
 
     private Guid UserId => Account.Current!.UserId;
 
-    private const string ProviderHelp = "The name of a provider the server supports, google or openai.";
-
-    // the providers this account already uses, as suggestions for the provider fields
-    private IEnumerable<string> KnownProviders => keys.Select(k => k.ProviderName)
-        .Concat(configurations.Select(c => c.ProviderName))
-        .Distinct(StringComparer.OrdinalIgnoreCase)
-        .Order(StringComparer.OrdinalIgnoreCase);
-
     private IEnumerable<ApiKeyResponse> KeysOf(string provider) =>
-        keys.Where(k => string.Equals(k.ProviderName, provider.Trim(), StringComparison.OrdinalIgnoreCase));
+        keys.Where(k => string.Equals(k.ProviderName, provider, StringComparison.OrdinalIgnoreCase));
+
+    // the server takes the name in any letter case, the list knows one
+    private static string Listed(string provider) =>
+        ModelProviderNames.All.FirstOrDefault(p => string.Equals(p, provider, StringComparison.OrdinalIgnoreCase)) ?? provider;
 
     private string KeyOrEndpoint(AgentConfigurationResponse configuration)
     {
@@ -320,7 +319,7 @@ else
     {
         editingKey = key;
         keyName = key.Name;
-        keyProvider = key.ProviderName;
+        keyProvider = Listed(key.ProviderName);
         keyValue = "";
     }
 
@@ -354,9 +353,9 @@ else
             return changed;
         }
 
-        var provider = keyProvider.Trim();
+        var provider = keyProvider;
         if (provider.Length == 0)
-            return ApiResult.Fail(ApiProblem.Local("Enter the provider of the key."));
+            return ApiResult.Fail(ApiProblem.Local("Choose the provider of the key."));
         if (keyValue.Length == 0)
             return ApiResult.Fail(ApiProblem.Local("Enter the key."));
 
@@ -386,7 +385,7 @@ else
     {
         editingConfiguration = configuration;
         configurationName = configuration.Name;
-        configurationProvider = configuration.ProviderName;
+        configurationProvider = Listed(configuration.ProviderName);
         configurationModel = configuration.ModelName;
         configurationKey = configuration.ApiKeyId?.ToString() ?? "";
         configurationEndpoint = configuration.Endpoint ?? "";
@@ -407,7 +406,7 @@ else
     private async Task<ApiResult> SaveConfigurationAsync()
     {
         var name = configurationName.Trim();
-        var provider = configurationProvider.Trim();
+        var provider = configurationProvider;
         var model = configurationModel.Trim();
         var endpoint = configurationEndpoint.Trim();
         if (name.Length == 0 || provider.Length == 0 || model.Length == 0)
