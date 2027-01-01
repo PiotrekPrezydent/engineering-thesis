@@ -25,7 +25,7 @@ public interface IAppHubClient
     Task OnGroupDetailsChanged(GroupDetailsChangedNotification notification);
     Task OnGroupAgentChanged(GroupAgentChangedNotification notification);
 
-    // to the client itself
+    // to every client of the account
     Task OnClientPluginsChanged(ClientPluginsChangedNotification notification);
 
     // to the owner of the server

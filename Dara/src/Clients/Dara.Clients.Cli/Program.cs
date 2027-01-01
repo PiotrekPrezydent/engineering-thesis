@@ -87,7 +87,7 @@ public static class Program
             .Add(new HelpCommands(registry, output, stop.Cancel));
 
         var shell = new ConsoleShell(client, launch, new StartupSignIn(client, output, problems), registry,
-            new CommandRunner(client, output, problems), new EventPrinter(output),
+            new CommandRunner(client, output, problems), new EventPrinter(output, () => client.ClientId),
             new ExecutionPlanWatcher(client, runs, output), output);
         return await shell.RunAsync(stop);
     }

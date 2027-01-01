@@ -2,13 +2,14 @@ using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Application.Events;
 using Dara.BuildingBlocks.Application.Messaging;
 using Dara.Modules.Plugins.Domain.PluginInstallations;
+using Dara.Modules.Plugins.Domain.Subscribers;
 using Dara.Modules.Plugins.Integration.PluginInstallations;
 using Dara.Modules.Plugins.Integration.Tools;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dara.Modules.Plugins.Application.PluginInstallations.Events.PluginInstallationChanged;
 
-// runs in the outbox loop after the save: publishes the current state of the installation and tells the client
+// runs in the outbox loop after the save: publishes the current state of the installation and tells the clients of the account
 internal class PublishInstalledFunctionsNotificationHandler : IDomainEventNotificationHandler<PluginInstallationChangedNotification>
 {
     private readonly IReadModel _readModel;
@@ -27,10 +28,12 @@ internal class PublishInstalledFunctionsNotificationHandler : IDomainEventNotifi
         var domainEvent = notification.DomainEvent;
         var clientId = domainEvent.SubscriberId.Value;
         var tools = await GetToolsAsync(domainEvent.InstallationId);
+        var userId = await _readModel.Query<PluginSubscriber>().Where(s => s.Id == domainEvent.SubscriberId).Select(s => s.UserId).SingleAsync();
 
         await _eventBus.PublishAsync(new InstalledPluginFunctionsChangedIntegrationEvent(
             notification.EventIdOf<InstalledPluginFunctionsChangedIntegrationEvent>(), domainEvent.OccurredOn, clientId, domainEvent.InstallationId.Value, _messageContext.Sequence, tools));
-        await _eventBus.PublishAsync(new ClientPluginsChangedIntegrationEvent(notification.EventIdOf<ClientPluginsChangedIntegrationEvent>(), domainEvent.OccurredOn, clientId));
+        await _eventBus.PublishAsync(new ClientPluginsChangedIntegrationEvent(
+            notification.EventIdOf<ClientPluginsChangedIntegrationEvent>(), domainEvent.OccurredOn, userId.Value, clientId));
     }
 
     // none after the removal

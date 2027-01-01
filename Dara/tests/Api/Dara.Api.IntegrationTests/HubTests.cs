@@ -11,6 +11,7 @@ using Dara.Contracts.Identity.Routes;
 using Dara.Contracts.Notifications;
 using Dara.Contracts.Plugins.Requests;
 using Dara.Contracts.Plugins.Routes;
+using Dara.Testing;
 using Microsoft.AspNetCore.Http.Connections;
 
 namespace Dara.Api.IntegrationTests;
@@ -72,6 +73,29 @@ public class HubTests(World world)
         await foreign.WaitForAsync(new ClientRenamedNotification(otherPhone.Id, "Theirs"));
 
         Assert.DoesNotContain(new ClientRenamedNotification(phone.Id, "Mine"), foreign.Signals);
+    }
+
+    // the panel installs a plugin on a device and shows when the device has it, also without acting for the device
+    [Fact]
+    public async Task PanelHearsThatThePluginsOfADeviceChanged()
+    {
+        var tablet = await world.Host.RegisterDeviceAsync(world.Anna, "Plugin tablet");
+        await using var panel = await HubListener.ConnectAsync(world.Anna.Panel);
+        await using var foreign = await HubListener.ConnectAsync(world.Ben.Panel);
+        var changed = new ClientPluginsChangedNotification(tablet.Id);
+
+        var installation = await world.Anna.Panel.ActingFor(tablet.Id)
+            .CreateAsync<CreatedResponse>(InstallationRoutes.Installations, new InstallPluginRequest(world.Ids.Plugin));
+        await panel.WaitForAsync(changed);
+        var before = panel.Signals.Count(s => s.Equals(changed));
+
+        await tablet.ConfirmAsync(installation.Id);
+        await Eventually.WaitUntilAsync(() => panel.Signals.Count(s => s.Equals(changed)) > before, "the signal that the device has the plugin");
+
+        // signals keep their order, so a later one of its own ends the wait
+        var last = await world.Ben.Panel.CreateAsync<CreateGroupResponse>(GroupRoutes.Groups, new CreateGroupRequest("Last"));
+        await foreign.WaitForAsync(new GroupCreatedNotification(last.GroupId, "Last"));
+        Assert.DoesNotContain(changed, foreign.Signals);
     }
 
     [Fact]

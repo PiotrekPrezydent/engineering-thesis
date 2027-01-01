@@ -11,11 +11,11 @@ namespace Dara.Clients.Sdk.Connection;
 internal sealed class HubNotifications : IAppHubClient
 {
     private readonly Action<DaraClientEvent> _raise;
-    private readonly Action? _pluginsChanged;
+    private readonly Action<Guid>? _pluginsChanged;
     private readonly Action? _toolCallAssigned;
     private readonly Action<Guid>? _toolCallWithdrawn;
 
-    public HubNotifications(Action<DaraClientEvent> raise, Action? pluginsChanged, Action? toolCallAssigned, Action<Guid>? toolCallWithdrawn)
+    public HubNotifications(Action<DaraClientEvent> raise, Action<Guid>? pluginsChanged, Action? toolCallAssigned, Action<Guid>? toolCallWithdrawn)
     {
         _raise = raise;
         _pluginsChanged = pluginsChanged;
@@ -25,7 +25,7 @@ internal sealed class HubNotifications : IAppHubClient
 
     public Task OnClientPluginsChanged(ClientPluginsChangedNotification notification)
     {
-        _pluginsChanged?.Invoke();
+        _pluginsChanged?.Invoke(notification.ClientId);
         return Raise(nameof(OnClientPluginsChanged), notification);
     }
 

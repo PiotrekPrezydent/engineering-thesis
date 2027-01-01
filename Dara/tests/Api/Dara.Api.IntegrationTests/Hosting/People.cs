@@ -15,9 +15,15 @@ public sealed record Device(Guid Id, string Name, AuthTokensResponse Tokens, Cal
     public async Task<(Guid InstallationId, ManifestEntryResponse Release)> InstallAsync(Guid pluginId)
     {
         var installationId = (await Caller.CreateAsync<CreatedResponse>(InstallationRoutes.Installations, new InstallPluginRequest(pluginId))).Id;
+        return (installationId, await ConfirmAsync(installationId));
+    }
+
+    // the second half: an installation made from the panel waits for it
+    public async Task<ManifestEntryResponse> ConfirmAsync(Guid installationId)
+    {
         var release = (await Caller.GetAsync<ListResponse<ManifestEntryResponse>>(InstallationRoutes.Manifest)).Items
             .Single(e => e.PluginInstallationId == installationId);
         (await Caller.PostAsync(InstallationRoutes.Confirm(installationId), new ConfirmInstallationRequest(release.ReleaseId, release.ReleaseHash))).ShouldBe(204);
-        return (installationId, release);
+        return release;
     }
 }

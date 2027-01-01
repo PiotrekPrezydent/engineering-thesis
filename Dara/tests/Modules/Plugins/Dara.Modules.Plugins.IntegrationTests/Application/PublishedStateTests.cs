@@ -33,7 +33,7 @@ public class PublishedStateTests
         await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
         var documentation = new MethodDocumentationInput("Tools.Dim", "Dims the light", [new ParameterDocumentationInput("a", "How bright", false, false)]);
 
-        var (_, clientId, _, installationId) = await Scenario.InstalledPluginAsync(host, Scenario.Plugin(members: Members), documentation);
+        var (userId, clientId, _, installationId) = await Scenario.InstalledPluginAsync(host, Scenario.Plugin(members: Members), documentation);
 
         var state = await WaitForStateAsync(host, installationId, e => e.Functions.Count == 2, "a state with both tools");
         var tool = state.Functions.Single(f => f.MethodKey == "Tools.Dim");
@@ -45,7 +45,7 @@ public class PublishedStateTests
         Assert.Equal([null, null, "5"], tool.Parameters.Select(p => p.DefaultJson));
         Assert.All(tool.Parameters, p => Assert.Equal("integer", p.Type.Kind));
         Assert.Equal("boolean", tool.Returns!.Kind);
-        Assert.Contains(host.Published.Of<ClientPluginsChangedIntegrationEvent>(), e => e.ClientId == clientId);
+        Assert.Contains(host.Published.Of<ClientPluginsChangedIntegrationEvent>(), e => (e.UserId, e.ClientId) == (userId, clientId));
     }
 
     [Fact]

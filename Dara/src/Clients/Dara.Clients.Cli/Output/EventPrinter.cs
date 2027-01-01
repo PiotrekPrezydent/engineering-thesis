@@ -11,7 +11,7 @@ namespace Dara.Clients.Cli.Output;
 
 // every event of the client as one sentence with the ids and the command that shows more; the hub only brings signals,
 // the data comes from the commands
-public sealed class EventPrinter(ConsoleOutput output)
+public sealed class EventPrinter(ConsoleOutput output, Func<Guid?> ownClientId)
 {
     private DateTime _lastPluginsChanged = DateTime.MinValue;
 
@@ -68,7 +68,7 @@ public sealed class EventPrinter(ConsoleOutput output)
                 $"group {n.GroupId}: a new {n.Channel.ToLowerInvariant()} message: group messages {n.GroupId}",
             GroupDetailsChangedNotification n => $"group {n.GroupId} has another name or owner: group show {n.GroupId}",
             GroupAgentChangedNotification n => $"the agent of group {n.GroupId} changed: group agent {n.GroupId}",
-            ClientPluginsChangedNotification => PluginsChanged(),
+            ClientPluginsChangedNotification n => PluginsChanged(n.ClientId),
             StorageServerScanEndedNotification n => $"the scan of file server {n.ServerId} ended, its result is in the panel",
             AgentRunStartedNotification n => $"agent run {n.AgentRunId} started in group {n.GroupId}: run show {n.AgentRunId}",
             ExecutionPlanCreatedNotification n => $"agent run {n.AgentRunId} has a plan",
@@ -84,9 +84,12 @@ public sealed class EventPrinter(ConsoleOutput output)
         };
     }
 
-    // one change often comes as several signals
-    private string? PluginsChanged()
+    // one change often comes as several signals; the plugins of another client of the account are for the panel
+    private string? PluginsChanged(Guid clientId)
     {
+        if (clientId != ownClientId())
+            return null;
+
         var now = DateTime.UtcNow;
         var repeated = now - _lastPluginsChanged < TimeSpan.FromSeconds(2);
         _lastPluginsChanged = now;

@@ -66,7 +66,7 @@ public sealed class DaraClient : IAsyncDisposable
 
         var notifications = _plugins is null
             ? new HubNotifications(Raise, null, null, null)
-            : new HubNotifications(Raise, _plugins.RequestSync, _toolCalls!.RequestFetch, _toolCalls!.Withdraw);
+            : new HubNotifications(Raise, OnPluginsChanged, _toolCalls!.RequestFetch, _toolCalls!.Withdraw);
         _hub = new HubConnector(new Uri(options.ServerUrl, HubSettings.Name), _session, notifications, Raise, OnConnected,
             loggers.CreateLogger<HubConnector>());
     }
@@ -237,6 +237,13 @@ public sealed class DaraClient : IAsyncDisposable
         {
             _logger.LogDebug("The first try to connect failed: {Message}", e.Message);
         }
+    }
+
+    // the signal comes to every client of the account
+    private void OnPluginsChanged(Guid clientId)
+    {
+        if (clientId == ClientId)
+            _plugins?.RequestSync();
     }
 
     // the signals of the break are lost: the manifest first, then the calls that waited (they wait for the plugins)
