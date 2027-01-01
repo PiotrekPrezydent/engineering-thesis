@@ -7,7 +7,7 @@ using static Dara.Modules.Groups.Application.AccessControl.GroupsAuth.Relations;
 
 namespace Dara.Modules.Groups.Application.Groups.Events.MemberLeftGroup;
 
-// the runs of the member stay readable through author and participant
+// the member still reads the runs it started; those it only took part in need the membership
 internal class PublishMemberLeftGroupRelationsNotificationHandler : IDomainEventNotificationHandler<MemberLeftGroupNotification>
 {
     private readonly IEventBus _eventBus;
