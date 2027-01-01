@@ -79,7 +79,7 @@ Własny serwer plików, na którym działa program \texttt{Dara.Storage.Api}, do
 \label{sec:podrecznik_grupa}
 Polecenia wydaje się w~grupie, a~plan może obejmować tylko urządzenia, które do niej należą. Zanim urządzenie dołączy do grupy, warto sprawdzić, które metody są na nim włączone. Każdy członek grupy może bowiem wydać polecenie, które ich użyje. Plan zatwierdza autor polecenia, a~właściciel urządzenia nie jest pytany o~zgodę. Kolejność czynności jest następująca:
 \begin{enumerate}
-	\item W~widoku \textit{Account} otworzyć \textit{Agent settings} i~dodać klucz dostawcy modelu (\textit{Add key}). Dla modeli Gemini w~polu \textit{Provider} wpisuje się \texttt{google}, a~klucz tworzy się w~serwisie Google AI Studio.
+	\item W~widoku \textit{Account} otworzyć \textit{Agent settings} i~dodać klucz dostawcy modelu (\textit{Add key}). Dla modeli Gemini z~listy \textit{Provider} wybiera się \texttt{google}, a~klucz tworzy się w~serwisie Google AI Studio.
 	\item Tam samo dodać konfigurację (\textit{Add configuration}) z~tym samym dostawcą i~kluczem oraz nazwą modelu, na przykład \texttt{gemini-3.5-flash-lite}.
 	\item W~widoku \textit{Groups} wpisać nazwę i~wybrać \textit{Create group}.
 	\item W~ustawieniach grupy (\textit{Settings}) wskazać konfigurację modelu i~wybrać \textit{Choose agent}. W~tym samym miejscu znajdują się identyfikator grupy (\textit{Group id}) i~kod dołączenia (\textit{Join code}).
@@ -166,7 +166,7 @@ Jeżeli urządzenie było właścicielem grupy, po odebraniu dostępu przejmuje 
 
 Grupami urządzenia można też zarządzać bez odbierania mu dostępu. Służy do tego przycisk \textit{Control this client} na jego stronie. Panel działa wtedy tak, jakby był tym urządzeniem: pokazuje jego grupy i~pozwala nimi zarządzać. Do zwykłej pracy wraca się przyciskiem \textit{Stop acting as this client}.
 
-Urządzenia, na którym tylko przepadło zapisane logowanie, nie trzeba usuwać. Przycisk \textit{Create login code} tworzy jednorazowy kod, który podany aplikacji w~parametrze \texttt{-{}-login-code} loguje ją jako to samo urządzenie.
+Urządzenia, na którym tylko przepadło zapisane logowanie, nie trzeba usuwać. Przycisk \textit{Create login code} tworzy jednorazowy kod, który podany aplikacji w~parametrze \texttt{-{}-login-code} loguje ją jako to samo urządzenie. Kopia aplikacji, która działała na nim wcześniej, zostaje wtedy wylogowana.
 
 \section{Polecenia aplikacji konsolowej}
 \label{sec:podrecznik_konsola}

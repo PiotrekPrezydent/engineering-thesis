@@ -43,7 +43,7 @@ Zadania poszczególnych modułów podaje tabela~\ref{tab:moduly}, a~ich budowę 
 
 Reguły biznesowe znajdują się w~agregacie. Metoda \texttt{ApprovePlan} klasy \texttt{AgentRun} (listing~\ref{lst:zatwierdzenie_planu}) najpierw sprawdza dwie reguły: decyzję podejmuje autor polecenia, a~przebieg oczekuje na zatwierdzenie. Dopiero potem zmienia stan i~dodaje dwa zdarzenia domenowe.
 
-% źródło: Dara/src/Modules/Groups/Dara.Modules.Groups.Domain/AgentRuns/AgentRun.cs:138-149
+% źródło: Dara/src/Modules/Groups/Dara.Modules.Groups.Domain/AgentRuns/AgentRun.cs:140-151
 \begin{lstlisting}[style=csharp, float=htbp, caption={Zatwierdzenie planu w~agregacie (\texttt{AgentRun.cs})}, label=lst:zatwierdzenie_planu]
 public void ApprovePlan(MemberId deciderId, DateTime now)
 {
@@ -75,7 +75,7 @@ Drogę komendy od żądania do zapisu przedstawia rysunek~\ref{fig:droga_komendy
 
 Klasa obsługująca komendę zawiera tylko dwie operacje: odczytuje agregat z~repozytorium i~wywołuje jego metodę. Zapis wykonuje klasa \texttt{CommandHandlerUnitOfWorkDecorator}, zgodna z~wzorcem dekoratora~\cite{gamma1994design}, która otacza obsługę każdej komendy i~po jej zakończeniu wywołuje \texttt{CommitAsync}. Zapis nie zależy od autora nowej komendy: nie można go pominąć ani podzielić na kilka części. Zapytania omijają ten mechanizm i~czytają bazę bez śledzenia zmian (\texttt{IReadModel}).
 
-Klasa \texttt{UnitOfWork} realizuje wzorzec jednostki pracy (ang. \textit{unit of work}), w~którym zmiany wielu obiektów zapisywane są razem~\cite{fowler2002unitofwork}. Przed zapisem zbiera ona zdarzenia domenowe ze zmienionych agregatów i~uruchamia ich obsługę. Obsługa może zmienić kolejny agregat i~wywołać następne zdarzenia, dlatego zbieranie odbywa się w~rundach, których może być najwyżej osiem. Na końcu następuje jedno wywołanie \texttt{SaveChanges}, a~Entity Framework Core wykonuje je w~jednej transakcji~\cite{microsoft2026eftransactions}, razem ze wszystkimi skutkami zmiany w~tym module.
+Klasa \texttt{UnitOfWork} realizuje wzorzec jednostki pracy (ang. \textit{unit of work}), w~którym zmiany wielu obiektów zapisywane są razem~\cite{fowler2002unitofwork}. Przed zapisem zbiera ona zdarzenia domenowe ze zmienionych agregatów i~zamienia je na wiadomości dla skrzynki nadawczej (podrozdział~\ref{subsec:event_driven}). Potem następuje jedno wywołanie \texttt{SaveChanges}, a~Entity Framework Core wykonuje je w~jednej transakcji~\cite{microsoft2026eftransactions}. Agregat i~jego zdarzenia zostają więc zapisane razem albo wcale. Skutki zdarzenia dla innych agregatów powstają dopiero później, w~osobnych transakcjach.
 
 Dwa żądania mogą zmieniać ten sam agregat równocześnie, na przykład gdy użytkownik anuluje przebieg w~chwili, w~której serwer zleca następny krok. Zastosowano optymistyczną kontrolę współbieżności~\cite{fowler2002optimisticlock} opartą na kolumnie \texttt{rowversion} (podrozdział~\ref{sec:technologie_bazodanowe}). Sama kolumna chroni jednak tylko jeden wiersz. Krok planu ma własną tabelę, więc jego zmiana nie zmieniłaby wersji przebiegu. Z~tego powodu w~agregatach \texttt{AgentRun}, \texttt{AgentOwner} i~\texttt{UserSession} każda zmiana obiektu podrzędnego zwiększa dodatkowo ukryty licznik w~wierszu głównym. Zapis drugiej z~równoczesnych operacji zostaje wtedy odrzucony, a~żądanie HTTP, które ją wywołało, kończy się odpowiedzią 409. Tak samo kończy się naruszenie unikalnego indeksu, na przykład przy dwóch wtyczkach o~tej samej nazwie dodanych w~tej samej chwili. Odczyty nie czekają na trwające zapisy, ponieważ we wszystkich czterech bazach włączono opcję \texttt{READ\_COMMITTED\_SNAPSHOT}, przy której zapytanie widzi ostatnią zatwierdzoną wersję wiersza.
 
@@ -85,7 +85,7 @@ Każdy moduł definiuje swoje reguły dostępu w~kodzie, a~przy starcie serwera 
 
 Reguły dla przebiegu zawiera listing~\ref{lst:uprawnienia_przebiegu}. Relacja \texttt{Author} wskazuje autora polecenia, a~\texttt{Participant} członków, których funkcje przekazano modelowi, czyli tych, którzy w~chwili wydania polecenia byli połączeni i~mieli co najmniej jedną funkcję. Zapis \texttt{Traverse} oznacza przejście przez relację \texttt{Parent} do grupy i~sprawdzenie uprawnienia w~niej, przy czym \texttt{ConfigureGroupAgent} ma tylko właściciel grupy. Przebieg widzą więc jego autor, właściciel grupy i~uczestnicy, którzy nadal do niej należą, a~anulować go może autor lub właściciel. O~planie decyduje wyłącznie autor, i~to pod warunkiem, że nadal należy do grupy. Do samego odczytu autor nie musi spełniać tego warunku: po odejściu z~grupy nadal widzi przebiegi, które zlecił.
 
-% źródło: Dara/src/Modules/Groups/Dara.Modules.Groups.Infrastructure/GroupsCompositionRoot.cs:105-111
+% źródło: Dara/src/Modules/Groups/Dara.Modules.Groups.Infrastructure/GroupsCompositionRoot.cs:83-90
 \begin{lstlisting}[style=csharp, float=htbp, caption={Reguły dostępu do przebiegu (\texttt{GroupsCompositionRoot.cs})}, label=lst:uprawnienia_przebiegu]
 graphBuilder.DefineResource(GroupsAuth.AgentRun)
     .AddRelation(Parent, GroupsAuth.Group)
@@ -93,7 +93,7 @@ graphBuilder.DefineResource(GroupsAuth.AgentRun)
     .AddRelation(Participant, GroupsAuth.Member)
     .AddPermission(GetAgentRun, p => p.AnyOf(
         p.Relation(Author),
-        p.Relation(Participant),
+        p.AllOf(p.Relation(Participant), p.Traverse(Parent, Member)),
         p.Traverse(Parent, ConfigureGroupAgent)))
     .AddPermission(DecideAgentRunPlan, p => p.AllOf(
         p.Relation(Author),
@@ -119,7 +119,7 @@ Odgadywanie haseł i~kodów rejestracyjnych utrudnia limit prób. Liczony jest o
 
 \subsection{Przekazywanie zdarzeń integracyjnych}
 \label{subsec:event_driven}
-W~kodzie rozróżniono dwa rodzaje zdarzeń. Zdarzenie domenowe jest obsługiwane przed zapisem, w~tej samej transakcji. Zdarzenie integracyjne informuje inne moduły o~czymś, co już się stało, dlatego wysyłane jest asynchronicznie i~dopiero po udanym zapisie~\cite{microsoft2024domainevents}. Drogę zdarzenia przedstawiono na przykładzie zmiany instalacji wtyczki, o~której moduł \textit{Plugins} powiadamia moduł \textit{Groups} (rysunek~\ref{fig:skrzynki}). Zdarzenie zawiera pełną listę funkcji instalacji, tak aby odbiorca nie musiał pytać nadawcy o~szczegóły.
+W~kodzie rozróżniono dwa rodzaje zdarzeń. Zdarzenie domenowe opisuje zmianę agregatu i~jest znane tylko w~swoim module, który obsługuje je w~tle po zapisaniu tej zmiany. Zdarzenie integracyjne informuje inne moduły o~czymś, co już się stało, dlatego wysyłane jest asynchronicznie i~dopiero po udanym zapisie~\cite{microsoft2024domainevents}. Drogę zdarzenia przedstawiono na przykładzie zmiany instalacji wtyczki, o~której moduł \textit{Plugins} powiadamia moduł \textit{Groups} (rysunek~\ref{fig:skrzynki}). Zdarzenie zawiera pełną listę funkcji instalacji, tak aby odbiorca nie musiał pytać nadawcy o~szczegóły.
 
 \begin{figure}[htbp]
 	\centering
@@ -128,20 +128,13 @@ W~kodzie rozróżniono dwa rodzaje zdarzeń. Zdarzenie domenowe jest obsługiwan
 	\label{fig:skrzynki}
 \end{figure}
 
-Pierwszy etap odbywa się u~nadawcy. Klasa \texttt{UnitOfWork} tworzy z~obsłużonych zdarzeń domenowych powiadomienia i~dodaje je do skrzynki nadawczej jako wiadomości (listing~\ref{lst:skrzynka_nadawcza}). Wiadomość i~zmiana agregatu trafiają do bazy danych w~jednej transakcji, zgodnie z~wzorcem opisanym w~podrozdziale~\ref{subsec:modular_monolith}. Nie wszystkie zdarzenia domenowe mają powiadomienie: te, których skutki kończą się w~tej samej transakcji, nie obciążają kolejki.
+Pierwszy etap odbywa się u~nadawcy. Klasa \texttt{UnitOfWork} tworzy ze zdarzeń domenowych powiadomienia i~dodaje je do skrzynki nadawczej jako wiadomości (listing~\ref{lst:skrzynka_nadawcza}). Wiadomość i~zmiana agregatu trafiają do bazy danych w~jednej transakcji, zgodnie z~wzorcem opisanym w~podrozdziale~\ref{subsec:modular_monolith}. Zdarzenia z~jednego zapisu otrzymują czas rosnący o~najmniejszą jednostkę, więc usługa opróżniająca skrzynkę odczytuje je w~kolejności powstania. Przy wiadomości zapisywany jest też identyfikator śladu żądania (\texttt{MessageTrace}), dzięki czemu w~dzienniku można odnaleźć wszystkie jego skutki, także w~innych modułach. Zdarzenie, na które nic w~systemie nie reaguje, nie ma powiadomienia i~nie obciąża kolejki.
 
-% źródło: Dara/src/BuildingBlocks/Dara.BuildingBlocks.Infrastructure/DataAccess/UnitOfWork.cs:87-105
+% źródło: Dara/src/BuildingBlocks/Dara.BuildingBlocks.Infrastructure/DataAccess/UnitOfWork.cs:51-63, 67-80
 \begin{lstlisting}[style=csharp, float=htbp, caption={Zapis agregatu i~wiadomości w~jednej transakcji (\texttt{UnitOfWork.cs})}, label=lst:skrzynka_nadawcza]
-foreach (var notification in notifications)
-{
-    var type = _outboxMessagesTypeMapper
-        .GetTypeNameForMessageWithType(notification.GetType());
-    var data = JsonSerializer.Serialize(
-        notification,notification.GetType());
-    var message = new OutboxMessage(notification.NotificationId,
-        notification.DomainEvent.OccurredOn,type,data);
-    await _outboxRepository.AddAsync(message, CancellationToken.None);
-}
+var savedAt = _timeProvider.GetUtcNow().UtcDateTime;
+for (var i = 0; i < domainEvents.Count; i++)
+    await AddToOutboxAsync(domainEvents[i], savedAt.AddTicks(i));
 
 var hasNewMessages = _context.ChangeTracker
     .Entries<OutboxMessage>().Any(e => e.State == EntityState.Added);
@@ -151,6 +144,19 @@ AggregateRevision.RaiseForChangedChildren(_context);
 await SaveChangesAsync();
 if (hasNewMessages)
     _outboxSignal.Notify();
+// ...
+
+private async Task AddToOutboxAsync(
+    IDomainEvent domainEvent, DateTime occurredOn)
+{
+    // ...
+    var type = _outboxMessagesTypeMapper
+        .GetTypeNameForMessageWithType(notificationType);
+    var data = _serializer.Write(notification);
+    await _outboxRepository.AddAsync(new OutboxMessage(
+        notification.NotificationId, occurredOn, type, data,
+        MessageTrace.Current), CancellationToken.None);
+}
 \end{lstlisting}
 
 Skrzynkę opróżnia działająca w~tle usługa, która dziedziczy po klasie \mbox{\texttt{BackgroundService}}. Po udanym zapisie \texttt{UnitOfWork} wysyła jej sygnał przez kanał w~pamięci procesu (\texttt{Channel}), dzięki czemu wiadomość zostaje przetworzona od razu, bez częstego odpytywania bazy danych. Sygnał nie zawiera treści wiadomości, więc jego utrata nie powoduje utraty danych. Usługa sprawdza kolejkę także samodzielnie, w~stałych odstępach czasu, i~odnajduje w~ten sposób również wiadomości zapisane tuż przed zatrzymaniem serwera.
@@ -258,7 +264,7 @@ Model językowy może zaplanować tylko te funkcje, których opis ma serwer cent
 
 Przykład kodu, który przesyła autor, zawiera listing~\ref{lst:wtyczka}. Jest to fragment wtyczki \texttt{Clock} z~funkcją odczekującą podaną liczbę sekund między krokami planu. Klasa nie dziedziczy po żadnym typie systemu Dara, a~projekt wtyczki nie używa jego bibliotek.
 
-% źródło: Dara/plugins/Dara.Plugins.Clock/Functions/Clock.cs:9-47
+% źródło: Dara/plugins/Dara.Plugins.Clock/Functions/Clock.cs:9-37
 \begin{lstlisting}[style=csharp, float=htbp, caption={Funkcja \texttt{Wait} wtyczki \texttt{Clock}}, label=lst:wtyczka]
 public class Clock
 {
@@ -313,7 +319,7 @@ Panel udostępnia serwer centralny pod swoim adresem, więc do zarządzania kont
 
 Widok, którego dane mogą się zmieniać, dziedziczy po klasie \texttt{LiveComponent} i~odbiera sygnały huba. Sygnał nie zmienia danych na ekranie. Informuje tylko, że trzeba je ponownie odczytać przez HTTP. Tak samo widoki postępują po każdym nawiązaniu połączenia, ponieważ hub nie powtarza sygnałów wysłanych w~czasie przerwy. Utracony sygnał nie pozostawia zatem na stałe nieaktualnego widoku. Kosztem są dodatkowe zapytania, bo zmiana stanu jednego kroku powoduje odczyt całego przebiegu w~każdym panelu, który ma go na ekranie.
 
-Plan wyświetla komponent \texttt{AgentRunCard}, umieszczony w~rozmowie grupy pod treścią polecenia. Każdy krok ma na nim numer, urządzenie, nazwę funkcji i~stan. Dopóki plan czeka na decyzję, widać także argumenty każdego kroku. Później są zwinięte, co skraca widok długiego planu. Decyzję o~planie może podjąć tylko autor polecenia, a~anulować przebieg również właściciel grupy, dlatego pozostałym członkom panel nie pokazuje tych przycisków. Ukryto je tylko dla wygody, ponieważ uprawnienie i~tak sprawdza serwer przy każdym zapytaniu (podrozdział~\ref{subsec:uprawnienia}).
+Plan wyświetla komponent \texttt{AgentRunCard}, umieszczony w~rozmowie grupy pod treścią polecenia. Każdy krok ma na nim numer, urządzenie, nazwę funkcji i~stan. Do nazwy, którą nosi więcej urządzeń w~grupie, dopisany jest początek identyfikatora, aby autor nie pomylił ich przed podjęciem decyzji. Dopóki plan czeka na decyzję, widać także argumenty każdego kroku. Później są zwinięte, co skraca widok długiego planu. Decyzję o~planie może podjąć tylko autor polecenia, a~anulować przebieg również właściciel grupy, dlatego pozostałym członkom panel nie pokazuje tych przycisków. Ukryto je tylko dla wygody, ponieważ uprawnienie i~tak sprawdza serwer przy każdym zapytaniu (podrozdział~\ref{subsec:uprawnienia}).
 
 \section{Implementacja przetwarzania poleceń użytkownika}
 \label{sec:przeplyw_zapytan}
@@ -359,15 +365,15 @@ Plan przygotowywany jest w~tle przez komendę wewnętrzną, którą serwer dodaj
 
 Przebieg nie zawiera klucza API, a~jedynie jego identyfikator. Klucz odszyfrowywany jest bezpośrednio przed zapytaniem i~przekazywany do klasy, która tworzy klienta wybranego dostawcy. System obsługuje dwóch dostawców. Nazwa \texttt{google} oznacza modele Gemini, a~\texttt{openai} usługę OpenAI oraz zgodne z~nią serwery o~adresie podanym przez użytkownika. Z~prawdziwym modelem sprawdzono tylko Gemini (podrozdział~\ref{sec:weryfikacja_fc}). Usłudze OpenAI serwer zaznacza w~każdym zapytaniu, że odpowiedzi nie należy u~niej przechowywać. Adres prywatny musi wcześniej dopuścić administrator w~konfiguracji, aby użytkownik nie mógł kierować żądań do sieci wewnętrznej, w~której działa serwer. Klasa każdego dostawcy zwraca obiekt typu \texttt{IChatClient}, więc pozostała część kodu od niego nie zależy. Dodanie kolejnego dostawcy wymaga napisania jednej klasy i~dopisania jej do listy. Wspólny interfejs nie ukrywa jednak wszystkich różnic. Odpowiedź Gemini może na przykład nie zawierać identyfikatorów wywołań i~serwer nadaje je wtedy sam.
 
-Klasa \texttt{ExecutionPlanGenerator} prowadzi z~modelem krótką rozmowę, którą przedstawia rysunek~\ref{fig:sprawdzanie_planu}. W~opcjach zapytania dopuszczono wiele wywołań w~jednej odpowiedzi. Pętlę napisano samodzielnie (listing~\ref{lst:petla_planowania}), ponieważ serwer nie wykonuje funkcji, a~jedynie ocenia żądania. Każde z~nich biblioteka przekazuje jako obiekt \mbox{\texttt{FunctionCallContent}} z~nazwą funkcji i~argumentami.
+Klasa \texttt{ExecutionPlanGenerator} prowadzi z~modelem krótką rozmowę, którą przedstawia rysunek~\ref{fig:sprawdzanie_planu}. W~opcjach zapytania dopuszczono wiele wywołań w~jednej odpowiedzi. Pętlę napisano samodzielnie (listing~\ref{lst:petla_planowania}), ponieważ serwer nie wykonuje funkcji, a~jedynie ocenia żądania. Każde z~nich biblioteka przekazuje jako obiekt \mbox{\texttt{FunctionCallContent}} z~nazwą funkcji i~argumentami. Metoda \texttt{OfProviderAsync} oznacza wyjątki zgłoszone przez kod dostawcy, aby odróżnić je od błędów samego serwera.
 
-% źródło: Dara/src/Modules/Groups/Dara.Modules.Groups.Infrastructure/AgentRuns/Planning/ExecutionPlanGenerator.cs:123-147
+% źródło: Dara/src/Modules/Groups/Dara.Modules.Groups.Infrastructure/AgentRuns/Planning/ExecutionPlanGenerator.cs:131-155
 \begin{lstlisting}[style=csharp, float=htbp, caption={Pętla planowania (\texttt{ExecutionPlanGenerator.cs})}, label=lst:petla_planowania]
 for (var iteration = 0; iteration < _options.MaximumIterations;
     iteration++)
 {
-    var response = await client.GetResponseAsync(
-        messages, options, cancellationToken);
+    var response = await OfProviderAsync(() =>
+        client.GetResponseAsync(messages, options, cancellationToken));
     usage.Add(response);
     GiveMissingCallIds(response, iteration);
 
@@ -399,7 +405,7 @@ Każde żądane wywołanie porównywane jest z~listą funkcji przebiegu przez kl
 
 Model otrzymuje ocenę w~miejscu, w~którym spodziewa się wyniku funkcji. Dla przyjętego wywołania jest to znacznik z~jego numerem, a~dla błędnego opis problemu. Przygotowanie planu wymaga zwykle dwóch odpowiedzi: pierwsza zawiera wywołania, a~druga szablon odpowiedzi dla użytkownika. Model może odpowiedzieć najwyżej cztery razy, więc na poprawki pozostają dwie odpowiedzi. W~pomiarze wystarczyło to dla większości poleceń, ale jeden z~modeli nie zmieścił się w~limicie w~dziewięciu próbach jednego z~nich (podrozdział~\ref{sec:weryfikacja_fc}).
 
-Rozmowa może zakończyć się planem, tekstem albo niepowodzeniem. Plan sprawdzany jest przed zapisaniem ponownie, za pomocą tych samych reguł, przez agregat \texttt{AgentRun}. Zwykły tekst oznacza, że polecenie nie wymaga użycia funkcji, i~trafia do grupy jako wiadomość agenta. Niepowodzenie następuje wtedy, gdy model zrezygnował z~niepoprawnego wywołania, wykorzystał limit odpowiedzi lub czasu albo dostawca zwrócił błąd. Jeżeli model nie zdołał poprawić któregoś wywołania, plan nie jest przyjmowany, ponieważ użytkownik zobaczyłby tylko część działań potrzebnych do wykonania polecenia. Niepowodzenie zapisywane jest jako stan przebiegu, więc kolejka nie ponawia płatnego zapytania.
+Rozmowa może zakończyć się planem, tekstem albo niepowodzeniem. Plan sprawdzany jest przed zapisaniem ponownie, za pomocą tych samych reguł, przez agregat \texttt{AgentRun}. Zwykły tekst oznacza, że polecenie nie wymaga użycia funkcji, i~trafia do grupy jako wiadomość agenta. Niepowodzenie następuje wtedy, gdy model zrezygnował z~niepoprawnego wywołania, wykorzystał limit odpowiedzi lub czasu albo wystąpił błąd dostawcy lub serwera. Jeżeli model nie zdołał poprawić któregoś wywołania, plan nie jest przyjmowany, ponieważ użytkownik zobaczyłby tylko część działań potrzebnych do wykonania polecenia. Niepowodzenie zapisywane jest jako stan przebiegu, więc kolejka nie ponawia płatnego zapytania.
 
 Zużycie tokenów sumowane jest po każdej odpowiedzi modelu i~zapisywane także wtedy, gdy plan nie powstał, ponieważ dostawca nalicza opłatę również za nieudane próby. W~liczbie tej pominięta jest tylko odpowiedź przerwana przez limit czasu, anulowanie polecenia albo zatrzymanie serwera. Treści błędu dostawcy serwer nie pokazuje użytkownikom ani nie zapisuje w~dzienniku, gdyż mogłaby zawierać fragment zapytania lub klucza. Zamienia ją na jeden z~czterech stałych komunikatów: dostawca odrzucił klucz, przekroczono jego limit, nie można się z~nim połączyć albo zgłosił inny błąd. Z~komunikatu wynika, czy trzeba poprawić ustawienia, czy spróbować później.
 
@@ -422,9 +428,9 @@ W~podejściu ReWOO (podrozdział~\ref{subsec:planowanie}) odpowiedź układa oso
 \label{sec:obsluga_signalr}
 Klient zwraca się do serwera przez HTTP, a~serwer powiadamia klientów przez SignalR. Hub \texttt{AppHub} nie zawiera więc żadnej metody, którą mógłby wywołać klient. Dzięki temu każda operacja zmieniająca stan przechodzi przez te same mechanizmy uwierzytelniania i~sprawdzania uprawnień, a~hub nie potrzebuje własnych reguł dostępu do danych.
 
-Sygnały wysyłane przez serwer opisuje interfejs \texttt{IAppHubClient}, który zawiera 19 metod. Dotyczą one między innymi członków grupy, nowych wiadomości, zmian wtyczek, stanu przebiegu oraz przydzielonych wywołań funkcji. Hub powiązano z~tym interfejsem, dlatego błąd w~nazwie metody wykrywa już kompilator~\cite{microsoft2026signalrhubs}.
+Sygnały wysyłane przez serwer opisuje interfejs \texttt{IAppHubClient}, który zawiera 21 metod. Dotyczą one między innymi członków grupy, nowych wiadomości, zmian wtyczek, stanu przebiegu oraz przydzielonych wywołań funkcji. Hub powiązano z~tym interfejsem, dlatego błąd w~nazwie metody wykrywa już kompilator~\cite{microsoft2026signalrhubs}.
 
-Źródłem sygnałów są zdarzenia integracyjne modułów. Drogę od zdarzenia do klienta przedstawia rysunek~\ref{fig:powiadomienia}.
+Źródłem sygnałów są zdarzenia integracyjne modułów. Wyjątkiem jest \texttt{OnClientConnectionChanged}, czyli sygnał o~połączeniu lub rozłączeniu urządzenia. Wysyła go sam hub, i~to tylko do konta, do którego należy urządzenie. Gdyby otrzymywali go wszyscy członkowie grup, start serwera w~dużej grupie oznaczałby sygnał od każdego urządzenia do każdego. Drogę od zdarzenia do klienta przedstawia rysunek~\ref{fig:powiadomienia}.
 
 \begin{figure}[htbp]
 	\centering
@@ -444,7 +450,9 @@ protected override IEnumerable<HubDelivery> Deliveries(
         e.MessageId, e.GroupId, e.Channel,
         new MessageAuthorResponse(
             e.Author.Kind, e.Author.MemberId, e.Author.Name),
-        // ...
+        new MessageContentResponse(
+            e.Content.Kind, e.Content.Text, e.Content.MemberId,
+            e.Content.AgentRunId, e.Content.ToolCallId),
         e.AgentRunId);
 
     yield return new HubNotification(
@@ -460,7 +468,7 @@ Biblioteka kliencka wznawia połączenie własną pętlą. Mechanizm wbudowany w
 
 Połączenie z~hubem wymaga zalogowania. Urządzenie przesyła w~nagłówku token dostępu w~formacie JWT~\cite{jones2015jwt}, podpisany przez serwer i~zawierający identyfikatory użytkownika oraz klienta. Panel używa ciasteczka sesji. Token działa u~każdego, kto go posiada~\cite{jones2012bearer}, dlatego jest ważny tylko 15 minut. SignalR sprawdza jednak tożsamość wyłącznie podczas nawiązywania połączenia, które domyślnie działa dalej także po wygaśnięciu tokenu~\cite{microsoft2026signalrauth}. Włączono zatem opcję \mbox{\texttt{CloseOnAuthenticationExpiration}}, z~którą serwer zamyka połączenie wraz z~końcem ważności tokenu.
 
-Odebranie dostępu urządzeniu i~wylogowanie z~panelu muszą działać natychmiast. Identyfikator klienta, któremu odebrano dostęp, trafia do rejestru \texttt{RevokedClientsRegistry}, sprawdzanego przy każdym żądaniu HTTP i~przy każdym nowym połączeniu, a~serwer zamyka wszystkie otwarte połączenia tego klienta. Kolejność tych działań jest istotna: klient natychmiast próbuje połączyć się ponownie i~bez wcześniejszego wpisu w~rejestrze serwer przyjąłby to połączenie. Wylogowanie z~panelu zamyka połączenia wszystkich kart tej samej przeglądarki. Hub sprawdza też sesję po dołączeniu połączenia do grup, gdyż mogła się ona zakończyć podczas jego nawiązywania. Rejestr znajduje się w~pamięci, a~po ponownym uruchomieniu serwera odtwarzany jest z~bazy danych.
+Odebranie dostępu urządzeniu i~wylogowanie muszą działać natychmiast, a~nie dopiero po wygaśnięciu tokenu. Identyfikator klienta, któremu odebrano dostęp, trafia do rejestru \texttt{RevokedClientsRegistry}, sprawdzanego przy każdym żądaniu HTTP i~przy każdym nowym połączeniu, a~serwer zamyka wszystkie otwarte połączenia tego klienta. Kolejność tych działań jest istotna: klient natychmiast próbuje połączyć się ponownie i~bez wcześniejszego wpisu w~rejestrze serwer przyjąłby to połączenie. Sesja urządzenia może skończyć się także bez odebrania dostępu: po wylogowaniu, po zalogowaniu innej kopii aplikacji jako to samo urządzenie albo po ponownym użyciu tokenu odświeżania. Rejestr \texttt{EndedSignInsRegistry} przechowuje chwilę takiego zakończenia. Token dostępu zawiera chwilę logowania, więc serwer odrzuca tokeny wydane dla wcześniejszych logowań. Logowanie w~panelu sprawdzane jest w~bazie danych przy każdym żądaniu, a~wylogowanie zamyka połączenia wszystkich kart tej samej przeglądarki. Hub sprawdza też sesję po dołączeniu połączenia do grup, gdyż mogła się ona zakończyć podczas jego nawiązywania. Oba rejestry znajdują się w~pamięci, a~po ponownym uruchomieniu serwera odtwarzane są z~bazy danych.
 
 Panel, w~którym użytkownik działa w~imieniu innego swojego urządzenia (podrozdział~\ref{subsec:aktorzy}), podaje jego identyfikator w~każdym żądaniu HTTP i~przy połączeniu z~hubem. Serwer sprawdza uprawnienie do działania jako to urządzenie i~przyznaje żądaniu wyłącznie jego prawa. Odebranie dostępu urządzeniu zamyka również połączenia nawiązane w~jego imieniu.
 
