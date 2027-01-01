@@ -3,7 +3,7 @@
 @inject AccountSession Account
 
 @* the accounts the account may read (GET /users), its own marked *@
-<PageHeader Title="Users" Subtitle="The accounts you may see: your own and those you share something with.">
+<PageHeader Title="Users" Subtitle="The accounts this panel may see. Sharing a plugin or a storage server does not show the other account.">
     <button type="button" class="btn btn-ghost" @onclick="LoadAsync">Refresh</button>
 </PageHeader>
 
