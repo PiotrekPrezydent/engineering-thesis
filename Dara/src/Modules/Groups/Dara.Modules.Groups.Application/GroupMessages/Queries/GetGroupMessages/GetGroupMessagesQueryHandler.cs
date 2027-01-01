@@ -1,6 +1,7 @@
 using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Application.Queries;
 using Dara.Modules.Groups.Application.GroupMessages.Queries.Dtos;
+using Dara.Modules.Groups.Application.Members;
 using Dara.Modules.Groups.Application.Queries;
 using Dara.Modules.Groups.Domain.AgentRuns;
 using Dara.Modules.Groups.Domain.GroupMessages;
@@ -48,16 +49,21 @@ internal class GetGroupMessagesQueryHandler : IQueryHandler<GetGroupMessagesQuer
         var page = rows.Take(limit).ToList();
         var nextCursor = rows.Count > limit ? new PageCursor(page[^1].SentAt, page[^1].Id.Value).ToString() : null;
 
-        return new GroupMessagesPage(await ToDtosAsync(page), nextCursor);
+        return new GroupMessagesPage(await ToDtosAsync(groupId, page), nextCursor);
     }
 
-    private async Task<List<GroupMessageDto>> ToDtosAsync(List<GroupMessage> messages)
+    private async Task<List<GroupMessageDto>> ToDtosAsync(GroupId groupId, List<GroupMessage> messages)
     {
+        // the members too, so an author has the name the list of members shows
+        var group = await _readModel.Query<Group>().SingleOrDefaultAsync(g => g.Id == groupId);
+        var authorIds = messages.Select(m => m.Author).OfType<MemberAuthor>().Select(a => a.MemberId);
+
         // typed ids: a relational provider cannot read .Value of a converted id in sql
-        var authorIds = messages.Select(m => m.Author).OfType<MemberAuthor>().Select(a => a.MemberId).Distinct().ToList();
-        var names = await _readModel.Query<Member>()
-            .Where(m => authorIds.Contains(m.Id))
-            .ToDictionaryAsync(m => m.Id.Value, m => m.Name);
+        var knownIds = authorIds.Concat(group?.MemberIds ?? []).Distinct().ToList();
+        var members = await _readModel.Query<Member>()
+            .Where(m => knownIds.Contains(m.Id))
+            .ToDictionaryAsync(m => m.Id, m => m.Name);
+        var names = new MemberNames(members.Select(m => (m.Key, m.Value)));
 
         var messageIds = messages.Where(m => m.Channel == MessageChannel.Agent).Select(m => m.Id).ToList();
         var runs = await _readModel.Query<AgentRun>()
@@ -69,7 +75,7 @@ internal class GetGroupMessagesQueryHandler : IQueryHandler<GetGroupMessagesQuer
             .Select(m => new GroupMessageDto(
                 m.Id.Value,
                 m.Channel.ToString(),
-                MessageAuthorDto.From(m.Author, m.Author is MemberAuthor a ? names.GetValueOrDefault(a.MemberId.Value) : null),
+                MessageAuthorDto.From(m.Author, m.Author is MemberAuthor a ? names.Shown(a.MemberId, members.GetValueOrDefault(a.MemberId) ?? "") : null),
                 MessageContentDto.From(m.Content),
                 m.SentAt,
                 runs.TryGetValue(m.Id.Value, out var runId) ? runId : null))

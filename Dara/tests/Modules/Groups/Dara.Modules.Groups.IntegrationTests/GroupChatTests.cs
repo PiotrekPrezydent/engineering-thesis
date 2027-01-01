@@ -5,11 +5,13 @@ using Dara.Modules.Groups.Application.Groups.Commands.CreateGroup;
 using Dara.Modules.Groups.Application.Groups.Commands.DeleteGroup;
 using Dara.Modules.Groups.Application.Groups.Commands.LeaveGroup;
 using Dara.Modules.Groups.Application.Groups.Commands.RemoveMember;
+using Dara.Modules.Groups.Application.Members.InternalCommands.RenameMember;
 using Dara.Modules.Groups.Domain.AgentRuns;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.GroupMessages.Authors;
 using Dara.Modules.Groups.Domain.GroupMessages.Contents;
 using Dara.Modules.Groups.Domain.Groups.Rules;
+using Dara.Modules.Groups.Integration.GroupMessages;
 using static Dara.Modules.Groups.IntegrationTests.Fakes.ScriptedPlanningChatClient;
 using static Dara.Testing.BusinessRuleAssert;
 
@@ -42,6 +44,30 @@ public class GroupChatTests
         var joined = Assert.Single(messages.Skip(3));
         Assert.Equal((new MessageAuthorDto("Member", scenario.LaptopId, "Bob-Laptop"), new MessageContentDto("MemberJoined", null, scenario.LaptopId, null, null)),
             (joined.Author, joined.Content));
+    }
+
+    // the list of members shows both with the start of their ids; one that wrote nothing counts too, and one that is gone
+    [Fact]
+    public async Task AuthorsOfOneNameAreToldApart()
+    {
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken);
+        var scenario = await PlanningScenario.CreateAsync(host);
+        await host.ExecuteAsync(new RenameMemberCommand(scenario.LaptopId, 1, "bob-phone"));
+        var phone = $"Bob-Phone #{scenario.PhoneId.ToString("N")[..8]}";
+
+        var sent = await scenario.SendAsync(host, scenario.PhoneId, MessageChannel.Chat, "it is me");
+        await host.WaitForEmptyQueuesAsync();
+
+        Assert.Equal([phone], await NamesAsync(1));
+        Assert.Equal(phone, host.Published.Of<GroupMessageSentIntegrationEvent>().Single(e => e.MessageId == sent.MessageId).Author.Name);
+
+        await scenario.SendAsync(host, scenario.LaptopId, MessageChannel.Chat, "no, me");
+        await host.ExecuteAsync(new RemoveMemberCommand(scenario.GroupId, scenario.PhoneId, scenario.LaptopId));
+        await host.WaitForEmptyQueuesAsync();
+        Assert.Equal(["Server", $"bob-phone #{scenario.LaptopId.ToString("N")[..8]}", phone], await NamesAsync(3));
+
+        async Task<List<string>> NamesAsync(int count) =>
+            (await scenario.GetMessagesAsync(host, MessageChannel.Chat, limit: count)).Items.Select(m => m.Author.Name).ToList();
     }
 
     // a removed member did not write it, so the server is the author; the name stays readable after the member is gone

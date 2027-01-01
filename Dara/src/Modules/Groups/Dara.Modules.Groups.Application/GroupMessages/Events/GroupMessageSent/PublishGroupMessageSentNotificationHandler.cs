@@ -2,6 +2,7 @@ using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Application.Events;
 using Dara.BuildingBlocks.Application.Messaging;
 using Dara.Modules.Groups.Application.GroupMessages.Queries.Dtos;
+using Dara.Modules.Groups.Application.Members;
 using Dara.Modules.Groups.Domain.AgentRuns;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.GroupMessages.Authors;
@@ -38,16 +39,7 @@ internal class PublishGroupMessageSentNotificationHandler : IDomainEventNotifica
             agentRunId = runId?.Value;
         }
 
-        string? memberName = null;
-        if (domainEvent.Author is MemberAuthor author)
-        {
-            var authorId = author.MemberId;
-            memberName = await _readModel.Query<Member>()
-                .Where(m => m.Id == authorId)
-                .Select(m => m.Name)
-                .SingleOrDefaultAsync();
-        }
-
+        var memberName = domainEvent.Author is MemberAuthor author ? await NameAsync(author.MemberId, domainEvent.MemberIds) : null;
         var authorDto = MessageAuthorDto.From(domainEvent.Author, memberName);
         var content = MessageContentDto.From(domainEvent.Content);
 
@@ -61,5 +53,16 @@ internal class PublishGroupMessageSentNotificationHandler : IDomainEventNotifica
             new MessageContentData(content.Kind, content.Text, content.MemberId, content.AgentRunId, content.ToolCallId),
             agentRunId,
             domainEvent.MemberIds.Select(id => id.Value).ToList()));
+    }
+
+    // as the chat shows it among the members of the group
+    private async Task<string> NameAsync(MemberId authorId, IReadOnlyList<MemberId> memberIds)
+    {
+        var knownIds = memberIds.Append(authorId).Distinct().ToList();
+        var members = await _readModel.Query<Member>()
+            .Where(m => knownIds.Contains(m.Id))
+            .ToDictionaryAsync(m => m.Id, m => m.Name);
+
+        return new MemberNames(members.Select(m => (m.Key, m.Value))).Shown(authorId, members.GetValueOrDefault(authorId) ?? "");
     }
 }
