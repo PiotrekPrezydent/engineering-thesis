@@ -196,7 +196,7 @@ public class AccountSettingsTests
         await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, new GroupsHostSettings(AllowedPrivateHost: "127.0.0.1:4000"));
         var scenario = await PlanningScenario.CreateAsync(host);
 
-        await Assert.ThrowsAsync<OutboundAddressRefusedException>(() => AddConfigurationAsync(host, scenario.BobId, endpoint: endpoint));
+        await Assert.ThrowsAsync<OutboundAddressRefusedException>(() => AddConfigurationAsync(host, scenario.BobId, apiKeyId: scenario.ApiKeyId, endpoint: endpoint));
         await Assert.ThrowsAsync<OutboundAddressRefusedException>(() => ChangeConfigurationAsync(host, scenario, endpoint: endpoint));
 
         Assert.Null(Assert.Single(await GetConfigurationsAsync(host, scenario.BobId)).Endpoint);
@@ -209,7 +209,7 @@ public class AccountSettingsTests
         var scenario = await PlanningScenario.CreateAsync(host);
         const string endpoint = "http://127.0.0.1:4000/v1";
 
-        await AddConfigurationAsync(host, scenario.BobId, endpoint: endpoint);
+        await AddConfigurationAsync(host, scenario.BobId, apiKeyId: scenario.ApiKeyId, endpoint: endpoint);
         await ChangeConfigurationAsync(host, scenario, endpoint: endpoint);
 
         Assert.Equal([endpoint, endpoint], (await GetConfigurationsAsync(host, scenario.BobId)).Select(c => c.Endpoint));
@@ -228,6 +228,21 @@ public class AccountSettingsTests
 
         Assert.Contains("openai", refused.Message);
         Assert.Null(Assert.Single(await GetConfigurationsAsync(host, scenario.BobId)).Endpoint);
+    }
+
+    [Fact]
+    public async Task ConfigurationWithoutTheKeyItsProviderNeedsIsRefused()
+    {
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, new GroupsHostSettings(RealProviders: true));
+        var scenario = await PlanningScenario.CreateAsync(host);
+
+        await Assert.ThrowsAsync<ApiKeyRequiredException>(() => AddConfigurationAsync(host, scenario.BobId, "google"));
+        await Assert.ThrowsAsync<ApiKeyRequiredException>(() => ChangeConfigurationAsync(host, scenario, withKey: false));
+
+        await AddConfigurationAsync(host, scenario.BobId, "google", scenario.ApiKeyId);
+        // an own model server may work without one
+        await AddConfigurationAsync(host, scenario.BobId, "openai");
+        Assert.Equal(3, (await GetConfigurationsAsync(host, scenario.BobId)).Count);
     }
 
     [Theory]

@@ -48,6 +48,7 @@ public static class GroupsRefusals
             .Exception<UnknownMessageChannelException>(RefusalKind.Invalid, GroupsErrorCodes.InvalidChannel)
             .Exception<UnknownModelProviderException>(RefusalKind.Invalid, GroupsErrorCodes.UnknownModelProvider)
             .Exception<EndpointNotAcceptedException>(RefusalKind.Invalid, GroupsErrorCodes.EndpointNotAccepted)
+            .Exception<ApiKeyRequiredException>(RefusalKind.Invalid, GroupsErrorCodes.ApiKeyRequired)
             // a client right after its registration, before groups know it; it tries again shortly, without Retry-After
             .Exception<MemberNotYetRegisteredException>(RefusalKind.Conflict, GroupsErrorCodes.MemberNotReady);
     }

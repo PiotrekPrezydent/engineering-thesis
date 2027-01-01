@@ -32,12 +32,9 @@ internal class AddAgentConfigurationCommandHandler : ICommandHandler<AddAgentCon
 
         var configuration = owner.AddConfiguration(command.Name, command.ProviderName, command.ModelName,
             AgentConfigurationInput.ToApiKeyId(command.ApiKeyId), AgentConfigurationInput.ToEndpoint(command.Endpoint), command.SystemPrompt);
-        _providers.EnsureKnown(configuration.ProviderName);
+        _providers.EnsureAccepts(configuration.ProviderName, configuration.Endpoint is not null, configuration.ApiKeyId is not null);
         if (configuration.Endpoint is { } endpoint)
-        {
-            _providers.EnsureAcceptsEndpoint(configuration.ProviderName);
             _outbound.EnsureMayBeSaved(endpoint);
-        }
 
         return configuration.Id.Value;
     }

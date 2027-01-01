@@ -1,4 +1,5 @@
 using Dara.Modules.Groups.Application.AgentOwners.Commands.AddAgentConfiguration;
+using Dara.Modules.Groups.Application.AgentOwners.Commands.AddApiKey;
 using Dara.Modules.Groups.Application.AgentOwners.Commands.RemoveAgentConfiguration;
 using Dara.Modules.Groups.Application.AgentOwners.Queries.Dtos;
 using Dara.Modules.Groups.Application.AgentOwners.Queries.GetApiKeys;
@@ -33,8 +34,9 @@ public class GroupAgentTests
     {
         await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken);
         var scenario = await PlanningScenario.CreateAsync(host, withAgent: false);
+        var evesKey = await host.ExecuteAsync<AddApiKeyCommand, Guid>(new AddApiKeyCommand(scenario.EveId, "eve", "google", "eves-key"));
         var eves = await host.ExecuteAsync<AddAgentConfigurationCommand, Guid>(
-            new AddAgentConfigurationCommand(scenario.EveId, "eve", "google", "gemini", null, null, ""));
+            new AddAgentConfigurationCommand(scenario.EveId, "eve", "google", "gemini", evesKey, null, ""));
 
         await AssertBrokenAsync<OnlyGroupOwnerCanManageGroupRule>(() =>
             host.ExecuteAsync(new ChooseGroupAgentCommand(scenario.GroupId, scenario.LaptopId, scenario.ConfigurationId)));

@@ -28,11 +28,8 @@ internal class ChangeAgentConfigurationCommandHandler : ICommandHandler<ChangeAg
         var endpoint = AgentConfigurationInput.ToEndpoint(command.Endpoint);
         owner.ChangeConfiguration(new AgentConfigurationId(command.AgentConfigurationId), command.Name, command.ProviderName,
             command.ModelName, AgentConfigurationInput.ToApiKeyId(command.ApiKeyId), endpoint, command.SystemPrompt);
-        _providers.EnsureKnown(command.ProviderName);
+        _providers.EnsureAccepts(command.ProviderName, endpoint is not null, command.ApiKeyId is not null);
         if (endpoint is not null)
-        {
-            _providers.EnsureAcceptsEndpoint(command.ProviderName);
             _outbound.EnsureMayBeSaved(endpoint);
-        }
     }
 }

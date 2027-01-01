@@ -24,6 +24,8 @@ public static class GroupsErrorCodes
     public const string UnknownModelProvider = "unknown_model_provider";
     // 400, an agent configuration has an endpoint, but its provider answers only at its own address
     public const string EndpointNotAccepted = "endpoint_not_accepted";
+    // 400, an agent configuration has no api key, but its provider does not work without one
+    public const string ApiKeyRequired = "api_key_required";
     // 409, an agent configuration still uses the api key
     public const string AgentApiKeyInUse = "agent_api_key_in_use";
 

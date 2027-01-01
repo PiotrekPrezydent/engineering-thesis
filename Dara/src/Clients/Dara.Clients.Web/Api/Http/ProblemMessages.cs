@@ -39,6 +39,7 @@ public static class ProblemMessages
         [GroupsErrorCodes.TooManyRunsPlanning] = "The agent still plans your earlier prompts in this group. Wait for a plan or cancel a run.",
         [GroupsErrorCodes.UnknownModelProvider] = "The server does not know this model provider.",
         [GroupsErrorCodes.EndpointNotAccepted] = "This model provider has a fixed address. Leave the endpoint empty.",
+        [GroupsErrorCodes.ApiKeyRequired] = "This model provider needs a key. Add one above and choose it.",
         [GroupsErrorCodes.AgentApiKeyInUse] = "A configuration still uses this key.",
 
         [PluginsErrorCodes.UnknownStorageType] = "The server does not support this storage type.",

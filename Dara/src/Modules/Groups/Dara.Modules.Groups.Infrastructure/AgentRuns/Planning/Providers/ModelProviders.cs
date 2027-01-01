@@ -17,11 +17,13 @@ internal sealed class ModelProviders : IModelProviders
         Get(providerName);
     }
 
-    public void EnsureAcceptsEndpoint(string providerName)
+    public void EnsureAccepts(string providerName, bool hasEndpoint, bool hasApiKey)
     {
         var provider = Get(providerName);
-        if (!provider.AcceptsEndpoint)
+        if (hasEndpoint && !provider.AcceptsEndpoint)
             throw new EndpointNotAcceptedException(provider.ProviderName, _providers.Where(p => p.AcceptsEndpoint).Select(p => p.ProviderName));
+        if (!hasApiKey && provider.RequiresCredentials)
+            throw new ApiKeyRequiredException(provider.ProviderName);
     }
 
     private IChatClientProvider Get(string providerName)
