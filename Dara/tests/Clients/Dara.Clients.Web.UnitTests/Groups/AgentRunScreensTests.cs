@@ -47,7 +47,7 @@ public sealed class AgentRunScreensTests : IAsyncLifetime
         Assert.Equal(buttons, Regex.Matches(html, "<button[^>]*>([^<]*)</button>").Select(m => m.Groups[1].Value));
     }
 
-    // every card that read its run draws the list again, also the cards next to it
+    // every card that read its run draws the list again
     [Fact]
     public async Task RunsOfAChannelAreReadOnceAlsoTheOneTheServerHides()
     {

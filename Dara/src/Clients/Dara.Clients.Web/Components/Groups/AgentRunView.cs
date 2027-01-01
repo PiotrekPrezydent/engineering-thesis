@@ -52,8 +52,7 @@ public abstract class AgentRunView : LiveComponent
 
     protected override async Task OnParametersSetAsync()
     {
-        // the list around the cards is drawn again after every read of a card, so one without a run does not read again here
-        if (loadedId == AgentRunId)
+        if (loadedId == AgentRunId && Run is not null)
             return;
 
         loadedId = AgentRunId;
