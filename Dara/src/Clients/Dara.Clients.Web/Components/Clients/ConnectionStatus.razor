@@ -1,9 +1,8 @@
 @inherits LiveComponent
 @inject ClientsApi Clients
 
-@* whether the client has a connection to the hub now (IsConnected of the client); no signal says that a client
-   connected, so the state is read on entry, after every connection of the panel, on a change of members and on a
-   revocation, and by Refresh *@
+@* whether the client has a connection to the hub now (IsConnected of the client): read on entry, after every connection
+   of the panel, on the signals about the client and by Refresh *@
 <div class="connection-status">
     @if (client is not null)
     {
@@ -37,8 +36,8 @@
 
     protected override void OnInitialized()
     {
-        On<GroupMembersChangedNotification>(_ => Reload(ReadAsync));
-        On<ClientRevokedNotification>(OnClientRevoked);
+        On<ClientConnectionChangedNotification>(signal => ReloadOn(signal.ClientId));
+        On<ClientRevokedNotification>(signal => ReloadOn(signal.ClientId));
         OnConnected(() => Reload(ReadAsync));
     }
 
@@ -74,9 +73,9 @@
         }
     }
 
-    private void OnClientRevoked(ClientRevokedNotification signal)
+    private void ReloadOn(Guid clientId)
     {
-        if (signal.ClientId == ClientId)
+        if (clientId == ClientId)
             Reload(ReadAsync);
     }
 }

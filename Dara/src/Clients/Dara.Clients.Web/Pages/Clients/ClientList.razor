@@ -89,9 +89,10 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        On<ClientRegisteredNotification>(_ => Reload(LoadAsync));
+        On<ClientRegisteredNotification>(_ => Reload(CodeUsedAsync));
         On<ClientRenamedNotification>(_ => Reload(LoadAsync));
         On<ClientRevokedNotification>(_ => Reload(LoadAsync));
+        On<ClientConnectionChangedNotification>(_ => Reload(LoadAsync));
         OnConnected(() => Reload(LoadAsync));
         await LoadAsync();
         loading = false;
@@ -112,6 +113,12 @@ else
             clients = result.Value ?? [];
     }
 
+    // the code works once, so its box goes away with the new client on the list
+    private Task CodeUsedAsync()
+    {
+        code = null;
+        return LoadAsync();
+    }
 
     private void ShowRevoked(bool value) => showRevoked = value;
 

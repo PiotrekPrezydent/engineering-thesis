@@ -7,6 +7,7 @@
     <div class="rail-head row-between">
         <span class="label">members</span>
         <span class="muted small">@CountText</span>
+        <button type="button" class="btn btn-ghost btn-small" title="Read again who is connected" @onclick="OnRefresh">Refresh</button>
     </div>
     <ul class="member-list">
         @foreach (var member in Ordered)
@@ -37,6 +38,8 @@
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<GroupMemberResponse> Members { get; set; } = [];
     [Parameter] public Guid? OwnMemberId { get; set; }
+    // the hub tells only about the connections of my own clients
+    [Parameter] public EventCallback OnRefresh { get; set; }
 
     private HashSet<Guid> myClients = [];
     private int reads;

@@ -75,6 +75,31 @@ public class HubTests(World world)
         Assert.DoesNotContain(new ClientRenamedNotification(phone.Id, "Mine"), foreign.Signals);
     }
 
+    // the panel shows which clients are connected; a second connection of the same client changes nothing
+    [Fact]
+    public async Task AccountHearsWhenItsClientConnectsAndDisconnects()
+    {
+        var tablet = await world.Host.RegisterDeviceAsync(world.Anna, "Evening tablet");
+        await using var panel = await HubListener.ConnectAsync(world.Anna.Panel);
+        await using var foreign = await HubListener.ConnectAsync(world.Ben.Panel);
+        var changed = new ClientConnectionChangedNotification(tablet.Id);
+
+        var first = await HubListener.ConnectAsync(tablet.Caller);
+        await panel.WaitForAsync(changed);
+
+        var second = await HubListener.ConnectAsync(tablet.Caller);
+        await second.DisposeAsync();
+        // signals keep their order, so a later one ends the wait
+        await using (await HubListener.ConnectAsync(world.AnnasLaptop.Caller))
+            await world.Host.RegisterDeviceAsync(world.Anna, "Marker");
+        await panel.WaitForAsync<ClientRegisteredNotification>(n => n.Name == "Marker");
+        Assert.Single(panel.Signals, s => s.Equals(changed));
+
+        await first.DisposeAsync();
+        await Eventually.WaitUntilAsync(() => panel.Signals.Count(s => s.Equals(changed)) == 2, "the signal that the tablet disconnected");
+        Assert.DoesNotContain(foreign.Signals, s => s is ClientConnectionChangedNotification n && n.ClientId == tablet.Id);
+    }
+
     // the panel installs a plugin on a device and shows when the device has it, also without acting for the device
     [Fact]
     public async Task PanelHearsThatThePluginsOfADeviceChanged()

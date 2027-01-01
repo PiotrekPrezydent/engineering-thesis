@@ -12,6 +12,8 @@ public interface IAppHubClient
 
     Task OnClientRevoked(ClientRevokedNotification notification);
 
+    Task OnClientConnectionChanged(ClientConnectionChangedNotification notification);
+
     // to the owner
     Task OnGroupCreated(GroupCreatedNotification notification);
 

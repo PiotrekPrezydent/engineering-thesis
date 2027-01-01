@@ -1,7 +1,9 @@
 using Dara.Api.Authentication;
 using Dara.Api.Authorization;
 using Dara.Api.Hubs.Connections;
+using Dara.Api.Hubs.Delivery;
 using Dara.Contracts.Hub;
+using Dara.Contracts.Notifications;
 using Dara.Modules.Identity.Application;
 using Microsoft.AspNetCore.SignalR;
 
@@ -16,15 +18,17 @@ public class AppHub : Hub<IAppHubClient>
     private readonly RevokedClientsRegistry _revokedClients;
     private readonly EndedSignInsRegistry _endedSignIns;
     private readonly IIdentityModule _identity;
+    private readonly HubDeliveryQueue _queue;
     private readonly ILogger<AppHub> _logger;
 
     public AppHub(ClientConnections connections, RevokedClientsRegistry revokedClients, EndedSignInsRegistry endedSignIns,
-        IIdentityModule identity, ILogger<AppHub> logger)
+        IIdentityModule identity, HubDeliveryQueue queue, ILogger<AppHub> logger)
     {
         _connections = connections;
         _revokedClients = revokedClients;
         _endedSignIns = endedSignIns;
         _identity = identity;
+        _queue = queue;
         _logger = logger;
     }
 
@@ -41,7 +45,7 @@ public class AppHub : Hub<IAppHubClient>
         if (acting.ClientId != clientId)
             await Groups.AddToGroupAsync(Context.ConnectionId, HubGroups.Client(acting.ClientId));
 
-        _connections.Connected(Context, acting);
+        var isFirst = _connections.Connected(Context, acting);
         if (!await IsSessionValidAsync(acting))
         {
             _logger.LogInformation("{ConnectionId} closed, the session of client {ClientId} or the client it acts for ended while it connected", Context.ConnectionId, clientId);
@@ -50,6 +54,8 @@ public class AppHub : Hub<IAppHubClient>
         }
 
         _logger.LogInformation("{ConnectionId} connected, client {ClientId}", Context.ConnectionId, clientId);
+        if (isFirst)
+            TellAccount(userId, clientId);
 
         await base.OnConnectedAsync();
     }
@@ -61,10 +67,20 @@ public class AppHub : Hub<IAppHubClient>
         var userId = Context.User!.UserId();
         using var scope = _logger.BeginScope(new Dictionary<string, object> { ["ClientId"] = clientId, ["UserId"] = userId });
 
-        _connections.Disconnected(Context.ConnectionId);
+        var wasLast = _connections.Disconnected(Context.ConnectionId);
         _logger.LogInformation("{ConnectionId} disconnected, client {ClientId}: {Reason}", Context.ConnectionId, clientId, exception?.Message ?? "closed");
+        if (wasLast)
+            TellAccount(userId, clientId);
 
         await base.OnDisconnectedAsync(exception);
+    }
+
+    // the members of its groups get no signal: in a big group every start of a server would send one from each to each
+    private void TellAccount(Guid userId, Guid clientId)
+    {
+        var notification = new ClientConnectionChangedNotification(clientId);
+        _queue.Enqueue(new HubNotification(nameof(ClientConnectionChangedNotification), [HubGroups.User(userId)],
+            client => client.OnClientConnectionChanged(notification)));
     }
 
     // a sign-out or a revoke between the check of the request and Connected found no connection to close, so the

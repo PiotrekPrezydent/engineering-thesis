@@ -78,7 +78,7 @@
 
     @if (group is not null)
     {
-        <MemberList Members="group.Members" OwnMemberId="Me?.ClientId" />
+        <MemberList Members="group.Members" OwnMemberId="Me?.ClientId" OnRefresh="LoadAsync" />
     }
     else
     {
@@ -129,6 +129,7 @@
     {
         Layout?.SetWide(true);
         On<GroupMembersChangedNotification>(OnMembersChanged);
+        On<ClientConnectionChangedNotification>(OnConnectionChanged);
         On<GroupDetailsChangedNotification>(OnDetailsChanged);
         On<GroupAgentChangedNotification>(OnAgentChanged);
         On<GroupDeletedNotification>(OnGroupDeleted);
@@ -238,6 +239,12 @@
         }
 
         Reload(LoadAsync);
+    }
+
+    private void OnConnectionChanged(ClientConnectionChangedNotification signal)
+    {
+        if (group?.Members.Any(m => m.MemberId == signal.ClientId) == true)
+            Reload(LoadAsync);
     }
 
     private void OnDetailsChanged(GroupDetailsChangedNotification signal)

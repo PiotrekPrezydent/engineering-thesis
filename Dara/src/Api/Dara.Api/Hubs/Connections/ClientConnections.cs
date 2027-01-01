@@ -15,7 +15,8 @@ public sealed class ClientConnections : IClientConnections
     private readonly Dictionary<string, Connection> _connections = new();
     private readonly Dictionary<Guid, int> _countByClient = new();
 
-    public void Connected(HubCallerContext context, ActingClient acting)
+    // true for the first connection of the client
+    public bool Connected(HubCallerContext context, ActingClient acting)
     {
         var user = context.User!;
         var clientId = user.ClientId();
@@ -23,24 +24,27 @@ public sealed class ClientConnections : IClientConnections
         lock (_lock)
         {
             if (!_connections.TryAdd(context.ConnectionId, new Connection(context, clientId, panelSignInId, acting)))
-                return;
+                return false;
 
-            _countByClient[clientId] = _countByClient.GetValueOrDefault(clientId) + 1;
+            return (_countByClient[clientId] = _countByClient.GetValueOrDefault(clientId) + 1) == 1;
         }
     }
 
-    public void Disconnected(string connectionId)
+    // true for the last connection of the client
+    public bool Disconnected(string connectionId)
     {
         lock (_lock)
         {
             if (!_connections.Remove(connectionId, out var connection))
-                return;
+                return false;
 
             var count = _countByClient.GetValueOrDefault(connection.ClientId) - 1;
             if (count > 0)
                 _countByClient[connection.ClientId] = count;
             else
                 _countByClient.Remove(connection.ClientId);
+
+            return count <= 0;
         }
     }
 

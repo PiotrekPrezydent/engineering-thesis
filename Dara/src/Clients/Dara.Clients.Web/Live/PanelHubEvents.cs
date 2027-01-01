@@ -23,6 +23,7 @@ public sealed class PanelHubEvents(ILogger<PanelHubEvents> logger) : IAppHubClie
         connection.On<ClientRegisteredNotification>(nameof(IAppHubClient.OnClientRegistered), OnClientRegistered);
         connection.On<ClientRenamedNotification>(nameof(IAppHubClient.OnClientRenamed), OnClientRenamed);
         connection.On<ClientRevokedNotification>(nameof(IAppHubClient.OnClientRevoked), OnClientRevoked);
+        connection.On<ClientConnectionChangedNotification>(nameof(IAppHubClient.OnClientConnectionChanged), OnClientConnectionChanged);
         connection.On<GroupCreatedNotification>(nameof(IAppHubClient.OnGroupCreated), OnGroupCreated);
         connection.On<GroupMembersChangedNotification>(nameof(IAppHubClient.OnGroupMembersChanged), OnGroupMembersChanged);
         connection.On<GroupDeletedNotification>(nameof(IAppHubClient.OnGroupDeleted), OnGroupDeleted);
@@ -48,6 +49,8 @@ public sealed class PanelHubEvents(ILogger<PanelHubEvents> logger) : IAppHubClie
     public Task OnClientRenamed(ClientRenamedNotification notification) => Raise(notification);
 
     public Task OnClientRevoked(ClientRevokedNotification notification) => Raise(notification);
+
+    public Task OnClientConnectionChanged(ClientConnectionChangedNotification notification) => Raise(notification);
 
     public Task OnGroupCreated(GroupCreatedNotification notification) => Raise(notification);
 

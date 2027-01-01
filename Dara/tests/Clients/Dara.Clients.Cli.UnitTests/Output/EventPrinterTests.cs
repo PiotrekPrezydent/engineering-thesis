@@ -22,6 +22,17 @@ public class EventPrinterTests
         Assert.Contains("the plugins of this client changed: mp", written.ToString());
     }
 
+    [Fact]
+    public void ConnectionOfAnotherClientIsNotPrinted()
+    {
+        var written = new StringWriter();
+        var printer = new EventPrinter(new ConsoleOutput(written, written), () => null);
+
+        printer.Print(new HubNotificationReceived(nameof(IAppHubClient.OnClientConnectionChanged), new ClientConnectionChangedNotification(Guid.NewGuid())));
+
+        Assert.Empty(written.ToString());
+    }
+
     private static HubNotificationReceived PluginsOf(Guid clientId) =>
         new(nameof(IAppHubClient.OnClientPluginsChanged), new ClientPluginsChangedNotification(clientId));
 }

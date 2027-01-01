@@ -59,6 +59,8 @@ public sealed class EventPrinter(ConsoleOutput output, Func<Guid?> ownClientId)
             ClientRegisteredNotification n => $"client {n.Name} ({n.Kind}) registered in the account: client show {n.ClientId}",
             ClientRenamedNotification n => $"client {n.ClientId} renamed to {n.Name}",
             ClientRevokedNotification n => $"client {n.ClientId} revoked",
+            // client list shows who is connected; a line for every start of another device would only disturb
+            ClientConnectionChangedNotification => null,
             GroupCreatedNotification n => $"group {n.Name} created: group show {n.GroupId}",
             GroupMembersChangedNotification n => $"group {n.GroupId}: member {n.MemberId} {n.Change.ToLowerInvariant()}: group show {n.GroupId}",
             GroupDeletedNotification n => $"group {n.GroupId} deleted",

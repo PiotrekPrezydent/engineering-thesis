@@ -182,7 +182,7 @@ public class AgentRunTests(AgentRunHost fixture) : IClassFixture<AgentRunHost>
         Assert.Equal(all.Append(new ToolCallAssignedNotification(second, runId)).Select(s => s.ToString()).Order(), RunSignals(fanOnline));
         Assert.Empty(RunSignals(guestOnline));
         Assert.Contains(guestOnline.Signals, s => s is GroupMessageReceivedNotification m && m.AgentRunId == runId);
-        Assert.Single(strangerOnline.Signals);
+        Assert.Single(strangerOnline.Signals, s => s is not ClientConnectionChangedNotification);
     }
 
     [Fact]
