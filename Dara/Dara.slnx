@@ -73,6 +73,7 @@
     <Project Path="src/Shared/Dara.Contracts/Dara.Contracts.csproj" />
   </Folder>
   <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
     <File Path=".env.example" />
     <File Path=".gitignore" />
     <File Path="Directory.Build.props" />
