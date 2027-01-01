@@ -28,7 +28,7 @@ public sealed class InstallationSettingsDraft
             if (setting.Kind == InstallationSettingKinds.DisableMethod)
                 method.Enabled = false;
             else if (method.Parameters.FirstOrDefault(p => p.Name == setting.ParameterName) is { } parameter)
-                (parameter.Mode, parameter.Text) = (setting.Kind, TypeText.ToEditText(setting.ValueJson));
+                parameter.Take(setting.Kind, setting.ValueJson);
         }
     }
 
@@ -49,7 +49,7 @@ public sealed class InstallationSettingsDraft
                 if (parameter.Mode.Length == 0)
                     continue;
 
-                parameter.Error = TypeText.TryToJson(parameter.Text, parameter.Type, out var json);
+                parameter.Error = parameter.TryToJson(out var json);
                 if (parameter.Error is null)
                     settings.Add(new InstallationSettingRequest(parameter.Mode, method.Key, parameter.Name, json));
                 else
@@ -81,9 +81,28 @@ public sealed class InstallationSettingsDraft
         public bool Hidden { get; } = hidden;
         public string? CodeDefault { get; } = codeDefault;
 
+        private string? savedJson;
+        private string savedText = "";
+
         // empty, or one of InstallationSettingKinds for a value
         public string Mode { get; set; } = "";
         public string Text { get; set; } = "";
         public string? Error { get; set; }
+
+        public void Take(string mode, string? json)
+        {
+            (Mode, Text) = (mode, TypeText.ToEditText(json));
+            (savedJson, savedText) = (json, Text);
+        }
+
+        // a text nobody changed gives the saved value back: an empty one may be null or an empty string
+        public string? TryToJson(out string json)
+        {
+            if (savedJson is null || Text != savedText)
+                return TypeText.TryToJson(Text, Type, out json);
+
+            json = savedJson;
+            return null;
+        }
     }
 }

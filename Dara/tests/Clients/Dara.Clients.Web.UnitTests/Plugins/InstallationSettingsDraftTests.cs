@@ -41,6 +41,44 @@ public class InstallationSettingsDraftTests
         Assert.Equal([new InstallationSettingRequest(InstallationSettingKinds.DisableMethod, Shutdown, null, null), Fixed(Lock, "false")], draft.ToRequests());
     }
 
+    [Fact]
+    public void DisabledMethodOfTheServerStaysDisabled()
+    {
+        var draft = new InstallationSettingsDraft(Methods, [new InstallationSettingResponse(InstallationSettingKinds.DisableMethod, Lock, null, null, false)]);
+
+        Assert.False(draft.Methods.Single(m => m.Key == Lock).Enabled);
+        Assert.Equal([new InstallationSettingRequest(InstallationSettingKinds.DisableMethod, Lock, null, null)], draft.ToRequests());
+    }
+
+    // the field shows null and an empty text the same way
+    [Theory]
+    [InlineData("null")]
+    [InlineData("\"\"")]
+    public void ValueNobodyTouchedIsSavedAsItWas(string json)
+    {
+        var text = new ParameterResponse("text", new TypeDescription(TypeKind.String, Nullable: true), false, null, null, true, false);
+        var draft = new InstallationSettingsDraft([new MethodResponse(Lock, "RoomComputer", Lock, null, [text], null)],
+            [new InstallationSettingResponse(InstallationSettingKinds.FixedParameterValue, Lock, "text", json, false)]);
+
+        Assert.Equal(json, Assert.Single(draft.ToRequests()!).ValueJson);
+    }
+
+    [Fact]
+    public void WrongTextStopsTheSaveUntilItIsCorrected()
+    {
+        var draft = new InstallationSettingsDraft(Methods, []);
+        var simulate = draft.Methods.Single(m => m.Key == Lock).Parameters.Single();
+        simulate.Mode = InstallationSettingKinds.FixedParameterValue;
+
+        simulate.Text = "maybe";
+        Assert.Null(draft.ToRequests());
+        Assert.NotNull(simulate.Error);
+
+        simulate.Text = "true";
+        Assert.Equal([Fixed(Lock, "true")], draft.ToRequests());
+        Assert.Null(simulate.Error);
+    }
+
     // the server takes values of configurable parameters only, hidden or not
     [Theory]
     [InlineData(true, true, true)]

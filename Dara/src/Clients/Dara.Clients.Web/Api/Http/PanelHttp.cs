@@ -147,11 +147,12 @@ public sealed class PanelHttp(HttpClient http, NavigationManager navigation, ISe
     // sign-in and logout answer 401 for a wrong login, which is no lost session
     private static bool IsSignIn(string path) => path.StartsWith(AuthRoutes.Prefix + "/", StringComparison.Ordinal);
 
-    // the sign-in, the account and the management of its clients belong to the main client: a client the panel acts for
-    // may not change them, and they must answer after that client was revoked
+    // the sign-in, the account with its agent settings and the management of its clients belong to the main client: a
+    // client the panel acts for may not change them, and they must answer after that client was revoked
     private static bool IsAccountRoute(string path)
         => IsSignIn(path)
             || IsUnder(path, AccountRoutes.Prefix)
+            || IsUnder(path, UserRoutes.Prefix)
             || (IsUnder(path, ClientRoutes.Prefix) && path != ClientRoutes.Me);
 
     private static bool IsUnder(string path, string prefix)

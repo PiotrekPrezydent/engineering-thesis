@@ -21,8 +21,7 @@
                 @foreach (var method in draft.Methods)
                 {
                     <div @key="method.Key" title="@method.Description">
-                        <Toggle Value="method.Enabled" ValueChanged="@(on => method.Enabled = on)" Label="@method.Key" Disabled="ReadOnly"
-                                DisabledReason="This client is revoked." />
+                        <Toggle Value="method.Enabled" ValueChanged="@(on => method.Enabled = on)" Label="@method.Key" />
                     </div>
                 }
             </div>
@@ -56,7 +55,7 @@
                                 </td>
                                 <td>
                                     <div class="setting-value">
-                                        <select class="input" @bind="row.Mode" disabled="@ReadOnly" aria-label="@($"How {row.Name} of {method.Key} is set")">
+                                        <select class="input" @bind="row.Mode" aria-label="@($"How {row.Name} of {method.Key} is set")">
                                             <option value="">@(row.Hidden ? "Default in the code" : "The model decides")</option>
                                             @if (!row.Hidden)
                                             {
@@ -68,7 +67,7 @@
                                         {
                                             @if (row.Type.Kind == TypeKind.Boolean)
                                             {
-                                                <select class="input @(row.Error is null ? null : "invalid")" @bind="row.Text" disabled="@ReadOnly" aria-label="@($"{row.Name} of {method.Key}")">
+                                                <select class="input @(row.Error is null ? null : "invalid")" @bind="row.Text" aria-label="@($"{row.Name} of {method.Key}")">
                                                     <option value="">Choose...</option>
                                                     <option value="true">true</option>
                                                     <option value="false">false</option>
@@ -76,7 +75,7 @@
                                             }
                                             else if (row.Type.Enum is { Count: > 0 } values)
                                             {
-                                                <select class="input @(row.Error is null ? null : "invalid")" @bind="row.Text" disabled="@ReadOnly" aria-label="@($"{row.Name} of {method.Key}")">
+                                                <select class="input @(row.Error is null ? null : "invalid")" @bind="row.Text" aria-label="@($"{row.Name} of {method.Key}")">
                                                     <option value="">Choose...</option>
                                                     @foreach (var value in values)
                                                     {
@@ -86,12 +85,12 @@
                                             }
                                             else if (row.Type.Kind is TypeKind.Object or TypeKind.Array or TypeKind.Any)
                                             {
-                                                <textarea class="input mono @(row.Error is null ? null : "invalid")" rows="3" @bind="row.Text" disabled="@ReadOnly"
+                                                <textarea class="input mono @(row.Error is null ? null : "invalid")" rows="3" @bind="row.Text"
                                                           aria-label="@($"{row.Name} of {method.Key}")" placeholder="json"></textarea>
                                             }
                                             else
                                             {
-                                                <input class="input @(row.Error is null ? null : "invalid")" @bind="row.Text" disabled="@ReadOnly" aria-label="@($"{row.Name} of {method.Key}")" />
+                                                <input class="input @(row.Error is null ? null : "invalid")" @bind="row.Text" aria-label="@($"{row.Name} of {method.Key}")" />
                                             }
                                         }
                                         @if (row.Error is not null)
@@ -136,7 +135,7 @@
     }
 
     <ProblemView Problem="problem" />
-    @if (!ReadOnly && draft.Methods.Count > 0)
+    @if (draft.Methods.Count > 0)
     {
         <div class="form-actions">
             <button type="submit" class="btn btn-primary @(busy ? "is-busy" : "")" disabled="@busy">Save settings</button>
@@ -148,7 +147,6 @@
     [Parameter, EditorRequired] public InstallationResponse Installation { get; set; } = default!;
     // the X-Act-As of the save: the client of the installation
     [Parameter] public Guid? ActAs { get; set; }
-    [Parameter] public bool ReadOnly { get; set; }
     // after a save: the parent reads the installations again
     [Parameter] public EventCallback OnSaved { get; set; }
 
@@ -171,7 +169,7 @@
 
     private async Task SubmitAsync()
     {
-        if (busy || ReadOnly)
+        if (busy)
             return;
 
         busy = true;

@@ -52,8 +52,8 @@
 </section>
 
 @code {
-    // the default limit of the server (413 file_too_large); the panel holds the whole file in memory
-    private const long ReadLimit = 20 * 1024 * 1024;
+    // the server has its own limit (413 file_too_large); this one only protects the browser, which holds the whole file
+    private const long ReadLimit = 200 * 1024 * 1024;
     private const string DefaultChoice = "";
 
     [Parameter, EditorRequired] public string Title { get; set; } = "";

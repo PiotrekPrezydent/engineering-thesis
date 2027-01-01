@@ -52,10 +52,6 @@
                 }
             </div>
 
-            @if (Revoked)
-            {
-                <div class="chat-notice"><div class="problem">This client was revoked. The chat is read only.</div></div>
-            }
             @if (problem is not null)
             {
                 <div class="chat-notice"><ProblemView Problem="problem" /></div>
@@ -73,8 +69,8 @@
                 else
                 {
                     @* siblings need keys of their own: a shared key breaks the diff of the renderer *@
-                    <MessageList @key="(nameof(MessageList), tab)" @ref="messages" GroupId="GroupId" Channel="@tab" OwnMemberId="Me?.ClientId" IsGroupOwner="group.IsOwner" Members="group.Members" Disabled="Revoked" />
-                    <MessageComposer @key="(nameof(MessageComposer), tab)" GroupId="GroupId" Channel="@tab" Disabled="Revoked" OnSent="SentAsync" />
+                    <MessageList @key="(nameof(MessageList), tab)" @ref="messages" GroupId="GroupId" Channel="@tab" OwnMemberId="Me?.ClientId" IsGroupOwner="group.IsOwner" Members="group.Members" />
+                    <MessageComposer @key="(nameof(MessageComposer), tab)" GroupId="GroupId" Channel="@tab" OnSent="SentAsync" />
                 }
             </div>
         }
@@ -93,9 +89,6 @@
 @code {
     [Parameter] public Guid GroupId { get; set; }
     [CascadingParameter] public MainLayout? Layout { get; set; }
-
-    // the name of the module (GroupsAuth); the contracts carry no constants for it
-    private const string GroupResource = "group";
 
     private static readonly string[] Channels = [MessageChannels.Chat, MessageChannels.Agent];
 
@@ -116,7 +109,6 @@
 
     // the member the panel is in this group: its main client or the client it acts as
     private ClientResponse? Me => Acting.ActingClient ?? Account.MainClient;
-    private bool Revoked => Me?.IsRevoked ?? false;
 
     private string HeadLine
     {
@@ -226,7 +218,7 @@
     private async Task SentAsync(SendGroupMessageResponse sent)
     {
         if (messages is not null)
-            await messages.RefreshAsync();
+            await messages.ShowSentAsync();
     }
 
     // the panel itself left or was removed: back to the list; another member: the members again
@@ -262,7 +254,7 @@
 
     private void OnAccessChanged(AccessChangedNotification signal)
     {
-        if (signal.ResourceType == GroupResource && signal.ResourceId == GroupId)
+        if (signal.ResourceType == AccessResources.Group && signal.ResourceId == GroupId)
             Reload(LoadAsync);
     }
 

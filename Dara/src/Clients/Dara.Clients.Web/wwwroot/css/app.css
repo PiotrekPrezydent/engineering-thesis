@@ -219,8 +219,6 @@ textarea.input { resize: vertical; }
 .help { font-size: var(--font-size-small); color: var(--color-text-2); }
 .help-error { color: var(--color-danger-text); }
 .form-actions { display: flex; flex-wrap: wrap; gap: var(--space-s); align-items: center; }
-.check { display: flex; align-items: center; gap: var(--space-s); }
-.check input { accent-color: var(--color-accent); }
 
 /* buttons: a verb, one primary per section, the rest outlined */
 .btn {
@@ -284,7 +282,6 @@ textarea.input { resize: vertical; }
 .toggle input:checked + .toggle-track { background: var(--color-accent); border-color: var(--color-accent); }
 .toggle input:checked + .toggle-track .toggle-thumb { transform: translateX(16px); background: var(--color-on-accent); }
 .toggle input:focus-visible + .toggle-track { outline: 2px solid var(--color-accent); outline-offset: 2px; }
-.toggle.is-disabled { opacity: 0.5; cursor: not-allowed; }
 .toggle-list { display: flex; flex-wrap: wrap; gap: var(--space-s) var(--space-l); }
 
 /* status labels: text always visible, colour of the state on its soft background */

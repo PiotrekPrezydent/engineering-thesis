@@ -8,7 +8,7 @@
 @if (CanChoose && OwnerUserId is not null)
 {
     <Section Title="Agent" Description="The configuration of your account that answers prompts in the Agent tab."
-             SaveLabel="Choose agent" OnSave="@(Disabled || loading ? null : ChooseAsync)" OnReload="LoadAsync">
+             SaveLabel="Choose agent" OnSave="@(loading ? null : ChooseAsync)" OnReload="LoadAsync">
         @if (loading)
         {
             <Loading Text="Loading the configurations..." />
@@ -22,7 +22,7 @@
             }
             <div class="field">
                 <label for="group-agent">Configuration</label>
-                <select id="group-agent" class="input" @bind="selected" disabled="@Disabled">
+                <select id="group-agent" class="input" @bind="selected">
                     <option value="">No agent</option>
                     @foreach (var configuration in configurations)
                     {
@@ -63,7 +63,6 @@ else
     [Parameter] public Guid? OwnerUserId { get; set; }
     // configure_group_agent of the group
     [Parameter] public bool CanChoose { get; set; }
-    [Parameter] public bool Disabled { get; set; }
 
     private GroupAgentResponse? agent;
     private List<AgentConfigurationResponse> configurations = [];

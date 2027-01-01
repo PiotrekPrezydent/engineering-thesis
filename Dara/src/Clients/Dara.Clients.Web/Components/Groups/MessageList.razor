@@ -3,52 +3,54 @@
 @inject IJSRuntime Js
 
 @* the messages of one channel of a group, oldest at the top; the server gives pages from the newest, Load older reads
-   the next page; a signal of this channel reads the newest page again and merges it *@
+   the next page; a signal of this channel reads the newest page again and merges it (MessagePages) *@
 <div class="chat-scroll" @ref="scroller">
-    @if (loading)
-    {
-        <Loading Text="Loading the messages..." />
-    }
-    else
-    {
-        <ProblemView Problem="problem" />
-        @if (olderCursor is not null)
+    <div @ref="content">
+        @if (loading)
         {
-            <div class="message-older">
-                <button type="button" class="btn btn-ghost btn-small @(loadingOlder ? "is-busy" : "")" disabled="@loadingOlder" @onclick="LoadOlderAsync">Load older</button>
-            </div>
+            <Loading Text="Loading the messages..." />
         }
-        @if (messages.Count == 0 && problem is null)
+        else
         {
-            <p class="muted message-empty">@EmptyText</p>
-        }
-        <ol class="message-list">
-            @foreach (var message in messages)
+            <ProblemView Problem="problem" />
+            @if (pages.OlderCursor is not null)
             {
-                <li @key="message.MessageId" class="chat-message @AuthorClass(message.Author)">
-                    <div class="chat-meta">
-                        <strong>@AuthorName(message.Author)</strong>
-                        @if (message.Author.Kind != MessageAuthorKinds.Member)
-                        {
-                            <span class="label">@message.Author.Kind</span>
-                        }
-                        <time class="muted small" datetime="@message.SentAt.ToString("O")" title="@message.SentAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")">@When(message.SentAt)</time>
-                    </div>
-                    <div class="chat-text @(message.Content.Kind == MessageContentKinds.Text ? null : "is-event")">
-                        @ContentText(message.Content)
-                        @if (message.Content.Kind != MessageContentKinds.Text && message.Content.AgentRunId is { } contentRunId)
-                        {
-                            <a class="small" href="/my/runs/@contentRunId">Run details</a>
-                        }
-                    </div>
-                    @if (message.AgentRunId is { } runId)
-                    {
-                        <AgentRunCard AgentRunId="runId" OwnMemberId="OwnMemberId" IsGroupOwner="IsGroupOwner" Disabled="Disabled" OnLoaded="KeepSteps" />
-                    }
-                </li>
+                <div class="message-older">
+                    <button type="button" class="btn btn-ghost btn-small @(loadingOlder ? "is-busy" : "")" disabled="@loadingOlder" @onclick="LoadOlderAsync">Load older</button>
+                </div>
             }
-        </ol>
-    }
+            @if (pages.Messages.Count == 0 && problem is null)
+            {
+                <p class="muted message-empty">@EmptyText</p>
+            }
+            <ol class="message-list">
+                @foreach (var message in pages.Messages)
+                {
+                    <li @key="message.MessageId" class="chat-message @AuthorClass(message.Author)">
+                        <div class="chat-meta">
+                            <strong>@AuthorName(message.Author)</strong>
+                            @if (message.Author.Kind != MessageAuthorKinds.Member)
+                            {
+                                <span class="label">@message.Author.Kind</span>
+                            }
+                            <time class="muted small" datetime="@message.SentAt.ToString("O")" title="@message.SentAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")">@When(message.SentAt)</time>
+                        </div>
+                        <div class="chat-text @(message.Content.Kind == MessageContentKinds.Text ? null : "is-event")">
+                            @ContentText(message.Content)
+                            @if (message.Content.Kind != MessageContentKinds.Text && message.Content.AgentRunId is { } contentRunId)
+                            {
+                                <a class="small" href="/my/runs/@contentRunId">Run details</a>
+                            }
+                        </div>
+                        @if (message.AgentRunId is { } runId)
+                        {
+                            <AgentRunCard AgentRunId="runId" OwnMemberId="OwnMemberId" IsGroupOwner="IsGroupOwner" OnLoaded="KeepSteps" />
+                        }
+                    </li>
+                }
+            </ol>
+        }
+    </div>
 </div>
 
 @code {
@@ -61,21 +63,18 @@
     [Parameter] public bool IsGroupOwner { get; set; }
     // the members of the group, for the names in the events of the chat
     [Parameter] public IReadOnlyList<GroupMemberResponse> Members { get; set; } = [];
-    // a revoked client reads only
-    [Parameter] public bool Disabled { get; set; }
 
     private const int PageSize = 50;
 
-    // oldest first, as shown
-    private List<GroupMessageResponse> messages = [];
+    private MessagePages pages = new();
     // the steps of the runs shown here by their tool call: a message about an ended step has only the id of the call
     private readonly Dictionary<Guid, PlanStepResponse> steps = [];
-    private string? olderCursor;
     private ApiProblem? problem;
     private bool loading = true;
     private bool loadingOlder;
     private bool scrollToEnd;
     private ElementReference scroller;
+    private ElementReference content;
     private (Guid GroupId, string Channel)? loadedFor;
     // a later read of the newest page wins over an earlier one that answers late
     private int reads;
@@ -98,29 +97,30 @@
 
         loadedFor = (GroupId, Channel);
         loading = true;
-        messages = [];
-        olderCursor = null;
+        pages = new MessagePages();
         await LoadNewestAsync();
+        scrollToEnd = true;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender)
+            await Js.InvokeVoidAsync("daraChat.follow", scroller, content);
         if (!scrollToEnd || loading)
             return;
 
         scrollToEnd = false;
-        await Js.InvokeVoidAsync("daraScrollToEnd", scroller);
+        await Js.InvokeVoidAsync("daraChat.toEnd", scroller);
     }
 
-    // after a message was sent from this page
-    public Task RefreshAsync() => InvokeAsync(async () =>
+    // after a message was sent from this page: its author sees it, also when they were reading older ones
+    public Task ShowSentAsync() => InvokeAsync(async () =>
     {
         await LoadNewestAsync();
+        scrollToEnd = true;
         StateHasChanged();
     });
 
-    // the newest page merged into what is shown; a page with nothing in common with the list (a long break of the
-    // connection) replaces it, with its own cursor
     private async Task LoadNewestAsync()
     {
         var read = ++reads;
@@ -130,38 +130,21 @@
 
         loading = false;
         problem = result.Problem;
-        if (!result.Ok || result.Value is null)
-            return;
-
-        var page = result.Value;
-        var known = messages.Select(m => m.MessageId).ToHashSet();
-        var added = page.Items.Count(m => !known.Contains(m.MessageId));
-        if (messages.Count == 0 || (added == page.Items.Count && page.NextCursor is not null))
-        {
-            messages = Ordered(page.Items);
-            olderCursor = page.NextCursor;
-        }
-        else
-        {
-            var fresh = page.Items.ToDictionary(m => m.MessageId);
-            messages = Ordered(messages.Where(m => !fresh.ContainsKey(m.MessageId)).Concat(page.Items));
-        }
-
-        if (added > 0)
-            scrollToEnd = true;
+        if (result.Ok && result.Value is not null)
+            pages.AddNewest(result.Value);
     }
 
     private async Task LoadOlderAsync()
     {
-        if (olderCursor is null)
+        if (pages.OlderCursor is not { } cursor)
             return;
 
         loadingOlder = true;
-        var shown = loadedFor;
+        var shown = pages;
         ApiResult<ListResponse<GroupMessageResponse>> result;
         try
         {
-            result = await Messages.GetPageAsync(GroupId, Channel, olderCursor, PageSize);
+            result = await Messages.GetPageAsync(GroupId, Channel, cursor, PageSize);
         }
         finally
         {
@@ -169,21 +152,15 @@
         }
 
         // another group or channel is shown by now
-        if (shown != loadedFor)
+        if (shown != pages)
             return;
 
         problem = result.Problem;
-        if (!result.Ok || result.Value is null)
-            return;
-
-        var known = messages.Select(m => m.MessageId).ToHashSet();
-        messages = Ordered(result.Value.Items.Where(m => !known.Contains(m.MessageId)).Concat(messages));
-        olderCursor = result.Value.NextCursor;
+        if (result.Ok && result.Value is not null)
+            pages.AddOlder(cursor, result.Value);
     }
 
-    private static List<GroupMessageResponse> Ordered(IEnumerable<GroupMessageResponse> items) => items.OrderBy(m => m.SentAt).ToList();
-
-    private void Refresh() => _ = RefreshAsync();
+    private void Refresh() => Reload(LoadNewestAsync);
 
     private void OnMessageReceived(GroupMessageReceivedNotification signal)
     {
@@ -194,7 +171,7 @@
     // the prompt and its run are written together; the signal of the run may come first
     private void OnRunStarted(AgentRunStartedNotification signal)
     {
-        if (signal.GroupId == GroupId && Channel == MessageChannels.Agent && messages.All(m => m.AgentRunId != signal.AgentRunId))
+        if (signal.GroupId == GroupId && Channel == MessageChannels.Agent && pages.Messages.All(m => m.AgentRunId != signal.AgentRunId))
             Refresh();
     }
 
@@ -248,6 +225,6 @@
     // a member that is gone keeps its name only as the author of its messages
     private string MemberName(Guid? memberId) =>
         Members.FirstOrDefault(m => m.MemberId == memberId)?.Name
-        ?? messages.FirstOrDefault(m => m.Author.Name != "" && m.Author.MemberId is not null && m.Author.MemberId == memberId)?.Author.Name
+        ?? pages.Messages.FirstOrDefault(m => m.Author.Name != "" && m.Author.MemberId is not null && m.Author.MemberId == memberId)?.Author.Name
         ?? "A member";
 }

@@ -1,4 +1,4 @@
-// the only js of the panel: the clipboard, the end of the chat and the client the panel acts for
+// the only js of the panel: the clipboard, the scrolling of the chat and the client the panel acts for
 
 // copies a text to the clipboard
 window.daraCopy = async (text) => {
@@ -10,10 +10,22 @@ window.daraCopy = async (text) => {
     }
 };
 
-// shows the newest message of a chat
-window.daraScrollToEnd = (element) => {
-    if (element) {
-        element.scrollTop = element.scrollHeight;
+// a chat stays at its newest message while its content grows, until the user scrolls up to read
+window.daraChat = {
+    follow: (scroller, content) => {
+        const nearEnd = 40;
+        let atEnd = true;
+        scroller.addEventListener("scroll", () => {
+            atEnd = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < nearEnd;
+        });
+        new ResizeObserver(() => {
+            if (atEnd) {
+                window.daraChat.toEnd(scroller);
+            }
+        }).observe(content);
+    },
+    toEnd: (scroller) => {
+        scroller.scrollTop = scroller.scrollHeight;
     }
 };
 

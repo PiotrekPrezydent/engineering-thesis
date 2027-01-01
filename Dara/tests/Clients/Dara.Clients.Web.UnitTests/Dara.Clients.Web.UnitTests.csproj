@@ -13,7 +13,13 @@
         <Using Include="Xunit" />
     </ItemGroup>
 
+    <!-- a real hub for the connection of the panel -->
     <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\Dara.Testing\Dara.Testing.csproj" />
         <ProjectReference Include="..\..\..\src\Clients\Dara.Clients.Web\Dara.Clients.Web.csproj" />
     </ItemGroup>
 

@@ -4,11 +4,22 @@
 @inject ActingClientState Acting
 @inject PanelHub Hub
 @inject CrumbNames Names
+@inject ToastService Toasts
 @inject NavigationManager Navigation
 
 @if (!Account.Loaded)
 {
-    <div class="auth-screen"><Loading Text="Starting Dara" /></div>
+    <div class="auth-screen">
+        @if (Account.Problem is null || starting)
+        {
+            <Loading Text="Starting Dara" />
+        }
+        else
+        {
+            <ProblemView Problem="Account.Problem" />
+            <button type="button" class="btn btn-primary" @onclick="TryAgainAsync">Try again</button>
+        }
+    </div>
 }
 else if (Account.Current is null)
 {
@@ -54,6 +65,7 @@ else
 
 @code {
     private bool wide;
+    private bool starting = true;
     // the account is loaded and the acting client of the tab restored
     private bool started;
 
@@ -76,12 +88,25 @@ else
         Navigation.LocationChanged += OnLocationChanged;
         Names.Changed += OnNamesChanged;
         await Account.EnsureLoadedAsync();
+        await StartAsync();
+    }
+
+    private async Task StartAsync()
+    {
         // the acting client of this tab first, so the first connection of the hub already carries its actAs
-        if (Account.Current is not null)
-            await Acting.RestoreAsync();
-        started = true;
+        if (Account.Current is not null && await Acting.RestoreAsync() is { } problem)
+            Toasts.Info($"The panel acts as its main client again: {problem.Message}");
+        starting = false;
+        started = Account.Loaded;
         StartHub();
         Guard();
+    }
+
+    private async Task TryAgainAsync()
+    {
+        starting = true;
+        await Account.ReloadAsync();
+        await StartAsync();
     }
 
     private void OnChanged()

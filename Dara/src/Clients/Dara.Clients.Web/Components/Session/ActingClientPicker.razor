@@ -1,10 +1,9 @@
 @implements IDisposable
 @inject ClientsApi Clients
-@inject UsersApi Users
 @inject ActingClientState Acting
 
-@* the choice of the client the whole panel acts as (ActingClientState): the main client of the session, or a client of
-   my account (or of the account UserId); nothing is chosen by itself, and a refusal of the server keeps the main client *@
+@* the choice of the client the whole panel acts as (ActingClientState): the main client of the session, or another
+   client of the account; nothing is chosen by itself, and a refusal of the server keeps the main client *@
 <div class="field">
     @if (!string.IsNullOrWhiteSpace(Label))
     {
@@ -16,7 +15,7 @@
     }
     else
     {
-        <select @key="drawn" id="acting-client" class="input" disabled="@(Disabled || busy)" @onchange="ChosenAsync">
+        <select @key="drawn" id="acting-client" class="input" disabled="@busy" @onchange="ChosenAsync">
             <option value="" selected="@(Acting.ActingClientId is null)">The main client of this panel</option>
             @foreach (var client in clients)
             {
@@ -31,9 +30,6 @@
 
 @code {
     [Parameter] public string? Label { get; set; } = "Act as";
-    // the clients of another account (a user I manage), else of my account
-    [Parameter] public Guid? UserId { get; set; }
-    [Parameter] public bool Disabled { get; set; }
 
     // the clients that may be chosen: not revoked and not the main client of their account
     private List<ClientResponse> clients = [];
@@ -46,26 +42,9 @@
     protected override async Task OnInitializedAsync()
     {
         Acting.Changed += OnActingChanged;
-        await RefreshAsync();
-    }
-
-    public async Task RefreshAsync()
-    {
-        List<ClientResponse> list;
-        if (UserId is { } userId)
-        {
-            var result = await Users.GetAsync(userId);
-            problem = result.Problem;
-            list = result.Value?.Clients.ToList() ?? [];
-        }
-        else
-        {
-            var result = await Clients.GetListAsync(includeRevoked: false);
-            problem = result.Problem;
-            list = result.Value ?? [];
-        }
-
-        clients = list.Where(c => !c.IsRevoked && !c.IsMain).OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var result = await Clients.GetListAsync(includeRevoked: false);
+        problem = result.Problem;
+        clients = (result.Value ?? []).Where(c => !c.IsRevoked && !c.IsMain).OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         loading = false;
     }
 

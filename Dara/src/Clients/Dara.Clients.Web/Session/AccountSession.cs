@@ -16,6 +16,8 @@ public sealed class AccountSession(AuthApi auth, AccountApi accounts, ClientsApi
     // the client the panel is when it acts for no other client
     public ClientResponse? MainClient { get; private set; }
     public bool Loaded { get; private set; }
+    // why the last read failed; null after an answer, a 401 too
+    public ApiProblem? Problem { get; private set; }
     public event Action? Changed;
 
     // reads GET /account once; later calls wait for the same read
@@ -30,13 +32,17 @@ public sealed class AccountSession(AuthApi auth, AccountApi accounts, ClientsApi
     private async Task LoadAsync()
     {
         var account = await accounts.GetAsync();
-        // no answer or a failure of the server is no sign-out: a signed-in panel keeps its account
-        if (!account.Ok && account.Status != 401 && Current is not null)
-            return;
-
         var main = account.Ok ? await clients.GetMeAsync(PanelHttp.MainClient) : null;
+        // no answer or a failure of the server is no sign-out: a signed-in panel keeps its account, a starting one waits
+        Problem = (account.Problem ?? main?.Problem) is { Status: not 401 } problem ? problem : null;
+        if (Problem is not null)
+        {
+            Changed?.Invoke();
+            return;
+        }
 
-        Current = account.Ok ? account.Value : null;
+        // both or none: a session may end between the two reads
+        Current = main is { Ok: true } ? account.Value : null;
         MainClient = main?.Value;
         Loaded = true;
         Changed?.Invoke();
@@ -52,7 +58,7 @@ public sealed class AccountSession(AuthApi auth, AccountApi accounts, ClientsApi
         acting.Reset();
         antiforgery.Clear();
         await ReloadAsync();
-        return Current is null ? "Sign-in failed." : null;
+        return Current is null ? Problem?.Message ?? "Sign-in failed." : null;
     }
 
     // null when signed out; with a problem the server did not end the session, its cookie still works, so the panel
@@ -79,6 +85,7 @@ public sealed class AccountSession(AuthApi auth, AccountApi accounts, ClientsApi
         _ = hub.StopAsync();
         Current = null;
         MainClient = null;
+        Problem = null;
         Loaded = true;
         loading = Task.CompletedTask;
         antiforgery.Clear();

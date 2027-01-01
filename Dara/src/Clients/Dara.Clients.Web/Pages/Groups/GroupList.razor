@@ -14,10 +14,6 @@
 }
 else
 {
-    @if (Revoked)
-    {
-        <div class="problem">This client was revoked. The page is read only.</div>
-    }
     <ProblemView Problem="problem" />
 
     @if (groups.Count == 0 && problem is null)
@@ -52,10 +48,10 @@ else
 
     <div class="split">
         <Section Title="Create group" Description="The client the panel acts as becomes its owner." SaveLabel="Create group"
-                 OnSave="@(Revoked ? null : CreateAsync)">
+                 OnSave="CreateAsync">
             <div class="field">
                 <label for="group-name">Name</label>
-                <input id="group-name" class="input" @bind="newName" @bind:event="oninput" disabled="@Revoked" />
+                <input id="group-name" class="input" @bind="newName" @bind:event="oninput" />
             </div>
             @if (created is not null)
             {
@@ -69,14 +65,14 @@ else
         </Section>
 
         <Section Title="Join group" Description="Ask the owner of the group for its id and join code." SaveLabel="Join group"
-                 OnSave="@(Revoked ? null : JoinAsync)">
+                 OnSave="JoinAsync">
             <div class="field">
                 <label for="join-id">Group id</label>
-                <input id="join-id" class="input mono" @bind="joinId" @bind:event="oninput" disabled="@Revoked" autocomplete="off" />
+                <input id="join-id" class="input mono" @bind="joinId" @bind:event="oninput" autocomplete="off" />
             </div>
             <div class="field">
                 <label for="join-code">Join code</label>
-                <input id="join-code" class="input mono" @bind="joinCode" @bind:event="oninput" disabled="@Revoked" autocomplete="off" />
+                <input id="join-code" class="input mono" @bind="joinCode" @bind:event="oninput" autocomplete="off" />
             </div>
         </Section>
     </div>
@@ -95,7 +91,6 @@ else
 
     // the panel is the member and the author of what happens here: its main client or the client it acts as
     private ClientResponse? Me => Acting.ActingClient ?? Account.MainClient;
-    private bool Revoked => Me?.IsRevoked ?? false;
     private string Subtitle => Me is { } me
         ? $"The groups of {me.Name}. The panel is the member and the author of what you do here."
         : "The groups of the client the panel acts as.";

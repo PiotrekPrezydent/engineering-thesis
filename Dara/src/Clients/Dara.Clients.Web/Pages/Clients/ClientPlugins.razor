@@ -33,12 +33,12 @@ else
             <a class="btn btn-secondary btn-small" href="/my/clients">Open the clients</a>
         </EmptyState>
     }
+    else if (client.IsRevoked)
+    {
+        <EmptyState Title="This client was revoked" Text="Its plugins went with it: they cannot be shown or changed any more." />
+    }
     else
     {
-        @if (client.IsRevoked)
-        {
-            <div class="problem">This client was revoked. The page is read only.</div>
-        }
         <ProblemView Problem="problem" />
 
         @if (installations.Count == 0 && problem is null)
@@ -47,7 +47,7 @@ else
         }
         @foreach (var installation in installations)
         {
-            <InstallationCard @key="installation.Id" Installation="installation" ActAs="ActAsThis" ReadOnly="client.IsRevoked" OnChanged="ReloadAsync" />
+            <InstallationCard @key="installation.Id" Installation="installation" ActAs="ActAsThis" OnChanged="ReloadAsync" />
         }
 
         <Section @ref="availableSection" Title="Available" Description="Plugins of the storage servers you may use.">
@@ -67,7 +67,7 @@ else
                                 <td>@item.ServerName</td>
                                 <td class="tabular">@item.CurrentReleaseUploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
                                 <td class="actions">
-                                    <button type="button" class="btn btn-primary btn-small" disabled="@client.IsRevoked"
+                                    <button type="button" class="btn btn-primary btn-small"
                                             aria-label="@($"Install {item.Name}")" @onclick="() => InstallAsync(item)">Install</button>
                                 </td>
                             </tr>
@@ -95,6 +95,8 @@ else
 
     // the own client of the session goes without the header, any other with its id
     private Guid ActAsThis => ClientId == Account.MainClient?.ClientId ? ActingClientState.MainClient : ClientId;
+    // the server lets nobody act as a revoked client, so nothing of it can be read
+    private bool HasPlugins => client is { Kind: ClientKinds.PluginHost, IsRevoked: false };
     private List<PluginSummaryResponse> NotInstalled => available.Where(a => a.IsInstalled != true).ToList();
 
     protected override void OnInitialized()
@@ -128,7 +130,7 @@ else
         client = result.Value;
         Names.Set(ClientId, client?.Name);
         problem = result.Problem;
-        if (client?.Kind == ClientKinds.PluginHost)
+        if (HasPlugins)
             await LoadAsync();
         else
             loading = false;
@@ -156,7 +158,7 @@ else
             problem = more.Problem;
     }
 
-    private Task ReloadAsync() => client?.Kind == ClientKinds.PluginHost ? LoadAsync() : Task.CompletedTask;
+    private Task ReloadAsync() => HasPlugins ? LoadAsync() : Task.CompletedTask;
 
     private void OnClientPluginsChanged(ClientPluginsChangedNotification signal)
     {

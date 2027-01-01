@@ -4,9 +4,9 @@
    (in the Agent channel also 409 agent_not_configured or too_many_runs_planning and 429) *@
 <form class="chat-composer" @onsubmit="SendAsync" @onsubmit:preventDefault>
     <div class="composer-row">
-        <textarea class="input" rows="2" @bind="text" @bind:event="oninput" @onkeydown="KeyDownAsync" disabled="@Disabled"
+        <textarea class="input" rows="2" @bind="text" @bind:event="oninput" @onkeydown="KeyDownAsync"
                   placeholder="@Placeholder" aria-label="@Placeholder"></textarea>
-        <button type="submit" class="btn btn-primary @(busy ? "is-busy" : "")" disabled="@(Disabled || busy)">Send</button>
+        <button type="submit" class="btn btn-primary @(busy ? "is-busy" : "")" disabled="@busy">Send</button>
     </div>
     @if (problem is not null)
     {
@@ -22,7 +22,6 @@
     [Parameter, EditorRequired] public Guid GroupId { get; set; }
     // one of MessageChannels
     [Parameter, EditorRequired] public string Channel { get; set; } = MessageChannels.Chat;
-    [Parameter] public bool Disabled { get; set; }
     [Parameter] public EventCallback<SendGroupMessageResponse> OnSent { get; set; }
 
     private string text = "";
@@ -43,7 +42,7 @@
 
     private async Task SendAsync()
     {
-        if (busy || Disabled)
+        if (busy)
             return;
 
         var sent = text;

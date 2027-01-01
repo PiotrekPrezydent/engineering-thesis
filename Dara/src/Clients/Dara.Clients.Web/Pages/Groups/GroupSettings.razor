@@ -26,30 +26,26 @@ else
         <a class="btn btn-secondary" href="/my/groups/@GroupId">Back to the chat</a>
     </PageHeader>
 
-    @if (Revoked)
-    {
-        <div class="problem">This client was revoked. The settings are read only.</div>
-    }
     <ProblemView Problem="problem ?? allowedProblem" />
 
     <div class="split">
-        @if (Allowed(RenameGroup))
+        @if (Allowed(GroupPermissions.Rename))
         {
-            <Section Title="Name" SaveLabel="Rename" OnSave="@(Revoked ? null : RenameAsync)" OnReload="LoadGroupAsync">
+            <Section Title="Name" SaveLabel="Rename" OnSave="RenameAsync" OnReload="LoadGroupAsync">
                 <div class="field">
                     <label for="group-name">Name</label>
-                    <input id="group-name" class="input" @bind="name" @bind:event="oninput" disabled="@Revoked" />
+                    <input id="group-name" class="input" @bind="name" @bind:event="oninput" />
                 </div>
             </Section>
         }
 
-        <AgentConfigurationPicker GroupId="GroupId" OwnerUserId="OwnerUserId" CanChoose="Allowed(ConfigureGroupAgent)" Disabled="Revoked" />
+        <AgentConfigurationPicker GroupId="GroupId" OwnerUserId="OwnerUserId" CanChoose="Allowed(GroupPermissions.ConfigureAgent)" />
     </div>
 
-    @if (Allowed(RegenerateGroupJoinCode))
+    @if (Allowed(GroupPermissions.RegenerateJoinCode))
     {
         <Section Title="Join code" Description="A client joins with the id of the group and this code. A new code replaces the old one at once."
-                 SaveLabel="New join code" OnSave="@(Revoked ? null : RegenerateAsync)" OnReload="LoadGroupAsync">
+                 SaveLabel="New join code" OnSave="RegenerateAsync" OnReload="LoadGroupAsync">
             <div class="field"><label>Group id</label><CopyText Text="@GroupId.ToString()" /></div>
             @if (group.JoinCode is { } joinCode)
             {
@@ -61,7 +57,7 @@ else
             }
             <div class="field">
                 <label for="code-expires">New code expires at (optional)</label>
-                <input id="code-expires" type="datetime-local" class="input" @bind="expiresAt" disabled="@Revoked" />
+                <input id="code-expires" type="datetime-local" class="input" @bind="expiresAt" />
                 <span class="help">Empty: the new code does not expire.</span>
             </div>
         </Section>
@@ -75,7 +71,7 @@ else
     }
 
     <Section @ref="membersSection" Title="Members" OnReload="LoadGroupAsync"
-             Description="@(Allowed(RemoveGroupMember) ? "A removed client leaves the chat at once and can join again only with the join code." : null)">
+             Description="@(Allowed(GroupPermissions.RemoveMember) ? "A removed client leaves the chat at once and can join again only with the join code." : null)">
         <table>
             <thead><tr><th>Name</th><th>Kind</th><th>Connection</th><th></th></tr></thead>
             <tbody>
@@ -96,7 +92,7 @@ else
                         <td>@member.Kind</td>
                         <td><StatusBadge Connected="member.IsConnected" Revoked="member.IsRevoked" /></td>
                         <td class="actions">
-                            @if (Allowed(RemoveGroupMember) && !member.IsOwner && !Revoked)
+                            @if (Allowed(GroupPermissions.RemoveMember) && !member.IsOwner)
                             {
                                 <ConfirmButton Text="Remove" ConfirmText="Yes, remove" Question="@($"Remove {member.Name}?")" Class="btn-small"
                                                OnConfirm="() => RemoveAsync(member)" />
@@ -108,7 +104,7 @@ else
         </table>
     </Section>
 
-    @if (Allowed(LeaveGroup))
+    @if (Allowed(GroupPermissions.Leave))
     {
         <Section @ref="leaveSection" Title="Leave group" Description="@LeaveText" OnReload="LoadGroupAsync">
             @if (CanLeave)
@@ -120,12 +116,12 @@ else
         </Section>
     }
 
-    @if (Allowed(DeleteGroup))
+    @if (Allowed(GroupPermissions.Delete))
     {
         <Section @ref="deleteSection" Title="Delete group" OnReload="LoadGroupAsync"
                  Description="No member can open the group, its chat or its runs any more. This cannot be undone. The server keeps the data.">
             <div>
-                <ConfirmButton Text="Delete group" ConfirmText="Yes, delete" Question="Delete this group for good?" Disabled="Revoked"
+                <ConfirmButton Text="Delete group" ConfirmText="Yes, delete" Question="Delete this group for good?"
                                OnConfirm="DeleteAsync" />
             </div>
         </Section>
@@ -135,17 +131,8 @@ else
 @code {
     [Parameter] public Guid GroupId { get; set; }
 
-    // the names of the module (GroupsAuth); the contracts carry no constants for them
-    private const string GroupResource = "group";
-    private const string RenameGroup = "rename_group";
-    private const string ConfigureGroupAgent = "configure_group_agent";
-    private const string RemoveGroupMember = "remove_group_member";
-    private const string RegenerateGroupJoinCode = "regenerate_group_join_code";
-    private const string DeleteGroup = "delete_group";
-    private const string LeaveGroup = "leave_group";
-
     private static readonly string[] Checked =
-        [RenameGroup, ConfigureGroupAgent, RemoveGroupMember, RegenerateGroupJoinCode, DeleteGroup, LeaveGroup];
+        [GroupPermissions.Rename, GroupPermissions.ConfigureAgent, GroupPermissions.RemoveMember, GroupPermissions.RegenerateJoinCode, GroupPermissions.Delete, GroupPermissions.Leave];
 
     private GroupResponse? group;
     private HashSet<string> allowed = [];
@@ -166,7 +153,6 @@ else
 
     // the member the panel is in this group: its main client or the client it acts as
     private ClientResponse? Me => Acting.ActingClient ?? Account.MainClient;
-    private bool Revoked => Me?.IsRevoked ?? false;
     // the configurations of the owner's account; the panel lists them only when it is the owner
     private Guid? OwnerUserId => group?.IsOwner == true ? Me?.UserId : null;
     private bool Allowed(string permission) => allowed.Contains(permission);
@@ -185,7 +171,7 @@ else
     }
 
     // the owner leaves only as the last member, and the group goes with it
-    private bool CanLeave => !Revoked && (!group!.IsOwner || group.Members.Count == 1);
+    private bool CanLeave => !group!.IsOwner || group.Members.Count == 1;
 
     private string LeaveText => group!.IsOwner
         ? group.Members.Count == 1
@@ -239,7 +225,7 @@ else
     private async Task LoadAllowedAsync()
     {
         var read = ++allowedReads;
-        var result = await Access.GetAllowedAsync(GroupResource, Checked, GroupId);
+        var result = await Access.GetAllowedAsync(AccessResources.Group, Checked, GroupId);
         if (read != allowedReads)
             return;
 
@@ -368,7 +354,7 @@ else
 
     private void OnAccessChanged(AccessChangedNotification signal)
     {
-        if (signal.ResourceType == GroupResource && signal.ResourceId == GroupId)
+        if (signal.ResourceType == AccessResources.Group && signal.ResourceId == GroupId)
             ReloadAll();
     }
 

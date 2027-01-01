@@ -48,71 +48,71 @@ else
     <ProblemView Problem="controlProblem" />
     @if (client.IsRevoked)
     {
-        <div class="problem">This client was revoked: it cannot sign in, and nothing of it can change.</div>
+        <div class="problem">This client was revoked: it cannot sign in, and its plugins, groups and tool calls cannot be read or changed any more.</div>
     }
 
     <Card Title="Connection">
         <ConnectionStatus ClientId="client.ClientId" />
     </Card>
 
-    <div class="split">
-        <Card Title="Plugins">
-            @if (client.Kind != ClientKinds.PluginHost)
-            {
-                <p class="muted">A @client.Kind client only uses the api: it installs no plugins.</p>
-            }
-            else if (installationsProblem is not null)
-            {
-                <ProblemView Problem="installationsProblem" />
-            }
-            else
-            {
-                <p>@InstallationsText</p>
-                @if (installations.Any(i => !string.IsNullOrWhiteSpace(i.FailureReason)))
-                {
-                    <p class="help help-error">@installations.Count(i => !string.IsNullOrWhiteSpace(i.FailureReason)) failed to install.</p>
-                }
-            }
-            <div><a class="btn btn-secondary btn-small" href="/my/clients/@client.ClientId/plugins">Plugins of this client</a></div>
-        </Card>
-
-        <Card Title="Groups">
-            @if (groupsProblem is not null)
-            {
-                <ProblemView Problem="groupsProblem" />
-            }
-            else if (groups.Count == 0)
-            {
-                <p class="muted">This client is in no group.</p>
-            }
-            else
-            {
-                <ul class="plain-list">
-                    @foreach (var group in groups)
-                    {
-                        <li @key="group.GroupId">
-                            @if (CanOpenChat)
-                            {
-                                <a href="/my/groups/@group.GroupId">@group.Name</a>
-                            }
-                            else
-                            {
-                                @group.Name
-                            }
-                            <span class="muted small">@GroupFacts(group)</span>
-                        </li>
-                    }
-                </ul>
-            }
-        </Card>
-    </div>
-
-    <Card Title="Tool calls">
-        <ToolCallHistory Client="client" ActAs="ActAsThis" />
-    </Card>
-
     @if (!client.IsRevoked)
     {
+        <div class="split">
+            <Card Title="Plugins">
+                @if (client.Kind != ClientKinds.PluginHost)
+                {
+                    <p class="muted">A @client.Kind client only uses the api: it installs no plugins.</p>
+                }
+                else if (installationsProblem is not null)
+                {
+                    <ProblemView Problem="installationsProblem" />
+                }
+                else
+                {
+                    <p>@InstallationsText</p>
+                    @if (installations.Any(i => !string.IsNullOrWhiteSpace(i.FailureReason)))
+                    {
+                        <p class="help help-error">@installations.Count(i => !string.IsNullOrWhiteSpace(i.FailureReason)) failed to install.</p>
+                    }
+                }
+                <div><a class="btn btn-secondary btn-small" href="/my/clients/@client.ClientId/plugins">Plugins of this client</a></div>
+            </Card>
+
+            <Card Title="Groups">
+                @if (groupsProblem is not null)
+                {
+                    <ProblemView Problem="groupsProblem" />
+                }
+                else if (groups.Count == 0)
+                {
+                    <p class="muted">This client is in no group.</p>
+                }
+                else
+                {
+                    <ul class="plain-list">
+                        @foreach (var group in groups)
+                        {
+                            <li @key="group.GroupId">
+                                @if (CanOpenChat)
+                                {
+                                    <a href="/my/groups/@group.GroupId">@group.Name</a>
+                                }
+                                else
+                                {
+                                    @group.Name
+                                }
+                                <span class="muted small">@GroupFacts(group)</span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </Card>
+        </div>
+
+        <Card Title="Tool calls">
+            <ToolCallHistory Client="client" ActAs="ActAsThis" />
+        </Card>
+
         <Section Title="Name" SaveLabel="Rename" OnSave="RenameAsync" OnReload="LoadClientAsync">
             <div class="field">
                 <label for="client-name">Name</label>
@@ -237,8 +237,7 @@ else
         await LoadClientAsync();
         if (load != loads)
             return;
-        if (client is not null)
-            await LoadResourcesAsync();
+        await LoadResourcesAsync();
         if (load == loads)
             loading = false;
     }
@@ -265,9 +264,13 @@ else
         Names.Set(ClientId, client.Name);
     }
 
-    // the groups and the installations of this client; a refusal of the server is one sentence in place of the list
+    // the groups and the installations of this client; a refusal of the server is one sentence in place of the list. The
+    // server lets nobody act as a revoked client
     private async Task LoadResourcesAsync()
     {
+        if (client is null or { IsRevoked: true })
+            return;
+
         var read = ++resourceReads;
         var groupResult = await Groups.GetListAsync(ActAsThis);
         if (read != resourceReads)
@@ -275,7 +278,7 @@ else
         groupsProblem = groupResult.Problem;
         groups = groupResult.Value ?? [];
 
-        if (client?.Kind != ClientKinds.PluginHost)
+        if (client.Kind != ClientKinds.PluginHost)
             return;
 
         var installationResult = await Installations.GetListAsync(ActAsThis);

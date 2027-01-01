@@ -34,18 +34,18 @@
         {
             <div class="notice-info form-actions">
                 <span>@(update.ReleaseId == Installation.TargetReleaseId ? "The author changed the documentation of the methods." : "A newer release is available.") A plugin of another account changes only with your consent.</span>
-                <button type="button" class="btn btn-primary btn-small @(busy ? "is-busy" : "")" disabled="@(ReadOnly || busy)"
+                <button type="button" class="btn btn-primary btn-small @(busy ? "is-busy" : "")" disabled="@busy"
                         @onclick="() => UpdateAsync(update)">Update</button>
             </div>
             <InstallationUpdateChanges Current="Installation.Methods" Next="update.Methods" />
         }
 
-        <InstallationSettingsForm Installation="Installation" ActAs="ActAs" ReadOnly="ReadOnly" OnSaved="OnChanged" />
+        <InstallationSettingsForm Installation="Installation" ActAs="ActAs" OnSaved="OnChanged" />
 
         <ProblemView Problem="problem" />
         <div>
             <ConfirmButton Text="Uninstall" ConfirmText="Yes, uninstall" Question="Uninstall this plugin from the client?"
-                           Disabled="@ReadOnly" Busy="busy" OnConfirm="UninstallAsync" />
+                           Busy="busy" OnConfirm="UninstallAsync" />
         </div>
     </div>
 </section>
@@ -54,12 +54,11 @@
     [Parameter, EditorRequired] public InstallationResponse Installation { get; set; } = default!;
     // the X-Act-As of every call: the client of the installation
     [Parameter] public Guid? ActAs { get; set; }
-    [Parameter] public bool ReadOnly { get; set; }
     // after every action: the parent reads the installations again
     [Parameter] public EventCallback OnChanged { get; set; }
 
     private PluginDetailsResponse? plugin;
-    private Guid loadedPluginId;
+    private (Guid PluginId, Guid Target, Guid? Installed) loadedFor;
     private ApiProblem? problem;
     private bool busy;
 
@@ -67,16 +66,19 @@
     private bool WaitsForClient => Installation.InstalledReleaseId != Installation.TargetReleaseId
         && string.IsNullOrWhiteSpace(Installation.FailureReason);
 
-    // the releases tell their date and hash; a removed plugin keeps only the ids
+    // the releases tell their date and hash, so a release that came with an update reads the plugin again; a removed
+    // plugin keeps only the ids
     protected override async Task OnParametersSetAsync()
     {
-        if (loadedPluginId == Installation.PluginId)
+        var wanted = (Installation.PluginId, Installation.TargetReleaseId, Installation.InstalledReleaseId);
+        if (loadedFor == wanted)
             return;
 
-        var pluginId = loadedPluginId = Installation.PluginId;
-        plugin = null;
-        var result = await Plugins.GetAsync(pluginId, ActAs);
-        if (pluginId == loadedPluginId)
+        if (loadedFor.PluginId != Installation.PluginId)
+            plugin = null;
+        loadedFor = wanted;
+        var result = await Plugins.GetAsync(Installation.PluginId, ActAs);
+        if (loadedFor == wanted && result.Ok)
             plugin = result.Value;
     }
 
@@ -104,12 +106,8 @@
     }
 
     // the consent covers the update shown above, a newer one shows after the reload
-    private Task UpdateAsync(InstallationUpdateResponse update)
-    {
-        // the dates of the releases come with the next parameters
-        loadedPluginId = Guid.Empty;
-        return RunAsync(() => Installations.ChangeTargetAsync(Installation.Id, update.ReleaseId, update.DocumentationId, ActAs), "Update accepted.");
-    }
+    private Task UpdateAsync(InstallationUpdateResponse update) =>
+        RunAsync(() => Installations.ChangeTargetAsync(Installation.Id, update.ReleaseId, update.DocumentationId, ActAs), "Update accepted.");
 
     private Task UninstallAsync() => RunAsync(() => Installations.UninstallAsync(Installation.Id, ActAs), "Plugin uninstalled.");
 }

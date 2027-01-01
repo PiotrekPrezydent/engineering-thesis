@@ -1,87 +1,86 @@
 @page "/my/runs/{AgentRunId:guid}"
-@inherits LiveComponent
-@inject AgentRunsApi Runs
+@inherits AgentRunView
 @inject GroupsApi Groups
 @inject AccountSession Account
 @inject ActingClientState Acting
 @inject ToastService Toasts
 
-@if (loading)
+@if (IsLoading)
 {
     <Loading />
 }
-else if (run is null)
+else if (Run is null)
 {
     <PageHeader Title="Agent run" />
-    <ProblemView Problem="problem" />
+    <ProblemView Problem="Problem" />
     <p><a class="btn btn-secondary" href="/my/groups">Back to the groups</a></p>
 }
 else
 {
     <PageHeader Title="Agent run" Subtitle="@Times">
-        <StatusBadge Status="@run.Status" />
-        <a class="btn btn-secondary btn-small" href="/my/groups/@run.GroupId">Back to @(group?.Name ?? "the group")</a>
+        <StatusBadge Status="@Run.Status" />
+        <a class="btn btn-secondary btn-small" href="/my/groups/@Run.GroupId">Back to @(group?.Name ?? "the group")</a>
     </PageHeader>
 
-    <ProblemView Problem="problem" />
+    <ProblemView Problem="Problem" />
 
     <Card Title="Prompt">
-        <p class="pre">@run.Prompt</p>
+        <p class="pre">@Run.Prompt</p>
         <dl class="facts">
-            <dt>Author</dt><dd>@NameOf(run.AuthorId)@(IsAuthor ? " (you)" : "")</dd>
-            <dt>Agent</dt><dd>@run.ProviderName, @run.ModelName</dd>
-            <dt>Tokens</dt><dd class="tabular">@(run.Status == AgentRunStatuses.PlanGenerating ? "-" : TokenText.Of(run.InputTokens, run.OutputTokens))</dd>
+            <dt>Author</dt><dd>@NameOf(Run.AuthorId)@(IsAuthor ? " (you)" : "")</dd>
+            <dt>Agent</dt><dd>@Run.ProviderName, @Run.ModelName</dd>
+            <dt>Tokens</dt><dd class="tabular">@(Run.Status == AgentRunStatuses.PlanGenerating ? "-" : TokenText.Of(Run.InputTokens, Run.OutputTokens))</dd>
         </dl>
-        @if (!string.IsNullOrWhiteSpace(run.FailureReason))
+        @if (!string.IsNullOrWhiteSpace(Run.FailureReason))
         {
-            <div class="problem">@run.FailureReason</div>
+            <div class="problem">@Run.FailureReason</div>
         }
-        @if (!string.IsNullOrWhiteSpace(run.Answer))
+        @if (!string.IsNullOrWhiteSpace(Run.Answer))
         {
             <div>
                 <span class="label">answer</span>
-                <p class="pre">@run.Answer</p>
+                <p class="pre">@Run.Answer</p>
             </div>
         }
-        else if (!string.IsNullOrWhiteSpace(run.AnswerTemplate) && run.Status is AgentRunStatuses.AwaitingApproval or AgentRunStatuses.Executing)
+        else if (ShowsTemplate)
         {
             <div>
                 <span class="label">answer after the last step</span>
                 <p class="help">{{result:N}} is the result of step N</p>
-                <p class="pre muted">@run.AnswerTemplate</p>
+                <p class="pre muted">@Run.AnswerTemplate</p>
             </div>
         }
-        @if (run.Status == AgentRunStatuses.Completed && run.Steps.Count == 0)
+        @if (Run.Status == AgentRunStatuses.Completed && Run.Steps.Count == 0)
         {
             <p class="muted">The agent answered with text: the answer is a message in the Agent tab of the group.</p>
         }
-        @if (!Revoked && (CanDecide || CanCancel))
+        @if (CanDecide || CanCancel)
         {
             <div class="form-actions">
                 @if (CanDecide)
                 {
-                    <button type="button" class="btn btn-primary @(busy ? "is-busy" : "")" disabled="@busy" @onclick="ApproveAsync">Approve</button>
-                    <button type="button" class="btn btn-secondary" disabled="@busy" @onclick="RejectAsync">Reject</button>
+                    <button type="button" class="btn btn-primary @(IsBusy ? "is-busy" : "")" disabled="@IsBusy" @onclick="ApproveAsync">Approve</button>
+                    <button type="button" class="btn btn-secondary" disabled="@IsBusy" @onclick="RejectAsync">Reject</button>
                 }
                 @if (CanCancel)
                 {
-                    <ConfirmButton Text="Cancel run" ConfirmText="Yes, cancel" Question="@CancelRunText.Question(run.Status)" Busy="busy" OnConfirm="CancelAsync" />
+                    <ConfirmButton Text="Cancel run" ConfirmText="Yes, cancel" Question="@CancelRunText.Question(Run.Status)" Busy="IsBusy" OnConfirm="CancelAsync" />
                 }
             </div>
         }
     </Card>
 
     <Card Title="Plan">
-        @if (run.Steps.Count == 0)
+        @if (Run.Steps.Count == 0)
         {
-            <p class="muted">@(run.Status == AgentRunStatuses.PlanGenerating ? "The agent is working on the prompt." : "No steps.")</p>
+            <p class="muted">@(Run.Status == AgentRunStatuses.PlanGenerating ? "The agent is working on the prompt." : "No steps.")</p>
         }
         else
         {
             <ol class="plan-steps">
-                @foreach (var step in run.Steps.OrderBy(s => s.Number))
+                @foreach (var step in Run.Steps.OrderBy(s => s.Number))
                 {
-                    <PlanStepRow @key="step.ToolCallId" Step="step" WaitsForDecision="run.Status == AgentRunStatuses.AwaitingApproval" />
+                    <PlanStepRow @key="step.ToolCallId" Step="step" WaitsForDecision="Run.Status == AgentRunStatuses.AwaitingApproval" />
                 }
             </ol>
         }
@@ -89,7 +88,7 @@ else
 
     <Card Title="Tools of the run">
         <p class="muted small">Frozen when the run started: the tools of the members connected then.</p>
-        @if (run.Tools.Count == 0)
+        @if (Run.Tools.Count == 0)
         {
             <p class="muted">No tools: no member with plugins was connected.</p>
         }
@@ -98,7 +97,7 @@ else
             <table class="compact">
                 <thead><tr><th>Member</th><th>Method</th><th>Description</th></tr></thead>
                 <tbody>
-                    @foreach (var tool in run.Tools)
+                    @foreach (var tool in Run.Tools)
                     {
                         <tr @key="(tool.InstallationId, tool.MethodKey)">
                             <td>@tool.MemberName</td>
@@ -111,117 +110,53 @@ else
         }
         <div>
             <span class="label">participants</span>
-            <p>@(run.ParticipantIds.Count == 0 ? "None" : string.Join(", ", run.ParticipantIds.Select(NameOf)))</p>
+            <p>@(Run.ParticipantIds.Count == 0 ? "None" : string.Join(", ", Run.ParticipantIds.Select(NameOf)))</p>
         </div>
     </Card>
 }
 
 @code {
-    [Parameter] public Guid AgentRunId { get; set; }
-
-    private AgentRunResponse? run;
     private GroupResponse? group;
-    private ApiProblem? problem;
-    private bool loading = true;
-    private bool busy;
-    private Guid loadedId;
-    // a later read wins over an earlier one that answers late
-    private int reads;
 
     private ClientResponse? Me => Acting.ActingClient ?? Account.MainClient;
-    private bool Revoked => Me?.IsRevoked ?? false;
-    // only the author of the prompt decides on the plan, the owner of the group also cancels
-    private bool IsAuthor => run is not null && run.AuthorId == Me?.ClientId;
-    private bool IsActive => run?.Status is AgentRunStatuses.PlanGenerating or AgentRunStatuses.AwaitingApproval or AgentRunStatuses.Executing;
-    private bool CanDecide => IsAuthor && run!.Status == AgentRunStatuses.AwaitingApproval;
-    private bool CanCancel => IsActive && (IsAuthor || group?.IsOwner == true);
+    protected override Guid? OwnClientId => Me?.ClientId;
+    protected override bool IsGroupOwned => group?.IsOwner == true;
 
-    private string Times => run!.EndedAt is { } ended
-        ? $"Started {run.StartedAt.ToLocalTime():yyyy-MM-dd HH:mm:ss}, ended {ended.ToLocalTime():yyyy-MM-dd HH:mm:ss}"
-        : $"Started {run.StartedAt.ToLocalTime():yyyy-MM-dd HH:mm:ss}";
+    private string Times => Run!.EndedAt is { } ended
+        ? $"Started {Run.StartedAt.ToLocalTime():yyyy-MM-dd HH:mm:ss}, ended {ended.ToLocalTime():yyyy-MM-dd HH:mm:ss}"
+        : $"Started {Run.StartedAt.ToLocalTime():yyyy-MM-dd HH:mm:ss}";
 
     protected override void OnInitialized()
     {
-        On<ExecutionPlanCreatedNotification>(OnPlanCreated);
-        On<ExecutionPlanGenerationFailedNotification>(OnPlanFailed);
-        On<AgentRunStatusChangedNotification>(OnStatusChanged);
-        On<PlanStepStatusChangedNotification>(OnStepChanged);
-        On<AgentRunEndedNotification>(OnEnded);
-        OnConnected(ReloadRun);
-        Acting.Changed += ReloadRun;
-        OnDispose(() => Acting.Changed -= ReloadRun);
+        base.OnInitialized();
+        Acting.Changed += OnActingChanged;
+        OnDispose(() => Acting.Changed -= OnActingChanged);
     }
 
-    protected override async Task OnParametersSetAsync()
+    // once, for the names of the author and the participants and for the owner
+    protected override async Task OnRunReadAsync(AgentRunResponse run)
     {
-        if (loadedId == AgentRunId && run is not null)
+        if (group?.GroupId == run.GroupId)
             return;
 
-        loadedId = AgentRunId;
-        loading = true;
-        run = null;
         group = null;
-        await LoadAsync();
+        var client = OwnClientId;
+        var result = await Groups.GetAsync(run.GroupId);
+        if (result.Ok && Run?.GroupId == run.GroupId && OwnClientId == client)
+            group = result.Value;
     }
 
-    // the run, and once its group for the names of the author and the participants
-    private async Task LoadAsync()
+    protected override void OnDecided(string text) => Toasts.Success(text);
+
+    // another client may not own the group
+    private void OnActingChanged()
     {
-        var read = ++reads;
-        var result = await Runs.GetAsync(AgentRunId);
-        if (read != reads)
-            return;
-
-        loading = false;
-        problem = result.Problem;
-        if (result.Ok || result.Problem!.IsGone)
-            run = result.Value;
-        if (run is null || group?.GroupId == run.GroupId)
-            return;
-
-        var groupResult = await Groups.GetAsync(run.GroupId);
-        if (read == reads && groupResult.Ok)
-            group = groupResult.Value;
+        group = null;
+        ReloadRun();
     }
 
     private string NameOf(Guid memberId) =>
         group?.Members.FirstOrDefault(m => m.MemberId == memberId)?.Name
-        ?? run?.Tools.FirstOrDefault(t => t.MemberId == memberId)?.MemberName
+        ?? Run?.Tools.FirstOrDefault(t => t.MemberId == memberId)?.MemberName
         ?? memberId.ToString()[..8];
-
-    private void Touch(Guid agentRunId)
-    {
-        if (agentRunId == AgentRunId)
-            ReloadRun();
-    }
-
-    private void OnPlanCreated(ExecutionPlanCreatedNotification signal) => Touch(signal.AgentRunId);
-    private void OnPlanFailed(ExecutionPlanGenerationFailedNotification signal) => Touch(signal.AgentRunId);
-    private void OnStatusChanged(AgentRunStatusChangedNotification signal) => Touch(signal.AgentRunId);
-    private void OnStepChanged(PlanStepStatusChangedNotification signal) => Touch(signal.AgentRunId);
-    private void OnEnded(AgentRunEndedNotification signal) => Touch(signal.AgentRunId);
-
-    private void ReloadRun() => Reload(LoadAsync);
-
-    private async Task DecideAsync(Func<Guid, CancellationToken, Task<ApiResult>> decision, string done)
-    {
-        busy = true;
-        try
-        {
-            var result = await decision(AgentRunId, default);
-            if (result.Ok)
-                Toasts.Success(done);
-            await LoadAsync();
-            problem = result.Problem ?? problem;
-        }
-        finally
-        {
-            busy = false;
-        }
-    }
-
-    private Task ApproveAsync() => DecideAsync(Runs.ApproveAsync, "Plan approved.");
-    private Task RejectAsync() => DecideAsync(Runs.RejectAsync, "Plan rejected.");
-    private Task CancelAsync() => DecideAsync(Runs.CancelAsync, "Run cancelled.");
-
 }
