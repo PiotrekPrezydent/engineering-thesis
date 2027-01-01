@@ -11,6 +11,9 @@ namespace Dara.Modules.Groups.Domain.AgentRuns.ExecutionPlans;
 // becomes the answer of the run after the last step, filled with the results by the server
 public class ExecutionPlan : Entity
 {
+    // the author reads every step before the decision
+    public const int MaxSteps = 50;
+
     public const int MaxAnswerTemplateLength = 2000;
 
     // a filled text keeps its letters, it is data for the client and the author, not html

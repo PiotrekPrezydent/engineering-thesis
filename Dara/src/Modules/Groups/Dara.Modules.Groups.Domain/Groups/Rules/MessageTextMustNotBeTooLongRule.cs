@@ -1,6 +1,6 @@
 namespace Dara.Modules.Groups.Domain.Groups.Rules;
 
-// a prompt goes to the model whole, on the key of the group owner; what the agent answers has no limit
+// a prompt goes to the model whole, on the key of the group owner; what the agent answers has a limit of its own
 public class MessageTextMustNotBeTooLongRule : IBusinessRule
 {
     public const int MaxLength = 4000;

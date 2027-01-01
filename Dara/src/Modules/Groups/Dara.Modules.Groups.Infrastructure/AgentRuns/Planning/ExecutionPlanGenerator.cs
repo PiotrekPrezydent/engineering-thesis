@@ -1,6 +1,7 @@
 using Dara.Modules.Groups.Application.AgentRuns.Planning;
 using Dara.Modules.Groups.Application.Ports;
 using Dara.Modules.Groups.Domain.AgentRuns;
+using Dara.Modules.Groups.Domain.AgentRuns.ExecutionPlans;
 using Dara.Modules.Groups.Domain.AgentRuns.ToolCalls;
 using Dara.Modules.Groups.Domain.Members.Tools;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
@@ -142,15 +143,21 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
                 if (lastError is not null)
                     return new PlanGenerationFailed($"the model left a call with an error: {Shorten(lastError)}", usage.Total);
 
-                // the handler decides about an empty text
-                if (calls.Count == 0)
-                    return new TextAnswered(response.Text, usage.Total);
+                // a part of an answer is not an answer, and a plan stays good without its template
+                var whyCut = WhyCut(response.FinishReason);
+                if (calls.Count > 0)
+                    return new PlanGenerated(calls.ToList(), usage.Total, whyCut is null ? AnswerTemplateOf(response.Text) : null);
 
-                return new PlanGenerated(calls.ToList(), usage.Total, AnswerTemplateOf(response.Text));
+                // the handler decides about an empty text
+                return whyCut is null ? new TextAnswered(response.Text, usage.Total) : new PlanGenerationFailed(whyCut, usage.Total);
             }
 
+            // before the calls are checked: each one is checked against all before it
+            if (calls.Count + requested.Count > ExecutionPlan.MaxSteps)
+                return new PlanGenerationFailed($"the model planned more than {ExecutionPlan.MaxSteps} steps", usage.Total);
+
             messages.AddRange(response.Messages);
-            messages.Add(new ChatMessage(ChatRole.Tool, Judge(requested, tools, functions, calls, out var problems)));
+            messages.Add(new ChatMessage(ChatRole.Tool, Judge(requested, tools, functions, calls, out var problems, cancellationToken)));
             usage.AddRejected(problems.Count);
             lastError = problems.FirstOrDefault();
         }
@@ -205,15 +212,21 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
     // every call of the response against the calls accepted before it and the calls before it in the response; one error rejects
     // the whole response, because the numbers of the later calls would move. The first problem is the one a failure reports
     private static List<AIContent> Judge(IReadOnlyList<FunctionCallContent> requested, IReadOnlyList<RunTool> tools,
-        IReadOnlyDictionary<string, PlanningToolFunction> functions, List<ToolCall> calls, out IReadOnlyList<string> problems)
+        IReadOnlyDictionary<string, PlanningToolFunction> functions, List<ToolCall> calls, out IReadOnlyList<string> problems,
+        CancellationToken cancellationToken)
     {
         var accepted = new List<ToolCall>();
         var errors = new List<string?>();
         foreach (var content in requested)
         {
+            // a pattern of a parameter may be slow, and a run has its time
+            cancellationToken.ThrowIfCancellationRequested();
+
+            // a call with errors still takes its place, so the numbers the model counted stay
             if (!functions.TryGetValue(content.Name, out var function))
             {
                 errors.Add($"{ErrorPrefix}{content.Name} is not a tool of this run, use only the tools you were given");
+                accepted.Add(new ToolCall(new ToolId(new InstallationId(Guid.Empty), content.Name), []));
                 continue;
             }
 
@@ -223,8 +236,6 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
                 ? [$"the arguments of {content.Name} are not a JSON object"]
                 : ToolCallRules.Check(tools, call, calls.Concat(accepted).ToList());
             errors.Add(broken.Count > 0 ? ErrorPrefix + string.Join("; ", broken) : null);
-
-            // a call with errors still takes its place, so the numbers the model counted stay
             accepted.Add(call);
         }
 
@@ -237,6 +248,15 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
         }
 
         return requested.Select((c, i) => (AIContent)new FunctionResultContent(c.CallId, errors[i] ?? RejectedWithOthers)).ToList();
+    }
+
+    // null when the model ended by itself
+    private static string? WhyCut(ChatFinishReason? reason)
+    {
+        if (reason == ChatFinishReason.Length)
+            return "the model reached its limit of tokens before the end of the answer";
+
+        return reason == ChatFinishReason.ContentFilter ? "the filter of the provider stopped the answer of the model" : null;
     }
 
     // the domain checks the references; an empty text is no template

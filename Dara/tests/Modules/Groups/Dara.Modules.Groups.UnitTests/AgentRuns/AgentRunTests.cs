@@ -2,6 +2,7 @@ using Dara.Modules.Groups.Domain.AgentRuns;
 using Dara.Modules.Groups.Domain.AgentRuns.Events;
 using Dara.Modules.Groups.Domain.AgentRuns.ExecutionPlans;
 using Dara.Modules.Groups.Domain.AgentRuns.Rules;
+using Dara.Modules.Groups.Domain.AgentRuns.ToolCalls;
 using Dara.Modules.Groups.Domain.GroupMessages;
 using Dara.Modules.Groups.Domain.Groups.Rules;
 using static Dara.Modules.Groups.UnitTests.AgentRuns.RunSamples;
@@ -133,6 +134,22 @@ public class AgentRunTests
     }
 
     [Fact]
+    public void AnswerThatIsTooLongIsCutAndSaysSo()
+    {
+        var longest = new string('a', AgentRun.MaxAnswerLength);
+
+        Assert.Equal(longest, AnswerTo(longest));
+        Assert.Equal(longest + AgentRun.CutAnswer, AnswerTo(longest + "b"));
+
+        string? AnswerTo(string text)
+        {
+            var run = _samples.Start();
+            run.Answer(text, TokenUsage.None, Now);
+            return Assert.IsType<AgentRunCompletedDomainEvent>(run.DomainEvents.Last()).Answer;
+        }
+    }
+
+    [Fact]
     public void PlanNumbersTheStepsInTheOrderOfTheModel()
     {
         var run = _samples.Start();
@@ -195,6 +212,19 @@ public class AgentRunTests
 
         AssertBroken<ExecutionPlanMustHaveCallsRule>(() => run.CreatePlan([], TokenUsage.None, Now));
         Assert.Equal(AgentRunStatus.PlanGenerating, run.Status);
+    }
+
+    // the author has to read every step before the approval
+    [Fact]
+    public void PlanHasAtMostFiftySteps()
+    {
+        var run = _samples.Start();
+        List<ToolCall> Pings(int count) => Enumerable.Range(0, count).Select(_ => _samples.Call("Network.Ping")).ToList();
+
+        AssertBroken<ExecutionPlanMustNotBeTooLongRule>(() => run.CreatePlan(Pings(51), TokenUsage.None, Now));
+        run.CreatePlan(Pings(50), TokenUsage.None, Now);
+
+        Assert.Equal(50, run.Plan!.Steps.Count);
     }
 
     [Fact]

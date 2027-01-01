@@ -37,6 +37,25 @@ public class ToolCallRulesTests
         Assert.Empty(Check(Call("Network.Ping")));
     }
 
+    // a filled text has the same limit, so a literal is no way around it
+    [Fact]
+    public void WrittenArgumentIsNoLongerThanAFilledOne()
+    {
+        var tooLong = Call("FileTools.SaveFile", ("path", "\"/a.txt\""), ("content", $"\"{new string('x', ResultTemplate.MaxFilledLength)}\""));
+
+        Assert.Equal([$"content must have at most {ResultTemplate.MaxFilledLength} characters"], Check(tooLong));
+    }
+
+    // that call has its own error
+    [Fact]
+    public void NothingIsSaidAboutTheResultOfAToolOutsideTheRun()
+    {
+        var unknown = new ToolCall(new ToolId(new InstallationId(Guid.NewGuid()), "Shell.Run"), []);
+
+        Assert.Empty(Check(Call("FileTools.SaveFile", ("path", "\"/a.txt\""), ("content", "\"{{result:1}}\"")), unknown));
+        Assert.Empty(Check(Call("FileTools.SaveFile", ("path", "\"/a.txt\""), ("content", "\"read: {{result:1}}\"")), unknown));
+    }
+
     [Fact]
     public void ToolOutsideTheRunIsTheOnlyProblem()
     {

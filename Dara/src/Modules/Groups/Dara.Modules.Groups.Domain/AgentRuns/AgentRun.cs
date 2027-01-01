@@ -15,6 +15,10 @@ public class AgentRun : Entity, IAggregateRoot
 {
     public const string GroupWasDeleted = "the group was deleted";
 
+    // every member of the group gets the answer as one message, and an own model server can send megabytes
+    public const int MaxAnswerLength = 16_000;
+    public const string CutAnswer = "... (the answer was longer)";
+
     private const string StoppedByGroupOwner = "the owner of the group stopped the run";
 
     public AgentRunId Id { get; private set; }
@@ -95,6 +99,7 @@ public class AgentRun : Entity, IAggregateRoot
     {
         CheckRule(new AgentRunMustBeInStatusRule(Status, "create the plan", AgentRunStatus.PlanGenerating));
         CheckRule(new ExecutionPlanMustHaveCallsRule(calls));
+        CheckRule(new ExecutionPlanMustNotBeTooLongRule(calls));
 
         // the same rules the model got answers from, the run does not trust infrastructure
         var tools = Group.GetTools();
@@ -115,7 +120,7 @@ public class AgentRun : Entity, IAggregateRoot
         CheckRule(new AgentRunMustBeInStatusRule(Status, "answer the prompt", AgentRunStatus.PlanGenerating));
 
         TokenUsage = TokenUsage.Add(usage);
-        Complete(text, now);
+        Complete(text.Length <= MaxAnswerLength ? text : text[..MaxAnswerLength] + CutAnswer, now);
     }
 
     // a failure is a state, not an exception, so the queue does not call the model again

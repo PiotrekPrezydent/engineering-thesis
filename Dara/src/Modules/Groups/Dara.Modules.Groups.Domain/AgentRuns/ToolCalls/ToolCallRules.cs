@@ -50,6 +50,10 @@ public static class ToolCallRules
 
         switch (source)
         {
+            case LiteralSource literal when literal.Json.Length > ResultTemplate.MaxFilledLength:
+                yield return $"{parameter.Name} must have at most {ResultTemplate.MaxFilledLength} characters";
+                break;
+
             case LiteralSource literal when ResultTemplate.ContainsReference(literal.Json):
                 yield return $"{parameter.Name}: {{{{result:N}}}} can be a whole argument or a part of a text argument, "
                              + "not a part of an object or an array";
@@ -61,8 +65,8 @@ public static class ToolCallRules
                 break;
 
             // a call without a result cannot be used, and its type must fit the parameter
-            case CallResultSource result when IsEarlier(result.CallNumber, earlier):
-                var type = ResultType(result.CallNumber, tools, earlier);
+            case CallResultSource result when ToolOf(result.CallNumber, tools, earlier) is { } tool:
+                var type = tool.Returns;
                 if (type is null)
                     yield return $"{parameter.Name} cannot take the result of call {result.CallNumber}, it returns nothing";
                 else if (!parameter.Type.Accepts(type))
@@ -75,7 +79,7 @@ public static class ToolCallRules
                 if (parameter.Type is not StringType)
                     yield return $"{parameter.Name} is not text, it cannot hold a text with results; give the whole value as {{{{result:N}}}}";
 
-                foreach (var number in template.Numbers.Where(n => IsEarlier(n, earlier) && ResultType(n, tools, earlier) is null))
+                foreach (var number in template.Numbers.Where(n => ToolOf(n, tools, earlier) is { Returns: null }))
                     yield return $"{parameter.Name} uses result {number}, but call {number} returns nothing";
                 break;
         }
@@ -86,11 +90,10 @@ public static class ToolCallRules
         return number >= 1 && number <= earlier.Count;
     }
 
-    // the return type of an accepted call, null for a call without a result
-    private static TypeDescriptor? ResultType(int number, IReadOnlyList<RunTool> tools, IReadOnlyList<ToolCall> earlier)
+    // null also for a call of a tool the run does not have: that call has its own error, and nothing is known about its result
+    private static RunTool? ToolOf(int number, IReadOnlyList<RunTool> tools, IReadOnlyList<ToolCall> earlier)
     {
-        var toolId = earlier[number - 1].ToolId;
-        return tools.FirstOrDefault(t => t.ToolId == toolId)?.Returns;
+        return IsEarlier(number, earlier) ? tools.FirstOrDefault(t => t.ToolId == earlier[number - 1].ToolId) : null;
     }
 
     // "count must be at most 10", "address.zip: must be a string", "paths[0]: must be a string"

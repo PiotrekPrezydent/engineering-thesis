@@ -91,8 +91,8 @@ public class ScriptedPlanningChatClient : IChatClient
         {
             ModelId = "scripted",
             // every round costs the same, so a test can count the rounds in the usage of a run
-            Usage = new UsageDetails { InputTokenCount = RoundInputTokens, OutputTokenCount = RoundOutputTokens },
-            FinishReason = round.Text is null ? ChatFinishReason.ToolCalls : ChatFinishReason.Stop
+            Usage = round.Usage ?? new UsageDetails { InputTokenCount = RoundInputTokens, OutputTokenCount = RoundOutputTokens },
+            FinishReason = round.FinishReason ?? (round.Text is null ? ChatFinishReason.ToolCalls : ChatFinishReason.Stop)
         };
     }
 

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Dara.Modules.Groups.Application.AgentRuns.Planning;
+using Dara.Modules.Groups.Domain.AgentRuns.ExecutionPlans;
 using Dara.Modules.Groups.Domain.AgentRuns.ToolCalls;
 using Dara.Modules.Groups.Domain.Types;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning;
@@ -242,6 +243,82 @@ public class ExecutionPlanGeneratorTests
         var failed = Assert.IsType<PlanGenerationFailed>(await GenerateAsync(generator));
 
         Assert.Contains("BobsPhone_Shell_Run", failed.Reason);
+    }
+
+    // the call the model can correct must not be refused because of the one it cannot
+    [Fact]
+    public async Task ResultOfAnUnknownToolIsNotAnotherError()
+    {
+        var (generator, model) = Create(
+            Calls(("BobsPhone_Shell_Run", "{}"), (NotifyAlias, """{"message":"{{result:1}}"}""")),
+            Text("done"));
+
+        await GenerateAsync(generator);
+
+        var answers = model.Client.Requests.Last().Messages
+            .SelectMany(m => m.Contents.OfType<FunctionResultContent>())
+            .Select(r => r.Result?.ToString())
+            .ToList();
+        Assert.Contains("is not a tool of this run", answers[0]);
+        Assert.Contains("because another call", answers[1]);
+    }
+
+    // the calls are checked against each other, so a model that sends thousands would also cost the server
+    [Fact]
+    public async Task PlanLongerThanTheLimitIsAFailure()
+    {
+        var calls = Enumerable.Repeat((GetLevelAlias, "{}"), ExecutionPlan.MaxSteps).ToArray();
+        var (generator, model) = Create(Calls(calls), Calls((GetLevelAlias, "{}")), Text("done"));
+
+        var failed = Assert.IsType<PlanGenerationFailed>(await GenerateAsync(generator));
+
+        Assert.Contains($"more than {ExecutionPlan.MaxSteps} steps", failed.Reason);
+        Assert.Equal(2, model.Client.Requests.Count);
+        Assert.IsType<PlanGenerated>(await GenerateAsync(Create(Calls(calls), Text("done")).Generator));
+    }
+
+    public static TheoryData<string, string> CutAnswers => new()
+    {
+        { ChatFinishReason.Length.Value, "limit of tokens" },
+        { ChatFinishReason.ContentFilter.Value, "filter" }
+    };
+
+    [Theory]
+    [MemberData(nameof(CutAnswers))]
+    public async Task PartOfAnAnswerIsAFailureWithTheReason(string finishReason, string reason)
+    {
+        var (generator, _) = Create(Text("The files are") with { FinishReason = new ChatFinishReason(finishReason) });
+
+        var failed = Assert.IsType<PlanGenerationFailed>(await GenerateAsync(generator));
+
+        Assert.Contains(reason, failed.Reason);
+        Assert.Equal((RoundInputTokens, RoundOutputTokens), (failed.Usage.InputTokens, failed.Usage.OutputTokens));
+    }
+
+    [Theory]
+    [MemberData(nameof(CutAnswers))]
+    public async Task PlanLosesOnlyTheAnswerThatWasCut(string finishReason, string _)
+    {
+        var (generator, _) = Create(Calls((GetLevelAlias, "{}")), Text("The level is") with { FinishReason = new ChatFinishReason(finishReason) });
+
+        var generated = Assert.IsType<PlanGenerated>(await GenerateAsync(generator));
+
+        Assert.Single(generated.Calls);
+        Assert.Null(generated.AnswerTemplate);
+    }
+
+    // the sum of the account goes into a column of 64 bits
+    [Fact]
+    public async Task TokensAnOwnServerMadeUpDoNotBreakTheUsage()
+    {
+        var (generator, _) = Create(
+            Calls((GetLevelAlias, "{}")) with { Usage = new UsageDetails { InputTokenCount = long.MaxValue, OutputTokenCount = -5 } },
+            Calls((GetLevelAlias, "{}")) with { Usage = new UsageDetails { InputTokenCount = long.MaxValue, OutputTokenCount = 7 } },
+            Text("done"));
+
+        var generated = Assert.IsType<PlanGenerated>(await GenerateAsync(generator));
+
+        Assert.Equal((200_000_000 + RoundInputTokens, 7 + RoundOutputTokens), (generated.Usage.InputTokens, generated.Usage.OutputTokens));
     }
 
     [Fact]

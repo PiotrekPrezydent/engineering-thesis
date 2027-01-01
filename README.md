@@ -133,7 +133,8 @@ flowchart TB
 - Agent nie pamięta poprzednich poleceń: każde jest planowane osobno.
 - Tekst odczytany z jednego urządzenia może trafić do argumentu na innym. Zatwierdzenie planu nie sprawdza tej treści.
 - Serwer pyta modele najwyżej o dwa plany naraz, wspólnie dla wszystkich kont
-  (`Modules:Groups:Messaging:ConcurrencyLimits`), więc wolny model jednego konta wydłuża czekanie pozostałym.
+  (`Modules:Groups:Messaging:ConcurrencyLimits`), a o plany jednego konta po kolei. Dwa konta z wolnym modelem wydłużają
+  więc czekanie pozostałym. Plan ma najwyżej 50 kroków.
 - Agent potrzebuje modelu językowego: klucza dostawcy (Google Gemini albo OpenAI) lub własnego serwera zgodnego z API
   OpenAI. Bez klucza reszta systemu działa, a przebieg agenta kończy się komunikatem o jego braku. Własny serwer modelu
   albo wtyczek pod adresem prywatnym (`localhost`, sieć domowa) administrator dopisuje do
