@@ -119,18 +119,14 @@ else
 }
 
 @code {
-    // the names of the modules for the pages of their resources and for the subjects; the contracts carry none
-    private const string UserType = "user";
-    private const string ClientType = "client";
-
     private static readonly Dictionary<string, string> ResourcePages = new()
     {
-        ["group"] = "/my/groups/",
-        ["agent_run"] = "/my/runs/",
-        ["plugin"] = "/my/plugins/",
-        ["storage_server"] = "/my/storage/",
-        [UserType] = "/my/users/",
-        [ClientType] = "/my/clients/"
+        [AccessResources.Group] = "/my/groups/",
+        [AccessResources.AgentRun] = "/my/runs/",
+        [AccessResources.Plugin] = "/my/plugins/",
+        [AccessResources.StorageServer] = "/my/storage/",
+        [AccessResources.User] = "/my/users/",
+        [AccessResources.Client] = "/my/clients/"
     };
 
     private List<AccessResourceResponse> schema = [];
@@ -203,15 +199,15 @@ else
 
     // the api grants a relation only when the resource has the permission grant_<resource>_<relation>
     private static List<string> Grantable(AccessResourceResponse resource) => resource.Relations
-        .Where(r => resource.Permissions.Any(p => p.Name == $"grant_{resource.Type}_{r.Name}"))
+        .Where(r => resource.Permissions.Any(p => p.Name == GrantPermissions.Of(resource.Type, r.Name)))
         .Select(r => r.Name)
         .ToList();
 
     private string SubjectText(RelationTupleResponse relation)
     {
-        if (relation.SubjectType == UserType && relation.SubjectId == Account.Current?.UserId)
+        if (relation.SubjectType == AccessResources.User && relation.SubjectId == Account.Current?.UserId)
             return "your account";
-        if (relation.SubjectType == ClientType && relation.SubjectId == Account.MainClient?.ClientId)
+        if (relation.SubjectType == AccessResources.Client && relation.SubjectId == Account.MainClient?.ClientId)
             return "the main client";
         var subject = $"{Words(relation.SubjectType)} {NameOf(relation.SubjectId)}".TrimEnd();
         return relation.SubjectRelation is null ? subject : $"{Words(relation.SubjectRelation)} of {subject}";

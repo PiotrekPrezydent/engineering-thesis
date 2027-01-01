@@ -1,4 +1,5 @@
 using Dara.Contracts.Authorization.Responses;
+using Dara.Contracts.Authorization.Values;
 
 namespace Dara.Clients.Cli.Output;
 
@@ -52,7 +53,7 @@ public sealed class AuthorizationPrinter(ConsoleOutput output)
 
     private static bool IsGrantable(AccessResourceResponse resource, string relation)
     {
-        var grant = $"grant_{resource.Type}_{relation}";
+        var grant = GrantPermissions.Of(resource.Type, relation);
         return resource.Permissions.Any(p => p.Name == grant);
     }
 }

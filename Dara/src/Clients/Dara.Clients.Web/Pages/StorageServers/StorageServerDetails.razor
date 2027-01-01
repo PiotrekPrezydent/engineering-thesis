@@ -73,7 +73,7 @@ else
         }
     </Card>
 
-    @if (Allowed(ChangeStorageServer))
+    @if (Allowed(StorageServerPermissions.Change))
     {
         <Section Title="Scan for plugins" Description="Adds the plugin files somebody put on the server itself. It runs in the background, the result shows here when it ends."
                  SaveLabel="Scan for plugins" OnSave="ScanAsync" OnReload="LoadScanAsync">
@@ -104,10 +104,10 @@ else
         </Section>
     }
 
-    <SharingPanel ResourceType="@StorageServerResource" ResourceId="ServerId"
+    <SharingPanel ResourceType="@AccessResources.StorageServer" ResourceId="ServerId"
                   Description="Accounts with the reader relation may see this server and the plugins on it." />
 
-    @if (Allowed(RemoveStorageServer) && !server.IsDefault)
+    @if (Allowed(StorageServerPermissions.Remove) && !server.IsDefault)
     {
         <Section @ref="removeSection" Title="Remove server" Description="A server with plugins on it cannot be removed. Remove its plugins first." OnReload="LoadServerAsync">
             <div>
@@ -120,13 +120,7 @@ else
 @code {
     [Parameter] public Guid ServerId { get; set; }
 
-    // the names of the module (PluginsAuth); the contracts carry no constants for them
-    private const string StorageServerResource = "storage_server";
-    private const string ChangeStorageServer = "change_storage_server";
-    private const string RemoveStorageServer = "remove_storage_server";
-    private const string StorePlugin = "store_plugin";
-
-    private static readonly string[] Checked = [ChangeStorageServer, RemoveStorageServer, StorePlugin];
+    private static readonly string[] Checked = [StorageServerPermissions.Change, StorageServerPermissions.Remove, StorageServerPermissions.StorePlugin];
     private static readonly TimeSpan RelationsDelay = TimeSpan.FromSeconds(1);
 
     private StorageServerResponse? server;
@@ -157,7 +151,7 @@ else
     private bool Described => plugins.Any(p => !string.IsNullOrWhiteSpace(p.Description));
 
     // a plugin without a server goes to the default one, so anybody may upload there
-    private bool CanUpload => server is not null && (server.IsDefault || Allowed(StorePlugin));
+    private bool CanUpload => server is not null && (server.IsDefault || Allowed(StorageServerPermissions.StorePlugin));
 
     protected override void OnInitialized()
     {
@@ -184,7 +178,7 @@ else
 
     private void OnAccessChanged(AccessChangedNotification signal)
     {
-        if (signal.ResourceType == StorageServerResource && signal.ResourceId == ServerId)
+        if (signal.ResourceType == AccessResources.StorageServer && signal.ResourceId == ServerId)
             Reload(LoadAsync);
     }
 
@@ -227,7 +221,7 @@ else
     private async Task LoadAllowedAsync()
     {
         var read = ++allowedReads;
-        var result = await Access.GetAllowedAsync(StorageServerResource, Checked, ServerId);
+        var result = await Access.GetAllowedAsync(AccessResources.StorageServer, Checked, ServerId);
         if (read != allowedReads)
             return;
 
@@ -236,7 +230,7 @@ else
             return;
 
         allowed = result.Value!;
-        if (Allowed(ChangeStorageServer))
+        if (Allowed(StorageServerPermissions.Change))
             await LoadScanAsync();
     }
 

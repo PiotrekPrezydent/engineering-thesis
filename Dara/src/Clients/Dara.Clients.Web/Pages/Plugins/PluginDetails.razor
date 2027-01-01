@@ -35,7 +35,7 @@ else
         <p class="notice">This plugin was removed. Clients uninstall it and it is read only.</p>
     }
 
-    @if (Can(ChangePlugin))
+    @if (Can(PluginPermissions.Change))
     {
         <Section Title="Details" Description="The name and the description people see; the model reads the documentation of the methods."
                  OnSave="SaveDetailsAsync" OnReload="LoadPluginAsync">
@@ -77,7 +77,7 @@ else
         </table>
     </Card>
 
-    @if (Can(PublishPluginRelease))
+    @if (Can(PluginPermissions.PublishRelease))
     {
         <UploadBox Title="Upload a release" PluginId="PluginId" ButtonText="Upload release" SuccessText="Release uploaded."
                    Description="A new .dll of this plugin. It gets a copy of the current documentation without the methods it no longer has. Clients of your account update to it at once, others when they agree."
@@ -143,11 +143,11 @@ else
 
     @if (!plugin.IsRemoved)
     {
-        <SharingPanel ResourceType="@PluginResource" ResourceId="PluginId"
+        <SharingPanel ResourceType="@AccessResources.Plugin" ResourceId="PluginId"
                       Description="Accounts with the reader relation may see this plugin and install it on their clients." />
     }
 
-    @if (Can(RemovePlugin))
+    @if (Can(PluginPermissions.Remove))
     {
         <Section @ref="removeSection" Title="Remove plugin" Description="The clients that have it uninstall it. The plugin stays read only." OnReload="LoadPluginAsync">
             <div>
@@ -160,14 +160,7 @@ else
 @code {
     [Parameter] public Guid PluginId { get; set; }
 
-    // the names of the module (PluginsAuth); the contracts carry no constants for them
-    private const string PluginResource = "plugin";
-    private const string ChangePlugin = "change_plugin";
-    private const string ChangePluginDocumentation = "change_plugin_documentation";
-    private const string PublishPluginRelease = "publish_plugin_release";
-    private const string RemovePlugin = "remove_plugin";
-
-    private static readonly string[] Checked = [ChangePlugin, ChangePluginDocumentation, PublishPluginRelease, RemovePlugin];
+    private static readonly string[] Checked = [PluginPermissions.Change, PluginPermissions.ChangeDocumentation, PluginPermissions.PublishRelease, PluginPermissions.Remove];
 
     private PluginDetailsResponse? plugin;
     private HashSet<string> allowed = [];
@@ -189,7 +182,7 @@ else
 
     // a removed plugin is read only, whatever the relations say
     private bool Can(string permission) => plugin is { IsRemoved: false } && allowed.Contains(permission);
-    private bool CanDocument => Can(ChangePluginDocumentation);
+    private bool CanDocument => Can(PluginPermissions.ChangeDocumentation);
 
     private string Subtitle
     {
@@ -225,7 +218,7 @@ else
 
     private void OnAccessChanged(AccessChangedNotification signal)
     {
-        if (signal.ResourceType == PluginResource && signal.ResourceId == PluginId)
+        if (signal.ResourceType == AccessResources.Plugin && signal.ResourceId == PluginId)
             Reload(LoadAsync);
     }
 
@@ -252,7 +245,7 @@ else
     private async Task LoadAllowedAsync()
     {
         var read = ++allowedReads;
-        var result = await Access.GetAllowedAsync(PluginResource, Checked, PluginId);
+        var result = await Access.GetAllowedAsync(AccessResources.Plugin, Checked, PluginId);
         if (read != allowedReads)
             return;
 

@@ -69,10 +69,6 @@ else
     // the filter of the list, also given by the page of a storage server
     [SupplyParameterFromQuery(Name = "server")] public Guid? Server { get; set; }
 
-    // the name of the module; the contracts carry no constants for it
-    private const string StorageServerResource = "storage_server";
-    private const string StorePlugin = "store_plugin";
-
     private List<StorageServerResponse> servers = [];
     // the default server (an upload without a server) and the servers the account may store plugins on
     private List<StorageServerResponse> uploadServers = [];
@@ -110,7 +106,7 @@ else
 
         servers = (result.Value ?? []).OrderByDescending(s => s.IsDefault).ThenBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         var others = servers.Where(s => !s.IsDefault).ToList();
-        var checks = await Task.WhenAll(others.Select(s => Access.CheckAsync(StorageServerResource, StorePlugin, s.Id)));
+        var checks = await Task.WhenAll(others.Select(s => Access.CheckAsync(AccessResources.StorageServer, StorageServerPermissions.StorePlugin, s.Id)));
         if (read != serverReads)
             return;
         var allowed = others.Where((_, i) => checks[i].Value?.Allowed == true).ToHashSet();
