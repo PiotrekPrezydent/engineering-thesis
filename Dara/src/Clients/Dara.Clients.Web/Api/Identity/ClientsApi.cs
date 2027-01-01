@@ -29,7 +29,7 @@ public sealed class ClientsApi(PanelHttp http)
     public Task<ApiResult> RenameAsync(Guid clientId, string name, CancellationToken cancellation = default)
         => http.PatchAsync(ClientRoutes.Client(clientId), new RenameClientRequest(name), cancellation);
 
-    // 409 main_client for the main client of the account
+    // 403 for the main client of the account
     public Task<ApiResult> RevokeAsync(Guid clientId, CancellationToken cancellation = default)
         => http.PostAsync(ClientRoutes.Revoke(clientId), null, cancellation);
 
@@ -37,7 +37,7 @@ public sealed class ClientsApi(PanelHttp http)
     public Task<ApiResult<ClientCodeResponse>> CreateRegistrationCodeAsync(CancellationToken cancellation = default)
         => http.PostAsync<ClientCodeResponse>(ClientRoutes.RegistrationCodes, null, cancellation);
 
-    // a code for a new copy of the app of an existing client; 409 client_revoked
+    // a code for a new copy of the app of an existing client
     public Task<ApiResult<ClientCodeResponse>> IssueLoginCodeAsync(Guid clientId, CancellationToken cancellation = default)
         => http.PostAsync<ClientCodeResponse>(ClientRoutes.LoginCodes(clientId), null, cancellation);
 }

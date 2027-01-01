@@ -12,7 +12,8 @@ namespace Dara.Clients.Sdk.Session;
 // with a login code; the refresh token goes to the state store after every sign-in and every refresh, so a restart goes
 // on with the session without a new code. Only a final refusal of the server ends the session; a network error, a failing
 // server, a refusal for now (a parallel change, too many requests) or an answer that is not of dara keeps it for the next
-// try. The refresh token only goes to the server that gave it
+// try. When the answer of a refresh got lost, the server takes the old token only for 2 more minutes: a next try after them
+// ends the session. The refresh token only goes to the server that gave it
 public sealed class ClientSession
 {
     // a token that expires sooner is refreshed before it is given out

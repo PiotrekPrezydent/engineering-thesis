@@ -29,16 +29,18 @@ Content-Type: application/json
 { "code": "{{code}}", "kind": "PluginHost", "clientDeviceType": "Phone", "name": "Bob-Phone-2" }
 
 ### the panel issues a login code for an existing client (a copy of the app on another computer); the main client gets
-### none (409 main_client)
+### none (403 forbidden)
 POST {{host}}/clients/{{clientId}}/login-codes
 
-### the existing client signs in with the login code; a wrong code: 401 invalid_login_code, a revoked client: 409
+### the existing client signs in with the login code; a wrong or used code and one of a revoked client:
+### 401 invalid_login_code
 POST {{host}}/auth/client/login
 Content-Type: application/json
 
 { "code": "{{code}}" }
 
-### refresh the client tokens: the old refresh token is used up, a second use is 401 refresh_reused and ends the session
+### refresh the client tokens: the old refresh token is used up. It works once more within 2 minutes, for a client that never
+### got the answer; any later use is 401 refresh_reused and ends the session
 POST {{host}}/auth/refresh
 Content-Type: application/json
 

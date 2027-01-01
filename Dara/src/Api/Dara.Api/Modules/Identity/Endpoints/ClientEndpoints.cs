@@ -73,14 +73,14 @@ public static class ClientEndpoints
         return TypedResults.Ok(client.ToResponse(connections));
     }
 
-    // the main client keeps its name (409 main_client); the members of the groups get the new name from the event
+    // nobody may rename the main client (403); the members of the groups get the new name from the event
     private static async Task<NoContent> RenameClientAsync(Guid clientId, RenameClientRequest request, ActingClient acting, IIdentityModule identity)
     {
         await identity.ExecuteCommandAsync(new RenameClientCommand(acting.UserId, clientId, request.Name));
         return TypedResults.NoContent();
     }
 
-    // final; the main client cannot be revoked (409 main_client). Its token is refused and its hub connections are closed
+    // final; nobody may revoke the main client (403). The token is refused and its hub connections are closed
     // before the answer; ClientRevokedHubHandler repeats both after the event and tells the other clients
     private static async Task<NoContent> RevokeClientAsync(Guid clientId, ActingClient acting, IIdentityModule identity,
         RevokedClientsRegistry revokedClients, ClientConnections connections)
@@ -100,7 +100,7 @@ public static class ClientEndpoints
         return TypedResults.Ok(code.ToResponse());
     }
 
-    // a code for a new copy of the app of an existing client, shown once; the main client gets none (409 main_client)
+    // a code for a new copy of the app of an existing client, shown once; nobody may ask for one of the main client (403)
     private static async Task<Ok<ClientCodeResponse>> IssueLoginCodeAsync(Guid clientId, ActingClient acting, IIdentityModule identity)
     {
         var code = await identity.ExecuteCommandAsync<IssueClientLoginCodeCommand, ClientCode>(

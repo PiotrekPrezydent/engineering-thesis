@@ -18,14 +18,14 @@ Authorization: Bearer {{accessToken}}
 ### one client of the account; a client of another account, a revoked one and an unknown id are the same 404
 GET {{host}}/clients/{{clientId}}
 
-### rename; the main client keeps its name (409 main_client)
+### rename; the main client keeps its name (403 forbidden)
 PATCH {{host}}/clients/{{clientId}}
 Content-Type: application/json
 
 { "name": "Bob-Phone-2" }
 
 ### revoke the client for good: no login code, refresh and access token refused, its hub connections closed; the main
-### client cannot be revoked (409 main_client). Check of the host: revoke a client with an open hub connection (the SDK
+### client cannot be revoked (403 forbidden). Check of the host: revoke a client with an open hub connection (the SDK
 ### or the CLI): the connection drops at once (Abort() outside the hub) and its token gets 401 before it expires
 POST {{host}}/clients/{{clientId}}/revoke
 
