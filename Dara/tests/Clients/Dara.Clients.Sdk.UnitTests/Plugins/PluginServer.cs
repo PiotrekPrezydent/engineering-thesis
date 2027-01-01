@@ -29,6 +29,7 @@ internal sealed class PluginServer : HttpMessageHandler
     private readonly Guid _releaseId = Guid.NewGuid();
     private readonly ConcurrentQueue<(string Path, HttpStatusCode Status)> _refusals = new();
     private readonly ConcurrentDictionary<Guid, AssignedToolCallResponse> _calls = new();
+    private (TaskCompletionSource Came, Task Release)? _hold;
     private bool _isConfirmed;
 
     public Guid InstallationId { get; } = Guid.NewGuid();
@@ -41,6 +42,14 @@ internal sealed class PluginServer : HttpMessageHandler
 
     // the next request of this path is refused
     public void RefuseOnce(string path, HttpStatusCode status = HttpStatusCode.InternalServerError) => _refusals.Enqueue((path, status));
+
+    // the next list of the calls is made, but waits for the release; the task ends when the list is made
+    public Task HoldCallsOnce(Task release)
+    {
+        var came = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _hold = (came, release);
+        return came.Task;
+    }
 
     public Guid Assign(string methodKey = MethodKey)
     {
@@ -74,7 +83,17 @@ internal sealed class PluginServer : HttpMessageHandler
         if (path == PluginFileRoutes.File(hash))
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(File) };
         if (path == ToolCallRoutes.Assigned)
-            return Json(new ListResponse<AssignedToolCallResponse>([.. _calls.Values]));
+        {
+            var assigned = Json(new ListResponse<AssignedToolCallResponse>([.. _calls.Values]));
+            if (_hold is { } hold)
+            {
+                _hold = null;
+                hold.Came.SetResult();
+                await hold.Release.WaitAsync(cancellationToken);
+            }
+
+            return assigned;
+        }
 
         if (path == InstallationRoutes.Confirm(InstallationId))
             _isConfirmed = true;

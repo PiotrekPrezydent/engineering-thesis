@@ -59,6 +59,21 @@ public sealed class ToolCallRunnerTests : IAsyncDisposable
         Assert.True((await ResultAsync(toolCallId)).Succeeded);
     }
 
+    // the connection holds, so nothing else asks for the calls
+    [Fact]
+    public async Task CallsThatCouldNotBeReadAreReadAgain()
+    {
+        var toolCallId = _server.Assign();
+        _server.RefuseOnce(ToolCallRoutes.Assigned);
+        var calls = await StartAsync(new StubExecutor());
+        await calls.WhenIdleAsync(Token);
+        Assert.Empty(_server.Results);
+
+        _clock.Advance(TimeSpan.FromSeconds(5));
+
+        Assert.True((await ResultAsync(toolCallId)).Succeeded);
+    }
+
     [Fact]
     public async Task CallOfAMethodThePluginDoesNotHaveIsRejected()
     {
@@ -123,6 +138,36 @@ public sealed class ToolCallRunnerTests : IAsyncDisposable
         Assert.Equal(1, started);
     }
 
+    // the list of the calls is already on its way when the session ends: the running call must not start again and the new
+    // one waits for the next session
+    [Fact]
+    public async Task ReadingOfASessionThatIsOverStartsNoCall()
+    {
+        var running = _server.Assign();
+        var started = 0;
+        var calls = await StartAsync(new StubExecutor
+        {
+            Method = cancellationToken => Interlocked.Increment(ref started) == 1 ? UntilCancelledAsync(cancellationToken) : Task.FromResult<string?>("2")
+        });
+        await Eventually.WaitUntilAsync(() => started == 1, "the start of the method");
+        var waiting = _server.Assign();
+        var release = new TaskCompletionSource();
+        var read = _server.HoldCallsOnce(release.Task);
+        calls.RequestFetch();
+        await read.WaitAsync(Eventually.Timeout, Token);
+
+        calls.InterruptAll();
+        release.SetResult();
+        await calls.WhenIdleAsync(Token);
+        Assert.Equal(1, started);
+        Assert.Empty(_server.Results);
+        calls.RequestFetch();
+
+        Assert.False((await ResultAsync(running)).Succeeded);
+        Assert.Equal("2", (await ResultAsync(waiting)).ResultJson);
+        Assert.Equal(2, started);
+    }
+
     [Fact]
     public async Task CallWhoseAnswerCameWithoutASessionDoesNotRunAgainAfterARestart()
     {
@@ -175,7 +220,7 @@ public sealed class ToolCallRunnerTests : IAsyncDisposable
         var plugins = new PluginRuntime(api, new PluginFileStore(_folder.Path), PluginExecutionMode.InProcess, (_, _) => executor, _ => { },
             _clock, NullLogger<PluginRuntime>.Instance);
         var calls = new ToolCallRunner(plugins, api, new ToolCallJournal(_folder.Path), timeout ?? Eventually.Timeout,
-            e => { if (e is ToolCallEnded ended) _ended.Enqueue(ended); }, NullLogger<ToolCallRunner>.Instance);
+            e => { if (e is ToolCallEnded ended) _ended.Enqueue(ended); }, _clock, NullLogger<ToolCallRunner>.Instance);
         _clients.AddRange([calls, plugins]);
         return (plugins, calls);
     }
