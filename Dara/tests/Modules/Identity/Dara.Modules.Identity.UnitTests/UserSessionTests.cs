@@ -97,17 +97,22 @@ public class UserSessionTests
         Assert.True(session.IsEnded);
     }
 
-    // a new code signed in another copy of the app: the used token of the earlier one gets nothing within its grace
-    [Fact]
-    public void SignInEndsTheGraceOfAUsedToken()
+    // a new code signed in another copy of the app: a used token of the earlier one gets nothing, also within its grace,
+    // and does not end the session of the new copy
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3600)]
+    public void UsedTokenOfTheEarlierCopyLeavesTheNewSignInAlone(int secondsLater)
     {
         var session = Start("t1", Now);
         session.Refresh("t1", "t2", Now, Lifetime, Grace);
-
         session.SignIn("t3", Now, Lifetime);
+        var later = Now.AddSeconds(secondsLater);
 
-        Assert.Equal(RefreshOutcome.Reused, session.Refresh("t1", "t4", Now, Lifetime, Grace));
-        Assert.DoesNotContain(session.Tokens, t => t.TokenHash == "t4");
+        Assert.Equal(RefreshOutcome.Revoked, session.Refresh("t1", "x", later, Lifetime, Grace));
+
+        Assert.False(session.IsEnded);
+        Assert.Equal(RefreshOutcome.Refreshed, session.Refresh("t3", "t4", later, Lifetime, Grace));
     }
 
     // every new token gets the full lifetime, so the session lives 30 days from the last refresh
@@ -145,7 +150,7 @@ public class UserSessionTests
         Assert.False(session.IsEnded);
     }
 
-    // the active token and the newest used ones stay; a very old token is Invalid, not Reused
+    // a used token stays known until it expires, however many came after it
     [Fact]
     public void ManyRefreshesDoNotHideACopiedToken()
     {

@@ -60,7 +60,7 @@ public class UserSession : Entity, IAggregateRoot
     {
         CheckRule(new ClientMustNotBeRevokedRule(IsRevoked));
 
-        RevokeActiveTokens(now);
+        RevokeTokens(now);
         EndedAt = null;
         SignedInAt = now;
         IssueToken(tokenHash, now, lifetime);
@@ -125,11 +125,12 @@ public class UserSession : Entity, IAggregateRoot
         _tokens.Add(RefreshToken.Create(tokenHash, now, lifetime));
     }
 
-    // a sign-out, a revocation and a new sign-in also end the grace, so no earlier token comes back after them
-    private void RevokeActiveTokens(DateTime now)
+    // the used ones too: an earlier token that comes back after a sign-out or a new sign-in gets nothing, and it says
+    // nothing about the tokens given since then, so it must not end them
+    private void RevokeTokens(DateTime now)
     {
         EndGraceOfTokens();
-        foreach (var token in _tokens.Where(t => t.ConsumedAt == null && t.RevokedAt == null))
+        foreach (var token in _tokens)
             token.Revoke(now);
     }
 
@@ -141,7 +142,7 @@ public class UserSession : Entity, IAggregateRoot
 
     private void End(DateTime now)
     {
-        RevokeActiveTokens(now);
+        RevokeTokens(now);
         EndedAt = now;
     }
 }
