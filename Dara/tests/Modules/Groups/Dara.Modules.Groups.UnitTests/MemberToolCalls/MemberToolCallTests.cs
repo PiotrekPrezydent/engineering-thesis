@@ -1,10 +1,7 @@
-using Dara.Modules.Groups.Domain.AgentRuns;
-using Dara.Modules.Groups.Domain.Groups;
 using Dara.Modules.Groups.Domain.Members;
-using Dara.Modules.Groups.Domain.Members.Tools;
 using Dara.Modules.Groups.Domain.MemberToolCalls;
 using Dara.Modules.Groups.Domain.MemberToolCalls.Rules;
-using static Dara.Modules.Groups.UnitTests.GroupsSamples;
+using Dara.Modules.Groups.UnitTests.AgentRuns;
 using static Dara.Testing.BusinessRuleAssert;
 using static Dara.Testing.TestTime;
 
@@ -16,10 +13,14 @@ public class MemberToolCallTests
     private const int MaxResultBytes = 262144;
     private const int MaxReasonLength = 2000;
 
-    private static readonly MemberId Phone = new(Guid.NewGuid());
+    private readonly RunSamples _samples = new();
 
-    private static MemberToolCall NewCall() => MemberToolCall.Request(new MemberToolCallId(Guid.NewGuid()), new GroupId(Guid.NewGuid()), Phone, new AgentRunId(Guid.NewGuid()),
-        new CalledTool(new InstallationId(Guid.NewGuid()), "FileTools.ReadFile", Text), [], Now);
+    private MemberId Phone => _samples.PhoneClient.Id;
+
+    private MemberToolCall NewCall()
+    {
+        return RunSamples.Request(_samples.ApprovedRun(_samples.Call("FileTools.ReadFile", ("path", "\"/notes.txt\""))), 1)!;
+    }
 
     // json text of that many bytes with the quotes
     private static string ResultOf(int bytes) => $"\"{new string('a', bytes - 2)}\"";

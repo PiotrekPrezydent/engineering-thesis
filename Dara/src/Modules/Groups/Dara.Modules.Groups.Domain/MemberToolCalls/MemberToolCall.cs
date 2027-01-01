@@ -58,8 +58,8 @@ public class MemberToolCall : Entity, IAggregateRoot
         AddDomainEvent(new MemberToolCallRequestedDomainEvent(Id, GroupId, MemberId, AgentRunId));
     }
 
-    // the id comes from the plan, so a repeated command cannot make a second call
-    public static MemberToolCall Request(MemberToolCallId id, GroupId groupId, MemberId memberId, AgentRunId agentRunId, CalledTool tool,
+    // only a run requests a call; the id comes from the plan, so a repeated command cannot make a second one
+    internal static MemberToolCall Request(MemberToolCallId id, GroupId groupId, MemberId memberId, AgentRunId agentRunId, CalledTool tool,
         IReadOnlyList<ResolvedArgument> arguments, DateTime now)
     {
         return new MemberToolCall(id, groupId, memberId, agentRunId, tool, arguments, now);
