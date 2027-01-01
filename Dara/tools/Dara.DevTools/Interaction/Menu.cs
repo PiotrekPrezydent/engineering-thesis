@@ -1,8 +1,7 @@
 namespace Dara.DevTools.Interaction;
 
-// a numbered menu shown until the user leaves it (0, or q in the main menu); the items are read again on every round,
-// so lists that change (the processes) stay current. A failing action is printed, its message through redact, and
-// the menu goes on
+// a menu shown until the user leaves it; the items are read again on every round, so lists that change (the processes)
+// stay current. A failing action is printed, its message through redact, and the menu goes on
 public sealed class Menu
 {
     private readonly string _title;
@@ -22,46 +21,34 @@ public sealed class Menu
 
     public async Task RunAsync()
     {
-        var leave = _isMain ? "q" : Prompt.Back;
+        var selected = 0;
         while (true)
         {
             var items = _items();
-            _prompt.Say("");
-            _prompt.Say(_title);
-            for (var i = 0; i < items.Count; i++)
-                _prompt.Say($"  {i + 1}. {items[i].Label} ({items[i].Command})");
-            _prompt.Say(_isMain ? "  q. quit" : $"  {Prompt.Back}. back");
-
-            var read = _prompt.ReadLine("Type a number or a command");
-            if (read is null || read.Equals(leave, StringComparison.OrdinalIgnoreCase))
+            var list = new ChoiceList<MenuItem>(_title, items)
+            {
+                Hidden = items.SelectMany(i => i.Items).ToList(),
+                IsMain = _isMain,
+                Selected = selected
+            };
+            if (!_prompt.TryPick(list, out var item))
                 return;
 
-            if (read.Length == 0)
-                continue;
-
-            var item = Find(items, read);
-            if (item is null)
-            {
-                _prompt.Say($"no command {read}");
-                continue;
-            }
-
+            // a typed command of a submenu leaves the row where it is
+            selected = items.Contains(item) ? items.ToList().IndexOf(item) : selected;
+            _prompt.Begin(item.Label);
             try
             {
-                await item.Action();
+                await (item.Items.Count > 0 ? new Menu(item.Label, _prompt, () => item.Items, redact: _redact).RunAsync() : item.Action());
             }
             catch (Exception e)
             {
-                _prompt.Say(_redact($"{item.Command} failed: {e.GetType().Name}: {e.Message}"));
+                _prompt.Say(_redact($"x {item.Label}: {e.GetType().Name}: {e.Message}"));
+            }
+            finally
+            {
+                _prompt.End();
             }
         }
-    }
-
-    public static MenuItem? Find(IReadOnlyList<MenuItem> items, string read)
-    {
-        if (int.TryParse(read, out var number))
-            return number >= 1 && number <= items.Count ? items[number - 1] : null;
-
-        return items.FirstOrDefault(i => i.Command.Equals(read, StringComparison.OrdinalIgnoreCase));
     }
 }

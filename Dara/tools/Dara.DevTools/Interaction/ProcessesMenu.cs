@@ -10,27 +10,34 @@ public sealed class ProcessesMenu
 {
     private const int LogLines = 40;
 
+    private const string Restart = "Restart";
+    private const string Stop = "Stop";
+    private const string StartAgain = "Start again";
+    private const string ShowLog = "Show log";
+
     private readonly PartContext _context;
+    private readonly PartStates _states;
 
     public ProcessesMenu(PartContext context)
     {
         _context = context;
+        _states = new PartStates(context);
     }
 
     public async Task RunAsync()
     {
-        await new Menu("Processes", _context.Prompt, Items, redact: _context.Redact).RunAsync();
+        await new Menu("Running parts", _context.Prompt, Items, redact: _context.Redact).RunAsync();
     }
 
-    private IReadOnlyList<MenuItem> Items()
+    public IReadOnlyList<MenuItem> Items()
     {
         var supervisor = _context.Supervisor;
         supervisor.TryRefresh();
         return
         [
-            .. supervisor.Entries.Select(e => new MenuItem(e.Part, Describe(e), () => PartAsync(e))),
-            new MenuItem("stop-all", "Stop every part", () => supervisor.DownAsync(null)),
-            new MenuItem("clear", "Forget the parts that have ended", () =>
+            .. supervisor.Entries.Select(e => new MenuItem(e.Part, PartStates.NameOf(e.Part), () => PartAsync(e)) { State = () => _states.Of(supervisor.Entry(e.Part) ?? e) }),
+            new MenuItem("stop-all", "Stop all parts", () => supervisor.DownAsync(null)) { StartsGroup = true },
+            new MenuItem("clear", "Clear stopped parts", () =>
             {
                 supervisor.ClearEnded();
                 return Task.CompletedTask;
@@ -38,32 +45,25 @@ public sealed class ProcessesMenu
         ];
     }
 
-    private string Describe(RunStateEntry entry)
-    {
-        var process = _context.Supervisor.Running(entry.Part);
-        return process is not null ? $"{entry.Part}: {process.Describe()}"
-            : entry.ExitCode is { } code ? $"{entry.Part}: ended ({code})"
-            : $"{entry.Part}: not running";
-    }
-
     private async Task PartAsync(RunStateEntry entry)
     {
         var supervisor = _context.Supervisor;
         var running = supervisor.Running(entry.Part) is not null;
-        string[] actions = running ? ["restart", "stop", "log"] : ["start again", "log"];
-        if (!_context.Prompt.TryChoose(Describe(entry), actions, a => a, out var action))
+        string[] actions = running ? [Restart, Stop, ShowLog] : [StartAgain, ShowLog];
+        var title = running ? $"Running since {entry.StartedAtUtc.ToLocalTime():HH:mm}." : "Not running.";
+        if (!_context.Prompt.TryChoose(title, actions, a => a, out var action))
             return;
 
-        if (action == "log")
+        if (action == ShowLog)
         {
             if (entry.LogFile is null)
                 _context.Say($"{entry.Part} has no log file (its own window)");
             else
-                await LogTail.ShowAsync(entry.LogFile, LogLines, follow: false, grep: null, _context.Redactor, Console.Out, CancellationToken.None);
+                await LogTail.ShowAsync(entry.LogFile, LogLines, follow: false, grep: null, _context.Redactor, _context.Prompt.Say, CancellationToken.None);
             return;
         }
 
-        if (action == "stop")
+        if (action == Stop)
         {
             await supervisor.StopAsync(entry.Part);
             return;

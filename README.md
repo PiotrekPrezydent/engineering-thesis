@@ -150,9 +150,12 @@ Gdy Windows blokuje niepodpisane skrypty (domyślna polityka `Restricted`), uruc
 ### Przez DevTools
 
 `Dara.DevTools` uruchamia i zatrzymuje całe środowisko: `dotnet run --project tools/Dara.DevTools -- <polecenie>`
-(bez polecenia otwiera menu z tymi samymi poleceniami, `--help` wypisuje polecenia, części i zestawy). Uruchomione
-części działają dalej po końcu polecenia; stan jest w `Dara/.data/devtools/state.json`, logi w
-`Dara/.data/devtools/logs/`.
+(`--help` wypisuje polecenia, części i zestawy). Uruchomione części działają dalej po końcu polecenia; stan jest w
+`Dara/.data/devtools/state.json`, logi w `Dara/.data/devtools/logs/`.
+
+Bez polecenia otwiera się menu: nad nim widać, które części działają, strzałki i Enter wybierają, Esc albo Backspace
+wraca. Działa też numer pozycji i nazwa polecenia (np. `logs`), a przy przekierowanym wejściu lub wyjściu menu jest
+zwykłym tekstem z numerami. `Quit`, Ctrl+C i zamknięcie okna zatrzymują to, co uruchomiło menu.
 
 1. `setup`: tworzy albo uzupełnia trzy pliki `.env` (`Dara/scripts/setup-dev.ps1`, opis w sekcji „Konfiguracja”) i
    sprawdza środowisko jak `check` (pliki `.env`, SDK, Docker, porty).
@@ -170,9 +173,9 @@ części działają dalej po końcu polecenia; stan jest w `Dara/.data/devtools/
    uruchamia go w osobnym oknie (instancja `dt-<nazwa>`); bez `--new` klient o tej nazwie loguje się kodem logowania.
    `--isolated-console` albo `--no-isolated-console` wybiera, czy każda instalacja wtyczki ma własną konsolę
    (domyślnie tak na Windows). `reload-clients` przebudowuje klienta i uruchamia klientów od nowa.
-5. Wtyczki: `plugins list` pokazuje wtyczki zbudowane w `Dara/artifacts/plugins`, w menu `plugins` wywołuje ich
-   funkcje tak jak klient, a `plugins upload <wtyczka> --account <konto>` wgrywa ją do działającego API razem z
-   dokumentacją (`<wtyczka>.documentation.json`).
+5. Wtyczki: `plugins list` pokazuje wtyczki zbudowane w `Dara/artifacts/plugins`, menu (`More tools`, `Try plugins`)
+   wywołuje ich funkcje tak jak klient, a `plugins upload <wtyczka> --account <konto>` wgrywa ją do działającego API
+   razem z dokumentacją (`<wtyczka>.documentation.json`).
 6. `status [--json]` pokazuje części, `logs <część> [--follow]` ich log bez sekretów, `restart <część>` uruchamia
    jedną od nowa, `down` zatrzymuje wszystko, co narzędzie uruchomiło.
 

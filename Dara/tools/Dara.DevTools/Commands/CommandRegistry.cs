@@ -2,7 +2,7 @@ using Dara.DevTools.Parts;
 
 namespace Dara.DevTools.Commands;
 
-// the commands by name; the main menu and the help are built from it
+// the commands by name; the help is built from it and the main menu runs them
 public sealed class CommandRegistry
 {
     private readonly PartContext _context;

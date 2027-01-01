@@ -18,7 +18,7 @@ public sealed class LogsCommand : DevCommand
 
     public override async Task<int> RunAsync(CommandLine line)
     {
-        var name = PartOf(line, "Log of");
+        var name = PartOf(line, "Which log?");
         if (name is null)
             return line.Interactive ? Done : throw new ArgumentException("logs needs a part");
 
@@ -40,7 +40,7 @@ public sealed class LogsCommand : DevCommand
         try
         {
             return await LogTail.ShowAsync(file, line.Number("--lines", line.Interactive ? 40 : 100), line.Has("--follow"), line.Value("--grep"),
-                Context.Redactor, Console.Out, stop.Token);
+                Context.Redactor, Context.Say, stop.Token);
         }
         finally
         {

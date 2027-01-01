@@ -1,3 +1,4 @@
+using Dara.DevTools.Interaction;
 using Dara.DevTools.Parts;
 using Dara.DevTools.Runtime;
 using Dara.DevTools.Runtime.State;
@@ -92,6 +93,12 @@ public abstract class DevCommand : IDevCommand
             return null;
 
         var names = Supervisor.Entries.Select(e => e.Part).ToList();
-        return Context.Prompt.TryChoose(title, names, n => n, out var chosen) ? chosen : null;
+        if (names.Count == 0)
+        {
+            Context.Say("Nothing was started yet");
+            return null;
+        }
+
+        return Context.Prompt.TryChoose(title, names, PartStates.NameOf, out var chosen) ? chosen : null;
     }
 }

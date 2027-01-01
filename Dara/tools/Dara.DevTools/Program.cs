@@ -9,8 +9,8 @@ using Dara.DevTools.Runtime.State;
 namespace Dara.DevTools;
 
 // the developer tool of Dara, composed by hand: without arguments the menu, which stops what it started when it ends
-// (q, Ctrl+C or closing its window); with arguments one command (up, down, status, logs, ...), which leaves the parts it
-// started running. The state of the parts lives in Dara/.data/devtools/state.json, so every call sees them
+// (Quit, Ctrl+C or closing its window); with arguments one command (up, down, status, logs, ...), which leaves the parts
+// it started running. The state of the parts lives in Dara/.data/devtools/state.json, so every call sees them
 class Program
 {
     private static int _stopped;
@@ -24,7 +24,7 @@ class Program
             return DevCommand.WrongUse;
         }
 
-        var prompt = Prompt.ForConsole();
+        var prompt = args.Length == 0 ? Prompt.ForMenu() : Prompt.ForConsole();
         var supervisor = new ProcessSupervisor(new RunStateStore(paths.StateFile), new PartCatalog());
         var env = EnvFileSet.Read(paths);
         var context = new PartContext(paths, env, SecretRedactor.From(env), prompt, supervisor);
@@ -47,7 +47,6 @@ class Program
         AppDomain.CurrentDomain.ProcessExit += (_, _) => StopMenu(menu);
         // closing the window: windows ends the process a few seconds after this handler began
         using var closed = PosixSignalRegistration.Create(PosixSignal.SIGHUP, _ => StopMenu(menu));
-        prompt.Say($"Dara DevTools, solution {paths.Root} (help: the commands of the menu work as arguments too)");
         await menu.RunAsync();
         Interlocked.Exchange(ref _stopped, 1);
         return DevCommand.Done;

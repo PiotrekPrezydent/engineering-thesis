@@ -1,12 +1,11 @@
 using Dara.DevTools.Environment;
 using Dara.DevTools.Parts;
-using Dara.DevTools.Stacks;
 
 namespace Dara.DevTools.Commands;
 
 // up [stack|parts] [--reset] [--seed <name>] [--no-watch] [--window] [--timeout <s>]: the check of the environment,
 // the plan and the start in its order with waiting for readiness; it ends when everything is ready and the parts keep
-// running. Without parts the stack backend (the menu asks)
+// running. Without parts the stack backend
 public sealed class UpCommand : DevCommand
 {
     public UpCommand(PartContext context) : base(context)
@@ -20,22 +19,7 @@ public sealed class UpCommand : DevCommand
 
     public override async Task<int> RunAsync(CommandLine line)
     {
-        var names = line.Positional.ToList();
-        if (names.Count == 0)
-        {
-            if (line.Interactive)
-            {
-                if (!Context.Prompt.TryChoose("Stack", StackCatalog.All, s => $"{s.Name}: {s.Description}", out var stack))
-                    return Done;
-                names.Add(stack.Name);
-            }
-            else
-            {
-                names.Add("backend");
-            }
-        }
-
-        var (parts, seed) = Resolve(names);
+        var (parts, seed) = Resolve(line.Positional.Count > 0 ? line.Positional : ["backend"]);
         var options = OptionsOf(line, seed);
         if (line.Interactive && !await OfferSetupAsync(parts, options))
             return Failed;
@@ -43,7 +27,7 @@ public sealed class UpCommand : DevCommand
         if (!await Supervisor.UpAsync(parts, options, withDependencies: true))
             return Failed;
 
-        Context.Say("up: ready; status shows the parts, logs <part> their output, down stops them");
+        Context.Say(line.Interactive ? "Everything is ready" : "up: ready; status shows the parts, logs <part> their output, down stops them");
         return Done;
     }
 
@@ -58,7 +42,7 @@ public sealed class UpCommand : DevCommand
         foreach (var finding in blocking)
             Context.Say($"x {finding.Problem}");
 
-        if (!Context.Prompt.TryChoose<string>("The .env files are not ready", ["run setup now"], s => s, out _))
+        if (!Context.Prompt.TryChoose<string>("Settings files are not ready.", ["Create them now"], s => s, out _))
             return false;
 
         return await SetupCommand.RunScriptAsync(Context);

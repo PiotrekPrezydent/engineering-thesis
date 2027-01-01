@@ -17,7 +17,7 @@ public sealed class RestartCommand : DevCommand
 
     public override async Task<int> RunAsync(CommandLine line)
     {
-        var name = PartOf(line, "Part to restart");
+        var name = PartOf(line, "Restart which part?");
         if (name is null)
             return line.Interactive ? Done : throw new ArgumentException("restart needs a part");
 

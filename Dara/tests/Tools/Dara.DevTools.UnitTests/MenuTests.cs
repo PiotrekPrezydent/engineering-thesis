@@ -15,7 +15,7 @@ public class MenuTests
     [InlineData("plug", null)]
     public void ItemIsFoundByNumberOrCommand(string read, string? command)
     {
-        Assert.Equal(command, Menu.Find(Items([]), read)?.Command);
+        Assert.Equal(command, new ChoiceList<MenuItem>("Test", Items([])).Find(read)?.Command);
     }
 
     [Fact]

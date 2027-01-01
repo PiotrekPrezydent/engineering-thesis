@@ -1,8 +1,7 @@
 namespace Dara.DevTools.Commands;
 
 // the arguments of one command: its name, the positional arguments (parts, stacks, a plugin) and the switches, --flag,
-// --key value or --key=value. The menu runs a command without arguments and with Interactive set, so it asks for what
-// is missing
+// --key value or --key=value. The menu sets Interactive, so a command asks for what is missing
 public sealed class CommandLine
 {
     // the switches that take a value
@@ -26,13 +25,13 @@ public sealed class CommandLine
     public bool Interactive { get; }
     public IReadOnlyCollection<string> Switches => _switches.Keys;
 
-    public static CommandLine ForMenu(string name)
+    public static CommandLine ForMenu(params string[] args)
     {
-        return new CommandLine(name, [], new Dictionary<string, string?>(), interactive: true);
+        return Parse(args, interactive: true);
     }
 
     // ArgumentException for a switch without its value
-    public static CommandLine Parse(IReadOnlyList<string> args)
+    public static CommandLine Parse(IReadOnlyList<string> args, bool interactive = false)
     {
         var positional = new List<string>();
         var switches = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
@@ -63,7 +62,7 @@ public sealed class CommandLine
             switches[arg] = null;
         }
 
-        return new CommandLine(args[0], positional, switches, interactive: false);
+        return new CommandLine(args[0], positional, switches, interactive);
     }
 
     public bool Has(string key)

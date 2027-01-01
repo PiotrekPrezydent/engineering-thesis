@@ -9,7 +9,7 @@ namespace Dara.DevTools.Commands;
 // client [--account a] [--name n] [--new] [--plugin p] [--isolated-console|--no-isolated-console]: a console client in a
 // window of its own, each call its own instance dt-<name>; the client of that name signs in with a login code, --new
 // registers a new one. The switches of the console of plugins go to Dara.Clients.Cli as they are. The menu asks for the
-// account and the client
+// account, then for the name of a new client (--new) or for one of its clients
 public sealed class ClientCommand : DevCommand
 {
     public ClientCommand(PartContext context) : base(context)
@@ -36,7 +36,7 @@ public sealed class ClientCommand : DevCommand
 
         bool? isolated = line.Has("--isolated-console") ? true : line.Has("--no-isolated-console") ? false : null;
         var client = line.Interactive
-            ? await ChooseAsync(api.Address(Context)!)
+            ? await ChooseAsync(api.Address(Context)!, line.Has("--new"))
             : new CliClientPart(line.Value("--account") ?? SeedAccounts.All[0], line.Value("--name") ?? CliClientPart.DefaultName,
                 line.Has("--new"), line.Value("--plugin"), isolated);
         if (client is null)
@@ -51,12 +51,14 @@ public sealed class ClientCommand : DevCommand
         return await Supervisor.StartAsync(client, OptionsOf(line, null)) ? Done : Failed;
     }
 
-    // the account, then one of its clients or a new one
-    private async Task<CliClientPart?> ChooseAsync(Uri server)
+    private async Task<CliClientPart?> ChooseAsync(Uri server, bool isNew)
     {
         var prompt = Context.Prompt;
-        if (!prompt.TryChoose("Account", SeedAccounts.All, a => a, out var account))
+        if (!prompt.TryChoose("Which account?", SeedAccounts.All, a => a, out var account))
             return null;
+
+        if (isNew)
+            return prompt.TryText("Client name", $"{account}-{Supervisor.Entries.Count + 1}", out var name) ? new CliClientPart(account, name, isNew: true) : null;
 
         if (SeedAccounts.Password(Context.Env) is not { } password)
         {
@@ -68,16 +70,13 @@ public sealed class ClientCommand : DevCommand
         using (var panel = new PanelApi(server))
             clients = await panel.SignInAsync(account, password) ? await panel.GetClientsAsync() : [];
 
-        var choices = clients.Where(c => !c.IsRevoked).Select(c => (Name: (string?)c.Name, Label: $"{c.Name} ({c.Kind})"))
-            .Append((Name: null, Label: "new client"))
-            .ToList();
-        if (!prompt.TryChoose($"Client of {account}", choices, c => c.Label, out var chosen))
+        var choices = clients.Where(c => !c.IsRevoked).ToList();
+        if (choices.Count == 0)
+        {
+            Context.Say($"{account} has no clients yet");
             return null;
+        }
 
-        var name = chosen.Name;
-        if (name is null && !prompt.TryText("Name of the new client", $"{account}-{Supervisor.Entries.Count + 1}", out name))
-            return null;
-
-        return new CliClientPart(account, name, isNew: chosen.Name is null);
+        return prompt.TryChoose("Which client?", choices, c => $"{c.Name} ({c.Kind})", out var chosen) ? new CliClientPart(account, chosen.Name) : null;
     }
 }

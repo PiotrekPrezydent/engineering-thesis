@@ -5,9 +5,11 @@ using Dara.DevTools.Runtime.Readiness;
 namespace Dara.DevTools.Parts.SqlServer;
 
 // SQL Server 2022 in Docker from Dara/docker-compose.yml: compose reads MSSQL_SA_PASSWORD from Dara/.env of its folder
-// and returns once the healthcheck passes (--wait); stop keeps the data in the volume. The port 1433 is in the compose file
+// and returns once the healthcheck passes (--wait); stop keeps the data in the volume. The compose file has the port
 public sealed class SqlServerPart : IPart
 {
+    public const int Port = 1433;
+
     private const string Service = "sqlserver";
 
     public string Name => PartCatalog.SqlServer;

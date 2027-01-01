@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using Dara.DevTools.Clients;
 using Dara.DevTools.Environment;
 using Dara.DevTools.Parts;
@@ -13,6 +12,9 @@ public sealed class PluginsCommand : DevCommand
 {
     private const string List = "list";
     private const string Upload = "upload";
+
+    private const string CallFunction = "Call a function";
+    private const string UploadToServer = "Upload to the server";
 
     public PluginsCommand(PartContext context) : base(context)
     {
@@ -53,26 +55,28 @@ public sealed class PluginsCommand : DevCommand
     private async Task<int> MenuAsync(IReadOnlyList<PluginBuild> builds)
     {
         var prompt = Context.Prompt;
-        if (!prompt.TryChoose("Plugin", builds, b => b.Name, out var build))
+        if (builds.Count == 0 || !prompt.TryChoose("Which plugin?", builds, b => b.Name, out var build))
             return Done;
 
-        if (!prompt.TryChoose(build.Name, ["call a function", "upload to the server"], a => a, out var action))
+        if (!prompt.TryChoose("Do what?", [CallFunction, UploadToServer], a => a, out var action))
             return Done;
 
-        if (action == "upload to the server")
-            return prompt.TryChoose("Account", SeedAccounts.All, a => a, out var account) && !await UploadAsync(build, account) ? Failed : Done;
+        if (action == UploadToServer)
+            return prompt.TryChoose("Which account?", SeedAccounts.All, a => a, out var account) && !await UploadAsync(build, account) ? Failed : Done;
 
         var context = PluginCatalog.Load(build, out var assembly);
         try
         {
             var functions = PluginCatalog.FunctionsOf(assembly);
             var reader = new ArgumentReader(prompt);
-            while (prompt.TryChoose($"Function of {build.Name}", functions, Describe, out var function))
+            while (prompt.TryChoose("Which function?", functions, f => f.Name, out var function))
             {
                 var arguments = reader.Read(function.Method);
                 if (arguments is null)
                     continue;
 
+                // the plugin may write to the console itself
+                prompt.Say($"calling {function.Name}");
                 var outcome = await FunctionCall.InvokeAsync(function, arguments);
                 prompt.Say(outcome.Succeeded ? $"{function.Name} returned {outcome.Text}" : $"{function.Name} failed: {outcome.Text}");
             }
@@ -113,13 +117,5 @@ public sealed class PluginsCommand : DevCommand
             Context.Say($"x the api does not answer at {server}; start it first (up backend)");
             return false;
         }
-    }
-
-    private static string Describe(PluginFunction function)
-    {
-        var parameters = string.Join(", ", function.Method.GetParameters().Select(p => $"{p.ParameterType.Name} {p.Name}"));
-        var description = function.Method.GetCustomAttributes(typeof(DescriptionAttribute), false)
-            .Cast<DescriptionAttribute>().FirstOrDefault()?.Description;
-        return description is null ? $"{function.Name}({parameters})" : $"{function.Name}({parameters}) - {description}";
     }
 }

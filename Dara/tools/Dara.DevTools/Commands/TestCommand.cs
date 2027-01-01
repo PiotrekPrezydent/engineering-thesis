@@ -28,7 +28,7 @@ public sealed class TestCommand : DevCommand
         var started = await Supervisor.UpAsync([part], OptionsOf(line, null), withDependencies: false);
         var entry = Supervisor.Entry(part.Name);
         if (entry?.LogFile is { } log)
-            await LogTail.ShowAsync(log, SummaryLines, follow: false, grep: null, Context.Redactor, Console.Out, CancellationToken.None);
+            await LogTail.ShowAsync(log, SummaryLines, follow: false, grep: null, Context.Redactor, Context.Say, CancellationToken.None);
 
         if (started)
             return Done;

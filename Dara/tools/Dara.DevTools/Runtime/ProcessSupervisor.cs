@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Dara.DevTools.Environment;
+using Dara.DevTools.Interaction;
 using Dara.DevTools.Logs;
 using Dara.DevTools.Parts;
 using Dara.DevTools.Parts.Clients;
@@ -350,7 +351,7 @@ public sealed class ProcessSupervisor
         if (Entry(process.Name) is not { } current || current.ProcessId == process.ProcessId || !PartProcess.IsAlive(current))
             CleanUp(entry);
         if (ReportExits && entry.Kind is PartKind.Service or PartKind.Interactive)
-            _context.Say($"{System.Environment.NewLine}[devtools] {process.Name}: {process.Describe()}");
+            _context.Say($"{PartStates.NameOf(process.Name)} ended{(process.ExitCode is null or 0 ? "" : $", exit code {process.ExitCode}")}");
     }
 
     private void Record(RunStateEntry entry)

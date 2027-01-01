@@ -8,12 +8,12 @@ public static class LogTail
 {
     private static readonly TimeSpan FollowInterval = TimeSpan.FromMilliseconds(500);
 
-    public static async Task<int> ShowAsync(string file, int lines, bool follow, string? grep, SecretRedactor redactor, TextWriter output,
+    public static async Task<int> ShowAsync(string file, int lines, bool follow, string? grep, SecretRedactor redactor, Action<string> say,
         CancellationToken cancellationToken)
     {
         if (!File.Exists(file))
         {
-            output.WriteLine($"no log {file}");
+            say($"no log {file}");
             return 1;
         }
 
@@ -33,7 +33,7 @@ public static class LogTail
         }
 
         foreach (var line in last)
-            output.WriteLine(line);
+            say(line);
 
         if (!follow)
             return 0;
@@ -46,7 +46,7 @@ public static class LogTail
                 if (read is null)
                     await Task.Delay(FollowInterval, cancellationToken);
                 else if (redactor.Redact(read) is var line && Matches(line, grep))
-                    output.WriteLine(line);
+                    say(line);
             }
         }
         catch (OperationCanceledException)
