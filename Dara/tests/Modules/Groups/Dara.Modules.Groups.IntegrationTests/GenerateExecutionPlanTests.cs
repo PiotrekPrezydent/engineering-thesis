@@ -96,7 +96,7 @@ public class GenerateExecutionPlanTests
         var model = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var clock = new WorkerClock(new PlanGenerationTimeoutOptions().CheckInterval);
         await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken,
-            new GroupsHostSettings(ModelTimeoutSeconds: 60, PlanClock: clock), WaitsFor(model.Task, Calls((PlanningScenario.GetFolderAlias, "{}"))));
+            new GroupsHostSettings(ModelTimeoutSeconds: 60, PlanClock: clock), WaitsFor(model.Task, Calls((PlanningScenario.GetFolderAlias, "{}"))) with { OnItsWay = true });
         var scenario = await PlanningScenario.CreateAsync(host);
         var runId = await scenario.StartRunAsync(host);
         await Eventually.WaitUntilAsync(() => host.Model.Client.Requests.Count == 1, "the generation waits for the model");
@@ -112,7 +112,7 @@ public class GenerateExecutionPlanTests
         var run = await PlanningScenario.GetRunAsync(host, runId);
         Assert.Equal(("PlanGenerationFailed", "the server did not get a plan in time"), (run.Status, run.FailureReason));
         Assert.Empty(run.Steps);
-        // the owner of the key pays for the late answer
+        // the owner of the key pays for an answer that was on its way
         Assert.NotEqual(0, run.InputTokens);
     }
 
