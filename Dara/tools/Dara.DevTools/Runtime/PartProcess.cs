@@ -117,43 +117,20 @@ public sealed class PartProcess
             : $"\"{argument}\"";
     }
 
-    // false when the process did not end in time
+    // false when the process or one it started did not end in time
     public async Task<bool> StopAsync()
     {
         if (!IsRunning)
             return true;
 
-        // taskkill finds the tree before it ends the root; Kill(entireProcessTree) of a process adopted from state.json
-        // ends the root only (it looks for children by the start time of a root that has ended by then)
-        try
-        {
-            var info = new ProcessStartInfo("taskkill", $"/PID {ProcessId} /T /F")
-            {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
-            using var taskkill = Process.Start(info)!;
-            await taskkill.WaitForExitAsync().WaitAsync(StopTimeout);
-        }
-        catch (Exception e) when (e is Win32Exception or TimeoutException)
-        {
-        }
-
-        try
-        {
-            _process.Kill(entireProcessTree: true);
-        }
-        catch (Exception e) when (e is InvalidOperationException or Win32Exception or AggregateException)
-        {
-            // it ended in the meantime, or the wait below runs out
-        }
-
+        // a process of its own, because the end of the part disposes _process
+        using var root = Find(ProcessId, StartedAtUtc);
+        using var timeout = new CancellationTokenSource(StopTimeout);
+        var ended = root is null || await ProcessTree.EndAsync(root, timeout.Token);
         try
         {
             await _ended.Task.WaitAsync(StopTimeout);
-            return true;
+            return ended;
         }
         catch (TimeoutException)
         {
