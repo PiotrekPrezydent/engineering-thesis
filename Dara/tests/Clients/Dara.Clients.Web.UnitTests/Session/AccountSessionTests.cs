@@ -47,5 +47,18 @@ public sealed class AccountSessionTests : IAsyncDisposable
         Assert.Null(_panel.Account.Problem);
     }
 
+    // the cookie still works, so a login page would lie, for example on a shared computer
+    [Fact]
+    public async Task SignOutTheServerDidNotCarryOutSignsNobodyOut()
+    {
+        await _panel.Account.EnsureLoadedAsync();
+        _panel.Server.Answer = _ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+
+        var problem = await _panel.Account.SignOutAsync();
+
+        Assert.Equal(503, problem?.Status);
+        Assert.Equal("ada", _panel.Account.Current?.Login);
+    }
+
     public ValueTask DisposeAsync() => _panel.DisposeAsync();
 }
