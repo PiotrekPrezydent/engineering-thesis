@@ -130,7 +130,7 @@ W~kodzie rozróżniono dwa rodzaje zdarzeń. Zdarzenie domenowe opisuje zmianę 
 
 Pierwszy etap odbywa się u~nadawcy. Klasa \texttt{UnitOfWork} tworzy ze zdarzeń domenowych powiadomienia i~dodaje je do skrzynki nadawczej jako wiadomości (listing~\ref{lst:skrzynka_nadawcza}). Wiadomość i~zmiana agregatu trafiają do bazy danych w~jednej transakcji, zgodnie z~wzorcem opisanym w~podrozdziale~\ref{subsec:modular_monolith}. Zdarzenia z~jednego zapisu otrzymują czas rosnący o~najmniejszą jednostkę, więc usługa opróżniająca skrzynkę odczytuje je w~kolejności powstania. Przy wiadomości zapisywany jest też identyfikator śladu żądania (\texttt{MessageTrace}), dzięki czemu w~dzienniku można odnaleźć wszystkie jego skutki, także w~innych modułach. Zdarzenie, na które nic w~systemie nie reaguje, nie ma powiadomienia i~nie obciąża kolejki.
 
-% źródło: Dara/src/BuildingBlocks/Dara.BuildingBlocks.Infrastructure/DataAccess/UnitOfWork.cs:51-63, 67-80
+% źródło: Dara/src/BuildingBlocks/Dara.BuildingBlocks.Infrastructure/DataAccess/UnitOfWork.cs:51-80
 \begin{lstlisting}[style=csharp, float=htbp, caption={Zapis agregatu i~wiadomości w~jednej transakcji (\texttt{UnitOfWork.cs})}, label=lst:skrzynka_nadawcza]
 var savedAt = _timeProvider.GetUtcNow().UtcDateTime;
 for (var i = 0; i < domainEvents.Count; i++)
@@ -264,7 +264,7 @@ Model językowy może zaplanować tylko te funkcje, których opis ma serwer cent
 
 Przykład kodu, który przesyła autor, zawiera listing~\ref{lst:wtyczka}. Jest to fragment wtyczki \texttt{Clock} z~funkcją odczekującą podaną liczbę sekund między krokami planu. Klasa nie dziedziczy po żadnym typie systemu Dara, a~projekt wtyczki nie używa jego bibliotek.
 
-% źródło: Dara/plugins/Dara.Plugins.Clock/Functions/Clock.cs:9-37
+% źródło: Dara/plugins/Dara.Plugins.Clock/Functions/Clock.cs:9-47
 \begin{lstlisting}[style=csharp, float=htbp, caption={Funkcja \texttt{Wait} wtyczki \texttt{Clock}}, label=lst:wtyczka]
 public class Clock
 {
@@ -430,7 +430,7 @@ Klient zwraca się do serwera przez HTTP, a~serwer powiadamia klientów przez Si
 
 Sygnały wysyłane przez serwer opisuje interfejs \texttt{IAppHubClient}, który zawiera 21 metod. Dotyczą one między innymi członków grupy, nowych wiadomości, zmian wtyczek, stanu przebiegu oraz przydzielonych wywołań funkcji. Hub powiązano z~tym interfejsem, dlatego błąd w~nazwie metody wykrywa już kompilator~\cite{microsoft2026signalrhubs}.
 
-Źródłem sygnałów są zdarzenia integracyjne modułów. Wyjątkiem jest \texttt{OnClientConnectionChanged}, czyli sygnał o~połączeniu lub rozłączeniu urządzenia. Wysyła go sam hub, i~to tylko do konta, do którego należy urządzenie. Gdyby otrzymywali go wszyscy członkowie grup, start serwera w~dużej grupie oznaczałby sygnał od każdego urządzenia do każdego. Drogę od zdarzenia do klienta przedstawia rysunek~\ref{fig:powiadomienia}.
+Źródłem sygnałów są zdarzenia integracyjne modułów. Wyjątek stanowi sygnał o~połączeniu lub rozłączeniu urządzenia (\texttt{OnClientConnectionChanged}). Wysyła go sam hub, i~to tylko do konta, do którego należy urządzenie. Gdyby otrzymywali go wszyscy członkowie grup, start serwera w~dużej grupie oznaczałby sygnał od każdego urządzenia do każdego. Drogę od zdarzenia do klienta przedstawia rysunek~\ref{fig:powiadomienia}.
 
 \begin{figure}[htbp]
 	\centering
