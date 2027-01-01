@@ -1,6 +1,4 @@
 using System.Net;
-using System.Net.Sockets;
-using System.Text;
 using Dara.Clients.Cli.Output;
 using Dara.Clients.Cli.Startup;
 using Dara.Clients.Sdk;
@@ -17,16 +15,7 @@ public sealed class StartupSignInTests : IDisposable
 {
     private readonly TemporaryFolder _folder = new();
     private readonly StringWriter _written = new();
-    private readonly HttpListener _server = new();
-    private readonly Uri _address;
-
-    public StartupSignInTests()
-    {
-        _address = new Uri($"http://127.0.0.1:{FreePort()}/");
-        _server.Prefixes.Add(_address.ToString());
-        _server.Start();
-        _ = AnswerAsync();
-    }
+    private readonly LocalServer _server = new(Answer);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -38,7 +27,7 @@ public sealed class StartupSignInTests : IDisposable
     {
         var saved = new ClientState(Guid.NewGuid(), Guid.NewGuid(), "refresh");
         await new FileClientStateStore(_folder.Path).SaveAsync(saved, Token);
-        await using var client = new DaraClient(new DaraClientOptions(_address, _folder.Path));
+        await using var client = new DaraClient(new DaraClientOptions(_server.Address, _folder.Path));
 
         Assert.False(await SignInAsync(client, codeKey, "used-code"));
 
@@ -50,7 +39,7 @@ public sealed class StartupSignInTests : IDisposable
     [Fact]
     public async Task ConsoleWithoutASessionAndACodeAsksForOne()
     {
-        await using var client = new DaraClient(new DaraClientOptions(_address, _folder.Path));
+        await using var client = new DaraClient(new DaraClientOptions(_server.Address, _folder.Path));
 
         Assert.True(await SignInAsync(client));
 
@@ -59,7 +48,7 @@ public sealed class StartupSignInTests : IDisposable
 
     public void Dispose()
     {
-        _server.Close();
+        _server.Dispose();
         _folder.Dispose();
     }
 
@@ -70,36 +59,14 @@ public sealed class StartupSignInTests : IDisposable
         return new StartupSignIn(client, output, new ProblemPrinter(output)).RunAsync(launch, Token);
     }
 
-    private async Task AnswerAsync()
+    private static (HttpStatusCode, object?) Answer(string request)
     {
-        while (_server.IsListening)
+        var code = request switch
         {
-            HttpListenerContext context;
-            try
-            {
-                context = await _server.GetContextAsync();
-            }
-            catch (Exception e) when (e is HttpListenerException or ObjectDisposedException)
-            {
-                return;
-            }
-
-            var code = context.Request.Url!.AbsolutePath switch
-            {
-                AuthRoutes.ClientLogin => IdentityErrorCodes.InvalidLoginCode,
-                AuthRoutes.ClientRegister => IdentityErrorCodes.InvalidRegistrationCode,
-                _ => null
-            };
-            context.Response.StatusCode = (int)(code is null ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.Unauthorized);
-            context.Response.ContentType = "application/problem+json";
-            context.Response.Close(Encoding.UTF8.GetBytes($$"""{ "code": "{{code}}" }"""), willBlock: false);
-        }
-    }
-
-    private static int FreePort()
-    {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        return ((IPEndPoint)listener.LocalEndpoint).Port;
+            $"POST {AuthRoutes.ClientLogin}" => IdentityErrorCodes.InvalidLoginCode,
+            $"POST {AuthRoutes.ClientRegister}" => IdentityErrorCodes.InvalidRegistrationCode,
+            _ => null
+        };
+        return code is null ? (HttpStatusCode.ServiceUnavailable, null) : (HttpStatusCode.Unauthorized, new { code });
     }
 }

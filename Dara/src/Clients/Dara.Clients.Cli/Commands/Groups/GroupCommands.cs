@@ -18,8 +18,8 @@ public sealed class GroupCommands(DaraClient client, ConsolePrompt prompt, Group
         new("group rename", "group rename <groupId> <name>", "renames a group; the name may have spaces", RenameAsync),
         new("group delete", "group delete <groupId> [--yes]", "closes a group to every member for good; the server keeps its messages and agent runs", DeleteAsync),
         new("group join", "group join <groupId> <joinCode>", "joins a group with the code of its owner", JoinAsync),
-        new("group leave", "group leave <groupId>", "leaves a group", LeaveAsync),
-        new("group kick", "group kick <groupId> <memberId>", "removes a member from a group", KickAsync),
+        new("group leave", "group leave <groupId> [--yes]", "leaves a group; the owner leaves only as the last member and that deletes the group", LeaveAsync),
+        new("group kick", "group kick <groupId> <memberId>", "removes a member from a group; it can come back until group join-code replaces the code", KickAsync),
         new("group join-code", "group join-code <groupId> [--expires-at \"yyyy-MM-dd HH:mm\"]",
             "a new join code, which replaces the old one; without --expires-at it does not expire", JoinCodeAsync)
     ];
@@ -74,10 +74,18 @@ public sealed class GroupCommands(DaraClient client, ConsolePrompt prompt, Group
 
     private async Task LeaveAsync(CommandArguments arguments, CancellationToken cancellationToken)
     {
+        var yes = arguments.Flag("yes");
         var groupId = arguments.RequiredGuid("groupId");
         arguments.End();
+
+        // with its last member the group is gone
+        var group = await client.Api.Groups.GetAsync(groupId, cancellationToken);
+        var isLast = group.Members.Count == 1;
+        if (isLast && !await prompt.ConfirmAsync($"leave group {groupId} and delete it, nobody else is in it", yes, cancellationToken))
+            return;
+
         await client.Api.Groups.LeaveAsync(groupId, cancellationToken);
-        output.Line($"left group {groupId}");
+        output.Line(isLast ? $"left group {groupId}, which is deleted" : $"left group {groupId}");
     }
 
     private async Task KickAsync(CommandArguments arguments, CancellationToken cancellationToken)
@@ -86,7 +94,11 @@ public sealed class GroupCommands(DaraClient client, ConsolePrompt prompt, Group
         var memberId = arguments.RequiredGuid("memberId");
         arguments.End();
         await client.Api.Groups.RemoveMemberAsync(groupId, memberId, cancellationToken);
-        output.Line($"member {memberId} removed from group {groupId}");
+        output.Lines(
+        [
+            $"member {memberId} removed from group {groupId}",
+            $"  it knows the join code: group join-code {groupId} makes a new one and keeps it out"
+        ]);
     }
 
     private async Task JoinCodeAsync(CommandArguments arguments, CancellationToken cancellationToken)

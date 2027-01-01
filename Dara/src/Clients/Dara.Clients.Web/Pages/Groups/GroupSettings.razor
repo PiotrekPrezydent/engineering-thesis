@@ -71,7 +71,7 @@ else
     }
 
     <Section @ref="membersSection" Title="Members" OnReload="LoadGroupAsync"
-             Description="@(Allowed(GroupPermissions.RemoveMember) ? "A removed client leaves the chat at once and can join again only with the join code." : null)">
+             Description="@(Allowed(GroupPermissions.RemoveMember) ? "A removed client leaves the chat at once. It still knows the join code: create a new one to keep it out." : null)">
         <table>
             <thead><tr><th>Name</th><th>Kind</th><th>Connection</th><th></th></tr></thead>
             <tbody>

@@ -68,9 +68,9 @@ public sealed class ProblemPrinter(ConsoleOutput output)
                 "the group has no agent: group agent set <groupId> <configurationId> (configurations are made in the panel)",
             GroupsErrorCodes.TooManyRunsPlanning =>
                 "the model still plans your earlier prompts in this group: wait for a plan or stop one with run cancel <agentRunId>",
-            GroupsErrorCodes.MemberNotReady => "a member of the group is not ready yet: try again in a moment",
+            GroupsErrorCodes.MemberNotReady => "the server does not know this client in groups yet: try again in a moment",
             GroupsErrorCodes.InvalidJoinCode => "the join code is wrong or expired: the owner makes a new one with group join-code",
-            GroupsErrorCodes.OwnerCannotLeave => "the owner cannot leave the group, only delete it",
+            GroupsErrorCodes.OwnerCannotLeave => "the owner leaves only as the last member: remove the others or delete the group",
             GroupsErrorCodes.ToolCallNotAwaiting => "the tool call does not wait any more (done, timed out or cancelled)",
             PluginsErrorCodes.ClientCannotHostPlugins => "only a client of the kind PluginHost hosts plugins",
             PluginsErrorCodes.ClientNotReady => "the server does not know this client in plugins yet: try again in a moment",
