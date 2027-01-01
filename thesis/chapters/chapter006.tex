@@ -85,12 +85,15 @@ Najpoważniejsze ograniczenia dotyczą bezpieczeństwa. Serwer centralny jest po
 
 Plan ustalony przed wykonaniem uniemożliwia dodanie nowych wywołań przez treść odczytaną z~urządzenia, nie chroni jednak ich argumentów. Wynik jednego kroku, na przykład zawartość pliku, może zostać wstawiony do następnego wywołania razem z~tekstem przygotowanym przez kogoś innego~\cite{beurerkellner2025design}. Podobny tekst może trafić do modelu wcześniej, w~nazwie urządzenia albo opisie funkcji innego członka grupy.
 
-Serwer jest przystosowany do pracy w~jednej instancji, ponieważ szyna zdarzeń, spis połączeń i~rejestr urządzeń z~odebranym dostępem znajdują się w~jego pamięci. Zatrzymanie serwera przerywa więc działanie całego systemu, choć nie usuwa poleceń.
+Serwer jest przystosowany tylko do pracy w~jednej instancji, ponieważ szyna zdarzeń, spis połączeń oraz rejestry odebranych dostępów i~zakończonych logowań znajdują się w~jego pamięci. Zatrzymanie serwera przerywa więc działanie całego systemu, choć nie usuwa poleceń. Ta jedna instancja domyślnie układa jednocześnie najwyżej dwa plany, licząc wszystkie konta razem, więc przy większej liczbie użytkowników polecenia jednej grupy czekałyby na polecenia innych.
 
 Opisana wersja ma też mniejsze braki:
 \begin{itemize}
 	\item Właściciel nie może sam przekazać grupy komu innemu. Właściciel zmienia się tylko wtedy, gdy urządzeniu, do którego należy grupa, odebrano dostęp, a~grupę przejmuje panel tego samego konta.
 	\item Usunięcie grupy tylko ją zamyka. Wiadomości, przebiegi i~wyniki funkcji pozostają w~bazie danych.
+	\item Krok planu w~panelu pokazuje urządzenie i~nazwę funkcji, ale nie wtyczkę. Gdy dwie wtyczki na jednym urządzeniu mają funkcję o~tej samej nazwie, autor polecenia nie widzi, której z~nich dotyczy krok.
+	\item Sygnał o~połączeniu lub rozłączeniu urządzenia dociera tylko do konta jego właściciela. Członek grupy z~innego konta zobaczy zmianę dopiero po odświeżeniu strony.
+	\item Adres serwera modelu można zmienić bez ponownego podania zapisanego klucza. Kto przejąłby sesję panelu, mógłby w~ten sposób wysłać klucz na własny serwer, choć panel go nie pokazuje.
 	\item Wtyczka nie może korzystać z~bibliotek spoza platformy .NET, co ogranicza wybór funkcji, które da się w~niej napisać.
 	\item Aplikacja konsolowa zapisuje token odświeżania w~zwykłym pliku i~została sprawdzona tylko w~systemie Windows.
 	\item Funkcja, która nie reaguje na prośbę o~przerwanie, działa dalej, mimo że krok został już uznany za nieudany.
@@ -102,7 +105,7 @@ Najpierw warto sprawdzić to, co wskazały pomiary. Nowa ocena planów, na więk
 
 Gdy do grupy należą urządzenia różnych osób, potrzebna byłaby osobna zgoda ich właścicieli. Urządzenie mogłoby przyjmować polecenia tylko od wskazanych członków albo pytać właściciela o~zgodę przed wykonaniem kroku. Plan powinien też tracić ważność po ustalonym czasie, ponieważ stan urządzeń mógł się od jego ułożenia zmienić.
 
-Większa liczba użytkowników wymagałaby pracy wielu instancji serwera. Szynę zdarzeń trzeba by zastąpić zewnętrznym brokerem komunikatów, a~sygnały przekazywać między instancjami wspólnym mechanizmem. Dla SignalR taką rolę pełni serwer Redis lub usługa Azure SignalR~\cite{microsoft2026signalrscale}. Skrzynki zakładają powtórne dostarczenie komunikatu, więc zmiana powinna objąć głównie szynę oraz rejestr urządzeń z~odebranym dostępem.
+Większa liczba użytkowników wymagałaby pracy wielu instancji serwera. Szynę zdarzeń trzeba by zastąpić zewnętrznym brokerem komunikatów, a~sygnały przekazywać między instancjami wspólnym mechanizmem. Dla SignalR taką rolę pełni serwer Redis lub usługa Azure SignalR~\cite{microsoft2026signalrscale}. Skrzynki zakładają powtórne dostarczenie komunikatu, więc zmiana powinna objąć głównie szynę, spis połączeń i~oba rejestry.
 
 Bezpieczeństwo poprawiłoby ograniczenie uprawnień wtyczek. Skoro kod działa już w~osobnym procesie, proces ten można uruchomić na odrębnym koncie systemowym lub w~kontenerze z~dostępem tylko do wskazanych zasobów. Token odświeżania należałoby wtedy przenieść do magazynu poświadczeń systemu, niedostępnego dla tego konta. Osobnym krokiem jest podpisywanie wydań przez autora. Skrót pliku potwierdza dziś, że urządzenie otrzymało to samo wydanie, które przyjął serwer, ale nie mówi, kto je przygotował.
 

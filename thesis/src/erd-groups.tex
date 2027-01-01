@@ -17,7 +17,7 @@
   \entity{messages}{anchor=north west, at={(5.3, -4.6)}}{GroupMessages}{
     PK & Id \\ FK & GroupId \\ & Channel \\ & Author (JSON) \\ & Content (JSON) \\ & SentAt \\}
   \entity{members}{anchor=north west, at={(5.3, -8.4)}}{Members}{
-    PK & Id (urządzenie) \\ ID & UserId \\ & Name \\ & Kind \\ & IsRevoked \\}
+    PK & Id (urządzenie) \\ ID & UserId \\ & Name \\ & Kind \\ & IsRevoked \\ & NameSequence \\}
   \entity{installations}{anchor=north west, at={(5.3, -11.8)}}{MemberInstallations}{
     PK & Id \\ FK & MemberId \\ & Sequence \\ & Tools (JSON) \\}
 
@@ -44,7 +44,7 @@
   \draw[ref, one-many] ($(members.north east) + (0, -1.5)$) -- ++(2.2, 0) |- ($(calls.north west) + (0, -1.5)$);
   \draw[key, one-opt] ($(runs.south west) + (1.2, 0)$) -- ($(plans.north west) + (1.2, 0)$);
   \draw[key, one-many] ($(plans.south west) + (1.2, 0)$) -- ($(steps.north west) + (1.2, 0)$);
-  \draw[ref, opt-opt] ($(steps.south west) + (1.2, 0)$) -- ($(calls.north west) + (1.2, 0)$);
-  \draw[ref, opt-many] ($(runs.north east) + (0, -1.8)$) -- ++(1.1, 0) |- ($(calls.north east) + (0, -1.5)$);
+  \draw[ref, one-opt] ($(steps.south west) + (1.2, 0)$) -- ($(calls.north west) + (1.2, 0)$);
+  \draw[ref, one-many] ($(runs.north east) + (0, -1.8)$) -- ++(1.1, 0) |- ($(calls.north east) + (0, -1.5)$);
 \end{tikzpicture}
 \end{document}
