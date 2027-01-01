@@ -49,16 +49,10 @@ public class AgentOwnerTests
     public void ModelNameMustBeGivenAndHaveAtMostTwoHundredCharacters()
     {
         AssertBroken<ModelNameMustBeValidRule>(() => AddConfiguration(model: null!));
+        AssertBroken<ModelNameMustBeValidRule>(() => AddConfiguration(model: "  "));
         AssertBroken<ModelNameMustBeValidRule>(() => AddConfiguration(model: new string('m', 201)));
 
         Assert.Empty(_owner.Configurations);
-    }
-
-    // a run without a model name fails and says so, the configuration itself may wait for it
-    [Fact]
-    public void ModelNameMayBeEmpty()
-    {
-        Assert.Equal("", AddConfiguration(model: "  ").ModelName);
     }
 
     [Fact]
@@ -173,10 +167,24 @@ public class AgentOwnerTests
     [InlineData("/v1")]
     [InlineData("ftp://models.example.com")]
     [InlineData("file:///c:/models")]
+    // everybody who sees the configuration sees the address, and a secret in it would also reach the logs
+    [InlineData("https://bob:secret@models.example.com/v1")]
+    [InlineData("https://models.example.com/v1?key=secret")]
+    [InlineData("https://models.example.com/v1#key")]
     public void EndpointMustBeAnAbsoluteHttpOrHttpsAddress(string endpoint)
     {
         AssertBroken<EndpointMustBeAbsoluteHttpUriRule>(() => AddConfiguration(endpoint: new Uri(endpoint, UriKind.RelativeOrAbsolute)));
         Assert.Empty(_owner.Configurations);
+    }
+
+    [Fact]
+    public void EndpointHasAtMostFiveHundredCharacters()
+    {
+        const string server = "https://models.example.com/";
+
+        AddConfiguration(endpoint: new Uri(server + new string('a', 500 - server.Length)));
+
+        AssertBroken<EndpointMustBeAbsoluteHttpUriRule>(() => AddConfiguration(endpoint: new Uri(server + new string('a', 501 - server.Length))));
     }
 
     [Fact]

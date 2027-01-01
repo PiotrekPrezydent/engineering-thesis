@@ -1,6 +1,5 @@
 namespace Dara.Modules.Groups.Domain.AgentOwners.Rules;
 
-// may be empty, a run then fails and says that the model name is missing
 public class ModelNameMustBeValidRule : IBusinessRule
 {
     public const int MaxLength = 200;
@@ -12,10 +11,10 @@ public class ModelNameMustBeValidRule : IBusinessRule
         _modelName = modelName;
     }
 
-    public string Message => $"Model name must have at most {MaxLength} characters";
+    public string Message => $"Model name must have 1 to {MaxLength} characters";
 
     public bool IsBroken()
     {
-        return _modelName is null || _modelName.Trim().Length > MaxLength;
+        return string.IsNullOrWhiteSpace(_modelName) || _modelName.Trim().Length > MaxLength;
     }
 }

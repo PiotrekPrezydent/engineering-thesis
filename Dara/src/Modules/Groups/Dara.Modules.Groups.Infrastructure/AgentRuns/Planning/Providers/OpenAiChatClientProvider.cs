@@ -41,7 +41,7 @@ internal class OpenAiChatClientProvider : IChatClientProvider
 
     public string ProviderName => Name;
 
-    public bool RequiresCredentials => false;
+    public bool NeedsApiKey(bool hasEndpoint) => !hasEndpoint;
 
     public bool AcceptsEndpoint => true;
 

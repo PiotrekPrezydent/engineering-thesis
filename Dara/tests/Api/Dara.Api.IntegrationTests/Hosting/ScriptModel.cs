@@ -14,7 +14,7 @@ public sealed class ScriptModel : IChatClientProvider
 
     public string ProviderName => Name;
 
-    public bool RequiresCredentials => false;
+    public bool NeedsApiKey(bool hasEndpoint) => false;
 
     public bool AcceptsEndpoint => true;
 

@@ -8,8 +8,8 @@ internal interface IChatClientProvider
 {
     string ProviderName { get; }
 
-    // false for a provider that can work without an api key (servers compatible with openai)
-    bool RequiresCredentials => true;
+    // an own model server may work without one
+    bool NeedsApiKey(bool hasEndpoint) => true;
 
     // true for a provider that also reaches an own model server
     bool AcceptsEndpoint => false;

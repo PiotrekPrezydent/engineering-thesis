@@ -44,10 +44,11 @@ internal sealed class ExecutionPlanGenerator : IExecutionPlanGenerator
         if (provider is null)
             return Failed($"unknown model provider '{configuration.ProviderName}'");
 
-        if (provider.RequiresCredentials && string.IsNullOrWhiteSpace(request.ApiKey))
+        // a configuration saved by an earlier version may miss them
+        if (string.IsNullOrWhiteSpace(request.ApiKey) && provider.NeedsApiKey(configuration.Endpoint is not null))
             return Failed("the agent configuration has no api key");
 
-        if (provider.RequiresCredentials && string.IsNullOrWhiteSpace(configuration.ModelName))
+        if (string.IsNullOrWhiteSpace(configuration.ModelName))
             return Failed("the agent configuration has no model name");
 
         // aliases are built on the fly and every function keeps its own tool id, so nothing is stored

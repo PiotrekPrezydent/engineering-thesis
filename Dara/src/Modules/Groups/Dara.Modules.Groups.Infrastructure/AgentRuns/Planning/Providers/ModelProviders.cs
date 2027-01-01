@@ -22,7 +22,7 @@ internal sealed class ModelProviders : IModelProviders
         var provider = Get(providerName);
         if (hasEndpoint && !provider.AcceptsEndpoint)
             throw new EndpointNotAcceptedException(provider.ProviderName, _providers.Where(p => p.AcceptsEndpoint).Select(p => p.ProviderName));
-        if (!hasApiKey && provider.RequiresCredentials)
+        if (!hasApiKey && provider.NeedsApiKey(hasEndpoint))
             throw new ApiKeyRequiredException(provider.ProviderName);
     }
 

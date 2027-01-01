@@ -7,6 +7,6 @@ public interface IModelProviders
     void EnsureKnown(string providerName);
 
     // what an agent configuration may leave out or give; throws UnknownModelProviderException, EndpointNotAcceptedException
-    // when the provider answers only at its own address and ApiKeyRequiredException when it does not work without a key
+    // when the provider answers only at its own address and ApiKeyRequiredException when it needs a key there
     void EnsureAccepts(string providerName, bool hasEndpoint, bool hasApiKey);
 }

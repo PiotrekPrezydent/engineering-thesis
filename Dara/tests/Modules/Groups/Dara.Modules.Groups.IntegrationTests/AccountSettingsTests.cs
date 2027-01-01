@@ -239,11 +239,30 @@ public class AccountSettingsTests
 
         await Assert.ThrowsAsync<ApiKeyRequiredException>(() => AddConfigurationAsync(host, scenario.BobId, "google"));
         await Assert.ThrowsAsync<ApiKeyRequiredException>(() => ChangeConfigurationAsync(host, scenario, withKey: false));
+        // without an endpoint it is the cloud of openai
+        await Assert.ThrowsAsync<ApiKeyRequiredException>(() => AddConfigurationAsync(host, scenario.BobId, "openai"));
 
         await AddConfigurationAsync(host, scenario.BobId, "google", scenario.ApiKeyId);
         // an own model server may work without one
-        await AddConfigurationAsync(host, scenario.BobId, "openai");
+        await AddConfigurationAsync(host, scenario.BobId, "openai", endpoint: "https://models.example/v1");
         Assert.Equal(3, (await GetConfigurationsAsync(host, scenario.BobId)).Count);
+    }
+
+    // a pasted key often brings a space or a new line, and no answer shows the key, so nobody would see why the provider refuses it
+    [Fact]
+    public async Task KeyIsSavedWithoutTheSpacesAroundItAndNeverEmpty()
+    {
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, Text("hello"));
+        var scenario = await PlanningScenario.CreateAsync(host);
+
+        await AssertBrokenAsync<PlainApiKeyMustBeValidRule>(() =>
+            host.ExecuteAsync<AddApiKeyCommand, Guid>(new AddApiKeyCommand(scenario.BobId, "empty", "google", "  ")));
+        await AssertBrokenAsync<PlainApiKeyMustBeValidRule>(() =>
+            host.ExecuteAsync(new ChangeApiKeyCommand(scenario.BobId, scenario.ApiKeyId, null, "  ")));
+        await host.ExecuteAsync(new ChangeApiKeyCommand(scenario.BobId, scenario.ApiKeyId, null, " a-new-key\n"));
+
+        await scenario.AnswerAsync(host);
+        Assert.Equal("a-new-key", Assert.Single(host.Model.CreatedClients).ApiKey);
     }
 
     // the panel lets choose a provider from the list of the contracts
