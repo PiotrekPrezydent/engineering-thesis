@@ -59,7 +59,8 @@ internal class SendGroupMessageCommandHandler : ICommandHandler<SendGroupMessage
         return new SendGroupMessageResult(message.Id.Value, run.Id.Value);
     }
 
-    // two prompts at the same moment can pass the limit by one, the limit of prompts per minute still holds them
+    // prompts sent at the same moment do not see each other and can pass the limit together, the limit of prompts per
+    // minute still holds them
     private Task<int> CountPlannedRunsAsync(GroupId groupId, MemberId authorId)
     {
         return _readModel.Query<AgentRun>()

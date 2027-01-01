@@ -141,7 +141,7 @@ public class GroupTests
         Assert.Equal([_owner.Id, _member.Id, successor.Id], changed.MemberIds);
     }
 
-    // the panel of the account may be revoked too before the command comes
+    // the successor is the main client of the account, which identity never revokes; the group does not rely on it
     [Fact]
     public void RevokedSuccessorDoesNotGetTheGroup()
     {
