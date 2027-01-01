@@ -71,12 +71,36 @@ public class PluginHttpTests
         Assert.Equal(("żółw", false), await GetAsync(plugin, $"http://{Host}:{server.Port}/", Host));
     }
 
+    // an address puts IPv6 in brackets, the owner of the device may leave them out
+    [Theory]
+    [MemberData(nameof(Plugins))]
+    public void IPv6HostIsAllowedWithAndWithoutBrackets(string plugin)
+    {
+        var address = new Uri("http://[fd00::20]:8080/");
+
+        CheckHost(plugin, "fd00::20", address);
+        CheckHost(plugin, "[FD00::20]", address);
+        Assert.ThrowsAny<Exception>(() => CheckHost(plugin, "fd00::21", address));
+    }
+
+    private static void CheckHost(string plugin, string allowedHosts, Uri address)
+    {
+        var hosts = NewAllowList(plugin, allowedHosts);
+        hosts.GetType().GetMethod("Check")!.Invoke(hosts, [address]);
+    }
+
+    private static object NewAllowList(string plugin, string allowedHosts)
+    {
+        var type = Assembly.Load($"Dara.Plugins.{plugin}").GetType($"Dara.Plugins.{plugin}.Guards.HostAllowList", true)!;
+        return Activator.CreateInstance(type, allowedHosts)!;
+    }
+
     private static byte[] Redirect(string address) => LoopbackServer.Answer("302 Found", headers: $"Location: {address}\r\n");
 
     private static async Task<(string Text, bool Cut)> GetAsync(string plugin, string address, string allowedHosts)
     {
         var assembly = Assembly.Load($"Dara.Plugins.{plugin}");
-        var hosts = Activator.CreateInstance(assembly.GetType($"Dara.Plugins.{plugin}.Guards.HostAllowList", true)!, allowedHosts);
+        var hosts = NewAllowList(plugin, allowedHosts);
         var method = assembly.GetType($"Dara.Plugins.{plugin}.Http.PluginHttp", true)!.GetMethod("GetLimitedStringAsync")!;
 
         var answer = (Task)method.Invoke(null, [new Uri(address), hosts, 1, TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken])!;

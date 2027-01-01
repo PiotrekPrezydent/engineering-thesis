@@ -50,8 +50,8 @@ public class CallCorrectUserToolTest : ITest
         var client = new Client(apiKey: api);
         var chatClient = client.AsIChatClient("gemini-3.1-flash-lite");
 
-        var bobPhoneFunctions = GetBobPhoneFunctions().Select(FunctionDataTransformer.Transform).ToList();
-        var bobLaptopFunctions = GetBobLaptopFunctions().Select(FunctionDataTransformer.Transform).ToList();
+        var bobPhoneFunctions = GetFunctionsOf("Bob-Phone").Select(FunctionDataTransformer.Transform).ToList();
+        var bobLaptopFunctions = GetFunctionsOf("Bob-Laptop").Select(FunctionDataTransformer.Transform).ToList();
 
         var chatOptions = new ChatOptions
         {
@@ -161,41 +161,13 @@ public class CallCorrectUserToolTest : ITest
         return value.ToString() ?? "ToStringNULL";
     }
 
-    List<FunctionData> GetBobPhoneFunctions()
+    // the same tools on every device, told apart by its name
+    static List<FunctionData> GetFunctionsOf(string device)
     {
-        var result = new List<FunctionData>();
-        var camera = CommonFunctionDatas.CameraCapture;
-        camera.Name = "Bob-Phone_" + camera.Name;
+        List<FunctionData> functions = [CommonFunctionDatas.CameraCapture, CommonFunctionDatas.SaveFile, CommonFunctionDatas.PhotosDirectory];
+        foreach (var function in functions)
+            function.Name = $"{device}_{function.Name}";
 
-        var save = CommonFunctionDatas.SaveFile;
-        save.Name = "Bob-Phone_" + save.Name;
-
-        var path = CommonFunctionDatas.PhotosDirectory;
-        path.Name = "Bob-Phone_" + path.Name;
-
-        result.Add(camera);
-        result.Add(save);
-        result.Add(path);
-
-        return result;
-    }
-
-    List<FunctionData> GetBobLaptopFunctions()
-    {
-        var result = new List<FunctionData>();
-        var camera = CommonFunctionDatas.CameraCapture;
-        camera.Name = "Bob-Laptop_" + camera.Name;
-
-        var save = CommonFunctionDatas.SaveFile;
-        save.Name = "Bob-Laptop_" + save.Name;
-
-        var path = CommonFunctionDatas.PhotosDirectory;
-        path.Name = "Bob-Laptop_" + path.Name;
-
-        result.Add(camera);
-        result.Add(save);
-        result.Add(path);
-
-        return result;
+        return functions;
     }
 }

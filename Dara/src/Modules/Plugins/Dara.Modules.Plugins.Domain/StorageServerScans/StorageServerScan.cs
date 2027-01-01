@@ -71,7 +71,8 @@ public class StorageServerScan : Entity, IAggregateRoot
     }
 
     // the files to import now, out of everything the server lists; a refused file that is gone or changed is forgotten.
-    // Known hashes are the releases the owner already has
+    // Known hashes are the releases the owner already has; the owner changes their documentation in the panel, so a new
+    // documentation file beside a known plugin is not read
     public IReadOnlyList<ServerFile> TakeNewFiles(IEnumerable<ServerFile> listedFiles, IReadOnlySet<string> knownHashes, int maxFiles)
     {
         CheckRule(new StorageServerScanMustBeRunningRule(IsRunning));
