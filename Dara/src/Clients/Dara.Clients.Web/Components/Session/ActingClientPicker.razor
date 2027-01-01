@@ -1,5 +1,4 @@
 @implements IDisposable
-@inject ClientsApi Clients
 @inject ActingClientState Acting
 
 @* the choice of the client the whole panel acts as (ActingClientState): the main client of the session, or another
@@ -9,44 +8,34 @@
     {
         <label for="acting-client">@Label</label>
     }
-    @if (loading)
-    {
-        <Loading Inline="true" Text="Loading clients..." />
-    }
-    else
-    {
-        <select @key="drawn" id="acting-client" class="input" disabled="@busy" @onchange="ChosenAsync">
-            <option value="" selected="@(Acting.ActingClientId is null)">The main client of this panel</option>
-            @foreach (var client in clients)
-            {
-                <option value="@client.ClientId" selected="@(Acting.ActingClientId == client.ClientId)">
-                    @client.Name (@client.Kind, @client.ClientDeviceType)
-                </option>
-            }
-        </select>
-        <ProblemView Problem="problem" />
-    }
+    <select @key="drawn" id="acting-client" class="input" disabled="@busy" @onchange="ChosenAsync">
+        <option value="" selected="@(Acting.ActingClientId is null)">The main client of this panel</option>
+        @foreach (var client in Choices)
+        {
+            <option @key="client.ClientId" value="@client.ClientId" selected="@(Acting.ActingClientId == client.ClientId)">
+                @client.Name (@client.Kind, @client.ClientDeviceType)
+            </option>
+        }
+    </select>
+    <ProblemView Problem="problem" />
 </div>
 
 @code {
     [Parameter] public string? Label { get; set; } = "Act as";
 
-    // the clients that may be chosen: not revoked and not the main client of their account
-    private List<ClientResponse> clients = [];
+    // the clients of the account, kept up to date by the page
+    [Parameter, EditorRequired] public IReadOnlyList<ClientResponse> Clients { get; set; } = [];
+
     private ApiProblem? problem;
-    private bool loading = true;
     private bool busy;
     // a refused choice draws the list again, so it shows the client the panel still acts as
     private int drawn;
 
-    protected override async Task OnInitializedAsync()
-    {
-        Acting.Changed += OnActingChanged;
-        var result = await Clients.GetListAsync(includeRevoked: false);
-        problem = result.Problem;
-        clients = (result.Value ?? []).Where(c => !c.IsRevoked && !c.IsMain).OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-        loading = false;
-    }
+    private IEnumerable<ClientResponse> Choices => Clients
+        .Where(c => !c.IsRevoked && !c.IsMain)
+        .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase);
+
+    protected override void OnInitialized() => Acting.Changed += OnActingChanged;
 
     private async Task ChosenAsync(ChangeEventArgs args)
     {
