@@ -45,6 +45,10 @@ public sealed class HubListener : IAsyncDisposable
                 foreach (var (name, value) in caller.Headers())
                     options.Headers[name] = value;
             })
+            // the times of the real clients: with the defaults of signalr the server drops a quiet listener after 10 s, and a
+            // test that waits for a closed connection passes without anyone closing it
+            .WithKeepAliveInterval(HubSettings.ClientKeepAliveInterval)
+            .WithServerTimeout(HubSettings.ClientServerTimeout)
             .Build());
 
         try

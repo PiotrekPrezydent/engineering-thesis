@@ -142,25 +142,33 @@ public class RevokedClientTests(World world)
         return socket;
     }
 
-    // a hub that keeps the connection sends pings, so the end is a close or a broken socket and never only silence
+    // pings like a real client: the server drops a quiet socket after 10 s, which would hide a connection nobody closed
     private static async Task WaitUntilClosedAsync(ClientWebSocket socket)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(15));
-        var buffer = new byte[1024];
+        var closed = ReadToTheEndAsync(socket, timeout.Token);
         try
         {
-            while ((await socket.ReceiveAsync(buffer, timeout.Token)).MessageType != WebSocketMessageType.Close)
-            {
-            }
+            while (await Task.WhenAny(closed, Task.Delay(HubSettings.ClientKeepAliveInterval, timeout.Token)) != closed)
+                await socket.SendAsync("{\"type\":6}\u001e"u8.ToArray(), WebSocketMessageType.Text, true, timeout.Token);
+
+            await closed;
         }
-        catch (WebSocketException)
+        catch (Exception e) when (e is WebSocketException or OperationCanceledException)
         {
-            // aborted without a goodbye
+            // aborted without a goodbye, by the server or by the end of the wait
         }
-        catch (OperationCanceledException) when (!TestContext.Current.CancellationToken.IsCancellationRequested)
+
+        TestContext.Current.CancellationToken.ThrowIfCancellationRequested();
+        Assert.False(timeout.IsCancellationRequested, "the hub kept the connection of a device whose session ended");
+    }
+
+    private static async Task ReadToTheEndAsync(ClientWebSocket socket, CancellationToken cancellationToken)
+    {
+        var buffer = new byte[1024];
+        while ((await socket.ReceiveAsync(buffer, cancellationToken)).MessageType != WebSocketMessageType.Close)
         {
-            Assert.Fail("the hub kept the connection of a revoked device");
         }
     }
 }
