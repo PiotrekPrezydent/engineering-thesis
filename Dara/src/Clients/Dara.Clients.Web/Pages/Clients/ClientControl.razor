@@ -148,8 +148,7 @@ else
                 @if (OwnedGroups.Length > 0)
                 {
                     <div class="problem">
-                        This client owns @OwnedGroups. After the revocation nobody can manage such a group: change its agent, remove
-                        a member, make a join code or delete it. Delete it first, acting as this client.
+                        This client owns @OwnedGroups. After the revocation the main client, this panel, becomes the owner.
                     </div>
                 }
                 <div>
@@ -203,7 +202,7 @@ else
         var count => $"{count} plugins installed."
     };
 
-    // the owner of a group is one client, and nobody takes the group over when that client is gone
+    // the server hands these groups over to the main client of the account once this one is revoked
     private string OwnedGroups => string.Join(", ", groups.Where(g => g.IsOwner).Select(g => g.Name));
 
     protected override void OnInitialized()
