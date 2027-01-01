@@ -108,6 +108,28 @@ public class ClientSessionTests
         Assert.Equal(1, server.Calls(AuthRoutes.Refresh));
     }
 
+    // the server ends the tokens from before when it takes a login code, so a refresh with one of them would end the session
+    [Fact]
+    public async Task RefreshAskedForDuringASignInGetsTheNewToken()
+    {
+        var server = new StubServer { [AuthRoutes.ClientLogin] = _ => Tokens("refresh-1") };
+        var session = Session(server, new MemoryStateStore());
+        await session.LoginAsync("CODE-1", Token);
+        var old = (await session.GetAccessTokenAsync(Token))!;
+        server[AuthRoutes.ClientLogin] = _ => Tokens("refresh-2");
+        server[AuthRoutes.Refresh] = _ => Problem(HttpStatusCode.Unauthorized, "refresh_revoked", "the session was revoked");
+        var answer = new TaskCompletionSource();
+        server.Wait = answer.Task;
+
+        var signIn = session.LoginAsync("CODE-2", Token);
+        var refreshed = session.ForceRefreshAsync(old, Token);
+        answer.SetResult();
+
+        Assert.True((await signIn).Succeeded);
+        Assert.Equal("access-refresh-2", await refreshed);
+        Assert.Equal(0, server.Calls(AuthRoutes.Refresh));
+    }
+
     // a server that fails, and a proxy or another program in its place, whose refusals have no code of dara
     [Theory]
     [InlineData(HttpStatusCode.ServiceUnavailable)]

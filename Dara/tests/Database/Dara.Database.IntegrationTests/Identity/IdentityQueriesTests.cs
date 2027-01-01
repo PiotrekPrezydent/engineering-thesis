@@ -5,9 +5,11 @@ using Dara.Modules.Identity.Application.Clients.Queries.GetAccountClients;
 using Dara.Modules.Identity.Application.Clients.Queries.GetRecentlyRevokedClients;
 using Dara.Modules.Identity.Application.Users.Queries.Dtos;
 using Dara.Modules.Identity.Application.Users.Queries.GetUsers;
+using Dara.Modules.Identity.Application.UserSessions.Queries.GetRecentlyEndedSignIns;
 using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.Clients.Kinds;
 using Dara.Modules.Identity.Domain.Users;
+using Dara.Modules.Identity.Domain.UserSessions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -61,6 +63,24 @@ public class IdentityQueriesTests(LocalDbInstance server)
         Assert.Equal([(exactly.Id.Value, since)], revoked);
     }
 
+    // the host refuses the tokens of an earlier sign-in of these clients after a restart; a session that is over counts from
+    // its end, an open one from its last sign-in
+    [Fact]
+    public async Task SignInsEndedSinceTheGivenTimeAreFound()
+    {
+        await using var module = await SqlModule.CreateAsync(server, ModuleSchema.Identity);
+        var since = IdentityData.Now.AddHours(1);
+        var (old, signedInAgain, signedOut, longOver) = (NewSession(), NewSession(), NewSession(), NewSession());
+        signedInAgain.SignIn("again", since, TimeSpan.FromDays(30));
+        signedOut.SignOut(since.AddMinutes(1));
+        longOver.SignOut(since.AddTicks(-1));
+        await module.AddAsync(old, signedInAgain, signedOut, longOver);
+
+        var ended = await module.QueryAsync<GetRecentlyEndedSignInsQuery, List<(Guid ClientId, DateTime EndedAt)>>(new GetRecentlyEndedSignInsQuery(since));
+
+        Assert.Equal(new[] { (signedInAgain.ClientId.Value, since), (signedOut.ClientId.Value, since.AddMinutes(1)) }.ToHashSet(), ended.ToHashSet());
+    }
+
     [Fact]
     public async Task AccountsAskedForAreListedByLogin()
     {
@@ -83,4 +103,7 @@ public class IdentityQueriesTests(LocalDbInstance server)
 
     private static Client NewClient(UserId userId, int minute) =>
         Client.Register(userId, ClientKind.PluginHost, ClientDeviceType.Phone, null, 0, IdentityData.Now.AddMinutes(minute));
+
+    private static UserSession NewSession() =>
+        UserSession.Start(new ClientId(Guid.NewGuid()), new UserId(Guid.NewGuid()), Guid.NewGuid().ToString(), IdentityData.Now, TimeSpan.FromDays(30));
 }

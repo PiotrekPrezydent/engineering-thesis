@@ -5,6 +5,7 @@ using Dara.Clients.Sdk.Events;
 using Dara.Clients.Sdk.Events.Connection;
 using Dara.Clients.Sdk.Events.Hub;
 using Dara.Clients.Sdk.Events.Plugins;
+using Dara.Clients.Sdk.Events.Session;
 using Dara.Clients.Sdk.Events.ToolCalls;
 using Dara.Clients.Sdk.Session;
 using Dara.Contracts.Identity.Responses;
@@ -43,9 +44,13 @@ public sealed class SdkDevice : IAsyncDisposable
     public string Name { get; }
     public Guid Id => _client.ClientId!.Value;
 
+    public bool IsSignedIn => _client.IsSignedIn;
+
     public bool IsConnected => _client.IsConnected;
 
     public int TimesConnected => _events.OfType<ConnectionChanged>().Count(e => e.State == DaraConnectionState.Connected);
+
+    public int TimesSessionEnded => _events.OfType<SessionEnded>().Count();
 
     public int TimesDisconnected => _events.OfType<ConnectionChanged>().Count(e => e.State == DaraConnectionState.Disconnected);
 
@@ -65,6 +70,16 @@ public sealed class SdkDevice : IAsyncDisposable
             await device.DisposeAsync();
             throw;
         }
+    }
+
+    // the same client in a new copy of its app on another computer, signed in with a login code of the panel
+    public async Task<SdkDevice> SignInOnAnotherComputerAsync(Account account)
+    {
+        var copy = new SdkDevice(_host, Name);
+        var code = (await account.Panel.PostAsync(ClientRoutes.LoginCodes(Id))).Read<ClientCodeResponse>().Code;
+        var result = await copy.LoginAsync(code);
+        Assert.True(result.Succeeded, result.Error);
+        return copy;
     }
 
     // the same device after a power cut in this moment: a new client with nothing but the files the first one left

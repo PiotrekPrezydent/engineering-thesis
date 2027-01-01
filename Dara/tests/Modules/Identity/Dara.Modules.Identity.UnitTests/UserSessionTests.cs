@@ -180,6 +180,20 @@ public class UserSessionTests
         Assert.Equal(RefreshOutcome.Refreshed, session.Refresh("t2", "t3", Now.AddMinutes(2), Lifetime, Grace));
     }
 
+    // the host tells the access tokens of two copies by this moment, so a refresh must not move it
+    [Fact]
+    public void OnlyASignInMovesTheMomentOfTheSignIn()
+    {
+        var session = Start("t1", Now);
+        Assert.Equal(Now, session.SignedInAt);
+
+        session.Refresh("t1", "t2", Now.AddMinutes(1), Lifetime, Grace);
+        Assert.Equal(Now, session.SignedInAt);
+
+        session.SignIn("t3", Now.AddMinutes(2), Lifetime);
+        Assert.Equal(Now.AddMinutes(2), session.SignedInAt);
+    }
+
     [Fact]
     public void SignInOpensASignedOutSessionAgain()
     {

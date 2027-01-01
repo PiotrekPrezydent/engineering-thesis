@@ -1,6 +1,7 @@
 using Dara.Api.IntegrationTests.Hosting;
 using Dara.Contracts.Identity.Responses;
 using Dara.Contracts.Identity.Routes;
+using Dara.Testing;
 
 namespace Dara.Api.IntegrationTests;
 
@@ -37,5 +38,33 @@ public class DeviceSignInTests(World world)
         // the connection of the new client, not the one that was open before
         Assert.True(device.IsConnected);
         Assert.Equal(2, device.TimesConnected);
+    }
+
+    // the server closes the connection from before while the device waits for the answer
+    [Fact]
+    public async Task OwnLoginCodeKeepsTheDeviceSignedIn()
+    {
+        var account = await world.Host.RegisterAccountAsync("own-code");
+        await using var device = await SdkDevice.RegisterAsync(world.Host, account, "Desk");
+        var code = (await account.Panel.PostAsync(ClientRoutes.LoginCodes(device.Id))).Read<ClientCodeResponse>().Code;
+
+        Assert.True((await device.LoginAsync(code)).Succeeded);
+
+        Assert.True(device.IsConnected);
+        Assert.Equal(0, device.TimesSessionEnded);
+    }
+
+    [Fact]
+    public async Task NewCopyOfTheDeviceSignsTheEarlierOneOut()
+    {
+        var account = await world.Host.RegisterAccountAsync("moved-device");
+        await using var device = await SdkDevice.RegisterAsync(world.Host, account, "Desk");
+
+        await using var copy = await device.SignInOnAnotherComputerAsync(account);
+
+        await Eventually.WaitUntilAsync(() => device.TimesSessionEnded == 1, "the end of the session of the earlier copy");
+        Assert.False(device.IsSignedIn);
+        Assert.False(device.IsConnected);
+        Assert.True(copy.IsConnected);
     }
 }

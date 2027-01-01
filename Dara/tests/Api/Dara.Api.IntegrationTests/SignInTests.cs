@@ -72,6 +72,52 @@ public class SignInTests(World world)
         (await world.Host.Anonymous.PostAsync(AuthRoutes.ClientLogin, new SignInClientRequest(code))).ShouldBe(401, "invalid_login_code");
     }
 
+    // the access token of the earlier copy would work for minutes, and then both copies could run the same call
+    [Fact]
+    public async Task LoginCodeStopsTheEarlierCopyAtOnce()
+    {
+        var account = await world.Host.RegisterAccountAsync("two-copies");
+        var phone = await world.Host.RegisterDeviceAsync(account, "Phone");
+        var refreshed = (await RefreshAsync(phone.Tokens.RefreshToken)).Read<AuthTokensResponse>();
+        await using var hub = await HubListener.ConnectAsync(phone.Caller);
+        await using var acting = await HubListener.ConnectAsync(account.Panel, actAs: phone.Id);
+
+        var copy = await SignInWithACodeAsync(world.Host, account, phone);
+
+        (await phone.Caller.GetAsync(ClientRoutes.Me)).ShouldBe(401);
+        (await (phone.Caller with { Token = refreshed.AccessToken }).GetAsync(ClientRoutes.Me)).ShouldBe(401);
+        await hub.WaitUntilClosedAsync();
+        // the new copy and the panel that acts for the device go on
+        (await copy.GetAsync(ClientRoutes.Me)).ShouldBe(200);
+        await using var copyHub = await HubListener.ConnectAsync(copy);
+        Assert.True(acting.IsOpen);
+    }
+
+    [Fact]
+    public async Task EndedSignInStaysOutAfterARestart()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var host = await TestHost.StartAsync(cancellationToken);
+        try
+        {
+            var account = await host.RegisterAccountAsync("moved");
+            var replaced = await host.RegisterDeviceAsync(account, "Phone with two copies");
+            var signedOut = await host.RegisterDeviceAsync(account, "Phone that signs out");
+            var copy = await SignInWithACodeAsync(host, account, replaced);
+            (await signedOut.Caller.PostAsync(AuthRoutes.Logout)).ShouldBe(204);
+
+            host = await host.RestartAsync(cancellationToken);
+
+            (await (copy with { Http = host.Http }).GetAsync(ClientRoutes.Me)).ShouldBe(200);
+            (await (replaced.Caller with { Http = host.Http }).GetAsync(ClientRoutes.Me)).ShouldBe(401);
+            (await (signedOut.Caller with { Http = host.Http }).GetAsync(ClientRoutes.Me)).ShouldBe(401);
+        }
+        finally
+        {
+            await host.DisposeAsync();
+        }
+    }
+
     // the first answer got lost on the way: the client sends the same token again and goes on
     [Fact]
     public async Task RefreshRepeatedAfterALostAnswerKeepsTheSession()
@@ -98,8 +144,13 @@ public class SignInTests(World world)
 
         var copy = await RefreshAsync(phone.Tokens.RefreshToken);
         copy.ShouldBe(200);
+        var copied = copy.Read<AuthTokensResponse>();
+        await using var hub = await HubListener.ConnectAsync(world.Host.Anonymous with { Token = copied.AccessToken });
         (await RefreshAsync(next.RefreshToken)).ShouldBe(401, "refresh_reused");
-        (await RefreshAsync(copy.Read<AuthTokensResponse>().RefreshToken)).ShouldBe(401, "refresh_revoked");
+
+        (await RefreshAsync(copied.RefreshToken)).ShouldBe(401, "refresh_revoked");
+        (await (world.Host.Anonymous with { Token = copied.AccessToken }).GetAsync(ClientRoutes.Me)).ShouldBe(401);
+        await hub.WaitUntilClosedAsync();
     }
 
     // the content is right in all three, only the signature is not the one of this host
@@ -155,15 +206,19 @@ public class SignInTests(World world)
         await ShouldStillHearAsync(otherHub, other);
     }
 
-    // its access token works until it expires, but there will be no next one
     [Fact]
     public async Task SignOutOfADeviceEndsItsSession()
     {
         var phone = await world.Host.RegisterDeviceAsync(world.Carol, "Phone that signs out");
+        await using var hub = await HubListener.ConnectAsync(phone.Caller);
 
         (await phone.Caller.PostAsync(AuthRoutes.Logout)).ShouldBe(204);
 
         (await RefreshAsync(phone.Tokens.RefreshToken)).ShouldBe(401);
+        (await phone.Caller.GetAsync(ClientRoutes.Me)).ShouldBe(401);
+        await hub.WaitUntilClosedAsync();
+        // a login code opens the session again
+        (await (await SignInWithACodeAsync(world.Host, world.Carol, phone)).GetAsync(ClientRoutes.Me)).ShouldBe(200);
     }
 
     [Fact]
@@ -204,6 +259,15 @@ public class SignInTests(World world)
     {
         var group = await caller.CreateAsync<CreateGroupResponse>(GroupRoutes.Groups, new CreateGroupRequest("Still here"));
         await hub.WaitForAsync(new GroupCreatedNotification(group.GroupId, "Still here"));
+    }
+
+    // a new copy of the app of a registered device
+    private static async Task<Caller> SignInWithACodeAsync(TestHost host, Account account, Device device)
+    {
+        var code = (await account.Panel.PostAsync(ClientRoutes.LoginCodes(device.Id))).Read<ClientCodeResponse>().Code;
+        var answer = await host.Anonymous.PostAsync(AuthRoutes.ClientLogin, new SignInClientRequest(code));
+        answer.ShouldBe(200);
+        return host.Anonymous with { Token = answer.Read<AuthTokensResponse>().AccessToken };
     }
 
     private Task<Answer> RefreshAsync(string token) => world.Host.Anonymous.PostAsync(AuthRoutes.Refresh, new RefreshSessionRequest(token));

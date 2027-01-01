@@ -14,13 +14,16 @@ public class AppHub : Hub<IAppHubClient>
 {
     private readonly ClientConnections _connections;
     private readonly RevokedClientsRegistry _revokedClients;
+    private readonly EndedSignInsRegistry _endedSignIns;
     private readonly IIdentityModule _identity;
     private readonly ILogger<AppHub> _logger;
 
-    public AppHub(ClientConnections connections, RevokedClientsRegistry revokedClients, IIdentityModule identity, ILogger<AppHub> logger)
+    public AppHub(ClientConnections connections, RevokedClientsRegistry revokedClients, EndedSignInsRegistry endedSignIns,
+        IIdentityModule identity, ILogger<AppHub> logger)
     {
         _connections = connections;
         _revokedClients = revokedClients;
+        _endedSignIns = endedSignIns;
         _identity = identity;
         _logger = logger;
     }
@@ -75,6 +78,6 @@ public class AppHub : Hub<IAppHubClient>
         if (user.IsPanel())
             return await _identity.AuthenticatePanelSignInAsync(user.PanelSignInId()) is not null;
 
-        return !_revokedClients.IsRevoked(user.ClientId());
+        return !_revokedClients.IsRevoked(user.ClientId()) && !_endedSignIns.IsEnded(user.ClientId(), user.SignedInAt());
     }
 }

@@ -39,9 +39,9 @@ internal class RefreshSessionCommandHandler : ICommandHandler<RefreshSessionComm
 
         return session.Refresh(presentedHash, newToken.Hash, now, lifetime, _options.RefreshTokenGracePeriod) switch
         {
-            RefreshOutcome.Refreshed => ClientTokensResult.Issued(session.UserId.Value, session.ClientId.Value, newToken.Token, now + lifetime),
+            RefreshOutcome.Refreshed => ClientTokensResult.Issued(session, newToken.Token, now + lifetime),
             RefreshOutcome.Revoked => ClientTokensResult.Failed(AuthError.RefreshRevoked),
-            RefreshOutcome.Reused => ClientTokensResult.Failed(AuthError.RefreshReused),
+            RefreshOutcome.Reused => ClientTokensResult.Reused(session),
             RefreshOutcome.Expired => ClientTokensResult.Failed(AuthError.RefreshExpired),
             _ => ClientTokensResult.Failed(AuthError.RefreshInvalid)
         };

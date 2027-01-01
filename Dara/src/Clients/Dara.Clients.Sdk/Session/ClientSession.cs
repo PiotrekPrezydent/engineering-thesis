@@ -193,27 +193,28 @@ public sealed class ClientSession
         }
     }
 
+    // the whole request under the lock: an accepted login code ends the tokens from before on the server, so a refresh asked
+    // for in this moment waits for the new ones and does not end the session
     private async Task<SignInResult> SignInAsync<TRequest>(string route, TRequest request, CancellationToken cancellationToken)
     {
-        using var response = await _http.PostAsJsonAsync(route, request, DaraHttpClient.JsonOptions, cancellationToken);
-        if (!response.IsSuccessStatusCode)
-        {
-            var refusal = await ProblemReader.ReadAsync(response, cancellationToken);
-            return SignInResult.Failure(refusal.Code, refusal.Message) with { RetryAfter = refusal.RetryAfter };
-        }
-
-        var tokens = (await response.Content.ReadFromJsonAsync<AuthTokensResponse>(DaraHttpClient.JsonOptions, cancellationToken))!;
         await _lock.WaitAsync(cancellationToken);
         try
         {
+            using var response = await _http.PostAsJsonAsync(route, request, DaraHttpClient.JsonOptions, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                var refusal = await ProblemReader.ReadAsync(response, cancellationToken);
+                return SignInResult.Failure(refusal.Code, refusal.Message) with { RetryAfter = refusal.RetryAfter };
+            }
+
+            var tokens = (await response.Content.ReadFromJsonAsync<AuthTokensResponse>(DaraHttpClient.JsonOptions, cancellationToken))!;
             await KeepAsync(tokens);
+            return SignInResult.Success(tokens.UserId, tokens.ClientId);
         }
         finally
         {
             _lock.Release();
         }
-
-        return SignInResult.Success(tokens.UserId, tokens.ClientId);
     }
 
     // under the lock; returns the refusal when the server refused the refresh for good and the session is over. A refusal

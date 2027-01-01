@@ -18,6 +18,8 @@ public class UserSession : Entity, IAggregateRoot
     public ClientId ClientId { get; private set; }
     public UserId UserId { get; private set; }
     public DateTime CreatedAt { get; private set; }
+    // the registration or the last login code; the access tokens carry it, so the host can tell those of an earlier copy
+    public DateTime SignedInAt { get; private set; }
     // a sign-out, a revocation or a reused token
     public DateTime? EndedAt { get; private set; }
     // the client was revoked in its account; the session cannot sign in again
@@ -40,6 +42,7 @@ public class UserSession : Entity, IAggregateRoot
         ClientId = clientId;
         UserId = userId;
         CreatedAt = now;
+        SignedInAt = now;
     }
 
     // the registration of a client gives its first refresh token at once
@@ -59,6 +62,7 @@ public class UserSession : Entity, IAggregateRoot
 
         RevokeActiveTokens(now);
         EndedAt = null;
+        SignedInAt = now;
         IssueToken(tokenHash, now, lifetime);
     }
 

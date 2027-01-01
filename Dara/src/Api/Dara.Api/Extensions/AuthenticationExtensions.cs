@@ -17,7 +17,8 @@ public static class AuthenticationExtensions
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<AccessTokenIssuer>();
         builder.Services.AddSingleton<RevokedClientsRegistry>();
-        builder.Services.AddHostedService<RevokedClientsWarmup>();
+        builder.Services.AddSingleton<EndedSignInsRegistry>();
+        builder.Services.AddHostedService<EndedSessionsWarmup>();
 
         builder.Services
             .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -41,14 +42,18 @@ public static class AuthenticationExtensions
                 };
                 options.Events = new JwtBearerEvents
                 {
-                    // a revoked client is refused at once, not only when its access token expires; the panel cookie
-                    // belongs to the main client, which cannot be revoked
+                    // a revoked client and an ended sign-in are refused at once, not only when the access token expires;
+                    // the panel cookie belongs to the main client, which cannot be revoked
                     OnTokenValidated = context =>
                     {
-                        var registry = context.HttpContext.RequestServices.GetRequiredService<RevokedClientsRegistry>();
-                        var client = context.Principal?.FindFirst(AuthClaims.Client)?.Value;
-                        if (Guid.TryParse(client, out var clientId) && registry.IsRevoked(clientId))
+                        var services = context.HttpContext.RequestServices;
+                        var user = context.Principal!;
+                        if (!user.HasClaim(c => c.Type == AuthClaims.SignedInAt))
+                            context.Fail("a token of an earlier version of the server, the client refreshes it");
+                        else if (services.GetRequiredService<RevokedClientsRegistry>().IsRevoked(user.ClientId()))
                             context.Fail("the client was revoked");
+                        else if (services.GetRequiredService<EndedSignInsRegistry>().IsEnded(user.ClientId(), user.SignedInAt()))
+                            context.Fail("the sign-in of the client ended");
 
                         return Task.CompletedTask;
                     }

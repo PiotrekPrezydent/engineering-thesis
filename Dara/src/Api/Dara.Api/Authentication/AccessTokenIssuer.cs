@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
@@ -19,7 +20,7 @@ public class AccessTokenIssuer
     }
 
     // every client with a token gets one (PluginHost and Basic); the main client of the panel keeps its session in a cookie
-    public AccessToken IssueClient(Guid userId, Guid clientId)
+    public AccessToken IssueClient(Guid userId, Guid clientId, DateTime signedInAt)
     {
         var now = _timeProvider.GetUtcNow().UtcDateTime;
         var expiresAt = now + _options.AccessTokenLifetime;
@@ -29,6 +30,7 @@ public class AccessTokenIssuer
             [AuthClaims.Subject] = userId.ToString(),
             [AuthClaims.Scope] = AuthClaims.ScopeClient,
             [AuthClaims.Client] = clientId.ToString(),
+            [AuthClaims.SignedInAt] = signedInAt.Ticks.ToString(CultureInfo.InvariantCulture),
             [JwtRegisteredClaimNames.Jti] = Guid.NewGuid().ToString()
         };
 

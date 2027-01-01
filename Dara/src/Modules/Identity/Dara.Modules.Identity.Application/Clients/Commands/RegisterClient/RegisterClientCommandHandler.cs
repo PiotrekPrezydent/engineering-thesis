@@ -58,9 +58,10 @@ internal class RegisterClientCommandHandler : ICommandHandler<RegisterClientComm
 
         var lifetime = _options.RefreshTokenLifetime;
         var token = _tokenFactory.Create();
-        await _sessions.AddAsync(UserSession.Start(client.Id, user.Id, token.Hash, now, lifetime));
+        var session = UserSession.Start(client.Id, user.Id, token.Hash, now, lifetime);
+        await _sessions.AddAsync(session);
 
-        return ClientTokensResult.Issued(user.Id.Value, client.Id.Value, token.Token, now + lifetime);
+        return ClientTokensResult.Issued(session, token.Token, now + lifetime);
     }
 
     private static bool TryParseKind(string? value, out ClientKind kind)

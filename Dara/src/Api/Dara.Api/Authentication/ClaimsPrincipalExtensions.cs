@@ -21,6 +21,16 @@ public static class ClaimsPrincipalExtensions
         return RequiredGuid(principal, AuthClaims.Session);
     }
 
+    // only in a client token
+    public static DateTime SignedInAt(this ClaimsPrincipal principal)
+    {
+        var value = principal.FindFirst(AuthClaims.SignedInAt)?.Value;
+        if (!long.TryParse(value, out var ticks))
+            throw new InvalidOperationException($"the session has no valid '{AuthClaims.SignedInAt}' claim");
+
+        return new DateTime(ticks, DateTimeKind.Utc);
+    }
+
     // the sign-in of the panel cookie, not a client token
     public static bool IsPanel(this ClaimsPrincipal principal)
     {

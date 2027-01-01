@@ -125,6 +125,19 @@ public class RevokedClientTests(World world)
         await WaitUntilClosedAsync(socket);
     }
 
+    // the same moment with a sign-out, which does not revoke the device
+    [Fact]
+    public async Task ConnectionOpenedBeforeTheSignOutCannotStartAfterIt()
+    {
+        var (_, phone) = await NewAccountAsync("signed-out-race");
+        using var socket = await OpenSocketAsync(phone.Caller);
+
+        (await phone.Caller.PostAsync(AuthRoutes.Logout)).ShouldBe(204);
+
+        await socket.SendAsync("{\"protocol\":\"json\",\"version\":1}\u001e"u8.ToArray(), WebSocketMessageType.Text, true, TestContext.Current.CancellationToken);
+        await WaitUntilClosedAsync(socket);
+    }
+
     private async Task<(Account Account, Device Phone)> NewAccountAsync(string login)
     {
         var account = await world.Host.RegisterAccountAsync(login);

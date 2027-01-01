@@ -50,6 +50,6 @@ internal class SignInClientCommandHandler : ICommandHandler<SignInClientCommand,
         var token = _tokenFactory.Create();
         session.SignIn(token.Hash, now, lifetime);
 
-        return ClientTokensResult.Issued(client.UserId.Value, client.Id.Value, token.Token, now + lifetime);
+        return ClientTokensResult.Issued(session, token.Token, now + lifetime);
     }
 }

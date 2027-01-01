@@ -11,7 +11,7 @@ public static class TokenResponses
     // only for a result that succeeded
     public static AuthTokensResponse ToResponse(this ClientTokensResult result, AccessTokenIssuer issuer)
     {
-        var accessToken = issuer.IssueClient(result.UserId, result.ClientId);
+        var accessToken = issuer.IssueClient(result.UserId, result.ClientId, result.SignedInAt!.Value);
 
         return new AuthTokensResponse(
             accessToken.Token,

@@ -63,29 +63,41 @@ public static class AuthEndpoints
         return Tokens(result, issuer);
     }
 
-    // an existing client (a new copy of its app) with the login code of the panel
+    // an existing client (a new copy of its app) with the login code of the panel; the earlier copy stops working before the
+    // answer, so two copies never run the same call
     private static async Task<Results<Ok<AuthTokensResponse>, ProblemHttpResult>> SignInClientAsync(SignInClientRequest request,
-        IIdentityModule identity, AccessTokenIssuer issuer)
+        IIdentityModule identity, AccessTokenIssuer issuer, EndedSignInsRegistry endedSignIns, ClientConnections connections)
     {
         var result = await identity.ExecuteCommandAsync<SignInClientCommand, ClientTokensResult>(new SignInClientCommand(request.Code));
+        if (result.Succeeded)
+        {
+            endedSignIns.Add(result.ClientId, result.SignedInAt!.Value);
+            connections.AbortOwn(result.ClientId);
+        }
 
         return Tokens(result, issuer);
     }
 
     // a refresh token works once, and once more for a short time when the answer got lost; any other reuse ends the session
-    // of the client in the module
+    // of the client in the module, so every copy of the client stops working here
     private static async Task<Results<Ok<AuthTokensResponse>, ProblemHttpResult>> RefreshSessionAsync(RefreshSessionRequest request,
-        IIdentityModule identity, AccessTokenIssuer issuer)
+        IIdentityModule identity, AccessTokenIssuer issuer, EndedSignInsRegistry endedSignIns, ClientConnections connections)
     {
         var result = await identity.ExecuteCommandAsync<RefreshSessionCommand, ClientTokensResult>(new RefreshSessionCommand(request.RefreshToken));
+        if (result.EndedAt is { } endedAt)
+        {
+            endedSignIns.Add(result.ClientId, endedAt);
+            connections.AbortOwn(result.ClientId);
+        }
 
         return Tokens(result, issuer);
     }
 
     // always the own session from the claims, X-Act-As means nothing here: the sign-in of the panel with its cookie, or
-    // the whole session of a client (all its refresh tokens). signalr does not check the cookie again during a
+    // the whole session of a client (all its tokens). signalr does not check the cookie or the token again during a
     // connection, so the hub connections of the ended sign-in are closed here
-    private static async Task<NoContent> SignOutAsync(IIdentityModule identity, ClientConnections connections, HttpContext context)
+    private static async Task<NoContent> SignOutAsync(IIdentityModule identity, EndedSignInsRegistry endedSignIns, ClientConnections connections,
+        TimeProvider timeProvider, HttpContext context)
     {
         var user = context.User;
         if (user.IsPanel())
@@ -96,7 +108,11 @@ public static class AuthEndpoints
         }
         else
         {
+            // taken before the command, so a login code typed right after the sign-out is not refused
+            var endedAt = timeProvider.GetUtcNow().UtcDateTime;
             await identity.ExecuteCommandAsync(new SignOutClientCommand(user.UserId(), user.ClientId()));
+            endedSignIns.Add(user.ClientId(), endedAt);
+            connections.AbortOwn(user.ClientId());
         }
 
         return TypedResults.NoContent();
