@@ -125,14 +125,19 @@ flowchart TB
   „Nowe konto”, a do prób służą konta z seeda `dev`, na przykład `alice`.
 - **Wtyczka ma prawa użytkownika**, na którego koncie działa klient. Osobny proces chroni przed awarią wtyczki, a nie
   przed złośliwym kodem, dlatego instaluj tylko wtyczki, którym ufasz.
-- **Serwer działa w jednej instancji**, bo spis połączeń i część stanu trzyma w pamięci.
+- **Serwer działa w jednej instancji**, bo spis połączeń i część stanu trzyma w pamięci. Drugi proces
+  na tej samej bazie pytałby też model o te same plany.
 - **Światło i muzyka są symulowane.** Wtyczki `Lights` i `Music` zapamiętują stan w pamięci i nie łączą się z żadnym
   sprzętem, a `RoomComputer` domyślnie tylko opisuje, co by zrobił.
 - Plan powstaje w całości przed wykonaniem i nie zmienia się w trakcie, a kroki idą po kolei.
 - Agent nie pamięta poprzednich poleceń: każde jest planowane osobno.
 - Tekst odczytany z jednego urządzenia może trafić do argumentu na innym. Zatwierdzenie planu nie sprawdza tej treści.
+- Serwer pyta modele najwyżej o dwa plany naraz, wspólnie dla wszystkich kont
+  (`Modules:Groups:Messaging:ConcurrencyLimits`), więc wolny model jednego konta wydłuża czekanie pozostałym.
 - Agent potrzebuje modelu językowego: klucza dostawcy (Google Gemini albo OpenAI) lub własnego serwera zgodnego z API
-  OpenAI. Bez klucza reszta systemu działa, a przebieg agenta kończy się komunikatem o jego braku.
+  OpenAI. Bez klucza reszta systemu działa, a przebieg agenta kończy się komunikatem o jego braku. Własny serwer modelu
+  albo wtyczek pod adresem prywatnym (`localhost`, sieć domowa) administrator dopisuje do
+  `Modules__<Moduł>__Outbound__AllowedPrivateHosts__<n>`, wzór jest w `Dara/src/.env.example`.
 
 ## Uruchomienie lokalne
 
@@ -211,15 +216,18 @@ Opcjonalnie profil `https` API (`https://localhost:7105`) działa po jednorazowy
 - Serwer: tak samo `src/Api/Dara.Api` (razem z panelem), `src/Api/Dara.Storage.Api` i `tools/Dara.MigrationService`, który
   przygotowuje bazy przed pierwszym startem i po każdej nowej wersji. Sekrety nie trafiają do folderu: programy czytają
   je ze zmiennych środowiska o nazwach z `Dara/src/.env.example` i `Dara/tools/Dara.MigrationService/.env.example`.
+  Wtyczki są w folderze `Dara.Storage.Api`. Gdy ten serwer działa pod adresem prywatnym, API potrzebuje jeszcze
+  `Modules__Plugins__Outbound__AllowedPrivateHosts__0=<adres>:<port>`, bo wpis `localhost:5290` ma tylko `Development`.
 - Poza jednym komputerem API musi stać za HTTPS, bo klient odmawia zwykłego HTTP (`--allow-http` tylko w zamkniętej sieci
   do prób).
 
 ### Testy
 
 `dotnet test` z folderu `Dara` uruchamia wszystkie testy solucji (`global.json` włącza Microsoft.Testing.Platform).
+Testy baz potrzebują SQL Server LocalDB (Windows); bez niego są pomijane.
 CI sprawdza też format kodu według `Dara/.editorconfig`; poprawia go `dotnet format`.
-Stron panelu w przeglądarce żaden test nie otwiera: testy panelu sprawdzają jego wywołania API i szkic ustawień
-funkcji, a wygląd i kliknięcia sprawdza się ręcznie w uruchomionej aplikacji.
+Stron panelu w przeglądarce żaden test nie otwiera: testy panelu sprawdzają jego wywołania API, sesję, połączenie z hubem i
+szkic ustawień funkcji, a wygląd i kliknięcia sprawdza się ręcznie w uruchomionej aplikacji.
 Scenariusze przebiegu agenta z prawdziwymi dostawcami modeli (`tests/Modules/Groups/Dara.Modules.Groups.AgentRunTests`)
 są jawne i zwykłe uruchomienie je pomija. Uruchamia je
 `dotnet test --project tests/Modules/Groups/Dara.Modules.Groups.AgentRunTests --explicit only` albo `test agent-run`
@@ -254,8 +262,9 @@ czterech bazach `Dara_<Moduł>`, a `Dara.MigrationService` konto, które może t
   `Auth:ClientCodePermitsPerMinute`, `Auth:PasswordPermitsPerMinuteOfAddress`, `Auth:CurrentPasswordPermitsPerMinute`,
   `Modules:Identity:RefreshTokenGracePeriod`, `SignalR`, `Plugins:MaxUploadBytes`, `Messaging`,
   `Modules:Groups:PlanGenerator`, w `Dara.Storage.Api` `Urls` i `Storage`). Każde można nadpisać w `Dara/src/.env`
-  kluczem `Sekcja__Klucz`, np. `Plugins__MaxUploadBytes=20971520`. Dane (konta, serwer plików, dostawcy modeli) są
-  tylko w seedzie `Dara.MigrationService`.
+  kluczem `Sekcja__Klucz`, np. `Plugins__MaxUploadBytes=20971520`. Wyjątkiem jest `Urls`: ten plik czytają oba serwery,
+  więc adres jednego z nich podaje się zmienną środowiska jego procesu. Dane (konta, serwer plików, dostawcy modeli)
+  są tylko w seedzie `Dara.MigrationService`.
 - Porty (profile `launchSettings.json`): API `http://localhost:5273` i `https://localhost:7105`, `Dara.Storage.Api`
   `http://localhost:5290`, SQL Server `127.0.0.1,1433`. Panel serwuje API; własny profil projektu `Dara.Clients.Web`
   nie ma tras API ani sesji.

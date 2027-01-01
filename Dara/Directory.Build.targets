@@ -1,19 +1,33 @@
 <Project>
   <!-- a project with DaraCopyPlugins=true builds every plugin of plugins/ with itself and copies the build of each one
-       to Plugins/<plugin>/ of its output (Dara.Storage.Api lists them, the default file server scans them from there) -->
+       to Plugins/<plugin>/ of its output and of its publish folder (Dara.Storage.Api lists them, the default file server
+       scans them from there) -->
   <ItemGroup Condition="'$(DaraCopyPlugins)' == 'true'">
     <ProjectReference Include="$(MSBuildThisFileDirectory)plugins\*\*.csproj" ReferenceOutputAssembly="false" Private="false" DaraPlugin="true" />
   </ItemGroup>
 
-  <Target Name="DaraCopyPlugins" AfterTargets="Build" Condition="'$(DaraCopyPlugins)' == 'true'">
-    <MSBuild Projects="@(ProjectReference)" Condition="'%(ProjectReference.DaraPlugin)' == 'true'" Targets="GetTargetPath">
+  <!-- a plugin is built for every system, also when the server is published for one -->
+  <Target Name="DaraFindPlugins" Condition="'$(DaraCopyPlugins)' == 'true'">
+    <MSBuild Projects="@(ProjectReference)" Condition="'%(ProjectReference.DaraPlugin)' == 'true'" Targets="GetTargetPath"
+             RemoveProperties="RuntimeIdentifier;SelfContained">
       <Output TaskParameter="TargetOutputs" ItemName="_DaraPluginAssembly" />
     </MSBuild>
     <ItemGroup>
       <_DaraPluginFile Include="%(_DaraPluginAssembly.RootDir)%(_DaraPluginAssembly.Directory)**\*.*" DaraPlugin="%(_DaraPluginAssembly.Filename)" />
     </ItemGroup>
+  </Target>
+
+  <Target Name="DaraCopyPlugins" AfterTargets="Build" DependsOnTargets="DaraFindPlugins" Condition="'$(DaraCopyPlugins)' == 'true'">
     <Copy SourceFiles="@(_DaraPluginFile)"
           DestinationFiles="@(_DaraPluginFile->'$(OutDir)Plugins\%(DaraPlugin)\%(RecursiveDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="DaraPublishPlugins" AfterTargets="ComputeResolvedFilesToPublishList" DependsOnTargets="DaraFindPlugins"
+          Condition="'$(DaraCopyPlugins)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="@(_DaraPluginFile)" CopyToPublishDirectory="PreserveNewest"
+                             RelativePath="Plugins\%(_DaraPluginFile.DaraPlugin)\%(RecursiveDir)%(Filename)%(Extension)" />
+    </ItemGroup>
   </Target>
 </Project>
