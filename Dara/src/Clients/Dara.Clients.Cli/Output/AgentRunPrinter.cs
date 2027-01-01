@@ -58,8 +58,8 @@ public sealed class AgentRunPrinter(ConsoleOutput output)
         foreach (var step in run.Steps)
         {
             var arguments = step.SentArgumentsJson ?? step.ArgumentsJson;
-            lines.Add($"  {step.Number}. {step.ExecutorName} {step.MethodKey} {arguments} {step.Status} {step.ResultJson ?? step.FailureReason}"
-                .TrimEnd());
+            var executor = step.ExecutorIsMine ? $"{step.ExecutorName} (yours)" : step.ExecutorName;
+            lines.Add($"  {step.Number}. {executor} {step.MethodKey} {arguments} {step.Status} {step.ResultJson ?? step.FailureReason}".TrimEnd());
         }
 
         if (run.Answer != null)

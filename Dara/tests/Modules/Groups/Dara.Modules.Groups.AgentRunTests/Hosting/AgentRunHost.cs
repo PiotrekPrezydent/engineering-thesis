@@ -108,7 +108,7 @@ public sealed class AgentRunHost : IAsyncDisposable
 
     public async Task<AgentRunDto> GetRunAsync(Guid runId)
     {
-        return await QueryAsync<GetAgentRunQuery, AgentRunDto?>(new GetAgentRunQuery(runId))
+        return await QueryAsync<GetAgentRunQuery, AgentRunDto?>(new GetAgentRunQuery(runId, Guid.Empty))
                ?? throw new InvalidOperationException($"run {runId} does not exist");
     }
 

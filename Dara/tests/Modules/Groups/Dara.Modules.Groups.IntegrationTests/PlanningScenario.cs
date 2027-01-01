@@ -134,8 +134,9 @@ public class PlanningScenario
         return runId;
     }
 
-    public static async Task<AgentRunDto> GetRunAsync(GroupsModuleHost host, Guid runId) =>
-        (await host.QueryAsync<GetAgentRunQuery, AgentRunDto?>(new GetAgentRunQuery(runId)))!;
+    // a reader that is no member marks no device as its own
+    public static async Task<AgentRunDto> GetRunAsync(GroupsModuleHost host, Guid runId, Guid readerId = default) =>
+        (await host.QueryAsync<GetAgentRunQuery, AgentRunDto?>(new GetAgentRunQuery(runId, readerId)))!;
 
     public async Task<IReadOnlyList<AgentRun>> ReadRunsAsync(GroupsModuleHost host)
     {

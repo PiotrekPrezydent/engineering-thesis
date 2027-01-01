@@ -3,6 +3,7 @@ using Dara.BuildingBlocks.Infrastructure.Messaging.Outbox;
 using Dara.Modules.Groups.Application.AgentRuns.InternalCommands.GenerateExecutionPlan;
 using Dara.Modules.Groups.Application.AgentRuns.Queries.Dtos;
 using Dara.Modules.Groups.Application.AgentRuns.Queries.GetAgentRun;
+using Dara.Modules.Groups.Application.Members.InternalCommands.RenameMember;
 using Dara.Modules.Groups.Domain.AgentOwners;
 using Dara.Modules.Groups.Infrastructure.AgentRuns.Workers;
 using Dara.Modules.Groups.Integration.AgentRuns;
@@ -26,7 +27,7 @@ public class GenerateExecutionPlanTests
 
         Assert.Equal(scenario.PhoneId, created.AuthorId);
         Assert.Contains(scenario.PhoneId, created.ParticipantIds);
-        var run = await host.QueryAsync<GetAgentRunQuery, AgentRunDto?>(new GetAgentRunQuery(runId));
+        var run = await host.QueryAsync<GetAgentRunQuery, AgentRunDto?>(new GetAgentRunQuery(runId, scenario.PhoneId));
         Assert.NotNull(run);
         Assert.Equal("AwaitingApproval", run.Status);
         Assert.Equal("save a photo", run.Prompt);
@@ -43,6 +44,34 @@ public class GenerateExecutionPlanTests
 
         // the key was read from the account of the owner and decrypted right before the call
         Assert.Equal([(PlanningScenario.ApiKey, PlanningScenario.ModelName, (Uri?)null)], host.Model.CreatedClients);
+    }
+
+    // the author approves what runs on which device, and names need not be unique; eve's phone is not connected, so the run
+    // itself does not know it
+    [Fact]
+    public async Task StepsTellDevicesOfOneNameApart()
+    {
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, PlanningScenario.PhotoPlan);
+        var scenario = await PlanningScenario.CreateAsync(host);
+        await host.ExecuteAsync(new RenameMemberCommand(scenario.StrangerId, 1, "bob-phone"));
+        await scenario.JoinAsync(host, scenario.StrangerId);
+        host.Connections.Disconnect(scenario.StrangerId);
+
+        var runId = await scenario.PlanAsync(host);
+
+        var bobsPhone = $"Bob-Phone #{scenario.PhoneId.ToString("N")[..8]}";
+        var evesPhone = $"bob-phone #{scenario.StrangerId.ToString("N")[..8]}";
+        var run = await PlanningScenario.GetRunAsync(host, runId, scenario.LaptopId);
+        Assert.Equal([("Bob-Laptop", true), (bobsPhone, true), (bobsPhone, true)], run.Steps.Select(s => (s.ExecutorName, s.ExecutorIsMine)));
+        Assert.Equal(["Bob-Laptop", bobsPhone], run.Tools.Select(t => t.MemberName).Distinct().Order());
+        // the list of members says the same
+        var members = (await scenario.GetGroupAsync(host, scenario.PhoneId))!.Members;
+        Assert.Equal([("Bob-Laptop", scenario.LaptopId), (bobsPhone, scenario.PhoneId), (evesPhone, scenario.StrangerId)],
+            members.OrderBy(m => m.Name, StringComparer.Ordinal).Select(m => (m.Name, m.MemberId)));
+
+        // eve reads the same steps, none of the devices is hers
+        var asEve = await PlanningScenario.GetRunAsync(host, runId, scenario.StrangerId);
+        Assert.All(asEve.Steps, s => Assert.False(s.ExecutorIsMine));
     }
 
     [Fact]

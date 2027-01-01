@@ -55,9 +55,10 @@ public static class AgentRunEndpoints
 
     // the plan with its steps, the tokens, the provider and model of the snapshot (never the key, endpoint or system
     // prompt) and the tools and participants frozen at the start
-    private static async Task<Results<Ok<AgentRunResponse>, ProblemHttpResult>> GetAgentRunAsync(Guid agentRunId, IGroupsModule groups)
+    private static async Task<Results<Ok<AgentRunResponse>, ProblemHttpResult>> GetAgentRunAsync(Guid agentRunId, ActingClient acting,
+        IGroupsModule groups)
     {
-        var run = await groups.ExecuteQueryAsync<GetAgentRunQuery, AgentRunDto?>(new GetAgentRunQuery(agentRunId));
+        var run = await groups.ExecuteQueryAsync<GetAgentRunQuery, AgentRunDto?>(new GetAgentRunQuery(agentRunId, acting.ClientId));
         if (run is null)
             return ApiProblems.NotFound();
 

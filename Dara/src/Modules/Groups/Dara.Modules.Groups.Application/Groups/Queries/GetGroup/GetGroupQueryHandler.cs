@@ -1,6 +1,7 @@
 using Dara.BuildingBlocks.Application.DataAccess;
 using Dara.BuildingBlocks.Application.Queries;
 using Dara.Modules.Groups.Application.Groups.Queries.Dtos;
+using Dara.Modules.Groups.Application.Members;
 using Dara.Modules.Groups.Application.Ports;
 using Dara.Modules.Groups.Domain.Groups;
 using Dara.Modules.Groups.Domain.Members;
@@ -34,8 +35,9 @@ internal class GetGroupQueryHandler : IQueryHandler<GetGroupQuery, GroupDto?>
             .Where(m => memberIds.Contains(m.Id))
             .ToDictionaryAsync(m => m.Id.Value);
 
+        var names = new MemberNames(members.Values.Select(m => (m.Id, m.Name)));
         var memberDtos = group.MemberIds
-            .Select(id => ToDto(id, members.GetValueOrDefault(id.Value), group.OwnerId))
+            .Select(id => ToDto(id, members.GetValueOrDefault(id.Value), group.OwnerId, names))
             .OrderByDescending(m => m.IsOwner)
             .ThenBy(m => m.Name)
             .ToList();
@@ -56,11 +58,11 @@ internal class GetGroupQueryHandler : IQueryHandler<GetGroupQuery, GroupDto?>
     }
 
     // a member not yet registered has no name and no tools
-    private GroupMemberDto ToDto(MemberId id, Member? member, MemberId ownerId)
+    private GroupMemberDto ToDto(MemberId id, Member? member, MemberId ownerId, MemberNames names)
     {
         return new GroupMemberDto(
             id.Value,
-            member?.Name ?? "",
+            names.Shown(id, member?.Name ?? ""),
             (member?.Kind ?? ClientKind.Basic).ToString(),
             member?.IsRevoked ?? false,
             id == ownerId,

@@ -8,6 +8,10 @@
         <div class="plan-step-head">
             <span class="plan-step-number">@Step.Number</span>
             <strong>@Step.ExecutorName</strong>
+            @if (Step.ExecutorIsMine)
+            {
+                <span class="muted small">(your device)</span>
+            }
             <code>@Step.MethodKey</code>
         </div>
         <StatusBadge Status="@Step.Status" />

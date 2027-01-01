@@ -35,8 +35,8 @@ public static class AgentRunResponses
 
     public static PlanStepResponse ToResponse(this PlanStepDto step)
     {
-        return new PlanStepResponse(step.ToolCallId, step.Number, step.ExecutorId, step.ExecutorName, step.InstallationId, step.MethodKey,
-            step.ArgumentsJson, step.Status, step.SentArgumentsJson, step.ResultJson, step.FailureReason);
+        return new PlanStepResponse(step.ToolCallId, step.Number, step.ExecutorId, step.ExecutorName, step.ExecutorIsMine, step.InstallationId,
+            step.MethodKey, step.ArgumentsJson, step.Status, step.SentArgumentsJson, step.ResultJson, step.FailureReason);
     }
 
     public static RunToolResponse ToResponse(this RunToolDto tool)
