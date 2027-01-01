@@ -546,8 +546,9 @@ td .badge-after { margin-left: var(--space-xs); }
     /* a wide table scrolls in its card, the page keeps the width of the screen */
     table { display: block; overflow-x: auto; }
     th, td { padding-left: var(--space-s); padding-right: var(--space-s); }
-    .shell.is-wide .main { height: auto; }
-    .shell.is-wide .content { height: calc(100vh - var(--topbar-height)); }
+    /* the chat keeps to the screen here too: the menu on top, then its own scrolling and the composer */
+    .shell.is-wide { height: 100dvh; min-height: 0; grid-template-rows: auto minmax(0, 1fr); }
+    .shell.is-wide .main { height: auto; min-height: 0; }
     .facts { grid-template-columns: minmax(0, 1fr); }
 }
 
