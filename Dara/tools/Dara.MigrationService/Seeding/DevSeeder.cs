@@ -3,6 +3,7 @@ using Dara.Modules.Groups.Infrastructure.AgentRuns.Planning.Providers;
 using Dara.Modules.Identity.Domain.Clients;
 using Dara.Modules.Identity.Domain.Clients.Kinds;
 using Dara.Modules.Identity.Domain.Users;
+using Dara.Modules.Identity.Domain.Users.Rules;
 
 namespace Dara.MigrationService.Seeding;
 
@@ -15,10 +16,6 @@ public sealed class DevSeeder : ISeeder
     private const string PasswordKey = "Seed:Accounts:Password";
     private const string GeminiKey = "Seed:Providers:Gemini:ApiKey";
     private const string GeminiModel = "gemini-3.5-flash-lite";
-
-    // the policy of passwords in Identity (PasswordMustMeetPolicyRule)
-    private const int MinPasswordLength = 8;
-    private const int MaxPasswordLength = 128;
 
     private string _password = "";
     private string? _geminiKey;
@@ -35,8 +32,8 @@ public sealed class DevSeeder : ISeeder
         var problems = new List<string>();
 
         _password = configuration[PasswordKey] ?? "";
-        if (_password.Length is < MinPasswordLength or > MaxPasswordLength)
-            problems.Add($"{Variable(PasswordKey)} needs {MinPasswordLength} to {MaxPasswordLength} characters");
+        if (new PasswordMustMeetPolicyRule(_password).IsBroken())
+            problems.Add($"{Variable(PasswordKey)} needs {PasswordMustMeetPolicyRule.MinLength} to {PasswordMustMeetPolicyRule.MaxLength} characters");
 
         _geminiKey = configuration[GeminiKey] is { Length: > 0 } key ? key : null;
         if (_geminiKey is null)

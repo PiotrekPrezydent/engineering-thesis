@@ -15,7 +15,7 @@ using Microsoft.EntityFrameworkCore;
 // ConnectionStrings:Dara with the migrations of the module, encrypts the saved secrets with the current key where they
 // still have an earlier one or an earlier format (SecretUpdate), then seeds an empty database with the account ServerAdmin
 // and the default file storage server (DefaultSeed) and, with --seed <name>, the seed data of that name (Seeders); a
-// database with accounts only gets the address and the key of that server updated. --reset drops the four databases
+// database with accounts only gets the address and the key of that server updated (DefaultSeed). --reset drops the four databases
 // first. --reset and --seed run only in the environment Development and on servers of this machine, unless --force is
 // given.
 // Two options do none of that, also while the api runs: --add-user <login> --email <address> adds an account, its password
@@ -110,9 +110,11 @@ async Task<int> MigrateAndSeedAsync(ModuleContexts contexts)
     if (run.SeedName is not null && seeder is null)
         return Refused($"No seed data {run.SeedName}: {string.Join(", ", Seeders.All.Select(s => s.Name))}");
 
-    var defaultSeed = DefaultSeedSettings.Read(builder.Configuration, out var defaultProblems);
+    // a database with accounts gets no seed, so it needs no settings of accounts
+    var hasAccounts = !run.Reset && await DefaultSeed.HasAccountsAsync(contexts.Identity, cancellationToken);
+    var defaultSeed = DefaultSeedSettings.Read(builder.Configuration, hasAccounts, out var defaultProblems);
     var problems = defaultProblems.ToList();
-    if (seeder is not null)
+    if (seeder is not null && !hasAccounts)
         problems.AddRange(seeder.ReadSettings(builder.Configuration, logger));
 
     var keys = KeysOf(builder.Configuration, problems);

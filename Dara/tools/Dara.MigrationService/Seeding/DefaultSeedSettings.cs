@@ -1,23 +1,15 @@
 using System.Text.Json;
+using Dara.Modules.Identity.Domain.Users.Rules;
 
 namespace Dara.MigrationService.Seeding;
 
 // the configuration of the default seed, read before anything is written. The secrets come from the .env files,
 // appsettings.json keeps them as empty strings; the key of the default server is the key of Dara.Storage.Api
 // (Storage__ApiKeys__0 of Dara/src/.env). A problem names the variable, never its value
-public sealed record DefaultSeedSettings(
-    string ServerAdminLogin,
-    string ServerAdminEmail,
-    string ServerAdminPassword,
-    string StorageUrl,
-    string StorageAuthConfig)
+public sealed record DefaultSeedSettings(ServerAdminSettings? ServerAdmin, string? StorageUrl, string StorageAuthConfig)
 {
-    // the policy of passwords in Identity (PasswordMustMeetPolicyRule)
-    private const int MinPasswordLength = 8;
-    private const int MaxPasswordLength = 128;
-
-    // null with the problems when something is missing
-    public static DefaultSeedSettings? Read(IConfiguration configuration, out IReadOnlyList<string> problems)
+    // null with the problems when something is missing; a database that has accounts needs no settings of ServerAdmin
+    public static DefaultSeedSettings? Read(IConfiguration configuration, bool hasAccounts, out IReadOnlyList<string> problems)
     {
         var found = new List<string>();
         problems = found;
@@ -30,19 +22,21 @@ public sealed record DefaultSeedSettings(
             return value ?? "";
         }
 
-        var login = Require("ServerAdminLogin");
-        var email = Require("ServerAdminEmail");
-        var password = Require("ServerAdminPassword");
-        var url = Require("Storage:DefaultServer:Url");
+        var serverAdmin = hasAccounts
+            ? null
+            : new ServerAdminSettings(Require("ServerAdminLogin"), Require("ServerAdminEmail"), Require("ServerAdminPassword"));
+        var url = configuration["Storage:DefaultServer:Url"];
         var apiKey = Require("Storage:ApiKeys:0");
 
-        if (password.Length > 0 && password.Length is < MinPasswordLength or > MaxPasswordLength)
-            found.Add($"ServerAdminPassword needs {MinPasswordLength} to {MaxPasswordLength} characters");
+        if (serverAdmin is { Password.Length: > 0 } && new PasswordMustMeetPolicyRule(serverAdmin.Password).IsBroken())
+            found.Add($"ServerAdminPassword needs {PasswordMustMeetPolicyRule.MinLength} to {PasswordMustMeetPolicyRule.MaxLength} characters");
 
         if (found.Count > 0)
             return null;
 
         // read by the handler of dara-storage in Plugins: {"apiKey":"..."}
-        return new DefaultSeedSettings(login, email, password, url, JsonSerializer.Serialize(new { apiKey }));
+        return new DefaultSeedSettings(serverAdmin, string.IsNullOrWhiteSpace(url) ? null : url, JsonSerializer.Serialize(new { apiKey }));
     }
 }
+
+public sealed record ServerAdminSettings(string Login, string Email, string Password);
