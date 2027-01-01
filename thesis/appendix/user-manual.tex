@@ -88,7 +88,7 @@ Polecenia wydaje się w~grupie, a~plan może obejmować tylko urządzenia, któr
 
 Z~klucza korzystają polecenia wszystkich członków grupy, więc za każde z~nich płaci właściciel konfiguracji. Warto dlatego ustawić u~dostawcy limit wydatków. Zużycie tokenów pokazuje część \textit{Token usage}. Dostawca \texttt{openai} oznacza usługę OpenAI albo zgodny z~nią serwer, którego adres podaje się w~polu \textit{Endpoint}. Serwer modelu w~sieci lokalnej musi wcześniej dopuścić administrator (podrozdział~\ref{sec:wdrozenie_utrzymanie}). Pole \textit{System prompt} pozwala dopisać własne wskazówki do instrukcji serwera.
 
-Grupę najlepiej utworzyć w~panelu, ponieważ jej właścicielem jest program, w~którym powstała. Grupa założona poleceniem \texttt{group create} należałaby do urządzenia i~straciłaby właściciela, gdyby odebrano mu dostęp.
+Grupę najlepiej utworzyć w~panelu, ponieważ jej właścicielem jest program, w~którym powstała. Grupa założona poleceniem \texttt{group create} należałaby do urządzenia i~panel mógłby nią zarządzać tylko w~jego imieniu.
 
 Inna osoba, która ma już konto na tym serwerze, dodaje do grupy swoje urządzenie tym samym poleceniem \texttt{group join}, wpisanym na tym urządzeniu. Może też dołączyć w~panelu: w~widoku \textit{Groups} podaje identyfikator i~kod, a~następnie wybiera \textit{Join group}. Sam panel nie wnosi do grupy żadnych funkcji, ale pozwala pisać wiadomości i~wydawać polecenia.
 
@@ -162,7 +162,9 @@ Tabela~\ref{tab:podrecznik_problemy} zestawia sytuacje, w~których użytkownik m
 \label{sec:podrecznik_odwolanie}
 Urządzeniu zgubionemu, sprzedanemu lub nieużywanemu należy odebrać dostęp do konta. Na jego stronie w~widoku \textit{Clients} służy do tego przycisk \textit{Revoke client}, a~potem \textit{Yes, revoke}. Urządzenie zostaje rozłączone i~nie może się ponownie zalogować. Operacji nie można cofnąć: aby wrócić do korzystania z~urządzenia, trzeba je zarejestrować od nowa. Na liście urządzeń takich nie widać, dopóki nie zaznaczy się \textit{Show revoked}.
 
-Jeżeli urządzenie jest właścicielem grupy, panel ostrzega o~tym przed potwierdzeniem, ponieważ grupy bez właściciela nie można zmienić ani usunąć. Taką grupę należy najpierw usunąć w~imieniu urządzenia. Służy do tego przycisk \textit{Control this client} na jego stronie. Panel działa wtedy tak, jakby był tym urządzeniem: pokazuje jego grupy i~pozwala nimi zarządzać. Do zwykłej pracy wraca się przyciskiem \textit{Stop acting as this client}.
+Jeżeli urządzenie było właścicielem grupy, po odebraniu dostępu przejmuje ją panel. Przebiegi, które urządzenie zleciło albo w~których miało jeszcze wykonać krok, zostają anulowane.
+
+Grupami urządzenia można też zarządzać bez odbierania mu dostępu. Służy do tego przycisk \textit{Control this client} na jego stronie. Panel działa wtedy tak, jakby był tym urządzeniem: pokazuje jego grupy i~pozwala nimi zarządzać. Do zwykłej pracy wraca się przyciskiem \textit{Stop acting as this client}.
 
 Urządzenia, na którym tylko przepadło zapisane logowanie, nie trzeba usuwać. Przycisk \textit{Create login code} tworzy jednorazowy kod, który podany aplikacji w~parametrze \texttt{-{}-login-code} loguje ją jako to samo urządzenie.
 

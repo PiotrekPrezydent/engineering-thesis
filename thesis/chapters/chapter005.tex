@@ -8,7 +8,7 @@ W~rozdziale sprawdzono, czy zbudowany system potwierdza założenia z~podrozdzia
 	\item Ile trwa ułożenie planu i~ile tokenów zużywa (podrozdział~\ref{sec:weryfikacja_fc})? Pierwsza wartość to czas, przez który użytkownik czeka na plan, a~od drugiej zależą koszt polecenia i~liczba poleceń mieszczących się w~limicie dostawcy.
 	\item Jak opóźnienie wiadomości zależy od liczby urządzeń i~tempa wysyłania (podrozdział~\ref{sec:analiza_signalr})? Pytanie dotyczy wymagania N2.
 \end{enumerate}
-Dwa wymagania nie mają pomiaru i~potwierdza je tylko budowa kodu. Niezależność od dostawcy modelu (N3) wynika ze wspólnego interfejsu dostawców (podrozdział~\ref{subsec:parsowanie_polecen}). Modularność serwera (N4) sprawdza kompilator, ponieważ projekt modułu nie ma dostępu do wnętrza innych modułów (rysunek~\ref{fig:zaleznosci_projektow}). Słabe strony wszystkich badań zebrano w~podrozdziale~\ref{sec:ograniczenia_badan}.
+Dwa wymagania nie mają pomiaru i~potwierdza je tylko budowa kodu. Niezależność od dostawcy modelu (N3) wynika ze wspólnego interfejsu dostawców (podrozdział~\ref{subsec:parsowanie_polecen}). Modularność serwera (N4) sprawdza kompilator, ponieważ projekt modułu nie ma dostępu do wnętrza innych modułów (rysunek~\ref{fig:zaleznosci_projektow}), a~granic, których on nie pilnuje, test automatyczny (podrozdział~\ref{sec:logika_serwera}). Słabe strony wszystkich badań zebrano w~podrozdziale~\ref{sec:ograniczenia_badan}.
 
 \section{Warunki i~środowisko badań}
 \label{sec:srodowisko_testowe}
@@ -40,7 +40,7 @@ Sprzęt, oprogramowanie i~konfigurację, bez których pomiaru nie da się oceni�
 	\end{tabularx}
 \end{table}
 
-Rozdział~\ref{cha:implementacja} opisuje wersję późniejszą od zmierzonej, ponieważ po badaniach poprawiano jeszcze wykryte błędy. Wyniki w~tym rozdziale dotyczą wersji z~tabeli~\ref{tab:srodowisko}, a~jedyny wyjątek, testy z~prawdziwym modelem, ma wersję podaną przy wyniku. Na ocenę planów może wpływać jedna z~późniejszych poprawek: instrukcja dla modelu zawiera teraz datę i~godzinę wysłania polecenia, a~w~wersji zmierzonej ich nie było. Wersje użyte do oceny planów i~do pomiaru rozgłaszania różnią się obsługą dostawców modeli i~programem oceniającym plany, z~których pomiar rozgłaszania nie korzysta. Scenariusze wykonano dwa dni później, na wersji zawierającej późniejsze poprawki.
+Rozdział~\ref{cha:implementacja} opisuje wersję późniejszą od zmierzonej, ponieważ po badaniach poprawiano jeszcze wykryte błędy. Wyniki w~tym rozdziale dotyczą wersji z~tabeli~\ref{tab:srodowisko}, a~dwa wyjątki, testy z~prawdziwym modelem i~powtórzony scenariusz S5, mają wersję podaną przy wyniku. Na ocenę planów może wpływać jedna z~późniejszych poprawek: instrukcja dla modelu zawiera teraz datę i~godzinę wysłania polecenia, a~w~wersji zmierzonej ich nie było. Wersje użyte do oceny planów i~do pomiaru rozgłaszania różnią się obsługą dostawców modeli i~programem oceniającym plany, z~których pomiar rozgłaszania nie korzysta. Scenariusze wykonano dwa dni później, na wersji zawierającej późniejsze poprawki.
 
 Każdy z~pomiarów wykonano raz. Polecenia i~oczekiwane plany powstały przed oceną modeli, a~po obejrzeniu wyników nie zmieniono ani jednych, ani drugich. Pomiar rozgłaszania poprzedziły krótkie uruchomienia, które sprawdzały sam program pomiarowy. Ich wyników nie podano. Przed właściwym pomiarem ustalono próg dla wymagania N2, a~z~innych programów zostawiono włączoną tylko aplikację narzędzia sztucznej inteligencji używanego przy tworzeniu pracy. Działała ona także podczas oceny planów. Wyniki każdej próby i~każdej wiadomości zapisano w~plikach CSV, bez usuwania wartości odstających~\cite{hoefler2015scientific}. Limity żądań podniesiono, ponieważ wszystkie urządzenia łączyły się z~jednego adresu, a~polecenia wysyłało jedno konto. Domyślne wartości zatrzymałyby sam pomiar.
 
@@ -76,7 +76,7 @@ Testy automatyczne podzielono według zakresu: jednostkowe~\cite{istqb2024founda
 	\end{tabularx}
 \end{table}
 
-Wszystkie testy z~tabeli zakończyły się powodzeniem. Pozostałe 12 przypadków łączy się z~usługą dostawcy modelu i~wymaga klucza API, dlatego nie ma ich w~tabeli. Uruchomiono je dwa razy 29~grudnia, na wersji \texttt{53a33e83}. Za pierwszym razem powiodło się 10 z~nich, a~za drugim wszystkie. Przyczyną jednego z~dwóch niepowodzeń było to, że Gemini~3.1 Flash-Lite nie ułożył planu w~ciągu 60 sekund. Przyczyny drugiego nie zapisano. Widoki panelu i~polecenia aplikacji konsolowej nie mają własnych testów automatycznych. W~panelu testy obejmują tylko klasę, która przygotowuje ustawienia wtyczki do zapisu. Widoki sprawdzano ręcznie, a~aplikację konsolową uruchamiają scenariusze z~podrozdziału~\ref{subsec:testy_grupy}.
+Wszystkie testy z~tabeli zakończyły się powodzeniem. Pozostałe 12 przypadków łączy się z~usługą dostawcy modelu i~wymaga klucza API, dlatego nie ma ich w~tabeli. Uruchomiono je dwa razy 29~grudnia, na wersji \texttt{53a33e83}. Za pierwszym razem powiodło się 10 z~nich, a~za drugim wszystkie. Przyczyną jednego z~dwóch niepowodzeń było to, że Gemini~3.1 Flash-Lite nie ułożył planu w~ciągu 60 sekund. Przyczyny drugiego nie zapisano. Po badaniach dodano też testy aplikacji konsolowej, przykładowych wtyczek i~panelu, których tabela nie obejmuje. W~panelu sprawdzają one zapytania HTTP, połączenie z~hubem i~stan sesji. Żaden test nie otwiera jednak stron panelu w~przeglądarce, więc widoki sprawdzano tylko ręcznie. Działającą aplikację konsolową uruchamiają scenariusze z~podrozdziału~\ref{subsec:testy_grupy}.
 
 Większość testów integracyjnych korzysta z~bazy w~pamięci, ponieważ uruchamia się ona szybko i~nie wymaga instalacji. Baza taka nie wykonuje jednak zapytań SQL ani transakcji, a~dokumentacja Entity Framework Core odradza używanie jej w~miejsce prawdziwej~\cite{microsoft2026eftesting}. Kolumna \texttt{rowversion} pozostaje w~niej pusta. Miejsca, w~których ta różnica ma znaczenie, sprawdza osobny projekt testów na bazach w~LocalDB.
 
@@ -97,7 +97,7 @@ Scenariusze z~tabeli~\ref{tab:scenariusze_grupy} wykonuje na działającym syste
 		S2 & Dołączenie urządzenia innego konta kodem grupy & Urządzenie na liście członków, właściciel dostaje sygnał & F1 & tak & zaliczony \\
 		S3 & Wymiana kodu grupy, próba użycia starego & Odmowa dołączenia & F1, N6 & tak & zaliczony \\
 		S4 & Członek zmienia nazwę grupy, obce urządzenie ją odczytuje & Odpowiedź 403 dla członka, 404 dla obcego urządzenia & N6 & tak & zaliczony \\
-		S5 & Usunięcie członka przez właściciela & Usunięte urządzenie nie widzi grupy, nie dostaje jej sygnałów ani kroków trwającego przebiegu & F1, N6 & tak & częściowo \\
+		S5 & Usunięcie członka przez właściciela & Usunięte urządzenie nie widzi grupy, nie dostaje jej sygnałów ani kroków trwającego przebiegu & F1, N6 & tak & po poprawce \\
 		S6 & Odebranie dostępu połączonemu urządzeniu & Połączenie zerwane, ponowne odrzucone, funkcje znikają z~grupy & N6 & tak & zaliczony \\
 		S7 & Polecenie, zatwierdzenie planu, wykonanie & Przebieg ukończony, odpowiedź zawiera wyniki & F3-F6 & tak & zaliczony \\
 		S8 & Odrzucenie planu, próba decyzji innego członka & Żadna funkcja nie działa, decyzja innego członka odrzucona & F5, N6 & tak & zaliczony \\
@@ -111,9 +111,11 @@ Scenariusze z~tabeli~\ref{tab:scenariusze_grupy} wykonuje na działającym syste
 
 Scenariusze S1-S6 sprawdzają zarządzanie grupami i~urządzeniami, S7 i~S8 główny proces z~tabeli~\ref{tab:scenariusz}, a~S9-S12 częściowe awarie. We wszystkich scenariuszach, w~których powstaje plan, układał go prawdziwy model, Gemini~3.5 Flash-Lite. Scenariusze S8-S11 nie sprawdzają jakości planu, dlatego polecenie wskazuje w~nich wprost jedną funkcję i~jej argumenty. W~S12 konfiguracja agenta zawiera zmyślony klucz, który odrzuca usługa dostawcy.
 
-Zaliczono jedenaście scenariuszy, a~S5 tylko częściowo. Model ułożył w~S7 z~jednego polecenia plan dwóch kroków, a~odpowiedź końcowa zawierała oba wyniki. Dostawca modelu nie zwrócił planu przy pierwszej próbie S9, więc scenariusz powtórzono.
+Jedenaście scenariuszy zaliczono na wersji z~tabeli~\ref{tab:srodowisko}, a~S5 dopiero po poprawce kodu. Model ułożył w~S7 z~jednego polecenia plan dwóch kroków, a~odpowiedź końcowa zawierała oba wyniki. Dostawca modelu nie zwrócił planu przy pierwszej próbie S9, więc scenariusz powtórzono.
 
-Członka usunięto w~S5 dwa razy. Gdy stało się to przed zatwierdzeniem planu, funkcja się nie uruchomiła. Za drugim razem krok czekał na odłączone urządzenie, które połączyło się z~serwerem kilka sekund po usunięciu z~grupy. Zdążyło ono jeszcze pobrać wywołanie i~wykonać funkcję, ponieważ odwołanie kroku przechodzi przez kolejkę komend wewnętrznych, a~zapytanie o~przydzielone wywołania nie sprawdza członkostwa. Oba przebiegi zostały anulowane z~podaną przyczyną, a~urządzenie nie widziało już grupy ani nie dostawało jej sygnałów.
+Członka usunięto w~S5 dwa razy. Gdy stało się to przed zatwierdzeniem planu, funkcja się nie uruchomiła. Za drugim razem krok czekał na odłączone urządzenie, które połączyło się z~serwerem kilka sekund po usunięciu z~grupy. Zdążyło ono jeszcze pobrać wywołanie i~wykonać funkcję, ponieważ odwołanie kroku przechodzi przez kolejkę komend wewnętrznych, a~zapytanie o~przydzielone wywołania nie sprawdzało członkostwa. Oba przebiegi zostały anulowane z~podaną przyczyną, a~urządzenie nie widziało już grupy ani nie dostawało jej sygnałów.
+
+Po tej próbie poprawiono kod. Serwer nie przekazuje już urządzeniu wywołań z~grupy, do której ono nie należy, i~nie przyjmuje ich wyników. Scenariusz S5 powtórzono 1~stycznia 2027 roku na wersji \texttt{af4bf33c}, osobnym skryptem, którego wyników nie ma w~pliku \texttt{checks.csv}. Za każdym z~dwóch razy funkcja się nie uruchomiła, a~przebieg został anulowany z~podaną przyczyną.
 
 Krok w~S10 zakończył się niepowodzeniem po 314~sekundach, czyli po upływie pięciominutowego limitu. Proces serwera w~S11 przerwano podczas działania funkcji, bez zamykania aplikacji, i~uruchomiono ponownie raz przed końcem funkcji, a~raz po nim. Za każdym razem funkcja wykonała się raz, a~przebieg został ukończony. Serwer przerwano też w~czasie, gdy model układał plan. Po ponownym uruchomieniu plan powstał, a~przed jego zatwierdzeniem nie wykonano żadnej funkcji.
 
@@ -363,5 +365,5 @@ Przy ocenie wyników całego rozdziału trzeba uwzględnić następujące ograni
 	\item Polecenia, klucz i~programy oceniające przygotowano za pomocą tego samego narzędzia sztucznej inteligencji, które pomagało tworzyć system i~wtyczki. Mogą więc pomijać sytuacje, które wskazałaby osoba z~zewnątrz.
 	\item Miara oczekiwanego skutku powstała po obejrzeniu wyników. Treści odpowiedzi tekstowych nie oceniano.
 	\item Nie sprawdzono, czy użytkownik rozpoznaje błędny plan, zanim go zatwierdzi.
-	\item Scenariusze wykonano po jednym razie, a~panel użytkownika sprawdzono tylko ręcznie.
+	\item Scenariusze wykonano po jednym razie, a~S5 zaliczono dopiero po poprawce. Strony panelu sprawdzono tylko ręcznie.
 \end{itemize}

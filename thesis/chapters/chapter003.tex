@@ -178,7 +178,7 @@ Serwer podzielono na ograniczone konteksty, z~których każdy ma własny model p
 		\toprule
 		\textbf{Moduł} & \textbf{Odpowiedzialność} & \textbf{Agregaty} \\
 		\midrule
-		\textit{Identity} & Konta użytkowników, rejestracja urządzeń i~odbieranie im dostępu, sesje i~tokeny. & \texttt{User}, \texttt{Client}, \texttt{UserSession} \\
+		\textit{Identity} & Konta użytkowników, rejestracja urządzeń i~odbieranie im dostępu, sesje i~tokeny. & \texttt{User}, \texttt{Client}, \texttt{UserSession}, \texttt{PanelSignIn} \\
 		\addlinespace
 		\textit{Authorization} & Przechowywanie relacji między obiektami i~odpowiadanie na pytanie, czy klient ma dane uprawnienie. & \texttt{RelationTuple} \\
 		\addlinespace
@@ -189,7 +189,7 @@ Serwer podzielono na ograniczone konteksty, z~których każdy ma własny model p
 	\end{tabularx}
 \end{table}
 
-Moduły działają w~jednym procesie, ale nie korzystają nawzajem ze swoich klas ani danych. Każdy z~nich ma osobną bazę danych i~sam tworzy swoje obiekty. Na zewnątrz udostępnia tylko interfejs przyjmujący komendy i~zapytania oraz zdarzenia integracyjne, czyli powiadomienia o~zmianach przeznaczone dla innych modułów. Zdarzenia wymieniane między modułami przedstawia rysunek~\ref{fig:mapa_kontekstow}. Żaden moduł nie wywołuje innego bezpośrednio. Błąd lub opóźnienie u~odbiorcy zdarzenia nie przerywa operacji, która je wywołała.
+Moduły działają w~jednym procesie, ale nie korzystają nawzajem ze swoich klas ani danych. Każdy z~nich ma osobną bazę danych i~sam tworzy swoje obiekty. Na zewnątrz udostępnia tylko interfejs przyjmujący komendy i~zapytania oraz zdarzenia integracyjne, czyli powiadomienia o~zmianach przeznaczone dla innych modułów. Komendy i~zapytania nie zawierają klas warstwy domenowej. Zdarzenia wymieniane między modułami przedstawia rysunek~\ref{fig:mapa_kontekstow}. Żaden moduł nie wywołuje innego bezpośrednio. Błąd lub opóźnienie u~odbiorcy zdarzenia nie przerywa operacji, która je wywołała.
 
 \begin{figure}[htbp]
 	\centering
@@ -198,7 +198,7 @@ Moduły działają w~jednym procesie, ale nie korzystają nawzajem ze swoich kla
 	\label{fig:mapa_kontekstow}
 \end{figure}
 
-Moduł, który potrzebuje danych z~innego obszaru, przechowuje ich kopię zbudowaną na podstawie zdarzeń. Moduł \textit{Groups} zapisuje w~ten sposób nazwy urządzeń, informację o~odebraniu im dostępu oraz listę funkcji zainstalowanych wtyczek i~przygotowuje zapytanie do modelu językowego bez pytania modułów \textit{Identity} i~\textit{Plugins}. Skutkiem jest spójność ostateczna (ang. \textit{eventual consistency}): przez krótki czas po zmianie kopia może być nieaktualna.
+Moduł, który potrzebuje danych z~innego obszaru, przechowuje ich kopię zbudowaną na podstawie zdarzeń. Moduł \textit{Groups} zapisuje w~ten sposób nazwy urządzeń, informację o~odebraniu im dostępu oraz listę funkcji zainstalowanych wtyczek i~przygotowuje zapytanie do modelu językowego bez pytania modułów \textit{Identity} i~\textit{Plugins}. Zdarzenie może też wywołać dalsze zmiany. Gdy urządzenie traci dostęp, moduł \textit{Groups} przekazuje jego grupy panelowi tego samego konta i~przerywa przebiegi, które to urządzenie zleciło albo w~których miało jeszcze wykonać krok. Skutkiem jest spójność ostateczna (ang. \textit{eventual consistency}): przez krótki czas po zmianie kopia może być nieaktualna.
 
 Odbiorcą zdarzeń jest również aplikacja \texttt{Dara.Api}, która przekształca je w~sygnały dla klientów. Wszystkie zdarzenia integracyjne wymienia tabela~\ref{tab:zdarzenia}, a~nazwy w~nawiasach odpowiadają rysunkowi~\ref{fig:mapa_kontekstow}.
 
@@ -217,7 +217,7 @@ Odbiorcą zdarzeń jest również aplikacja \texttt{Dara.Api}, która przekszta�
 		\textit{Plugins} & zmiana zestawu funkcji na urządzeniu (\texttt{InstalledPluginFunctionsChanged}) & \textit{Groups} \\
 		\textit{Plugins} & zmiana wtyczek urządzenia, zakończenie skanowania serwera plików & \texttt{Dara.Api} \\
 		\addlinespace
-		\textit{Groups} & utworzenie i~usunięcie grupy, zmiany jej członków i~agenta, nowa wiadomość & \texttt{Dara.Api} \\
+		\textit{Groups} & utworzenie i~usunięcie grupy, zmiany jej nazwy, właściciela, członków i~agenta, nowa wiadomość & \texttt{Dara.Api} \\
 		\textit{Groups} & przebieg polecenia: rozpoczęcie, utworzenie planu lub jego niepowodzenie, zmiana stanu, zakończenie, przydzielenie i~wycofanie wywołania & \texttt{Dara.Api} \\
 		\addlinespace
 		\textit{Identity}, \textit{Groups}, \textit{Plugins} & zmiana relacji między obiektami (\texttt{RelationTuplesChanged}) & \textit{Authorization} \\
@@ -264,7 +264,7 @@ W~autoryzacji opartej na relacjach~\cite{fong2011relationship} do grupy ma dost�
 	\end{tabularx}
 \end{table}
 
-Uprawnienie nie jest zapisywane, lecz obliczane na podstawie krotek i~reguł, które każdy moduł definiuje dla swoich zasobów. Reguła może łączyć relacje spójnikami „i”, „lub” oraz przechodzić do obiektu nadrzędnego. Na przykład decyzję o~planie może podjąć klient, który jest autorem przebiegu i~nadal należy do grupy będącej jego obiektem nadrzędnym. Autor usunięty z~grupy traci to prawo, gdy tylko moduł \textit{Authorization} przetworzy zdarzenie o~usunięciu, a~samego przebiegu nie trzeba zmieniać. Zachowuje natomiast prawo do odczytu przebiegów, w~których brał udział, bo wynika ono z~relacji do przebiegu.
+Uprawnienie nie jest zapisywane, lecz obliczane na podstawie krotek i~reguł, które każdy moduł definiuje dla swoich zasobów. Reguła może łączyć relacje spójnikami „i”, „lub” oraz przechodzić do obiektu nadrzędnego. Na przykład decyzję o~planie może podjąć klient, który jest autorem przebiegu i~nadal należy do grupy będącej jego obiektem nadrzędnym. Autor usunięty z~grupy traci to prawo, gdy tylko moduł \textit{Authorization} przetworzy zdarzenie o~usunięciu, a~samego przebiegu nie trzeba zmieniać. Zachowuje natomiast prawo do odczytu przebiegów, które zlecił, bo wynika ono z~samej relacji autora. Członek, którego urządzenie tylko uczestniczyło w~przebiegu, może go odczytać tak długo, jak należy do grupy.
 
 Moduły \textit{Identity}, \textit{Groups} i~\textit{Plugins} zgłaszają zmiany relacji za pomocą zdarzeń, a~moduł \textit{Authorization} przechowuje je i~odpowiada na pytania o~uprawnienia. Z~systemu Zanzibar nie przejęto tokenów spójności, które zapewniają, że odpowiedź uwzględnia ostatnią zmianę~\cite{pang2019zanzibar}. W~projekcie zmiana relacji zaczyna obowiązywać z~niewielkim opóźnieniem, a~sposób jego ukrycia przed użytkownikiem opisuje podrozdział~\ref{subsec:moduly_biznesowe}. Sprawdzenie następuje w~\texttt{Dara.Api}, zanim żądanie trafi do modułu. Domyślnie dostęp jest zabroniony. Klient, który nie ma prawa odczytu obiektu, otrzymuje odpowiedź 404, taką samą jak dla obiektu nieistniejącego. Klient, który może obiekt tylko odczytać, przy próbie zmiany otrzymuje odpowiedź 403.
 
@@ -326,7 +326,7 @@ Przyjęto następujące zasady projektowania tabel:
 	\item Wartości, które zawsze odczytuje się razem z~agregatem i~których nie używa się do wyszukiwania, na przykład argumenty wywołania albo opis metod wtyczki, zapisywane są w~kolumnie w~formacie JSON. Tak samo zapisano listę członków grupy, chociaż serwer wyszukuje po niej grupy danego klienta. Członek jest osobnym agregatem, a~grupa przechowuje tylko identyfikatory członków, więc tabela łącząca zawierałaby wyłącznie pary identyfikatorów. Zapytanie nie korzysta jednak z~indeksu i~przy dużej liczbie grup listę należałoby do takiej tabeli przenieść.
 	\item Tabele większości agregatów mają kolumnę wersji wiersza. Jeżeli dwie operacje zmienią równocześnie ten sam wiersz, zapis drugiej z~nich zostaje odrzucony.
 	\item Hasła, kody jednorazowe i~tokeny odświeżania przechowywane są wyłącznie w~postaci skrótów, a~klucze API dostawców modeli w~postaci zaszyfrowanej (wymaganie N6).
-	\item Usunięcie grupy lub wtyczki jest tylko oznaczeniem rekordu (kolumny \texttt{DeletedAt} i~\texttt{IsRemoved}). Usunięta grupa znika z~list, ale jej wiadomości, przebiegi i~wyniki funkcji zostają w~bazie, a~przebiegi nadal mogą odczytać ich autorzy i~uczestnicy. System nie kasuje też starych poleceń po upływie ustalonego czasu.
+	\item Usunięcie grupy lub wtyczki jest tylko oznaczeniem rekordu (kolumny \texttt{DeletedAt} i~\texttt{IsRemoved}). Usunięta grupa znika z~list, ale jej wiadomości, przebiegi i~wyniki funkcji zostają w~bazie, a~przebiegi nadal mogą odczytać ich autorzy. System nie kasuje też starych poleceń po upływie ustalonego czasu.
 	\item Każda baza zawiera ponadto trzy tabele techniczne: skrzynkę nadawczą, skrzynkę odbiorczą i~kolejkę komend wykonywanych w~tle.
 \end{itemize}
 

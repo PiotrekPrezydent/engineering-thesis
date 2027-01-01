@@ -19,7 +19,7 @@ Na pytanie z~podrozdziału~\ref{sec:problem_badawczy} praca odpowiada w~trzech c
 
 Od porównanych asystentów system różni się tym, że łączy trzy cechy: funkcje pochodzą z~wtyczek działających na urządzeniach użytkowników, urządzenia różnych osób można połączyć w~grupę kodem, a~plan obejmujący całą grupę autor zatwierdza przed wykonaniem. Połączenie to jest wkładem pracy. Jego kosztem jest konieczność uruchomienia aplikacji na każdym urządzeniu, zaufanie do pozostałych członków grupy i~brak gotowej obsługi sprzętu, którą mają systemy takie jak Home Assistant.
 
-Tabela~\ref{tab:ocena_wymagan} wskazuje dla każdego założenia i~wymagania miejsce, w~którym opisano jego realizację, oraz sposób sprawdzenia. Wymaganie jest spełnione, jeżeli każdy jego warunek sprawdził scenariusz, pomiar, test automatyczny lub kompilator, a~w~widokach panelu ręczna próba. Ocena „spełnione z~ograniczeniem” oznacza, że wymaganie zrealizowano, ale części jego warunków nie sprawdzono albo w~jednym przypadku nie zostały zachowane. Praca na jednym komputerze ogranicza wszystkie wyniki, a~na ocenę wpływa tam, gdzie treść wymagania dotyczy przekazywania danych między serwerem a~urządzeniami. Scenariusze powstały razem z~systemem i~każdy wykonano raz (podrozdział~\ref{sec:ograniczenia_badan}), więc oceny, które się na nich opierają, są mniej wiarygodne niż wynik niezależnych testów.
+Tabela~\ref{tab:ocena_wymagan} wskazuje dla każdego założenia i~wymagania miejsce, w~którym opisano jego realizację, oraz sposób sprawdzenia. Wymaganie jest spełnione, jeżeli każdy jego warunek sprawdził scenariusz, pomiar, test automatyczny lub kompilator, a~w~widokach panelu ręczna próba. Ocena „spełnione z~ograniczeniem” oznacza, że wymaganie zrealizowano, ale części jego warunków nie sprawdzono. Praca na jednym komputerze ogranicza wszystkie wyniki, a~na ocenę wpływa tam, gdzie treść wymagania dotyczy przekazywania danych między serwerem a~urządzeniami. Scenariusze powstały razem z~systemem i~każdy wykonano raz (podrozdział~\ref{sec:ograniczenia_badan}), więc oceny, które się na nich opierają, są mniej wiarygodne niż wynik niezależnych testów.
 
 \begin{table}[htbp]
 	\centering
@@ -43,22 +43,21 @@ Tabela~\ref{tab:ocena_wymagan} wskazuje dla każdego założenia i~wymagania mie
 		N1 & Rozszerzalność & \ref{sec:implementacja_klient} & \ref{subsec:walidacja_wtyczek}, W1, W2 & spełnione \\
 		N2 & Komunikacja o~niskich opóźnieniach & \ref{sec:obsluga_signalr} & \ref{subsec:testy_grupy}, S9; \ref{sec:analiza_signalr} & spełnione z~ograniczeniem \\
 		N3 & Niezależność od dostawcy modelu & \ref{subsec:parsowanie_polecen} & budowa kodu; \ref{sec:weryfikacja_fc}, jeden dostawca & spełnione z~ograniczeniem \\
-		N4 & Modularność serwera & \ref{sec:logika_serwera} & rysunek~\ref{fig:zaleznosci_projektow}, kompilator & spełnione \\
+		N4 & Modularność serwera & \ref{sec:logika_serwera} & rysunek~\ref{fig:zaleznosci_projektow}, kompilator, test granic modułów & spełnione \\
 		N5 & Odporność na częściowe awarie & \ref{subsec:event_driven}, \ref{sec:obsluga_signalr} & \ref{subsec:testy_grupy}, S9-S12; \ref{subsec:walidacja_wtyczek}, W11 & spełnione z~ograniczeniem \\
-		N6 & Ochrona dostępu i~kluczy & \ref{subsec:uprawnienia}, \ref{subsec:ochrona_danych} & \ref{subsec:testy_grupy}, S1, S3-S6, S8, S12 & spełnione z~ograniczeniem \\
+		N6 & Ochrona dostępu i~kluczy & \ref{subsec:uprawnienia}, \ref{subsec:ochrona_danych} & \ref{subsec:testy_grupy}, S1, S3-S6, S8, S12 & spełnione \\
 		\bottomrule
 	\end{tabularx}
 \end{table}
 
-Pięć wymagań oceniono z~ograniczeniem:
+Cztery wymagania oceniono z~ograniczeniem:
 \begin{itemize}
 	\item F6: kroki planu wykonywały różne urządzenia, lecz wszystkie działały na tym samym komputerze co serwer.
 	\item N2: z~tego samego powodu zmierzony czas nie obejmuje sieci. Zmierzono też drogę wiadomości, a~nie dłuższą drogę wywołania funkcji.
 	\item N3: kod obsługuje dwa interfejsy dostawców, a~z~prawdziwymi modelami oceniono tylko modele Gemini.
 	\item N5: awarie wywoływano na jednym komputerze, a~każdą z~nich tylko raz.
-	\item N6: urządzenie usunięte z~grupy, które połączyło się ponownie w~ciągu kilku sekund, wykonało jeszcze czekający na nie krok (S5).
 \end{itemize}
-Wymaganie N4 dotyczy budowy kodu, dlatego do jego oceny wystarcza kompilator. O~tym, że podział na moduły działa także w~praktyce, świadczy historia repozytorium. Od przebudowy modułów na początku grudnia do 27~grudnia 2026 roku kod modułów zmieniało 106 zapisanych zmian, a~82 z~nich dotyczyły tylko jednego modułu.
+Wymaganie N4 dotyczy budowy kodu, dlatego do jego oceny wystarczają kompilator i~test granic modułów. O~tym, że podział na moduły działa także w~praktyce, świadczy historia repozytorium. Od przebudowy modułów na początku grudnia do 27~grudnia 2026 roku kod modułów zmieniało 106 zapisanych zmian, a~82 z~nich dotyczyły tylko jednego modułu.
 
 \section{Napotkane problemy i~sposoby ich rozwiązania}
 \label{sec:problemy}
@@ -78,7 +77,7 @@ Skrzynki, kopie danych, numery zmian i~oczekiwanie na krotkę są kosztem osobny
 
 Dwa problemy autor zauważył sam podczas pracy z~narzędziem sztucznej inteligencji (s.~\pageref{cha:uzycie_si}). Pierwszym była słaba modularność kodu. Po listopadowej przebudowie serwer miał pięć modułów, a~kolejne zmiany przecinały ich granice. Autor uznał, że zaprojektowanie modułów od nowa będzie kosztowało mniej niż dalsze poprawianie granic. Tak powstał podział opisany w~podrozdziale~\ref{subsec:modular_monolith}, po którym większość zmian mieści się w~jednym module (podrozdział~\ref{sec:ocena_celu}). Drugim problemem były błędne założenia modelu o~działaniu systemu. W~jednym z~opisów urządzenie zgłaszało swoje funkcje dopiero po utworzeniu grupy, a~według autora miało to robić już przy połączeniu z~serwerem. Takiej pomyłki nie wykryje kompilator ani test napisany według tego samego założenia.
 
-Dwa błędy ujawniła dopiero ocena planów. Model nie znał bieżącej daty i~wpisywał do kalendarza wydarzenia z~przeszłości, dlatego instrukcja podaje teraz datę i~godzinę wysłania polecenia. Model potrafił też sam zgodzić się na nadpisanie pliku, ponieważ zgoda była zwykłym argumentem funkcji. Parametr ten ukryto przed modelem, a~jego wartość ustala teraz użytkownik na urządzeniu. Obie poprawki powstały po pomiarze i~ich wpływu na wyniki nie sprawdzono. Kolejny błąd pojawił się dopiero przy większej ilości danych. Gdy na serwerze plików znalazło się 220 plików, odczyt wyniku ich przeglądu zakleszczał się z~jego zapisem i~kończył błędem. Od tego czasu odczyt we wszystkich bazach korzysta z~ostatniej zatwierdzonej wersji danych i~nie czeka na zapis.
+Dwa błędy ujawniła dopiero ocena planów. Model nie znał bieżącej daty i~wpisywał do kalendarza wydarzenia z~przeszłości, dlatego instrukcja podaje teraz datę i~godzinę wysłania polecenia. Model potrafił też sam zgodzić się na nadpisanie pliku, ponieważ zgoda była zwykłym argumentem funkcji. Parametr ten ukryto przed modelem, a~jego wartość ustala teraz użytkownik na urządzeniu. Obie poprawki powstały po pomiarze i~ich wpływu na wyniki nie sprawdzono. Scenariusz S5 pokazał, że urządzenie usunięte z~grupy może po ponownym połączeniu wykonać krok, który na nie czekał. Serwer sprawdza teraz członkostwo, zanim przekaże wywołanie i~zanim przyjmie jego wynik. Ostatni błąd pojawił się dopiero przy większej ilości danych. Gdy na serwerze plików znalazło się 220 plików, odczyt wyniku ich przeglądu zakleszczał się z~jego zapisem i~kończył błędem. Od tego czasu odczyt we wszystkich bazach korzysta z~ostatniej zatwierdzonej wersji danych i~nie czeka na zapis.
 
 \section{Ograniczenia systemu}
 \label{sec:ograniczenia_systemu}
@@ -90,7 +89,7 @@ Serwer jest przystosowany do pracy w~jednej instancji, ponieważ szyna zdarzeń,
 
 Opisana wersja ma też mniejsze braki:
 \begin{itemize}
-	\item Właściciel nie może przekazać grupy innemu klientowi, więc przed wycofaniem swojego urządzenia musi ją usunąć i~założyć od nowa.
+	\item Właściciel nie może sam przekazać grupy komu innemu. Właściciel zmienia się tylko wtedy, gdy urządzeniu, do którego należy grupa, odebrano dostęp, a~grupę przejmuje panel tego samego konta.
 	\item Usunięcie grupy tylko ją zamyka. Wiadomości, przebiegi i~wyniki funkcji pozostają w~bazie danych.
 	\item Wtyczka nie może korzystać z~bibliotek spoza platformy .NET, co ogranicza wybór funkcji, które da się w~niej napisać.
 	\item Aplikacja konsolowa zapisuje token odświeżania w~zwykłym pliku i~została sprawdzona tylko w~systemie Windows.
