@@ -97,7 +97,7 @@ public class GenerateExecutionPlanTests
         var runId = await scenario.StartRunAsync(host);
         await host.Published.WaitForAsync<ExecutionPlanCreatedIntegrationEvent>(e => e.AgentRunId == runId, "plan created");
 
-        await host.ExecuteAsync(new GenerateExecutionPlanCommand(runId));
+        await host.ExecuteAsync(new GenerateExecutionPlanCommand(runId, scenario.BobId));
 
         Assert.Single(host.Model.CreatedClients);
         Assert.Single(host.Published.Of<ExecutionPlanCreatedIntegrationEvent>());

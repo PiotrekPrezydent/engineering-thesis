@@ -82,7 +82,7 @@ public class AccountSettingsTests
         await host.ExecuteAsync(new RemoveAgentConfigurationCommand(scenario.BobId, scenario.ConfigurationId));
         await host.ExecuteAsync(new RemoveApiKeyCommand(scenario.BobId, scenario.ApiKeyId));
 
-        await host.ExecuteAsync(new GenerateExecutionPlanCommand(runId));
+        await host.ExecuteAsync(new GenerateExecutionPlanCommand(runId, scenario.BobId));
 
         var run = await PlanningScenario.GetRunAsync(host, runId);
         Assert.Equal("PlanGenerationFailed", run.Status);

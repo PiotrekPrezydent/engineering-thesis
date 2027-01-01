@@ -16,6 +16,7 @@ internal class GenerateExecutionPlanNotificationHandler : IDomainEventNotificati
 
     public async Task HandleAsync(PlanGenerationRequestedNotification notification)
     {
-        await _commandScheduler.EnqueueAsync(new GenerateExecutionPlanCommand(notification.DomainEvent.AgentRunId.Value));
+        var domainEvent = notification.DomainEvent;
+        await _commandScheduler.EnqueueAsync(new GenerateExecutionPlanCommand(domainEvent.AgentRunId.Value, domainEvent.AgentOwnerId.Value));
     }
 }

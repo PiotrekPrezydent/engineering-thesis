@@ -73,7 +73,7 @@ public class AgentRun : Entity, IAggregateRoot
         StartedAt = now;
 
         AddDomainEvent(new AgentRunStartedDomainEvent(Id, GroupId, MessageId, AuthorId, ParticipantIds));
-        AddDomainEvent(new PlanGenerationRequestedDomainEvent(Id));
+        AddDomainEvent(new PlanGenerationRequestedDomainEvent(Id, configuration.AgentOwnerId));
     }
 
     // only a group starts runs, it has checked the author and the agent

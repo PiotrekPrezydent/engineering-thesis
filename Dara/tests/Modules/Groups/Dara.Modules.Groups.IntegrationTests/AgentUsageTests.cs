@@ -75,7 +75,7 @@ public class AgentUsageTests
         var scenario = await PlanningScenario.CreateAsync(host);
         var runId = await scenario.AnswerAsync(host);
 
-        await host.ExecuteAsync(new GenerateExecutionPlanCommand(runId));
+        await host.ExecuteAsync(new GenerateExecutionPlanCommand(runId, scenario.BobId));
 
         Assert.Single(host.Model.Client.Requests);
         await AssertRoundsAsync(host, scenario, 1);

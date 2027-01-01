@@ -48,7 +48,7 @@ public class AgentRunTests
         Assert.Equal(message.Id, started.MessageId);
         Assert.Equal(phone.Id, started.AuthorId);
         Assert.Equal([phone.Id, laptop.Id], started.ParticipantIds);
-        Assert.IsType<PlanGenerationRequestedDomainEvent>(run.DomainEvents.Last());
+        Assert.Equal(phone.Member.UserId, Assert.IsType<PlanGenerationRequestedDomainEvent>(run.DomainEvents.Last()).AgentOwnerId);
     }
 
     [Fact]

@@ -98,7 +98,7 @@ internal class GenerateExecutionPlanCommandHandler : ICommandHandler<GenerateExe
             // the run still needs its plan, so the server stops: the answers so far are paid for, a new command asks again after the start
             case PlanGenerationCancelled cancelled:
                 agentRun.RecordUsage(cancelled.Usage);
-                await _commandScheduler.EnqueueAsync(new GenerateExecutionPlanCommand(command.AgentRunId));
+                await _commandScheduler.EnqueueAsync(new GenerateExecutionPlanCommand(command.AgentRunId, asked.Configuration.AgentOwnerId.Value));
                 break;
         }
     }

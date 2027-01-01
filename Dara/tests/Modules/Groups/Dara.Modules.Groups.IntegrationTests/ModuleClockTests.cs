@@ -58,7 +58,7 @@ public class ModuleClockTests
     private static async Task<AgentRunDto> PlanAsync(GroupsModuleHost host, PlanningScenario scenario)
     {
         var runId = await scenario.StartRunAsync(host);
-        await host.ExecuteAsync(new GenerateExecutionPlanCommand(runId));
+        await host.ExecuteAsync(new GenerateExecutionPlanCommand(runId, scenario.BobId));
         return await PlanningScenario.GetRunAsync(host, runId);
     }
 
@@ -141,7 +141,7 @@ public class ModuleClockTests
         MoveTo(1);
         var runId = await scenario.StartRunAsync(host);
         MoveTo(2);
-        var planning = host.ExecuteAsync(new GenerateExecutionPlanCommand(runId));
+        var planning = host.ExecuteAsync(new GenerateExecutionPlanCommand(runId, scenario.BobId));
         await Eventually.WaitUntilAsync(() => Task.FromResult(host.Model.Client.Requests.Count == 1), "the question to the model");
         MoveTo(3);
         gate.SetResult();

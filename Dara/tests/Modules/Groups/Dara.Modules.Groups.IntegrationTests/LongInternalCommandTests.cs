@@ -44,6 +44,37 @@ public class LongInternalCommandTests
         }
     }
 
+    // one account with a slow model must not take both places of the server
+    [Fact]
+    public async Task PlansOfOneAccountAreMadeOneAfterAnother()
+    {
+        var gates = Enumerable.Range(0, 3).Select(_ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).ToList();
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken, new GroupsHostSettings(ModelTimeoutSeconds: 600),
+            [.. gates.Select(g => WaitsFor(g.Task, Text("nothing to do")))]);
+        var slow = await PlanningScenario.CreateAsync(host);
+        var other = await PlanningScenario.CreateAsync(host);
+
+        try
+        {
+            await slow.StartRunAsync(host, "the first of the slow account");
+            await Eventually.WaitUntilAsync(() => host.Model.Client.Requests.Count == 1, "the first question");
+            await slow.StartRunAsync(host, "the second of the slow account");
+            await other.StartRunAsync(host, "the one of the other account");
+
+            // it came last and the model is asked about it, while the second of the slow account still waits
+            await Eventually.WaitUntilAsync(() => host.Model.Client.Requests.Count == 2, "the question of the other account");
+            Assert.Contains("the one of the other account", host.Model.Client.Requests[1].Messages[1].Text);
+
+            gates[0].SetResult();
+            await Eventually.WaitUntilAsync(() => host.Model.Client.Requests.Count == 3, "the second question of the slow account");
+            Assert.Contains("the second of the slow account", host.Model.Client.Requests[2].Messages[1].Text);
+        }
+        finally
+        {
+            gates.ForEach(g => g.TrySetResult());
+        }
+    }
+
     [Fact]
     public async Task HeldPlanGenerationDoesNotHoldBackTheOutboxOfTheModule()
     {
