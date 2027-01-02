@@ -34,6 +34,17 @@ public sealed class IsolatedPluginExecutorTests : IAsyncDisposable
                     await Task.Delay(10, cancellationToken);
                 return Environment.ProcessId;
             }
+
+            public async Task Stubborn(string started, bool throws, CancellationToken cancellationToken)
+            {
+                cancellationToken.Register(() =>
+                {
+                    while (!throws && File.Exists(started))
+                        Thread.Sleep(10);
+                    throw new InvalidOperationException("the callback failed");
+                });
+                await Shine(started, CancellationToken.None);
+            }
         }
         """;
 
@@ -45,9 +56,7 @@ public sealed class IsolatedPluginExecutorTests : IAsyncDisposable
 
     public IsolatedPluginExecutorTests()
     {
-        var client = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "Dara.Clients.Cli.exe" : "Dara.Clients.Cli");
-        _executor = new IsolatedPluginExecutor(InstallationId, "Lamp", [client], _folder.Path, null, exit => _exits.Writer.TryWrite(exit),
-            NullLogger.Instance);
+        _executor = Executor(job: null);
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -184,6 +193,42 @@ public sealed class IsolatedPluginExecutorTests : IAsyncDisposable
         Assert.Equal(process, await ProcessOfTheNextCallAsync());
     }
 
+    // the cancel runs the callbacks of the method
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CallbackThatBlocksOrThrowsDoesNotHoldTheNextCalls(bool throws)
+    {
+        await _executor.LoadAsync(Release("lamp", Source), Token);
+        var process = await ProcessOfTheNextCallAsync();
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var started = Path.Combine(_folder.Path, "started");
+        var call = CallAsync("Stubborn", JsonSerializer.Serialize(new { started, throws }), cancel.Token);
+        await Eventually.WaitUntilAsync(() => File.Exists(started), "the start of the method");
+
+        await cancel.CancelAsync();
+
+        Assert.Equal(process, await ProcessOfTheNextCallAsync().WaitAsync(Eventually.Timeout, Token));
+        File.Delete(started);
+        await call.WaitAsync(Eventually.Timeout, Token);
+    }
+
+    // windows closes the job with the app, a crash of the app too
+    [Fact]
+    public async Task EndOfTheJobEndsThePluginProcess()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "a job object is a Windows object");
+        using var job = KillOnCloseJob.Create();
+        await using var executor = Executor(job);
+        await executor.LoadAsync(Release("lamp", Source), Token);
+        var outcome = await executor.InvokeAsync(new FunctionInvocation(Guid.NewGuid(), "ProcessId", "{}"), Token);
+        Assert.True(IsRunning(ProcessOf(outcome)));
+
+        job.Dispose();
+
+        await Eventually.WaitUntilAsync(() => !IsRunning(ProcessOf(outcome)), "the end of the plugin process");
+    }
+
     [Fact]
     public async Task UnloadedPluginHasNoProcess()
     {
@@ -202,6 +247,13 @@ public sealed class IsolatedPluginExecutorTests : IAsyncDisposable
         _folder.Dispose();
     }
 
+    private IsolatedPluginExecutor Executor(KillOnCloseJob? job)
+    {
+        var client = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "Dara.Clients.Cli.exe" : "Dara.Clients.Cli");
+        return new IsolatedPluginExecutor(InstallationId, "Lamp", [client], _folder.Path, job, exit => _exits.Writer.TryWrite(exit),
+            NullLogger.Instance);
+    }
+
     private PluginRelease Release(string name, string source) => Release(name, TestAssemblies.Compile(source, name));
 
     private PluginRelease Release(string name, byte[] file)
@@ -209,7 +261,7 @@ public sealed class IsolatedPluginExecutorTests : IAsyncDisposable
         var path = Path.Combine(_folder.Path, $"{name}.dll");
         File.WriteAllBytes(path, file);
         return new PluginRelease(InstallationId, "Lamp", PluginFileStore.Hash(file), path,
-            [.. new[] { "ProcessId", "Crash", "Shine" }.Select(method => new ManifestMethodResponse(method, "Lamp", method, [], []))]);
+            [.. new[] { "ProcessId", "Crash", "Shine", "Stubborn" }.Select(method => new ManifestMethodResponse(method, "Lamp", method, [], []))]);
     }
 
     private Task<FunctionOutcome> CallAsync(string method, string arguments = "{}", CancellationToken? cancellation = null)

@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO.Pipes;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Dara.Clients.Sdk.Plugins.Execution.Invocation;
 using Dara.Clients.Sdk.Plugins.Execution.Isolated.Protocol;
@@ -57,9 +58,12 @@ internal sealed class PluginWorker
         }
 
         var worker = new PluginWorker(new PipeFraming(stream));
-        if (!OperatingSystem.IsWindows())
-            _ = worker.WatchParentAsync(parentId);
+        if (OperatingSystem.IsWindows())
+            return await worker.ServeAsync();
 
+        // ctrl+c in the terminal of the app reaches this process too, but the app may only cancel a command with it
+        using var interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, context => context.Cancel = true);
+        _ = worker.WatchParentAsync(parentId);
         return await worker.ServeAsync();
     }
 
@@ -216,7 +220,8 @@ internal sealed class PluginWorker
         Show(toolCallId, "cancelled by the app");
         try
         {
-            call.Cancel();
+            // async, because a callback of the method may block or throw and the next messages must not wait for it
+            _ = call.CancelAsync();
         }
         catch (ObjectDisposedException)
         {
@@ -227,7 +232,7 @@ internal sealed class PluginWorker
     // cancels the calls that run and gives them a moment to answer
     private async Task<int> StopAsync()
     {
-        await _shutdown.CancelAsync();
+        _ = _shutdown.CancelAsync();
         try
         {
             await Task.WhenAll(_running.Keys).WaitAsync(CallsAfterShutdown);

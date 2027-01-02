@@ -11,7 +11,8 @@ namespace Dara.Clients.Sdk.Plugins.Execution.Isolated;
 // one console process of a plugin: the executable of the app started again with --dara-plugin-process <pipe> <parent>
 // and connected by a named pipe that only the user of the app can open. On Windows it gets a console window of its own and
 // goes into the job object of the client at once; elsewhere it runs without a window and its output goes to console.log
-// of its work folder, which starts again after 1 MiB. A stop asks it to end, gives it 5 s and then kills its tree
+// of its work folder, which starts again after 1 MiB. A stop asks it to end, gives it 5 s and then kills it; the programs
+// it opened for the user stay open
 internal sealed class PluginProcess
 {
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(10);
@@ -185,7 +186,7 @@ internal sealed class PluginProcess
     {
         try
         {
-            process.Kill(entireProcessTree: true);
+            process.Kill();
         }
         catch (Exception e) when (e is InvalidOperationException or Win32Exception)
         {

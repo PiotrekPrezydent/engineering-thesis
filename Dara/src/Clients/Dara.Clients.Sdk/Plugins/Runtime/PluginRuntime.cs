@@ -231,7 +231,8 @@ internal sealed class PluginRuntime : IAsyncDisposable
             installation.Entry = entry;
         _installations = installations;
 
-        // a call that runs ends first, the others do not wait for it
+        // a removed plugin stops by itself, its call ends first or, in a process of its own, gets a cancel; the others do not
+        // wait for it
         if (gone.Count > 0)
             _retired = Task.WhenAll([_retired, .. gone.Select(RetireAsync)]);
         foreach (var installation in gone)
