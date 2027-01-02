@@ -1,0 +1,44 @@
+{
+  "methods": [
+    {
+      "methodKey": "Sound.GetVolume",
+      "description": "Tells the volume of this device in percent and whether its sound is muted",
+      "parameters": []
+    },
+    {
+      "methodKey": "Sound.SetVolume",
+      "description": "Sets the volume of this device and tells the volume set; a muted device stays muted, SetMute turns its sound on",
+      "parameters": [
+        { "parameterName": "percent", "description": "New volume in percent, 0 is silence and 100 the loudest", "isConfigurable": false, "isHidden": false },
+        { "parameterName": "maxVolume", "description": "Highest volume in percent this device allows, a higher one is lowered to it", "isConfigurable": true, "isHidden": true }
+      ]
+    },
+    {
+      "methodKey": "Sound.SetMute",
+      "description": "Mutes the sound of this device or turns it back on, the volume stays as it was",
+      "parameters": [
+        { "parameterName": "muted", "description": "True mutes the sound, false turns it back on", "isConfigurable": false, "isHidden": false }
+      ]
+    },
+    {
+      "methodKey": "Sound.Play",
+      "description": "Resumes the music or video paused in a player already open on this device; it cannot open a player or choose what to play",
+      "parameters": []
+    },
+    {
+      "methodKey": "Sound.Pause",
+      "description": "Pauses the music and videos that play on this device; when nothing plays it changes nothing and says so",
+      "parameters": []
+    },
+    {
+      "methodKey": "Sound.NextTrack",
+      "description": "Goes to the next track in the player open on this device",
+      "parameters": []
+    },
+    {
+      "methodKey": "Sound.PreviousTrack",
+      "description": "Goes to the previous track in the player open on this device; many players first go back to the start of the current track",
+      "parameters": []
+    }
+  ]
+}

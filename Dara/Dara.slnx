@@ -58,6 +58,7 @@
     <Project Path="plugins/Dara.Plugins.QrCode/Dara.Plugins.QrCode.csproj" />
     <Project Path="plugins/Dara.Plugins.Randomizer/Dara.Plugins.Randomizer.csproj" />
     <Project Path="plugins/Dara.Plugins.RoomComputer/Dara.Plugins.RoomComputer.csproj" />
+    <Project Path="plugins/Dara.Plugins.Sound/Dara.Plugins.Sound.csproj" />
     <Project Path="plugins/Dara.Plugins.SystemMonitor/Dara.Plugins.SystemMonitor.csproj" />
     <Project Path="plugins/Dara.Plugins.Weather/Dara.Plugins.Weather.csproj" />
     <Project Path="plugins/Dara.Plugins.WebReader/Dara.Plugins.WebReader.csproj" />
