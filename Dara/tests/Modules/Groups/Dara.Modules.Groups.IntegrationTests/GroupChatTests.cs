@@ -70,6 +70,21 @@ public class GroupChatTests
             (await scenario.GetMessagesAsync(host, MessageChannel.Chat, limit: count)).Items.Select(m => m.Author.Name).ToList();
     }
 
+    // otherwise the laptop would look like the phone does next to another device of its name
+    [Fact]
+    public async Task NameThatEndsLikeAMarkGetsItsOwnMark()
+    {
+        await using var host = await GroupsModuleHost.StartAsync(TestContext.Current.CancellationToken);
+        var scenario = await PlanningScenario.CreateAsync(host);
+        var copied = $"Bob-Phone #{scenario.PhoneId.ToString("N")[..8]}";
+        await host.ExecuteAsync(new RenameMemberCommand(scenario.LaptopId, 1, copied));
+
+        await scenario.SendAsync(host, scenario.LaptopId, MessageChannel.Chat, "it is me");
+
+        var message = (await scenario.GetMessagesAsync(host, MessageChannel.Chat, limit: 1)).Items[0];
+        Assert.Equal($"{copied} #{scenario.LaptopId.ToString("N")[..8]}", message.Author.Name);
+    }
+
     // a removed member did not write it, so the server is the author; the name stays readable after the member is gone
     [Theory]
     [InlineData(false)]
