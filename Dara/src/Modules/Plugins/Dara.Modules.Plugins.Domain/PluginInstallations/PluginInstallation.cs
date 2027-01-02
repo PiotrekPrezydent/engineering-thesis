@@ -49,6 +49,9 @@ public class PluginInstallation : Entity, IAggregateRoot
         _ => InstallationStatus.Updating
     };
 
+    // the client could not load the release it confirmed before, so none of its methods runs
+    public bool IsInstalledReleaseBroken => FailureReason is not null && InstalledReleaseId == TargetReleaseId;
+
     // ef core fills the properties
 #pragma warning disable CS8618
     private PluginInstallation() { }
@@ -86,7 +89,7 @@ public class PluginInstallation : Entity, IAggregateRoot
         var release = plugin.FindRelease(releaseId)!;
         CheckRule(new ReportedHashMustMatchReleaseRule(release.Hash, reportedHash));
 
-        // a client confirms again after every start, that changes nothing
+        // a client that lost the answer confirms again, that changes nothing
         if (Status == InstallationStatus.Installed)
         {
             return;
@@ -99,7 +102,7 @@ public class PluginInstallation : Entity, IAggregateRoot
         Changed();
     }
 
-    // methods of the confirmed release keep working
+    // methods of the confirmed release keep working, unless the client cannot load that one any more
     public void ReportFailure(PluginReleaseId releaseId, string reason)
     {
         CheckRule(new FailureMustConcernTargetRule(TargetReleaseId, releaseId));

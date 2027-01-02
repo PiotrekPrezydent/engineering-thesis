@@ -30,12 +30,14 @@ internal sealed class PluginServer : HttpMessageHandler
     private readonly ConcurrentQueue<(string Path, HttpStatusCode Status)> _refusals = new();
     private readonly ConcurrentDictionary<Guid, AssignedToolCallResponse> _calls = new();
     private (TaskCompletionSource Came, Task Release)? _hold;
-    private bool _isConfirmed;
 
     public Guid InstallationId { get; } = Guid.NewGuid();
 
+    public bool IsConfirmed { get; set; }
+
     // how often the client said that the release does not work
     public int Failures { get; private set; }
+    public bool HasFailed { get; private set; }
 
     public ConcurrentDictionary<Guid, ReportToolCallResultRequest> Results { get; } = new();
     public ConcurrentDictionary<Guid, string> Rejections { get; } = new();
@@ -78,8 +80,8 @@ internal sealed class PluginServer : HttpMessageHandler
             return Json(new AuthTokensResponse("access", DateTime.MaxValue, "refresh", DateTime.MaxValue, Guid.NewGuid(), Guid.NewGuid()));
         if (path == InstallationRoutes.Manifest)
             return Json(new ListResponse<ManifestEntryResponse>([new ManifestEntryResponse(InstallationId, "Sample", _releaseId, hash,
-                _isConfirmed ? _releaseId : null, _isConfirmed ? hash : null,
-                _isConfirmed ? [new ManifestMethodResponse(MethodKey, "Sample", "Work", [], [])] : [])]));
+                IsConfirmed ? _releaseId : null, IsConfirmed ? hash : null, HasFailed,
+                IsConfirmed ? [new ManifestMethodResponse(MethodKey, "Sample", "Work", [], [])] : [])]));
         if (path == PluginFileRoutes.File(hash))
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(File) };
         if (path == ToolCallRoutes.Assigned)
@@ -96,9 +98,9 @@ internal sealed class PluginServer : HttpMessageHandler
         }
 
         if (path == InstallationRoutes.Confirm(InstallationId))
-            _isConfirmed = true;
+            (IsConfirmed, HasFailed) = (true, false);
         else if (path == InstallationRoutes.Failure(InstallationId))
-            Failures++;
+            (Failures, HasFailed) = (Failures + 1, true);
         else if (_calls.Keys.FirstOrDefault(id => path == ToolCallRoutes.Result(id)) is var answered && _calls.TryRemove(answered, out _))
             Results[answered] = (await request.Content!.ReadFromJsonAsync<ReportToolCallResultRequest>(cancellationToken))!;
         else if (_calls.Keys.FirstOrDefault(id => path == ToolCallRoutes.Reject(id)) is var rejected && _calls.TryRemove(rejected, out _))

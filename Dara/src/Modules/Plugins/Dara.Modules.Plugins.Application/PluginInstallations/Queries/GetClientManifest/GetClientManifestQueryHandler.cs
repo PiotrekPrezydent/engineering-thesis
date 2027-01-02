@@ -42,6 +42,7 @@ internal class GetClientManifestQueryHandler : IQueryHandler<GetClientManifestQu
             target.Hash,
             installed?.Id.Value,
             installed?.Hash,
+            installation.FailureReason is not null,
             InstallationSettingsResolver.GetManifestMethods(installation, plugin));
     }
 }

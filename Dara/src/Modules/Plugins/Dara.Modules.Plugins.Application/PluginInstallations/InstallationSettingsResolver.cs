@@ -11,13 +11,13 @@ using Dara.Modules.Plugins.Integration.Tools;
 namespace Dara.Modules.Plugins.Application.PluginInstallations;
 
 // puts the settings of an installation on the methods of its confirmed release, as the accepted documentation describes
-// them; the model and the client get the same
-// methods, the model without the values and the client with them
+// them; the model and the client get the same methods, the model without the values and the client with them
 internal static class InstallationSettingsResolver
 {
+    // none while the client cannot load its confirmed release; the client still gets its methods, it tries again with them
     public static List<ToolDto> GetTools(PluginInstallation installation, Plugin plugin)
     {
-        return Resolve(installation, plugin).Select(ToTool).ToList();
+        return installation.IsInstalledReleaseBroken ? [] : Resolve(installation, plugin).Select(ToTool).ToList();
     }
 
     public static List<ManifestMethodDto> GetManifestMethods(PluginInstallation installation, Plugin plugin)

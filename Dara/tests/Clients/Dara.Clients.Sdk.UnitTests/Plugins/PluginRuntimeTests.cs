@@ -68,6 +68,23 @@ public sealed class PluginRuntimeTests : IDisposable
         Assert.Equal(1, executor.Loads);
     }
 
+    // it worked before, so the server has to stop offering its methods; once it loads, they are back
+    [Fact]
+    public async Task ConfirmedReleaseThatStoppedLoadingIsReportedOnceAndConfirmedWhenItLoads()
+    {
+        _server.IsConfirmed = true;
+        var executor = new StubExecutor(new FileNotFoundException("a dependency is gone"));
+        await using var runtime = await RuntimeAsync(executor);
+
+        await SyncAsync(runtime);
+        executor.FailNextLoad(new BadImageFormatException("not a plugin"));
+        await SyncAsync(runtime);
+        Assert.Equal((InstallationLoadState.Failed, 1, true), (Assert.Single(runtime.Installations).State, _server.Failures, _server.HasFailed));
+
+        await SyncAsync(runtime);
+        Assert.Equal((InstallationLoadState.Loaded, 1, false), (Assert.Single(runtime.Installations).State, _server.Failures, _server.HasFailed));
+    }
+
     public void Dispose() => _folder.Dispose();
 
     private static async Task SyncAsync(PluginRuntime runtime)

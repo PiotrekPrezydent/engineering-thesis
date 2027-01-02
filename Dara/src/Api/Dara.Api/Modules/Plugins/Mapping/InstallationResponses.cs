@@ -28,7 +28,7 @@ public static class InstallationResponses
     public static ManifestEntryResponse ToResponse(this ManifestEntryDto entry)
     {
         return new ManifestEntryResponse(entry.PluginInstallationId, entry.PluginName, entry.ReleaseId, entry.ReleaseHash,
-            entry.InstalledReleaseId, entry.InstalledReleaseHash, entry.Methods.Select(m => m.ToResponse()).ToList());
+            entry.InstalledReleaseId, entry.InstalledReleaseHash, entry.HasFailed, entry.Methods.Select(m => m.ToResponse()).ToList());
     }
 
     public static ManifestMethodResponse ToResponse(this ManifestMethodDto method)

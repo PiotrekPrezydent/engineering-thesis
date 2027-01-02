@@ -2,13 +2,15 @@ using Dara.Clients.Sdk.Plugins.Execution;
 
 namespace Dara.Clients.Sdk.UnitTests.Plugins;
 
-// an executor whose first load may fail and whose methods do what the test says
+// an executor whose next load may fail and whose methods do what the test says
 internal sealed class StubExecutor(Exception? firstLoad = null) : IPluginExecutor
 {
     private Exception? _next = firstLoad;
     private int _loads;
 
     public int Loads => _loads;
+
+    public void FailNextLoad(Exception failure) => _next = failure;
 
     public Func<CancellationToken, Task<string?>> Method { get; init; } = _ => Task.FromResult<string?>("1");
 

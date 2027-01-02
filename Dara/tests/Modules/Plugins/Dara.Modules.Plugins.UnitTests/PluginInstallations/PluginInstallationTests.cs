@@ -323,11 +323,25 @@ public class PluginInstallationTests
 
         Assert.Equal(InstallationStatus.Failed, _installation.Status);
         Assert.Equal("missing dependency", _installation.FailureReason);
-        Assert.Equal(first, _installation.InstalledReleaseId);
+        Assert.Equal((first, false), (_installation.InstalledReleaseId, _installation.IsInstalledReleaseBroken));
 
         Confirm();
         Assert.Equal(InstallationStatus.Installed, _installation.Status);
         Assert.Null(_installation.FailureReason);
+    }
+
+    // a file of the release is gone from the device: nothing runs until it loads again
+    [Fact]
+    public void ConfirmedReleaseThatDoesNotLoadAnyMoreIsBrokenUntilTheNextConfirmation()
+    {
+        Confirm();
+        Assert.False(_installation.IsInstalledReleaseBroken);
+
+        _installation.ReportFailure(_installation.TargetReleaseId, "missing dependency");
+        Assert.Equal((InstallationStatus.Failed, true), (_installation.Status, _installation.IsInstalledReleaseBroken));
+
+        Confirm();
+        Assert.Equal((InstallationStatus.Installed, false), (_installation.Status, _installation.IsInstalledReleaseBroken));
     }
 
     // the file is still the one that did not load

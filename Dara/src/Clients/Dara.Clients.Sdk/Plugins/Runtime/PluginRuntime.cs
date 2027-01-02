@@ -342,9 +342,25 @@ internal sealed class PluginRuntime : IAsyncDisposable
                 state = InstallationLoadState.Failed;
                 if (!isTransient || loadError != knownError)
                     _raise(new PluginFailed(entry.PluginInstallationId, entry.PluginName, installedId, loadError));
+
+                // it worked before, so the server hears it once, or the model would go on calling its methods
+                if (!isTransient && installedId == entry.ReleaseId)
+                {
+                    if (installation.Failed?.ReleaseId != installedId)
+                        installation.Failed = new FailedTarget(installedId, loadError);
+                    if (!installation.Failed.IsReported)
+                        await ReportFailureAsync(entry, installation, installation.Failed, cancellationToken);
+                }
             }
             else
             {
+                if (installedId == entry.ReleaseId)
+                {
+                    installation.Failed = null;
+                    if (entry.HasFailed)
+                        await ConfirmAsync(entry, installation, cancellationToken);
+                }
+
                 foreach (var method in entry.Methods.Where(m => !problems.ContainsKey(m.MethodKey)))
                 {
                     names.Add(method.MethodKey);
@@ -387,23 +403,29 @@ internal sealed class PluginRuntime : IAsyncDisposable
             return (false, error);
         }
 
+        return (await ConfirmAsync(entry, installation, cancellationToken), null);
+    }
+
+    // false when the server did not take it
+    private async Task<bool> ConfirmAsync(ManifestEntryResponse entry, Installation installation, CancellationToken cancellationToken)
+    {
         try
         {
             await _api.Installations.ConfirmAsync(entry.PluginInstallationId, entry.ReleaseId, entry.ReleaseHash, cancellationToken);
             _logger.LogInformation("Confirmed release {ReleaseId} of {Plugin}", entry.ReleaseId, entry.PluginName);
-            return (true, null);
+            return true;
         }
         catch (DaraApiException e) when (e.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Conflict or HttpStatusCode.BadRequest)
         {
             // the installation changed meanwhile (another target, removed); its own signal brings the new state
             _logger.LogInformation("The server took no answer for {Plugin}: {Message}", entry.PluginName, e.Message);
-            return (false, null);
+            return false;
         }
         catch (Exception e) when (IsTransient(e, cancellationToken))
         {
             _logger.LogWarning("Release {ReleaseId} of {Plugin} could not be confirmed: {Message}", entry.ReleaseId, entry.PluginName, e.Message);
             installation.RetryCause = e;
-            return (false, null);
+            return false;
         }
     }
 
@@ -534,7 +556,7 @@ internal sealed class PluginRuntime : IAsyncDisposable
         }
     }
 
-    // a target that cannot run and whether the server knows it
+    // a target that cannot run, confirmed before or not, and whether the server knows it
     private sealed class FailedTarget(Guid releaseId, string error)
     {
         public Guid ReleaseId { get; } = releaseId;
