@@ -12,12 +12,14 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Dara.Clients.Sdk.UnitTests.Plugins;
 
-// real processes of a plugin started from the console client; on Windows each opens its window for a moment
+// real processes of a plugin started from the console client, all without a window
 public sealed class IsolatedPluginExecutorTests : IAsyncDisposable
 {
     private const string Source = """
         using System;
+        using System.Diagnostics;
         using System.IO;
+        using System.Runtime.InteropServices;
         using System.Threading;
         using System.Threading.Tasks;
 
@@ -26,6 +28,18 @@ public sealed class IsolatedPluginExecutorTests : IAsyncDisposable
             public int ProcessId() => Environment.ProcessId;
 
             public void Crash() => Environment.Exit(7);
+
+            public void Say(string text) => Console.WriteLine(text);
+
+            public long Window() => OperatingSystem.IsWindows() ? GetConsoleWindow() : 0;
+
+            // a program that waits 10 s for a pipe nobody opens and ends
+            public int Open()
+            {
+                var start = new ProcessStartInfo(Environment.ProcessPath, "--dara-plugin-process missing 1");
+                start.CreateNoWindow = true;
+                return Process.Start(start).Id;
+            }
 
             public async Task<int> Shine(string started, CancellationToken cancellationToken)
             {
@@ -45,6 +59,9 @@ public sealed class IsolatedPluginExecutorTests : IAsyncDisposable
                 });
                 await Shine(started, CancellationToken.None);
             }
+
+            [DllImport("kernel32.dll")]
+            private static extern IntPtr GetConsoleWindow();
         }
         """;
 
@@ -71,6 +88,33 @@ public sealed class IsolatedPluginExecutorTests : IAsyncDisposable
 
         Assert.NotEqual(Environment.ProcessId, first);
         Assert.Equal(first, second);
+    }
+
+    [Fact]
+    public async Task ProcessHasNoWindowAndItsOutputGoesToTheLog()
+    {
+        await _executor.LoadAsync(Release("lamp", Source), Token);
+
+        Assert.Equal("0", (await CallAsync("Window")).ResultJson);
+        using (var process = Process.GetProcessById(await ProcessOfTheNextCallAsync()))
+            Assert.Equal(0, process.MainWindowHandle);
+
+        await CallAsync("Say", JsonSerializer.Serialize(new { text = "zażółć 灯" }));
+        await _executor.DisposeAsync();
+        Assert.Contains("zażółć 灯", await File.ReadAllLinesAsync(Path.Combine(_folder.Path, "console.log"), Token));
+    }
+
+    // it has the output of the plugin process too
+    [Fact]
+    public async Task ProgramOpenedByThePluginStaysAndHoldsNoStop()
+    {
+        await _executor.LoadAsync(Release("lamp", Source), Token);
+        using var opened = Process.GetProcessById(ProcessOf(await CallAsync("Open")));
+
+        await _executor.UnloadAsync();
+
+        Assert.False(opened.HasExited);
+        opened.Kill();
     }
 
     [Fact]
@@ -161,7 +205,7 @@ public sealed class IsolatedPluginExecutorTests : IAsyncDisposable
     public async Task ProcessThatDoesNotStartIsNoFaultOfTheRelease()
     {
         await using var executor = new IsolatedPluginExecutor(InstallationId, "Lamp", [Path.Combine(_folder.Path, "missing.exe")], _folder.Path,
-            null, _ => { }, NullLogger.Instance);
+            hasWindow: false, null, _ => { }, NullLogger.Instance);
 
         var failure = await Assert.ThrowsAnyAsync<Exception>(() => executor.LoadAsync(Release("lamp", Source), Token));
 
@@ -250,8 +294,8 @@ public sealed class IsolatedPluginExecutorTests : IAsyncDisposable
     private IsolatedPluginExecutor Executor(KillOnCloseJob? job)
     {
         var client = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "Dara.Clients.Cli.exe" : "Dara.Clients.Cli");
-        return new IsolatedPluginExecutor(InstallationId, "Lamp", [client], _folder.Path, job, exit => _exits.Writer.TryWrite(exit),
-            NullLogger.Instance);
+        return new IsolatedPluginExecutor(InstallationId, "Lamp", [client], _folder.Path, hasWindow: false, job,
+            exit => _exits.Writer.TryWrite(exit), NullLogger.Instance);
     }
 
     private PluginRelease Release(string name, string source) => Release(name, TestAssemblies.Compile(source, name));
@@ -261,7 +305,7 @@ public sealed class IsolatedPluginExecutorTests : IAsyncDisposable
         var path = Path.Combine(_folder.Path, $"{name}.dll");
         File.WriteAllBytes(path, file);
         return new PluginRelease(InstallationId, "Lamp", PluginFileStore.Hash(file), path,
-            [.. new[] { "ProcessId", "Crash", "Shine", "Stubborn" }.Select(method => new ManifestMethodResponse(method, "Lamp", method, [], []))]);
+            [.. new[] { "ProcessId", "Crash", "Say", "Window", "Open", "Shine", "Stubborn" }.Select(method => new ManifestMethodResponse(method, "Lamp", method, [], []))]);
     }
 
     private Task<FunctionOutcome> CallAsync(string method, string arguments = "{}", CancellationToken? cancellation = null)

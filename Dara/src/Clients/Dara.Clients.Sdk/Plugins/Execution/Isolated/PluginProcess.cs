@@ -3,34 +3,33 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO.Pipes;
 using System.Reflection;
+using System.Text;
 using Dara.Clients.Sdk.Plugins.Execution.Isolated.Protocol;
 using Microsoft.Extensions.Logging;
 
 namespace Dara.Clients.Sdk.Plugins.Execution.Isolated;
 
-// one console process of a plugin: the executable of the app started again with --dara-plugin-process <pipe> <parent>
-// and connected by a named pipe that only the user of the app can open. On Windows it gets a console window of its own and
-// goes into the job object of the client at once; elsewhere it runs without a window and its output goes to console.log
-// of its work folder, which starts again after 1 MiB. A stop asks it to end, gives it 5 s and then kills it; the programs
-// it opened for the user stay open
+// one process of a plugin: the executable of the app started again with --dara-plugin-process <pipe> <parent> and
+// connected by a named pipe that only the user of the app can open. Its output goes to a log or, on Windows, to a console
+// window of its own; on Windows it goes into the job object of the client at once. A stop asks it to end, gives it 5 s and
+// then kills it; the programs it opened for the user stay open
 internal sealed class PluginProcess
 {
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan OutputTimeout = TimeSpan.FromSeconds(1);
 
     private readonly Process _process;
     private readonly NamedPipeServerStream _pipe;
     private readonly PipeFraming _framing;
-    private readonly ConsoleLog? _console;
     private readonly Lock _lock = new();
     private Task<int>? _stopping;
 
-    private PluginProcess(Process process, NamedPipeServerStream pipe, ConsoleLog? console)
+    private PluginProcess(Process process, NamedPipeServerStream pipe)
     {
         _process = process;
         _pipe = pipe;
         _framing = new PipeFraming(pipe);
-        _console = console;
     }
 
     // the executable of the app, under dotnet with the .dll of the app
@@ -46,16 +45,16 @@ internal sealed class PluginProcess
             : [path, entry];
     }
 
-    // command is the executable and its first arguments; an IOException or a TimeoutException, both no fault of the plugin,
-    // when the process does not start or does not connect within 10 s (it is killed then)
-    public static async Task<PluginProcess> StartAsync(IReadOnlyList<string> command, string workFolder, KillOnCloseJob? job, ILogger logger,
-        CancellationToken cancellationToken)
+    // command is the executable and its first arguments; without a console the process gets a window; an IOException or a
+    // TimeoutException, both no fault of the plugin, when the process does not start or does not connect within 10 s (it is
+    // killed then)
+    public static async Task<PluginProcess> StartAsync(IReadOnlyList<string> command, string workFolder, ConsoleLog? console,
+        KillOnCloseJob? job, ILogger logger, CancellationToken cancellationToken)
     {
         var pipeName = $"dara-plugin-{Guid.NewGuid():N}";
         var pipe = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
             PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         Process? process = null;
-        ConsoleLog? console = null;
         try
         {
             var start = new ProcessStartInfo(command[0]) { WorkingDirectory = workFolder };
@@ -65,7 +64,7 @@ internal sealed class PluginProcess
             start.ArgumentList.Add(pipeName);
             start.ArgumentList.Add(Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
 
-            if (OperatingSystem.IsWindows())
+            if (console is null)
             {
                 // the shell gives a console app a new console window
                 start.UseShellExecute = true;
@@ -73,10 +72,12 @@ internal sealed class PluginProcess
             else
             {
                 start.UseShellExecute = false;
+                start.CreateNoWindow = true;
                 start.RedirectStandardInput = true;
                 start.RedirectStandardOutput = true;
                 start.RedirectStandardError = true;
-                console = new ConsoleLog(Path.Combine(workFolder, "console.log"));
+                start.StandardOutputEncoding = Encoding.UTF8;
+                start.StandardErrorEncoding = Encoding.UTF8;
             }
 
             process = Start(start);
@@ -98,7 +99,7 @@ internal sealed class PluginProcess
             }
 
             logger.LogDebug("The plugin process {ProcessId} connected", process.Id);
-            return new PluginProcess(process, pipe, console);
+            return new PluginProcess(process, pipe);
         }
         catch
         {
@@ -109,7 +110,6 @@ internal sealed class PluginProcess
             }
 
             await pipe.DisposeAsync();
-            console?.Dispose();
             throw;
         }
     }
@@ -143,22 +143,30 @@ internal sealed class PluginProcess
             // the process ended already or does not read any more
         }
 
+        while (!await EndsWithinAsync(StopTimeout))
+            Kill(_process);
+
         try
         {
-            await _process.WaitForExitAsync().WaitAsync(StopTimeout);
+            // the last lines of its output
+            await _process.WaitForExitAsync().WaitAsync(OutputTimeout);
         }
         catch (TimeoutException)
         {
-            Kill(_process);
-            await _process.WaitForExitAsync();
+            // a program the plugin opened holds the output for as long as it runs
         }
 
         var exitCode = _process.ExitCode;
         await _pipe.DisposeAsync();
         _process.Dispose();
-        _console?.Dispose();
 
         return exitCode;
+    }
+
+    // the end of the process alone, WaitForExitAsync would also wait for the end of its output
+    private Task<bool> EndsWithinAsync(TimeSpan timeout)
+    {
+        return Task.Run(() => _process.WaitForExit(timeout));
     }
 
     private static Process Start(ProcessStartInfo start)

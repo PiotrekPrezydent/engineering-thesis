@@ -46,6 +46,13 @@ internal sealed class PluginWorker
     // the exit code of the process
     public static async Task<int> RunAsync(string pipeName, int parentId)
     {
+        // the app reads the output without a window as UTF-8
+        if (Console.IsOutputRedirected)
+        {
+            Console.SetOut(new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true });
+            Console.SetError(new StreamWriter(Console.OpenStandardError()) { AutoFlush = true });
+        }
+
         await using var stream = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         try
         {
@@ -122,7 +129,7 @@ internal sealed class PluginWorker
                 context?.Unload();
                 context = loaded;
                 _context = loaded;
-                if (OperatingSystem.IsWindows())
+                if (OperatingSystem.IsWindows() && !Console.IsOutputRedirected)
                     Console.Title = $"{load.PluginName} {load.Hash[..8]}";
                 Console.WriteLine($"{Now} {load.PluginName}, release {load.Hash[..12]}");
             }

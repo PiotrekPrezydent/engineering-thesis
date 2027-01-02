@@ -5,12 +5,12 @@ using Microsoft.Extensions.Logging;
 
 namespace Dara.Clients.Sdk.Plugins.Execution.Isolated;
 
-// the mode IsolatedConsole on the side of the app: one console process per installation loads the release and runs its
-// methods, this side passes the messages and matches the answers by ToolCallId. A new release starts a new process, which
-// takes the calls from then on, so a release that cannot load leaves the old one running; the old process stops when its
-// last call ended. New settings go to the same process. A process that ends by itself (a closed window, a crash of the
-// plugin) fails the calls that wait for it and starts again at the next call, at most three times a minute; after that
-// the installation stays Failed until a synchronization loads it again
+// the isolated modes on the side of the app: one process per installation loads the release and runs its methods, this
+// side passes the messages and matches the answers by ToolCallId. A new release starts a new process, which takes the
+// calls from then on, so a release that cannot load leaves the old one running; the old process stops when its last call
+// ended. New settings go to the same process. A process that ends by itself (a closed window, a crash of the plugin) fails
+// the calls that wait for it and starts again at the next call, at most three times a minute; after that the installation
+// stays Failed until a synchronization loads it again
 internal sealed class IsolatedPluginExecutor : IPluginExecutor
 {
     private const int MaxRestarts = 3;
@@ -26,6 +26,7 @@ internal sealed class IsolatedPluginExecutor : IPluginExecutor
     private readonly string _pluginName;
     private readonly IReadOnlyList<string> _command;
     private readonly string _workFolder;
+    private readonly bool _hasWindow;
     private readonly KillOnCloseJob? _job;
     private readonly Action<PluginProcessExited> _exited;
     private readonly ILogger _logger;
@@ -41,14 +42,19 @@ internal sealed class IsolatedPluginExecutor : IPluginExecutor
     // the processes of older releases that still run a call
     private readonly List<(Running Running, Task Stopped)> _leaving = [];
 
-    // workFolder is the working directory of the process; exited gets every end of a process that was not asked for
-    public IsolatedPluginExecutor(Guid installationId, string pluginName, IReadOnlyList<string> command, string workFolder, KillOnCloseJob? job,
-        Action<PluginProcessExited> exited, ILogger logger)
+    // one for all the processes, because an old and a new one may write at once; from the first start, null with a window
+    private ConsoleLog? _console;
+
+    // workFolder is the working directory of the process; hasWindow (only on Windows) shows its output in a window of its
+    // own instead of console.log there; exited gets every end of a process that was not asked for
+    public IsolatedPluginExecutor(Guid installationId, string pluginName, IReadOnlyList<string> command, string workFolder, bool hasWindow,
+        KillOnCloseJob? job, Action<PluginProcessExited> exited, ILogger logger)
     {
         _installationId = installationId;
         _pluginName = pluginName;
         _command = command;
         _workFolder = workFolder;
+        _hasWindow = hasWindow;
         _job = job;
         _exited = exited;
         _logger = logger;
@@ -160,6 +166,7 @@ internal sealed class IsolatedPluginExecutor : IPluginExecutor
     public async ValueTask DisposeAsync()
     {
         await UnloadAsync();
+        _console?.Dispose();
     }
 
     // the process that runs; a process that ended starts again, null when nothing is loaded
@@ -199,7 +206,10 @@ internal sealed class IsolatedPluginExecutor : IPluginExecutor
         CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(_workFolder);
-        var process = await PluginProcess.StartAsync(_command, _workFolder, _job, _logger, cancellationToken);
+        if (!_hasWindow)
+            _console ??= new ConsoleLog(Path.Combine(_workFolder, "console.log"));
+
+        var process = await PluginProcess.StartAsync(_command, _workFolder, _console, _job, _logger, cancellationToken);
         var running = new Running(process, release.Hash);
         running.Reader = ReadAsync(running);
         try

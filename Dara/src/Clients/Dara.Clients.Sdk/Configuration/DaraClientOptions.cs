@@ -15,7 +15,7 @@ public sealed record DaraClientOptions(Uri ServerUrl, string DataFolder)
     public string AppType { get; init; } = "Pc";
     public string? Name { get; init; }
 
-    // where a PluginHost runs its plugins: in the process of the app or in one console process per installation
+    // where a PluginHost runs its plugins: in the process of the app or in one process per installation
     public PluginExecutionMode PluginExecution { get; init; } = PluginExecutionMode.InProcess;
 
     // how long a method of a plugin may run before it is cancelled and its call fails; below the limit of the server (5

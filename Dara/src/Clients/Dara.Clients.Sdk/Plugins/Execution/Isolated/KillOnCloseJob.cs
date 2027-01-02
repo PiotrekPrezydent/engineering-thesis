@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 namespace Dara.Clients.Sdk.Plugins.Execution.Isolated;
 
 // a Windows job object that kills its processes when its last handle closes: one per client, every plugin process goes in
-// right after its start, so the end of the app leaves no plugin window behind, a crash of the app too (Windows closes the
+// right after its start, so the end of the app leaves no plugin process behind, a crash of the app too (Windows closes the
 // handle then). The programs a plugin opened for the user are not in it and stay open
 internal sealed class KillOnCloseJob : IDisposable
 {

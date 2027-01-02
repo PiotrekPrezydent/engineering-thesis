@@ -185,7 +185,7 @@ public sealed class DaraClient : IAsyncDisposable
         if (!OperatingSystem.IsWindows())
             return null;
 
-        return options.PluginExecution == PluginExecutionMode.IsolatedConsole ? KillOnCloseJob.Create() : null;
+        return options.PluginExecution == PluginExecutionMode.InProcess ? null : KillOnCloseJob.Create();
     }
 
     // the executor of one installation in the mode of the options; an isolated one works in
@@ -197,13 +197,14 @@ public sealed class DaraClient : IAsyncDisposable
             case PluginExecutionMode.InProcess:
                 var contexts = new InProcessPluginExecutor.SharedContexts();
                 return (_, _) => new InProcessPluginExecutor(contexts);
-            case PluginExecutionMode.IsolatedConsole:
+            case PluginExecutionMode.Isolated or PluginExecutionMode.IsolatedConsole:
                 var command = options.PluginProcessCommand is { Count: > 0 } given ? given : PluginProcess.DefaultCommand();
                 var workFolder = Path.Combine(options.DataFolder, "plugin-work");
+                var hasWindow = options.PluginExecution == PluginExecutionMode.IsolatedConsole && OperatingSystem.IsWindows();
                 var job = _pluginJob;
                 var logger = loggers.CreateLogger<IsolatedPluginExecutor>();
                 return (installationId, pluginName) => new IsolatedPluginExecutor(installationId, pluginName, command,
-                    Path.Combine(workFolder, installationId.ToString()), job, OnPluginProcessExited, logger);
+                    Path.Combine(workFolder, installationId.ToString()), hasWindow, job, OnPluginProcessExited, logger);
             default:
                 throw new ArgumentOutOfRangeException(nameof(options), options.PluginExecution, "an unknown plugin execution");
         }

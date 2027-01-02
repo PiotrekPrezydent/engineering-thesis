@@ -2,8 +2,8 @@ using System.Globalization;
 
 namespace Dara.Clients.Sdk.Plugins.Execution.Isolated;
 
-// the entry of the process of a plugin in the mode IsolatedConsole. The SDK starts that process from the executable of the
-// app itself, so the first line of Main of every app on the SDK is
+// the entry of the process of a plugin in the isolated modes. The SDK starts that process from the executable of the app
+// itself, so the first line of Main of every app on the SDK is
 //     if (DaraPluginProcess.TryRun(args) is { } exitCode) return exitCode;
 // and the app needs no other project
 public static class DaraPluginProcess
