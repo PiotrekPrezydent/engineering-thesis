@@ -265,7 +265,7 @@ internal sealed class HubConnector : IAsyncDisposable
     }
 
     // the hub refused the token: one refresh unless another request refreshed it already; false when the session is over.
-    // A server that cannot be reached keeps the session for the next try
+    // A server that cannot be reached keeps the session for the next try, and no error stops the loop
     private async Task<bool> RefreshAfterRefusalAsync(CancellationToken stop)
     {
         var rejected = Volatile.Read(ref _lastToken);
@@ -276,7 +276,7 @@ internal sealed class HubConnector : IAsyncDisposable
         {
             return await _session.ForceRefreshAsync(rejected, stop) != null;
         }
-        catch (Exception e) when (e is HttpRequestException || e is OperationCanceledException && !stop.IsCancellationRequested)
+        catch (Exception e) when (!stop.IsCancellationRequested)
         {
             _logger.LogWarning("Could not refresh the session: {Message}", e.Message);
             return _session.IsSignedIn;

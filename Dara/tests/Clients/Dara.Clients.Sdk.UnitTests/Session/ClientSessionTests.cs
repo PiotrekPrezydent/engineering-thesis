@@ -148,6 +148,47 @@ public class ClientSessionTests
         Assert.Equal("refresh-1", store.State!.RefreshToken);
     }
 
+    // a login page of a network, and a json of another service
+    [Theory]
+    [InlineData("<html></html>")]
+    [InlineData("{}")]
+    public async Task AnswerOfAnotherProgramIsNoSessionAndEndsNone(string body)
+    {
+        var store = new MemoryStateStore { State = new ClientState(UserId, ClientId, "refresh-1") };
+        var server = new StubServer { [AuthRoutes.ClientLogin] = Other, [AuthRoutes.Refresh] = Other };
+        var session = Session(server, store);
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => session.LoginAsync("code", Token));
+        Assert.False(session.IsSignedIn);
+
+        await session.ResumeAsync(Token);
+        await Assert.ThrowsAsync<HttpRequestException>(() => session.GetAccessTokenAsync(Token));
+        Assert.True(session.IsSignedIn);
+        Assert.Equal("refresh-1", store.State!.RefreshToken);
+
+        HttpResponseMessage Other(string _) => new(HttpStatusCode.OK) { Content = new StringContent(body) };
+    }
+
+    // a file of the state that another program holds must not hide the end of the session
+    [Fact]
+    public async Task RefusedRefreshEndsTheSessionAlsoWhenTheStateStays()
+    {
+        var store = new MemoryStateStore { State = new ClientState(UserId, ClientId, "refresh-1"), ClearFailure = new IOException("in use") };
+        var server = new StubServer
+        {
+            [AuthRoutes.Refresh] = _ => Problem(HttpStatusCode.Unauthorized, IdentityErrorCodes.RefreshRevoked, "revoked")
+        };
+        var session = Session(server, store);
+        string? endedCode = null;
+        session.Ended += (code, _) => endedCode = code;
+        await session.ResumeAsync(Token);
+
+        Assert.Null(await session.GetAccessTokenAsync(Token));
+
+        Assert.False(session.IsSignedIn);
+        Assert.Equal(IdentityErrorCodes.RefreshRevoked, endedCode);
+    }
+
     [Fact]
     public async Task RefusedSignInSaysWhyAndKeepsNoSession()
     {
@@ -203,6 +244,8 @@ public class ClientSessionTests
     {
         public ClientState? State { get; set; }
 
+        public Exception? ClearFailure { get; init; }
+
         public Task<ClientState?> LoadAsync(CancellationToken cancellationToken = default) => Task.FromResult(State);
 
         public Task SaveAsync(ClientState state, CancellationToken cancellationToken = default)
@@ -213,6 +256,9 @@ public class ClientSessionTests
 
         public Task ClearAsync(CancellationToken cancellationToken = default)
         {
+            if (ClearFailure is not null)
+                return Task.FromException(ClearFailure);
+
             State = null;
             return Task.CompletedTask;
         }

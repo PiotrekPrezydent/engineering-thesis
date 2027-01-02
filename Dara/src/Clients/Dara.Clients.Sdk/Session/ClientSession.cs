@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Text.Json;
 using Dara.Clients.Sdk.Api.Http;
 using Dara.Clients.Sdk.State;
 using Dara.Contracts.Identity.Requests;
@@ -208,7 +209,7 @@ public sealed class ClientSession
                 return SignInResult.Failure(refusal.Code, refusal.Message) with { RetryAfter = refusal.RetryAfter };
             }
 
-            var tokens = (await response.Content.ReadFromJsonAsync<AuthTokensResponse>(DaraHttpClient.JsonOptions, cancellationToken))!;
+            var tokens = await ReadTokensAsync(response, cancellationToken);
             await KeepAsync(tokens);
             return SignInResult.Success(tokens.UserId, tokens.ClientId);
         }
@@ -229,7 +230,7 @@ public sealed class ClientSession
                 DaraHttpClient.JsonOptions);
             if (response.IsSuccessStatusCode)
             {
-                await KeepAsync((await response.Content.ReadFromJsonAsync<AuthTokensResponse>(DaraHttpClient.JsonOptions))!);
+                await KeepAsync(await ReadTokensAsync(response, CancellationToken.None));
                 return null;
             }
 
@@ -247,9 +248,35 @@ public sealed class ClientSession
             // any other refusal of a refresh means: sign in again with a new code
             _logger.LogWarning("The session ended: {Reason}", refusal.Message);
             _tokens = null;
-            await _store.ClearAsync();
+            try
+            {
+                await _store.ClearAsync();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // the session is over anyway: the next start reads the old token and the server refuses it again
+                _logger.LogError("The state of the client could not be cleared: {Message}", e.Message);
+            }
+
             return refusal;
         }
+    }
+
+    // a login page of a network or another program may answer 200 too
+    private static async Task<AuthTokensResponse> ReadTokensAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        AuthTokensResponse? tokens = null;
+        try
+        {
+            tokens = await response.Content.ReadFromJsonAsync<AuthTokensResponse>(DaraHttpClient.JsonOptions, cancellationToken);
+        }
+        catch (JsonException)
+        {
+        }
+
+        return tokens is { AccessToken: not null, RefreshToken: not null }
+            ? tokens
+            : throw new HttpRequestException("another program answers at the address of the server", null, response.StatusCode);
     }
 
     // outside the lock: a handler may ask for a token again
