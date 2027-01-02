@@ -32,6 +32,7 @@ public static class Program
         logging
             .ClearProviders()
             .SetMinimumLevel(LogLevel.Warning)
+            .AddFilter(typeof(App).FullName, LogLevel.Information)
             .AddSimpleConsole(console =>
             {
                 console.SingleLine = true;

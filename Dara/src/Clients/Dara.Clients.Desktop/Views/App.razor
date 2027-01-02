@@ -1,5 +1,7 @@
+@using Microsoft.Extensions.Logging
 @inherits DeviceComponent
 @inject LaunchOptions Launch
+@inject ILogger<App> Logger
 
 @if (Launch.Problem is { } problem)
 {
@@ -29,4 +31,11 @@ else
 
 @code {
     protected override Task OnInitializedAsync() => Launch.Problem is null ? Device.StartAsync() : Task.CompletedTask;
+
+    // the web view has drawn the page by now, so a script that starts the window can wait for this line
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+            Logger.LogInformation("The window shows its first page");
+    }
 }

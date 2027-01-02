@@ -69,6 +69,7 @@
   <Folder Name="/Scripts/">
     <File Path="scripts/setup-dev.ps1" />
     <File Path="scripts/update-solution.ps1" />
+    <File Path="scripts/window-screenshot.sh" />
   </Folder>
   <Folder Name="/Shared/">
     <Project Path="src/Shared/Dara.Contracts/Dara.Contracts.csproj" />
