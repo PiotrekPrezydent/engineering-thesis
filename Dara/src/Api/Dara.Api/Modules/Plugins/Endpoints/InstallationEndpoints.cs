@@ -9,7 +9,6 @@ using Dara.Modules.Authorization.Application;
 using Dara.Modules.Authorization.Application.Access.Queries.LookupResources;
 using Dara.Modules.Plugins.Application;
 using Dara.Modules.Plugins.Application.AccessControl;
-using Dara.Modules.Plugins.Application.PluginInstallations.Commands.AcceptDocumentation;
 using Dara.Modules.Plugins.Application.PluginInstallations.Commands.ChangeInstallationSettings;
 using Dara.Modules.Plugins.Application.PluginInstallations.Commands.ChangeInstallationTarget;
 using Dara.Modules.Plugins.Application.PluginInstallations.Commands.ConfirmInstallation;
@@ -110,13 +109,6 @@ public static class InstallationEndpoints
 
         if (await checker.CheckAsync(acting, PluginsAuth.Plugin, PluginsAuth.Permissions.InstallPlugin, installation.PluginId, cancellationToken) is { } problem)
             return problem;
-
-        // the module refuses a documentation of another release, also when the target changes in the meantime
-        if (request.TargetReleaseId == installation.TargetReleaseId)
-        {
-            await plugins.ExecuteCommandAsync(new AcceptDocumentationCommand(installationId, acting.ClientId, request.TargetDocumentationId));
-            return TypedResults.NoContent();
-        }
 
         await plugins.ExecuteCommandAsync(new ChangeInstallationTargetCommand(installationId, acting.ClientId, request.TargetReleaseId,
             request.TargetDocumentationId));

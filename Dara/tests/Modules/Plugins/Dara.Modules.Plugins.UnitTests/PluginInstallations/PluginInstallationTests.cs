@@ -337,7 +337,7 @@ public class PluginInstallationTests
         _installation.ReportFailure(_installation.TargetReleaseId, "missing dependency");
         _plugin.ChangeDocumentation([Describe("Files.Save", "Other words")], Now);
 
-        _installation.AcceptDocumentation(_plugin, _plugin.CurrentDocumentationId);
+        _installation.ChangeTarget(_plugin, _installation.TargetReleaseId, _plugin.CurrentDocumentationId);
 
         Assert.Equal((InstallationStatus.Failed, "missing dependency"), (_installation.Status, _installation.FailureReason));
         Assert.Equal(_plugin.CurrentDocumentationId, _installation.TargetDocumentationId);

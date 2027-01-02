@@ -1,10 +1,10 @@
-using Dara.Modules.Plugins.Application.PluginInstallations.Commands.AcceptDocumentation;
+using Dara.Modules.Plugins.Application.PluginInstallations.Commands.ChangeInstallationTarget;
 using Dara.Modules.Plugins.Application.Plugins.Commands;
 using Dara.Modules.Plugins.Application.Plugins.Commands.ChangeDocumentation;
 
 namespace Dara.Modules.Plugins.IntegrationTests.Application;
 
-// what the model sees changed, so every installation shows it
+// the author changes what the model sees of the current release; the next release starts with a copy
 public class DocumentationTests
 {
     [Fact]
@@ -23,7 +23,7 @@ public class DocumentationTests
         // another account sees the edit after its consent
         var waiting = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
         Assert.Null(waiting.Methods.Single(m => m.MethodKey == "Tools.Dim").Description);
-        await host.ExecuteAsync(new AcceptDocumentationCommand(installationId, clientId, waiting.Update!.DocumentationId));
+        await host.ExecuteAsync(new ChangeInstallationTargetCommand(installationId, clientId, waiting.Update!.ReleaseId, waiting.Update.DocumentationId));
 
         var dim = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId)).Methods.Single(m => m.MethodKey == "Tools.Dim");
         Assert.Equal("Dims the light", dim.Description);

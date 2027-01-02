@@ -1,4 +1,4 @@
-using Dara.Modules.Plugins.Application.PluginInstallations.Commands.AcceptDocumentation;
+using Dara.Modules.Plugins.Application.PluginInstallations.Commands.ChangeInstallationTarget;
 using Dara.Modules.Plugins.Application.PluginInstallations.Queries.Dtos;
 using Dara.Modules.Plugins.Application.Plugins.Commands;
 using Dara.Modules.Plugins.Application.Plugins.Commands.ChangeDocumentation;
@@ -93,7 +93,7 @@ public class DocumentationConsentTests
 
     private static Task AcceptAsync(PluginsModuleHost host, InstallationDto shown, Guid documentationId)
     {
-        return host.ExecuteAsync(new AcceptDocumentationCommand(shown.Id, shown.SubscriberId, documentationId));
+        return host.ExecuteAsync(new ChangeInstallationTargetCommand(shown.Id, shown.SubscriberId, shown.TargetReleaseId, documentationId));
     }
 
     private static async Task<InstallationDto> GetInstallationAsync(PluginsModuleHost host, Guid clientId)

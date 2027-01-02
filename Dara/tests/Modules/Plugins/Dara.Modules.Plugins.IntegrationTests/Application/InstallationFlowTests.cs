@@ -1,7 +1,6 @@
 using Dara.BuildingBlocks.Application.Commands;
 using Dara.BuildingBlocks.Domain.Exceptions;
 using Dara.Modules.Identity.Integration.Clients;
-using Dara.Modules.Plugins.Application.PluginInstallations.Commands.AcceptDocumentation;
 using Dara.Modules.Plugins.Application.PluginInstallations.Commands.ChangeInstallationSettings;
 using Dara.Modules.Plugins.Application.PluginInstallations.Commands.ChangeInstallationTarget;
 using Dara.Modules.Plugins.Application.PluginInstallations.Commands.ConfirmInstallation;
@@ -87,7 +86,6 @@ public class InstallationFlowTests
         await AssertNotFoundAsync(new ConfirmInstallationCommand(Guid.NewGuid(), installationId, release.Id, release.Hash));
         await AssertNotFoundAsync(new ReportInstallationFailureCommand(Guid.NewGuid(), installationId, release.Id, "boom"));
         await AssertNotFoundAsync(new ChangeInstallationTargetCommand(installationId, Guid.NewGuid(), release.Id, Guid.NewGuid()));
-        await AssertNotFoundAsync(new AcceptDocumentationCommand(installationId, Guid.NewGuid(), Guid.NewGuid()));
         await AssertNotFoundAsync(new ChangeInstallationSettingsCommand(installationId, Guid.NewGuid(), []));
         await AssertNotFoundAsync(new UninstallPluginCommand(installationId, Guid.NewGuid()));
 
