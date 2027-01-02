@@ -30,13 +30,14 @@ public class ConsoleOutputTests
         Assert.Equal([shown, shown, shown], Lines());
     }
 
-    // a carriage return alone would write the next text over this one
+    // a carriage return alone would write the next text over this one, and a line without the mark could look like a line of
+    // the console: an answer of a model as another step of the plan
     [Fact]
-    public void LinesOfATextStayLines()
+    public void NextLinesOfATextGetAMark()
     {
-        _output.Line("first\nsecond\r\nthird\rfourth\tzażółć 💡");
+        _output.Lines(["first\nsecond\r\nthird\rfourth\tzażółć 💡", "fifth"]);
 
-        Assert.Equal(["first", "second", "third", "fourth\tzażółć 💡"], Lines());
+        Assert.Equal(["first", "  | second", "  | third", "  | fourth\tzażółć 💡", "fifth"], Lines());
     }
 
     // a value with a line of its own would look like another row

@@ -4,9 +4,12 @@ namespace Dara.Clients.Cli.Output;
 
 // the only place that writes to the console: the lines of commands, errors and the events that come in the background
 // share one lock, so they never tear each other apart; a line written while the shell waits for input goes above the
-// prompt and the prompt is written again. Tests give writers of their own instead of the console
+// prompt and the prompt is written again. A text with lines of its own goes on behind a mark. Tests give writers of their
+// own instead of the console
 public sealed class ConsoleOutput(TextWriter? output = null, TextWriter? error = null)
 {
+    private const string NextLine = "  | ";
+
     private readonly Lock _lock = new();
     private string? _prompt;
 
@@ -24,7 +27,12 @@ public sealed class ConsoleOutput(TextWriter? output = null, TextWriter? error =
 
     public void Error(string text)
     {
-        Write([text], error ?? Console.Error);
+        Errors([text]);
+    }
+
+    public void Errors(IEnumerable<string> lines)
+    {
+        Write(lines, error ?? Console.Error);
     }
 
     // the first row is the header, columns are padded to the widest value and a value stays in its line; ids are written
@@ -94,7 +102,8 @@ public sealed class ConsoleOutput(TextWriter? output = null, TextWriter? error =
     }
 
     // prompts, names and results come from other people, models and plugins: a control character could move the cursor and
-    // write over a plan that waits for the approval, a direction mark could turn its text around, so both show as \u001b
+    // write over a plan that waits for the approval, a direction mark could turn its text around, so both show as \u001b;
+    // a next line without its mark could look like another step of the plan
     private static string Visible(string text)
     {
         text = text.ReplaceLineEndings("\n");
@@ -107,7 +116,7 @@ public sealed class ConsoleOutput(TextWriter? output = null, TextWriter? error =
                 visible.Append(c);
         }
 
-        return visible.Replace("\n", Environment.NewLine).ToString();
+        return visible.Replace("\n", Environment.NewLine + NextLine).ToString();
     }
 
     private static bool IsHidden(char c)

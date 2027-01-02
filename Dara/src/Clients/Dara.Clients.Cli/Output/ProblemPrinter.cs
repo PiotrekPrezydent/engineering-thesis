@@ -24,7 +24,7 @@ public sealed class ProblemPrinter(ConsoleOutput output)
         if (problem.TraceId != null)
             lines.Add($"  trace id {problem.TraceId}");
 
-        output.Error(string.Join(Environment.NewLine, lines));
+        output.Errors(lines);
     }
 
     // the account and the client, or "Registration" or "Sign-in" refused with the code of the problem; false when refused
@@ -37,7 +37,7 @@ public sealed class ProblemPrinter(ConsoleOutput output)
         }
 
         var code = result.ErrorCode is null ? "" : $" ({result.ErrorCode})";
-        output.Error($"{what} refused{code}: {result.Error}{Environment.NewLine}  {Hint(result.ErrorCode, result.RetryAfter) ?? SignInHint}");
+        output.Errors([$"{what} refused{code}: {result.Error}", $"  {Hint(result.ErrorCode, result.RetryAfter) ?? SignInHint}"]);
         return false;
     }
 
