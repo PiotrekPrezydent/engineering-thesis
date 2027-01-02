@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using Dara.Clients.Sdk.Configuration;
+using Dara.Clients.Sdk.Events;
 using Dara.Clients.Sdk.Events.ToolCalls;
 using Dara.Clients.Sdk.Plugins.Files;
 using Dara.Clients.Sdk.Plugins.Runtime;
@@ -23,6 +24,7 @@ public sealed class ToolCallRunnerTests : IAsyncDisposable
     private readonly FakeTimeProvider _clock = new();
     private readonly List<IAsyncDisposable> _clients = [];
     private readonly ConcurrentQueue<ToolCallEnded> _ended = [];
+    private readonly ConcurrentQueue<Guid> _interrupted = [];
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -130,11 +132,38 @@ public sealed class ToolCallRunnerTests : IAsyncDisposable
         await calls.WhenIdleAsync(Token);
         Assert.Empty(_server.Results);
         Assert.Empty(_ended);
+        Assert.Equal([toolCallId], _interrupted);
         calls.RequestFetch();
 
         var result = await ResultAsync(toolCallId);
         Assert.False(result.Succeeded);
         Assert.Contains("the client stopped while the method ran", result.Error);
+        Assert.Equal(1, started);
+    }
+
+    [Fact]
+    public async Task StopOfTheClientInterruptsTheCallAndTheNextStartAnswersIt()
+    {
+        var toolCallId = _server.Assign();
+        var started = 0;
+        var executor = new StubExecutor
+        {
+            Method = cancellationToken =>
+            {
+                Interlocked.Increment(ref started);
+                return UntilCancelledAsync(cancellationToken);
+            }
+        };
+        var calls = await StartAsync(executor);
+        await Eventually.WaitUntilAsync(() => started == 1, "the start of the method");
+
+        _clients.Remove(calls);
+        await calls.DisposeAsync();
+        Assert.Equal([toolCallId], _interrupted);
+        Assert.Empty(_server.Results);
+        await StartAsync(executor);
+
+        Assert.False((await ResultAsync(toolCallId)).Succeeded);
         Assert.Equal(1, started);
     }
 
@@ -220,9 +249,17 @@ public sealed class ToolCallRunnerTests : IAsyncDisposable
         var plugins = new PluginRuntime(api, new PluginFileStore(_folder.Path), PluginExecutionMode.InProcess, (_, _) => executor, _ => { },
             _clock, NullLogger<PluginRuntime>.Instance);
         var calls = new ToolCallRunner(plugins, api, new ToolCallJournal(_folder.Path), timeout ?? Eventually.Timeout,
-            e => { if (e is ToolCallEnded ended) _ended.Enqueue(ended); }, _clock, NullLogger<ToolCallRunner>.Instance);
+            Note, _clock, NullLogger<ToolCallRunner>.Instance);
         _clients.AddRange([calls, plugins]);
         return (plugins, calls);
+    }
+
+    private void Note(DaraClientEvent clientEvent)
+    {
+        if (clientEvent is ToolCallEnded ended)
+            _ended.Enqueue(ended);
+        else if (clientEvent is ToolCallInterrupted interrupted)
+            _interrupted.Enqueue(interrupted.ToolCallId);
     }
 
     private async Task<ReportToolCallResultRequest> ResultAsync(Guid toolCallId)

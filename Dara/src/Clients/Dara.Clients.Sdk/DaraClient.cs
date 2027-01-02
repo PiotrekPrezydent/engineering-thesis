@@ -38,6 +38,7 @@ public sealed class DaraClient : IAsyncDisposable
     private readonly ToolCallRunner? _toolCalls;
     private readonly KillOnCloseJob? _pluginJob;
     private readonly ILogger _logger;
+    private int _disposed;
 
     // throws ArgumentException for a server without TLS on another computer, unless AllowInsecureHttp of the options is set
     public DaraClient(DaraClientOptions options, ILoggerFactory? loggerFactory = null, IClientStateStore? stateStore = null)
@@ -78,10 +79,12 @@ public sealed class DaraClient : IAsyncDisposable
     public Guid? ClientId => _session.ClientId;
     public bool IsConnected => _hub.IsConnected;
 
-    // the installations of this client after the last synchronization of the plugins; none for a Basic client
-    public IReadOnlyList<InstallationView> Plugins => _plugins?.Installations ?? [];
+    // the installations of this client after the last synchronization of the plugins; none without a session and for a
+    // Basic client
+    public IReadOnlyList<InstallationView> Plugins => IsSignedIn ? _plugins?.Installations ?? [] : [];
 
-    // raised on the thread that saw it; a handler that throws is logged and does not stop the client
+    // raised on the thread that saw it, so events come from several threads at once: an app with a UI thread passes them
+    // on to it. The client waits for the handler; one that throws is logged and does not stop the client
     public event Action<DaraClientEvent>? EventRaised;
 
     // a client with a session in its state goes on with it and connects by itself; a server that is down is tried again
@@ -162,6 +165,9 @@ public sealed class DaraClient : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
+
         await _hub.DisposeAsync();
         if (_toolCalls != null)
             await _toolCalls.DisposeAsync();
@@ -254,13 +260,13 @@ public sealed class DaraClient : IAsyncDisposable
     }
 
     // the server refused the session (a revoked client, an expired refresh): the calls and the plugins stop as after a
-    // sign-out
+    // sign-out, but the event does not wait for the end of their processes
     private void OnSessionEnded(string? code, string reason)
     {
-        Raise(new SessionEnded(code, reason));
         _toolCalls?.InterruptAll();
         if (_plugins != null)
             _ = ClearPluginsAsync(_plugins);
+        Raise(new SessionEnded(code, reason));
     }
 
     private async Task ClearPluginsAsync(PluginRuntime plugins)

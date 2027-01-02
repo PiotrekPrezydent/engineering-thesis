@@ -341,6 +341,7 @@ internal sealed class ToolCallRunner : IAsyncDisposable
         }
         catch (OperationCanceledException) when (_stop.IsCancellationRequested)
         {
+            _raise(new ToolCallInterrupted(call.ToolCallId, function.MethodKey));
             return;
         }
         catch (Exception e)
@@ -351,6 +352,7 @@ internal sealed class ToolCallRunner : IAsyncDisposable
         if (running.IsInterrupted)
         {
             _logger.LogWarning("Tool call {ToolCallId}: {Method} was interrupted by the end of the session", call.ToolCallId, function.MethodKey);
+            _raise(new ToolCallInterrupted(call.ToolCallId, function.MethodKey));
             return;
         }
 

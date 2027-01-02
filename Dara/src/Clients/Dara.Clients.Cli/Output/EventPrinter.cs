@@ -45,6 +45,8 @@ public sealed class EventPrinter(ConsoleOutput output, Func<Guid?> ownClientId)
             ToolCallStarted started => $"tool call {started.ToolCallId}: {started.FunctionName} started",
             ToolCallEnded { Succeeded: true } done => $"tool call {done.ToolCallId}: {done.FunctionName} done {done.ResultJson}",
             ToolCallEnded failed => $"tool call {failed.ToolCallId}: {failed.FunctionName} failed: {failed.Error}",
+            ToolCallInterrupted interrupted =>
+                $"tool call {interrupted.ToolCallId}: {interrupted.FunctionName} interrupted, the next session reports it to the server",
             ToolCallRejected rejected => $"tool call {rejected.ToolCallId}: {rejected.FunctionName} rejected: {rejected.Reason}",
             ToolCallResultNotDelivered notDelivered =>
                 $"tool call {notDelivered.ToolCallId}: the answer did not reach the server: {notDelivered.Reason}",
