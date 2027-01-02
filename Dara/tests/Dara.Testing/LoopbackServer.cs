@@ -72,15 +72,14 @@ public sealed class LoopbackServer : IAsyncDisposable
             if (head.Count == 0)
                 return;
 
-            // a connection closed with an unread body would break the answer; reading an empty one would wait for the client
+            // a connection closed with an unread body would break the answer
             const string lengthHeader = "Content-Length:";
             var length = int.Parse(head.FirstOrDefault(h => h.StartsWith(lengthHeader, StringComparison.OrdinalIgnoreCase))?[lengthHeader.Length..] ?? "0");
-            if (length > 0)
-            {
-                var body = new char[length];
-                await reader.ReadBlockAsync(body, _stopping.Token);
-                _bodies.Enqueue(new string(body));
-            }
+            var body = head.Any(h => h.StartsWith("Transfer-Encoding: chunked", StringComparison.OrdinalIgnoreCase))
+                ? await ReadChunksAsync(reader)
+                : await ReadAsync(reader, length);
+            if (body.Length > 0)
+                _bodies.Enqueue(body);
 
             _requests.Enqueue(string.Join('\n', head));
             await stream.WriteAsync(_answer(head[0]), _stopping.Token);
@@ -88,6 +87,31 @@ public sealed class LoopbackServer : IAsyncDisposable
         catch (IOException)
         {
             // the client went away
+        }
+    }
+
+    private async Task<string> ReadAsync(StreamReader reader, int length)
+    {
+        // a read of nothing would wait for the client
+        if (length == 0)
+            return "";
+
+        var text = new char[length];
+        await reader.ReadBlockAsync(text, _stopping.Token);
+        return new string(text);
+    }
+
+    // a json body of HttpClient comes without its length: parts with their own, an empty one ends them
+    private async Task<string> ReadChunksAsync(StreamReader reader)
+    {
+        var body = new StringBuilder();
+        while (true)
+        {
+            var length = Convert.ToInt32(await reader.ReadLineAsync(_stopping.Token), 16);
+            body.Append(await ReadAsync(reader, length));
+            await reader.ReadLineAsync(_stopping.Token);
+            if (length == 0)
+                return body.ToString();
         }
     }
 }
