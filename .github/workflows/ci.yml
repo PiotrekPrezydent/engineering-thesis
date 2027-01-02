@@ -52,3 +52,67 @@ jobs:
       # the scenarios with real model providers are explicit, so this run leaves them out and needs no keys
       - name: Test
         run: dotnet test --no-build -c Release
+
+  clients:
+    # the programs of a device run on every system; the job above covers windows, this one the others. The solution has
+    # parts only windows can test, so the projects of the clients are built one by one
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            rid: linux-x64
+          - os: macos-26
+            rid: osx-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: Dara
+    env:
+      DOTNET_NOLOGO: "true"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+          check-latest: false
+
+      - name: Build the clients without warnings
+        id: build
+        run: for project in src/Clients/*/ tests/Clients/*/; do dotnet build "$project" -c Release -warnaserror; done
+
+      - name: Publish the window
+        run: dotnet publish src/Clients/Dara.Clients.Desktop -c Release -r ${{ matrix.rid }} --no-self-contained -o "$RUNNER_TEMP/window"
+
+      # the web view of the system, the library of its notifications and the tools of the picture
+      - name: Install what the window needs on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends libwebkit2gtk-4.1-0 libnotify4 xvfb xauth imagemagick
+
+      - name: Open the window
+        run: bash scripts/window-screenshot.sh "$RUNNER_TEMP/window" "$RUNNER_TEMP/picture/window-${{ matrix.rid }}.png"
+
+      - name: Keep the picture of the window
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: window-${{ matrix.rid }}
+          path: ${{ runner.temp }}/picture/
+          if-no-files-found: warn
+
+      # after the window, so a red test does not hide how it looks and a blank window does not hide the tests
+      - name: Test the clients
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          result=0
+          for project in tests/Clients/*/; do dotnet test --project "$project" --no-build -c Release || result=1; done
+          exit $result
