@@ -23,7 +23,9 @@ public static class SignInProblems
             $"There is no computer with the name {server.Host}. Check the address.",
         HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError } =>
             $"{ServerAddress.Show(server)} has no secure connection this computer trusts. Check the address and the certificate of the server.",
-        HttpRequestException { HttpRequestError: HttpRequestError.InvalidResponse } or JsonException or NotSupportedException => NotDara(server),
+        // a status means that something answered, and the answer was not one of Dara
+        HttpRequestException { HttpRequestError: HttpRequestError.InvalidResponse } or HttpRequestException { StatusCode: not null }
+            or JsonException or NotSupportedException => NotDara(server),
         HttpRequestException => $"Nothing answers at {ServerAddress.Show(server)}. Check the address and that the server runs.",
         OperationCanceledException => $"{ServerAddress.Show(server)} did not answer in time. Check the address and the network.",
         IOException or UnauthorizedAccessException => $"The files of this device cannot be written: {failure.Message}",
