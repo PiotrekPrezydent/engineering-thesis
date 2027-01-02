@@ -53,7 +53,7 @@ public class InstallationFlowTests
         await host.ExecuteAsync(new ChangeInstallationSettingsCommand(installationId, clientId, [new SettingToSave("disable_method", "Lights.Switch", null, null)]));
 
         var changed = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
-        Assert.Equal(new InstallationSettingDto("disable_method", "Lights.Switch", null, null, false), Assert.Single(changed.Settings));
+        Assert.Equal(new InstallationSettingDto("disable_method", "Lights.Switch", null, null, false, true), Assert.Single(changed.Settings));
         Assert.Equal(
             ["Lights.GetLights", "Lights.SetBrightness", "Lights.SetColor"],
             Assert.Single(await Scenario.GetManifestAsync(host, clientId)).Methods.Select(m => m.MethodKey).Order());

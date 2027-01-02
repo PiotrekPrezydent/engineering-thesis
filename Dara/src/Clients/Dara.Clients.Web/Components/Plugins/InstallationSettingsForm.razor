@@ -22,6 +22,10 @@
                 {
                     <div @key="method.Key" title="@method.Description">
                         <Toggle Value="method.Enabled" ValueChanged="@(on => method.Enabled = on)" Label="@method.Key" />
+                        @if (method.IsOnlyInstalled)
+                        {
+                            <span class="badge badge-neutral badge-after">until the update</span>
+                        }
                     </div>
                 }
             </div>
@@ -114,11 +118,11 @@
     @if (draft.Outdated.Count > 0)
     {
         <div class="notice">
-            <p>These settings do not fit the target release and are not used. Saving drops them; set a value above again if it is still needed.</p>
+            <p>These settings do not fit the target release. A fixed value keeps its method off there until you set the value above again or remove it here; the other ones do nothing.</p>
             <ul class="outdated-list">
-                @foreach (var setting in draft.Outdated)
+                @foreach (var setting in draft.Outdated.ToList())
                 {
-                    <li>
+                    <li @key="setting">
                         <code>@setting.Kind</code> <code>@setting.MethodKey</code>
                         @if (setting.ParameterName is not null)
                         {
@@ -128,6 +132,11 @@
                         {
                             <text> = </text><code>@setting.ValueJson</code>
                         }
+                        @if (setting.FitsInstalledRelease)
+                        {
+                            <span class="badge badge-neutral badge-after">used until the update</span>
+                        }
+                        <button type="button" class="btn btn-ghost btn-small" disabled="@busy" @onclick="() => draft.RemoveOutdated(setting)">Remove</button>
                     </li>
                 }
             </ul>
@@ -135,7 +144,7 @@
     }
 
     <ProblemView Problem="problem" />
-    @if (draft.Methods.Count > 0)
+    @if (draft.Methods.Count > 0 || Installation.Settings.Count > 0)
     {
         <div class="form-actions">
             <button type="submit" class="btn btn-primary @(busy ? "is-busy" : "")" disabled="@busy">Save settings</button>
@@ -158,13 +167,13 @@
     protected override void OnParametersSet()
     {
         // the fields keep what is typed until the settings or the methods of the release change on the server
-        var content = JsonSerializer.Serialize(new { Installation.Id, Installation.TargetReleaseId, Installation.Methods, Installation.Settings },
+        var content = JsonSerializer.Serialize(new { Installation.Id, Installation.TargetReleaseId, Installation.Methods, Installation.Settings, Installation.InstalledMethods },
             PanelJson.Options);
         if (built == content)
             return;
 
         built = content;
-        draft = new InstallationSettingsDraft(Installation.Methods, Installation.Settings);
+        draft = new InstallationSettingsDraft(Installation.Methods, Installation.Settings, Installation.InstalledMethods);
     }
 
     private async Task SubmitAsync()

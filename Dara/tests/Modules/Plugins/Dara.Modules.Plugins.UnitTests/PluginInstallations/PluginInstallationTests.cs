@@ -179,27 +179,48 @@ public class PluginInstallationTests
         Assert.Equal(["Files.Save", "Files.Delete"], _installation.Settings.Select(s => s.MethodKey));
     }
 
-    // the list of the user is about the methods of the new release, but the device still runs the old one, also after a failed
-    // update: what was disabled or limited there must not work again
+    // a limit of a method must not disappear because the user changed something else, and it goes away when the user removes it
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void SettingsOnlyTheRunningReleaseNeedsStayUntilTheUpdateIsConfirmed(bool failed)
+    public void SavedSettingThatStoppedFittingStaysUntilItIsRemoved(bool confirmed)
     {
-        var limit = new DefaultParameterValue("Files.Delete", "count", "5");
+        var limit = new FixedParameterValue("Files.Delete", "count", "5");
+        UpdateWithout(limit, confirmed);
+
+        _installation.ChangeSettings(_plugin, [limit, new DisableMethod("Files.Save")]);
+        Assert.Equal([limit, new DisableMethod("Files.Save")], _installation.Settings);
+
+        _installation.ChangeSettings(_plugin, [new DisableMethod("Files.Save")]);
+        Assert.Equal([new DisableMethod("Files.Save")], _installation.Settings);
+    }
+
+    // the device still runs the old release, also after a failed update
+    [Fact]
+    public void NewSettingMayFitOnlyTheRunningReleaseUntilTheUpdateIsConfirmed()
+    {
+        var limit = new FixedParameterValue("Files.Delete", "count", "5");
+        UpdateWithout(limit, confirmed: false);
+        _installation.ReportFailure(_installation.TargetReleaseId, "no disk space");
+
+        _installation.ChangeSettings(_plugin, [new DisableMethod("Files.Delete")]);
+        Assert.Equal([new DisableMethod("Files.Delete")], _installation.Settings);
+        AssertBroken<SettingMustMatchReleaseRule>(() => _installation.ChangeSettings(_plugin, [limit with { ValueJson = "0" }]));
+
+        _installation.ChangeSettings(_plugin, []);
         Confirm();
-        _installation.ChangeSettings(_plugin, [new DisableMethod("Files.Delete"), limit, new DisableMethod("Files.Save")]);
+        AssertBroken<SettingMustMatchReleaseRule>(() => _installation.ChangeSettings(_plugin, [new DisableMethod("Files.Delete")]));
+    }
+
+    // the next release has no Files.Delete
+    private void UpdateWithout(InstallationSetting setting, bool confirmed)
+    {
+        Confirm();
+        _installation.ChangeSettings(_plugin, [setting]);
         _plugin.Upload(Contents('b', [SaveFile]));
         _installation.ChangeTarget(_plugin, _plugin.CurrentReleaseId, _plugin.CurrentDocumentationId);
-        if (failed)
-            _installation.ReportFailure(_installation.TargetReleaseId, "no disk space");
-
-        _installation.ChangeSettings(_plugin, []);
-        Assert.Equal([new DisableMethod("Files.Delete"), limit], _installation.Settings);
-
-        Confirm();
-        _installation.ChangeSettings(_plugin, []);
-        Assert.Empty(_installation.Settings);
+        if (confirmed)
+            Confirm();
     }
 
     // the value the user gives for the new release replaces the one that fits only the old release

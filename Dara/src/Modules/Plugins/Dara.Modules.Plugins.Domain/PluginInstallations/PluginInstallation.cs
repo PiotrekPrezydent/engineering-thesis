@@ -38,7 +38,8 @@ public class PluginInstallation : Entity, IAggregateRoot
     // last failure of the target release, cut to MaxFailureReasonLength, cleared by a confirmation or a new target
     public string? FailureReason { get; private set; }
 
-    // without settings the model sees every method; one that stopped fitting after an update stays here and is not used
+    // without settings the model sees every method; one that stopped fitting after an update stays here, a fixed value keeps
+    // its method off then
     public IReadOnlyList<InstallationSetting> Settings { get; private set; }
 
     public InstallationStatus Status => (InstalledReleaseId, FailureReason) switch
@@ -164,8 +165,8 @@ public class PluginInstallation : Entity, IAggregateRoot
         Changed();
     }
 
-    // the whole list, every setting must fit the target release and what its documentation allows; the ones only the release
-    // that still works needs stay until the target is confirmed
+    // the whole list, a setting that is not in it is removed. A new one fits the target release and what its documentation
+    // allows, or during an update the release that still works; a saved one may stay also when it stopped fitting
     public void ChangeSettings(Plugin plugin, IReadOnlyList<InstallationSetting> settings)
     {
         CheckPlugin(plugin);
@@ -173,7 +174,7 @@ public class PluginInstallation : Entity, IAggregateRoot
 
         var release = plugin.FindRelease(TargetReleaseId)!;
         var documentation = plugin.FindDocumentation(TargetDocumentationId)!;
-        foreach (var setting in settings)
+        foreach (var setting in settings.Where(s => !Settings.Contains(s) && !FitsInstalledRelease(plugin, s)))
         {
             CheckRule(new SettingMustMatchReleaseRule(release, setting));
 
@@ -184,28 +185,19 @@ public class PluginInstallation : Entity, IAggregateRoot
             }
         }
 
-        var kept = GetSettingsOfInstalledRelease(release, documentation).Where(s => !settings.Any(n => HaveSameTarget(n, s)));
-        var saved = settings.Concat(kept).ToList();
-        if (saved.Count == Settings.Count && saved.All(Settings.Contains))
+        if (settings.Count == Settings.Count && settings.All(Settings.Contains))
             return;
 
-        Settings = saved;
+        Settings = settings.ToList();
 
         Changed();
     }
 
-    // the user sees the methods of the target, so a list without these settings says nothing about them; without them a method
-    // that was disabled or limited would work again during the update
-    private IEnumerable<InstallationSetting> GetSettingsOfInstalledRelease(PluginRelease target, PluginDocumentation documentation)
+    // false before the first confirmation
+    public bool FitsInstalledRelease(Plugin plugin, InstallationSetting setting)
     {
-        return InstalledReleaseId is null || InstalledReleaseId == TargetReleaseId
-            ? []
-            : Settings.Where(s => !s.Fits(target, documentation));
-    }
-
-    private static bool HaveSameTarget(InstallationSetting first, InstallationSetting second)
-    {
-        return new OneSettingPerTargetRule([first, second]).IsBroken();
+        return InstalledReleaseId is { } releaseId && InstalledDocumentationId is { } documentationId
+            && setting.Fits(plugin.FindRelease(releaseId)!, plugin.FindDocumentation(documentationId)!);
     }
 
     // the last state has no methods, the handler deletes the row in the same save

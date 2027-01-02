@@ -12,7 +12,7 @@ public static class InstallationResponses
         return new InstallationResponse(installation.Id, installation.PluginId, installation.PluginName, installation.Status,
             installation.TargetReleaseId, installation.InstalledReleaseId, installation.FailureReason, installation.Update?.ToResponse(),
             installation.IsPluginRemoved, installation.Settings.Select(s => s.ToResponse()).ToList(),
-            installation.Methods.Select(m => m.ToResponse()).ToList());
+            installation.Methods.Select(m => m.ToResponse()).ToList(), installation.InstalledMethods?.Select(m => m.ToResponse()).ToList());
     }
 
     public static InstallationUpdateResponse ToResponse(this InstallationUpdateDto update)
@@ -22,7 +22,8 @@ public static class InstallationResponses
 
     public static InstallationSettingResponse ToResponse(this InstallationSettingDto setting)
     {
-        return new InstallationSettingResponse(setting.Kind, setting.MethodKey, setting.ParameterName, setting.ValueJson, setting.IsOutdated);
+        return new InstallationSettingResponse(setting.Kind, setting.MethodKey, setting.ParameterName, setting.ValueJson,
+            setting.IsOutdated, setting.FitsInstalledRelease);
     }
 
     public static ManifestEntryResponse ToResponse(this ManifestEntryDto entry)

@@ -25,7 +25,18 @@ internal static class InstallationMapping
             GetUpdate(installation, plugin),
             plugin.IsRemoved,
             target.ToMethodDtos(documentation),
-            installation.Settings.Select(s => ToDto(s, !s.Fits(target, documentation))).ToList());
+            GetInstalledMethods(installation, plugin),
+            installation.Settings.Select(s => ToDto(s, !s.Fits(target, documentation), installation.FitsInstalledRelease(plugin, s))).ToList());
+    }
+
+    private static IReadOnlyList<MethodDto>? GetInstalledMethods(PluginInstallation installation, Plugin plugin)
+    {
+        if (installation is not { InstalledReleaseId: { } releaseId, InstalledDocumentationId: { } documentationId } || releaseId == installation.TargetReleaseId)
+        {
+            return null;
+        }
+
+        return plugin.FindRelease(releaseId)!.ToMethodDtos(plugin.FindDocumentation(documentationId)!);
     }
 
     private static InstallationUpdateDto? GetUpdate(PluginInstallation installation, Plugin plugin)
@@ -42,13 +53,13 @@ internal static class InstallationMapping
             plugin.CurrentRelease.ToMethodDtos(plugin.FindDocumentation(plugin.CurrentDocumentationId)!));
     }
 
-    private static InstallationSettingDto ToDto(InstallationSetting setting, bool isOutdated)
+    private static InstallationSettingDto ToDto(InstallationSetting setting, bool isOutdated, bool fitsInstalled)
     {
         return setting switch
         {
-            DisableMethod s => new InstallationSettingDto(InstallationSettingKind.DisableMethod, s.MethodKey, null, null, isOutdated),
-            DefaultParameterValue s => new InstallationSettingDto(InstallationSettingKind.DefaultParameterValue, s.MethodKey, s.ParameterName, s.ValueJson, isOutdated),
-            FixedParameterValue s => new InstallationSettingDto(InstallationSettingKind.FixedParameterValue, s.MethodKey, s.ParameterName, s.ValueJson, isOutdated),
+            DisableMethod s => new InstallationSettingDto(InstallationSettingKind.DisableMethod, s.MethodKey, null, null, isOutdated, fitsInstalled),
+            DefaultParameterValue s => new InstallationSettingDto(InstallationSettingKind.DefaultParameterValue, s.MethodKey, s.ParameterName, s.ValueJson, isOutdated, fitsInstalled),
+            FixedParameterValue s => new InstallationSettingDto(InstallationSettingKind.FixedParameterValue, s.MethodKey, s.ParameterName, s.ValueJson, isOutdated, fitsInstalled),
             _ => throw new ArgumentOutOfRangeException(nameof(setting), setting, "setting has no kind")
         };
     }

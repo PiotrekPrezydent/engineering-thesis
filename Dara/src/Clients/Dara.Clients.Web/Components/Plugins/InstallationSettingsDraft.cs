@@ -9,27 +9,40 @@ namespace Dara.Clients.Web.Components.Plugins;
 // method only, so a value never reaches another method that has a parameter of the same name
 public sealed class InstallationSettingsDraft
 {
+    private readonly List<InstallationSettingResponse> outdated = [];
+
+    // of the target release, then the ones only the release that still works during an update has
     public IReadOnlyList<Method> Methods { get; }
 
-    // settings the target release does not know; a save drops them
-    public IReadOnlyList<InstallationSettingResponse> Outdated { get; }
+    // settings the target release does not take, they have no field. A save sends them back: without a fixed value its method
+    // would work again with no limit, so only the user removes them
+    public IReadOnlyList<InstallationSettingResponse> Outdated => outdated;
 
-    public InstallationSettingsDraft(IReadOnlyList<MethodResponse> methods, IReadOnlyList<InstallationSettingResponse> settings)
+    public InstallationSettingsDraft(IReadOnlyList<MethodResponse> methods, IReadOnlyList<InstallationSettingResponse> settings,
+        IReadOnlyList<MethodResponse>? installedMethods = null)
     {
-        Methods = methods.Select(m => new Method(m)).ToList();
-        Outdated = settings.Where(s => s.IsOutdated).ToList();
+        var onlyInstalled = (installedMethods ?? []).Where(m => methods.All(target => target.Key != m.Key));
+        Methods = [.. methods.Select(m => new Method(m, isOnlyInstalled: false)), .. onlyInstalled.Select(m => new Method(m, isOnlyInstalled: true))];
+        outdated.AddRange(settings.Where(s => !TryTake(s)));
+    }
 
-        foreach (var setting in settings.Where(s => !s.IsOutdated))
+    public void RemoveOutdated(InstallationSettingResponse setting) => outdated.Remove(setting);
+
+    private bool TryTake(InstallationSettingResponse setting)
+    {
+        var method = Methods.FirstOrDefault(m => m.Key == setting.MethodKey);
+        if (method is null || !(method.IsOnlyInstalled ? setting.FitsInstalledRelease : !setting.IsOutdated))
+            return false;
+
+        if (setting.Kind == InstallationSettingKinds.DisableMethod)
         {
-            var method = Methods.FirstOrDefault(m => m.Key == setting.MethodKey);
-            if (method is null)
-                continue;
-
-            if (setting.Kind == InstallationSettingKinds.DisableMethod)
-                method.Enabled = false;
-            else if (method.Parameters.FirstOrDefault(p => p.Name == setting.ParameterName) is { } parameter)
-                parameter.Take(setting.Kind, setting.ValueJson);
+            method.Enabled = false;
+            return true;
         }
+
+        var parameter = method.Parameters.FirstOrDefault(p => p.Name == setting.ParameterName);
+        parameter?.Take(setting.Kind, setting.ValueJson);
+        return parameter is not null;
     }
 
     // the whole list to save, null when a field has a text that is no value of its type (the field says why)
@@ -57,13 +70,20 @@ public sealed class InstallationSettingsDraft
             }
         }
 
+        // a new value of the same parameter replaces the outdated one
+        settings.AddRange(outdated
+            .Where(o => !settings.Any(s => s.MethodKey == o.MethodKey && s.ParameterName == o.ParameterName))
+            .Select(o => new InstallationSettingRequest(o.Kind, o.MethodKey, o.ParameterName, o.ValueJson))
+            .ToList());
         return valid ? settings : null;
     }
 
-    public sealed class Method(MethodResponse method)
+    public sealed class Method(MethodResponse method, bool isOnlyInstalled)
     {
         public string Key { get; } = method.Key;
         public string? Description { get; } = method.Description;
+        // gone after the update
+        public bool IsOnlyInstalled { get; } = isOnlyInstalled;
         public bool Enabled { get; set; } = true;
 
         // the parameters the owner of the plugin lets an installation set

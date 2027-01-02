@@ -1,6 +1,7 @@
 using Dara.Clients.Sdk.Configuration;
 using Dara.Clients.Sdk.Plugins.Runtime;
 using Dara.Contracts.Plugins.Responses;
+using Dara.Contracts.Plugins.Values;
 using Dara.Contracts.Types;
 
 namespace Dara.Clients.Cli.Output;
@@ -82,9 +83,14 @@ public sealed class PluginPrinter(ConsoleOutput output)
             lines.Add($"  {notes}");
 
         lines.Add(installation.Settings.Count == 0 ? "  no settings" : "  settings:");
-        lines.AddRange(installation.Settings.Select(s => $"    {Describe(s)}{(s.IsOutdated ? " (outdated, not used)" : "")}"));
+        lines.AddRange(installation.Settings.Select(s => $"    {Describe(s)}{Outdated(s)}"));
         lines.Add("  methods of the target release:");
         lines.AddRange(Methods(installation.Methods, "    "));
+        if (installation.InstalledMethods is { } installed)
+        {
+            lines.Add("  methods of the installed release, until the update:");
+            lines.AddRange(Methods(installed, "    "));
+        }
 
         // the consent covers what is printed here
         if (installation.Update is { } update)
@@ -151,9 +157,20 @@ public sealed class PluginPrinter(ConsoleOutput output)
     }
 
     // one setting, e.g. fixed_parameter_value Weather.Get city = "Oslo"
-    public static string Describe(InstallationSettingResponse setting)
+    private static string Describe(InstallationSettingResponse setting)
     {
         return $"{setting.Kind} {setting.MethodKey}{(setting.ParameterName is null ? "" : $" {setting.ParameterName} = {setting.ValueJson}")}";
+    }
+
+    private static string Outdated(InstallationSettingResponse setting)
+    {
+        return setting switch
+        {
+            { IsOutdated: false } => "",
+            { FitsInstalledRelease: true } => " (outdated, used until the update)",
+            { Kind: InstallationSettingKinds.FixedParameterValue } => " (outdated, keeps the method off)",
+            _ => " (outdated, not used)"
+        };
     }
 
     private static IEnumerable<string> Methods(IReadOnlyList<MethodResponse> methods, string indent)

@@ -36,7 +36,8 @@ Content-Type: application/json
 
 { "releaseId": "{{releaseId}}", "hash": "{{hash}}" }
 
-### the device could not install the target release
+### the device could not install the target release, or cannot load it any more: then the model gets none of its methods
+### until a confirmation
 POST {{host}}/plugin-installations/{{installationId}}/failure
 Authorization: Bearer {{accessToken}}
 Content-Type: application/json
@@ -51,8 +52,8 @@ Content-Type: application/json
 
 { "targetReleaseId": "{{releaseId}}", "targetDocumentationId": "{{documentationId}}" }
 
-### the whole list of settings: a method off, a default the model may leave out, a fixed value the model never sees;
-### a value of the wrong type or a parameter that is not configurable: 400 rule_broken, an unknown kind: 400
+### the whole list of settings, the ones left out are removed: a method off, a default the model may leave out, a fixed
+### value the model never sees; an outdated one that is already saved may stay, a new value of the wrong type or a parameter that is not configurable: 400 rule_broken, an unknown kind: 400
 ### invalid_setting_kind
 PUT {{host}}/plugin-installations/{{installationId}}/settings
 Authorization: Bearer {{accessToken}}

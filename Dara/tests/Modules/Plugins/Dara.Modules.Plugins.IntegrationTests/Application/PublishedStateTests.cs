@@ -1,5 +1,6 @@
 using Dara.Modules.Identity.Integration.Clients;
 using Dara.Modules.Plugins.Application.PluginInstallations.Commands.ChangeInstallationSettings;
+using Dara.Modules.Plugins.Application.PluginInstallations.Commands.ReportInstallationFailure;
 using Dara.Modules.Plugins.Application.PluginInstallations.Commands.UninstallPlugin;
 using Dara.Modules.Plugins.Application.PluginInstallations.Queries.Dtos;
 using Dara.Modules.Plugins.Application.Plugins.Commands;
@@ -116,6 +117,53 @@ public class PublishedStateTests
             "a state with the other method only");
         var installation = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
         Assert.Equal([("a", true), ("c", false)], installation.Settings.Select(s => (s.ParameterName!, s.IsOutdated)));
+    }
+
+    // the client needs the methods to try again, the model must not call them
+    [Fact]
+    public async Task ReleaseTheClientCannotLoadAnyMoreGivesTheModelNothingUntilItWorks()
+    {
+        await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
+        var (_, clientId, pluginId, installationId) = await Scenario.InstalledPluginAsync(host);
+        var last = await WaitForStateAsync(host, installationId, e => e.Functions.Count == 2, "the tools");
+        var releaseId = (await Scenario.GetPluginAsync(host, pluginId)).CurrentReleaseId;
+
+        await host.ExecuteAsync(new ReportInstallationFailureCommand(clientId, installationId, releaseId, "missing dependency"));
+
+        var empty = await WaitForStateAsync(host, installationId, e => e.Functions.Count == 0 && e.SourceSequence > last.SourceSequence, "an empty state");
+        var entry = Assert.Single(await Scenario.GetManifestAsync(host, clientId));
+        Assert.Equal((true, 2), (entry.HasFailed, entry.Methods.Count));
+
+        await Scenario.ConfirmCurrentReleaseAsync(host, clientId, installationId, pluginId);
+
+        await WaitForStateAsync(host, installationId, e => e.Functions.Count == 2 && e.SourceSequence > empty.SourceSequence, "the tools again");
+        Assert.False(Assert.Single(await Scenario.GetManifestAsync(host, clientId)).HasFailed);
+    }
+
+    // the user sees which settings the device uses only until the update, and a save with them keeps them
+    [Fact]
+    public async Task SettingsOfTheRunningReleaseAreShownDuringAnUpdate()
+    {
+        await using var host = await PluginsModuleHost.StartAsync(Scenario.Token);
+        var (_, clientId, pluginId, installationId) = await Scenario.InstalledPluginAsync(host, Scenario.Plugin(members: Members), Dim);
+        SettingToSave[] settings = [new("disable_method", "Tools.Run", null, null), new("fixed_parameter_value", "Tools.Dim", "a", "1")];
+        await host.ExecuteAsync(new ChangeInstallationSettingsCommand(installationId, clientId, settings));
+        Assert.Null(Assert.Single(await Scenario.GetInstallationsAsync(host, clientId)).InstalledMethods);
+
+        await Scenario.UploadReleaseAsync(host, pluginId, Scenario.Plugin("2.0.0", "public class Tools { public bool Dim(int c, int a, int b = 5) { return true; } }"));
+        await host.WaitForEmptyQueuesAsync();
+        await host.ExecuteAsync(new ChangeInstallationSettingsCommand(installationId, clientId, settings));
+
+        var updating = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
+        Assert.Equal(["Tools.Dim"], updating.Methods.Select(m => m.MethodKey));
+        Assert.Equal(["Tools.Dim", "Tools.Run"], updating.InstalledMethods!.Select(m => m.MethodKey).Order());
+        Assert.Equal([("Tools.Run", true, true), ("Tools.Dim", false, true)], updating.Settings.Select(s => (s.MethodKey, s.IsOutdated, s.FitsInstalledRelease)));
+
+        await Scenario.ConfirmCurrentReleaseAsync(host, clientId, installationId, pluginId);
+
+        var updated = Assert.Single(await Scenario.GetInstallationsAsync(host, clientId));
+        Assert.Null(updated.InstalledMethods);
+        Assert.Equal([("Tools.Run", true, false), ("Tools.Dim", false, true)], updated.Settings.Select(s => (s.MethodKey, s.IsOutdated, s.FitsInstalledRelease)));
     }
 
     [Fact]

@@ -33,7 +33,7 @@ public class InstallationSettingsDraftTests
     {
         var draft = new InstallationSettingsDraft(Methods,
         [
-            new InstallationSettingResponse(InstallationSettingKinds.FixedParameterValue, Lock, "simulate", "false", false)
+            new InstallationSettingResponse(InstallationSettingKinds.FixedParameterValue, Lock, "simulate", "false", false, true)
         ]);
 
         draft.Methods.Single(m => m.Key == Shutdown).Enabled = false;
@@ -44,7 +44,7 @@ public class InstallationSettingsDraftTests
     [Fact]
     public void DisabledMethodOfTheServerStaysDisabled()
     {
-        var draft = new InstallationSettingsDraft(Methods, [new InstallationSettingResponse(InstallationSettingKinds.DisableMethod, Lock, null, null, false)]);
+        var draft = new InstallationSettingsDraft(Methods, [new InstallationSettingResponse(InstallationSettingKinds.DisableMethod, Lock, null, null, false, true)]);
 
         Assert.False(draft.Methods.Single(m => m.Key == Lock).Enabled);
         Assert.Equal([new InstallationSettingRequest(InstallationSettingKinds.DisableMethod, Lock, null, null)], draft.ToRequests());
@@ -58,7 +58,7 @@ public class InstallationSettingsDraftTests
     {
         var text = new ParameterResponse("text", new TypeDescription(TypeKind.String, Nullable: true), false, null, null, true, false);
         var draft = new InstallationSettingsDraft([new MethodResponse(Lock, "RoomComputer", Lock, null, [text], null)],
-            [new InstallationSettingResponse(InstallationSettingKinds.FixedParameterValue, Lock, "text", json, false)]);
+            [new InstallationSettingResponse(InstallationSettingKinds.FixedParameterValue, Lock, "text", json, false, true)]);
 
         Assert.Equal(json, Assert.Single(draft.ToRequests()!).ValueJson);
     }
@@ -90,6 +90,49 @@ public class InstallationSettingsDraftTests
         var draft = new InstallationSettingsDraft([Method(Lock, isConfigurable, isHidden)], []);
 
         Assert.Equal(hasField, draft.Methods.Single().Parameters.Count == 1);
+    }
+
+    // without the value the method would work again with no limit
+    [Fact]
+    public void SaveOfSomethingElseKeepsWhatStoppedFittingUntilTheUserRemovesIt()
+    {
+        var minutes = new InstallationSettingResponse(InstallationSettingKinds.FixedParameterValue, Shutdown, "minutes", "5", true, false);
+        var draft = new InstallationSettingsDraft(Methods, [minutes]);
+
+        draft.Methods.Single(m => m.Key == Lock).Enabled = false;
+
+        var off = new InstallationSettingRequest(InstallationSettingKinds.DisableMethod, Lock, null, null);
+        Assert.Equal([off, new InstallationSettingRequest(minutes.Kind, Shutdown, "minutes", "5")], draft.ToRequests());
+
+        draft.RemoveOutdated(minutes);
+        Assert.Equal([off], draft.ToRequests());
+    }
+
+    [Fact]
+    public void NewValueReplacesTheOneThatStoppedFitting()
+    {
+        var draft = new InstallationSettingsDraft(Methods,
+            [new InstallationSettingResponse(InstallationSettingKinds.FixedParameterValue, Lock, "simulate", "5", true, false)]);
+        var simulate = draft.Methods.Single(m => m.Key == Lock).Parameters.Single();
+        Assert.Equal("", simulate.Mode);
+
+        (simulate.Mode, simulate.Text) = (InstallationSettingKinds.FixedParameterValue, "true");
+
+        Assert.Equal([Fixed(Lock, "true")], draft.ToRequests());
+    }
+
+    // the device still runs the old release, so its method can be switched off and on
+    [Fact]
+    public void MethodOnlyTheRunningReleaseHasCanBeChangedUntilTheUpdate()
+    {
+        var draft = new InstallationSettingsDraft([Method(Lock)],
+            [new InstallationSettingResponse(InstallationSettingKinds.DisableMethod, Shutdown, null, null, true, true)], Methods);
+
+        Assert.Empty(draft.Outdated);
+        Assert.Equal([(Lock, false, true), (Shutdown, true, false)], draft.Methods.Select(m => (m.Key, m.IsOnlyInstalled, m.Enabled)));
+
+        draft.Methods[1].Enabled = true;
+        Assert.Empty(draft.ToRequests()!);
     }
 
     private static InstallationSettingRequest Fixed(string methodKey, string json)
