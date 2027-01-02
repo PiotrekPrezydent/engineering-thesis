@@ -4,6 +4,7 @@
 @inject PluginsApi Plugins
 @inject AccessApi Access
 @inject ToastService Toasts
+@inject NavigationManager Navigation
 @inject CrumbNames Names
 
 @* one plugin: name and description, releases and the upload of a new one, the methods of the current release with
@@ -153,7 +154,7 @@ else
 
     @if (Can(PluginPermissions.Remove))
     {
-        <Section @ref="removeSection" Title="Remove plugin" Description="The clients that have it uninstall it. The plugin stays read only." OnReload="LoadPluginAsync">
+        <Section @ref="removeSection" Title="Remove plugin" Description="The clients that have it uninstall it and its files are deleted. This cannot be undone." OnReload="LoadPluginAsync">
             <div>
                 <ConfirmButton Text="Remove plugin" ConfirmText="Yes, remove" Question="Remove this plugin for good?" OnConfirm="RemoveAsync" />
             </div>
@@ -175,6 +176,7 @@ else
     private string description = "";
     private Section? removeSection;
     private Guid loadedId;
+    private bool removed;
     // a later read wins over an earlier one that answers late: the whole page, the plugin, the permissions
     private int loads;
     private int pluginReads;
@@ -214,6 +216,7 @@ else
             return;
 
         loadedId = PluginId;
+        removed = false;
         loading = true;
         plugin = null;
         allowed = [];
@@ -260,6 +263,10 @@ else
 
     private async Task LoadPluginAsync()
     {
+        // after the removal the page goes away, there is nothing to read
+        if (removed)
+            return;
+
         var read = ++pluginReads;
         var result = await Plugins.GetAsync(PluginId);
         if (read != pluginReads)
@@ -353,7 +360,11 @@ else
     {
         var result = await Plugins.RemoveAsync(PluginId);
         if (result.Ok)
+        {
+            removed = true;
             Toasts.Success("Plugin removed.");
+            Navigation.NavigateTo("/my/plugins");
+        }
         return result;
     });
 }
