@@ -14,6 +14,7 @@ public interface IClientRepository : IRepository
 
     // the clients of the account with an open or expired login code
     Task<IReadOnlyList<Client>> GetWithLoginCodeAsync(UserId userId);
+
     // at most limit clients whose login code expired
     Task<IReadOnlyList<Client>> GetWithExpiredLoginCodeAsync(DateTime now, int limit);
 

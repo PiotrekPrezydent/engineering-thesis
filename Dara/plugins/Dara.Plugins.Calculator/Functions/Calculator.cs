@@ -6,9 +6,9 @@ using Dara.Plugins.Calculator.Values;
 
 namespace Dara.Plugins.Calculator.Functions;
 
-// sample plugin: arithmetic on floating point numbers and unit conversion, so the model does not count in its head. Expressions are read by
-// a parser of the plugin, never evaluated or compiled; the number of decimals is a preference, the longest expression a
-// hidden limit fixed by the installation
+// sample plugin: arithmetic on floating point numbers and unit conversion, so the model does not count in its head.
+// Expressions are read by a parser of the plugin, never evaluated or compiled; the number of decimals is a preference, the
+// longest expression a hidden limit fixed by the installation
 public class Calculator
 {
     public double Evaluate(

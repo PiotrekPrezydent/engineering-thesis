@@ -61,6 +61,7 @@ public sealed class PanelHubEvents(ILogger<PanelHubEvents> logger) : IAppHubClie
     public Task OnGroupMessageReceived(GroupMessageReceivedNotification notification) => Raise(notification);
 
     public Task OnGroupDetailsChanged(GroupDetailsChangedNotification notification) => Raise(notification);
+
     public Task OnGroupAgentChanged(GroupAgentChangedNotification notification) => Raise(notification);
 
     public Task OnClientPluginsChanged(ClientPluginsChangedNotification notification) => Raise(notification);

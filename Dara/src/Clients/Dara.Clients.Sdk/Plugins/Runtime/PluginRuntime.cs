@@ -300,7 +300,8 @@ internal sealed class PluginRuntime : IAsyncDisposable
         }
     }
 
-    // the target first (confirm or report), then the confirmed release with its methods. knownError is the error the app heard of before, a retry does not raise it again
+    // the target first (confirm or report), then the confirmed release with its methods. knownError is the error the app
+    // heard of before, a retry does not raise it again
     private async Task<(InstallationView View, FrozenDictionary<string, LoadedFunction> Functions)> SyncInstallationAsync(
         ManifestEntryResponse entry, Installation installation, string? knownError, CancellationToken cancellationToken)
     {

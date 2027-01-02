@@ -1,9 +1,9 @@
 namespace Dara.Api.Authentication;
 
-// claims of the client token ("client", "signed_in_at", "scope") beside the standard "sub" (user id), "jti", "iat" and "exp", and of the cookie of the
-// account panel ("sub", "client", "sid", "scope"); both ways of signing in give "sub" and "client", so the rest of the
-// host and the modules do not know which way a request came. Only the host reads them, clients take their identity
-// from AuthTokensResponse and GET /clients/me
+// claims of the client token ("client", "signed_in_at", "scope") beside the standard "sub" (user id), "jti", "iat" and
+// "exp", and of the cookie of the account panel ("sub", "client", "sid", "scope"); both ways of signing in give "sub" and
+// "client", so the rest of the host and the modules do not know which way a request came. Only the host reads them,
+// clients take their identity from AuthTokensResponse and GET /clients/me
 public static class AuthClaims
 {
     public const string Subject = "sub";

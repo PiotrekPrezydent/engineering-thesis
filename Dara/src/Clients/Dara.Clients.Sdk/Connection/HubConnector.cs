@@ -15,8 +15,9 @@ namespace Dara.Clients.Sdk.Connection;
 // first start: after every closed connection (a revoked client, an expired token, a broken network) and every failed try
 // it waits 0, 1, 2, 5, 10 and then 30 s, and the pauses start again from 0 only after a connection that held for 30 s, so
 // a server that drops every new connection is not called in a tight loop; a try refused with 401 first refreshes the
-// session, and a refused refresh (the session is over) stops the loop. Every method is registered by hand: the source generator of TypedSignalR.Client would
-// flow into every project that uses this library and clash with its own copy there (CS0436)
+// session, and a refused refresh (the session is over) stops the loop. Every method is registered by hand: the source
+// generator of TypedSignalR.Client would flow into every project that uses this library and clash with its own copy there
+// (CS0436)
 internal sealed class HubConnector : IAsyncDisposable
 {
     private const string SessionOver = "the session is over";
