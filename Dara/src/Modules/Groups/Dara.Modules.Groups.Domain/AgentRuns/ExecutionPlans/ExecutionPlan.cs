@@ -3,7 +3,6 @@ using System.Text.Json;
 using Dara.Modules.Groups.Domain.AgentRuns.Rules;
 using Dara.Modules.Groups.Domain.AgentRuns.ToolCalls;
 using Dara.Modules.Groups.Domain.MemberToolCalls;
-using Dara.Modules.Groups.Domain.Types;
 
 namespace Dara.Modules.Groups.Domain.AgentRuns.ExecutionPlans;
 

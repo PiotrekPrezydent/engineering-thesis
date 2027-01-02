@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using Dara.BuildingBlocks.Application.Secrets;
-using Dara.BuildingBlocks.Domain.Rules;
 using Dara.Modules.Groups.Domain.AgentOwners;
 using Dara.Modules.Groups.Domain.AgentOwners.Rules;
 
