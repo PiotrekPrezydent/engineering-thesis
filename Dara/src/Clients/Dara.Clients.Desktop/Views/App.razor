@@ -1,0 +1,32 @@
+@inherits DeviceComponent
+@inject LaunchOptions Launch
+
+@if (Launch.Problem is { } problem)
+{
+    <MessageScreen Title="Dara cannot start" Text="@problem" />
+}
+else
+{
+    switch (Device.Status.State)
+    {
+        case DeviceState.Starting:
+            <div class="auth-screen"><Loading Text="Starting Dara" /></div>
+            break;
+        case DeviceState.InstanceInUse:
+            <MessageScreen Title="Dara already runs on this device"
+                           Text="Another Dara program uses the files of this device. Go to its window, or close it and try again.">
+                <button type="button" class="btn btn-primary btn-block" @onclick="Device.TryAgainAsync">Try again</button>
+            </MessageScreen>
+            break;
+        case DeviceState.SignedOut:
+            <SignInScreen />
+            break;
+        default:
+            <DeviceScreen />
+            break;
+    }
+}
+
+@code {
+    protected override Task OnInitializedAsync() => Launch.Problem is null ? Device.StartAsync() : Task.CompletedTask;
+}

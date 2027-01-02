@@ -1,0 +1,83 @@
+@inherits DeviceComponent
+
+@* the first screen: a registration code makes this computer a new client of the account, a login code brings back one
+   registered before *@
+<div class="auth-screen">
+    <div class="auth-card card">
+        <p class="auth-brand">Dara</p>
+        <h1>Connect this device</h1>
+        @if (Device.Status.Notice is { } notice)
+        {
+            <p class="notice-info" role="status">@notice</p>
+        }
+        <div class="tabs" role="tablist">
+            <button type="button" role="tab" class="tab @(isNew ? "is-active" : "")" aria-selected="@(isNew ? "true" : "false")" @onclick="() => Choose(true)">New device</button>
+            <button type="button" role="tab" class="tab @(isNew ? "" : "is-active")" aria-selected="@(isNew ? "false" : "true")" @onclick="() => Choose(false)">Registered before</button>
+        </div>
+        <form @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+            <div class="field">
+                <label for="server">Server address</label>
+                <input id="server" class="input" @bind="server" @bind:event="oninput" disabled="@busy" autocomplete="off" spellcheck="false" />
+            </div>
+            <div class="field">
+                <label for="code">@(isNew ? "Registration code" : "Login code")</label>
+                <input id="code" class="input mono" @bind="code" @bind:event="oninput" disabled="@busy" autocomplete="off" spellcheck="false" autofocus />
+                <span class="help">@(isNew
+                    ? "In the panel: Clients, then Registration code."
+                    : "In the panel: Clients, this device, then Login code.")</span>
+            </div>
+            @if (isNew)
+            {
+                <div class="field">
+                    <label for="name">Name of this device</label>
+                    <input id="name" class="input" @bind="name" @bind:event="oninput" disabled="@busy" autocomplete="off" spellcheck="false" />
+                </div>
+            }
+            @if (problem is not null)
+            {
+                <div class="problem" role="alert"><p class="problem-text">@problem</p></div>
+            }
+            <button type="submit" class="btn btn-primary btn-block @(busy ? "is-busy" : "")"
+                    disabled="@(busy || string.IsNullOrWhiteSpace(server) || string.IsNullOrWhiteSpace(code))">@(busy ? "Connecting" : "Connect")</button>
+        </form>
+    </div>
+</div>
+
+@code {
+    private string server = "";
+    private string code = "";
+    private string name = Environment.MachineName;
+    private bool isNew = true;
+    private bool busy;
+    private string? problem;
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        server = Device.ProposedServer;
+    }
+
+    private void Choose(bool newDevice)
+    {
+        if (busy || isNew == newDevice)
+            return;
+
+        isNew = newDevice;
+        code = "";
+        problem = null;
+    }
+
+    private async Task SubmitAsync()
+    {
+        busy = true;
+        problem = null;
+        try
+        {
+            problem = await Device.SignInAsync(new SignInForm(server, code, isNew, isNew ? name : null));
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

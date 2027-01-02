@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+    <PropertyGroup>
+        <!-- a window without a console next to it -->
+        <OutputType>WinExe</OutputType>
+        <ApplicationIcon>dara.ico</ApplicationIcon>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <!-- it brings the console logger too, newer than the one of the other projects -->
+        <PackageReference Include="PhotinoX.Blazor" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Dara.Clients.Sdk\Dara.Clients.Sdk.csproj" />
+        <ProjectReference Include="..\..\Shared\Dara.Contracts\Dara.Contracts.csproj" />
+    </ItemGroup>
+
+    <!-- the window reads its page from wwwroot next to the program -->
+    <ItemGroup>
+        <Content Update="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="dara.ico" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+    <!-- the look and the small components of the panel, linked and not copied, so both apps look the same; they go to a
+         library of both apps together with the pages of the panel -->
+    <ItemGroup>
+        <Content Include="..\Dara.Clients.Web\wwwroot\css\theme.css" Link="wwwroot\css\theme.css" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\Dara.Clients.Web\wwwroot\css\app.css" Link="wwwroot\css\app.css" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\Dara.Clients.Web\wwwroot\js\panel.js" Link="wwwroot\js\panel.js" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\Dara.Clients.Web\Components\Display\Card.razor" Link="Components\Display\Card.razor" />
+        <Content Include="..\Dara.Clients.Web\Components\Display\CopyText.razor" Link="Components\Display\CopyText.razor" />
+        <Content Include="..\Dara.Clients.Web\Components\Display\EmptyState.razor" Link="Components\Display\EmptyState.razor" />
+        <Content Include="..\Dara.Clients.Web\Components\Display\Loading.razor" Link="Components\Display\Loading.razor" />
+        <Content Include="..\Dara.Clients.Web\Components\Display\PageHeader.razor" Link="Components\Display\PageHeader.razor" />
+        <Content Include="..\Dara.Clients.Web\Components\Controls\ConfirmButton.razor" Link="Components\Controls\ConfirmButton.razor" />
+        <Compile Include="..\Dara.Clients.Web\Api\Http\ProblemMessages.cs" Link="Api\Http\ProblemMessages.cs" />
+    </ItemGroup>
+
+</Project>

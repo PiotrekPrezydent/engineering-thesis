@@ -1,0 +1,16 @@
+@* a whole window with one message, in the card of the sign-in *@
+<div class="auth-screen">
+    <div class="auth-card card">
+        <p class="auth-brand">Dara</p>
+        <h1>@Title</h1>
+        <p class="muted">@Text</p>
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+    // the buttons under the text
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

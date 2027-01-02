@@ -1,0 +1,71 @@
+@inherits DeviceComponent
+
+@* the window of a connected device, in the shell of the panel *@
+<div class="shell">
+    <aside class="app-nav @(open ? "is-open" : "")">
+        <div class="app-nav-top">
+            <span class="brand">Dara</span>
+            <button type="button" class="btn btn-ghost btn-small app-nav-toggle" aria-expanded="@(open ? "true" : "false")" @onclick="() => open = !open">Menu</button>
+        </div>
+        <nav class="app-nav-links" aria-label="Main">
+            <a class="app-nav-link is-active" href="" aria-current="page" @onclick:preventDefault>This device</a>
+        </nav>
+        <div class="app-nav-bottom">
+            @if (Status.Login is { } login)
+            {
+                <span class="label">device of</span>
+                <span class="app-nav-login">@login</span>
+            }
+            <ConfirmButton Text="Sign out" ConfirmText="Yes, sign out" Question="The plugins stop until you connect again."
+                           Class="btn-small" Busy="signingOut" OnConfirm="SignOutAsync" />
+        </div>
+    </aside>
+    <div class="main">
+        <header class="topbar">
+            <div class="breadcrumb"><span class="crumb-current">This device</span></div>
+            <div class="topbar-end">
+                <span class="hub-status hub-status-@Status.Link.ToString().ToLowerInvariant()" role="status">@LinkText</span>
+            </div>
+        </header>
+        <main class="content">
+            <PageHeader Title="@(Status.Name ?? "This device")" Subtitle="Runs the plugins that agents use on this computer." />
+            <Card Title="Connection">
+                <dl class="facts">
+                    <dt>Server</dt><dd>@ServerAddress.Show(Status.ServerUrl)</dd>
+                    <dt>Client id</dt><dd>@if (Device.ClientId is { } id) { <CopyText Text="@id.ToString()" /> }</dd>
+                </dl>
+            </Card>
+            <PluginsCard />
+            <ActivityCard />
+        </main>
+    </div>
+</div>
+
+@code {
+    private bool open;
+    private bool signingOut;
+
+    private DeviceStatus Status => Device.Status;
+
+    // the words of the panel
+    private string LinkText => Status.Link switch
+    {
+        ServerLink.Connected => "Live",
+        ServerLink.Connecting => "Connecting",
+        ServerLink.Reconnecting => Status.LastConnectedAt is { } at ? $"Reconnecting, last live {at:HH:mm}" : "Reconnecting",
+        _ => "Offline"
+    };
+
+    private async Task SignOutAsync()
+    {
+        signingOut = true;
+        try
+        {
+            await Device.SignOutAsync();
+        }
+        finally
+        {
+            signingOut = false;
+        }
+    }
+}

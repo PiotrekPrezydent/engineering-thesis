@@ -11,6 +11,7 @@
   </Folder>
   <Folder Name="/Clients/">
     <Project Path="src/Clients/Dara.Clients.Cli/Dara.Clients.Cli.csproj" />
+    <Project Path="src/Clients/Dara.Clients.Desktop/Dara.Clients.Desktop.csproj" />
     <Project Path="src/Clients/Dara.Clients.Sdk/Dara.Clients.Sdk.csproj" />
     <Project Path="src/Clients/Dara.Clients.Web/Dara.Clients.Web.csproj" />
   </Folder>

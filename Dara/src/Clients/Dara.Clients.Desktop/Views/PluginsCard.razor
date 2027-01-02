@@ -1,0 +1,58 @@
+@inherits DeviceComponent
+
+@* the plugins installed on this device, as its client has them now *@
+<Card Title="Plugins">
+    @if (Device.Plugins.Count == 0 && Device.Status.LastConnectedAt is null)
+    {
+        <EmptyState Title="Plugins not known yet" Text="The server tells this device its plugins when they connect." />
+    }
+    else if (Device.Plugins.Count == 0)
+    {
+        <EmptyState Title="No plugins yet" Text="Install a plugin on this device in the panel. It appears here by itself." />
+    }
+    else
+    {
+        <table>
+            <thead><tr><th>Plugin</th><th>Methods</th><th>State</th></tr></thead>
+            <tbody>
+                @foreach (var plugin in Device.Plugins.OrderBy(p => p.PluginName, StringComparer.OrdinalIgnoreCase))
+                {
+                    <tr @key="plugin.InstallationId">
+                        <td>
+                            <strong>@plugin.PluginName</strong>
+                            @if (!string.IsNullOrWhiteSpace(plugin.Error))
+                            {
+                                <p class="help help-error">@plugin.Error</p>
+                            }
+                        </td>
+                        <td>
+                            <ul class="plain-list">
+                                @foreach (var method in plugin.Functions)
+                                {
+                                    <li><code>@method</code></li>
+                                }
+                            </ul>
+                        </td>
+                        <td><span class="badge badge-@Tone(plugin.State)">@Word(plugin.State)</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</Card>
+
+@code {
+    private static string Word(InstallationLoadState state) => state switch
+    {
+        InstallationLoadState.Loaded => "Ready",
+        InstallationLoadState.Installing => "Installing",
+        _ => "Failed"
+    };
+
+    private static string Tone(InstallationLoadState state) => state switch
+    {
+        InstallationLoadState.Loaded => "success",
+        InstallationLoadState.Installing => "warning",
+        _ => "danger"
+    };
+}

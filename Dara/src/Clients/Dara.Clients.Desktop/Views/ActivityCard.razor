@@ -1,0 +1,42 @@
+@inherits DeviceComponent
+
+@* what happened on this device since the window started: the connection, the plugins and the tool calls with their
+   results *@
+<Card Title="Activity">
+    @if (Device.Activity.Count == 0)
+    {
+        <p class="muted">Nothing happened yet.</p>
+    }
+    else
+    {
+        <table>
+            <thead><tr><th>Time</th><th>What happened</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var entry in Device.Activity)
+                {
+                    <tr>
+                        <td class="tabular">@entry.At.ToString("HH:mm:ss")</td>
+                        <td>
+                            @if (entry.ToolCallId is null)
+                            {
+                                @entry.Text
+                            }
+                            else
+                            {
+                                <code>@entry.Text</code>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(entry.Detail))
+                            {
+                                <details class="plan-step-json">
+                                    <summary class="muted small">Details</summary>
+                                    <pre class="code-block pre">@entry.Detail</pre>
+                                </details>
+                            }
+                        </td>
+                        <td><span class="badge badge-@entry.Tone">@entry.Label</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</Card>
